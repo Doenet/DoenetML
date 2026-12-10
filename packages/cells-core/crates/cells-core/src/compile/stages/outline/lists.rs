@@ -1,0 +1,361 @@
+//! Outlining, a `<list>` (D46 part 1, the list plan, step 1): settled as
+//! the typed list of its entry type once every name is in the table, from
+//! its literal `type`, else the types of its element children and of what
+//! its references name, else math (the type declares how:
+//! [`Settle::ListByEntry`]).
+
+use super::Outlining;
+use crate::compile::*;
+use crate::components::values::list::Settled;
+use crate::components::{AuthorType, PropType};
+
+impl Outlining<'_> {
+    /// Settle each `<list>` outlining found. A list's items may name
+    /// another `<list>`, so they are settled again until none changes.
+    pub(super) fn settle_lists(&mut self) {
+        let lists = std::mem::take(&mut self.lists);
+        // Each list's references, planned once.
+        let refs: Vec<Vec<RefId>> = lists
+            .iter()
+            .map(|&(t, e, _)| self.list_refs(t, e))
+            .collect();
+        let mut results: Vec<Option<crate::error::Result<Settled>>> = vec![None; lists.len()];
+        for _ in 0..=lists.len() {
+            let mut changed = false;
+            for (k, &(t, e, settle)) in lists.iter().enumerate() {
+                let r = self.list_settled(t, e, &refs[k], settle);
+                if let Ok(s) = &r {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    if el.component_type != s.ty {
+                        el.component_type = s.ty;
+                        el.planned_as = s.ty;
+                        changed = true;
+                    }
+                }
+                results[k] = Some(r);
+            }
+            if !changed {
+                break;
+            }
+        }
+        for (k, &(t, e, settle)) in lists.iter().enumerate() {
+            let node = self.outlined(t).elems[e.index()].node;
+            match results[k].take().expect("each list settled") {
+                Ok(s) => {
+                    self.list_hint(t, e);
+                    // A list of components holds its `$ref` items too.
+                    if s.ty.plays(Role::ItemList) {
+                        self.add_item_refs(t, e);
+                    }
+                    // An item whose type the load can't read: a list of
+                    // maths, with a warning suggesting `type` (D46 part 1).
+                    if self.dast.attr_peek(node, "type").is_none()
+                        && let Some(at) = self.list_unreadable(t, e, &refs[k])
+                    {
+                        self.ar.warn(
+                            at,
+                            "doenet-w0213",
+                            "what this names has no type the document gives when it loads, so the <list> is a list of maths: write `type` on the <list> for another",
+                        );
+                    }
+                    // A list that reads as one reference is over a value or
+                    // not by what it names, as the typed list it settled as
+                    // (ADR 0063).
+                    if self.may_be_over_value(node, s.ty) {
+                        self.over_values.push((t, e));
+                    }
+                    // A list of points that extends a repeat's points is
+                    // over them or not by what it names (ADR 0091).
+                    if s.ty.over_iterations().is_some() {
+                        self.over_iterations.push((t, e));
+                    }
+                    if let Some(written) = s.unknown_type {
+                        let error = Error::ListTypeUnknown(written);
+                        self.ar.warnings.push(Diagnostic::error(Some(node), &error));
+                    }
+                    if let Some(t) = s.case_warning {
+                        self.ar.warn(
+                            node,
+                            "doenet-w0197",
+                            &format!("a type is a tag name, `{t}`: applied as `type=\"{t}\"`"),
+                        );
+                    }
+                }
+                Err(error) => {
+                    // Boxed as the list it is with no type or items.
+                    let ty = settle(None, &[]).expect("a list of no items").ty;
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = ty;
+                    el.planned_as = ty;
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
+            }
+        }
+    }
+
+    /// The hint for `<list>` `e` of template `t`, an info, where it has no
+    /// `type` and its content is text alone
+    /// ([`list::hint`](crate::components::values::list::hint)): words that
+    /// math reads as products, or tuples in a graph, which draws none.
+    fn list_hint(&mut self, t: TemplateId, e: ElemId) {
+        use crate::components::values::list::{self, Hint};
+        let d = self.dast;
+        let node = self.outlined(t).elems[e.index()].node;
+        if d.attr_peek(node, "type").is_some() || d.attr_peek(node, "extend").is_some() {
+            return;
+        }
+        let mut text = String::new();
+        for &c in d.children(node) {
+            if d.kind(c) != NodeKind::Text {
+                return;
+            }
+            text.push_str(d.str(c));
+        }
+        match list::hint(&text) {
+            Some(Hint::Words(w)) => self.ar.warn(
+                node,
+                "doenet-i0062",
+                &format!(
+                    "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
+                ),
+            ),
+            Some(Hint::Tuples(p)) if self.under_graph(t, e) => self.ar.warn(
+                node,
+                "doenet-i0063",
+                &format!(
+                    "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
+                ),
+            ),
+            _ => return,
+        };
+    }
+
+    /// Whether a graph is above element `e` of template `t`, in its
+    /// template or above it.
+    fn under_graph(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+        loop {
+            let up = self.outlined(t).elems[e.index()].name_scope;
+            if up != ROOT_SCOPE {
+                e = up;
+            } else if let Some((pt, pe)) = self.outlined(t).parent {
+                (t, e) = (pt, pe);
+            } else {
+                return false;
+            }
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .graph_bounds()
+                .is_some()
+            {
+                return true;
+            }
+        }
+    }
+
+    /// Each `<sort>` or `<shuffle>` of components given by reference
+    /// (`<shuffle>$l</shuffle>` of a list of components, `<sort
+    /// sortByProp="x">$a $b</sort>`, D46 part 2) with its `$ref` children,
+    /// in the order written, so it holds copies of what they name, which it
+    /// shows in its order. Run once the lists are settled.
+    pub(super) fn add_ordered_refs(&mut self) {
+        let d = self.dast;
+        let mut found = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node == NodeId::NONE
+                    || d.kind(el.node) != NodeKind::Element
+                    || el.component_type.resolve_prop("componentOrder").is_none()
+                {
+                    continue;
+                }
+                let kids = d.children(el.node);
+                let only = kids.iter().all(|&n| match d.kind(n) {
+                    NodeKind::Text => d.str(n).trim().is_empty(),
+                    NodeKind::Macro | NodeKind::Element => true,
+                    _ => true,
+                });
+                let macros: Vec<NodeId> = kids
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .collect();
+                if only && !macros.is_empty() {
+                    found.push((TemplateId::from_index(ti), ElemId::from_index(ei), macros));
+                }
+            }
+        }
+        for (t, e, macros) in found {
+            let all_components = self
+                .rd()
+                .elem_children(t, e)
+                .into_iter()
+                .all(|k| is_component(self.outlined(t).elems[k.index()].component_type))
+                && macros.iter().all(|&m| {
+                    let scope = e;
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                        return false;
+                    };
+                    if self.ar.refs[p.index()].prop.is_some() {
+                        return false;
+                    }
+                    match self.rd().static_target(&self.ar, t, p) {
+                        Some((rt, x)) => {
+                            is_component(self.outlined(rt).elems[x.index()].component_type)
+                        }
+                        None => false,
+                    }
+                });
+            if all_components {
+                self.add_item_refs(t, e);
+            }
+        }
+    }
+
+    /// List of components `e` of template `t` with its `$ref` children
+    /// among its element children, in the order written (D46 part 2):
+    /// outlining a list reads only its element children, the rest being
+    /// pieces of a value list.
+    fn add_item_refs(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.dast;
+        let node = self.outlined(t).elems[e.index()].node;
+        let mut elems = self.outlined(t).elems[e.index()]
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .cloned()
+            .collect::<Vec<_>>()
+            .into_iter();
+        let mut kids = Vec::new();
+        for &n in d.children(node) {
+            match d.kind(n) {
+                // Planned from inside the list, as its children are.
+                NodeKind::Macro => kids.extend(self.add_children(t, Some(e), e, &[n], false)),
+                NodeKind::Element if !crate::components::values::list::leaves_out(d.str(n)) => {
+                    kids.extend(elems.next());
+                }
+                _ => {}
+            }
+        }
+        kids.extend(elems);
+        self.outlined_mut(t).elems[e.index()].children = kids;
+    }
+
+    /// Where `<list>` `e` of template `t` has an item whose type the load
+    /// can't read, if it has one: a reference typed only as the document
+    /// runs, or a choice written in it whose branches are of no one type.
+    fn list_unreadable(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> Option<NodeId> {
+        let rd = self.rd();
+        let el = &self.outlined(t).elems[e.index()];
+        for c in &el.children {
+            if let Child::Elem(c) = c {
+                let kid = &rd.outlined(t).elems[c.index()];
+                // A choice whose branches are no one type (a repeat's
+                // items and a collect's are typed by their template).
+                if rd.elem_author_type(t, *c).is_none() && matches!(kid.body, Body::Choice(_)) {
+                    return Some(kid.node)
+                        .filter(|&n| n != NodeId::NONE)
+                        .or(Some(el.node));
+                }
+            }
+        }
+        refs.iter()
+            .find(|&&p| rd.ref_type(&self.ar, t, p) == Typed::Unknown)
+            .map(|&p| self.ar.refs[p.index()].node)
+    }
+
+    /// What `<list>` `e` of template `t` settles as, its references `refs`.
+    fn list_settled(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        refs: &[RefId],
+        settle: super::ListSettle,
+    ) -> crate::error::Result<Settled> {
+        let rd = self.rd();
+        let el = &self.outlined(t).elems[e.index()];
+        let written = self
+            .dast
+            .attr(el.node, "type")
+            .and_then(|a| rd.attr_text(a));
+        let entry = |ty: ComponentType| match AuthorType::of(ty) {
+            Some(AuthorType::Tag(x) | AuthorType::List(x)) => Some(x),
+            _ => None,
+        };
+        let mut items = Vec::new();
+        // A list of components among its children counts as its items
+        // (COLL-4).
+        fn elem_items(
+            rd: Reader<'_>,
+            t: TemplateId,
+            children: &[Child],
+            entry: &dyn Fn(ComponentType) -> Option<ComponentType>,
+            items: &mut Vec<ComponentType>,
+        ) {
+            for c in children {
+                if let Child::Elem(c) = c {
+                    let kid = &rd.outlined(t).elems[c.index()];
+                    if kid.component_type.plays(Role::ItemList) {
+                        elem_items(rd, t, &kid.children, entry, items);
+                        continue;
+                    }
+                    // A composite of several is one item, of its own tag
+                    // (a group kept whole, D46 part 2).
+                    items.push(
+                        rd.elem_author_type(t, *c)
+                            .and_then(entry)
+                            .unwrap_or(kid.component_type),
+                    );
+                }
+            }
+        }
+        elem_items(rd, t, &el.children, &entry, &mut items);
+        for &p in refs {
+            if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
+                items.push(entry(x).unwrap_or(x));
+            }
+        }
+        settle(written.as_deref(), &items)
+    }
+
+    /// The references `<list>` `e` of template `t` reads as items: its
+    /// children's and its `extend`'s, each planned from where it is.
+    fn list_refs(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        let mut macros: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Macro)
+            .collect();
+        if let Some(a) = d.attr_peek(node, "extend")
+            && let Some(m) = self.rd().single_macro(a)
+        {
+            macros.push(m);
+        }
+        let rd = Reader::new(self.dast, &self.settled);
+        macros
+            .into_iter()
+            .filter_map(|m| rd.plan_ref_naming(&mut self.ar, t, scope, m).ok())
+            .collect()
+    }
+}
+
+/// Whether a component of type `ty` is one a list of components, or a
+/// `<sort>` or `<shuffle>` of them, holds as itself (D46 part 2): an
+/// object or content with no value of its own, or such a list.
+fn is_component(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.plays(Role::ItemList)
+        || (ty.response().is_none()
+            && ty.list_entry().is_none()
+            // No value a sort compares (a point's coordinates).
+            && PropType::Is(ty).value_kind().is_none()
+            && ty.resolve_prop("displacement").is_none()
+            && ty
+                .typing()
+                .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content)))
+}

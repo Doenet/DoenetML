@@ -5,7 +5,8 @@ import { useAppDispatch, useAppSelector } from "../../state/hooks";
 import { renderingOnServerSelector } from "../../state/redux-slices/global";
 import { coreActions } from "../../state/redux-slices/core";
 import { Element } from "../element";
-import { processLabelWithMath } from "./text-input";
+import { processLabelWithMath } from "./_labeled-input";
+import { useInputCreditClass } from "./_input-credit";
 import "./choice-input.css";
 
 type ChoiceInputData = {
@@ -27,6 +28,8 @@ type ChoiceInputData = {
         choicesDisabled: boolean[];
         /** Parallel to choiceOrder: whether each choice (in display order) is hidden. */
         choicesHidden: boolean[];
+        /** The credit it shows once its answer is submitted (ADR 0077). */
+        creditAchieved?: number;
     };
 };
 
@@ -46,6 +49,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
     const dispatch = useAppDispatch();
     const componentId = node.data.id;
     const props = node.data.props;
+    const creditClass = useInputCreditClass(props.creditAchieved);
 
     // choiceOrder[i] is a 1-based index into node.children (original order).
     // Build the visible, ordered list of choices.
@@ -117,7 +121,7 @@ export const ChoiceInput: BasicComponent<ChoiceInputData> = ({
 
     return (
         <div
-            className="choice-input"
+            className={`choice-input${creditClass ? ` ${creditClass}` : ""}`}
             id={htmlId}
             role={inputType === "radio" ? "radiogroup" : "group"}
             aria-label={displayLabel ? undefined : props.shortDescription}

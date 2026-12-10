@@ -1,0 +1,4 @@
+a lattice by default, and as written: cells 27 · essential 4 · constant 23 · instrs 0 · components 5
+a function it names, whose outputs decide whether it has one: cells 27 · essential 4 · constant 23 · instrs 0 · components 8
+nothing to draw: cells 19 · essential 4 · constant 15 · instrs 0 · components 4
+a function child of one input, with its domain: cells 21 · essential 4 · constant 17 · instrs 0 · components 3

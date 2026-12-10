@@ -1,0 +1,270 @@
+//! `<regularPolygon>`: its definition, its planner and its vertex. Its
+//! vertices turn about its center from its first vertex, which come from
+//! the center and a vertex, two adjacent vertices, or one of the two and
+//! a size. How many it has is a structural count (ADR 0091): the
+//! vertices are its iterations' points, so a change of the count rebuilds
+//! the document, as a `<sequence to="$n">`'s does (ADR 0041, step 4).
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::limits::MAX_VERTICES;
+use crate::program::{RegularBy, VecOp};
+
+component! {
+    /// `<regularPolygon numVertices="5" center="(1,2)" circumRadius="3"/>`:
+    /// its vertices, counterclockwise from the first, its center and its
+    /// sizes. Its number of vertices is state, the literal written only
+    /// its first value (ADR 0091): a structural count, its vertices one
+    /// point per iteration, which a change rebuilds. Drawn as a polygon.
+    tags: ["regularPolygon"],
+    flags: [copyable, located, derived_items],
+    renders: InGraph,
+    structure: Repeat { count: numVertices },
+    // A vertex per iteration, turned about the center from the first.
+    item: Point(vertex),
+    items_named { names: [vertices], one: vertex }
+    props {
+        // A whole number from 0 to the most vertices a polygon has.
+        numVertices: by_planner { rendered },
+        // Its center and its first vertex, from which every vertex turns;
+        // a request on the center translates it, and a whole drag asks for
+        // the center and the first vertex (the bridge's movePolygon).
+        cx: by_planner { interactive },
+        cy: by_planner { interactive },
+        firstVertexX: by_planner,
+        firstVertexY: by_planner,
+        circumradius: by_planner,
+        inradius: by_planner,
+        sideLength: by_planner,
+        perimeter: by_planner,
+        area: by_planner,
+        // Whether a whole drag, and a vertex's, may move it (ADR 0070).
+        draggable: by_planner { rendered },
+        verticesDraggable: by_planner { rendered },
+    }
+    combined_props {
+        center: [cx, cy],
+    }
+    alternate_names {
+        centerX1: cx,
+        centerX2: cy,
+        numSides: numVertices,
+        radius: circumradius,
+        apothem: inradius,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    attributes {
+        vertices: Points,
+        center: Point,
+        numVertices: Scalar,
+        numSides: Scalar,
+        circumradius: Scalar,
+        radius: Scalar,
+        inradius: Scalar,
+        apothem: Scalar,
+        sideLength: Scalar,
+        perimeter: Scalar,
+        area: Scalar,
+        draggable: Flag(true),
+        verticesDraggable: OptFlag,
+    }
+    params {
+        // The number of vertices when none is written; the center when
+        // not given, the direction from it (or, given a vertex, toward it)
+        // of the first vertex, and the circumradius when no size is given.
+        NUM_VERTICES, ESSCX, ESSCY, DIRX, DIRY, CIRCUMRADIUS,
+    }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// Which output of `VecOp::RegularSizes` each size attribute gives, after
+/// the circumradius's two spellings.
+const SIZES: [(Attr, u8); 5] = [
+    (attr::inradius, 0),
+    (attr::apothem, 0),
+    (attr::sideLength, 1),
+    (attr::perimeter, 2),
+    (attr::area, 3),
+];
+
+/// Plans a regular polygon of `numVertices` (or `numSides`, 3 by default)
+/// vertices, as the current core does: from two adjacent `vertices`; from
+/// the `center` and the first vertex; or from the first vertex or the
+/// center (the origin by default) and a size, the first of
+/// `circumradius`, `radius`, `inradius`, `apothem`, `sideLength`,
+/// `perimeter` and `area` given (a circumradius of 1 by default), its first
+/// vertex to the right of the center. What the way it is given leaves out
+/// is not used. Its count is state (the written value is its first), so a
+/// size given keeps that size when the count changes, as the current core
+/// keeps it; its vertices are its iterations' ([`vertex`]).
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ComponentType::RegularPolygon);
+    // The count: what `numVertices` (else `numSides`) gives, else 3, a
+    // student's to change; rounded, and held to the most vertices.
+    let given = match (attrs.numVertices.clone(), attrs.numSides.clone()) {
+        (Some(s), _) => Wire::scalar(s, GivenId::Attr(attr::numVertices, 0)),
+        (None, Some(s)) => Wire::scalar(s, GivenId::Attr(attr::numSides, 0)),
+        (None, None) => Wire::param(param::NUM_VERTICES, 3.0),
+    };
+    let given = wiring.hidden_wire(given);
+    let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+    let lo = wiring.hidden(Source::constant(0.0));
+    let hi = wiring.hidden(Source::constant(MAX_VERTICES as f64));
+    let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
+    let n = at.numVertices;
+    let [draggable, vertices_draggable] = super::drag::flags(
+        attrs.draggable.clone(),
+        attr::draggable,
+        attrs.verticesDraggable.clone(),
+        attr::verticesDraggable,
+        at.draggable,
+    );
+    let center = attrs.center.map(PointAttr::point).transpose()?;
+    let vertices = attrs.vertices;
+    // The circumradius from the first size given.
+    let circumradius = |wiring: &mut ElemWiring| -> Port {
+        for (size, a) in [
+            (attrs.circumradius.clone(), attr::circumradius),
+            (attrs.radius.clone(), attr::radius),
+        ] {
+            if let Some(s) = size {
+                return wiring.hidden_wire(Wire::scalar(s, GivenId::Attr(a, 0)));
+            }
+        }
+        let given = [
+            attrs.inradius.clone(),
+            attrs.apothem.clone(),
+            attrs.sideLength.clone(),
+            attrs.perimeter.clone(),
+            attrs.area.clone(),
+        ];
+        for (size, (a, from)) in given.into_iter().zip(SIZES) {
+            if let Some(s) = size {
+                let given = wiring.hidden_wire(Wire::scalar(s, GivenId::Attr(a, 0)));
+                return wiring.hidden_vector(VecOp::RegularRadius { from }, vec![given, n])[0];
+            }
+        }
+        wiring.param(param::CIRCUMRADIUS, 1.0)
+    };
+    // The offset from the center to the first vertex (or back), the
+    // circumradius along a direction.
+    let offset = |wiring: &mut ElemWiring, toward: f64| -> Vec<Port> {
+        let r = circumradius(wiring);
+        let zero = wiring.hidden(Source::constant(0.0));
+        let ux = wiring.param(param::DIRX, toward);
+        let uy = wiring.param(param::DIRY, 0.0);
+        wiring.hidden_vector(
+            VecOp::PolarDirection {
+                perpendicular: false,
+            },
+            vec![zero, zero, ux, uy, r],
+        )
+    };
+    let point = |wiring: &mut ElemWiring, p: &GivenPoint, a: Attr, k: usize| -> Vec<Port> {
+        wiring.hidden_point_of(p, a, k).to_vec()
+    };
+    let (by, mut args) = match (vertices.as_slice(), &center) {
+        ([v1, ..], Some(c)) => {
+            let mut args = point(&mut wiring, c, attr::center, 0);
+            args.extend(point(&mut wiring, v1, attr::vertices, 0));
+            (RegularBy::CenterVertex, args)
+        }
+        ([v1, v2, ..], None) => {
+            let mut args = point(&mut wiring, v1, attr::vertices, 0);
+            args.extend(point(&mut wiring, v2, attr::vertices, 1));
+            (RegularBy::Adjacent, args)
+        }
+        // The center is the circumradius to the left of the vertex.
+        ([v1], None) => {
+            let mut args = point(&mut wiring, v1, attr::vertices, 0);
+            args.extend(offset(&mut wiring, -1.0));
+            (RegularBy::VertexOffset, args)
+        }
+        ([], c) => {
+            let mut args = match c {
+                Some(c) => point(&mut wiring, c, attr::center, 0),
+                None => Wire::point_or_default(
+                    None,
+                    attr::center,
+                    0,
+                    ([param::ESSCX, param::ESSCY], [0.0, 0.0]),
+                )
+                .map(|w| wiring.hidden_wire(w))
+                .to_vec(),
+            };
+            args.extend(offset(&mut wiring, 1.0));
+            (RegularBy::CenterOffset, args)
+        }
+    };
+    args.push(n);
+    // Its center and first vertex, one instruction a request on either
+    // inverts (a vertex's lands on the first vertex, `vertex`).
+    let [cx, cy, first_x, first_y] = ElemWiring::vector(
+        [at.cx, at.cy, at.firstVertexX, at.firstVertexY],
+        VecOp::RegularFrame { by },
+        args,
+    );
+    // The circumradius, a circle's about the center through the first
+    // vertex, which a request scales; the other sizes from it.
+    let circle = wiring.hidden_vector(
+        VecOp::CircleCenterPoint,
+        vec![at.cx, at.cy, at.firstVertexX, at.firstVertexY],
+    );
+    let [inradius, side_length, perimeter, area] = ElemWiring::vector(
+        [at.inradius, at.sideLength, at.perimeter, at.area],
+        VecOp::RegularSizes,
+        vec![at.circumradius, n],
+    );
+    wiring.set_planned(Planned {
+        numVertices: num_vertices,
+        cx,
+        cy,
+        firstVertexX: first_x,
+        firstVertexY: first_y,
+        circumradius: Wire::own(circle[2]),
+        inradius,
+        sideLength: side_length,
+        perimeter,
+        area,
+        draggable,
+        verticesDraggable: vertices_draggable,
+    });
+    Ok(wiring)
+}
+
+/// A vertex, an iteration's point: the first vertex turned about the
+/// center by the iteration's share of a turn. A request on it turns and
+/// scales the polygon about its center (`VecOp::RegularVertex`).
+fn vertex(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
+    let at = Props::PORTS;
+    let pt = crate::components::prop::point::Props::PORTS;
+    let args = vec![
+        ctx.owner(at.cx),
+        ctx.owner(at.cy),
+        ctx.owner(at.firstVertexX),
+        ctx.owner(at.firstVertexY),
+        ctx.owner(at.numVertices),
+        ctx.index_from_zero(),
+    ];
+    let [x, y] = ElemWiring::vector([pt.x, pt.y], VecOp::RegularVertex, args);
+    crate::components::prop::point::Planned {
+        x,
+        y,
+        // Drawn as the polygon's vertex, never as a point of its own.
+        hide: Wire::constant(1.0),
+        // Unconstrained and draggable (ADR 0080, ADR 0070): the polygon's
+        // flags gate a drag.
+        constraintUsed: Wire::constant(0.0),
+        draggable: Wire::constant(1.0),
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "regular_polygon.spec.rs"]
+mod spec;

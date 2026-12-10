@@ -1,0 +1,5 @@
+rounded down, and math over references: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
+a value within roundoff of an integer is that integer: cells 8 · essential 0 · constant 8 · instrs 0 · components 2
+a copy has its value: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
+a request writes the asked value rounded down: cells 10 · essential 2 · constant 7 · instrs 1 · components 5
+over math: floor(..), a number when it evaluates to one: cells 10 · essential 0 · constant 10 · instrs 0 · components 3

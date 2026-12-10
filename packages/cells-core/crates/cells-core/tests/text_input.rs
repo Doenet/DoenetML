@@ -1,0 +1,180 @@
+//! `<textInput>` and text that changes at tick time, in the core's
+//! machinery: essential text cells, interning, a bound input as the cell it
+//! names, rendered text, rebuilds, and text refused in arithmetic by what
+//! it is. What a text input holds is its spec,
+//! `src/components/inputs/text_input.spec.rs`; a text compared in a
+//! condition, the boolean's.
+
+mod common;
+
+use cells_core::testing::test_utils::{load, load_error};
+use cells_core::{Document, Request};
+use common::set;
+
+fn text(doc: &Document, name: &str) -> String {
+    doc.text_value(doc.cell(name, "value").unwrap())
+}
+
+/// Type `s` into the text input `name`: intern, then request the id.
+fn type_text(doc: &mut Document, name: &str, s: &str) {
+    let id = doc.intern(s);
+    let t = set(doc, name, "value", id);
+    assert!(t.dropped.is_empty(), "dropped {:?}", t.dropped);
+}
+
+/// An input's text is state, and so is a text an input is bound to (ADR
+/// 0018). What each holds is in the text's and the text input's specs.
+#[test]
+fn an_inputs_text_is_state() {
+    let doc = load(
+        r#"<textInput name="ti" prefill="hello"/><textInput name="empty"/>
+        <text name="e"/><textInput name="ei" bindValueTo="$e"/>"#,
+    )
+    .unwrap();
+    for name in ["ti", "empty", "e"] {
+        assert!(doc.is_essential(doc.cell(name, "value").unwrap()), "{name}");
+    }
+}
+
+/// A bound input, by `bindValueTo` or a reference child (which wins), and a
+/// text of it, are the cell of the text they name.
+#[test]
+fn a_bound_input_is_the_cell_it_names() {
+    let doc = load(
+        r#"<text name="t1">hello</text><text name="ignored">ignore me</text>
+        <textInput name="ti" bindValueTo="$t1"/>
+        <text name="copy">$ti</text>
+        <textInput name="tc">$t1</textInput>
+        <textInput name="tw" bindValueTo="$ignored">$t1</textInput>"#,
+    )
+    .unwrap();
+    let t1 = doc.cell("t1", "value");
+    for name in ["ti", "copy", "tc", "tw"] {
+        assert_eq!(doc.cell(name, "value"), t1, "{name}");
+    }
+}
+
+#[test]
+fn text_inside_math_renders_as_what_it_writes() {
+    let mut doc = load(
+        r#"<textInput name="ti" prefill="x"/><p name="m"><math>$ti + 1</math></p>
+           <text name="t">3</text><number name="n">$t + 1</number>"#,
+    )
+    .unwrap();
+    let m = doc.resolve_path("m").unwrap();
+    assert_eq!(doc.rendered_text(m), "x + 1");
+    type_text(&mut doc, "ti", "y^2");
+    assert_eq!(doc.rendered_text(m), "y² + 1");
+}
+
+#[test]
+fn rendered_text_shows_the_input_and_its_references() {
+    let mut doc = load(
+        r#"<textInput name="ti" prefill="rain"/>
+        <p name="p">You typed $ti and $ti.value.</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "You typed rain and rain.");
+    type_text(&mut doc, "ti", "snow");
+    assert_eq!(doc.rendered_text(p), "You typed snow and snow.");
+}
+
+#[test]
+fn interning_dedups_and_the_same_text_gets_the_same_id() {
+    let mut doc = load(r#"<text name="t">hello</text><textInput name="ti"/>"#).unwrap();
+    let literal = doc.cells[doc.cell("t", "value").unwrap().index()];
+    assert_eq!(doc.intern("hello"), literal);
+    let n = doc.strings.len();
+    let a = doc.intern("new words");
+    let b = doc.intern("new words");
+    assert_eq!(a, b);
+    assert_eq!(doc.strings.len(), n + 1);
+    let t = doc.request(&[Request {
+        cell: doc.cell("ti", "value").unwrap(),
+        value: a,
+    }]);
+    assert!(t.dropped.is_empty());
+    assert_eq!(text(&doc, "ti"), "new words");
+}
+
+#[test]
+fn interned_ids_survive_a_rebuild() {
+    let mut doc = load(
+        r#"<numberInput name="n">2</numberInput>
+        <textInput name="ti"/>
+        <text name="t"/><textInput name="tb" bindValueTo="$t"/>
+        <repeatForSequence name="r" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>"#,
+    )
+    .unwrap();
+    type_text(&mut doc, "ti", "kept");
+    type_text(&mut doc, "tb", "also kept");
+    let before = doc.strings.len();
+    let t = set(&mut doc, "n", "value", 4.0);
+    assert!(t.rebuilt);
+    assert_eq!(doc.strings.len(), before);
+    assert_eq!(text(&doc, "ti"), "kept");
+    assert_eq!(text(&doc, "t"), "also kept");
+    // Interning after the rebuild continues the same table.
+    type_text(&mut doc, "ti", "after");
+    assert_eq!(text(&doc, "ti"), "after");
+    let t = set(&mut doc, "n", "value", 1.0);
+    assert!(t.rebuilt);
+    assert_eq!(text(&doc, "ti"), "after");
+    assert_eq!(doc.intern("kept"), doc.intern("kept"));
+}
+
+#[test]
+fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
+    for src in [
+        r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
+        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti = $n</boolean>"#,
+    ] {
+        let (code, what) = load_error(src);
+        assert!(
+            code == "cells-unsupported" && what.contains("text value"),
+            "{src}: {code} {what}"
+        );
+    }
+}
+
+// A choice's interface name holds what its branches hold: the value of a
+// text named in every case is text, placed as one, before and after the
+// case changes.
+#[test]
+fn a_text_interface_names_value_is_text() {
+    let mut doc = load(
+        r#"<booleanInput name="g"/>
+<conditionalContent name="cc">
+  <case condition="$g"><text name="t">yes</text></case>
+  <else><text name="t">no</text></else>
+</conditionalContent>
+<p name="p1">$cc.t.value</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("p1").unwrap());
+    assert_eq!(shown(&doc), "no");
+    set(&mut doc, "g", "value", 1.0);
+    assert_eq!(shown(&doc), "yes");
+}
+
+// The same through a select's pick.
+#[test]
+fn a_text_picked_by_a_select_is_text() {
+    let doc = load(
+        r#"<select name="s"><option><text name="t">hi</text></option></select>
+<p name="p1">$s[1].t.value</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hi");
+}
+
+// A text extending another inherits its value, which is text when placed.
+#[test]
+fn a_text_extending_a_text_places_as_text() {
+    let doc = load(
+        r#"<p name="p1">$t2.value</p><text name="t1">hello</text><text name="t2" extend="$t1"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hello");
+}

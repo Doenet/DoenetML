@@ -1,0 +1,316 @@
+//! What the core builds for an `<answer>`: the inputs it reads and the one
+//! it makes, a placed text response, an answer refused with its input, the
+//! inputs of several types its whens read, text comparisons joined, and the names of its
+//! responses for a host.
+//! What an author sees of an answer (its credit after a submit, its forms,
+//! its responses reached by name, what is refused) is its spec,
+//! `src/components/values/answer.spec.rs`.
+
+mod common;
+
+use cells_core::Document;
+use cells_core::components::{ComponentType, prop};
+use cells_core::testing::reference;
+use cells_core::testing::test_utils::load;
+
+/// The inputs `answer` reads, by name.
+fn inputs(doc: &Document, answer: &str) -> Vec<cells_core::CompIdx> {
+    doc.answer_inputs(doc.resolve_path(answer).unwrap())
+}
+
+fn named(doc: &Document, names: &[&str]) -> Vec<cells_core::CompIdx> {
+    names.iter().map(|n| doc.resolve_path(n).unwrap()).collect()
+}
+
+#[test]
+fn a_bare_answer_owns_an_implicit_math_input() {
+    let mut doc = load(r#"<answer name="a">2x</answer>"#).unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let ins = doc.answer_inputs(a);
+    assert_eq!(ins.len(), 1);
+    let mi = ins[0];
+    assert_eq!(doc.component_type(mi), ComponentType::MathInput);
+    assert_eq!(
+        doc.parent(mi),
+        Some(a),
+        "the input renders inside the answer"
+    );
+    assert_eq!(doc.name(mi), None);
+    assert!(
+        doc.is_essential(doc.comp_cells(mi)[prop::math_input::EXPR]),
+        "an unbound input"
+    );
+    // Type into it by cell, as a renderer would.
+    let h = doc.parse_math("x*2").unwrap();
+    doc.request(&[cells_core::Request {
+        cell: doc.comp_cells(mi)[prop::math_input::EXPR],
+        value: h,
+    }]);
+    doc.submit(a);
+    assert_eq!(doc.value("a", "credit"), Some(1.0));
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// The inputs an answer reads: the one `response` names, its input child,
+/// those its awards' conditions name (and then it makes none), one it
+/// makes of its `<choice>`s or of nothing, whatever its label.
+#[test]
+fn the_inputs_an_answer_reads() {
+    let doc = load(
+        r#"<mathInput name="mi"/><mathInput name="x"/><mathInput name="y"/>
+           <answer name="r" response="$mi">x+1</answer>
+           <answer name="c"><mathInput name="mc"/>x^2</answer>
+           <answer name="w"><award><when>$mi = x^2+1</when></award><award credit="0.5"><when>$mi = x^2</when></award></answer>
+           <answer name="two"><award><when>$x + $y = 3</when></award></answer>
+           <answer name="ch"><choiceInput name="ci"><choice credit="1">a</choice><choice>b</choice></choiceInput></answer>
+           <answer name="l"><label>Enter y:</label><mathInput name="ml"/>y</answer>
+           <answer name="made"><label>Pick</label><choice>cat</choice><choice credit="1">dog</choice></answer>
+           <answer name="t" type="text">hello</answer>"#,
+    )
+    .unwrap();
+    assert_eq!(inputs(&doc, "r"), named(&doc, &["mi"]));
+    assert_eq!(inputs(&doc, "c"), named(&doc, &["mc"]));
+    assert_eq!(
+        doc.parent(doc.resolve_path("mc").unwrap()),
+        doc.resolve_path("c")
+    );
+    assert_eq!(inputs(&doc, "w"), named(&doc, &["mi"]));
+    let w = doc.resolve_path("w").unwrap();
+    assert!(
+        doc.children(w)
+            .all(|c| !matches!(c, cells_core::Child::Component(k) if doc.component_type(k) == ComponentType::MathInput)),
+        "no implicit input: the awards name theirs"
+    );
+    assert_eq!(inputs(&doc, "two"), named(&doc, &["x", "y"]));
+    assert_eq!(
+        doc.answer_responses(doc.resolve_path("two").unwrap()).len(),
+        2
+    );
+    assert_eq!(inputs(&doc, "ch"), named(&doc, &["ci"]));
+    assert_eq!(inputs(&doc, "l"), named(&doc, &["ml"]));
+    let made = inputs(&doc, "made");
+    assert_eq!(made.len(), 1);
+    assert_eq!(doc.component_type(made[0]), ComponentType::ChoiceInput);
+    let t = inputs(&doc, "t");
+    assert_eq!(t.len(), 1);
+    assert_eq!(doc.component_type(t[0]), ComponentType::TextInput);
+    assert_eq!(doc.parent(t[0]), doc.resolve_path("t"));
+}
+
+// Placed in a paragraph, a text answer's response shows as its text.
+#[test]
+fn a_placed_text_response_renders_its_text() {
+    let doc = load(
+        r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
+<p name="p1">$a.response</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p1").unwrap()), "hello");
+}
+
+// An answer whose input carries an attribute nothing reads: the attribute
+// is an error, and the input is made without it (D76 item 5), so the
+// answer works; never a panic in the check (once a debug assertion in
+// `TemplateGraph::port`, when the input was boxed).
+#[test]
+fn an_answer_whose_input_has_an_attribute_nothing_reads_works() {
+    for src in [
+        r#"<answer name="a" type="text"><textInput name="ti" bogus="400px" /><award>concave</award></answer><number name="n">3</number>"#,
+        r#"<answer name="a"><choiceInput bogusOrder><choice>a</choice><choice credit="1">b</choice></choiceInput></answer><number name="n">3</number>"#,
+        r#"<answer name="a"><mathInput name="mi" bogus="1"/><award>x</award></answer><number name="n">3</number>"#,
+        r#"<answer name="a"><choiceInput><choice bogus>a</choice><choice credit="1">b</choice></choiceInput></answer><number name="n">3</number>"#,
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(doc.value("n", "value"), Some(3.0), "{src}");
+        let a = doc.resolve_path("a").unwrap();
+        assert_eq!(doc.component_type(a), ComponentType::Answer, "{src}");
+        let errs: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-unsupported-attribute")
+            .collect();
+        assert_eq!(errs.len(), 1, "{src}: {:?}", doc.diagnostics());
+        assert!(errs[0].message.contains("'bogus"), "{}", errs[0].message);
+        let dast =
+            cells_core::dast::load(cells_core::testing::test_utils::dast_json(src).as_bytes())
+                .unwrap();
+        let mut diagnosed: Vec<_> = cells_core::diagnose(&dast)
+            .into_iter()
+            .map(|d| (d.code, d.node))
+            .collect();
+        let mut loaded: Vec<_> = doc.diagnostics().iter().map(|d| (d.code, d.node)).collect();
+        diagnosed.sort();
+        loaded.sort();
+        assert_eq!(diagnosed, loaded, "{src}");
+    }
+}
+
+/// `forAnswer` (ADR 0094): the inputs outside an answer that name it are
+/// its inputs, in document order; a reference its whens read is an input
+/// only where `referencesAreResponses` names it; an input naming no answer
+/// is ignored. The credits are in the answer's spec.
+#[test]
+fn for_answer_inputs_are_the_answers_inputs() {
+    let doc = load(
+        r#"<mathInput name="mi1" forAnswer="$ans1"/><mathInput name="mi2" forAnswer="$ans1"/>
+           <math name="a">x</math><math name="b">y</math>
+           <answer name="ans1"><award><when>$mi1=$a and $mi2=$b</when></award></answer>
+           <mathInput name="mi3" forAnswer="$nothing"/><mathInput name="mi4" forAnswer="$ans2"/>
+           <mathInput name="mi5"/>
+           <answer name="ans2"><award referencesAreResponses="$mi5"><when>$mi3=$a and $mi4=$b and $mi5=$a</when></award></answer>
+           <mathInput name="mi6" forAnswer="$ans3"/>
+           <answer name="ans3">x+1</answer>"#,
+    )
+    .unwrap();
+    let id = |doc: &Document, n: &str| doc.resolve_path(n).unwrap();
+    assert_eq!(inputs(&doc, "ans1"), vec![id(&doc, "mi1"), id(&doc, "mi2")]);
+    assert_eq!(inputs(&doc, "ans2"), vec![id(&doc, "mi4"), id(&doc, "mi5")]);
+    assert_eq!(inputs(&doc, "ans3"), vec![id(&doc, "mi6")]);
+}
+
+/// An answer's inputs of more than one type are no type of the answer when
+/// every award is decided by a `<when>` (D55: what a `<when>` reads is not
+/// part of the type), as values-and-attributes.md's `<mathInput>` and
+/// `<textInput>` read by `$mi = x and $ti = hi` (D68 decision 3). An award
+/// with content there has nothing to compare: refused.
+#[test]
+fn inputs_of_several_types_are_read_by_whens() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/><textInput name="ti"/>
+             <award><when>$mi = x and $ti = hi</when></award></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let a = doc.resolve_path("a").unwrap();
+    for (m, w, credit) in [
+        ("x", "hi", 1.0),
+        ("y", "hi", 0.0),
+        ("x", "ho", 0.0),
+        ("x", "hi", 1.0),
+    ] {
+        common::type_into(&mut doc, "mi", m);
+        let id = doc.intern(w);
+        common::set(&mut doc, "ti", "value", id);
+        doc.submit(a);
+        assert_eq!(doc.value("a", "creditAchieved"), Some(credit), "{m} {w}");
+    }
+    assert_eq!(reference::check(&doc), None);
+    let (code, _) = cells_core::testing::test_utils::load_error(
+        r#"<answer name="a"><mathInput name="m"/><textInput name="t"/><award>1</award></answer>"#,
+    );
+    assert_eq!(code, "cells-unsupported");
+}
+
+/// Text comparisons joined by `and`, `or`, `not` and parentheses in a text
+/// answer's `<when>` (D68 decision 3), each compared as a text.
+#[test]
+fn text_comparisons_join() {
+    for (when, holds) in [
+        ("$ti = hello or $ti = bye", [true, true, false]),
+        ("not ($ti = hello) and $ti != bye", [false, false, true]),
+        (
+            "($ti = hello || $ti = bye) && $ti != bye",
+            [true, false, false],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"><textInput name="ti"/><award><when>{when}</when></award></answer>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{when}: {:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        for (word, holds) in ["hello", "bye", "nope"].into_iter().zip(holds) {
+            let id = doc.intern(word);
+            common::set(&mut doc, "ti", "value", id);
+            doc.submit(a);
+            let credit = if holds { 1.0 } else { 0.0 };
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                Some(credit),
+                "{when}: {word}"
+            );
+        }
+    }
+}
+
+/// Each response's source is named for a host (D84 item 6) as a field
+/// reaches it: the path to its input from the answer, an index included
+/// (`r[2].mi`), for every input written in the answer (item 8). What the
+/// fields hold is in the answer's spec.
+#[test]
+fn each_response_is_named_by_its_path_from_the_answer() {
+    let names = |doc: &Document, n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    let doc = load(
+        r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
+             <award><when>$m1 = 1</when></award></answer>
+           <math name="r2">$a.submittedResponses.m2</math>
+           <answer name="b"><mathInput name="mb"/><award>x</award></answer>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        names(&doc, "a"),
+        [Some("m1".to_string()), Some("m2".to_string())]
+    );
+    assert_eq!(names(&doc, "b"), [Some("mb".to_string())]);
+    let doc = load(
+        r#"<answer name="a"><repeat name="r" for="1 2" valueName="v"><mathInput name="mi"/></repeat>
+             <award><when>$r[1].mi = 1 and $r[2].mi = 2</when></award></answer>
+           <math name="s2">$a.submittedResponses.r[2].mi</math>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        names(&doc, "a"),
+        [Some("r[1].mi".to_string()), Some("r[2].mi".to_string())]
+    );
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A `<when>` in a text answer's award (ADR 0076 step 6): its `$ti` is the
+/// submitted text, so its credit changes on submit alone; an answer of a
+/// `<textInput>` with no `type` is a text answer too (D55).
+#[test]
+fn a_when_in_a_text_answer_reads_the_submitted_text() {
+    for kind in [r#" type="text""#, ""] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"{kind}><textInput name="ti"/><award><when>$ti = hello</when></award><award credit="0.5"><when>$ti != hello</when></award></answer>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code.starts_with("doenet-a")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        for (word, credit) in [("hello", 1.0), ("hi", 0.5), ("hello", 1.0)] {
+            let before = doc.value("a", "creditAchieved");
+            let id = doc.intern(word);
+            common::set(&mut doc, "ti", "value", id);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                before,
+                "{kind} {word}: before submit"
+            );
+            doc.submit(a);
+            assert_eq!(
+                doc.value("a", "creditAchieved"),
+                Some(credit),
+                "{kind} {word}"
+            );
+        }
+        assert_eq!(reference::check(&doc), None);
+    }
+}

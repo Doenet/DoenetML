@@ -1,0 +1,8 @@
+a union of intervals and points, merged: cells 16 · essential 0 · constant 16 · instrs 0 · components 3
+an inequality in its variable: cells 16 · essential 0 · constant 16 · instrs 0 · components 3
+unions, intersections and complements merge: cells 105 · essential 0 · constant 105 · instrs 0 · components 15
+inequalities, equations and memberships: cells 43 · essential 0 · constant 43 · instrs 0 · components 6
+a union with numbers closes the ends: cells 25 · essential 0 · constant 25 · instrs 0 · components 7
+its points, intervals and isolated points: cells 42 · essential 0 · constant 42 · instrs 0 · components 6
+a subset follows its math and its variable: cells 19 · essential 4 · constant 7 · instrs 8 · components 4
+a write to any copy reaches the input: cells 34 · essential 7 · constant 8 · instrs 19 · components 12

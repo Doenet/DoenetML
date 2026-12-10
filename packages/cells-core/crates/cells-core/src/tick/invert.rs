@@ -1,0 +1,642 @@
+//! The inversion engine: requests are gathered per producing instruction,
+//! highest schedule position first, and inverted once; point groups are
+//! kept together through lookahead.
+
+use std::collections::BinaryHeap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// A multiply-shift hash for cell and instruction indices.
+#[derive(Default)]
+struct IndexHasher(u64);
+
+impl Hasher for IndexHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0.rotate_left(5) ^ b as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+        }
+    }
+    fn write_u32(&mut self, n: u32) {
+        self.0 = (self.0.rotate_left(5) ^ n as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+}
+
+type HashMap<K, V> = std::collections::HashMap<K, V, BuildHasherDefault<IndexHasher>>;
+type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
+
+use crate::index::CellIdx;
+use crate::program::Produced;
+use crate::program::{InstrIdx, Program, SymRun};
+use crate::program::{Op, SymKind};
+use crate::sym::Handle;
+use crate::tick::Request;
+
+/// A request on both cells of a point, issued together with others as a
+/// point group: the renderer's whole-shape drag, or the points one inverse
+/// moves at once.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointRequest {
+    /// The point's x and y cells.
+    pub cells: [CellIdx; 2],
+    /// The x and y asked for.
+    pub values: [f64; 2],
+}
+
+/// Tolerance for "this point landed where it was asked to".
+const REALIZED_TOL: f64 = 1e-6;
+
+/// The essential writes a set of requests resolves to.
+#[derive(Debug, Clone, Default)]
+pub struct Inversion {
+    /// (essential cell, value), in resolution order, one entry per cell
+    /// (a later write to the same cell replaces the earlier one in place).
+    pub writes: Vec<(CellIdx, f64)>,
+    /// Requests that could not be inverted or landed on a constant.
+    pub dropped: Vec<Request>,
+    /// Whether two requests wrote one essential cell two different
+    /// values (the later one is in `writes`). A point group whose
+    /// lookahead does is dropped whole (ADR 0006).
+    pub conflicting: bool,
+}
+
+/// Whether two values written to one essential cell are the same: equal
+/// bits (a handle, NaN), or numbers within rounding of each other.
+fn same_write(a: f64, b: f64) -> bool {
+    a.to_bits() == b.to_bits() || (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
+}
+
+/// Resolve requests to essential writes. Requests are gathered per
+/// producing instruction, highest schedule position first, so every
+/// request on an instruction's outputs is known before it is inverted
+/// once; the input requests an inverse produces join the queue. Cells
+/// in `essentials` are essential; a request landing on another
+/// producer-less cell (a constant), or on a cell a `fixed` holds, is
+/// dropped.
+///
+/// `groups` are points requested together: before such a
+/// group is queued the engine asks what each point would actually
+/// become, and if a strict subset is held back, all by the same shift,
+/// the shift is applied to the rest, so a shape dragged against a
+/// constrained point keeps its shape. The same happens to the point
+/// groups an inverse produces.
+pub fn invert_requests(
+    program: &Program,
+    sym: &mut SymRun,
+    cells: &[f64],
+    essentials: std::ops::Range<usize>,
+    requests: &[Request],
+    groups: &[Vec<PointRequest>],
+) -> Inversion {
+    let mut engine = RequestEngine {
+        program,
+        sym: sym.reborrow(),
+        cells,
+        essentials,
+        pending: HashMap::default(),
+        heap: BinaryHeap::new(),
+        queued: HashSet::default(),
+        write_index: HashMap::default(),
+        inversion: Inversion::default(),
+        origin: HashMap::default(),
+    };
+    if let ([r], []) = (requests, groups) {
+        engine.walk(r.cell, r.value, *r);
+    } else {
+        for &r in requests {
+            engine.push(r.cell, r.value, r);
+        }
+    }
+    for g in groups {
+        let origin = g
+            .first()
+            .map(|p| Request {
+                cell: p.cells[0],
+                value: p.values[0],
+            })
+            .unwrap_or(Request {
+                cell: CellIdx::new(0),
+                value: f64::NAN,
+            });
+        engine.push_group(g.clone(), origin);
+    }
+    engine.run();
+    engine.inversion
+}
+
+/// What `cells` would hold for each requested cell if the requests were
+/// applied: invert, overlay the essential writes on a copy, and evaluate
+/// forward the instructions that read a changed value, up to the last
+/// requested cell. The cells are not written; a symbolic instruction's
+/// memo and the document's engine may be. Returns the inversion the
+/// values come from.
+pub fn realize(
+    program: &Program,
+    sym: &mut SymRun,
+    cells: &[f64],
+    essentials: std::ops::Range<usize>,
+    requests: &[(CellIdx, f64)],
+    out: &mut Vec<f64>,
+) -> Inversion {
+    let reqs: Vec<Request> = requests
+        .iter()
+        .map(|&(cell, value)| Request { cell, value })
+        .collect();
+    let inv = invert_requests(program, sym, cells, essentials, &reqs, &[]);
+    let mut scratch = cells.to_vec();
+    for &(c, v) in &inv.writes {
+        scratch[c.index()] = v;
+    }
+    let hi = requests
+        .iter()
+        .filter_map(|&(c, _)| program.producer_of(c))
+        .max();
+    if let Some(hi) = hi {
+        for ins in &program.instrs[..=hi.index()] {
+            if program.any_input_differs(ins, &scratch, cells) {
+                program.step(ins, sym, &mut scratch, None);
+            }
+        }
+    }
+    out.extend(requests.iter().map(|&(c, _)| scratch[c.index()]));
+    inv
+}
+
+/// One run of the inversion engine.
+struct RequestEngine<'a> {
+    program: &'a Program,
+    sym: SymRun<'a>,
+    cells: &'a [f64],
+    essentials: std::ops::Range<usize>,
+    /// Requested value per derived cell awaiting its producer's inverse.
+    pending: HashMap<CellIdx, f64>,
+    /// Producers with pending requests, highest schedule position first.
+    heap: BinaryHeap<InstrIdx>,
+    queued: HashSet<InstrIdx>,
+    /// Position in `inversion.writes` of each essential cell written.
+    write_index: HashMap<CellIdx, usize>,
+    inversion: Inversion,
+    /// The renderer's request each pending cell descends from, for the
+    /// dropped list.
+    origin: HashMap<CellIdx, Request>,
+}
+
+impl RequestEngine<'_> {
+    fn push(&mut self, cell: CellIdx, value: f64, origin: Request) {
+        if self.program.holds.holds(cell, self.cells) {
+            self.inversion.dropped.push(origin);
+            return;
+        }
+        let Some(p) = self.program.producer_of(cell) else {
+            if self.essentials.contains(&cell.index()) {
+                match self.write_index.get(&cell) {
+                    Some(&i) => {
+                        let earlier = &mut self.inversion.writes[i].1;
+                        if !same_write(*earlier, value) {
+                            self.inversion.conflicting = true;
+                        }
+                        *earlier = value;
+                    }
+                    None => {
+                        self.write_index.insert(cell, self.inversion.writes.len());
+                        self.inversion.writes.push((cell, value));
+                    }
+                }
+            } else {
+                self.inversion.dropped.push(origin);
+            }
+            return;
+        };
+        self.pending.insert(cell, value);
+        self.origin.insert(cell, origin);
+        if self.queued.insert(p) {
+            self.heap.push(p);
+        }
+    }
+
+    /// A lone request, with nothing else pending: invert straight down
+    /// through scalar operators, and hand back to the queue at a vector or
+    /// symbolic operator.
+    fn walk(&mut self, mut cell: CellIdx, mut value: f64, origin: Request) {
+        loop {
+            let p = self.program.producer_of(cell);
+            let Some(p) = p.filter(|_| !self.program.holds.holds(cell, self.cells)) else {
+                self.push(cell, value, origin);
+                return;
+            };
+            let op = self.program.instrs[p.index()].op;
+            if matches!(op, Op::Vec(..) | Op::Sym(..)) {
+                self.push(cell, value, origin);
+                return;
+            }
+            match op.invert(self.cells, value) {
+                Some((c, v)) => (cell, value) = (c, v),
+                None => {
+                    self.inversion.dropped.push(origin);
+                    return;
+                }
+            }
+        }
+    }
+
+    /// Queue a point group after the equal-shift rule. A group of several
+    /// points whose inversion writes one essential cell two different
+    /// values (the vertices `$P` and `3$P` of a shape dragged whole, which
+    /// one shift cannot move together) is dropped whole: whichever write
+    /// came later would land it elsewhere than asked (ADR 0006).
+    fn push_group(&mut self, mut pts: Vec<PointRequest>, origin: Request) {
+        if pts.len() >= 2 {
+            let reqs: Vec<(CellIdx, f64)> = pts
+                .iter()
+                .flat_map(|p| p.cells.into_iter().zip(p.values))
+                .collect();
+            let mut realized = Vec::with_capacity(reqs.len());
+            let inv = realize(
+                self.program,
+                &mut self.sym,
+                self.cells,
+                self.essentials.clone(),
+                &reqs,
+                &mut realized,
+            );
+            if inv.conflicting {
+                self.inversion.dropped.push(origin);
+                return;
+            }
+            let mut shift: Option<(f64, f64)> = None;
+            let mut n_held = 0;
+            let mut consistent = true;
+            for (i, p) in pts.iter().enumerate() {
+                let (sx, sy) = (
+                    realized[2 * i] - p.values[0],
+                    realized[2 * i + 1] - p.values[1],
+                );
+                if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
+                    n_held += 1;
+                    match shift {
+                        None => shift = Some((sx, sy)),
+                        Some((px, py))
+                            if (px - sx).abs() <= REALIZED_TOL
+                                && (py - sy).abs() <= REALIZED_TOL => {}
+                        Some(_) => consistent = false,
+                    }
+                }
+            }
+            if let Some((sx, sy)) = shift
+                && consistent
+                && n_held < pts.len()
+                && sx.is_finite()
+                && sy.is_finite()
+            {
+                for p in &mut pts {
+                    p.values[0] += sx;
+                    p.values[1] += sy;
+                }
+            }
+        }
+        for p in pts {
+            self.push(p.cells[0], p.values[0], origin);
+            self.push(p.cells[1], p.values[1], origin);
+        }
+    }
+
+    fn run(&mut self) {
+        let mut desired: Vec<Option<f64>> = Vec::with_capacity(16);
+        let mut produced = Produced::default();
+        while let Some(p) = self.heap.pop() {
+            self.queued.remove(&p);
+            let ins = &self.program.instrs[p.index()];
+            let n_out = ins.op.n_out();
+            desired.clear();
+            let mut origin = None;
+            for k in 0..n_out {
+                let c = ins.out.offset(k);
+                let d = self.pending.remove(&c);
+                if d.is_some() {
+                    origin = origin.or_else(|| self.origin.remove(&c));
+                }
+                desired.push(d);
+            }
+            let origin = origin.unwrap_or(Request {
+                cell: ins.out,
+                value: f64::NAN,
+            });
+            produced.clear();
+            let ok = match ins.op {
+                Op::Vec(n_in, _, v, start) => {
+                    let v = self.program.vecs[v.index()];
+                    let inputs = self.program.operands_at(start, n_in as usize);
+                    let inp: Vec<f64> = inputs.iter().map(|&c| self.cells[c.index()]).collect();
+                    let cur: Vec<f64> = (0..n_out)
+                        .map(|k| self.cells[ins.out.index() + k])
+                        .collect();
+                    v.invert(inputs, &inp, &cur, &desired, &mut produced)
+                }
+                // A math input's value: write the constant expression.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::Evaluate =>
+                {
+                    let expr = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].unwrap();
+                    let h = if d.is_nan() {
+                        f64::NAN
+                    } else {
+                        self.sym.engine.num(d).to_value()
+                    };
+                    produced.write(expr, h);
+                    true
+                }
+                // A subset of the reals: the desired subset, as the
+                // subset writes it, to what it reads (`<subsetOfReals>`).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Subset {
+                            part: crate::sym::SubsetPart::Value,
+                            ..
+                        }
+                    ) =>
+                {
+                    let SymKind::Subset { inequalities, .. } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, 2);
+                    let d = desired[0].unwrap();
+                    let var = self.cells[inputs[1].index()];
+                    let h = if d.is_nan() {
+                        f64::NAN
+                    } else {
+                        let var = (!var.is_nan()).then(|| Handle::from_value(var));
+                        self.sym
+                            .engine
+                            .subset(
+                                Handle::from_value(d),
+                                var,
+                                crate::sym::SubsetPart::Value,
+                                inequalities,
+                            )
+                            .to_value()
+                    };
+                    produced.write(inputs[0], h);
+                    true
+                }
+                // A `<matrix>` of its entries (ADR 0060): a desired matrix
+                // of its size writes each entry that is one cell alone
+                // and changes, an expression to a math cell, its value to
+                // a number; the rest stay.
+                Op::Sym(_, _, s, _)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Instantiate {
+                            post: crate::program::Post::Matrix { .. },
+                            ..
+                        }
+                    ) =>
+                {
+                    let SymKind::Instantiate {
+                        template,
+                        post: crate::program::Post::Matrix { rows, cols, .. },
+                    } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let d = desired[0].unwrap();
+                    let cur = self.cells[ins.out.index()];
+                    let engine = &mut *self.sym.engine;
+                    let leaves = engine.template_entry_cells(template);
+                    let want = (!d.is_nan())
+                        .then(|| engine.matrix_entries(Handle::from_value(d), rows, cols))
+                        .flatten();
+                    let have = (!cur.is_nan())
+                        .then(|| engine.matrix_entries(Handle::from_value(cur), rows, cols))
+                        .flatten();
+                    match want {
+                        Some(want) if want.len() == leaves.len() => {
+                            for (k, (&w, leaf)) in want.iter().zip(&leaves).enumerate() {
+                                if have.as_ref().is_some_and(|h| engine.equals_syntax(h[k], w)) {
+                                    continue;
+                                }
+                                match leaf {
+                                    Some((cell, true)) => {
+                                        produced.write(CellIdx::new(*cell), w.to_value())
+                                    }
+                                    Some((cell, false)) => {
+                                        let v = engine.evaluate(w, None);
+                                        if v.is_finite() {
+                                            produced.write(CellIdx::new(*cell), v);
+                                        }
+                                    }
+                                    None => {}
+                                }
+                            }
+                            true
+                        }
+                        _ => false,
+                    }
+                }
+                // A `<math>` written as a tuple, of its entries' cells (ADR
+                // 0064 §1): a desired tuple of as many entries writes each
+                // that changes, an expression to a math cell, its value to
+                // a number; the rest stay. Any other value is dropped.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Tuple { .. } | SymKind::ListOf { .. }
+                    ) =>
+                {
+                    let (SymKind::Tuple { n, kinds } | SymKind::ListOf { n, kinds }) =
+                        self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    let d = desired[0].unwrap();
+                    let engine = &mut *self.sym.engine;
+                    let want: Option<Vec<Handle>> = (!d.is_nan())
+                        .then(|| {
+                            let d = Handle::from_value(d);
+                            (1..=n as usize)
+                                .map(|k| engine.entry(d, k as f64))
+                                .collect::<Option<Vec<_>>>()
+                                .filter(|_| engine.entry(d, n as f64 + 1.0).is_none())
+                        })
+                        .flatten();
+                    match want {
+                        Some(want) => {
+                            for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
+                                let have = self.cells[input.index()];
+                                if crate::program::texts::kind_at(kinds, i)
+                                    == crate::program::texts::KIND_MATH
+                                {
+                                    let same = !have.is_nan()
+                                        && engine.equals_syntax(Handle::from_value(have), w);
+                                    if !same {
+                                        produced.write(input, w.to_value());
+                                    }
+                                } else {
+                                    let v = engine.evaluate(w, None);
+                                    if v.is_finite() && v != have {
+                                        produced.write(input, v);
+                                    }
+                                }
+                            }
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A bound fraction input's box: the value it is bound to
+                // with that part replaced (the blank's parts are blank),
+                // to what it reads; a blank box written blank.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::FractionPart { .. }
+                    ) =>
+                {
+                    let SymKind::FractionPart { den } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (cur, d) = (self.cells[input.index()], desired[0].unwrap());
+                    let engine = &mut *self.sym.engine;
+                    let blank = |engine: &mut crate::sym::Engine, v: f64| {
+                        if v.is_nan() {
+                            engine.blank()
+                        } else {
+                            Handle::from_value(v)
+                        }
+                    };
+                    let (h, d) = (blank(engine, cur), blank(engine, d));
+                    produced.write(input, engine.with_fraction_part(h, den, d).to_value());
+                    true
+                }
+                // A matrix input's size, read from a value it is bound to
+                // (ADR 0045, ADR 0060): the value resized, written to what
+                // it reads; dropped for a size that is no whole number.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::MatrixSize { .. }
+                    ) =>
+                {
+                    let SymKind::MatrixSize { cols, remembers } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let d = desired[0].unwrap();
+                    let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
+                    let cur = self.cells[inputs[0].index()];
+                    // The largest grid it has had (ADR 0094), when it keeps one.
+                    let memory = remembers
+                        .then(|| self.cells[inputs[1].index()])
+                        .filter(|m| !m.is_nan())
+                        .map(Handle::from_value);
+                    let engine = &mut *self.sym.engine;
+                    let h = if cur.is_nan() {
+                        engine.parse("").expect("the blank expression")
+                    } else {
+                        Handle::from_value(cur)
+                    };
+                    if d.is_finite() && d >= 0.0 && d.fract() == 0.0 {
+                        let (r, c) = engine.matrix_size(h);
+                        let (r, c) = if cols { (r, d as u32) } else { (d as u32, c) };
+                        if remembers {
+                            let merged = engine.remember_grid(memory, h);
+                            let resized = engine.resize_matrix_from(h, r, c, Some(merged));
+                            produced.write(inputs[0], resized.to_value());
+                            produced.write(inputs[1], merged.to_value());
+                        } else {
+                            produced.write(inputs[0], engine.resize_matrix(h, r, c).to_value());
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                // A list with `maxNumber` over a value (D85 item 8): a
+                // value of at most that many entries written through, one
+                // of more dropped, so the edit snaps back.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::ListAtMost { .. }
+                    ) =>
+                {
+                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                        unreachable!("matched above")
+                    };
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].unwrap();
+                    let fits = d.is_nan()
+                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize;
+                    if fits {
+                        produced.write(input, d);
+                    }
+                    fits
+                }
+                // An entry inside a math handle (ADR 0041): the value
+                // with that entry replaced, its head kept, to what it
+                // reads; dropped for an index that names no entry.
+                // An entry of a value read as a list's (ADR 0063) likewise.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Entry | SymKind::ListItem
+                    ) =>
+                {
+                    let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
+                    let inputs = self.program.operands_at(start, 2);
+                    let (h, k) = (self.cells[inputs[0].index()], self.cells[inputs[1].index()]);
+                    let d = desired[0].unwrap();
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
+                            if as_list {
+                                self.sym.engine.with_list_item(h, k, d)
+                            } else {
+                                self.sym.engine.with_entry(h, k, d)
+                            }
+                        })
+                        .flatten();
+                    match written {
+                        Some(w) => {
+                            produced.write(inputs[0], w.to_value());
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A symbolic operator of several outputs asked through
+                // others than its first (a line's coefficients, ADR 0083):
+                // none has an inverse.
+                _ if desired[0].is_none() => false,
+                _ => match ins.op.invert(self.cells, desired[0].unwrap()) {
+                    Some((c, v)) => {
+                        produced.write(c, v);
+                        true
+                    }
+                    None => false,
+                },
+            };
+            if !ok {
+                self.inversion.dropped.push(origin);
+                continue;
+            }
+            if produced.writes.len() == 1 && produced.groups.is_empty() && self.heap.is_empty() {
+                let (c, v) = produced.writes[0];
+                self.walk(c, v, origin);
+                continue;
+            }
+            for &(c, v) in &produced.writes {
+                self.push(c, v, origin);
+            }
+            let groups = std::mem::take(&mut produced.groups);
+            for g in groups {
+                self.push_group(g, origin);
+            }
+        }
+    }
+}

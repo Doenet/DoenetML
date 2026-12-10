@@ -1,0 +1,20 @@
+numbers in increasing order: cells 44 · essential 0 · constant 44 · instrs 0 · components 9
+an operand from an input moves in the order: cells 28 · essential 1 · constant 18 · instrs 6 · components 9
+a write to a sorted entry is dropped: it would move the entry: cells 24 · essential 1 · constant 23 · instrs 0 · components 7
+a write to a shuffled entry lands on the operand it shows: cells 37 · essential 4 · constant 21 · instrs 10 · components 11
+a shuffle holds every operand once, in the order the seed drew: cells 48 · essential 0 · constant 48 · instrs 0 · components 13
+a shuffled value follows its operand, in the place drawn: cells 35 · essential 1 · constant 22 · instrs 10 · components 11
+an invalid type is reported and dropped: cells 22 · essential 0 · constant 22 · instrs 0 · components 5
+points sort by their first coordinate, each entry a point: cells 42 · essential 10 · constant 17 · instrs 13 · components 9
+points sort by the coordinate sortByComponent names: cells 42 · essential 10 · constant 17 · instrs 13 · components 9
+points keep their order by a coordinate they do not have: cells 34 · essential 8 · constant 18 · instrs 8 · components 7
+vectors sort by their displacement: cells 46 · essential 12 · constant 16 · instrs 11 · components 7
+vectors sort by their tail, by the coordinate sortByComponent names: cells 60 · essential 16 · constant 17 · instrs 16 · components 9
+points sort by a prop they have, any spelling: cells 42 · essential 10 · constant 17 · instrs 13 · components 9
+a drag of a shuffled point lands on the point it shows: cells 35 · essential 12 · constant 19 · instrs 4 · components 8
+a drag of a sorted point is dropped: it would move the point: cells 38 · essential 12 · constant 16 · instrs 9 · components 8
+booleans sort false before true, each entry a boolean: cells 32 · essential 0 · constant 32 · instrs 0 · components 10
+a point among other values is refused: cells 10 · essential 2 · constant 8 · instrs 0 · components 3
+components sort by the prop sortByProp names: cells 35 · essential 12 · constant 13 · instrs 9 · components 7
+components given by reference, and a list of them, sort as written ones do: cells 51 · essential 20 · constant 13 · instrs 16 · components 16
+a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

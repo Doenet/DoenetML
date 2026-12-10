@@ -1,0 +1,480 @@
+//! Math in the template graph, as a build stamps it
+//! (`build/expand/math.rs`): an expression instantiated per template, its
+//! leaves the nodes they name, shared by class within a template for an
+//! element no hold makes its own (ADR 0033); numeric math lowered to
+//! operator nodes, once per node of the instantiated expression; symbolic
+//! math a template over its leaves.
+
+use super::*;
+use crate::compile::ir::expr::{Func, Lowered};
+
+/// Stamping, math: an expression instantiated per template, numeric math
+/// lowered to operator nodes, symbolic math a template over its leaves.
+impl<'c> Stamp<'c> {
+    /// Instantiate expression `id` of the plans in template `t`: each
+    /// reference leaf a leaf node reading what it names.
+    pub(super) fn instantiate(&mut self, id: ExprId, t: TemplateId) -> ExprId {
+        let class = self
+            .share_math
+            .then(|| (self.c.plans.expr_class[id.index()], t));
+        if let Some(key) = class
+            && let Some(&done) = self.instantiated.get(&key)
+        {
+            return done;
+        }
+        let e = self.c.plans.arena.get(id).clone();
+        let out = match e {
+            Expr::Num(v) => Expr::Num(v),
+            // `e` and infinity where math is numeric (ADR 0083).
+            Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
+            Expr::Sym(s) => Expr::Sym(s),
+            Expr::Cell(plan) => {
+                let (target, label) = self.math_ref(plan, t);
+                Expr::Cell(self.leaf(target, t, &label))
+            }
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => {
+                let (a, b) = (self.instantiate(a, t), self.instantiate(b, t));
+                e.with_operands(a, b)
+            }
+            Expr::Neg(a) => Expr::Neg(self.instantiate(a, t)),
+            Expr::Call(f, args) => Expr::Call(
+                f,
+                args.into_iter().map(|a| self.instantiate(a, t)).collect(),
+            ),
+            Expr::Shape(xs) => {
+                Expr::Shape(xs.into_iter().map(|a| self.instantiate(a, t)).collect())
+            }
+            Expr::Operator(args) => {
+                Expr::Operator(args.into_iter().map(|a| self.instantiate(a, t)).collect())
+            }
+            Expr::Written(args) => {
+                Expr::Written(args.into_iter().map(|a| self.instantiate(a, t)).collect())
+            }
+        };
+        let done = self.x.push(out);
+        if let Some(key) = class {
+            self.instantiated.insert(key, done);
+        }
+        done
+    }
+
+    /// The node a reference inside math lowered to numbers names, and the
+    /// reference's label: one cell, else a failure (the missing value
+    /// stands in). A text is the number it writes, read in the tick
+    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as a build reads it:
+    /// the read carries the reference's label.
+    fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
+        let (target, label) = self.one_ref(p, t);
+        if self.value_type(target) == PortType::Text {
+            let number = self.op(t, OpSpec::Sym(SymKind::TextAsNumber), vec![target]);
+            self.label(number, target, &label);
+            return (number, Label::new());
+        }
+        (target, label)
+    }
+
+    /// The node a reference inside math names, and the reference's label:
+    /// one cell, else a failure (the missing value stands in).
+    fn one_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
+        let (nodes, label) = self.resolve_ref(p, t, Some(1));
+        let target = match nodes[..] {
+            [one] => self.or_missing(one),
+            _ => {
+                self.fail(Error::BadMath {
+                    text: self.c.ref_display(p),
+                    reason: "a reference inside math must name one cell".into(),
+                });
+                self.or_missing(None)
+            }
+        };
+        (target, label)
+    }
+
+    /// The node standing for a reference leaf inside math, made in
+    /// template `t`: an alias of `target`, so the read can carry the
+    /// reference's label.
+    fn leaf(&mut self, target: GraphNode, t: TemplateId, label: &[Coord]) -> GraphNode {
+        let leaf = self.value(t, Def::Alias(target));
+        self.label(leaf, target, label);
+        leaf
+    }
+
+    /// Lower numeric expression `id` of `x` to operator nodes in template
+    /// `t`. A literal is a shared constant, and goes second where the
+    /// operator allows; `k - b` is `-b + k`, so a request reaches `b`.
+    pub(super) fn lower(&mut self, id: ExprId, t: TemplateId) -> GraphNode {
+        let num = |x: &Arena<GraphNode>, e: ExprId| match x.get(e) {
+            Expr::Num(v) => Some(*v),
+            _ => None,
+        };
+        let e = self.x.get(id).clone();
+        match e {
+            Expr::Num(v) => self.constant(v),
+            Expr::Cell(n) => n,
+            Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
+                unreachable!("lowering a symbolic expression")
+            }
+            Expr::Neg(a) => {
+                let a = self.lower_shared(a, t);
+                self.math_op(OpSpec::Negate, vec![a], t)
+            }
+            Expr::Add(a, b) | Expr::Mul(a, b) => {
+                let spec = match e {
+                    Expr::Add(..) => OpSpec::Add,
+                    _ => OpSpec::Mul,
+                };
+                let (a, b) = match num(&self.x, a) {
+                    Some(_) if num(&self.x, b).is_none() => (b, a),
+                    _ => (a, b),
+                };
+                let (a, b) = (self.lower_shared(a, t), self.lower_shared(b, t));
+                self.math_op(spec, vec![a, b], t)
+            }
+            Expr::Sub(a, b) if num(&self.x, a).is_some() && num(&self.x, b).is_none() => {
+                let (k, b) = (self.lower_shared(a, t), self.lower_shared(b, t));
+                let nb = self.math_op(OpSpec::Negate, vec![b], t);
+                self.math_op(OpSpec::Add, vec![nb, k], t)
+            }
+            Expr::Sub(a, b) | Expr::Div(a, b) | Expr::Pow(a, b) => {
+                let spec = match e {
+                    Expr::Sub(..) => OpSpec::Sub,
+                    Expr::Div(..) => OpSpec::Div,
+                    _ => OpSpec::Pow,
+                };
+                let (a, b) = (self.lower_shared(a, t), self.lower_shared(b, t));
+                self.math_op(spec, vec![a, b], t)
+            }
+            Expr::Call(f, args) => {
+                let mut xs: Vec<GraphNode> =
+                    args.iter().map(|&a| self.lower_shared(a, t)).collect();
+                match f {
+                    Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
+                    Func::Floor => self.math_op(OpSpec::Floor, xs, t),
+                    Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
+                    // More than two arguments fold from the left.
+                    Func::Min | Func::Max => {
+                        let spec = if f == Func::Min {
+                            OpSpec::Min
+                        } else {
+                            OpSpec::Max
+                        };
+                        let first = xs.remove(0);
+                        xs.into_iter()
+                            .fold(first, |acc, x| self.math_op(spec, vec![acc, x], t))
+                    }
+                    _ => match f.lowered().expect("a function of one argument") {
+                        Lowered::Op(spec) => self.math_op(spec, xs, t),
+                        // `1 / f(x)`: a reversed division, so a request
+                        // reaches `f(x)` (and is dropped there).
+                        Lowered::Recip(spec) => {
+                            let fx = self.math_op(spec, xs, t);
+                            let one = self.constant(1.0);
+                            self.math_op(OpSpec::RDiv, vec![fx, one], t)
+                        }
+                        Lowered::OfRecip(spec) => {
+                            let one = self.constant(1.0);
+                            let r = self.math_op(OpSpec::RDiv, vec![xs[0], one], t);
+                            self.math_op(spec, vec![r], t)
+                        }
+                    },
+                }
+            }
+        }
+    }
+
+    /// `lower`, once per node of `x`.
+    fn lower_shared(&mut self, id: ExprId, t: TemplateId) -> GraphNode {
+        if let Some(&n) = self.lowered.get(id.index())
+            && !n.is_none()
+        {
+            return n;
+        }
+        let n = self.lower(id, t);
+        if self.lowered.len() <= id.index() {
+            self.lowered.resize(id.index() + 1, GraphNode::NONE);
+        }
+        self.lowered[id.index()] = n;
+        n
+    }
+
+    /// An operator node lowered from the author's math: a binary one is
+    /// listed for orientation.
+    fn math_op(&mut self, spec: OpSpec, inputs: Vec<GraphNode>, t: TemplateId) -> GraphNode {
+        let binary = inputs.len() == 2;
+        let n = self.op(t, spec, inputs);
+        if binary {
+            self.g.author_ops.push(n);
+        }
+        n
+    }
+
+    /// A math cell from math text `id`, read from template `t`: a constant
+    /// handle without cell leaves, an alias of the leaf when the text is
+    /// one math leaf and nothing else, else a template over its leaves, a
+    /// leaf node per occurrence, each reading what it names or the
+    /// expression it stands for.
+    pub(super) fn sym_source(&mut self, id: ExprId, post: Post, t: TemplateId) -> Def {
+        self.check_sym_text(id);
+        let mut plans = Vec::new();
+        occurrences(&self.c.plans.arena, id, &mut plans);
+        if plans.is_empty() {
+            self.origin = Some(MathOrigin::Constant(id, post));
+            return Def::Const(None);
+        }
+        let mut leaves = Vec::with_capacity(plans.len());
+        let mut math = Vec::with_capacity(plans.len());
+        let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
+        if let (Expr::Cell(_), Post::None, [true]) = (self.c.plans.arena.get(id), post, &math[..]) {
+            return Def::Alias(leaves[0]);
+        }
+        // One reference to a value of several cells alone, read as the
+        // tuple of them (a math input bound to a point, ADR 0089): the
+        // tuple of its cells, whose inverse writes each (ADR 0064 §1), as
+        // a build makes it.
+        if let (
+            Expr::Cell(_),
+            Post::None,
+            [Some((crate::compile::ir::expr::LeafShape::Tuple { .. }, n))],
+        ) = (self.c.plans.arena.get(id), post, &shaped[..])
+            && let Ok(n) = u8::try_from(*n)
+            && usize::from(n) == leaves.len()
+        {
+            return Def::Op(
+                GraphOp::Spec(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 })),
+                leaves,
+            );
+        }
+        if leaves.len() > crate::limits::MAX_REFERENCES {
+            self.fail(Error::BadMath {
+                text: self.sym_text(id),
+                reason: format!("more than {} references", crate::limits::MAX_REFERENCES),
+            });
+        }
+        let template = self.g.templates.len() as u32;
+        self.g.templates.push(TemplateOp {
+            expr: id,
+            post,
+            math,
+            shaped,
+            blank: false,
+        });
+        Def::Op(GraphOp::Template(template), leaves)
+    }
+
+    /// The leaf nodes of reference leaves `plans`, in order, appended to
+    /// `leaves` with whether each is a math leaf: one per occurrence, or,
+    /// where a reference names a value of several cells (ADR 0089), one
+    /// per cell, as a build binds them. Each occurrence's shape and count
+    /// of leaves, `None` for one.
+    fn bind_leaves(
+        &mut self,
+        plans: &[RefId],
+        t: TemplateId,
+        leaves: &mut Vec<GraphNode>,
+        math: &mut Vec<bool>,
+    ) -> Vec<Option<(LeafShape, u32)>> {
+        let mut shaped = Vec::with_capacity(plans.len());
+        for &p in plans {
+            let targets = match self.c.plans.leaf_shapes.get(&p) {
+                None => {
+                    shaped.push(None);
+                    let (target, label) = self.one_ref(p, t);
+                    vec![(target, label)]
+                }
+                Some(&shape) => {
+                    let (mut nodes, label) = self.resolve_ref(p, t, None);
+                    nodes.truncate(shape.cells_read(nodes.len()));
+                    let missing = self.missing;
+                    // Nothing named, or a list of none: the missing value.
+                    if nodes.iter().all(|n| n.is_none() || *n == missing) {
+                        shaped.push(None);
+                        let target = self.or_missing(None);
+                        vec![(target, label)]
+                    } else {
+                        shaped.push(Some((shape, nodes.len() as u32)));
+                        let targets: Vec<(GraphNode, Label)> = nodes
+                            .into_iter()
+                            .map(|n| (self.or_missing(n), label.clone()))
+                            .collect();
+                        if targets
+                            .iter()
+                            .any(|&(n, _)| self.value_type(n) == PortType::Text)
+                        {
+                            self.fail(Error::Unsupported(format!(
+                                "a text value (${}) inside math",
+                                self.c.ref_display(p)
+                            )));
+                        }
+                        targets
+                    }
+                }
+            };
+            for (target, label) in targets {
+                // A text is the expression it writes, parsed in the tick
+                // (REF-5, ADR 0064 §3), as a build binds it: the parse
+                // reads the text through the reference's label.
+                if self.value_type(target) == PortType::Text {
+                    let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![target]);
+                    self.label(parsed, target, &label);
+                    math.push(true);
+                    leaves.push(self.leaf(parsed, t, &[]));
+                    continue;
+                }
+                let (target, is_math) = match self.math_target(target) {
+                    Some(m) => (m, true),
+                    None => (target, false),
+                };
+                math.push(is_math);
+                leaves.push(self.leaf(target, t, &label));
+            }
+        }
+        shaped
+    }
+
+    /// The value prop of element `e` that stands for its expression prop
+    /// `pi`, when it is a lowered `<math>`'s value of math text `id`: the
+    /// numeric math whose expression shows while its value is missing.
+    pub(super) fn lowered_value(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        pi: usize,
+        id: ExprId,
+    ) -> Option<usize> {
+        let vp = self.component_type(Comp::Elem(t, e)).value_of_expr(pi)?;
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        matches!(plan.props.get(vp), Some(Source::Flow(Flow::MathValue(x))) if *x == id)
+            .then_some(vp)
+    }
+
+    /// A lowered math's expression (ADR 0046): math text `id` with `post`,
+    /// made from its leaves only while `value` is missing, as a build makes
+    /// it. Text no build makes an expression of (a `clamp`, text that does
+    /// not parse, no leaf) is NaN, the numeric math's
+    /// expression, and no failure: the value was lowered all the same.
+    pub(super) fn blank_source(
+        &mut self,
+        id: ExprId,
+        post: Post,
+        t: TemplateId,
+        value: GraphNode,
+    ) -> Def {
+        if !self.makes_blank(id) {
+            return Def::Const(Some(f64::NAN));
+        }
+        let mut plans = Vec::new();
+        occurrences(&self.c.plans.arena, id, &mut plans);
+        if plans.is_empty() {
+            return Def::Const(Some(f64::NAN));
+        }
+        let mut leaves = vec![value];
+        let mut math = Vec::with_capacity(plans.len());
+        let shaped = self.bind_leaves(&plans, t, &mut leaves, &mut math);
+        let template = self.g.templates.len() as u32;
+        self.g.templates.push(TemplateOp {
+            expr: id,
+            post,
+            math,
+            shaped,
+            blank: true,
+        });
+        Def::Op(GraphOp::Template(template), leaves)
+    }
+
+    /// Whether a build makes a lowered math's expression of math text
+    /// `id`: recorded, with no function the engine does not read (a
+    /// `clamp`), and parsed.
+    fn makes_blank(&mut self, id: ExprId) -> bool {
+        let c = self.c;
+        let Some(sym) = c.plans.sym_text.get(&id) else {
+            return false;
+        };
+        if c.plans.arena.calls_outside_engine(id) || id_has_leafless_text(c, id) {
+            return false;
+        }
+        let engine = self.engine.get_or_insert_with(crate::sym::Engine::new);
+        match c.plans.sym_trees.get(&id) {
+            Some(cached) => cached
+                .get_or_init(|| sym.parse_tree(c.dast, engine))
+                .is_ok(),
+            None => sym.parse_tree::<RefId>(c.dast, engine).is_ok(),
+        }
+    }
+}
+
+/// Whether math text `id` has no reference leaf: nothing a value of it can
+/// be missing by.
+fn id_has_leafless_text(c: CompiledRef<'_>, id: ExprId) -> bool {
+    let mut plans = Vec::new();
+    occurrences(&c.plans.arena, id, &mut plans);
+    plans.is_empty()
+}
+
+/// Stamping, math text: a symbolic math's text spelled and checked.
+impl Stamp<'_> {
+    /// Math text `id` as spelled.
+    fn sym_text(&self, id: ExprId) -> String {
+        self.c.plans.sym_text[&id].spell(self.c.dast)
+    }
+
+    /// Whether math text `id` is math a build can make, as every build
+    /// checks it: recorded, with no numeric-only function, and parsed (or
+    /// a constant all the same).
+    fn check_sym_text(&mut self, id: ExprId) {
+        let c = self.c;
+        let Some(sym) = c.plans.sym_text.get(&id) else {
+            self.fail(Error::BadMath {
+                text: format!("{:?}", c.plans.arena.get(id)),
+                reason: "no math text recorded".into(),
+            });
+            return;
+        };
+        if self.failure.is_some() {
+            return;
+        }
+        let text = sym.spell(c.dast);
+        if c.plans.arena.has_call(id) {
+            self.fail(Error::BadMath {
+                text,
+                reason: "round, floor, min, max and clamp are for numeric math only".into(),
+            });
+            return;
+        }
+        let engine = self.engine.get_or_insert_with(crate::sym::Engine::new);
+        let parsed;
+        let tree = if let Some(cached) = c.plans.sym_trees.get(&id) {
+            cached.get_or_init(|| sym.parse_tree(c.dast, engine))
+        } else {
+            parsed = sym.parse_tree::<RefId>(c.dast, engine);
+            &parsed
+        };
+        if let Err(reason) = tree
+            && sym.parse_constant(c.dast, engine).is_err()
+        {
+            let reason = reason.clone();
+            self.fail(Error::BadMath { text, reason });
+        }
+    }
+}
+
+/// Every reference leaf of expression `id`, in order, once per occurrence.
+fn occurrences(arena: &Arena<RefId>, id: ExprId, out: &mut Vec<RefId>) {
+    match arena.get(id) {
+        Expr::Cell(p) => out.push(*p),
+        Expr::Num(_) | Expr::Sym(_) => {}
+        Expr::Add(a, b) | Expr::Sub(a, b) | Expr::Mul(a, b) | Expr::Div(a, b) | Expr::Pow(a, b) => {
+            occurrences(arena, *a, out);
+            occurrences(arena, *b, out);
+        }
+        Expr::Neg(a) => occurrences(arena, *a, out),
+        Expr::Call(_, args) | Expr::Operator(args) | Expr::Shape(args) | Expr::Written(args) => {
+            for &a in args {
+                occurrences(arena, a, out);
+            }
+        }
+    }
+}

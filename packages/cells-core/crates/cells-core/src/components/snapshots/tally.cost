@@ -1,0 +1,15 @@
+counts declared categories, in the order declared: cells 27 · essential 0 · constant 27 · instrs 0 · components 15
+the result is an ordinary list: cells 33 · essential 0 · constant 33 · instrs 0 · components 21
+a category written as an expression names its number: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+texts compare as text: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
+booleans compare as true and false: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
+math compares by value when it is a number, else by its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
+a value that is no number equals no category: cells 17 · essential 0 · constant 17 · instrs 0 · components 12
+categories given as components: cells 13 · essential 0 · constant 13 · instrs 0 · components 11
+recounts when a value changes: cells 14 · essential 1 · constant 11 · instrs 1 · components 6
+a repeated category counts in each slot, with a warning: cells 18 · essential 0 · constant 18 · instrs 0 · components 9
+an empty list has nothing to count: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
+with no categories, the distinct values in order, a capped list: cells 36 · essential 0 · constant 36 · instrs 0 · components 12
+with no categories, words and booleans: cells 54 · essential 0 · constant 54 · instrs 0 · components 15
+with no categories, a value that is no number is none: cells 26 · essential 0 · constant 26 · instrs 0 · components 8
+with no categories, the categories follow the values: cells 27 · essential 1 · constant 12 · instrs 8 · components 7

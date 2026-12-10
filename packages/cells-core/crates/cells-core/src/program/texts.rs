@@ -1,0 +1,404 @@
+//! Text in the tick (ADR 0053): what an instruction reads of the document's
+//! strings, and the one place one adds a string while the program runs.
+//!
+//! An operator may read any string a text cell names: a sort compares
+//! texts, a join writes them out. Only a text-valued operator (the join of
+//! a sequence's entries, a value's text, [`SymKind::Join`](super::SymKind::Join))
+//! adds a string, and it interns it: equal text gets the id it already
+//! has, so a text cell's id changes exactly when its text does, which the
+//! recompute's change test and `Eq` on string ids both rely on. A string
+//! added is appended to the session's runtime strings and never removed, so
+//! the table grows by the distinct strings the document has made, never by
+//! the ticks.
+
+use std::collections::HashMap;
+
+use crate::dast::{StrId, StringTable};
+use crate::program::ValueType;
+use crate::sym::{Engine, Handle};
+
+/// The document's strings as a running program reads and adds to them:
+/// the table, its index from text to canonical id, and the session's list
+/// of strings added since load, which every later build appends to its own
+/// table so each keeps its id.
+pub struct Texts<'a> {
+    /// Every string, by id.
+    pub strings: &'a mut StringTable,
+    /// Each string's canonical id, built on first `intern`.
+    pub interned: &'a mut Option<HashMap<String, StrId>>,
+    /// The strings added since load, in the order they were added.
+    pub added: &'a mut Vec<String>,
+}
+
+impl Texts<'_> {
+    /// The same view, reborrowed for a call.
+    pub fn reborrow(&mut self) -> Texts<'_> {
+        Texts {
+            strings: self.strings,
+            interned: self.interned,
+            added: self.added,
+        }
+    }
+
+    /// The string text cell value `v` names; None for no string (NaN,
+    /// missing, or no id of the table).
+    pub fn get(&self, v: f64) -> Option<&str> {
+        (v >= 0.0 && v.fract() == 0.0 && (v as usize) < self.strings.len())
+            .then(|| self.strings.get(StrId::from_value(v)))
+    }
+
+    /// The id `text` has, as a text cell's value; None when the table has
+    /// no such string: a lookup that makes none (a sequence of letters'
+    /// entry, ADR 0104).
+    pub fn find(&mut self, text: &str) -> Option<f64> {
+        self.index().get(text).map(|id| id.to_value())
+    }
+
+    /// Each string's canonical id, built on first use.
+    fn index(&mut self) -> &mut HashMap<String, StrId> {
+        let strings = &*self.strings;
+        self.interned.get_or_insert_with(|| {
+            let mut ids = HashMap::new();
+            for i in StrId::below(strings.len()).rev() {
+                ids.insert(strings.get(i).to_string(), i);
+            }
+            ids
+        })
+    }
+
+    /// The id of `text`, as a text cell's value: the one it has, else a
+    /// new one, appended to the table and to the strings added.
+    pub fn intern(&mut self, text: &str) -> f64 {
+        let strings = &mut *self.strings;
+        let ids = self.interned.get_or_insert_with(|| {
+            let mut ids = HashMap::new();
+            for i in StrId::below(strings.len()).rev() {
+                ids.insert(strings.get(i).to_string(), i);
+            }
+            ids
+        });
+        let id = match ids.get(text) {
+            Some(&id) => id,
+            None => {
+                let id = strings.push(text);
+                ids.insert(text.to_string(), id);
+                self.added.push(text.to_string());
+                id
+            }
+        };
+        id.to_value()
+    }
+}
+
+/// What a cell an operator reads holds, as two bits of a kinds mask
+/// ([`kinds_of`]).
+pub(crate) const KIND_NUMBER: u128 = 0;
+/// A string id.
+pub(crate) const KIND_TEXT: u128 = 1;
+/// An expression handle.
+pub(crate) const KIND_MATH: u128 = 2;
+
+/// The kinds mask of cells of `types`, two bits each, in order: what a
+/// text-reading operator ([`SymKind::Join`](super::SymKind::Join),
+/// [`SymKind::Order`](super::SymKind::Order)) is told of its inputs when
+/// it is bound, since a cell's value does not say what it is.
+pub(crate) fn kinds_of(types: impl Iterator<Item = ValueType>) -> u128 {
+    types.enumerate().fold(0, |mask, (i, ty)| {
+        let k = match ty {
+            ValueType::Number => KIND_NUMBER,
+            ValueType::Text => KIND_TEXT,
+            ValueType::Math => KIND_MATH,
+        };
+        mask | (k << (2 * i))
+    })
+}
+
+/// The kind of input `i` in mask `kinds`.
+pub(crate) fn kind_at(kinds: u128, i: usize) -> u128 {
+    (kinds >> (2 * i)) & 3
+}
+
+/// A number as JavaScript's `String` writes it (`3`, `0.5`, `Infinity`):
+/// what the current core compares a number by among texts.
+pub(crate) fn js_number_text(v: f64) -> String {
+    if v.is_nan() {
+        "NaN".into()
+    } else if v.is_infinite() {
+        if v > 0.0 { "Infinity" } else { "-Infinity" }.into()
+    } else if v == 0.0 {
+        "0".into()
+    } else {
+        format!("{v}")
+    }
+}
+
+/// The text of input value `v` of kind `kind`, as a sort compares it: a
+/// number as JavaScript writes it, a string as it is, an expression as the
+/// engine prints it (empty for blank).
+pub(crate) fn compare_text(engine: &Engine, texts: Option<&Texts>, kind: u128, v: f64) -> String {
+    match kind {
+        KIND_TEXT => texts.and_then(|t| t.get(v)).unwrap_or("").to_string(),
+        KIND_MATH if v.is_nan() => String::new(),
+        KIND_MATH => engine.text(Handle::from_value(v)),
+        _ => js_number_text(v),
+    }
+}
+
+/// What a `<tally>` compares a value or a category by
+/// ([`SymKind::Tally`](super::SymKind::Tally), ADR 0078): a number, or
+/// its text.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum TallyKey {
+    /// A number: one by kind, or an expression that evaluates to one.
+    Number(f64),
+    /// Text: a string, or an expression as the engine prints it.
+    Text(String),
+}
+
+impl TallyKey {
+    /// Whether two keys are equal: two numbers by value, two texts as
+    /// written, a number and a text by the number as JavaScript writes
+    /// it, as the current core's `compareExtractedValues` compares them.
+    pub(crate) fn equals(&self, other: &TallyKey) -> bool {
+        match (self, other) {
+            (TallyKey::Number(a), TallyKey::Number(b)) => a == b,
+            (TallyKey::Text(a), TallyKey::Text(b)) => a == b,
+            (TallyKey::Number(a), TallyKey::Text(b)) | (TallyKey::Text(b), TallyKey::Number(a)) => {
+                js_number_text(*a) == *b
+            }
+        }
+    }
+}
+
+/// A `<tally>`'s distinct values among `keys` and their counts
+/// ([`SymKind::TallyDistinct`](super::SymKind::TallyDistinct), ADR 0086),
+/// into `out`: how many there are, then the 1-based position of the first
+/// key equal to each in order, then how many keys equal it, the missing
+/// value past how many there are. A key that is none is no value. They are
+/// ordered by value when every one is a number, else by their texts (a
+/// number as JavaScript writes it), as the current core's `distinctValues`
+/// sorts them.
+pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
+    let n = keys.len();
+    // The first position of each distinct key, and how many equal it.
+    let mut distinct: Vec<(usize, usize)> = Vec::new();
+    for (i, key) in keys.iter().enumerate() {
+        let Some(key) = key else { continue };
+        match distinct
+            .iter_mut()
+            .find(|(j, _)| keys[*j].as_ref().is_some_and(|d| d.equals(key)))
+        {
+            Some((_, count)) => *count += 1,
+            None => distinct.push((i, 1)),
+        }
+    }
+    let key = |i: usize| keys[i].as_ref().expect("a distinct value has a key");
+    let numeric = distinct
+        .iter()
+        .all(|&(i, _)| matches!(key(i), TallyKey::Number(_)));
+    let text = |k: &TallyKey| match k {
+        TallyKey::Number(x) => js_number_text(*x),
+        TallyKey::Text(s) => s.clone(),
+    };
+    if numeric {
+        distinct.sort_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
+            (TallyKey::Number(a), TallyKey::Number(b)) => {
+                a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
+            }
+            _ => std::cmp::Ordering::Equal,
+        });
+    } else {
+        distinct.sort_by_cached_key(|&(i, _)| text(key(i)));
+    }
+    out.fill(crate::program::MISSING);
+    out[0] = distinct.len() as f64;
+    for (k, &(i, count)) in distinct.iter().enumerate() {
+        out[1 + k] = (i + 1) as f64;
+        out[1 + n + k] = count as f64;
+    }
+}
+
+/// What a tally compares the input `v` of `kind` by; none for a number
+/// that is none (NaN, the missing value) or no expression, which equals
+/// nothing (a malformed `<number>`, as the current core leaves it out).
+pub(crate) fn tally_key(
+    engine: &mut Engine,
+    texts: Option<&Texts>,
+    kind: u128,
+    v: f64,
+) -> Option<TallyKey> {
+    match kind {
+        KIND_TEXT => texts
+            .and_then(|t| t.get(v))
+            .map(|s| TallyKey::Text(s.trim().to_string())),
+        _ if v.is_nan() => None,
+        KIND_MATH => {
+            let h = Handle::from_value(v);
+            let x = engine.evaluate(h, None);
+            Some(if x.is_nan() {
+                TallyKey::Text(engine.text(h))
+            } else {
+                TallyKey::Number(x)
+            })
+        }
+        _ => Some(TallyKey::Number(v)),
+    }
+}
+
+/// `text` as an answer compares it
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals)), as the current
+/// core's `trim().replace(/\s+/, " ")`: trimmed, and its first run of
+/// white space (only the first) made one space; lower-cased when
+/// `case_insensitive`.
+pub(crate) fn answer_text(text: &str, case_insensitive: bool) -> String {
+    let text = text.trim();
+    let mut out = match text.find(char::is_whitespace) {
+        Some(start) => {
+            let rest = &text[start..];
+            let end = rest
+                .find(|c: char| !c.is_whitespace())
+                .map_or(text.len(), |k| start + k);
+            format!("{} {}", &text[..start], &text[end..])
+        }
+        None => text.to_string(),
+    };
+    if case_insensitive {
+        out = out.to_lowercase();
+    }
+    out
+}
+
+/// What a [`SymKind::JoinWith`](super::SymKind::JoinWith) puts between its
+/// inputs' texts (ADR 0058).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Sep {
+    /// `.`: a section's full number, "2.1".
+    Dot,
+    /// A space: a section's automatic title, "Section 2.1".
+    Space,
+    /// Nothing: the texts written one after the other, as a text answer's
+    /// content of text and references is (ADR 0067).
+    Empty,
+}
+
+impl Sep {
+    /// The text it puts between two inputs.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Sep::Dot => ".",
+            Sep::Space => " ",
+            Sep::Empty => "",
+        }
+    }
+}
+
+/// The letters of `n` from 1 (`a` 1, `z` 26, `aa` 27), as the current
+/// core's `numberToLetters`: a sequence of letters' value (ADR 0074).
+pub(crate) fn letters(n: u64, lowercase: bool) -> String {
+    let offset = if lowercase { b'a' } else { b'A' };
+    let mut n = n - 1;
+    let mut out = Vec::new();
+    loop {
+        out.push(offset + (n % 26) as u8);
+        if n < 26 {
+            break;
+        }
+        n = n / 26 - 1;
+    }
+    out.reverse();
+    String::from_utf8(out).expect("ascii letters")
+}
+
+/// The number of the letters `s` is (`a` 1, `z` 26, `aa` 27, in either
+/// case), as the current core's `lettersToNumber`; None for anything else.
+pub(crate) fn letters_number(s: &str) -> Option<f64> {
+    let s = s.trim();
+    if s.is_empty() || !s.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some(
+        s.to_ascii_uppercase()
+            .bytes()
+            .fold(0.0, |n, b| n * 26.0 + f64::from(b - b'A' + 1)),
+    )
+}
+
+/// What a [`SymKind::TextFind`](super::SymKind::TextFind) looks for among
+/// texts, as an index operator does among numbers
+/// ([`Reduction`](super::Reduction)'s `ArgMin`, `ArgMax`, `IndexOf` and
+/// `SearchSorted`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextFind {
+    /// The least: an `<argMin>`'s.
+    Least,
+    /// The greatest: an `<argMax>`'s.
+    Greatest,
+    /// The first equal to the target: an `<indexOf>`'s.
+    Equal,
+    /// Where the target would go: a `<searchSorted>`'s.
+    Place {
+        /// After equal ones rather than before.
+        right: bool,
+        /// Whatever order the values are in.
+        unsorted: bool,
+    },
+}
+
+impl TextFind {
+    /// The 1-based position among `words` (no word: no value, passed
+    /// over) it finds, input 0 the target when it takes one; 0 for none.
+    pub(crate) fn position(self, words: &[Option<String>]) -> f64 {
+        match self {
+            TextFind::Least | TextFind::Greatest => {
+                let mut best: Option<(usize, &String)> = None;
+                for (k, w) in words.iter().enumerate() {
+                    let Some(w) = w else { continue };
+                    let better = match best {
+                        None => true,
+                        Some((_, b)) if self == TextFind::Least => w < b,
+                        Some((_, b)) => w > b,
+                    };
+                    if better {
+                        best = Some((k, w));
+                    }
+                }
+                best.map_or(0.0, |(k, _)| (k + 1) as f64)
+            }
+            TextFind::Equal => match words.split_first() {
+                Some((Some(target), xs)) => xs
+                    .iter()
+                    .position(|x| x.as_ref() == Some(target))
+                    .map_or(0.0, |k| (k + 1) as f64),
+                _ => 0.0,
+            },
+            TextFind::Place { right, unsorted } => {
+                let Some((Some(target), xs)) = words.split_first() else {
+                    return 0.0;
+                };
+                if xs.is_empty() {
+                    return 0.0;
+                }
+                let before = |x: &String| x < target || (right && x == target);
+                if unsorted {
+                    return (xs.iter().flatten().filter(|x| before(x)).count() + 1) as f64;
+                }
+                let ordered = xs
+                    .iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .windows(2)
+                    .all(|w| w[0] <= w[1]);
+                if !ordered {
+                    return 0.0;
+                }
+                let mut index = 1;
+                for (k, x) in xs.iter().enumerate() {
+                    if x.as_ref().is_some_and(before) {
+                        index = k + 2;
+                    }
+                }
+                index as f64
+            }
+        }
+    }
+}

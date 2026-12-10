@@ -1,0 +1,4 @@
+one word, and a number and a word, load: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+basedOnNumber, literal or referred to: cells 19 · essential 1 · constant 15 · instrs 3 · components 5
+text whose nouns only a part-of-speech model finds is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+text that is not literal is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3

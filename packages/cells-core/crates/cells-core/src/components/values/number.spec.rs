@@ -1,0 +1,204 @@
+//! `<number>`: its content read as math and evaluated to a number, and a
+//! literal number a request reaches written by it.
+
+use crate::spec;
+
+spec! {
+    number;
+
+    case "its content is math text, evaluated" {
+        doenet r#"<numberInput name="a" value="3"><label>a</label></numberInput>
+                  <number name="lit">3</number>
+                  <number name="n">2$a^2 - (1 + $a)/2</number>
+                  <number name="k">4 * pi</number>"#;
+        expect { "lit.value" = 3, "n.value" = 16, "k.value" = 4.0 * std::f64::consts::PI }
+        request { "a.value" = 1 }
+        expect { "n.value" = 1 }
+    }
+
+    case "a function of a literal is its value" {
+        doenet r#"<number name="s">sin(1)</number>
+                  <number name="c">5cos(2)</number>
+                  <number name="r">sqrt(2)</number>
+                  <number name="l">log(e^2)</number>
+                  <number name="l10">log10(1000)</number>
+                  <number name="x">exp(1)</number>
+                  <number name="e">e</number>
+                  <number name="t">arctan(1)</number>
+                  <number name="sec">sec(0)</number>
+                  <number name="acot">arccot(1)</number>
+                  <number name="ab">abs(-3)</number>
+                  <number name="ce">ceil(2.1)</number>
+                  <number name="sh">cosh(0)</number>"#;
+        expect {
+            "s.value" = 1f64.sin(), "c.value" = 5.0 * 2f64.cos(), "r.value" = 2f64.sqrt(),
+            "l.value" = 2, "l10.value" = 3, "x.value" = std::f64::consts::E,
+            "e.value" = std::f64::consts::E, "t.value" = std::f64::consts::FRAC_PI_4,
+            "sec.value" = 1, "acot.value" = std::f64::consts::FRAC_PI_4, "ab.value" = 3,
+            "ce.value" = 3, "sh.value" = 1,
+        }
+    }
+
+    case "a function of a number follows it" {
+        doenet r#"<number name="t">1</number>
+                  <mathInput name="mi" bindValueTo="$t"><label>t</label></mathInput>
+                  <number name="s">5sin($t)</number>
+                  <number name="c">cos($t)</number>"#;
+        expect { "s.value" = 5.0 * 1f64.sin(), "c.value" = 1f64.cos() }
+        request { "mi.value" = 2 }
+        expect { "s.value" = 5.0 * 2f64.sin(), "c.value" = 2f64.cos() }
+    }
+
+    case "named constants and division by zero are numbers" {
+        doenet r#"<number name="inf">Infinity</number>
+                  <number name="inf2">∞ + 1</number>
+                  <number name="pos">1/0</number>
+                  <number name="neg">4/-0</number>
+                  <number name="ee">e^2</number>"#;
+        expect {
+            "inf.value" = f64::INFINITY, "inf2.value" = f64::INFINITY,
+            "pos.value" = f64::INFINITY, "neg.value" = f64::NEG_INFINITY,
+            "ee.value" = std::f64::consts::E.powi(2),
+        }
+    }
+
+    case "an indeterminate form is NaN" {
+        doenet r#"<number name="a">0^0</number>
+                  <number name="b">Infinity^0</number>
+                  <number name="c">1^Infinity</number>
+                  <number name="z">0</number>
+                  <number name="d">$z^$z</number>
+                  <number name="e">2^3</number>"#;
+        expect {
+            "a.value" = f64::NAN, "b.value" = f64::NAN, "c.value" = f64::NAN,
+            "d.value" = f64::NAN, "e.value" = 8,
+        }
+    }
+
+    case "a number reading a math cell holds the number its expression is" {
+        // An entry inside a math input's value, a math list's entry, a
+        // function's extremum; a number it names stays one a request
+        // reaches.
+        doenet r#"<mathInput name="mi" prefill="(1, 2, 3)"><label>m</label></mathInput>
+                  <list name="ml">4 5 6</list>
+                  <function name="f">x^4-8x^2+8</function>
+                  <number name="n0">7</number>
+                  <number name="n1" extend="$mi[2]"/>
+                  <number name="n2" extend="$ml[3]"/>
+                  <number name="n3">$f.maxima[1][2]</number>
+                  <number name="n4">$mi[3]</number>
+                  <number name="n5" extend="$n0"/>
+                  <mathInput name="w" bindValueTo="$n5"><label>w</label></mathInput>"#;
+        expect { "n1.value" = 2, "n2.value" = 6, "n3.value" = 8, "n4.value" = 3 }
+        request { "mi.expr" = "(1, x, 9)" }
+        expect { "n1.value" = f64::NAN, "n4.value" = 9 }
+        request { "w.value" = 4 }
+        expect { "n0.value" = 4 }
+    }
+
+    case "an input bound to a literal number writes it" {
+        doenet r#"<number name="n">3</number>
+                  <mathInput name="mi" bindValueTo="$n"><label>n</label></mathInput>
+                  <number name="twice">2 $n</number>"#;
+        request { "mi.value" = 5 }
+        expect { "n.value" = 5, "mi.value" = 5, "twice.value" = 10 }
+    }
+
+    case "an updateValue targeting a literal number sets it" {
+        doenet r#"<number name="n">3</number>
+                  <triggerSet name="t"><label>Go</label><updateValue target="$n" newValue="7"/></triggerSet>"#;
+        act("t", "trigger")
+        expect { "n.value" = 7 }
+    }
+
+    case "dragging a point whose coordinate is a literal number writes it" {
+        doenet r#"<number name="n">3</number>
+                  <graph><point name="p">($n, 0)</point></graph>"#;
+        request { "p.coords" = (8, 0) }
+        expect { "n.value" = 8 }
+    }
+
+    case "a request through a lowered expression lands on the number it reads" {
+        doenet r#"<number name="n">1</number>
+                  <number name="m">3$n + 2</number>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>"#;
+        expect { "m.value" = 5 }
+        request { "mi.value" = 14 }
+        expect { "n.value" = 4, "m.value" = 14 }
+    }
+
+    // Numeric math reads a text as the number it writes, never its
+    // string id: none for `hi`.
+    case "a text inside its math is the number it writes" {
+        doenet r#"<text name="t">hi</text><number name="o">-$t</number>
+                  <text name="u">2</text><number name="p">-$u</number>"#;
+        expect { "o.value" = crate::program::MISSING, "p.value" = -2 }
+    }
+
+    // ADR 0058: a literal is the number it means, a reference follows
+    // what it names.
+    case "display settings are values" {
+        doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
+                  <number name="n" displayDecimals="$k" displaySmallAsZero>1.23456</number>"#;
+        expect { "n.displayDecimals" = 3, "n.displaySmallAsZero" = 1e-14 }
+        request { "k.expr" = "5" }
+        expect { "n.displayDecimals" = 5 }
+    }
+
+    // Where it is drawn in a graph, its anchor.
+    case "a copy shares its referent's anchor unless it gives its own" {
+        doenet r#"<graph>
+                    <number name="n" anchor="(1,2)">3</number>
+                    <number name="same" extend="$n" />
+                    <number name="own" extend="$n" anchor="(5,6)" />
+                  </graph>"#;
+        expect { "same.anchorX" = 1, "own.anchorX" = 5 }
+        request { "n.anchorX" = 4 }
+        expect { "same.anchorX" = 4, "own.anchorX" = 5 }
+    }
+
+    // ADR 0095, as the current core computes them.
+    case "a negative base to a power with an odd denominator is the real root" {
+        doenet r#"<number name="n1">(-8)^(1/3)</number>
+                  <number name="n2">(-27)^(-2/3)</number>
+                  <number name="n3">(-32)^(3/5)</number>
+                  <number name="n4">(-4)^(1/2)</number>"#;
+        expect { "n1.value" = -2, "n2.value" = 1.0 / 9.0, "n3.value" = -8, "n4.value" = f64::NAN }
+    }
+
+    case "calls over numbers are their operators" {
+        doenet r#"<numberInput name="a" value="2.6"><label>a</label></numberInput>
+                  <numberInput name="b" value="-4"><label>b</label></numberInput>
+                  <number name="r">round($a)</number>
+                  <number name="f">floor($a) + 1</number>
+                  <number name="lo">min($a, $b, 0)</number>
+                  <number name="hi">max($a, 2$b)</number>
+                  <number name="c">clamp(3$a, -2*3, 6)</number>
+                  <number name="k">max(1, round(2.5)) + floor(-0.5)</number>"#;
+        expect {
+            "r.value" = 3, "f.value" = 3, "lo.value" = -4, "hi.value" = 2.6, "c.value" = 6,
+            "k.value" = 2,
+        }
+        request { "a.value" = 0.5 }
+        expect { "r.value" = 1, "f.value" = 1, "lo.value" = -4, "hi.value" = 0.5, "c.value" = 1.5 }
+    }
+
+    // ADR 0089: numeric math does not read a value of several cells.
+    case "a point in its math is refused" {
+        doenet r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#;
+        diagnostics["cells-bad-math"]
+    }
+
+    // D88 item 7: `valueOnBlank` is the value when it would be `＿`; a NaN
+    // from a computation stays.
+    case "valueOnBlank" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <number name="n" valueOnBlank="0">$mi</number>
+                  <number name="z" valueOnBlank="7">0/0</number>
+                  <integer name="i" valueOnBlank="2">$mi</integer>
+                  <boolean name="b">isblank($n)</boolean>"#;
+        expect { "n.value" = 0, "i.value" = 2, "b.value" = 0, "z.value" = f64::NAN }
+        request { "mi.expr" = "3.6" }
+        expect { "n.value" = 3.6, "i.value" = 4 }
+    }
+}

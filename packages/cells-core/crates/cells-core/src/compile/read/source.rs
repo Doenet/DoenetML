@@ -1,0 +1,240 @@
+//! Reading the source, which every stage does: an element's literal
+//! attributes, its children, and which of them are content.
+
+use crate::compile::*;
+
+/// Reading the source: an element's literal attributes, its children and which
+/// of them are content. Read-only; run by every stage.
+impl SourceReader<'_> {
+    pub(in crate::compile) fn attr_name_str(&self, el: NodeId, attr: &str) -> Option<StrId> {
+        let d = self.dast;
+        let a = d.attr(el, attr)?;
+        match d.attr_children(a) {
+            [t] if d.kind(*t) == NodeKind::Text => Some(d.str_id(*t)),
+            _ => None,
+        }
+    }
+
+    /// Whether a child node is presentation a renderer reads rather than
+    /// content a planner does: a `<label>` or `<shortDescription>` element.
+    pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
+        self.dast.kind(n) == NodeKind::Element
+            && matches!(self.dast.str(n), "label" | "shortDescription")
+    }
+
+    /// Whether a child node is an input its element owns (ADR 0045): an
+    /// element of an owned type its owner declares (`inner { .. }`), as the
+    /// normalizer writes a fraction input's boxes. A component of its
+    /// owner, which plans it; never content.
+    pub(in crate::compile) fn is_owned_input(&self, n: NodeId) -> bool {
+        self.dast.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(self.dast.str(n)).is_some_and(|ty| {
+                ty.def()
+                    .owner
+                    .is_some_and(|o| o.inner().iter().any(|i| i.ty == ty))
+            })
+    }
+
+    /// Whether a child node is no content of its element: layout
+    /// (`is_blank`), presentation (`is_presentation_child`) or an owned
+    /// input (`is_owned_input`).
+    pub(in crate::compile) fn is_not_content(&self, n: NodeId) -> bool {
+        self.is_blank(n) || self.is_presentation_child(n) || self.is_owned_input(n)
+    }
+
+    /// Children of element `e` have `e` as their parent.
+    pub(in crate::compile) fn child_scope(&self, _t: TemplateId, e: ElemId) -> ElemId {
+        e
+    }
+
+    /// An on/off attribute that may also take a value: present and not
+    /// `false` or `none` (`simplify`, `simplify="full"`).
+    pub(in crate::compile) fn attr_on(&self, el: NodeId, name: &str) -> bool {
+        match self.dast.attr(el, name) {
+            None => false,
+            Some(a) => {
+                let text = self.attr_text(a).unwrap_or_default();
+                !matches!(text.trim().to_ascii_lowercase().as_str(), "false" | "none")
+            }
+        }
+    }
+
+    /// A boolean attribute: present and empty, or `true`.
+    pub(in crate::compile) fn attr_flag(&self, el: NodeId, name: &str) -> bool {
+        match self.dast.attr(el, name) {
+            None => false,
+            Some(a) => {
+                let text = self.attr_text(a).unwrap_or_default();
+                let text = text.trim();
+                text.is_empty() || text.eq_ignore_ascii_case("true")
+            }
+        }
+    }
+
+    pub(in crate::compile) fn attr_text(&self, a: AttrId) -> Option<String> {
+        let d = self.dast;
+        let mut s = String::new();
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Text => s.push_str(d.str(n)),
+                // A reference, or an element (an evaluation a function
+                // macro `$$f(x)` stands for): no literal text.
+                NodeKind::Macro | NodeKind::Element => return None,
+                NodeKind::Other => {}
+            }
+        }
+        Some(s)
+    }
+
+    pub(in crate::compile) fn single_macro(&self, a: AttrId) -> Option<NodeId> {
+        let d = self.dast;
+        let mut found = None;
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Macro if found.is_none() => found = Some(n),
+                NodeKind::Macro | NodeKind::Element => return None,
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Text => return None,
+                NodeKind::Other => {}
+            }
+        }
+        found
+    }
+
+    pub(in crate::compile) fn is_blank(&self, n: NodeId) -> bool {
+        match self.dast.kind(n) {
+            NodeKind::Text => self.dast.str(n).trim().is_empty(),
+            NodeKind::Other => true,
+            // The normalizer's synthesized elements, which outlining
+            // passes over too: a `<graph>`'s `_dynamicChildren`.
+            NodeKind::Element => matches!(self.dast.str(n), "_dynamicChildren" | "_repeatSetup"),
+            _ => false,
+        }
+    }
+
+    pub(in crate::compile) fn literal_attr(&self, a: AttrId, name: &str) -> Result<f64> {
+        let text = self.attr_text(a).ok_or_else(|| {
+            Error::Banned(format!(
+                "'{name}' must be a literal number: it is read before any value is computed"
+            ))
+        })?;
+        text.trim().parse::<f64>().map_err(|_| Error::BadValue {
+            attr: name.into(),
+            text,
+        })
+    }
+
+    /// The element children of `e`.
+    pub(in crate::compile) fn elem_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
+        self.outlined(t).elems[e.index()]
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(k) => Some(*k),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The items of list of components `e` of template `t` (D46 part 2), in
+    /// order: its element and `$ref` children, a list of components among
+    /// them flattened into its own (COLL-4).
+    pub(in crate::compile) fn list_items(&self, t: TemplateId, e: ElemId) -> Vec<Child> {
+        let mut out = Vec::new();
+        for c in &self.outlined(t).elems[e.index()].children {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(x)
+                    if self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(Role::ItemList) =>
+                {
+                    out.extend(self.list_items(t, *x));
+                }
+                other => out.push(other.clone()),
+            }
+        }
+        out
+    }
+
+    /// Whether element `e` of template `t` orders components (a `<sort>`
+    /// or `<shuffle>` of them, D46 part 2): its children are elements
+    /// alone, each an object or content, and its type names a
+    /// `componentOrder`, which it returns.
+    pub(in crate::compile) fn orders_components(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<PropSel> {
+        use crate::components::types::TypeKind;
+        let el = self.outlined(t).elems[e.index()].clone();
+        let order = el.component_type.resolve_prop("componentOrder")?;
+        let d = self.dast;
+        let written_text = el.node != NodeId::NONE
+            && d.children(el.node).iter().any(|&n| match d.kind(n) {
+                NodeKind::Text => !d.str(n).trim().is_empty(),
+                // A reference is a child of it only where outlining made
+                // it one (`add_ordered_refs`), its referent a component; a
+                // value sort's references are pieces, no children.
+                _ => false,
+            });
+        let kids = self.elem_children(t, e);
+        let all = !el.children.is_empty()
+            && kids.iter().all(|&k| {
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.response().is_none()
+                    && ty.list_entry().is_none()
+                    && crate::components::PropType::Is(ty).value_kind().is_none()
+                    && ty.resolve_prop("displacement").is_none()
+                    && ty
+                        .typing()
+                        .is_some_and(|x| matches!(x.kind, TypeKind::Object | TypeKind::Content))
+            });
+        (all && !written_text).then_some(order)
+    }
+
+    /// The type of the items of list of components `e` of template `t`,
+    /// one type for all (D46 part 2): its first element item's.
+    pub(in crate::compile) fn item_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        self.list_items(t, e).iter().find_map(|c| match c {
+            Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),
+            _ => None,
+        })
+    }
+
+    /// [`item_type`](Self::item_type), its first item read through a
+    /// reference where it is one (a copy a `<sort>` of components holds):
+    /// what it names, or that list of components' first item.
+    pub(in crate::compile) fn item_type_through(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        match self.list_items(t, e).first()? {
+            Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),
+            Child::Macro(id) => {
+                let node = self.outlined(t).ref_children[id.index()].node;
+                let p = self.plan_ref_naming(ar, t, e, node).ok()?;
+                let (rt, x) = self.static_target(ar, t, p)?;
+                let ty = self.outlined(rt).elems[x.index()].component_type;
+                if ty.plays(Role::ItemList) {
+                    self.item_type_through(ar, rt, x)
+                } else {
+                    Some(ty)
+                }
+            }
+            Child::Text(_) => None,
+        }
+    }
+
+    /// The text and `$ref` nodes of an element, blanks left out.
+    pub(in crate::compile) fn content_nodes(&self, el: NodeId) -> Vec<NodeId> {
+        let d = self.dast;
+        d.children(el)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) != NodeKind::Element && !self.is_blank(n))
+            .collect()
+    }
+}

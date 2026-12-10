@@ -1,0 +1,19 @@
+text alone is a list of maths, split at its commas: cells 11 · essential 0 · constant 11 · instrs 0 · components 6
+a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
+points written in it make a list of points: cells 15 · essential 4 · constant 11 · instrs 0 · components 5
+its text is its entries joined: cells 26 · essential 0 · constant 26 · instrs 0 · components 12
+a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+a type naming no list is an error, ignored: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
+items of more than one type are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+words written as a list of maths get a hint: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+symbols, and words in a list of texts, get none: cells 18 · essential 0 · constant 18 · instrs 0 · components 11
+tuples written as a list of maths in a graph get a hint: cells 17 · essential 4 · constant 13 · instrs 0 · components 5
+a list of tuples is a list of maths: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+a list of components holds them as items, a group kept whole: cells 38 · essential 12 · constant 23 · instrs 3 · components 12
+a group kept whole is one item, so there is no third: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+content beside a value is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+an li written in it is left out, with a warning: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
+an li in a list of components is left out: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a list of components takes references, nesting and an index that changes: cells 54 · essential 29 · constant 15 · instrs 10 · components 21
+a type naming no object or content is an error, ignored: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+items not of the type named are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

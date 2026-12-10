@@ -1,0 +1,11 @@
+two lines: none when they coincide or are parallel: cells 31 · essential 12 · constant 14 · instrs 3 · components 10
+segments: none when one stops short: cells 31 · essential 12 · constant 14 · instrs 3 · components 8
+hidden by the author: cells 33 · essential 14 · constant 14 · instrs 3 · components 7
+hidden by the author, in text: cells 36 · essential 14 · constant 17 · instrs 3 · components 8
+a line and a circle: two points, one where tangent: cells 39 · essential 12 · constant 16 · instrs 7 · components 11
+two circles: none when they share a center: cells 33 · essential 8 · constant 16 · instrs 5 · components 9
+two polygons: the edges' crossings, each once: cells 92 · essential 14 · constant 23 · instrs 28 · components 17
+a polygon and a circle: cells 57 · essential 12 · constant 18 · instrs 14 · components 11
+one item or none: nothing: cells 19 · essential 8 · constant 11 · instrs 0 · components 5
+three lines: a warning: cells 27 · essential 16 · constant 11 · instrs 0 · components 6
+a point: a warning: cells 23 · essential 10 · constant 13 · instrs 0 · components 5

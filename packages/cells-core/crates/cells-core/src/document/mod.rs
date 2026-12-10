@@ -1,0 +1,506 @@
+//! The loaded document: the cell array, the program that derives cells, and
+//! the columnar component layer that names cells for references and the
+//! renderer.
+
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
+use crate::sym::Handle;
+
+use crate::build::{Repeat, ScopeId, Structure};
+use crate::session::{Counts, MathStore, Session};
+
+use crate::components::{ComponentType, Role, StructureKind, TextKind};
+use crate::dast::{Dast, NodeId, StrId, StringTable};
+use crate::program::{Program, SymRun, SymState, ValueType};
+use crate::tick::eval::{DirtyClosure, Recompute};
+use crate::tick::{Request, TickOutcome};
+
+mod act;
+mod cascade;
+mod copies;
+mod counters;
+mod display;
+mod error_boxes;
+mod functions;
+mod interactive;
+mod just_submitted;
+mod list_items;
+mod load;
+mod outputs;
+mod paths;
+mod request;
+mod sections;
+mod state;
+mod sticky;
+mod styles;
+pub(crate) mod table;
+mod variants;
+
+pub use act::ActionView;
+pub use cascade::Revealed;
+pub use error_boxes::{BoxPlace, ErrorBox};
+pub use list_items::LeadChild;
+pub use load::{LoadOptions, LoadTimings};
+pub(crate) use table::ChildEntry;
+pub use table::{Child, ComponentTable};
+
+pub use crate::index::{CellIdx, CompIdx};
+
+/// Build passes allowed before the structure must have settled, at least: a
+/// document is allowed its structural depth plus one too.
+const MAX_PASSES: usize = 8;
+
+/// No id: the raw `u32` behind every index type's `NONE`, for a caller that reads
+/// the table's columns as `u32`s.
+pub const NONE: u32 = u32::MAX;
+/// Set on a `child_list` entry whose low bits are a string id, not a component.
+pub const TEXT_BIT: u32 = 1 << 31;
+
+/// A loaded document: what one build made (`built`), which a rebuild
+/// replaces, and what outlives every build. It reads as its build
+/// (`Deref<Target = Built>`); what changes a build goes through `built`.
+#[derive(Debug, Clone)]
+pub struct Document {
+    /// What one build made, which a rebuild replaces.
+    pub built: Built,
+    /// What the session has accumulated: carried values, scopes, strings
+    /// interned at runtime.
+    pub session: Session,
+    /// The math every math value is a handle into, which each build of
+    /// the document borrows.
+    pub math: MathStore,
+    /// What the load settled.
+    pub loaded: Loaded,
+    /// How a tick recomputes.
+    recompute: Recompute,
+}
+
+/// What one build of a document made: its cells, program and components.
+#[derive(Debug, Clone)]
+pub struct Built {
+    /// All cells: the constants, then the essential cells, then the
+    /// derived ones.
+    pub cells: Vec<f64>,
+    /// Number of essential cells, which follow the constants.
+    pub n_essential: usize,
+    /// Number of constants, `cells[..n_const]`: values no tick changes.
+    /// The first `n_pool` of them are the session's constant pool.
+    pub n_const: usize,
+    /// Number of pooled constants, `cells[..n_pool]`, the same in every
+    /// build.
+    pub n_pool: usize,
+    /// What each cell's value means.
+    pub value_types: Vec<ValueType>,
+    /// The scheduled instructions, which a tick only reads.
+    pub program: Program,
+    /// What the program's symbolic instructions keep between runs.
+    pub sym: SymState,
+    /// The dirty closure's tables for `program`, built on first use.
+    dirty: Option<DirtyClosure>,
+    /// The components: types, names, children and prop cells.
+    pub components: ComponentTable,
+    /// Names and text: the DAST's table, then the strings the build added,
+    /// then those interned since load.
+    pub strings: StringTable,
+    /// Each string's canonical id, built on first `intern`.
+    interned: Option<HashMap<String, StrId>>,
+    /// Index of the root `<document>` component.
+    pub root: CompIdx,
+    /// What the build made of the document's shape, which a rebuild reads.
+    pub structure: Structure,
+    /// Sticky groups as cells.
+    sticky: Vec<sticky::StickyTable>,
+    /// One bit per cell a renderer may request.
+    interactive: Vec<u64>,
+    /// One bit per interactive cell whose requests are refused.
+    refused: Vec<u64>,
+    /// Which cells the document computes.
+    live: crate::build::Live,
+    /// The components something other than a student presses (ADR 0042),
+    /// in document order: a type with `triggers` not inside another.
+    pub(crate) pressed: Vec<CompIdx>,
+    /// What each answer's credit depends on, which clears its
+    /// `justSubmitted` (ADR 0097), made on first use.
+    watches: std::sync::OnceLock<Vec<just_submitted::Watch>>,
+    /// The answer whose credit each input shows (`Document::input_answer`),
+    /// by input, made on first use.
+    input_answers: std::sync::OnceLock<Vec<Option<CompIdx>>>,
+}
+
+impl std::ops::Deref for Document {
+    type Target = Built;
+
+    fn deref(&self) -> &Built {
+        &self.built
+    }
+}
+
+/// What a document's load settled, which every rebuild carries.
+#[derive(Debug, Clone)]
+pub struct Loaded {
+    /// The source's literal attributes, for a renderer.
+    pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The document as compiled at load, which every rebuild stamps. Kept
+    /// only by a document with a repeat, since one without never rebuilds.
+    pub compiled: Option<Arc<crate::compile::Compiled>>,
+    /// The elements' stable keys, by which saved state names cells.
+    pub(crate) keys: Arc<crate::compile::keys::Keys>,
+    /// The document's structural depth: zero without repeats.
+    pub structural_depth: u32,
+    /// The source's version hash, the version saved state was made in.
+    pub(crate) version: u64,
+    /// The compile's diagnostics.
+    pub(crate) diagnostics: Arc<Vec<crate::diagnostics::Diagnostic>>,
+    /// The document's variant components and variants (ADR 0085).
+    pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The style table of each scope (ADR 0084).
+    pub(crate) styles: Arc<crate::style::StyleTables>,
+    /// For each error diagnostic, by index, the nodes from its cause up to
+    /// the root, and whether the cause is a reference: where its box goes
+    /// (DIAG-8, [`Document::error_boxes`]).
+    pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+}
+
+/// The built document: its cells and program, which are essential or constant,
+/// and a recompute.
+impl Built {
+    /// What a build made, as the document holds it: its strings after
+    /// those interned since load, and its tables of sticky groups and of
+    /// interactive and refused cells.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn new(
+        cells: Vec<f64>,
+        n_essential: usize,
+        n_const: usize,
+        value_types: Vec<ValueType>,
+        program: Program,
+        components: ComponentTable,
+        strings: StringTable,
+        root: CompIdx,
+        structure: Structure,
+        session: &Session,
+        live: crate::build::Live,
+    ) -> Self {
+        let mut strings = strings;
+        // Strings interned before this build keep their ids.
+        for s in &session.runtime_strings {
+            strings.push(s);
+        }
+        let mut built = Built {
+            cells,
+            n_essential,
+            n_const,
+            // The pool the build returned is the front of its cells.
+            n_pool: session.pool.len(),
+            value_types,
+            sym: SymState::new(&program),
+            program,
+            dirty: None,
+            components,
+            strings,
+            interned: None,
+            root,
+            structure,
+            sticky: Vec::new(),
+            interactive: Vec::new(),
+            refused: Vec::new(),
+            live,
+            pressed: Vec::new(),
+            watches: std::sync::OnceLock::new(),
+            input_answers: std::sync::OnceLock::new(),
+        };
+        built.sticky = built.sticky_tables();
+        built.interactive = built.interactive_bits();
+        built.refused = built.refused_bits();
+        built.pressed = built.pressed_components();
+        built
+    }
+
+    /// The essential cells' indices: after the constants.
+    pub fn essentials(&self) -> std::ops::Range<usize> {
+        self.n_const..self.n_const + self.n_essential
+    }
+
+    /// Whether `cell` is essential: a stored value a request may write, which
+    /// no instruction computes.
+    pub fn is_essential(&self, cell: CellIdx) -> bool {
+        self.essentials().contains(&cell.index())
+    }
+
+    /// A constant: a value no tick changes, such as an
+    /// iteration index, a math handle or a `fixed` value. The constants
+    /// come first, the pooled ones before the rest.
+    pub fn is_const(&self, cell: CellIdx) -> bool {
+        cell.index() < self.n_const
+    }
+
+    /// Recompute all derived cells from the essential cells, in `engine`;
+    /// a string a join makes is added to `added`, the session's (ADR 0053).
+    pub(crate) fn recompute(&mut self, engine: &mut crate::sym::Engine, added: &mut Vec<String>) {
+        let mut sym = SymRun {
+            state: &mut self.sym,
+            engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.strings,
+                interned: &mut self.interned,
+                added,
+            }),
+        };
+        self.program.run_all(&mut sym, &mut self.cells);
+    }
+}
+
+impl Loaded {
+    /// What a load settles from `compiled`, which a document with a
+    /// repeat keeps to rebuild from.
+    pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
+        Loaded {
+            literal_attrs: Arc::default(),
+            keys: compiled.plans.keys.clone(),
+            structural_depth: compiled.plans.structural_depth,
+            version: compiled.plans.version,
+            diagnostics: compiled.diagnostics.clone(),
+            variants: compiled.plans.variants.clone(),
+            styles: compiled.styles.clone(),
+            error_chains: Arc::new(error_boxes::error_chains(
+                &compiled.dast,
+                &compiled.diagnostics,
+            )),
+            compiled: compiled.plans.has_repeats().then_some(compiled),
+        }
+    }
+}
+
+/// The document's engine and cells: math parsed and interned, a value written
+/// to an essential cell, a recompute.
+impl Document {
+    /// A document of `built`, the session its build returned, the math it
+    /// is handles into, and what the load settled.
+    pub(crate) fn new(built: Built, session: Session, math: MathStore, loaded: Loaded) -> Self {
+        Document {
+            built,
+            session,
+            math,
+            loaded,
+            recompute: Recompute::default(),
+        }
+    }
+
+    /// Parse math text (what a student typed) into the engine: the value to
+    /// request on a mathInput's `expr` cell. A comma outside brackets is
+    /// refused as invalid input, as text that does not parse is: a math is
+    /// one value (D81 item 3; a `<mathInput list>` takes a list).
+    pub fn parse_math(&mut self, text: &str) -> std::result::Result<f64, String> {
+        if crate::components::one_value::comma_outside_brackets(text) {
+            return Err(format!(
+                "`{}` is several values separated by commas, and a math input holds one",
+                text.trim()
+            ));
+        }
+        self.parse_saved_math(text)
+    }
+
+    /// Parse math text typed into math input `input`: a list where the
+    /// input is a `<mathInput list>`, whose value is a list of maths (D81
+    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    pub fn parse_math_for(
+        &mut self,
+        input: CompIdx,
+        text: &str,
+    ) -> std::result::Result<f64, String> {
+        let list = self
+            .attr_text(input, "list")
+            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"));
+        let keep = !self.splits_symbols(input);
+        if keep && !list {
+            if crate::components::one_value::comma_outside_brackets(text) {
+                return self.parse_math(text);
+            }
+            let opts = crate::sym::ParseOpts {
+                no_split: true,
+                ..Default::default()
+            };
+            return Ok(self.math.engine.parse_as(text, Some(&opts))?.to_value());
+        }
+        if list {
+            self.parse_saved_math(text)
+        } else {
+            self.parse_math(text)
+        }
+    }
+
+    /// Whether what is typed into math input `input` has its multi-letter
+    /// symbols split: unless a literal `splitSymbols="false"` is on the
+    /// input, or on the answer that made it (ADR 0098).
+    pub fn splits_symbols(&self, input: CompIdx) -> bool {
+        let no_split = |c: CompIdx| {
+            self.attr_text(c, "splitSymbols")
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        };
+        let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;
+        !(no_split(input)
+            || (made
+                && self
+                    .parent(input)
+                    .is_some_and(|a| self.component_type(a).tag() == "answer" && no_split(a))))
+    }
+
+    /// Parse math text a document saved, as it was saved: no value it held
+    /// is refused on reading it back.
+    pub(crate) fn parse_saved_math(&mut self, text: &str) -> std::result::Result<f64, String> {
+        Ok(self.math.engine.parse(text)?.to_value())
+    }
+
+    /// The id of `text` in the string table, as a cell value: the value to
+    /// request on a text cell (a `<textInput>`'s). Interns the text if the
+    /// table does not have it yet; equal text gets equal ids.
+    pub fn intern(&mut self, text: &str) -> f64 {
+        crate::program::Texts {
+            strings: &mut self.built.strings,
+            interned: &mut self.built.interned,
+            added: &mut self.session.runtime_strings,
+        }
+        .intern(text)
+    }
+
+    /// The expression a math cell holds, as text; empty when blank, `＿` when
+    /// missing.
+    pub fn math_text(&self, cell: CellIdx) -> String {
+        let h = self.cells[cell.index()];
+        if crate::program::is_missing(h) {
+            crate::document::table::BLANK.into()
+        } else if h.is_nan() {
+            String::new()
+        } else {
+            self.math.engine.text(Handle::from_value(h))
+        }
+    }
+
+    /// The expression a math cell holds as the JavaScript math tree, in
+    /// JSON (`["interval", ["tuple", 1, 2], ["tuple", false, true]]`):
+    /// what text cannot tell apart (an open interval from a tuple); empty
+    /// for a NaN handle.
+    pub fn math_ast(&self, cell: CellIdx) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math.engine.ast_json(Handle::from_value(h))
+        }
+    }
+
+    /// LaTeX of the expression a math cell holds, empty for a NaN handle.
+    pub fn math_latex(&self, cell: CellIdx) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math.engine.latex(Handle::from_value(h))
+        }
+    }
+
+    /// LaTeX of the expression a math cell holds, rounded and written as
+    /// `display` asks (a math's `displayDigits`, `padZeros`, ...), as the
+    /// current core writes a math's `latex`; empty for a NaN handle. A
+    /// number is [`Display::number_latex`](crate::sym::Display::number_latex)'s.
+    pub fn display_latex(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_latex(Handle::from_value(h), display)
+        }
+    }
+
+    /// Text of the expression a math cell holds, rounded and written as
+    /// `display` asks, as the current core writes a math's `text`; the
+    /// blank for a missing value, empty for a NaN handle.
+    pub fn display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if crate::program::is_missing(h) {
+            crate::document::table::BLANK.into()
+        } else if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_text(Handle::from_value(h), display)
+        }
+    }
+
+    /// The expression a math cell holds, rounded as `display` asks, as the
+    /// JavaScript math tree in JSON: a math's `valueForDisplay`. Empty for
+    /// a NaN handle.
+    pub fn display_ast(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
+        let h = self.cells[cell.index()];
+        if h.is_nan() {
+            String::new()
+        } else {
+            self.math
+                .engine
+                .display_ast_json(Handle::from_value(h), display)
+        }
+    }
+
+    /// A `<mathInput>` holds any math value, infinity included (a prop
+    /// marked `infinite`); every other request site rejects an infinite
+    /// ask.
+    fn accepts_infinity(&self, cell: CellIdx) -> bool {
+        (CompIdx::below(self.components.len())).any(|c| {
+            let cells = self.comp_cells(c);
+            self.component_type(c)
+                .prop_defs()
+                .iter()
+                .enumerate()
+                .any(|(pi, d)| d.infinite && cells.get(pi) == Some(&cell))
+        })
+    }
+
+    /// Whether `cell` can hold `value`: any number for a number cell, NaN
+    /// or a string id in the table for a text cell, NaN or a handle in the
+    /// engine for a math cell.
+    pub(super) fn can_hold(&self, cell: CellIdx, value: f64) -> bool {
+        let index_below = |n: usize| value >= 0.0 && value.fract() == 0.0 && value < n as f64;
+        match self.value_types[cell.index()] {
+            ValueType::Number => true,
+            ValueType::Text => value.is_nan() || index_below(self.strings.len()),
+            ValueType::Math => value.is_nan() || index_below(self.math.engine.len()),
+        }
+    }
+
+    /// Recompute all derived cells from the essential cells.
+    pub fn recompute(&mut self) {
+        self.built
+            .recompute(&mut self.math.engine, &mut self.session.runtime_strings);
+    }
+
+    /// Write an essential cell and recompute. Panics if `cell` is derived.
+    pub fn set_essential(&mut self, cell: CellIdx, value: f64) {
+        assert!(self.is_essential(cell), "cell {cell} is derived");
+        self.built.cells[cell.index()] = value;
+        self.recompute();
+    }
+}
+
+/// Heap footprint of a loaded document, by part.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MemoryEstimate {
+    pub cells: usize,
+    pub program: usize,
+    pub components: usize,
+    pub strings: usize,
+    /// Scope table and essential keys kept for rebuilds.
+    pub structure: usize,
+    /// The literal attributes kept for a renderer.
+    pub attrs: usize,
+}
+
+impl MemoryEstimate {
+    pub fn total(&self) -> usize {
+        self.cells + self.program + self.components + self.strings + self.structure + self.attrs
+    }
+}

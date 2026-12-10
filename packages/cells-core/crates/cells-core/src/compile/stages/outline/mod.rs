@@ -1,0 +1,853 @@
+//! Outlining, the compile's first stage: every element, template and name
+//! from the DAST, what a reference reads of each that its own source
+//! settles, container copies' clones, a choice's branches and an answer's
+//! synthetic children. It plans nothing.
+
+mod answer;
+mod blank_text;
+mod choice;
+mod copies;
+mod inner;
+mod lists;
+mod over_iterations;
+mod over_values;
+mod repeat_items;
+
+use crate::compile::*;
+
+/// How a `<list>`'s type settles it ([`Settle::ListByEntry`]).
+type ListSettle =
+    fn(Option<&str>, &[ComponentType]) -> Result<crate::components::values::list::Settled>;
+
+/// Outlining's view: the source, what it settles as it makes it, the rows of
+/// the tables it makes for each element, the [`Outline`] it fills for the
+/// stages after it, and what it needs only while it runs. The driver takes
+/// what it made apart once it is done; nothing writes [`Settled`] after.
+struct Outlining<'a> {
+    /// The source being compiled.
+    dast: &'a Dast,
+    /// What outlining settles, as it makes it.
+    settled: Settled,
+    /// Boxing's and planning's tables: a template's and an element's row
+    /// for each outlining makes.
+    tables: Vec<Tables>,
+    /// What outlining appends to: the reference plans of extends, clones
+    /// and an answer's whens.
+    ar: Arenas,
+    /// What boxing records, outlining's while it runs.
+    boxes: Boxes<'a>,
+    /// What outlining hands on, as it fills it.
+    work: Outline,
+    /// The container copies (`<graph extend="$g"/>`) the walk found, which
+    /// get their clones once every name is in the table.
+    container_copies: Vec<(TemplateId, ElemId)>,
+    /// By (template, element), the container copies expanding now and
+    /// those done: one reached again while it expands is a cycle.
+    expanding: HashSet<(TemplateId, ElemId)>,
+    expanded: HashSet<(TemplateId, ElemId)>,
+    /// The `<repeat for>`s the walk found, whose items take the type of
+    /// what `for` names once every name is in the table.
+    repeat_items: Vec<(TemplateId, ElemId)>,
+    /// The lists that read as one reference, each a list over a math
+    /// value or not by what it names once every name is in the table (ADR
+    /// 0063).
+    over_values: Vec<(TemplateId, ElemId)>,
+    /// Each `<list>`, settled as a typed list once names resolve, with
+    /// how its type settles it.
+    lists: Vec<(TemplateId, ElemId, ListSettle)>,
+    /// The shapes whose `vertices` are one reference, or that extend
+    /// another, each over a repeat's points or not by what it names once
+    /// every name is in the table (ADR 0075).
+    over_iterations: Vec<(TemplateId, ElemId)>,
+    /// By (template, element), the copy a clone's name is visible up to:
+    /// the container copy that made it, so a copy of that copy makes its
+    /// clone's clone visible up to the copy's clone, not further.
+    clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
+    /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
+    /// which no `extend` attribute marks.
+    ref_copies: HashSet<(TemplateId, ElemId)>,
+    /// By (template, copy), the container copies holding a clone of a
+    /// repeat whose items follow its table (ADR 0091): at most one each.
+    derived_clones: HashSet<(TemplateId, ElemId)>,
+    /// The elements holding one of the parser's error nodes (ADR 0096).
+    parse_holders: HashSet<NodeId>,
+    /// Whether the element whose children are being outlined, or the
+    /// nearest one that does not stand as its children, keeps blank text
+    /// (ADR 0096).
+    blank_receiver: bool,
+}
+
+/// Outline `dast`, with what boxing records: what it settles, its rows of
+/// boxing's and planning's tables, the arenas it appended to, the boxes, and
+/// the work it found for the stages after it.
+pub(in crate::compile) fn outline<'a>(
+    dast: &'a Dast,
+    boxes: Boxes<'a>,
+) -> (Settled, Vec<Tables>, Arenas, Boxes<'a>, Outline) {
+    let mut outlining = Outlining::new(dast, boxes);
+    crate::trace::span("outline").run(|| outlining.outline());
+    let Outlining {
+        settled,
+        tables,
+        ar,
+        boxes,
+        work,
+        ..
+    } = outlining;
+    (settled, tables, ar, boxes, work)
+}
+
+/// Outlining: elements, templates and names from the DAST, and what a reference
+/// reads of each; plans nothing (ADR 0030). Writes what it settles
+/// ([`Settled`]) and the work for the stages after it ([`Outline`]).
+impl<'a> Outlining<'a> {
+    /// Outlining of `dast`, with what boxing records: nothing made yet.
+    fn new(dast: &'a Dast, boxes: Boxes<'a>) -> Self {
+        Outlining {
+            dast,
+            settled: Settled::default(),
+            tables: Vec::new(),
+            ar: Arenas::default(),
+            boxes,
+            work: Outline::default(),
+            container_copies: Vec::new(),
+            expanding: HashSet::new(),
+            expanded: HashSet::new(),
+            repeat_items: Vec::new(),
+            over_values: Vec::new(),
+            lists: Vec::new(),
+            over_iterations: Vec::new(),
+            clone_stops: HashMap::new(),
+            ref_copies: HashSet::new(),
+            derived_clones: HashSet::new(),
+            parse_holders: blank_text::parse_holders(dast),
+            blank_receiver: true,
+        }
+    }
+
+    /// Outline the document: what it settles in `settled`, its rows of the
+    /// tables in `tables`, and the work for the stages after it in `work`.
+    fn outline(&mut self) {
+        let dast = self.dast;
+        // Template 0, the document's.
+        self.push_template(None);
+        // Template 0 is the document: its one child is the root component.
+        let doc_el = dast
+            .children(Dast::ROOT)
+            .iter()
+            .copied()
+            .find(|&n| dast.kind(n) == NodeKind::Element && dast.str(n) == "document");
+        let children = match doc_el {
+            Some(el) => vec![Child::Elem(self.add_elem(
+                TemplateId::new(0),
+                el,
+                ROOT_SCOPE,
+            ))],
+            None => {
+                // Synthesize a root when the DAST was not normalized; it is
+                // planned with every element (`plan_synthetic`).
+                let e = self.add_synthetic(TemplateId::new(0), Role::Root.ty(), StrId::NONE);
+                self.work.to_plan.push((TemplateId::new(0), e));
+                let kids = self.add_children(
+                    TemplateId::new(0),
+                    Some(e),
+                    ROOT_SCOPE,
+                    dast.children(Dast::ROOT),
+                    false,
+                );
+                self.outlined_mut(TemplateId::new(0)).elems[e.index()].children = kids;
+                vec![Child::Elem(e)]
+            }
+        };
+        self.outlined_mut(TemplateId::new(0)).children = children;
+        crate::trace::span("lists").run(|| self.settle_lists());
+        crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
+        crate::trace::span("container refs").run(|| self.make_container_refs());
+        {
+            let _s = crate::trace::span("container copies");
+            crate::trace::count("copies", self.container_copies.len());
+            self.expand_container_copies();
+        }
+        crate::trace::span("extends").run(|| self.plan_extends());
+        crate::trace::span("over values").run(|| self.settle_over_values());
+        crate::trace::span("over iterations").run(|| self.settle_over_iterations());
+        crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        crate::trace::span("answer children").run(|| self.add_answer_children());
+        crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
+    }
+
+    /// What outlining has settled so far, read-only: what the readers read.
+    fn rd(&self) -> Reader<'_> {
+        Reader::new(self.dast, &self.settled)
+    }
+
+    /// Outlining's part of template `t`, as made so far.
+    fn outlined(&self, t: TemplateId) -> &Outlined {
+        &self.settled.templates[t.index()]
+    }
+
+    /// Outlining's part of template `t`, to make.
+    fn outlined_mut(&mut self, t: TemplateId) -> &mut Outlined {
+        &mut self.settled.templates[t.index()]
+    }
+
+    /// Adds a template to outlining's part and to the tables; only
+    /// outlining makes one.
+    fn push_template(&mut self, parent: Option<(TemplateId, ElemId)>) -> TemplateId {
+        let t = TemplateId::from_index(self.tables.len());
+        self.settled.templates.push(Outlined {
+            parent,
+            ..Default::default()
+        });
+        self.tables.push(Tables::default());
+        t
+    }
+
+    fn push_elem(
+        &mut self,
+        t: TemplateId,
+        node: NodeId,
+        component_type: ComponentType,
+        name: StrId,
+        name_scope: ElemId,
+    ) -> Result<ElemId> {
+        self.push_elem_visible_to(t, node, component_type, name, name_scope, ROOT_SCOPE)
+    }
+
+    /// `push_elem` whose name is registered only up to ancestor `stop`
+    /// (inclusive): a container copy's children are reached through the
+    /// copy's name, never bare, so they do not make the original ambiguous.
+    fn push_elem_visible_to(
+        &mut self,
+        t: TemplateId,
+        node: NodeId,
+        component_type: ComponentType,
+        name: StrId,
+        name_scope: ElemId,
+        stop: ElemId,
+    ) -> Result<ElemId> {
+        // Only outlining makes and names elements (ADR 0030).
+        let dast = self.dast;
+        self.tables[t.index()].boxes.push(BoxState::Live);
+        let Settled {
+            names, templates, ..
+        } = &mut self.settled;
+        let tpl = &mut templates[t.index()];
+        let name_id = (name != StrId::NONE).then(|| {
+            let s = dast.strings.get(name).trim();
+            let id = match names.ids.get(s) {
+                Some(&id) => id,
+                None => {
+                    let id = NameId::from_index(names.ids.len());
+                    names.ids.insert(s.into(), id);
+                    names.texts.push(s.into());
+                    id
+                }
+            };
+            let by_str = &mut names.by_str;
+            if by_str.len() <= name.index() {
+                by_str.resize(dast.strings.len().max(name.index() + 1), NO_NAME);
+            }
+            by_str[name.index()] = id;
+            id
+        });
+        let e = tpl.elems.len();
+        tpl.elems.push(Elem {
+            node,
+            component_type,
+            name,
+            name_scope,
+            children: Vec::new(),
+            extend: None,
+            cloned: false,
+            copy: if node == NodeId::NONE {
+                CopyKind::Extend
+            } else {
+                dast.copy_kind(node).unwrap_or_default()
+            },
+            planned_as: component_type,
+            body: Body::Plain,
+            clones_pending: false,
+            value: false,
+        });
+        if let Some(id) = name_id {
+            // Two siblings with one name can never be told apart.
+            if !names.siblings.insert((t, name_scope, id)) {
+                let s = dast.strings.get(name).trim().to_string();
+                return Err(Error::DuplicateName(s));
+            }
+            // Visible from every ancestor up to the template root (or `stop`).
+            let mut a = name_scope;
+            loop {
+                names
+                    .by_scope
+                    .entry((t, a, id))
+                    .and_modify(|o| *o = AMBIGUOUS)
+                    .or_insert(ElemId::from_index(e));
+                if a == ROOT_SCOPE || a == stop {
+                    break;
+                }
+                a = tpl.elems[a.index()].name_scope;
+            }
+        }
+        Ok(ElemId::from_index(e))
+    }
+
+    /// The `_error` element standing for boxed node `node`: no children,
+    /// no props, and the element's name, so a reference to it resolves and
+    /// reads as undefined. A name a sibling already holds is left off.
+    fn push_error_elem(&mut self, t: TemplateId, node: NodeId, name_scope: ElemId) -> ElemId {
+        let name = match self.dast.kind(node) {
+            NodeKind::Element => self.rd().attr_name_str(node, "name").unwrap_or(StrId::NONE),
+            _ => StrId::NONE,
+        };
+        // A name a sibling holds fails to register, but the element is
+        // pushed all the same.
+        let e = ElemId::from_index(self.outlined(t).elems.len());
+        let _ = self.push_elem(t, node, Role::Refused.ty(), name, name_scope);
+        self.drop_unregistered_name(t, e);
+        self.boxes
+            .make_box(&self.settled.templates, &mut self.tables, t, e, false);
+        e
+    }
+
+    /// Push element `el`, which holds one of the parser's error nodes and
+    /// cannot show it, as a box that keeps its children (ADR 0096): an
+    /// `_error` with the element's name, no props, and its children
+    /// outlined as any element's, under its name, keeping the blank text
+    /// the element's own type keeps. They are planned and built as usual,
+    /// as the current core's `_error` keeps and renders the children of
+    /// what it replaced.
+    fn push_parse_box(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> ElemId {
+        let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
+        let e = ElemId::from_index(self.outlined(t).elems.len());
+        let _ = self.push_elem(t, el, Role::Refused.ty(), name, name_scope);
+        self.drop_unregistered_name(t, e);
+        let receiver = self.blank_receiver;
+        self.blank_receiver = blank_text::keeps_blank_text(&self.author_tag(el));
+        let keep = self.keeps_blank(el);
+        let d = self.dast;
+        let kids = self.add_children(t, Some(e), e, d.children(el), keep);
+        self.blank_receiver = receiver;
+        self.outlined_mut(t).elems[e.index()].children = kids;
+        self.boxes
+            .make_box_keeping_children(&self.settled.templates, &mut self.tables, t, e);
+        e
+    }
+
+    /// Leaves `e` its name only when the name table holds the name for it:
+    /// a box made for a duplicate name carries none.
+    fn drop_unregistered_name(&mut self, t: TemplateId, e: ElemId) {
+        let el = &self.outlined(t).elems[e.index()];
+        if el.name == StrId::NONE {
+            return;
+        }
+        let names = self.rd().names();
+        let registered = names
+            .id(self.dast.strings.get(el.name))
+            .and_then(|id| names.entry(t, el.name_scope, id))
+            .is_some_and(|x| x == e || x == AMBIGUOUS);
+        if !registered {
+            self.outlined_mut(t).elems[e.index()].name = StrId::NONE;
+        }
+    }
+
+    fn add_synthetic(
+        &mut self,
+        t: TemplateId,
+        component_type: ComponentType,
+        name: StrId,
+    ) -> ElemId {
+        self.push_elem(t, NodeId::NONE, component_type, name, ROOT_SCOPE)
+            .expect("synthetic names are unique")
+    }
+
+    /// The body of item `it` of template `t` when the item's type is a
+    /// repeat-like type with an item of its own (a matrix input's row, a
+    /// repeat over its columns; ADR 0045): a template whose one child is
+    /// that item, made the same way in turn.
+    pub(super) fn add_item_body(&mut self, t: TemplateId, it: ElemId) {
+        let ty = self.outlined(t).elems[it.index()].component_type;
+        let Some(item) = ty.def().item else { return };
+        if !matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. })) {
+            return;
+        }
+        let sub = self.push_template(Some((t, it)));
+        let x = self.add_synthetic(sub, item.ty, StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(x)];
+        self.outlined_mut(t).elems[it.index()].body = Body::Repeat { template: sub };
+        self.add_item_body(sub, x);
+    }
+
+    /// Create an element (and, for a repeat, its template) from a DAST
+    /// element. A boxed node becomes an `_error` element, and so does one
+    /// that fails: each element boxes its own failure, so a failure under
+    /// `el` boxes the innermost failing element and leaves `el` be.
+    fn add_elem(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> ElemId {
+        if self.boxes.prior.contains(&el) {
+            return self.push_error_elem(t, el, name_scope);
+        }
+        // An element holding one of the parser's error nodes that cannot
+        // show it among its contents is an `_error` itself, as in the
+        // current core, keeping its children; the error node's diagnostic
+        // is the one reported (ADR 0096).
+        if self.parse_holders.contains(&el)
+            && !blank_text::shows_child_errors(&self.author_tag(el))
+            && !blank_text::stands_as_children(self.dast.str(el))
+        {
+            // A tag no type has is reported all the same.
+            let tag = self.dast.str(el);
+            if ComponentType::from_tag(tag).is_none() {
+                self.boxes
+                    .record(el, &Error::UnsupportedTag(tag.to_string()));
+            } else {
+                self.boxes.record_quiet(el);
+            }
+            return self.push_parse_box(t, el, name_scope);
+        }
+        let n = self.outlined(t).elems.len();
+        // The blank text its children keep reaches it, or, for one that
+        // stands as its children, its parent (ADR 0096).
+        let receiver = self.blank_receiver;
+        let tag = self.author_tag(el);
+        if !blank_text::stands_as_children(&tag) {
+            self.blank_receiver = blank_text::keeps_blank_text(&tag);
+        }
+        let made = self.add_elem_inner(t, el, name_scope);
+        self.blank_receiver = receiver;
+        match made {
+            Ok(e) => e,
+            // The element is boxed where it fails (ADR 0027): the one
+            // made for it, when it got that far, else a new one.
+            Err(error) if self.outlined(t).elems.len() > n => {
+                let e = ElemId::from_index(n);
+                // A duplicate name was never registered; the box carries
+                // none. Outlining's own row, before it is boxed.
+                self.drop_unregistered_name(t, e);
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                e
+            }
+            Err(error) => {
+                self.boxes.record(el, &error);
+                self.push_error_elem(t, el, name_scope)
+            }
+        }
+    }
+
+    fn add_elem_inner(&mut self, t: TemplateId, el: NodeId, name_scope: ElemId) -> Result<ElemId> {
+        let d = self.dast;
+        let tag = d.str(el);
+        // What the parent declares a child of the tag is, else the tag's
+        // own type (ADR 0055).
+        let parent = (name_scope != ROOT_SCOPE)
+            .then(|| self.outlined(t).elems.get(name_scope.index()))
+            .flatten()
+            .map(|p| p.component_type);
+        let component_type = match parent {
+            Some(p) => p.child_type(tag),
+            None => ComponentType::from_tag(tag),
+        }
+        .ok_or_else(|| match crate::components::values::list::retired(tag) {
+            Some(written) => Error::RetiredListTag {
+                tag: tag.to_string(),
+                written: written.to_string(),
+            },
+            None => Error::UnsupportedTag(tag.to_string()),
+        })?;
+        // `<group rendered="c">` is a conditional content with one case.
+        let component_type = component_type.rewritten(|attr| d.attr(el, attr).is_some());
+        // A sequence whose count follows a value is a structural one (ADR
+        // 0041, decision 2), told from what its attributes hold: literal
+        // numbers, or, for a sequence of letters or math, any text with no
+        // reference, whose count the compile counts (ADR 0074). Its
+        // `length` is a number whatever its type.
+        let typed = match d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a)) {
+            Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
+            None => crate::components::values::typed_sequence::SeqKind::Number,
+        };
+        let component_type = component_type
+            .laid_out(|attr| {
+                d.attr(el, attr).is_none_or(|a| {
+                    self.rd().attr_text(a).is_some_and(|text| {
+                        (typed != crate::components::values::typed_sequence::SeqKind::Number
+                            && attr != "length")
+                            || text
+                                .split_whitespace()
+                                .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
+                    })
+                })
+            })
+            .typed(typed);
+        // A case is a branch its choice makes, never an element of its own.
+        if component_type.plays(Role::Case) {
+            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+        }
+        let machinery = component_type.def().machinery;
+        let repeats = machinery == Some(Machinery::FunctionIterates)
+            || matches!(
+                component_type.structure_kind(),
+                Some(StructureKind::Repeat { .. })
+            );
+        // An extend of a repeat would need its template cloned, which no
+        // stage does; refused rather than built empty (REF-7). A type
+        // whose items follow its table alone (ADR 0091) has nothing in
+        // its body to clone: its copy aliases the table.
+        if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
+            return Err(Error::Banned(format!(
+                "extend on a <{tag}>: reference its iterations instead, as $r[2]"
+            )));
+        }
+        // The same name for an iteration's value and its index would make
+        // one of them unreachable (COMP-5).
+        if repeats {
+            let rd = self.rd();
+            if let (Some(v), Some(i)) = (
+                rd.attr_name_str(el, "valueName"),
+                rd.attr_name_str(el, "indexName"),
+            ) && v == i
+            {
+                return Err(Error::BadValue {
+                    attr: "indexName".into(),
+                    text: format!("{}: it is also the valueName", d.strings.get(v)),
+                });
+            }
+        }
+        let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
+        let e = self.push_elem(t, el, component_type, name, name_scope)?;
+        self.work.to_plan.push((t, e));
+        // A list that reads as one reference is a list over a math value
+        // or not by what it names, once names resolve (ADR 0063).
+        if self.may_be_over_value(el, component_type) {
+            self.over_values.push((t, e));
+        }
+        // A shape whose vertices are one reference is over a repeat's
+        // points or not by what it names, once names resolve (ADR 0075).
+        if component_type.over_iterations().is_some() {
+            self.over_iterations.push((t, e));
+        }
+        if self.is_container_copy(t, e) {
+            self.container_copies.push((t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+        let child_scope = e;
+        match component_type.structure_kind() {
+            _ if machinery == Some(Machinery::FunctionIterates) => {
+                // One hidden tuple per iteration, planned with the element
+                // (`plan_function_iterates`); it is element 0 of the body.
+                let sub = self.push_template(Some((t, e)));
+                let it = self.add_synthetic(sub, Role::Item.ty(), StrId::NONE);
+                self.outlined_mut(sub).children = vec![Child::Elem(it)];
+                self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+            }
+            Some(StructureKind::Repeat { .. }) => {
+                let sub = self.push_template(Some((t, e)));
+                // Hidden iteration components first, so `$v` and `$i` resolve
+                // anywhere inside the template; the repeat plans them
+                // (`plan_iteration_names`). The item is element 0 of the
+                // body: the one its type declares (ADR 0040), or a
+                // `<repeat>`'s tuple (`plan_repeat_for`). A type that reads
+                // no children has its item as its one child.
+                let declared = component_type.def().item.map(|item| item.ty);
+                let value_type = declared.unwrap_or_else(|| Role::Item.ty());
+                if declared.is_some() && !component_type.def().children.built() {
+                    let it = self.add_synthetic(sub, value_type, StrId::NONE);
+                    self.outlined_mut(sub).children = vec![Child::Elem(it)];
+                    self.add_item_body(sub, it);
+                } else {
+                    if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
+                        self.add_synthetic(sub, value_type, vn);
+                        if machinery == Some(Machinery::RepeatFor) {
+                            self.repeat_items.push((t, e));
+                        }
+                    }
+                    if let Some(iname) = self.rd().attr_name_str(el, "indexName") {
+                        self.add_synthetic(sub, Role::Index.ty(), iname);
+                    }
+                    let keep = self.keeps_blank(el);
+                    let mut kids = self.add_children(sub, None, ROOT_SCOPE, d.children(el), keep);
+                    // A repeat's template drops the blank text it starts
+                    // and ends with, as the current core's trims it.
+                    let blank = |k: &Child| matches!(k, Child::Text(s) if d.strings.get(*s).trim().is_empty());
+                    while kids.last().is_some_and(blank) {
+                        kids.pop();
+                    }
+                    let lead = kids.iter().take_while(|k| blank(k)).count();
+                    kids.drain(..lead);
+                    self.outlined_mut(sub).children = kids;
+                }
+                self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+            }
+            // A collect's children are what it gathers: none are written.
+            Some(StructureKind::Transparent { .. }) if machinery == Some(Machinery::Collect) => {}
+            _ if machinery == Some(Machinery::Choice) => self.add_choice(t, e, el)?,
+            // An answer's and an award's element children are components
+            // (inputs, awards, whens); their text and `$ref`s are math the
+            // answer's planner reads. A when's content is a condition.
+            // An answer whose content is `<choice>`s alone holds the
+            // `<choiceInput>` they are sugar for (ADR 0088).
+            _ if machinery == Some(Machinery::Answer)
+                && let Some(choices) = self.rd().answer_choices(el) =>
+            {
+                let kids = self.add_answer_choice_input(t, e, el, &choices);
+                self.outlined_mut(t).elems[e.index()].children = kids;
+            }
+            _ if machinery == Some(Machinery::Answer) || component_type.plays(Role::Award) => {
+                let mut kids = Vec::new();
+                for &n in d.children(el) {
+                    if d.kind(n) == NodeKind::Element {
+                        kids.push(Child::Elem(self.add_elem(t, n, child_scope)));
+                    }
+                }
+                self.outlined_mut(t).elems[e.index()].children = kids;
+            }
+            // A when's content is a condition; an element in it is read
+            // as a value, a component of the when (ADR 0113).
+            _ if component_type.plays(Role::When) => {
+                let values: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| self.rd().is_when_value_element(n))
+                    .collect();
+                if !values.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &values, false);
+                    self.mark_values(t, &kids);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
+            // What a `<considerAsResponses>` names its answer reads (ADR
+            // 0098); it holds no component.
+            _ if component_type.plays(Role::ConsiderAsResponses) => {}
+            // A list's element children are components of it, each read
+            // as a reference to it is (ADR 0041), beside its presentational
+            // ones; its text and `$ref`s are pieces its record holds.
+            _ if component_type.def().children.kind == crate::components::ChildrenKind::List => {
+                let elements: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Element)
+                    .filter(|&n| {
+                        // An `<li>` written directly in a `<list>` is left
+                        // out, with a warning (D46 part 1, item 4).
+                        let out = crate::components::values::list::is_list(component_type)
+                            && crate::components::values::list::leaves_out(d.str(n));
+                        if out {
+                            self.ar.warn(
+                                n,
+                                "doenet-w0212",
+                                &format!(
+                                    "an <{}> in a <list> is left out: it belongs in a <ul> or an <ol>",
+                                    d.str(n)
+                                ),
+                            );
+                        }
+                        !out
+                    })
+                    .collect();
+                if !elements.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &elements, false);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
+            // Children the type reads (`children:`, ADR 0034) are parsed
+            // into its record, not built: a number's value, a point's
+            // constraints. Its presentational children (`<label>`) are
+            // components all the same, for the renderer to read (ADR 0024),
+            // and so are the inputs it owns (ADR 0045), which it plans. A
+            // type that joins its elements (a `<text>`'s, ADR 0053) builds
+            // every element child, which it reads as it shows in text; an
+            // element where a value is read is built, and read as a
+            // reference to it (ADR 0113).
+            _ if !component_type.def().children.built() => {
+                let joins = component_type.def().flags.joins_elements;
+                let presentational: Vec<NodeId> = d
+                    .children(el)
+                    .iter()
+                    .copied()
+                    .filter(|&n| {
+                        self.rd().is_presentation_child(n)
+                            || self.rd().is_owned_input(n)
+                            || (joins && d.kind(n) == NodeKind::Element)
+                            || self.rd().is_value_element(component_type, n)
+                    })
+                    .collect();
+                if !presentational.is_empty() {
+                    let kids = self.add_children(t, Some(e), child_scope, &presentational, false);
+                    let values: Vec<Child> = kids
+                        .iter()
+                        .filter(|k| match **k {
+                            Child::Elem(x) => self.rd().is_value_element(
+                                component_type,
+                                self.outlined(t).elems[x.index()].node,
+                            ),
+                            _ => false,
+                        })
+                        .cloned()
+                        .collect();
+                    self.mark_values(t, &values);
+                    self.outlined_mut(t).elems[e.index()].children = kids;
+                }
+            }
+            _ => {
+                let keep = self.keeps_blank(el);
+                let kids = self.add_children(t, Some(e), child_scope, d.children(el), keep);
+                self.outlined_mut(t).elems[e.index()].children = kids;
+            }
+        }
+        self.settle_outline(t, e, el)?;
+        Ok(e)
+    }
+
+    /// Mark each element among `kids` as written where its parent reads a
+    /// value (ADR 0113): never drawn among its parent's children.
+    pub(super) fn mark_values(&mut self, t: TemplateId, kids: &[Child]) {
+        for k in kids {
+            if let Child::Elem(x) = *k {
+                self.outlined_mut(t).elems[x.index()].value = true;
+            }
+        }
+    }
+
+    /// Settle what a reference to `e` reads that its own source settles,
+    /// as its type declares ([`Settle`]): a `<math>`'s type, from its
+    /// tokenized text; what a `<collect>` (its `componentType`) collects.
+    fn settle_outline(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<()> {
+        let d = self.dast;
+        let component_type = match self.outlined(t).elems[e.index()]
+            .component_type
+            .def()
+            .settle
+        {
+            Some(Settle::FromMathText(settled)) => {
+                let read = self.math_read(el);
+                let mt = self.rd().own_math_text(d.children(el), read);
+                if let Ok(mt) = &mt {
+                    self.outlined_mut(t).elems[e.index()].component_type = settled(mt.tokens());
+                }
+                self.work.math_texts.push(((t, e), mt));
+                return Ok(());
+            }
+            Some(Settle::CollectsByAttr(attr, _)) => {
+                let text = d
+                    .attr(el, attr)
+                    .and_then(|a| self.rd().attr_text(a))
+                    .ok_or(Error::BadCollect)?;
+                ComponentType::from_tag(text.trim())
+                    .filter(|k| k.copyable())
+                    .ok_or_else(|| Error::BadCollectType(text.trim().into()))?
+            }
+            Some(Settle::ListByEntry(settle)) => {
+                self.lists.push((t, e, settle));
+                return Ok(());
+            }
+            None => return Ok(()),
+        };
+        self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
+        Ok(())
+    }
+
+    /// How a `<math>`'s own text is read, from its literal `format`,
+    /// `splitSymbols`, `functionSymbols` (ADR 0083) and
+    /// `parseScientificNotation` (ADR 0104). One written with a
+    /// reference is read by default here; its record refuses it.
+    fn math_read(&self, el: NodeId) -> MathRead {
+        let d = self.dast;
+        let text = |name: &str| d.attr(el, name).and_then(|a| self.rd().attr_text(a));
+        let opts = crate::sym::ParseOpts {
+            latex: text("format").is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+            no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
+            function_symbols: text("functionSymbols").map(|s| {
+                s.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|f| !f.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            }),
+            scientific: text("parseScientificNotation")
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
+        };
+        MathRead {
+            opts: (!opts.is_default()).then_some(opts),
+        }
+    }
+
+    /// Whether element `el` keeps the blank text among its children: its
+    /// type keeps it, and so does the element it reaches (ADR 0096).
+    fn keeps_blank(&self, el: NodeId) -> bool {
+        blank_text::keeps_blank_text(&self.author_tag(el)) && self.blank_receiver
+    }
+
+    /// The tag element `el`'s type has in the current core: its own, or a
+    /// `<division>`'s `type` (`<division type="section">`, as the
+    /// normalizer writes a `<section>`).
+    fn author_tag(&self, el: NodeId) -> String {
+        let d = self.dast;
+        let tag = d.str(el);
+        if tag == "division"
+            && let Some(ty) = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a))
+        {
+            return ty.trim().to_string();
+        }
+        tag.to_string()
+    }
+
+    /// The children `nodes` of an element, outlined. With `keep_blank`
+    /// (an element whose type keeps them, [`blank_text`]), whitespace-only
+    /// text stays as written, as the current core keeps it (ADR 0096).
+    fn add_children(
+        &mut self,
+        t: TemplateId,
+        owner: Option<ElemId>,
+        name_scope: ElemId,
+        nodes: &[NodeId],
+        keep_blank: bool,
+    ) -> Vec<Child> {
+        let d = self.dast;
+        let mut kids = Vec::with_capacity(nodes.len());
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Element => {
+                    let tag = d.str(n);
+                    // Normalizer-synthesized elements: `_repeatSetup` holds
+                    // placeholders the expansion creates itself.
+                    if tag == "_dynamicChildren" || tag == "_repeatSetup" {
+                        continue;
+                    }
+                    kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
+                }
+                // Among the children of a type that does not keep it,
+                // whitespace-only text between lines is layout and would
+                // only become a DOM node; a space between inline items is
+                // content (`The $animal $verb.`).
+                NodeKind::Text
+                    if !keep_blank
+                        && d.str(n).trim().is_empty()
+                        && (d.str(n).contains('\n') || kids.is_empty()) => {}
+                NodeKind::Text => kids.push(Child::Text(d.str_id(n))),
+                NodeKind::Macro => {
+                    if self.boxes.prior.contains(&n) {
+                        kids.push(Child::Elem(self.push_error_elem(t, n, name_scope)));
+                        continue;
+                    }
+                    let tpl = self.outlined_mut(t);
+                    let id = RefChildId::from_index(tpl.ref_children.len());
+                    tpl.ref_children.push(RefChild {
+                        node: n,
+                        owner,
+                        has_index: d.macro_has_index(n),
+                    });
+                    self.work.macros.push((t, id));
+                    kids.push(Child::Macro(id));
+                }
+                // One of the parser's error nodes stands as an `_error`
+                // (ADR 0096).
+                NodeKind::Other if d.is_parse_error(n) => {
+                    kids.push(Child::Elem(self.push_error_elem(t, n, name_scope)));
+                }
+                NodeKind::Other => {}
+            }
+        }
+        kids
+    }
+}

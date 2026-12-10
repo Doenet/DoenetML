@@ -1,0 +1,4 @@
+the initial value, then each value the function of the one before: cells 41 · essential 1 · constant 20 · instrs 20 · components 31
+iterates leave out the initial value: cells 31 · essential 0 · constant 15 · instrs 16 · components 18
+numIterates is floored and at least zero: cells 22 · essential 0 · constant 22 · instrs 0 · components 10
+a function of several variables iterates a tuple: cells 20 · essential 0 · constant 15 · instrs 5 · components 25

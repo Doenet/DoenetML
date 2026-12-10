@@ -1,0 +1,309 @@
+//! `<math>`: its definition and its planner.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::{ComponentType, Settle};
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+
+component! {
+    /// A math, and a `<coords>`, a math whose tuples are vectors.
+    tags {
+        /// `<math>`: lowered to a numeric chain in `value` when its
+        /// expression is all numbers and numeric cells (`expr` is then NaN).
+        /// Otherwise a math cell: `expr` holds an engine handle,
+        /// instantiated from the template whenever a leaf changes (then
+        /// simplified or expanded if the attribute says so), and `value`
+        /// evaluates it (NaN with free symbols).
+        "math" => MathKind::Math,
+        /// `<coords>`: a `<math>` with `createVectors` always on, the
+        /// coordinates of a point as the current core's `Coords.js` holds
+        /// them, which outlining settles as itself whatever its text
+        /// (`<coords extend="$P.coords"/>`, `<coords>(1, 2)</coords>`).
+        "coords" => MathKind::Coords => .settle(Settle::FromMathText(coords_settled)),
+    }
+    flags: [copyable],
+    text: Math(expr, value),
+    settle: FromMathText(settled_type),
+    extend_value: Expr(extended),
+    default_prop: value,
+    // A math written as a tuple keeps one cell per entry, `expr` the
+    // tuple of them (ADR 0064 §1); any other has none.
+    sequence: [entries],
+    props {
+        // Both of a math's props are set by the builder from its children.
+        expr: children { rendered, expr_of: expr },
+        value: children { rendered, expr_of: expr },
+        // How many entries its value holds (ADR 0041, inside the handle).
+        numDimensions: computed(OpSpec::Sym(SymKind::Count), [expr]),
+        // How its value shows (ADR 0058).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        // Shown neither drawn nor in its parent's text; planned as a
+        // display setting is (ADR 0071).
+        hide: display,
+        // 1 when it is written `unordered`, or holds one reference to a
+        // math that is (planned as a display setting is: a sole child's,
+        // ADR 0104); not given (NaN) otherwise.
+        unordered: display,
+        ..anchor
+    }
+    attributes {
+        expand: On,
+        // `full` (bare, `true`), `none` (`false`), or a level short of
+        // full (`numbers`, ADR 0095).
+        simplify: Text,
+        createVectors: On,
+        createIntervals: On,
+        // Read where it is compared (ADR 0041, decision 7): a comparison
+        // with this math alone on a side matches entries in any order.
+        unordered: On,
+        // How its text is read (ADR 0083), as written: read while
+        // outlining (`Outline::math_read`), refused with a reference.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        // Numbers in scientific notation (`1E-15`), read while outlining
+        // as `format` is (ADR 0104).
+        parseScientificNotation: Bool(false),
+        // What a full simplify may assume (`x > 0`, `x elementof R`; ADR
+        // 0102): a relation, an `and` of them, or a list of either.
+        assumptions: Math,
+        // Its value when it would be `＿` (D88 item 7).
+        valueOnBlank: Math,
+    }
+    // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
+    children: Math,
+    planner: Plan(plan),
+}
+
+/// The position of `expr`: the engine handle of the expression; NaN when numeric.
+pub const EXPR: usize = Props::AT.expr;
+/// The position of `value`: the expression's numeric value.
+pub const VALUE: usize = Props::AT.value;
+
+/// A math's props: its expression, with `post` applied, and its value.
+pub(crate) fn props_of(id: ExprId, post: Post) -> Vec<Source> {
+    wiring_of(id, post).finish().0
+}
+
+/// A math that `extend="$x.prop"` makes of the value: expression `id`,
+/// a leaf of it, unsimplified.
+pub(crate) fn extended(id: ExprId) -> Vec<Source> {
+    props_of(id, Post::None)
+}
+
+/// A math's wiring: its expression, with `post` applied, and its value.
+fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
+    wiring_of_type(ComponentType::Math, id, post)
+}
+
+/// What a math's planner is handed by its tag: a `<math>`, or a
+/// `<coords>`, whose tuples are always vectors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MathKind {
+    /// A `<math>`.
+    Math,
+    /// A `<coords>`: `createVectors` always on.
+    Coords,
+}
+
+/// A coords is a coords whatever its text.
+fn coords_settled(_: &[Token]) -> ComponentType {
+    ComponentType::Coords
+}
+
+/// The wiring of a type whose props are a math's (`expr`, `value`), as a
+/// math's: an `<interval>`'s.
+pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
+    let mut wiring = ElemWiring::of(ty);
+    wiring.set_planned(Planned {
+        expr: Source::Flow(Flow::MathHandle(id, post)).into(),
+        value: Source::Flow(Flow::MathValue(id)).into(),
+    });
+    wiring
+}
+
+/// `wiring` with its expression that of `valueOnBlank` where it would be
+/// `＿` (D88 item 7): a math holding a blank part
+/// keeps it (item 8).
+fn on_blank(
+    ctx: &mut PlanCtx<'_, '_>,
+    mut wiring: ElemWiring,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+) -> Result<ElemWiring> {
+    let fallback = ctx.lenient_math(nodes)?;
+    let (number, math_ref) = ctx.math_shape(id);
+    // A number as written is never blank.
+    if number {
+        return Ok(wiring);
+    }
+    // Its value reads its own `expr` (`Flow::MathValue`), so follows.
+    let expr = Props::PORTS.expr;
+    let own_expr = wiring.take(expr);
+    let held_expr = wiring.hidden(own_expr);
+    let fallback_expr = wiring.hidden(Source::sym_expr(fallback, Post::None));
+    let nan_blank = wiring.hidden(Source::constant(f64::from(u8::from(math_ref))));
+    wiring.replace(
+        expr,
+        Source::computed(
+            OpSpec::Sym(SymKind::MathOnBlank),
+            vec![held_expr, fallback_expr, nan_blank],
+        ),
+    );
+    Ok(wiring)
+}
+
+/// A math simplified under its `assumptions` (ADR 0104): its expression,
+/// its tuples and pairs made vectors and intervals as `shapes` asks, then
+/// [`SymKind::SimplifyAssuming`] of it and the assumptions, which may
+/// follow a value.
+fn assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+    expand: bool,
+    shapes: (bool, bool),
+) -> Result<ElemWiring> {
+    let mut wiring = ElemWiring::of(ty);
+    let assumed = ctx.lenient_math(nodes)?;
+    let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
+    let held = wiring.hidden(Source::sym_expr(
+        id,
+        Post::None.with_shapes(shapes.0, shapes.1),
+    ));
+    wiring.set_planned(Planned {
+        expr: Wire::computed(
+            OpSpec::Sym(SymKind::SimplifyAssuming { expand }),
+            vec![held, assumed],
+        ),
+        value: Source::Flow(Flow::MathValue(id)).into(),
+    });
+    Ok(wiring)
+}
+
+/// What a math does to its expression, from its `expand` and `simplify`.
+pub(crate) fn post_of(expand: bool, simplify: bool) -> Post {
+    if expand {
+        Post::Expand
+    } else if simplify {
+        Post::Simplify
+    } else {
+        Post::None
+    }
+}
+
+/// What a math does to its expression, from its `simplify` as written
+/// (none when not written; a level short of full, ADR 0095) and its
+/// `expand`; a `simplify` the current core does not name is refused.
+pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
+    use crate::program::Simplify;
+    let level = match simplify {
+        None => Simplify::None,
+        Some(text) => crate::program::simplify_level(text).ok_or_else(|| {
+            Error::Unsupported(format!(
+                "simplify=\"{}\": not none, full, numbers, numbersPreserveOrder or normalizeOrder",
+                text.trim()
+            ))
+        })?,
+    };
+    Ok(match level {
+        // Expanded rather than simplified when both are asked, as before.
+        Simplify::Full => post_of(expand, true),
+        level => Post::of_level(level, expand),
+    })
+}
+
+/// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
+/// one written as a tuple holding its entries ([`holds_entries`]).
+pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
+    let _ = toks;
+    ComponentType::Math
+}
+
+/// Whether a `<math>` written as a tuple of `n` entries holds them in
+/// cells of its own (ADR 0064 §1): every tuple, of two entries or more.
+pub(crate) fn holds_entries(n: usize) -> bool {
+    n >= 2
+}
+
+/// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
+/// its text plans to (a number chain where it is numeric, which a request
+/// writes, a math cell where it is symbolic), and its expression the tuple
+/// of them, whose inverse writes each entry it changes.
+fn with_entry_cells(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    entries: Vec<ExprId>,
+) -> Result<ElemWiring> {
+    let n = entries.len();
+    let Ok(n8) = u8::try_from(n) else {
+        return Err(Error::Unsupported(format!("a tuple of {n} entries")));
+    };
+    // A literal or a reference as itself; any other entry lowered where
+    // numeric, else a math cell.
+    let cells: Vec<Wire> = entries
+        .into_iter()
+        .map(|id| match ctx.plan_expr(id) {
+            Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
+            planned => planned.into(),
+        })
+        .collect();
+    let mut wiring = ElemWiring::with_list(ty, n);
+    wiring.set_sequence("entries", cells);
+    let ports = wiring.sequence_ports("entries");
+    let at = Props::PORTS;
+    wiring.set_planned(Planned {
+        expr: Wire::computed(OpSpec::Sym(SymKind::Tuple { n: n8, kinds: 0 }), ports),
+        value: Source::value_of(at.expr, at.expr).into(),
+    });
+    Ok(wiring)
+}
+
+/// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
+/// or a math cell, simplified or expanded as its attributes say.
+/// A `<coords>` ([`MathKind::Coords`]) is planned as a math whose tuples
+/// are vectors.
+fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let coords = kind == MathKind::Coords;
+    Ok(match ctx.parsed_math()? {
+        ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries)?,
+        ParsedMath::Expr(id) => {
+            let attrs = Attrs::of(ctx.record());
+            // Tuples made vectors and pairs made intervals before the rest
+            // (ADR 0041, decision 8).
+            let post = level_post(attrs.simplify.as_deref(), attrs.expand)?;
+            let shapes = (attrs.createVectors || coords, attrs.createIntervals);
+            let full = matches!(
+                attrs
+                    .simplify
+                    .as_deref()
+                    .and_then(crate::program::simplify_level),
+                Some(crate::program::Simplify::Full)
+            );
+            let wiring = match &attrs.assumptions {
+                Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
+                _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
+            };
+            match &attrs.valueOnBlank {
+                Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
+                None => wiring,
+            }
+        }
+    })
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "math.spec.rs"]
+mod spec;
+
+#[cfg(test)]
+#[path = "coords.spec.rs"]
+mod coords_spec;

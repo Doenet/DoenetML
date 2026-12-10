@@ -1,0 +1,96 @@
+//! Value lists as static sequences (ADR 0041, step 2), where the core's
+//! machinery is the point: a write through a math entry to its piece, a
+//! point list's rows, how `asList` joins the entries, a repeat over a
+//! list, and what a math with commas in a list suggests. What a list
+//! holds is in the typed lists' specs (`src/components/values/`).
+
+mod common;
+use cells_core::Document;
+use cells_core::testing::reference;
+use cells_core::testing::test_utils::{load, load_error};
+use common::*;
+
+fn text(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// A piece is given state: a write through its entry lands on it, and a
+/// list reading it follows.
+#[test]
+fn a_write_through_a_math_entry_lands_on_its_piece() {
+    let options = cells_core::LoadOptions {
+        classify: false,
+        prune: false,
+        ..Default::default()
+    };
+    let src = r#"<list name="l">x y</list>
+           <list name="c">$l z</list>
+           <p name="p">$c</p>"#;
+    let json = cells_core::testing::test_utils::dast_json(src);
+    let (mut doc, _) = Document::load(json.as_bytes(), options).unwrap();
+    assert_eq!(text(&doc, "p"), "x, y, z");
+    let h = doc.parse_math("w^2").unwrap();
+    set_unchecked(&mut doc, "c", "math2", h);
+    assert_eq!(text(&doc, "p"), "x, w², z");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A math is one value (D81): a `<math>` written in a list with a comma
+/// outside brackets is `doenet-e0098`, whose message suggests the list
+/// itself. That one in brackets is one entry is in `math_list.spec.rs`.
+#[test]
+fn a_math_with_commas_in_a_list_suggests_the_list() {
+    let (code, message) = load_error(r#"<list type="number"><math>1,2,3</math></list>"#);
+    assert_eq!(code, "doenet-e0098");
+    assert!(message.contains("1, 2, 3"), "{message}");
+}
+
+/// A point list's own points show as pairs, and each is a row of the
+/// list: `$pl[2]` is a point (ADR 0041, step 3).
+#[test]
+fn a_point_list_shows_its_points_and_its_entries_are_rows() {
+    let doc = load(
+        r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
+           <p name="p">$pl</p>
+           <list type="number" name="nl"><number name="a">5</number> 6</list>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
+    let row = doc.resolve_path("pl[2]").unwrap();
+    assert_eq!(doc.component_type(row).tag(), "point");
+    assert_eq!(doc.parent(row), doc.resolve_path("pl"));
+    // An authored entry of the entry's type is its own row; another is made.
+    assert_eq!(doc.resolve_path("nl[1]"), doc.resolve_path("a"));
+    let made = doc.resolve_path("nl[2]").unwrap();
+    assert_eq!(doc.component_type(made).tag(), "number");
+    assert_eq!(doc.value("nl[2]", "value"), Some(6.0));
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// `asList="false"` shows a list's entries with nothing between them.
+#[test]
+fn as_list_false_joins_the_entries() {
+    let doc = load(
+        r#"<p name="p"><list type="number" asList="false">1 2 3</list></p>
+           <p name="q"><cumulativeSum asList="false">1 2 3</cumulativeSum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "123");
+    assert_eq!(text(&doc, "q"), "136");
+}
+
+/// The item of a repeat over a math list reads an entry inside the value
+/// it holds (ADR 0041, decisions 2 and 3; `repeatValueLists.test.ts`), as
+/// `$l[k][j]` does (`math_list.spec.rs`).
+#[test]
+fn a_repeat_over_a_math_list_reads_an_entry_inside_its_item() {
+    let doc = load(
+        r#"<list name="l">(1,2) 5 (3,4,7) x</list>
+           <p name="p"><repeat name="r" for="$l" valueName="v"><math>$v[1]</math></repeat></p>
+           <p name="p2"><repeat name="r2" for="$l" valueName="v" indexName="i"><math>$v[1] + $i</math></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 5, 3, x");
+    assert_eq!(text(&doc, "p2"), "1 + 1, 5 + 2, 3 + 3, x + 4");
+    assert_eq!(reference::check(&doc), None);
+}

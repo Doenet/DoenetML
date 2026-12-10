@@ -1,0 +1,140 @@
+//! `<ref>`: a link around its content, and the text a reference reads
+//! of it: where it goes and what it shows (sweep 6, ADR 0101).
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::program::{OpSpec, SymKind, texts::Sep};
+
+component! {
+    /// `<ref to="$sec">See it</ref>`, `<ref to="https://doenet.org"/>`: a
+    /// link around its children, which the renderer draws from `to` as
+    /// written. `url` is where it goes, as text: `#` and the name of the
+    /// component it names, else `to` as written (`#` with neither);
+    /// `activityId` and `activityUrlPostfix` split a `doenet:` address
+    /// (`doenet:abc?x` is `abc` and `?x`). `linkText` is its children's
+    /// text joined, else the title of the component it names, else its
+    /// address; `???` when that leaves nothing. A numbered equation it
+    /// names has no title: its text is its `equationTag` in parentheses,
+    /// "(1)" (ADR 0044, amended). It shows as `linkText`.
+    tags: ["ref"],
+    flags: [container, copyable],
+    text: Text(linkText),
+    props {
+        url: by_planner { text },
+        linkText: by_planner { text },
+        activityId: by_planner { text },
+        activityUrlPostfix: by_planner { text },
+    }
+    attributes {
+        to: Link,
+    }
+    planner: Plan(plan),
+}
+
+/// Its address from `to` and its text from its children or what it names.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let text = |ctx: &mut PlanCtx<'_, '_>, s: &str| -> Wire {
+        Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))).into()
+    };
+    let (url, activity_id, postfix, target) = match attrs.to {
+        Some(LinkAttr::Component(p)) => {
+            let name = ctx.ref_shown(p);
+            (
+                format!("#{}", name.trim_start_matches('$')),
+                String::new(),
+                String::new(),
+                Some(p),
+            )
+        }
+        Some(LinkAttr::Text(s)) => {
+            let url = if s.is_empty() { "#".to_string() } else { s };
+            let (id, postfix) = doenet_address(&url).unwrap_or_default();
+            (url, id, postfix, None)
+        }
+        None => ("#".to_string(), String::new(), String::new(), None),
+    };
+    let empty = ctx.intern("");
+    let children = ctx.children_joined(&mut wiring)?;
+    let no_children = matches!(
+        &children,
+        Some(Source::Leaf(Leaf::GivenText(Some(id)))) if *id == empty
+    );
+    let link_text = match (children, target) {
+        (Some(joined), _) if !no_children => Wire::from(joined),
+        (None, _) => Wire::absent(),
+        (_, Some(p)) => match ctx.ref_prop(p, "title") {
+            Some(title) => Source::reference(title).into(),
+            None => match ctx.ref_prop(p, "equationTag") {
+                // A numbered equation's tag, in parentheses (ADR 0044,
+                // amended): "(1)".
+                Some(tag) => {
+                    let mut word = |ctx: &mut PlanCtx<'_, '_>, s: &str| {
+                        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(s)))))
+                    };
+                    let (open, close) = (word(ctx, "("), word(ctx, ")"));
+                    let tag = wiring.hidden(Source::reference(tag));
+                    Source::computed(
+                        OpSpec::Sym(SymKind::JoinWith {
+                            n: 3,
+                            kinds: 0,
+                            sep: Sep::Empty,
+                        }),
+                        vec![open, tag, close],
+                    )
+                    .into()
+                }
+                None => text(ctx, "???"),
+            },
+        },
+        (_, None) if url == "#" => text(ctx, "???"),
+        (_, None) => text(ctx, &url),
+    };
+    wiring.set_planned(Planned {
+        url: text(ctx, &url),
+        linkText: link_text,
+        activityId: text(ctx, &activity_id),
+        activityUrlPostfix: text(ctx, &postfix),
+    });
+    Ok(wiring)
+}
+
+/// The activity and what follows it of a `doenet:` address
+/// (`doenet:abc#p` is `abc` and `#p`), as the current core's `<ref>`
+/// splits one.
+fn doenet_address(url: &str) -> Option<(String, String)> {
+    let rest = url
+        .get(..7)?
+        .eq_ignore_ascii_case("doenet:")
+        .then(|| &url[7..])?;
+    let end = rest
+        .find(|c: char| !c.is_ascii_alphanumeric())
+        .unwrap_or(rest.len());
+    let (id, postfix) = rest.split_at(end);
+    let well_formed = !id.is_empty() && (postfix.is_empty() || postfix.starts_with(['?', '#']));
+    well_formed.then(|| (id.to_string(), postfix.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::doenet_address;
+
+    #[test]
+    fn a_doenet_address_splits_after_its_activity() {
+        let split = |s| doenet_address(s).unwrap_or_default();
+        assert_eq!(split("doenet:abc"), ("abc".into(), "".into()));
+        assert_eq!(split("doenet:abc#p"), ("abc".into(), "#p".into()));
+        assert_eq!(
+            split("Doenet:abc?cid=def"),
+            ("abc".into(), "?cid=def".into())
+        );
+        assert_eq!(split("doenet:abc/d"), (String::new(), String::new()));
+        assert_eq!(split("https://doenet.org"), (String::new(), String::new()));
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "reference.spec.rs"]
+mod spec;

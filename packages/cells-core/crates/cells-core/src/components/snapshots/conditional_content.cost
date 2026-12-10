@@ -1,0 +1,23 @@
+names through it follow the active case: cells 24 · essential 4 · constant 10 · instrs 10 · components 16
+no comparison holds of NaN: the else: cells 13 · essential 1 · constant 8 · instrs 4 · components 7
+a request through it lands on the active case, which keeps it: cells 22 · essential 5 · constant 10 · instrs 7 · components 11
+a request cannot choose a case: cells 15 · essential 2 · constant 9 · instrs 4 · components 8
+a condition on it is one case; none holding, nothing is chosen: cells 11 · essential 1 · constant 7 · instrs 3 · components 5
+a feedback shows while its condition holds: cells 18 · essential 2 · constant 12 · instrs 4 · components 5
+conditions read connectives, parentheses and entities: cells 51 · essential 3 · constant 14 · instrs 34 · components 16
+a condition may read another choice's names: cells 26 · essential 1 · constant 11 · instrs 14 · components 15
+a condition reading its own names is a cycle: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+texts are chosen as numbers are: cells 20 · essential 2 · constant 11 · instrs 7 · components 9
+a math chosen may be symbolic: cells 24 · essential 2 · constant 13 · instrs 9 · components 9
+a name is typed over every branch: a text of a number in each is its text: cells 24 · essential 3 · constant 10 · instrs 11 · components 14
+a name of another type in another branch is not named through it: cells 9 · essential 1 · constant 7 · instrs 1 · components 4
+a name missing from a branch is not named through it: cells 8 · essential 1 · constant 7 · instrs 0 · components 4
+without an else, no name is named through it: cells 8 · essential 1 · constant 7 · instrs 0 · components 4
+a bare name inside a branch is private: it names nothing: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
+an extend of it is refused: cells 11 · essential 1 · constant 7 · instrs 3 · components 6
+hide hides what it shows: cells 13 · essential 2 · constant 11 · instrs 0 · components 5
+a case's name names no component, and says so: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
+a path inside an interface name follows the branch: cells 39 · essential 14 · constant 16 · instrs 9 · components 20
+a boolean drives its choice: cells 14 · essential 1 · constant 9 · instrs 4 · components 7
+a condition reads another choice's interface read outside too: cells 37 · essential 4 · constant 16 · instrs 17 · components 19
+a name through a boxed choice is the missing value: cells 12 · essential 2 · constant 9 · instrs 1 · components 5

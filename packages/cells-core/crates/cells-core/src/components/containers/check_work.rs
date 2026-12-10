@@ -1,0 +1,359 @@
+//! Section-wide check work (ADR 0097): a container with
+//! `sectionWideCheckWork` (a section, the document, a `<p>`, `<div>`,
+//! `<span>`, `<ol>`, `<ul>` or `<li>`) shows one button that submits every
+//! answer under it (`submitAllAnswers`) and counts its submissions, and the
+//! answers under it delegate their check work to it. Here: what each such
+//! container plans alike, its action, and the paragraphs, blocks and lists
+//! that hold it, which are scored containers as a section is.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::prop::answer;
+use crate::components::{AggOp, Aggregate, Collection, ListItemRole};
+use crate::document::ActionView;
+use crate::error::{Error, Result};
+use crate::program::{OpSpec, VecOp};
+use crate::tick::Request;
+
+/// The ports of a container's check-work props.
+pub(crate) struct Ports {
+    pub(crate) section_wide: Port,
+    pub(crate) num_submissions: Port,
+    pub(crate) max_num_attempts: Port,
+    pub(crate) suppress: Port,
+}
+
+/// A container's check-work wires.
+pub(crate) struct Wired {
+    pub(crate) section_wide: Wire,
+    pub(crate) num_submissions: Wire,
+    pub(crate) max_num_attempts: Wire,
+    pub(crate) num_attempts_left: Wire,
+    pub(crate) suppress: Wire,
+    pub(crate) create_button: Wire,
+    pub(crate) credit_for_check_work: Wire,
+    /// `sectionWideCheckWork` when written as a literal (absent is false);
+    /// None for a reference.
+    pub(crate) literal: Option<bool>,
+}
+
+/// What a container plans of its check work, from its
+/// `sectionWideCheckWork` and `maxNumAttempts` as given: the nearest
+/// enclosing container that may hold check work is the one it is under
+/// (ADR 0097). Under one that suppresses its answers' buttons it makes no
+/// button of its own, suppresses its answers' too, and its attempts left
+/// are that one's; else it makes the button when it has check work, and
+/// its attempts left are its `maxNumAttempts` less its submissions. A
+/// container with neither `sectionWideCheckWork` nor `maxNumAttempts`
+/// written counts no submission, and its attempts left are the enclosing
+/// one's: it holds no check work, and passes on what it is under.
+pub(crate) fn plan(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    ports: Ports,
+    section_wide: Option<Source>,
+    max_num_attempts: Option<Source>,
+) -> Wired {
+    let literal = match &section_wide {
+        None => Some(false),
+        Some(Source::Leaf(Leaf::Given(v))) => Some(*v != 0.0),
+        Some(_) => None,
+    };
+    let num_submissions = if section_wide.is_some() || max_num_attempts.is_some() {
+        Wire::from(Source::given(0.0))
+    } else {
+        Wire::constant(0.0)
+    };
+    let given_max = max_num_attempts.is_some();
+    let max = match max_num_attempts {
+        Some(m) => Wire::from(m),
+        None => Wire::constant(f64::INFINITY),
+    };
+    let section_wide_wire = match (literal, section_wide) {
+        (Some(on), _) => Wire::constant(f64::from(on)),
+        (None, Some(s)) => Wire::from(s),
+        (None, None) => unreachable!("a reference is given"),
+    };
+    let under = ctx
+        .check_work_ancestor("suppressAnswerSubmitButtons")
+        .map(|s| wiring.hidden(s));
+    let left = ctx
+        .check_work_ancestor("numAttemptsLeft")
+        .map(|s| wiring.hidden(s));
+    // The credit its button reports, which the build makes.
+    let credit_for_check_work = Wire::from(Source::aggregate(Aggregate {
+        op: AggOp::CheckWorkCredit {
+            suppress: ports.suppress.index() as u8,
+        },
+        over: Collection::ScoredItems,
+    }));
+    // A container with no check work of its own passes its ancestor's on;
+    // with none above it (the document), its button reports nothing.
+    if literal == Some(false) && !given_max {
+        let credit_for_check_work = if under.is_none() {
+            Wire::absent()
+        } else {
+            credit_for_check_work
+        };
+        return Wired {
+            section_wide: section_wide_wire,
+            num_submissions,
+            max_num_attempts: max,
+            num_attempts_left: left.map_or(Wire::constant(f64::INFINITY), Wire::own),
+            suppress: under.map_or(Wire::constant(0.0), Wire::own),
+            create_button: Wire::constant(0.0),
+            credit_for_check_work,
+            literal,
+        };
+    }
+    let less = wiring.hidden(Source::computed(
+        OpSpec::Sub,
+        vec![ports.max_num_attempts, ports.num_submissions],
+    ));
+    let own = Source::computed_k(OpSpec::Max, less, 0.0);
+    let num_attempts_left = match (under, left) {
+        (Some(under), Some(left)) => {
+            let own = wiring.hidden(own);
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, under, 1.0));
+            Wire::from(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, own, left],
+            ))
+        }
+        _ => Wire::from(own),
+    };
+    let (suppress, create_button) = match (literal, under) {
+        (Some(true), Some(under)) => (
+            Wire::constant(1.0),
+            Wire::from(Source::computed(OpSpec::Not, vec![under])),
+        ),
+        (Some(true), None) => (Wire::constant(1.0), Wire::constant(1.0)),
+        (Some(false), Some(under)) => (Wire::own(under), Wire::constant(0.0)),
+        (Some(false), None) => (Wire::constant(0.0), Wire::constant(0.0)),
+        (None, Some(under)) => (
+            Wire::from(Source::computed(
+                OpSpec::Max,
+                vec![under, ports.section_wide],
+            )),
+            Wire::from(Source::computed(
+                OpSpec::Lt,
+                vec![under, ports.section_wide],
+            )),
+        ),
+        (None, None) => (Wire::own(ports.section_wide), Wire::own(ports.section_wide)),
+    };
+    Wired {
+        section_wide: section_wide_wire,
+        num_submissions,
+        max_num_attempts: max,
+        num_attempts_left,
+        suppress,
+        create_button,
+        credit_for_check_work,
+        literal,
+    }
+}
+
+/// Whether a container aggregates the scores under it: its
+/// `aggregateScores` as written, else `by_default`, or its section-wide
+/// check work. Both decide how it is wired, so each must be a literal
+/// where it decides: a `sectionWideCheckWork` given by a reference on a
+/// container that would not aggregate otherwise is refused.
+pub(crate) fn aggregates(
+    tag: &str,
+    aggregate_scores: Option<Option<bool>>,
+    by_default: bool,
+    section_wide: Option<bool>,
+) -> Result<bool> {
+    let own = match aggregate_scores {
+        None => by_default,
+        Some(Some(on)) => on,
+        Some(None) => {
+            return Err(Error::Unsupported(format!(
+                "'aggregateScores' on a <{tag}> must be a literal: it decides how the section is wired"
+            )));
+        }
+    };
+    match section_wide {
+        Some(on) => Ok(own || on),
+        None if own => Ok(true),
+        None => Err(Error::Unsupported(format!(
+            "'sectionWideCheckWork' on a <{tag}> that does not aggregate scores must be a literal: it decides how the container is wired"
+        ))),
+    }
+}
+
+/// `submitAllAnswers` of a container whose `numAttemptsLeft` and
+/// `numSubmissions` are at `left` and `count`: with an attempt left, each
+/// answer under it (nested containers' too) that was not just submitted
+/// submits, and the submission is counted, in one tick (ADR 0042).
+pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Vec<Request> {
+    if view.value(left) < 1.0 {
+        return Vec::new();
+    }
+    let mut requests = Vec::new();
+    for a in view.descendants_acting("submitAnswer") {
+        if view.value_of(a, answer::JUST_SUBMITTED) == 1.0 {
+            continue;
+        }
+        requests.extend(view.act(a, "submitAnswer"));
+    }
+    requests.push(view.request(count, view.value(count) + 1.0));
+    requests
+}
+
+/// The attributes a renderer reads of a container with check work: how it
+/// shows its answers' correctness, and its button's labels.
+const PRESENTATION: [&str; 5] = [
+    "showCorrectness",
+    "colorCorrectness",
+    "colorAnswersSeparately",
+    "submitLabel",
+    "submitLabelNoCorrectness",
+];
+
+/// A paragraph, block or list's own: its scoring and check work.
+macro_rules! scored_container {
+    ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })?) => {
+        pub(crate) mod $module {
+            use super::*;
+
+            component! {
+                $(#[$doc])*
+                tags { $($rows)* }
+                flags: [container],
+                scored: Aggregates(weight, aggregateScores),
+                props {
+                    // As a section's, when it aggregates scores (ADR 0097).
+                    creditAchieved: aggregate(Credit, ScoredItems) { score },
+                    percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+                    creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+                    weight: by_planner,
+                    aggregateScores: by_planner { boolean },
+                    sectionWideCheckWork: by_planner { boolean },
+                    numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+                    maxNumAttempts: by_planner,
+                    numAttemptsLeft: by_planner { read_by_action, rendered },
+                    suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+                    createSubmitAllButton: by_planner { rendered, boolean },
+                    justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+                    creditAchievedForCheckWork: by_planner { rendered },
+                    $($($props)*)?
+                }
+                presentation {
+                    showCorrectness,
+                    colorCorrectness,
+                    colorAnswersSeparately,
+                    submitLabel,
+                    submitLabelNoCorrectness,
+                }
+                attributes {
+                    weight: Value,
+                    aggregateScores: LiteralFlag,
+                    sectionWideCheckWork: OptFlag,
+                    maxNumAttempts: Value,
+                }
+                actions { submitAllAnswers: submit_all }
+                planner: Plan(plan),
+            }
+
+            fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+                super::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
+            }
+
+            /// Its scoring and check work: it aggregates scores with
+            /// `aggregateScores` or `sectionWideCheckWork`.
+            fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+                let attrs = Attrs::of(ctx.record());
+                let at = Props::PORTS;
+                let mut wiring = ElemWiring::of(ctx.component_type());
+                let w = super::plan(
+                    ctx,
+                    &mut wiring,
+                    Ports {
+                        section_wide: at.sectionWideCheckWork,
+                        num_submissions: at.numSubmissions,
+                        max_num_attempts: at.maxNumAttempts,
+                        suppress: at.suppressAnswerSubmitButtons,
+                    },
+                    attrs.sectionWideCheckWork,
+                    attrs.maxNumAttempts,
+                );
+                let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
+                wiring.set_planned(Planned {
+                    weight: attrs.weight.map_or(Wire::constant(1.0), Wire::from),
+                    aggregateScores: Wire::constant(f64::from(aggregate)),
+                    sectionWideCheckWork: w.section_wide,
+                    numSubmissions: w.num_submissions,
+                    maxNumAttempts: w.max_num_attempts,
+                    numAttemptsLeft: w.num_attempts_left,
+                    suppressAnswerSubmitButtons: w.suppress,
+                    createSubmitAllButton: w.create_button,
+                    creditAchievedForCheckWork: w.credit_for_check_work,
+                });
+                Ok(wiring)
+            }
+        }
+    };
+}
+
+scored_container! {
+    /// `<p>`: a rendered container; `hide` is planned as a display setting
+    /// is (ADR 0071). It holds the credit of what is in it, and a
+    /// section-wide check work, as a section does (ADR 0097).
+    p: {
+        /// `<p>`, in its line of a list item (ADR 0084).
+        "p" => .list_item(ListItemRole::Baseline),
+    } {
+        hide: display,
+    }
+}
+
+/// What a renderer reads of a list: its marker, and its check work's.
+const LIST_PRESENTATION: [&str; 6] = [
+    "marker",
+    PRESENTATION[0],
+    PRESENTATION[1],
+    PRESENTATION[2],
+    PRESENTATION[3],
+    PRESENTATION[4],
+];
+
+scored_container! {
+    /// A block, inline container or list that may hold section-wide check
+    /// work (ADR 0097). Its `hide` is planned as a `<p>`'s.
+    block: {
+        /// `<div>`: a block with no look of its own. The divisions inside
+        /// it are numbered among the divisions around it, as the current
+        /// core's `<div>` passes their sequence through (ADR 0054); a list
+        /// item's lead is in it.
+        "div" => .list_item(ListItemRole::Wrapper).passes_divisions(),
+        /// `<span>`: an inline container with no look of its own.
+        "span",
+        /// `<ul>`: the marker the renderer draws.
+        "ul" => .presentation(&LIST_PRESENTATION),
+        /// `<ol>`: an `<ul>` whose items are numbered, which is the
+        /// renderer's.
+        "ol" => .presentation(&LIST_PRESENTATION),
+        /// `<li>`: an item of its list (ADR 0084).
+        "li" => .list_item(ListItemRole::Item),
+    } {
+        hide: display,
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "check_work.spec.rs"]
+mod spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "p.spec.rs"]
+mod p_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "unordered_list.spec.rs"]
+mod unordered_list_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "list_item.spec.rs"]
+mod list_item_spec;

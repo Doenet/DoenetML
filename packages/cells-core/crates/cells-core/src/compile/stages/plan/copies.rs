@@ -1,0 +1,821 @@
+//! Copies, as planned: `extend` with a prop path, container copies, the
+//! clone elements themselves, and the copy rules around a [`Planner::Plan`]
+//! type's planner: a bare copy aliases every prop, and a copy with its own
+//! attributes keeps the shared state they supply and shares the rest, its
+//! load-time draw among it unless it gives what the draw depends on (ADR
+//! 0059).
+
+use super::{PlanCtx, Planner, Planning};
+use crate::compile::*;
+use crate::components::{AttrKind, ChildrenKind};
+
+/// Planning, copies: `extend` with a prop path, container copies, clones, and
+/// the copy rules around a `Plan` type's planner. Reads the referent's record
+/// and type, never its plan (ADR 0029).
+impl<'a> Planning<'a> {
+    /// `extend="$c.prop"`: the element's value props alias the named prop.
+    pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        // A copy of a prop holds the value the prop has when the copy is
+        // made (CPY-5, ADR 0056): a seed of its value.
+        if self.rd.own_row(t, e).copy.unlinked() {
+            let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value else {
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', a prop that is not one value, as a <{}>",
+                    self.ar.ref_display(self.rd.dast, p),
+                    component_type.tag()
+                )));
+            };
+            let props: Vec<Source> = (0..component_type.prop_defs().len())
+                .map(|pi| {
+                    if pi == value {
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole))))
+                    } else {
+                        Source::absent()
+                    }
+                })
+                .collect();
+            self.tables[t.index()].plans[e.index()].props = props;
+            return Ok(());
+        }
+        // A text made from a value that is no text (REF-5): planned as one
+        // with the value written in it, which shows it.
+        if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
+            && component_type
+                .prop_defs()
+                .get(value)
+                .is_some_and(|d| d.text)
+            && !matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Text) | None
+            )
+            && component_type.def().children.kind == ChildrenKind::Value
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
+        let props = match component_type.def().extend_value {
+            Some(ExtendValue::Scalar(value)) => {
+                // A number reads what may be a math cell as its number.
+                let mut hidden = Vec::new();
+                let read = self.read_as_number(
+                    t,
+                    component_type,
+                    value,
+                    Source::reference(p),
+                    &mut hidden,
+                );
+                let mut props: Vec<Source> = (0..component_type.prop_defs().len())
+                    .map(|pi| {
+                        if pi == value {
+                            read.clone()
+                        } else {
+                            // A mathInput bound to a cell is a numeric input:
+                            // no expression of its own.
+                            Source::absent()
+                        }
+                    })
+                    .collect();
+                props.extend(hidden);
+                props
+            }
+            Some(ExtendValue::Point(wire)) => wire(Source::coord(p, 0), Source::coord(p, 1)),
+            Some(ExtendValue::Expr(wire)) => {
+                let id = self.ar.arena.push(Expr::Cell(p));
+                self.ar.sym_text.insert(id, SymText::Leaf(p));
+                wire(id)
+            }
+            // Its points are the list's, synthesized when built; its own
+            // props are none.
+            Some(ExtendValue::List) => {
+                self.tables[t.index()].plans[e.index()].from = Some(p);
+                vec![Source::absent(); component_type.prop_defs().len()]
+            }
+            // `<vector extend="$v.displacement"/>`, `<numberList
+            // extend="$A.matrixSize"/>`: the value given as an attribute or
+            // as the children, planned by the type's planner (ADR 0073).
+            Some(ExtendValue::Attr(name)) => return self.plan_extend_prop_as_attr(t, e, p, name),
+            Some(ExtendValue::Children) => return self.plan_extend_prop_as_children(t, e, p),
+            None => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
+        };
+        self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
+    }
+
+    /// `extend="$x.prop"` on a type that reads the value as attribute
+    /// `name` (`ExtendValue::Attr`): its record with the reference as that
+    /// attribute, where the element wrote none, planned by its planner.
+    fn plan_extend_prop_as_attr(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<()> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let decls = component_type.def().attributes;
+        let i = decls
+            .iter()
+            .position(|d| d.name == name)
+            .expect("an extend_value attribute the type declares");
+        let value = match decls[i].kind {
+            AttrKind::Point => {
+                record::AttrValue::Point(record::PointAttr::Point(GivenPoint::Ref(p)))
+            }
+            AttrKind::Scalar | AttrKind::Value => record::AttrValue::Scalar(Source::reference(p)),
+            _ => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
+        };
+        let record = self.parsed.record(t, e)?.given_attr(i, value);
+        self.plan_record(t, e, component_type, record)
+    }
+
+    /// `extend="$x.prop"` on a type that reads the value as its children
+    /// (`ExtendValue::Children`): its record with the reference as its one
+    /// child, where the element wrote none, planned by its planner.
+    fn plan_extend_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let kind = component_type.def().children.kind;
+        // A combined prop of a list (`$A.matrixSize`, `$v.displacement`)
+        // is a fixed sequence of cells: an entry each, each a reference to
+        // its part.
+        let plan = &self.ar.refs[p.index()];
+        let parts = match (kind, plan.prop) {
+            (ChildrenKind::List, Some(rp)) if plan.entries.is_empty() => rp.sel.parts().to_vec(),
+            _ => Vec::new(),
+        };
+        let record = self.parsed.record(t, e)?;
+        let record = if parts.is_empty() {
+            record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
+        } else {
+            let pieces = parts
+                .into_iter()
+                .map(|pi| {
+                    let mut part = self.ar.refs[p.index()].clone();
+                    let rp = part.prop.expect("a combined prop");
+                    part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
+                    record::ListPiece::Reference(self.ar.push_ref(part))
+                })
+                .collect();
+            Some(record.given_children(pieces))
+        };
+        let record =
+            record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
+        self.plan_record(t, e, component_type, record)
+    }
+
+    /// Plans element `e` from `record` by its type's planner, as an element
+    /// that extends nothing.
+    fn plan_record(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        record: record::Record,
+    ) -> Result<()> {
+        let Planner::Plan(plan) = Self::planner(component_type) else {
+            unreachable!("a type that reads an extended value as given plans by a function")
+        };
+        let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+        if !wiring.given().is_empty() {
+            self.planned.given.insert((t, e), wiring.given().clone());
+        }
+        let (props, list) = wiring.finish();
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        plan.list = list;
+        Ok(())
+    }
+
+    /// `<graph extend="$g" name="g2"/>`: the copy's props alias the
+    /// original's, or, for a type planned by a function (a section), are
+    /// planned with the copy rules around it. Its children, clones, it has
+    /// from outlining.
+    pub(super) fn plan_container_copy(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let component_type = self.rd.own_row(t, e).planned_as;
+        match Self::planner(component_type) {
+            Planner::Plan(plan) => self.plan_with_extend(t, e, Some(p), plan),
+            _ => self.plan_attrs(t, e, Some(p)),
+        }
+    }
+
+    /// Plan a bare copy (an `extend` with no attribute or child of its own,
+    /// or a cloned child of one): every public prop aliases the referent's
+    /// port of the same position, its aggregates planned as every
+    /// element's are, and a list is as long as the referent's, which only
+    /// the build knows.
+    pub(super) fn plan_bare_copy(&mut self, t: TemplateId, e: ElemId) {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let extend = self.tables[t.index()].plans[e.index()]
+            .extend
+            .expect("a bare copy extends");
+        // A copy of a prop (`$p.vertex2`), no element, holds no
+        // presentation setting written as a text: its own is its default
+        // (ADR 0089).
+        let of_prop = self.ar.refs[extend.index()].prop.is_some()
+            || match self.extend_referent(t, extend) {
+                None => true,
+                // An extend of itself, which holds nothing either.
+                Some(Referent::Here(r)) => r == e,
+                Some(_) => false,
+            };
+        // The flags that hold it are planned after, by name (ADR 0087).
+        let mut props: Vec<Source> = component_type
+            .prop_defs()
+            .iter()
+            .enumerate()
+            .map(|(i, d)| match d.from {
+                PropFrom::Hold => Source::absent(),
+                PropFrom::Display if d.choices.is_some() && of_prop => Source::absent(),
+                _ => Source::port_of(extend, i),
+            })
+            .collect();
+        mark_aggregates(component_type, &mut props);
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        if component_type.given_coords().is_some() {
+            plan.list = ListLen::AsReferent;
+        }
+    }
+
+    /// The referent of `extend` `p` of an element of template `t`, when
+    /// the templates name one element: in this template, or in another
+    /// reached by the path, with the path to rebase its record through.
+    pub(super) fn extend_referent(&mut self, t: TemplateId, p: RefId) -> Option<Referent> {
+        if let Some(r) = self.rd.plan_elem_target(&self.ar, t, p) {
+            return (self.rd.referent_row(t, r).node != NodeId::NONE).then_some(Referent::Here(r));
+        }
+        let (ty, last) = self.rd.ref_target(&self.ar, t, p).ok()?;
+        let (rt, re) = last?;
+        // The path ends at the element (not at a collect an index steps
+        // into), which is one the author wrote.
+        let plan = &self.ar.refs[p.index()];
+        let ends_at_elem = matches!(plan.steps.last(), Some(Step::Elem(_))) && plan.prop.is_none();
+        (ends_at_elem
+            && ty.is_some()
+            && self.rd.referent_row(rt, re).node != NodeId::NONE
+            && (rt != t || true))
+            .then_some(Referent::Path(p, rt, re))
+    }
+
+    /// Runs a `Plan` type's planner `plan` with the copy rules around it: a
+    /// bare copy aliases every prop; a copy with its own attributes or
+    /// children is planned from its record merged over the records of the
+    /// chain of referents it stands on ([`Self::inherit`]);
+    /// and every given leaf the copy did not give itself is shared with the
+    /// referent's port holding it, as is its draw when it gives nothing the
+    /// draw depends on (ADR 0059).
+    pub(super) fn plan_with_extend(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        extend: Option<RefId>,
+        plan: super::planner::PlanFn,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        let el = self.rd.own_row(t, e).node;
+        // Own attributes other than name and extend, or children, override
+        // the referent's; with none, the copy aliases every public prop.
+        let own_attrs: Vec<String> = d
+            .attrs(el)
+            .map(|a| d.attr_name(a).to_string())
+            .filter(|n| n != "name" && !crate::dast::is_extend_attr(n))
+            .collect();
+        let has_children = !d.children(el).iter().all(|&n| self.rd.is_not_content(n));
+        // A copy is planned from its record always, and shares nothing
+        // (ADR 0056).
+        let copy = self.rd.own_row(t, e).copy;
+        // A copy of what is no element written in the source (an
+        // iteration's `valueName`) holds no state of its own: it reads it
+        // as a bare extend does.
+        let bare = !copy.unlinked()
+            || extend.is_some_and(|p| {
+                self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
+            });
+        if extend.is_some() && own_attrs.is_empty() && !has_children && bare {
+            self.plan_bare_copy(t, e);
+            return Ok(());
+        }
+        let record = self.parsed.record(t, e)?;
+        let (record, referent, inherited) = match extend {
+            Some(p) => {
+                let r = self.extend_referent(t, p).ok_or_else(|| {
+                    Error::Unsupported(format!(
+                        "attributes or children on an extend of '${}', which names no element; a bare extend of it works",
+                        self.ar.ref_display(self.rd.dast, p)
+                    ))
+                })?;
+                let (record, inherited) = self.inherit(t, e, p, r, record)?;
+                (record, Some(r), inherited)
+            }
+            None => (record, None, Inherited::default()),
+        };
+        let wiring = plan(&mut PlanCtx::new(
+            self,
+            t,
+            e,
+            record,
+            inherited.bases,
+            inherited.math,
+        ))?;
+        // A given leaf the copy did not give itself is the referent's: the
+        // current core's copies share their essential state variables. The
+        // copy names what it shares, and linking ties it to the port the
+        // referent's planning gives it (`link_given_leaves`, ADR 0029).
+        // A copy with state seeds what an extend shares, and shares its
+        // draw (ADR 0056).
+        let seed = copy == CopyKind::CopyWithState;
+        if let Some(r) = referent.filter(|_| copy != CopyKind::Copy) {
+            for (&id, &port) in wiring.given() {
+                let own = match id {
+                    GivenId::Attr(a, _) => {
+                        own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name()))
+                    }
+                    GivenId::Children(_) => has_children,
+                    GivenId::Param(_) => false,
+                    // Shared below, by what it depends on.
+                    GivenId::Draw => true,
+                };
+                if own || !wiring.is_given(port) {
+                    continue;
+                }
+                self.planned.shares.push(Share {
+                    t,
+                    e,
+                    port,
+                    referent: r,
+                    id,
+                    seed,
+                });
+            }
+            // A load-time draw is shared as a given value is, whatever
+            // else the copy gives, unless it gives what the draw depends
+            // on (ADR 0059).
+            if let Some(on) = wiring.draw_on() {
+                let own_attr = on
+                    .attrs
+                    .iter()
+                    .find(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name())));
+                let own = (on.children && has_children) || own_attr.is_some();
+                // A copy with state keeps the draw: what would draw again
+                // is an error (D33).
+                if seed && own {
+                    let referent = self.ar.ref_display(self.rd.dast, extend.expect("a copy"));
+                    return Err(match own_attr {
+                        Some(a) => Error::CopyWithStateRedraws {
+                            referent,
+                            attr: a.name().into(),
+                        },
+                        None => Error::CopyWithStateAddsOptions { referent },
+                    });
+                }
+                if !own {
+                    self.planned.shares.push(Share {
+                        t,
+                        e,
+                        port: wiring.given()[&GivenId::Draw],
+                        referent: r,
+                        id: GivenId::Draw,
+                        seed: false,
+                    });
+                }
+            }
+        }
+        if !wiring.given().is_empty() {
+            self.planned.given.insert((t, e), wiring.given().clone());
+        }
+        let (props, list) = wiring.finish();
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props = props;
+        plan.list = list;
+        Ok(())
+    }
+
+    /// What extend `p` of element `e` (its referent `first`) takes from
+    /// the chain of referents it stands on: its `record` merged over each
+    /// link's own record in turn, nearest first, so a link's attribute is
+    /// the one the nearest link writes; and, for a `<math>` that writes no
+    /// text, the text of the nearest link that writes one, planned where
+    /// that link sits. The chain goes on through a link that extends an
+    /// element of its own type (a bare extend, a clone or one with
+    /// overrides alike, which takes the same from its own referent) and
+    /// stops at one that extends nothing, a prop, or another type. A link
+    /// in another template is read through the paths that reach it.
+    ///
+    /// Each link reads the next, so a box anywhere along the chain reaches
+    /// the extend through the links' own reads (ADR 0050).
+    fn inherit(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        first: Referent,
+        mut record: record::Record,
+    ) -> Result<(record::Record, Inherited)> {
+        let boxed = |s: &Self| Error::BoxedReferent(s.ar.ref_display(s.rd.dast, p));
+        let ty = self.rd.own_row(t, e).planned_as;
+        let wants_math =
+            self.parsed.math(t, e).is_some() && !self.writes_content(self.rd.own_row(t, e).node);
+        let copy = self.rd.own_row(t, e).copy;
+        let mut out = Inherited::default();
+        // The paths from `t` to the current link's template, outermost first.
+        let mut paths: Vec<RefId> = Vec::new();
+        let mut seen = HashSet::from([(t, e)]);
+        let (mut link_t, mut link) = (t, first);
+        loop {
+            let (rt, re) = match link {
+                Referent::Here(re) => (link_t, re),
+                Referent::Path(path, rt, re) => {
+                    paths.push(path);
+                    (rt, re)
+                }
+            };
+            if !seen.insert((rt, re)) {
+                break;
+            }
+            // A referent whose record did not parse is boxed by its
+            // own error; the copy is boxed as its reader (ADR 0027).
+            let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
+            for &path in paths.iter().rev() {
+                theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
+            }
+            record = record.merged_over(&theirs);
+            if paths.is_empty() {
+                out.bases.push(re);
+            }
+            let row = self.rd.referent_row(rt, re);
+            // The next link: what this one extends, when it is an element
+            // of the same type. A container extend shares what it does not
+            // write with its referent, so an extend need not look past it;
+            // a copy shares nothing, and takes what the whole chain writes
+            // (ADR 0056).
+            let next = row
+                .extend
+                .filter(|&np| {
+                    row.cloned
+                        || ((!row.component_type.container() || copy.unlinked())
+                            && self.ar.refs[np.index()].prop.is_none())
+                })
+                .and_then(|np| self.extend_referent(rt, np))
+                .filter(|&r| {
+                    let (nt, ne) = match r {
+                        Referent::Here(x) => (rt, x),
+                        Referent::Path(_, nt, x) => (nt, x),
+                    };
+                    self.rd.referent_row(nt, ne).planned_as == ty
+                });
+            if wants_math && out.math.is_none() {
+                let own_text = row.node != NodeId::NONE && self.writes_content(row.node);
+                let math = match (own_text, next, row.extend) {
+                    // The link's text, or its blank one when it extends
+                    // nothing.
+                    (true, ..) | (false, None, None) => match self.parsed.math(rt, re) {
+                        Some(Ok(math)) => Some(math.clone()),
+                        Some(Err(error)) => return Err(error.clone()),
+                        None => return Err(boxed(self)),
+                    },
+                    // An extend of a prop or of another type: the value it
+                    // extends, a leaf, as `plan_extend_prop` makes it.
+                    (false, None, Some(q)) => {
+                        let id = self.ar.arena.push(Expr::Cell(q));
+                        self.ar.sym_text.insert(id, SymText::Leaf(q));
+                        Some(ParsedMath::Expr(id))
+                    }
+                    (false, Some(_), _) => None,
+                };
+                out.math = math.map(|mut math| {
+                    for &path in paths.iter().rev() {
+                        math = self.rd.rebase_math(&mut self.ar, path, math);
+                    }
+                    math
+                });
+            }
+            let Some(r) = next else { break };
+            (link_t, link) = (rt, r);
+        }
+        Ok((record, out))
+    }
+
+    /// Whether element node `el` writes an attribute other than `name` and
+    /// `extend`, or content, of its own.
+    pub(super) fn writes_own(&self, el: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.attrs(el).any(|a| {
+            let n = d.attr_name(a);
+            n != "name" && !crate::dast::is_extend_attr(n)
+        }) || self.writes_content(el)
+    }
+
+    /// Whether element node `el` writes content of its own: a child that
+    /// is neither presentation nor a comment.
+    fn writes_content(&self, el: NodeId) -> bool {
+        let d = self.rd.dast;
+        !d.children(el).iter().all(|&n| self.rd.is_not_content(n))
+    }
+}
+
+/// Where a table-planned element's attributes and children are read
+/// (`Planning::plan_table`): the element itself, or a referent a copy
+/// stands on, planned in its own template and scope and read from the
+/// copy's through the paths that reach it.
+#[derive(Clone)]
+pub(super) struct AttrSite {
+    pub(super) t: TemplateId,
+    pub(super) e: ElemId,
+    pub(super) node: NodeId,
+    pub(super) scope: ElemId,
+    /// The paths from the copy's template to this one, outermost first.
+    paths: Vec<RefId>,
+}
+
+/// The first of `sites` that writes attribute `name`, and the attribute;
+/// a hit is recorded as read.
+pub(super) fn site_attr(d: &Dast, sites: &[AttrSite], name: &str) -> Option<(usize, AttrId)> {
+    sites
+        .iter()
+        .enumerate()
+        .find_map(|(i, s)| d.attr(s.node, name).map(|a| (i, a)))
+}
+
+/// Planning, the sites a table-planned copy reads (ADR 0056).
+impl Planning<'_> {
+    /// Element `e` as the one site it reads.
+    pub(super) fn own_site(&self, t: TemplateId, e: ElemId) -> AttrSite {
+        let row = self.rd.own_row(t, e);
+        AttrSite {
+            t,
+            e,
+            node: row.node,
+            scope: row.name_scope,
+            paths: Vec::new(),
+        }
+    }
+
+    /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
+    /// the chain of referents it stands on, through each that extends or
+    /// copies an element of its own type, as [`Self::inherit`] walks it.
+    /// `None` when the referent is no element written in the source (an
+    /// iteration's `valueName`), which holds no state of its own to copy:
+    /// such a copy reads it as an extend does.
+    pub(super) fn copy_sites(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<Vec<AttrSite>> {
+        let ty = self.rd.own_row(t, e).planned_as;
+        let mut sites = vec![self.own_site(t, e)];
+        let first = self.extend_referent(t, p)?;
+        let mut paths: Vec<RefId> = Vec::new();
+        let mut seen = HashSet::from([(t, e)]);
+        let (mut link_t, mut link) = (t, first);
+        loop {
+            let (rt, re) = match link {
+                Referent::Here(re) => (link_t, re),
+                Referent::Path(path, rt, re) => {
+                    paths.push(path);
+                    (rt, re)
+                }
+            };
+            if !seen.insert((rt, re)) {
+                break;
+            }
+            let row = self.rd.referent_row(rt, re);
+            sites.push(AttrSite {
+                t: rt,
+                e: re,
+                node: row.node,
+                scope: row.name_scope,
+                paths: paths.clone(),
+            });
+            let next = row
+                .extend
+                .filter(|&np| self.ar.refs[np.index()].prop.is_none())
+                .and_then(|np| self.extend_referent(rt, np))
+                .filter(|&r| {
+                    let (nt, ne) = match r {
+                        Referent::Here(x) => (rt, x),
+                        Referent::Path(_, nt, x) => (nt, x),
+                    };
+                    self.rd.referent_row(nt, ne).planned_as == ty
+                });
+            let Some(r) = next else { break };
+            (link_t, link) = (rt, r);
+        }
+        Some(sites)
+    }
+
+    /// Port `port` of the referent at `site`, as an argument read from the
+    /// copy's template: an element of it, or through the path that
+    /// reaches it.
+    pub(super) fn referent_port_arg(&self, site: &AttrSite, port: Port) -> Arg {
+        match site.paths.as_slice() {
+            [] => Arg::Elem(site.e, port),
+            [path, ..] => Arg::Ref(*path, Sel::Port(port.index() as u8)),
+        }
+    }
+
+    /// `source`, planned at `site`, as read from the copy's template.
+    pub(super) fn read_at_site(&mut self, site: &AttrSite, mut source: Source) -> Source {
+        for &path in site.paths.iter().rev() {
+            source = self.rd.rebase_source(&mut self.ar, path, source);
+        }
+        source
+    }
+}
+
+/// What an extend with overrides takes from the referents it stands on,
+/// beside their records ([`Planning::inherit`]).
+#[derive(Default)]
+struct Inherited {
+    /// The links in the extend's own template, nearest first: where
+    /// what the record holds from each is planned.
+    bases: Vec<ElemId>,
+    /// For a `<math>` that writes no text, the nearest link's that does,
+    /// its references read from the extend's template.
+    math: Option<ParsedMath>,
+}
+
+/// The copy rules of `plan_with_extend`, against the test-only
+/// components: a bare copy aliases its referent; a copy with
+/// its own attributes keeps the shared state those attributes supply, and
+/// shares the rest with its referent, in both directions.
+#[cfg(test)]
+mod tests {
+    use crate::testing::dast::{document, el, load, mac};
+    use crate::testing::{prop_value as value, request_prop as request};
+
+    /// `<testShape name="s" a="1" b="2"/>` and `copy`, extending it.
+    fn with_copy(copy: crate::testing::dast::Element) -> crate::Document {
+        let doc = load(document([
+            el("testValue").name("v").attr("value", "5"),
+            el("testShape").name("s").attr("a", "1").attr("b", "2"),
+            copy.attr("extend", mac("s")),
+        ]))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        doc
+    }
+
+    #[test]
+    fn a_bare_copy_is_its_referent() {
+        let mut doc = with_copy(el("testShape").name("d"));
+        assert_eq!((value(&doc, "d.a"), value(&doc, "d.b")), (1.0, 2.0));
+        assert_eq!(value(&doc, "d.sum"), 3.0);
+        assert!(request(&mut doc, "d.a", 5.0).dropped.is_empty());
+        assert_eq!((value(&doc, "s.a"), value(&doc, "d.sum")), (5.0, 7.0));
+        assert!(request(&mut doc, "s.b", 4.0).dropped.is_empty());
+        assert_eq!((value(&doc, "d.b"), value(&doc, "d.sum")), (4.0, 9.0));
+    }
+
+    #[test]
+    fn an_own_attribute_keeps_its_state_and_shares_the_rest() {
+        let mut doc = with_copy(el("testShape").name("d").attr("a", "7"));
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (7.0, 1.0));
+        assert_eq!((value(&doc, "d.b"), value(&doc, "d.sum")), (2.0, 9.0));
+        // `a` is the copy's own: a change of either leaves the other.
+        request(&mut doc, "d.a", 8.0);
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (8.0, 1.0));
+        request(&mut doc, "s.a", 0.0);
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (8.0, 0.0));
+        // `b` is shared, from either side.
+        request(&mut doc, "d.b", 9.0);
+        assert_eq!(value(&doc, "s.b"), 9.0);
+        request(&mut doc, "s.b", 3.0);
+        assert_eq!((value(&doc, "d.b"), value(&doc, "d.sum")), (3.0, 11.0));
+    }
+
+    #[test]
+    fn state_the_referent_defaulted_is_shared() {
+        let mut doc = load(document([
+            el("testShape").name("s"),
+            el("testShape")
+                .name("d")
+                .attr("extend", mac("s"))
+                .attr("b", "4"),
+        ]))
+        .unwrap();
+        assert_eq!((value(&doc, "d.a"), value(&doc, "d.b")), (0.0, 4.0));
+        assert_eq!(value(&doc, "s.b"), 0.0);
+        request(&mut doc, "s.a", 6.0);
+        assert_eq!(value(&doc, "d.a"), 6.0);
+        request(&mut doc, "d.a", 2.0);
+        assert_eq!(value(&doc, "s.a"), 2.0);
+    }
+
+    #[test]
+    fn an_own_reference_follows_what_it_names() {
+        let mut doc = with_copy(el("testShape").name("d").attr("a", mac("v")));
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (5.0, 1.0));
+        request(&mut doc, "v.value", 6.0);
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (6.0, 1.0));
+        // A request on the copy reaches what its attribute names, not the
+        // referent.
+        request(&mut doc, "d.a", 4.0);
+        assert_eq!((value(&doc, "v.value"), value(&doc, "s.a")), (4.0, 1.0));
+    }
+
+    #[test]
+    fn an_attribute_supplying_no_state_shares_it_all() {
+        // `fixed` makes the copy not bare, but supplies neither `a` nor `b`.
+        // (What a request on the fixed copy does is `fixed`'s rule, not
+        // the copy's.)
+        let mut doc = with_copy(el("testShape").name("d").attr("fixed", "true"));
+        assert_eq!((value(&doc, "d.a"), value(&doc, "d.b")), (1.0, 2.0));
+        request(&mut doc, "s.a", 3.0);
+        assert_eq!(value(&doc, "d.a"), 3.0);
+    }
+
+    #[test]
+    fn a_copy_of_a_copy_shows_the_copy() {
+        let mut doc = load(document([
+            el("testShape").name("s").attr("a", "1").attr("b", "2"),
+            el("testShape")
+                .name("d")
+                .attr("extend", mac("s"))
+                .attr("a", "7"),
+            el("testShape").name("e").attr("extend", mac("d")),
+        ]))
+        .unwrap();
+        assert_eq!((value(&doc, "e.a"), value(&doc, "e.b")), (7.0, 2.0));
+        request(&mut doc, "e.a", 8.0);
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (8.0, 1.0));
+        request(&mut doc, "e.b", 5.0);
+        assert_eq!(value(&doc, "s.b"), 5.0);
+    }
+
+    #[test]
+    fn own_children_keep_their_state() {
+        let mut doc = load(document([
+            el("testShape").name("s").text("1"),
+            el("testShape").name("d").attr("extend", mac("s")).text("7"),
+        ]))
+        .unwrap();
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (7.0, 1.0));
+        request(&mut doc, "d.a", 8.0);
+        assert_eq!((value(&doc, "d.a"), value(&doc, "s.a")), (8.0, 1.0));
+    }
+
+    #[test]
+    fn the_referents_children_are_shared() {
+        // `b` makes the copy not bare; its `a` stands on the referent's
+        // children.
+        let mut doc = load(document([
+            el("testShape").name("s").text("1"),
+            el("testShape")
+                .name("d")
+                .attr("extend", mac("s"))
+                .attr("b", "4"),
+        ]))
+        .unwrap();
+        assert_eq!((value(&doc, "d.a"), value(&doc, "d.b")), (1.0, 4.0));
+        request(&mut doc, "d.a", 5.0);
+        assert_eq!(value(&doc, "s.a"), 5.0);
+        request(&mut doc, "s.a", 6.0);
+        assert_eq!(value(&doc, "d.a"), 6.0);
+    }
+
+    #[test]
+    fn a_flag_is_the_elements_else_its_referents_else_the_default() {
+        let mut doc = load(document([
+            // A flag bound to a boolean (one bound to a number is a type
+            // mix, D47).
+            el("booleanInput").name("v").attr("prefill", "true"),
+            el("testShape").name("plain"),
+            el("testShape").name("s").flag("hide"),
+            el("testShape").name("t").attr("hide", "false"),
+            el("testShape").name("r").attr("hide", mac("v")),
+            // Each copy gives `b`, so none is bare.
+            el("testShape")
+                .name("sCopy")
+                .attr("extend", mac("s"))
+                .attr("b", "1"),
+            el("testShape")
+                .name("shown")
+                .attr("extend", mac("s"))
+                .attr("b", "1")
+                .attr("hide", "false"),
+            el("testShape")
+                .name("plainCopy")
+                .attr("extend", mac("plain"))
+                .attr("b", "1"),
+            el("testShape")
+                .name("rCopy")
+                .attr("extend", mac("r"))
+                .attr("b", "1"),
+        ]))
+        .unwrap();
+        let hide = |doc: &crate::Document, n: &str| value(doc, &format!("{n}.hide"));
+        assert_eq!(
+            (hide(&doc, "plain"), hide(&doc, "s"), hide(&doc, "t")),
+            (0.0, 1.0, 0.0)
+        );
+        assert_eq!(hide(&doc, "r"), 1.0);
+        // The referent's literal, unless the copy gives its own.
+        assert_eq!((hide(&doc, "sCopy"), hide(&doc, "shown")), (1.0, 0.0));
+        // No attribute anywhere: the copy's is its referent's slot.
+        request(&mut doc, "plain.hide", 1.0);
+        assert_eq!(hide(&doc, "plainCopy"), 1.0);
+        // A referent's reference binds the copy too.
+        request(&mut doc, "v.value", 0.0);
+        assert_eq!((hide(&doc, "r"), hide(&doc, "rCopy")), (0.0, 0.0));
+    }
+}

@@ -1,0 +1,689 @@
+//! Unlinked copies (ADR 0056): `<T copy="$x"/>` is x's DoenetML written
+//! again, sharing nothing with x; `<T copyWithState="$x"/>` is the same,
+//! starting from x's state.
+
+mod common;
+use common::{move_point, set, v};
+
+use cells_core::DiagnosticKind;
+use cells_core::testing::test_utils::{load, load_with_seed};
+
+fn no_errors(doc: &cells_core::Document) {
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A copy of a point starts where the point is written and is moved on
+/// its own; an extend beside it stays linked.
+#[test]
+fn a_copy_of_a_point_shares_nothing() {
+    let mut doc = load(
+        r#"<graph>
+  <point name="P" x="1" y="2"/>
+  <point name="Q" copy="$P"/>
+  <point name="R" extend="$P"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (1.0, 2.0));
+    move_point(&mut doc, "Q", 5.0, 6.0);
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (1.0, 2.0));
+    assert_eq!((v(&doc, "R", "x"), v(&doc, "R", "y")), (1.0, 2.0));
+    move_point(&mut doc, "P", -1.0, -2.0);
+    assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (5.0, 6.0));
+    assert_eq!((v(&doc, "R", "x"), v(&doc, "R", "y")), (-1.0, -2.0));
+}
+
+/// An attribute written on the copy overrides the referent's; the rest
+/// are the referent's, written again.
+#[test]
+fn an_attribute_on_a_copy_overrides() {
+    let mut doc = load(
+        r#"<graph>
+  <point name="P" x="1" y="2"/>
+  <point name="Q" copy="$P" y="7"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (1.0, 7.0));
+    move_point(&mut doc, "Q", 3.0, 4.0);
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "P", "y")), (1.0, 2.0));
+}
+
+/// A reference in the referent to something outside it stays live in
+/// the copy (CPY-6).
+#[test]
+fn a_reference_outside_stays_live() {
+    let mut doc = load(
+        r#"<graph>
+  <point name="K" x="3" y="0"/>
+  <point name="P" x="$K.x" y="1"/>
+  <point name="Q" copy="$P"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "Q", "x"), 3.0);
+    move_point(&mut doc, "K", 8.0, 0.0);
+    assert_eq!((v(&doc, "P", "x"), v(&doc, "Q", "x")), (8.0, 8.0));
+}
+
+/// A copy of an input has a value of its own, starting where the
+/// referent's starts.
+#[test]
+fn a_copy_of_an_input_has_its_own_value() {
+    let mut doc = load(
+        r#"<booleanInput name="a" prefill="true"><label>a</label></booleanInput>
+<booleanInput name="b" copy="$a"/>
+<booleanInput name="c" extend="$a"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    set(&mut doc, "a", "value", 0.0);
+    assert_eq!(
+        (
+            v(&doc, "a", "value"),
+            v(&doc, "b", "value"),
+            v(&doc, "c", "value")
+        ),
+        (0.0, 1.0, 0.0)
+    );
+    set(&mut doc, "b", "value", 0.0);
+    set(&mut doc, "a", "value", 1.0);
+    assert_eq!((v(&doc, "a", "value"), v(&doc, "b", "value")), (1.0, 0.0));
+}
+
+/// A copy draws its own values; an extend shares its referent's (D33,
+/// ADR 0059).
+#[test]
+fn a_copy_draws_its_own() {
+    let src = r#"<selectFromSequence name="s" from="1" to="1000000"/>
+<selectFromSequence name="e" extend="$s"/>
+<selectFromSequence name="c" copy="$s"/>"#;
+    let mut differ = false;
+    for seed in 1..6 {
+        let doc = load_with_seed(src, seed).unwrap();
+        no_errors(&doc);
+        assert_eq!(v(&doc, "e", "value"), v(&doc, "s", "value"));
+        differ |= v(&doc, "c", "value") != v(&doc, "s", "value");
+        // Fixed for a variant.
+        let again = load_with_seed(src, seed).unwrap();
+        assert_eq!(v(&again, "c", "value"), v(&doc, "c", "value"));
+    }
+    assert!(differ);
+}
+
+/// An element is made from one referent, one way.
+#[test]
+fn two_spellings_of_extend_are_refused() {
+    let doc = load(
+        r#"<point name="P" x="1" y="2"/>
+<point name="Q" copy="$P" extend="$P"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A copy of a group: its points are its own, and a reference inside the
+/// copied part names the copy's counterpart (CPY-3).
+#[test]
+fn a_copy_of_a_group_names_its_own_parts() {
+    let mut doc = load(
+        r#"<graph>
+  <group name="g">
+    <point name="A" x="1" y="2"/>
+    <point name="B" x="$A.x" y="5"/>
+  </group>
+  <group name="h" copy="$g"/>
+  <group name="k" extend="$g"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "h.B", "x")), (1.0, 1.0));
+    move_point(&mut doc, "h.A", 3.0, 4.0);
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "h.B", "x")), (3.0, 3.0));
+    assert_eq!((v(&doc, "g.A", "x"), v(&doc, "g.B", "x")), (1.0, 1.0));
+    move_point(&mut doc, "g.A", -3.0, 4.0);
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "h.B", "x")), (3.0, 3.0));
+    // The extend beside it stays linked.
+    assert_eq!((v(&doc, "k.A", "x"), v(&doc, "k.B", "x")), (-3.0, -3.0));
+}
+
+/// A reference inside a copied group to something outside it keeps its
+/// referent and stays live (CPY-6), whatever the copy's place names.
+#[test]
+fn a_reference_out_of_a_copied_group_keeps_its_referent() {
+    let mut doc = load(
+        r#"<section name="s1">
+  <graph>
+    <point name="K" x="2" y="0"/>
+    <group name="g">
+      <point name="A" x="$K.x" y="1"/>
+    </group>
+  </graph>
+</section>
+<section name="s2">
+  <graph>
+    <point name="K" x="7" y="0"/>
+    <group name="h" copy="$s1.g"/>
+  </graph>
+</section>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "s2.h.A", "x"), 2.0);
+    move_point(&mut doc, "s1.K", 5.0, 0.0);
+    assert_eq!(v(&doc, "s2.h.A", "x"), 5.0);
+}
+
+/// A `$ref` child inside a copied part names the copy's counterpart.
+#[test]
+fn a_ref_child_in_a_copy_names_its_counterpart() {
+    let mut doc = load(
+        r#"<graph>
+  <point name="P" x="1" y="2"/>
+</graph>
+<group name="g">
+  <booleanInput name="b"><label>b</label></booleanInput>
+  <p name="p">$b</p>
+  <boolean name="c">$b</boolean>
+</group>
+<group name="h" copy="$g"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    set(&mut doc, "h.b", "value", 1.0);
+    assert_eq!(
+        (v(&doc, "h.c", "value"), v(&doc, "g.c", "value")),
+        (1.0, 0.0)
+    );
+}
+
+/// A copy of a copy is its referent's referent written again twice; each
+/// names its own parts.
+#[test]
+fn a_copy_of_a_copy() {
+    let mut doc = load(
+        r#"<graph>
+  <group name="g">
+    <point name="A" x="1" y="2"/>
+    <point name="B" x="$A.x" y="5"/>
+  </group>
+  <group name="h" copy="$g"/>
+  <group name="i" copy="$h"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    move_point(&mut doc, "h.A", 3.0, 4.0);
+    assert_eq!((v(&doc, "i.A", "x"), v(&doc, "i.B", "x")), (1.0, 1.0));
+    move_point(&mut doc, "i.A", 6.0, 4.0);
+    assert_eq!((v(&doc, "i.A", "x"), v(&doc, "i.B", "x")), (6.0, 6.0));
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "h.B", "x")), (3.0, 3.0));
+    assert_eq!((v(&doc, "g.A", "x"), v(&doc, "g.B", "x")), (1.0, 1.0));
+}
+
+/// An extend inside a copied part, of something inside it, is an extend
+/// of the counterpart: linked within the copy, not to the original.
+#[test]
+fn an_extend_inside_a_copy_extends_the_counterpart() {
+    let mut doc = load(
+        r#"<graph>
+  <group name="g">
+    <point name="A" x="1" y="2"/>
+    <point name="B" extend="$A"/>
+  </group>
+  <group name="h" copy="$g"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    move_point(&mut doc, "h.B", 3.0, 4.0);
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "h.B", "x")), (3.0, 3.0));
+    assert_eq!((v(&doc, "g.A", "x"), v(&doc, "g.B", "x")), (1.0, 1.0));
+    move_point(&mut doc, "g.A", 0.0, 0.0);
+    assert_eq!((v(&doc, "h.A", "x"), v(&doc, "g.B", "x")), (3.0, 0.0));
+}
+
+/// A copy of a math is its text written again, with its own attributes
+/// over the referent's.
+#[test]
+fn a_copy_of_a_math_is_its_text_again() {
+    let doc = load(
+        r#"<math name="m" simplify="full">x + x</math>
+<math name="m2" copy="$m" simplify="none"/>
+<math name="m3" copy="$m"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    let shown = |n: &str| doc.math_text(doc.cell(n, "expr").unwrap());
+    assert_eq!(shown("m"), "2 x");
+    assert_eq!(shown("m2"), "x + x");
+    assert_eq!(shown("m3"), "2 x");
+}
+
+/// A copy inside a repeat of an element outside it: one copy per
+/// iteration, each its own.
+#[test]
+fn copies_in_a_repeat_are_each_their_own() {
+    let mut doc = load(
+        r#"<graph>
+  <point name="P" x="1" y="2"/>
+  <repeatForSequence name="r" from="1" to="2">
+    <point name="Q" copy="$P"/>
+  </repeatForSequence>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    move_point(&mut doc, "r[1].Q", 4.0, 4.0);
+    assert_eq!((v(&doc, "r[2].Q", "x"), v(&doc, "P", "x")), (1.0, 1.0));
+}
+
+/// A copy of an element in a repeat's iteration, through a path.
+#[test]
+fn a_copy_through_a_path() {
+    let mut doc = load(
+        r#"<graph>
+  <repeatForSequence name="r" from="1" to="2" valueName="v">
+    <point name="P" x="$v" y="0"/>
+  </repeatForSequence>
+  <point name="Q" copy="$r[2].P" y="3"/>
+</graph>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!((v(&doc, "Q", "x"), v(&doc, "Q", "y")), (2.0, 3.0));
+    assert!(set(&mut doc, "Q", "y", 5.0).dropped.is_empty());
+    assert_eq!((v(&doc, "Q", "y"), v(&doc, "r[2].P", "y")), (5.0, 0.0));
+}
+
+/// A copy with state keeps its referent's random choices (CPY-8).
+#[test]
+fn a_copy_with_state_keeps_the_draw() {
+    let src = r#"<selectFromSequence name="s" from="1" to="1000000"/>
+<selectFromSequence name="c" copyWithState="$s"/>
+<group name="g"><selectFromSequence name="t" from="1" to="1000000"/></group>
+<group name="h" copyWithState="$g"/>
+<group name="k" copy="$g"/>"#;
+    let mut differ = false;
+    for seed in 1..6 {
+        let doc = load_with_seed(src, seed).unwrap();
+        no_errors(&doc);
+        assert_eq!(v(&doc, "c", "value"), v(&doc, "s", "value"));
+        assert_eq!(v(&doc, "h.t", "value"), v(&doc, "g.t", "value"));
+        differ |= v(&doc, "k.t", "value") != v(&doc, "g.t", "value");
+    }
+    assert!(differ);
+}
+
+/// A copy with state cannot draw again: an attribute that decides the
+/// draw is an error (D33).
+#[test]
+fn a_copy_with_state_that_would_draw_again_is_refused() {
+    let doc = load(
+        r#"<selectFromSequence name="s" from="1" to="10"/>
+<selectFromSequence name="c" copyWithState="$s" from="5"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d.code == "doenet-e0068"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    // A copy may.
+    let doc = load(
+        r#"<selectFromSequence name="s" from="1" to="10"/>
+<selectFromSequence name="c" copy="$s" from="5"/>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert!(v(&doc, "c", "value") >= 5.0);
+}
+
+const GROWING: &str = r#"<numberInput name="n" value="1"/>
+<graph>
+  <point name="P" x="1" y="2"/>
+  <repeatForSequence name="r" length="$n">
+    <point name="Q" COPY="$P"/>
+  </repeatForSequence>
+</graph>"#;
+
+/// A copy with state built after the reader moved its referent starts
+/// where the referent is then (CPY-2); one built before keeps its own
+/// state. A copy starts where the referent is written.
+#[test]
+fn a_copy_with_state_built_later_starts_from_the_state_then() {
+    for (kind, expect) in [("copyWithState", 5.0), ("copy", 1.0)] {
+        let mut doc = load(&GROWING.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "r[1].Q", 3.0, 3.0);
+        move_point(&mut doc, "P", 5.0, 5.0);
+        let tick = set(&mut doc, "n", "value", 2.0);
+        assert!(tick.rebuilt);
+        assert_eq!(v(&doc, "r[1].Q", "x"), 3.0, "{kind}");
+        assert_eq!(v(&doc, "r[2].Q", "x"), expect, "{kind}");
+        move_point(&mut doc, "r[2].Q", -1.0, -1.0);
+        assert_eq!(v(&doc, "P", "x"), 5.0, "{kind}");
+    }
+}
+
+/// A copy with state of a group: its inputs start where the group's are,
+/// and go their own way.
+#[test]
+fn a_copy_with_state_of_a_group_starts_from_its_inputs() {
+    let src = r#"<group name="g">
+  <booleanInput name="b" prefill="true"><label>b</label></booleanInput>
+</group>
+<group name="h" copyWithState="$g"/>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "h.b", "value"), 1.0);
+    set(&mut doc, "h.b", "value", 0.0);
+    assert_eq!(
+        (v(&doc, "g.b", "value"), v(&doc, "h.b", "value")),
+        (1.0, 0.0)
+    );
+    set(&mut doc, "g.b", "value", 0.0);
+    set(&mut doc, "h.b", "value", 1.0);
+    assert_eq!(
+        (v(&doc, "g.b", "value"), v(&doc, "h.b", "value")),
+        (0.0, 1.0)
+    );
+}
+
+/// A copy of a prop holds the value the prop has when the copy is made
+/// (CPY-5); an extend of it follows it.
+#[test]
+fn a_copy_of_a_prop_holds_its_value() {
+    let src = r#"<numberInput name="n" value="1"/>
+<graph><point name="P" x="1" y="2"/></graph>
+<repeatForSequence name="r" length="$n">
+  <number name="c" copy="$P.x"/>
+  <number name="e" extend="$P.x"/>
+</repeatForSequence>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "r[1].c", "value"), 1.0);
+    move_point(&mut doc, "P", 4.0, 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[1].e", "value")),
+        (1.0, 4.0)
+    );
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[2].c", "value")),
+        (1.0, 4.0)
+    );
+}
+
+const SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></booleanInput>
+<graph>
+  <point name="P" x="1" y="2"/>
+</graph>
+<conditionalContent name="cc">
+  <case condition="$show">
+    <graph><point name="Q" COPY="$P"/></graph>
+  </case>
+  <else><graph><point name="Q" x="0" y="0"/></graph></else>
+</conditionalContent>
+<number name="qx">$cc.Q.x</number>"#;
+
+/// A copy with state revealed after the reader moved its referent shows
+/// where the referent was when it was revealed, and keeps it (CPY-2);
+/// closing and reopening the case does not take it again. A copy shows
+/// where the referent is written.
+#[test]
+fn a_copy_with_state_is_made_when_first_shown() {
+    for (kind, expect) in [("copyWithState", 5.0), ("copy", 1.0)] {
+        let mut doc = load(&SNAPSHOT.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "P", 5.0, 5.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}");
+        move_point(&mut doc, "P", 7.0, 7.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}");
+        set(&mut doc, "show", "value", 0.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "qx", "value"), expect, "{kind}: reopened");
+    }
+}
+
+/// Reload: a copy with state keeps its snapshot through a reload, even
+/// when its referent changed after it was made, and is not made again
+/// when its case next opens (ADR 0056, decision 6).
+#[test]
+fn a_copy_with_state_keeps_its_snapshot_through_a_reload() {
+    let src = SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "P", 5.0, 5.0);
+    set(&mut doc, "show", "value", 1.0);
+    move_point(&mut doc, "P", 7.0, 7.0);
+    assert_eq!(v(&doc, "qx", "value"), 5.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!((v(&again, "P", "x"), v(&again, "qx", "value")), (7.0, 5.0));
+    set(&mut again, "show", "value", 0.0);
+    set(&mut again, "show", "value", 1.0);
+    assert_eq!(v(&again, "qx", "value"), 5.0);
+}
+
+/// A copy with state made at load whose referent nobody changed after
+/// saves nothing of its own, and a copy never shown saves nothing: each
+/// takes its referent's state as restored.
+#[test]
+fn a_copy_with_state_saves_only_a_snapshot_that_differs() {
+    let src = r#"<graph>
+  <point name="P" x="1" y="2"/>
+  <point name="Q" copyWithState="$P"/>
+</graph>"#;
+    let doc = load(src).unwrap();
+    let saved = doc.save_state();
+    assert!(saved.contains("\"state\":[]"), "{saved}");
+    let mut doc = load(src).unwrap();
+    move_point(&mut doc, "P", 3.0, 3.0);
+    let saved = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!((v(&again, "P", "x"), v(&again, "Q", "x")), (3.0, 1.0));
+
+    // Never shown: restored and then shown, it takes the referent's
+    // state then.
+    let src = SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "P", 5.0, 5.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    set(&mut again, "show", "value", 1.0);
+    assert_eq!(v(&again, "qx", "value"), 5.0);
+}
+
+/// A copy of a computed prop holds the value it has when the copy is made
+/// (CPY-5, ADR 0056 decision 4).
+#[test]
+fn a_copy_of_a_computed_prop_holds_its_value() {
+    let src = r#"<numberInput name="n" value="1"/>
+<graph><point name="P" x="1" y="2"/></graph>
+<number name="s">$P.x + $P.y</number>
+<repeatForSequence name="r" length="$n">
+  <number name="c" copy="$s.value"/>
+</repeatForSequence>
+<number name="d">2 $r[1].c</number>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "d", "value")),
+        (3.0, 6.0)
+    );
+    move_point(&mut doc, "P", 4.0, 2.0);
+    assert_eq!(v(&doc, "r[1].c", "value"), 3.0);
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(
+        (v(&doc, "r[1].c", "value"), v(&doc, "r[2].c", "value")),
+        (3.0, 6.0)
+    );
+}
+
+/// A copy of an iteration's value, which holds no state of its own, reads
+/// it as an extend does.
+#[test]
+fn a_copy_of_an_iteration_value_reads_it() {
+    for kind in ["copy", "copyWithState"] {
+        let doc = load(&format!(
+            r#"<repeatForSequence name="r" from="3" to="4" valueName="i"><number name="n" {kind}="$i"/></repeatForSequence>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!(
+            (v(&doc, "r[1].n", "value"), v(&doc, "r[2].n", "value")),
+            (3.0, 4.0),
+            "{kind}"
+        );
+    }
+}
+
+const GROUP_SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></booleanInput>
+<graph name="g1">
+  <group name="gr">
+    <point name="P" x="1" y="2"/>
+    <point name="Q" x="$P.x" y="5"/>
+  </group>
+</graph>
+<graph name="g2">
+  <conditionalContent name="cc">
+    <case condition="$show"><group name="h" COPY="$gr"/></case>
+    <else><group name="h"><point name="P" x="0" y="0"/><point name="Q" x="0" y="0"/></group></else>
+  </conditionalContent>
+</graph>
+<number name="px">$cc.h.P.x</number>
+<number name="qx">$cc.h.Q.x</number>"#;
+
+/// A group copied into a case, from outside it (CPY-2's snapshot idiom):
+/// a copy with state shows the group as the reader left it when the case
+/// first opens, and keeps it; a reference inside the copied part names the
+/// copy's counterpart. A copy shows the group as written; an extend stays
+/// linked.
+#[test]
+fn a_group_copied_into_a_case_is_a_snapshot() {
+    for (kind, at_open, after_move) in [
+        ("copyWithState", 5.0, 5.0),
+        ("copy", 1.0, 1.0),
+        ("extend", 5.0, 7.0),
+    ] {
+        let mut doc = load(&GROUP_SNAPSHOT.replace("COPY", kind)).unwrap();
+        no_errors(&doc);
+        move_point(&mut doc, "gr.P", 5.0, 5.0);
+        set(&mut doc, "show", "value", 1.0);
+        assert_eq!(v(&doc, "px", "value"), at_open, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), at_open, "{kind}: Q reads its P");
+        move_point(&mut doc, "gr.P", 7.0, 7.0);
+        assert_eq!(v(&doc, "px", "value"), after_move, "{kind}");
+        assert_eq!(v(&doc, "qx", "value"), after_move, "{kind}");
+        if kind != "extend" {
+            // The copy's P moves its own Q, not the group's.
+            move_point(&mut doc, "cc.h.P", -1.0, -1.0);
+            assert_eq!(v(&doc, "qx", "value"), -1.0, "{kind}");
+            assert_eq!(
+                (v(&doc, "gr.P", "x"), v(&doc, "gr.Q", "x")),
+                (7.0, 7.0),
+                "{kind}"
+            );
+        }
+    }
+}
+
+/// The snapshot survives a reload.
+#[test]
+fn a_group_snapshot_survives_a_reload() {
+    let src = GROUP_SNAPSHOT.replace("COPY", "copyWithState");
+    let mut doc = load(&src).unwrap();
+    move_point(&mut doc, "gr.P", 5.0, 5.0);
+    set(&mut doc, "show", "value", 1.0);
+    move_point(&mut doc, "gr.P", 7.0, 7.0);
+    let saved = doc.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(
+        (v(&again, "gr.P", "x"), v(&again, "px", "value")),
+        (7.0, 5.0)
+    );
+}
+
+/// A group copied into a case from another template: its `$ref` children
+/// name its own parts, a reference out of it keeps its referent, and a
+/// group in a repeat's iteration copies through the path that names it.
+#[test]
+fn a_group_copied_across_templates_reads_through_its_path() {
+    let src = r#"<booleanInput name="show" prefill="true"><label>show</label></booleanInput>
+<graph><point name="K" x="2" y="0"/></graph>
+<group name="gr">
+  <booleanInput name="b"><label>b</label></booleanInput>
+  <boolean name="c">$b</boolean>
+  <number name="k">$K.x</number>
+</group>
+<repeatForSequence name="r" from="1" to="2" valueName="v">
+  <group name="it"><number name="n">10 $v</number></group>
+</repeatForSequence>
+<conditionalContent name="cc">
+  <case condition="$show">
+    <group name="h" copy="$gr"/>
+    <group name="j" copy="$r[2].it"/>
+  </case>
+  <else>
+    <group name="h"><booleanInput name="b"><label>b</label></booleanInput><boolean name="c">false</boolean><number name="k">0</number></group>
+    <group name="j"><number name="n">0</number></group>
+  </else>
+</conditionalContent>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    set(&mut doc, "cc.h.b", "value", 1.0);
+    assert_eq!(
+        (v(&doc, "cc.h.c", "value"), v(&doc, "gr.c", "value")),
+        (1.0, 0.0)
+    );
+    assert_eq!(v(&doc, "cc.h.k", "value"), 2.0);
+    move_point(&mut doc, "K", 6.0, 0.0);
+    assert_eq!(v(&doc, "cc.h.k", "value"), 6.0);
+    assert_eq!(v(&doc, "cc.j.n", "value"), 20.0);
+}
+
+/// A copy of an extend of a container takes what the whole chain writes:
+/// the extend's referent's attributes too (ADR 0056).
+#[test]
+fn a_copy_of_an_extended_container_takes_the_chains_attributes() {
+    for kind in ["copy", "copyWithState"] {
+        let doc = load(&format!(
+            r#"<graph name="g" xMax="5"><point name="A">(1,2)</point></graph>
+<graph extend="$g" name="g2" xMin="-3"/>
+<graph {kind}="$g2" name="g3"/>"#
+        ))
+        .unwrap();
+        no_errors(&doc);
+        assert_eq!(
+            (
+                v(&doc, "g3", "xMin"),
+                v(&doc, "g3", "xMax"),
+                v(&doc, "g3.A", "x")
+            ),
+            (-3.0, 5.0, 1.0),
+            "{kind}"
+        );
+    }
+}

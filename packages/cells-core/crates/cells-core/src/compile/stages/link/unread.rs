@@ -1,0 +1,133 @@
+//! The unread-attribute check, run when linking. An attribute nothing read
+//! is an error at its tag, and the tag is made without it (D76 item 5,
+//! DIAG-8): nothing read it, so the element planned is that tag. A layout
+//! attribute written with a reference is refused, and its element boxed
+//! in place, like any failure.
+
+use super::Linking;
+use crate::compile::*;
+
+/// Linking, unread attributes: an error for each attribute nothing read
+/// (ADR 0021, as amended by D76 item 5).
+impl Linking<'_, '_> {
+    /// The errors of every attribute, outside every box, nothing read
+    /// while planning, returned for the document's list: each element is
+    /// made without it. An element with a layout attribute written with a
+    /// reference is boxed in place; a node the check names with no element
+    /// made for it is boxed by compiling again. The root component cannot
+    /// be boxed, since every other one is inside it: there the refusal is
+    /// reported and the document goes on (DIAG-5).
+    pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        let unread = unread_attributes(self.rd.dast, &self.boxes.all());
+        if unread.is_empty() {
+            return found;
+        }
+        let mut at: HashMap<NodeId, (TemplateId, ElemId)> = HashMap::new();
+        for ti in 0..self.tables.len() {
+            for (ei, el) in self
+                .rd
+                .outlined(TemplateId::from_index(ti))
+                .elems
+                .iter()
+                .enumerate()
+            {
+                if el.node != NodeId::NONE && !el.cloned {
+                    at.entry(el.node)
+                        .or_insert((TemplateId::from_index(ti), ElemId::from_index(ei)));
+                }
+            }
+        }
+        for (node, error) in unread {
+            if matches!(error, Error::UnsupportedAttribute { .. }) {
+                found.push(Diagnostic::error(Some(node), &error));
+                continue;
+            }
+            let Some(&(t, e)) = at.get(&node) else {
+                self.boxes.fail(error, Some(node));
+                continue;
+            };
+            if (t, e) == (TemplateId::new(0), ElemId::from_index(0)) {
+                found.push(Diagnostic::error(Some(node), &error));
+                continue;
+            }
+            self.boxes
+                .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
+        }
+        found
+    }
+}
+
+/// The elements, outside every boxed element, with an attribute nothing
+/// read while the document was planned and checked, with the error for
+/// each such attribute. Presentation attributes
+/// (`PRESENTATION_ATTRS` and the type's `presentation`), the normalizer's own
+/// marks (a name starting with `_`, as `_madeBySugar` on a `<case>` it made)
+/// and anything in an element the normalizer made (a tag starting with `_`)
+/// are accepted; a
+/// layout attribute written with a reference is refused (ADR 0089).
+fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error)> {
+    let presentation = |tag: &str, name: &str| {
+        let ty = ComponentType::from_tag(tag);
+        let of_type = ty.map_or(&[][..], |k| k.def().presentation);
+        let of_anchor = match ty.and_then(|k| k.anchor_props()) {
+            Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
+            None => &[],
+        };
+        crate::components::PRESENTATION_ATTRS
+            .iter()
+            .chain(of_type)
+            .chain(of_anchor)
+            .any(|p| p.eq_ignore_ascii_case(name))
+    };
+    let mut out = Vec::new();
+    let mut stack = vec![Dast::ROOT];
+    while let Some(n) = stack.pop() {
+        if boxed.contains(&n) {
+            continue;
+        }
+        if dast.kind(n) == NodeKind::Element {
+            let tag = dast.str(n);
+            // The normalizer's own elements (`_repeatSetup`) and what they
+            // hold are the sugar's, not the author's.
+            if tag.starts_with('_') {
+                continue;
+            }
+            // A layout attribute is read as written: a reference in it
+            // would do nothing (ADR 0089).
+            let layout = ComponentType::from_tag(tag).and_then(|ty| {
+                dast.attrs(n).find(|&a| {
+                    crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
+                        && dast
+                            .attr_children(a)
+                            .iter()
+                            .any(|&c| dast.kind(c) == NodeKind::Macro)
+                })
+            });
+            if let Some(a) = layout {
+                out.push((
+                    n,
+                    Error::Banned(format!(
+                        "a reference in `{}` on <{tag}>: a layout attribute is presentation, which the renderer reads as written",
+                        dast.attr_name(a)
+                    )),
+                ));
+                continue;
+            }
+            for a in dast.attrs(n).filter(|&a| {
+                let name = dast.attr_name(a);
+                !dast.attr_read(a) && !name.starts_with('_') && !presentation(tag, name)
+            }) {
+                out.push((
+                    n,
+                    Error::UnsupportedAttribute {
+                        tag: dast.str(n).to_string(),
+                        attr: dast.attr_name(a).to_string(),
+                    },
+                ));
+            }
+        }
+        stack.extend(dast.children(n).iter().rev().copied());
+    }
+    out
+}

@@ -1,0 +1,12 @@
+/* An error's box (DIAG-8): inline, so that it can stand in a paragraph in
+   place of what it is about. */
+.dast-error {
+    display: inline-block;
+    padding: 0.1em 0.4em;
+    border: 1px solid #c62828;
+    border-radius: 3px;
+    background: #fdecea;
+    color: #7f1d1d;
+    font-family: monospace;
+    font-size: 0.9em;
+}

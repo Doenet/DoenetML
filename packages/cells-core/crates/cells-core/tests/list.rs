@@ -1,0 +1,172 @@
+//! `<list>`, the one tag for a list of values (D46 part 1, the list plan,
+//! step 1): the typed list it settles as at load, from a literal `type`,
+//! else from its items, else math; what a typed list's retired tag says
+//! to write; the warning a whole write of another count gives; and a
+//! shuffle of components. What a list holds is in its spec
+//! (`src/components/values/list.spec.rs`, and the typed lists' and
+//! `over_value.spec.rs` beside it).
+
+mod common;
+use cells_core::components::ComponentType;
+use cells_core::testing::test_utils::load;
+use common::*;
+
+fn text(doc: &cells_core::Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+fn ty(src: &str) -> ComponentType {
+    let doc = load(src).unwrap();
+    doc.component_type(doc.resolve_path("l").unwrap())
+}
+
+#[test]
+fn its_type_is_written_else_its_items_else_math() {
+    assert_eq!(
+        ty(r#"<list name="l">1, 2, 3</list>"#),
+        ComponentType::MathList
+    );
+    assert_eq!(ty(r#"<list name="l"/>"#), ComponentType::MathList);
+    assert_eq!(
+        ty(r#"<list name="l" type="number">1 2</list>"#),
+        ComponentType::NumberList
+    );
+    assert_eq!(
+        ty(r#"<list name="l" type="boolean">true</list>"#),
+        ComponentType::BooleanList
+    );
+    assert_eq!(
+        ty(r#"<list name="l" type="interval">(1,2)</list>"#),
+        ComponentType::IntervalList
+    );
+    assert_eq!(
+        ty(r#"<list name="l"><text>a</text><text>b</text></list>"#),
+        ComponentType::TextList
+    );
+    assert_eq!(
+        ty(r#"<point name="P">(1,2)</point><list name="l">$P (3,4)</list>"#),
+        ComponentType::PointList
+    );
+    // A number beside a math is a math.
+    assert_eq!(
+        ty(r#"<list name="l"><number>1</number><math>x</math></list>"#),
+        ComponentType::MathList
+    );
+    // What a reference names decides, also another `<list>` written
+    // after it.
+    assert_eq!(
+        ty(r#"<list name="l">$a z</list><list name="a" type="text">x y</list>"#),
+        ComponentType::TextList
+    );
+    // A list of tuples is a math list (D46 part 1, item 11).
+    assert_eq!(
+        ty(r#"<list name="l">(1,2)</list>"#),
+        ComponentType::MathList
+    );
+}
+
+/// A type in another letter case is applied; one naming no list is
+/// ignored. Their diagnostics are in the spec.
+#[test]
+fn a_type_is_a_tag_name() {
+    assert_eq!(
+        ty(r#"<list name="l" type="Text">a, b</list>"#),
+        ComponentType::TextList
+    );
+    assert_eq!(
+        ty(r#"<list name="l" type="foo">1 2</list>"#),
+        ComponentType::MathList
+    );
+}
+
+/// The typed lists' tags are gone (D46 part 1, item 6): each is
+/// `doenet-e0002`, naming the `<list>` to write instead.
+#[test]
+fn a_typed_lists_tag_names_the_list_to_write() {
+    for (tag, written) in [
+        ("mathList", "<list>"),
+        ("numberList", r#"<list type="number">"#),
+        ("pointList", r#"<list type="point">"#),
+        ("tupleList", "<list>"),
+    ] {
+        let doc = load(&format!("<{tag}>1 2</{tag}>")).unwrap();
+        let d = doc
+            .diagnostics()
+            .iter()
+            .find(|d| d.code == "doenet-e0002")
+            .unwrap_or_else(|| panic!("{tag}: {:?}", doc.diagnostics()));
+        assert!(d.message.contains(written), "{tag}: {}", d.message);
+    }
+}
+
+/// A press that would set a list whose entries come from elsewhere to
+/// another count (D85 item 3), or one with `maxNumber` past it (item 8),
+/// changes nothing and warns `doenet-w0223`, a tick's warning rather than
+/// a diagnostic. What the lists hold is in `over_value.spec.rs`.
+#[test]
+fn a_whole_write_of_another_count_warns() {
+    let mut doc = load(
+        r#"<number name="a">1</number><list name="fromA" type="number">$a 2</list>
+           <updateValue name="ua" target="$fromA" newValue="7 8 9"/>
+           <list name="l" type="number" maxNumber="3">1 2 3 4</list>
+           <updateValue name="four" target="$l" newValue="7 8 9 10"/>"#,
+    )
+    .unwrap();
+    for name in ["ua", "four"] {
+        let u = doc.resolve_path(name).unwrap();
+        let out = doc.trigger(u);
+        assert!(
+            out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            "{name}: {:?}",
+            out.warnings
+        );
+    }
+    assert_eq!(v(&doc, "a", "value"), 1.0);
+}
+
+/// A `<mathInput list>` is a list of maths a `<list>` takes the items of
+/// (D81 item 3), and bound to a list writes it as a whole (D85 items 5,
+/// 7, 8), or bound to one math sees a list of one (item 9). Typing a list
+/// is parsed for the input, which a spec's request is not, so it stays
+/// here.
+#[test]
+fn a_list_input_writes_a_list_as_a_whole() {
+    let mut doc = load(
+        r#"<p name="q"><list name="m">x y</list></p><mathInput name="mi" list bindValueTo="$m"/>
+           <math name="one">x</math><mathInput name="mo" list bindValueTo="$one"/>
+           <p name="p"><list name="l" type="number" maxNumber="3">1 2 3 4</list></p>
+           <updateValue name="two" target="$l" newValue="5 6"/>
+           <mathInput name="ml" list bindValueTo="$l"/>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "mi", "a, b, c");
+    assert_eq!(text(&doc, "q"), "a, b, c");
+    type_into(&mut doc, "mo", "y");
+    assert_eq!(text(&doc, "one"), "y");
+    type_into(&mut doc, "mo", "a, b");
+    assert_eq!(text(&doc, "one"), "y");
+    let u = doc.resolve_path("two").unwrap();
+    doc.trigger(u);
+    assert_eq!(text(&doc, "p"), "5, 6");
+    type_into(&mut doc, "ml", "1, 2, 3");
+    assert_eq!(text(&doc, "p"), "1, 2, 3");
+    type_into(&mut doc, "ml", "1, 2, 3, 4");
+    assert_eq!(text(&doc, "p"), "1, 2, 3");
+}
+
+/// A `<shuffle>` of components (D46 part 2), written in it or given by
+/// reference as a list of them (COLL-4), shows each once, in the order it
+/// drew at load. A sort of components is in `sort.spec.rs`.
+#[test]
+fn a_shuffle_of_components_shows_each_once() {
+    let doc = load(
+        r#"<shuffle name="sh"><p>a</p><p>b</p><p>c</p></shuffle>
+           <list name="ps"><p>a</p><p>b</p><p>c</p></list><shuffle name="byRef">$ps</shuffle>"#,
+    )
+    .unwrap();
+    for name in ["sh", "byRef"] {
+        let mut shown: Vec<char> = text(&doc, name).chars().collect();
+        shown.sort();
+        assert_eq!(shown, ['a', 'b', 'c'], "{name}");
+    }
+}

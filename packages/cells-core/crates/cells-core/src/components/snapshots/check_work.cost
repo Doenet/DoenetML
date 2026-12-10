@@ -1,0 +1,10 @@
+a paragraph with section-wide check work submits its answers at once: cells 102 · essential 21 · constant 24 · instrs 50 · components 11
+an answer is not just submitted after a change of what its credit depends on: cells 36 · essential 10 · constant 11 · instrs 14 · components 9
+the attempts of a section-wide check work are its answers': cells 50 · essential 7 · constant 14 · instrs 25 · components 4
+an outer section-wide check work controls the inner one: cells 69 · essential 9 · constant 19 · instrs 34 · components 5
+an answer's own attempts outside a section-wide check work: cells 26 · essential 5 · constant 9 · instrs 11 · components 3
+a section-wide check work given by a reference: cells 74 · essential 14 · constant 13 · instrs 42 · components 10
+a list, its item, a span and a div hold check work: cells 149 · essential 23 · constant 26 · instrs 86 · components 15
+the check work credit of answers that weigh nothing: cells 100 · essential 17 · constant 16 · instrs 58 · components 9
+a zero-weight problem passes its check work credit up: cells 74 · essential 12 · constant 15 · instrs 40 · components 6
+a section-wide check work by reference must aggregate otherwise: cells 9 · essential 2 · constant 7 · instrs 0 · components 3

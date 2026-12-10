@@ -1,0 +1,1425 @@
+//! The type pass: every port's type, inferred once when sealing from its
+//! source and the ports it reads. It is a worklist fixpoint from `Num` up
+//! over every template at once; through a choice a port's type is the join
+//! of the branches'. A reference is followed to the ports it names as far
+//! as the templates tell, and where every build is sure to land on a
+//! component, the reference's shape (one cell, a point's coordinates, no
+//! text inside math, one kind of value per interface name) is checked
+//! here.
+//!
+//! A port's type is how it is held (`PortType`), a fact of an analysis and
+//! not what the value is to an author (ADR 0105 §1). The pass raises no
+//! author diagnostic of its own: the shape checks above are the closed
+//! list [`LegacyCheck`], each waiting to move to the typing stage.
+
+use super::Seal;
+use crate::compile::boxes::subtree;
+use crate::compile::*;
+use crate::components::{PropAt, PropSel};
+
+/// What the type pass finds: every port's type, by template and template
+/// slot, and the shapes of references inside math that name several cells.
+type Typed = (Vec<Vec<PortType>>, HashMap<RefId, LeafShape>);
+
+/// Where a reference path stands while it is walked.
+#[derive(Clone, Debug)]
+enum Walk {
+    /// At the root of templates: after an index into a repeat or a select,
+    /// before a name picks an element of the iteration or the option.
+    Scope(Vec<TemplateId>),
+    /// At elements, one per branch or candidate.
+    Elems(Vec<(TemplateId, ElemId)>),
+    /// At the points a point list synthesizes: a `<point>` with every port
+    /// numeric.
+    Points,
+    /// Nothing the compile can see: a box, an index on nothing indexable.
+    /// The build reads it as the missing value.
+    Missing,
+}
+
+/// What a reference names: where it stands, and whether every build is
+/// sure to land on a component there (an index into a collect
+/// that gathers from no repeat, or into a point list, may be past the end
+/// at every count, which the build reads as the missing value and checks
+/// nothing of).
+struct Target {
+    at: Walk,
+    lands: bool,
+}
+
+/// Sealing, the type pass: every port's type, a worklist fixpoint over every
+/// template at once.
+impl Seal<'_> {
+    /// Every port's type, by template and template slot (`offs` are the
+    /// elements' slot offsets), and the checks that need them. The checks
+    /// run once every type is settled, so one element's failure changes
+    /// no other's: every element that fails a check is reported, and the
+    /// compile boxes them together and runs again once (ADR 0050,
+    /// decision 4). With the types, how each reference inside symbolic
+    /// math that names several cells sits in its expression (ADR 0089).
+    pub(super) fn infer_types(
+        &self,
+        offs: &[(Vec<TemplateSlot>, u32)],
+    ) -> std::result::Result<Typed, Vec<Failure>> {
+        let mut types: Vec<Vec<PortType>> = offs
+            .iter()
+            .map(|(_, n)| vec![PortType::Num; *n as usize])
+            .collect();
+        let mut pass = Types {
+            seal: self,
+            offs,
+            types: &mut types,
+            walks: Default::default(),
+            collects: Default::default(),
+            has_symbol: Default::default(),
+            reads: Default::default(),
+            leaf_shapes: Default::default(),
+        };
+        // Which element and port each template slot is, and who reads it.
+        let mut owner: Vec<Vec<(ElemId, usize)>> = offs
+            .iter()
+            .map(|(_, n)| vec![(ElemId::NONE, 0); *n as usize])
+            .collect();
+        let mut readers: Vec<Vec<Vec<(TemplateId, TemplateSlot)>>> = offs
+            .iter()
+            .map(|(_, n)| vec![Vec::new(); *n as usize])
+            .collect();
+        // Every port once, from `Num` up, recording what it read; then
+        // every reader of a port that rose, until none rises. Every rule
+        // only raises a type, so this ends.
+        let mut work: Vec<(TemplateId, TemplateSlot)> = Vec::new();
+        for t in self.template_ids() {
+            let tpl = self.view(t);
+            for e in ElemId::below(tpl.elems.len()) {
+                let plan = tpl.plan(e);
+                for (pi, src) in plan.props.iter().enumerate() {
+                    let slot = pass.offs[t.index()].0[e.index()].offset(pi);
+                    owner[t.index()][slot.index()] = (e, pi);
+                    pass.reads.clear();
+                    let ty = pass
+                        .source_type(t, e, pi, src, false)
+                        .map_err(|f| vec![f])?;
+                    for &(rt, rs) in &pass.reads {
+                        readers[rt.index()][rs.index()].push((t, slot));
+                    }
+                    if pass.raise(t, slot, ty) {
+                        work.push((t, slot));
+                    }
+                }
+            }
+        }
+        while let Some((rt, rs)) = work.pop() {
+            for &(t, slot) in &readers[rt.index()][rs.index()] {
+                let (e, pi) = owner[t.index()][slot.index()];
+                let src = &self.view(t).plan(e).props[pi];
+                // Its reads were recorded the first time; they do not
+                // change.
+                pass.reads.clear();
+                let ty = pass
+                    .source_type(t, e, pi, src, false)
+                    .map_err(|f| vec![f])?;
+                if pass.raise(t, slot, ty) {
+                    work.push((t, slot));
+                }
+            }
+        }
+        // The checks, once every type is settled: what a reference's shape
+        // must be, read where the types are final. Each element's first
+        // failure, of every element that has one.
+        let mut failed: Vec<((TemplateId, ElemId), Failure)> = Vec::new();
+        for t in self.template_ids() {
+            let tpl = self.view(t);
+            for e in ElemId::below(tpl.elems.len()) {
+                for (pi, src) in tpl.plan(e).props.iter().enumerate() {
+                    if let Err(f) = pass.source_type(t, e, pi, src, true) {
+                        failed.push(((t, e), f));
+                        break;
+                    }
+                }
+            }
+        }
+        if !failed.is_empty() {
+            return Err(self.outermost(failed));
+        }
+        pass.check_interfaces().map_err(|f| vec![f])?;
+        let leaf_shapes = std::mem::take(&mut pass.leaf_shapes);
+        // A fact never contradicts a type (ADR 0105 §2): a table prop
+        // is held as text exactly when its type is a text. One that is not
+        // is a bug in the core, which every document a test loads checks,
+        // once the checks above have refused what they refuse.
+        #[cfg(debug_assertions)]
+        for t in self.template_ids() {
+            let tpl = self.view(t);
+            for e in ElemId::below(tpl.elems.len()) {
+                let ty = tpl.elems[e.index()].component_type;
+                for (pi, def) in ty.prop_defs().iter().enumerate() {
+                    if pi >= tpl.plan(e).props.len() {
+                        break;
+                    }
+                    // The missing value is a value of every type (ADR 0046),
+                    // held as the missing number: a constant, or a reference
+                    // that names nothing.
+                    let missing = match &tpl.plan(e).props[pi] {
+                        Source::Leaf(Leaf::Const(_)) => true,
+                        Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
+                            self.ar.refs[p.index()].names_nothing()
+                        }
+                        _ => false,
+                    };
+                    if missing {
+                        continue;
+                    }
+                    let slot = pass.offs[t.index()].0[e.index()].offset(pi);
+                    let held = pass.types[t.index()][slot.index()] == PortType::Text;
+                    let typed = ty.prop_type(def.name).and_then(|p| p.held_as_text());
+                    debug_assert!(
+                        typed.is_none_or(|text| text == held),
+                        "<{}>'s `{}` is {:?} by its type, held as {:?}",
+                        ty.tag(),
+                        def.name,
+                        ty.prop_type(def.name),
+                        pass.types[t.index()][slot.index()],
+                    );
+                }
+            }
+        }
+        Ok((types, leaf_shapes))
+    }
+
+    /// The failures of `failed` to box together: one per node, and none
+    /// of an element under another that failed, which is not there once
+    /// that one is a box. A box reports nothing of what is under it.
+    fn outermost(&self, failed: Vec<((TemplateId, ElemId), Failure)>) -> Vec<Failure> {
+        let mut under: HashSet<(TemplateId, ElemId)> = HashSet::new();
+        for &((t, e), _) in &failed {
+            under.extend(subtree(self.templates, t, e).into_iter().skip(1));
+        }
+        let mut nodes = HashSet::new();
+        failed
+            .into_iter()
+            .filter(|(at, f)| !under.contains(at) && f.node.is_none_or(|n| nodes.insert(n)))
+            .map(|(_, f)| f)
+            .collect()
+    }
+}
+
+/// The pass's state: the seal it reads, the slot offsets, the types so
+/// far, and what the walks found, which is found once. What it reads of
+/// the seal is borrowed for the seal's lifetimes (`'s`, `'a`), never for a
+/// borrow of the pass, so a method holds a row or a plan while it records
+/// a read or fills a cache through `&mut self`.
+struct Types<'s, 'a> {
+    seal: &'s Seal<'a>,
+    offs: &'s [(Vec<TemplateSlot>, u32)],
+    types: &'s mut Vec<Vec<PortType>>,
+    /// Where each reference lands, by (template, plan).
+    walks: HashMap<(TemplateId, RefId), (Walk, bool)>,
+    /// What each collect gathers, by (template, element).
+    collects: HashMap<(TemplateId, ElemId), Collected>,
+    /// Whether each math text has a free symbol, by expression.
+    has_symbol: HashMap<ExprId, bool>,
+    /// The ports read while typing one port, as (template, template
+    /// slot): its dependencies, which the worklist follows.
+    reads: Vec<(TemplateId, TemplateSlot)>,
+    /// How each reference inside symbolic math that names several cells
+    /// sits in its expression (ADR 0089), found by the checks.
+    leaf_shapes: HashMap<RefId, LeafShape>,
+}
+
+impl<'s, 'a> Types<'s, 'a> {
+    /// The type of port `pi` of element `e` of template `t`, as settled so
+    /// far; recorded as a read of the port being typed.
+    fn port(&mut self, t: TemplateId, e: ElemId, pi: usize) -> PortType {
+        let slot = self.offs[t.index()].0[e.index()].offset(pi);
+        self.reads.push((t, slot));
+        self.types[t.index()]
+            .get(slot.index())
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Whether element `e` of template `t` has a port `pi`: a prop of its
+    /// type or a hidden port of its plan.
+    fn has_port(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
+        let tpl = self.seal.view(t);
+        pi < tpl
+            .plan(e)
+            .props
+            .len()
+            .max(tpl.row(e).component_type.prop_defs().len())
+    }
+
+    /// Raise template slot `slot` of `t` to `ty` if that is above it;
+    /// whether it rose.
+    fn raise(&mut self, t: TemplateId, slot: TemplateSlot, ty: PortType) -> bool {
+        let old = self.types[t.index()][slot.index()];
+        let new = old.join(ty);
+        if new != old {
+            self.types[t.index()][slot.index()] = new;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The row of element `e` of template `t`.
+    fn row(&self, t: TemplateId, e: ElemId) -> &'a Elem {
+        self.seal.view(t).row(e)
+    }
+
+    /// A failure on element `e` of template `t`: one of the closed list
+    /// of author diagnostics this pass still raises ([`LegacyCheck`]). The
+    /// pass has no other way to refuse a document (ADR 0105 §4).
+    fn fail(&self, t: TemplateId, e: ElemId, check: LegacyCheck) -> Failure {
+        let error = check.into_error();
+        let node = if e == ElemId::NONE {
+            NodeId::NONE
+        } else {
+            self.row(t, e).node
+        };
+        Failure {
+            error,
+            node: (node != NodeId::NONE).then_some(node),
+        }
+    }
+
+    /// What `src`, port `pi` of element `e` of template `t`, holds; with
+    /// `check`, the shape checks too, which raise what the build would.
+    fn source_type(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pi: usize,
+        src: &Source,
+        check: bool,
+    ) -> std::result::Result<PortType, Failure> {
+        Ok(match src {
+            Source::Leaf(leaf) => match leaf {
+                Leaf::Given(_) | Leaf::Const(_) => PortType::Num,
+                Leaf::GivenText(_) => PortType::Text,
+                Leaf::GivenMath(_) => PortType::Math,
+                Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
+                Leaf::Scope(ScopeConst::Seed(p)) => {
+                    if check {
+                        self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
+                    }
+                    PortType::Math
+                }
+                Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
+                    if check {
+                        self.one_cell(t, e, *p, ArityOf::Prop(pi))?;
+                        self.one_cell(t, e, *q, ArityOf::Prop(pi))?;
+                    }
+                    PortType::Math
+                }
+                // Of the type of the port it seeds from (ADR 0056).
+                Leaf::Scope(ScopeConst::SeedOf(arg)) => self.arg_type(t, e, pi, *arg, check)?,
+            },
+            Source::Flow(flow) => match flow {
+                // Credit, a number, a count; an operator's value, numeric
+                // or evaluated.
+                // A matrix input's grid of boxes, a matrix (ADR 0045).
+                Flow::Aggregate(crate::components::Aggregate {
+                    op: crate::components::AggOp::Grid { .. },
+                    ..
+                }) => PortType::Math,
+                Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
+                // The expression when it is math, else the number.
+                Flow::HeldOf(expr, _) => {
+                    if self.port(t, e, expr.index()) == PortType::Math {
+                        PortType::Math
+                    } else {
+                        PortType::Num
+                    }
+                }
+                // What `by` says: the math when it is math.
+                Flow::HeldBy(by, _, _) => {
+                    if self.port(t, e, by.index()) == PortType::Math {
+                        PortType::Math
+                    } else {
+                        PortType::Num
+                    }
+                }
+                // Lowered to operators, or NaN: a number either way.
+                Flow::Math(id) => {
+                    if check {
+                        self.check_leaves(t, e, *id, false)?;
+                    }
+                    PortType::Num
+                }
+                // A math's value, which evaluates its expression when that
+                // is symbolic: a leaf naming several cells is the
+                // expression's then (ADR 0089).
+                Flow::MathValue(id) => {
+                    if check {
+                        let symbolic = self.symbolic(t, *id)?;
+                        self.check_leaves(t, e, *id, symbolic)?;
+                    }
+                    PortType::Num
+                }
+                Flow::MathHandle(id, _) | Flow::MathEntry(id) => {
+                    let symbolic = self.symbolic(t, *id)?;
+                    if check {
+                        self.check_leaves(t, e, *id, symbolic)?;
+                    }
+                    if symbolic {
+                        PortType::Math
+                    } else {
+                        PortType::Num
+                    }
+                }
+                Flow::SymExpr(id, _) => {
+                    if check {
+                        self.check_leaves(t, e, *id, true)?;
+                    }
+                    PortType::Math
+                }
+                Flow::Op(spec, args) => {
+                    // A join and an order read text (ADR 0053).
+                    let reads_text = matches!(spec, OpSpec::Sym(kind) if kind.reads_text());
+                    // A choose over own ports holds what its branches hold
+                    // (a sort's entry, ADR 0041 decision 7).
+                    let chooses = matches!(spec, OpSpec::Vec(VecOp::Choose { .. }));
+                    // A value shown as it is holds what it reads.
+                    let shown = matches!(spec, OpSpec::Shown);
+                    let mut branches = PortType::Num;
+                    for (i, a) in args.iter().enumerate() {
+                        let ty = self.arg_type(t, e, pi, *a, check)?;
+                        if (chooses && i > 0) || shown {
+                            branches = branches.join(ty);
+                            continue;
+                        }
+                        // A reference read by an operator is a number: text
+                        // compares only through the planned `Eq` of own ports.
+                        if check
+                            && !reads_text
+                            && ty == PortType::Text
+                            && let Arg::Ref(p, _) = a
+                        {
+                            return Err(self.fail(
+                                t,
+                                e,
+                                LegacyCheck::TextAsNumber(
+                                    self.seal.ar.ref_display(self.seal.dast, *p),
+                                ),
+                            ));
+                        }
+                    }
+                    match spec {
+                        OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
+                        OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
+                        _ if chooses || shown => branches,
+                        _ => PortType::Num,
+                    }
+                }
+                Flow::Alias(arg) => {
+                    let ty = self.arg_type(t, e, pi, *arg, check)?;
+                    // A text aliased into a port the type shows as a number
+                    // or a boolean (`<number>$t</number>`) would read the
+                    // string id as the number: refused, never a wrong value
+                    // (TYPE; VAL-3 converts it once the tick can parse text).
+                    if check
+                        && ty == PortType::Text
+                        && let Arg::Ref(p, _) = arg
+                        && self.shows_as_number(t, e, pi)
+                    {
+                        return Err(self.fail(
+                            t,
+                            e,
+                            LegacyCheck::TextAsNumber(self.seal.ar.ref_display(self.seal.dast, *p)),
+                        ));
+                    }
+                    ty
+                }
+            },
+            Source::Specialize(_, first, rest) => self
+                .source_type(t, e, pi, first, check)?
+                .join(self.source_type(t, e, pi, rest, check)?),
+        })
+    }
+
+    /// What an argument of port `pi` of element `e`'s plan reads; `pi`
+    /// names the prop an arity error is about.
+    fn arg_type(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        pi: usize,
+        arg: Arg,
+        check: bool,
+    ) -> std::result::Result<PortType, Failure> {
+        Ok(match arg {
+            Arg::Const(_) => PortType::Num,
+            Arg::Own(p) => self.port(t, e, p.index()),
+            Arg::Elem(x, p) => self.port(t, x, p.index()),
+            Arg::Ref(p, Sel::Whole) => {
+                let cells = self.ref_cells(t, e, p, check)?;
+                if check {
+                    self.arity(t, e, &cells, 1, ArityOf::Prop(pi))?;
+                }
+                cells.types.first().copied().unwrap_or_default()
+            }
+            Arg::Ref(p, Sel::Coord(j)) => {
+                let cells = self.ref_cells(t, e, p, check)?;
+                if check {
+                    self.arity(t, e, &cells, 2, ArityOf::Coords)?;
+                }
+                cells.types.get(j as usize).copied().unwrap_or_default()
+            }
+            // A list's points are numbers.
+            Arg::Ref(_, Sel::Item(..)) => PortType::Num,
+            // Port `k` of the element the path names: its type there.
+            Arg::Ref(p, Sel::Port(k)) => {
+                let Target { at, .. } = self.walk(t, p);
+                let cands = match at {
+                    Walk::Elems(cands) => cands,
+                    Walk::Scope(templates) => self.single_components(&templates),
+                    Walk::Points | Walk::Missing => Vec::new(),
+                };
+                // An element with no port `k` (an error box, which has no
+                // props) adds nothing; the build reports what it names.
+                cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
+                    if self.has_port(ct, ce, k as usize) {
+                        ty.join(self.port(ct, ce, k as usize))
+                    } else {
+                        ty
+                    }
+                })
+            }
+        })
+    }
+
+    /// Whether port `pi` of element `e` is what its type shows as a number
+    /// or a boolean (a `<number>`'s or `<boolean>`'s `value`).
+    fn shows_as_number(&self, t: TemplateId, e: ElemId, pi: usize) -> bool {
+        use crate::components::TextKind;
+        // An extend's type change is the extend check's to report.
+        if e == ElemId::NONE || self.seal.view(t).plan(e).extend.is_some() {
+            return false;
+        }
+        matches!(
+            self.row(t, e).component_type.text_kind(),
+            Some(TextKind::Number(p) | TextKind::Grouped(p) | TextKind::Boolean(p)) if p == pi
+        )
+    }
+
+    /// Whether the handle of a `<math>` of template `t` with expression
+    /// `id` is a math cell: its text has a free symbol, is constant text
+    /// that is no number as written (`pi/2`, `6/2`, `sin(1)`; ADR 0043),
+    /// holds a value with entries (ADR 0041, decision 8), or has a leaf
+    /// that stands for an expression (`math_leaf`) or names a value of
+    /// several cells (`shaped_leaf`, ADR 0089). A call of one of the
+    /// engine's functions over numbers is a number, as `$n + 1` is
+    /// (`sin($n)`, ADR 0043 and ADR 0089).
+    fn symbolic(&mut self, t: TemplateId, id: ExprId) -> std::result::Result<bool, Failure> {
+        let (ar, dast) = (self.seal.ar, self.seal.dast);
+        let arena = &ar.arena;
+        let has_symbol = *self.has_symbol.entry(id).or_insert_with(|| {
+            let mut syms = Vec::new();
+            arena.symbols(id, &mut syms);
+            !syms.is_empty() || written_math(ar, dast, id) || arena.has_shape(id)
+        });
+        if has_symbol {
+            return Ok(true);
+        }
+        let mut leaves = Vec::new();
+        arena.cell_leaves(id, &mut leaves);
+        Ok(leaves
+            .into_iter()
+            .any(|p| self.math_leaf(t, p) || self.shaped_leaf(t, p).is_some()))
+    }
+
+    /// How the cells reference `p` names inside math sit in the expression
+    /// when they are a value of several (ADR 0089): a point's coordinates
+    /// a tuple, a list's entries a list. `None` when it names one cell, or
+    /// when what it names says no shape (a box, a table list).
+    fn shaped_leaf(&mut self, t: TemplateId, p: RefId) -> Option<LeafShape> {
+        let cells = self.ref_cells(t, ElemId::NONE, p, false).ok()?;
+        let shape = cells.shape?;
+        (!cells.known || cells.types.len() != 1).then_some(shape)
+    }
+
+    /// Whether the one cell reference `p` names inside math stands for an
+    /// expression, so the leaf is a math leaf bound to that expression: a
+    /// symbolic math's, math input's or
+    /// function's `expr` or `value`, or an answer's or response's
+    /// expression props when what it submits is one.
+    fn math_leaf(&mut self, t: TemplateId, p: RefId) -> bool {
+        let Ok(cells) = self.ref_cells(t, ElemId::NONE, p, false) else {
+            return false;
+        };
+        if cells.types.len() != 1 {
+            return false;
+        }
+        // A math cell that stands for no prop's expression (an entry of a
+        // math list, ADR 0041) is its own; a text is the expression it
+        // writes, which the build parses in the tick (`SymKind::TextAsMath`,
+        // REF-5, ADR 0064 §3), so the math is symbolic.
+        if matches!(cells.types[0], PortType::Math | PortType::Text) {
+            return true;
+        }
+        cells.at.iter().any(|&(ct, ce, pi)| {
+            let ty = self.row(ct, ce).component_type;
+            ty.expr_of(pi)
+                .is_some_and(|e| self.port(ct, ce, usize::from(e.when)) == PortType::Math)
+        })
+    }
+
+    /// The leaves of math text `id` of element `e`, checked as the build
+    /// binds them: each names one cell, or, in symbolic math (`shaped`),
+    /// a value of several, whose shape is recorded (ADR 0089); and no
+    /// value of several holds a text. One text is the expression it
+    /// writes in symbolic math (`math_leaf`), and the number it writes in
+    /// math lowered to numbers; a build reads it either way in the tick.
+    fn check_leaves(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        id: ExprId,
+        shaped: bool,
+    ) -> std::result::Result<(), Failure> {
+        let mut leaves = Vec::new();
+        self.seal.ar.arena.cell_leaves(id, &mut leaves);
+        // A condition's operand is spelled text the engine parses at the
+        // build: its leaves are checked here all the same, so the build
+        // never finds what the load did not report.
+        if let Some(text) = self.seal.ar.sym_text.get(&id) {
+            for p in text.plans() {
+                if !leaves.contains(&p) {
+                    leaves.push(p);
+                }
+            }
+        }
+        for p in leaves {
+            let shape = if shaped { self.shaped_leaf(t, p) } else { None };
+            let text = match shape {
+                Some(shape) => {
+                    let cells = self.ref_cells(t, e, p, true)?;
+                    if cells.mixed {
+                        return Err(self.fail(
+                            t,
+                            e,
+                            LegacyCheck::MixedShapes(self.seal.ar.ref_display(self.seal.dast, p)),
+                        ));
+                    }
+                    self.leaf_shapes.insert(p, shape);
+                    cells.types.contains(&PortType::Text)
+                }
+                // One text is the expression or the number it writes.
+                None => {
+                    self.one_cell(t, e, p, ArityOf::MathLeaf)?;
+                    false
+                }
+            };
+            if text {
+                return Err(self.fail(
+                    t,
+                    e,
+                    LegacyCheck::TextInMath(self.seal.ar.ref_display(self.seal.dast, p)),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// The type of the one cell `p` names, checked to be one where every
+    /// build is sure to land.
+    fn one_cell(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        of: ArityOf,
+    ) -> std::result::Result<PortType, Failure> {
+        let cells = self.ref_cells(t, e, p, true)?;
+        self.arity(t, e, &cells, 1, of)?;
+        Ok(cells.types.first().copied().unwrap_or_default())
+    }
+
+    /// The build's arity check, where it is sure to apply: `cells` must
+    /// hold `expected` cells (at least, for coordinates) of what element
+    /// `e` reads.
+    fn arity(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        cells: &Cells,
+        expected: usize,
+        of: ArityOf,
+    ) -> std::result::Result<(), Failure> {
+        let got = cells.types.len();
+        let ok = match of {
+            ArityOf::Coords => got >= 2,
+            _ => got == expected,
+        };
+        if ok || !cells.lands || !cells.known {
+            return Ok(());
+        }
+        let component_type = self.row(t, e).component_type;
+        let check = match of {
+            ArityOf::MathLeaf => {
+                LegacyCheck::LeafCells(self.seal.ar.ref_display(self.seal.dast, cells.plan))
+            }
+            ArityOf::Coords => LegacyCheck::Cells {
+                component_type,
+                prop: "coords".into(),
+                expected: 2,
+                got,
+            },
+            ArityOf::Prop(pi) => LegacyCheck::Cells {
+                component_type,
+                prop: port_name(component_type, &self.seal.view(t).plan(e).props, pi).into(),
+                expected,
+                got,
+            },
+        };
+        Err(self.fail(t, e, check))
+    }
+
+    /// The cells reference `p`, planned from template `t` and read by
+    /// element `e`, names: their types (the join over the branches or
+    /// candidates it may land on), and the ports they are when they are
+    /// table props. With `check`, a whole pick's components are checked to
+    /// hold one kind of value.
+    fn ref_cells(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        check: bool,
+    ) -> std::result::Result<Cells, Failure> {
+        let mut cells = self.port_cells(t, e, p, check)?;
+        let entries = &self.seal.ar.refs[p.index()].entries;
+        // An entry is one value: a tuple when it is several cells.
+        if let Some(last) = entries.last() {
+            cells.shape = (!last.in_handle() && last.width > 1)
+                .then_some(LeafShape::Tuple { len: last.width });
+            cells.mixed = false;
+        }
+        if entries.is_empty() || cells.types.is_empty() {
+            return Ok(cells);
+        }
+        // An entry of the port's sequence (ADR 0041): its cells, typed as
+        // the entries they may be, and no port of the table, since it may
+        // be the missing value.
+        for entry in entries {
+            // Inside the value one cell holds: math when it stands for an
+            // expression, else the cell as a sequence of one.
+            if entry.in_handle() {
+                let math = cells.types.len() == 1
+                    && (cells.types[0] == PortType::Math
+                        || cells.at.iter().any(|&(ct, ce, pi)| {
+                            let ty = self.row(ct, ce).component_type;
+                            ty.expr_of(pi).is_some_and(|x| {
+                                self.port(ct, ce, usize::from(x.when)) == PortType::Math
+                            })
+                        }));
+                let one = cells.types.first().copied().unwrap_or_default();
+                cells.types = vec![if math { PortType::Math } else { one }];
+                continue;
+            }
+            let width = usize::from(entry.width);
+            let n = cells.types.len() / width;
+            cells.types = match entry.index.entry_in(n) {
+                Some(k) => cells.types[(k - 1) * width..k * width].to_vec(),
+                None => (0..width)
+                    .map(|j| {
+                        (0..n).fold(PortType::Num, |ty, k| ty.join(cells.types[k * width + j]))
+                    })
+                    .collect(),
+            };
+        }
+        cells.at.clear();
+        Ok(cells)
+    }
+
+    /// `ref_cells` before the plan's entry steps: the cells of the port.
+    fn port_cells(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        check: bool,
+    ) -> std::result::Result<Cells, Failure> {
+        let plan = &self.seal.ar.refs[p.index()];
+        let Target { at, lands } = self.walk(t, p);
+        let mut cells = Cells {
+            plan: p,
+            types: Vec::new(),
+            at: Vec::new(),
+            lands,
+            known: true,
+            shape: None,
+            mixed: false,
+        };
+        let cands: Vec<(TemplateId, ElemId)> = match at {
+            Walk::Elems(cands) => cands,
+            Walk::Scope(templates) => {
+                let singles = self.single_components(&templates);
+                // A whole pick of a select stands for every option's one
+                // component, which must hold one kind of value.
+                if check
+                    && singles.len() > 1
+                    && let Some(&(ct, ce)) = singles.first()
+                {
+                    let component_type = self.row(ct, ce).component_type;
+                    if singles
+                        .iter()
+                        .all(|&(mt, me)| self.row(mt, me).component_type == component_type)
+                    {
+                        let what = format!("<{}>", component_type.tag());
+                        self.members_agree(t, e, component_type, &singles, &what)?;
+                    }
+                }
+                singles
+            }
+            Walk::Points => {
+                // A synthesized point: numbers, as many as the prop has.
+                let sel = match plan.prop {
+                    Some(rp) => rp.sel_on(Role::ListPoint.ty()),
+                    None => Role::ListPoint.ty().default_sel(),
+                };
+                let point = Role::ListPoint.ty().shape();
+                let n = sel.map_or(0, |sel| sel_len(sel, 2, point, Some(0)).unwrap_or(0));
+                cells.types = vec![PortType::Num; n];
+                cells.shape = sel.and_then(|sel| sel_shape(sel, 2, point));
+                return Ok(cells);
+            }
+            Walk::Missing => {
+                cells.lands = false;
+                return Ok(cells);
+            }
+        };
+        for (k, (ct, ce)) in cands.into_iter().enumerate() {
+            let ty = self.row(ct, ce).component_type;
+            let sel = match plan.prop {
+                Some(rp) => rp.sel_on(ty),
+                None => ty.default_sel(),
+            };
+            let Some(sel) = sel else {
+                // No such prop, or a table list as a whole: the build
+                // refuses it by name; nothing here to type.
+                cells.known = false;
+                cells.join_shape(None, k == 0);
+                continue;
+            };
+            let n_public = self.seal.view(ct).plan(ce).n_public(ty);
+            let shape = self.seal.view(ct).plan(ce).shape(ty);
+            // A tuple's entries are as many as its constant count says.
+            let leaf_shape = match (sel, ty.text_kind()) {
+                (PropSel::Parts { .. }, Some(crate::components::TextKind::Tuple(n, _))) => {
+                    match self.seal.view(ct).plan(ce).props.get(n) {
+                        Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
+                            len: byte(*len as usize),
+                        }),
+                        _ => sel_shape(sel, shape.width(), shape),
+                    }
+                }
+                _ => sel_shape(sel, shape.width(), shape),
+            };
+            cells.join_shape(leaf_shape, k == 0);
+            let n_points = n_public.map(|n| shape.list_len(n));
+            let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
+                // As many as the referent has: known only when built.
+                cells.known = false;
+                continue;
+            };
+            if cells.types.len() < len {
+                cells.types.resize(len, PortType::Num);
+            }
+            match sel {
+                PropSel::At(PropAt::Position(i)) => {
+                    cells.types[0] = cells.types[0].join(self.port(ct, ce, i));
+                    cells.at.push((ct, ce, i));
+                }
+                PropSel::Parts { .. } => {
+                    for (k, &i) in sel.parts().iter().enumerate() {
+                        cells.types[k] = cells.types[k].join(self.port(ct, ce, i as usize));
+                    }
+                }
+                // A list's entries: a point's coordinates are numbers,
+                // which `Num` already says; a value list's are its ports'.
+                PropSel::At(at) => {
+                    let n = n_public.unwrap_or(0);
+                    let w = shape.width();
+                    let slots: Vec<Option<usize>> = match at {
+                        PropAt::Item(k) => (0..w).map(|j| shape.list_slot(n, k, j)).collect(),
+                        PropAt::Coord(k, j) => vec![shape.list_slot(n, k, j)],
+                        PropAt::List => (1..=shape.list_len(n))
+                            .flat_map(|k| (0..w).map(move |j| shape.list_slot(n, k, j)))
+                            .collect(),
+                        PropAt::Sequence(s) => shape.sequence_slots(n, s).map(Some).collect(),
+
+                        PropAt::Position(_) => unreachable!("matched above"),
+                    };
+                    for (k, pi) in slots.into_iter().enumerate() {
+                        if let Some(pi) = pi {
+                            cells.types[k] = cells.types[k].join(self.port(ct, ce, pi));
+                        }
+                    }
+                }
+                PropSel::TableList => {}
+            }
+        }
+        Ok(cells)
+    }
+
+    /// The one component each of `templates` holds at its root: what
+    /// `$r[k]` or `$s[k]` names as a whole; none where a template holds
+    /// several, which the build refuses as ambiguous.
+    fn single_components(&self, templates: &[TemplateId]) -> Vec<(TemplateId, ElemId)> {
+        let mut out = Vec::new();
+        for &bt in templates {
+            let roots: Vec<ElemId> = self
+                .seal
+                .view(bt)
+                .children
+                .iter()
+                .filter_map(|c| match c {
+                    Child::Elem(e) => Some(*e),
+                    _ => None,
+                })
+                .collect();
+            if let [one] = roots[..] {
+                out.push((bt, one));
+            }
+        }
+        out
+    }
+
+    /// Where reference `p`, planned from template `t`, lands, as far as
+    /// the templates tell, over every iteration, item and branch at once.
+    fn walk(&mut self, t: TemplateId, p: RefId) -> Target {
+        let key = (t, p);
+        if let Some((at, lands)) = self.walks.get(&key) {
+            return Target {
+                at: at.clone(),
+                lands: *lands,
+            };
+        }
+        let target = self.walk_uncached(t, p);
+        self.walks.insert(key, (target.at.clone(), target.lands));
+        target
+    }
+
+    fn walk_uncached(&mut self, t: TemplateId, p: RefId) -> Target {
+        let plan = &self.seal.ar.refs[p.index()];
+        let mut t = t;
+        for _ in 0..plan.hops {
+            let Some((pt, _)) = self.seal.templates[t.index()].parent else {
+                return Target {
+                    at: Walk::Missing,
+                    lands: false,
+                };
+            };
+            t = pt;
+        }
+        let mut cur = Walk::Scope(vec![t]);
+        let mut lands = true;
+        for step in &plan.steps {
+            cur = match step {
+                // Names nothing: the missing value, one cell anywhere it
+                // is read (ADR 0046).
+                Step::Nothing => {
+                    return Target {
+                        at: Walk::Missing,
+                        lands: false,
+                    };
+                }
+                Step::Elem(e) => {
+                    let cands: Vec<(TemplateId, ElemId)> = match cur {
+                        Walk::Scope(ts) => ts.into_iter().map(|t| (t, *e)).collect(),
+                        Walk::Elems(es) => es.into_iter().map(|(t, _)| (t, *e)).collect(),
+                        Walk::Points | Walk::Missing => Vec::new(),
+                    };
+                    // A box, and what is under one, reads as undefined.
+                    let cands: Vec<_> = cands
+                        .into_iter()
+                        .filter(|&(ct, ce)| {
+                            let tpl = self.seal.view(ct);
+                            !tpl.is_box(ce) && !tpl.row(ce).component_type.plays(Role::Refused)
+                        })
+                        .collect();
+                    if cands.is_empty() {
+                        Walk::Missing
+                    } else {
+                        Walk::Elems(cands)
+                    }
+                }
+                Step::Iter(_) | Step::Item(..) => {
+                    let Walk::Elems(es) = cur else {
+                        return Target {
+                            at: Walk::Missing,
+                            lands: false,
+                        };
+                    };
+                    let mut scopes = Vec::new();
+                    let mut elems = Vec::new();
+                    let mut points = false;
+                    // The step's kind says what the index walks (ADR
+                    // 0032, decision 5); planning made it from the row.
+                    for (ct, ce) in es {
+                        let row = self.row(ct, ce);
+                        match (step, &row.body) {
+                            (Step::Iter(_), Body::Repeat { template }) => scopes.push(*template),
+                            (Step::Item(Collection::Picks, _), Body::Choice(cid)) => {
+                                scopes.extend(
+                                    self.seal.choices[cid.index()].branches.iter().copied(),
+                                );
+                            }
+                            (
+                                Step::Item(Collection::Gathered, _),
+                                Body::Collect { component_type },
+                            ) => {
+                                let (items, varies) = self.collected(ct, ce, *component_type);
+                                lands &= varies;
+                                elems.extend(items);
+                            }
+                            (Step::Item(Collection::ListPoints, _), _) => {
+                                points = true;
+                                lands = false;
+                            }
+                            // A list of components' items: its element
+                            // children, any of which the index may name.
+                            (Step::Item(Collection::Items, _), _) => {
+                                elems.extend(
+                                    self.seal.view(ct).row(ce).children.iter().filter_map(|c| {
+                                        match c {
+                                            Child::Elem(x) => Some((ct, *x)),
+                                            _ => None,
+                                        }
+                                    }),
+                                );
+                            }
+                            _ => {}
+                        }
+                    }
+                    if !scopes.is_empty() {
+                        Walk::Scope(scopes)
+                    } else if !elems.is_empty() {
+                        Walk::Elems(elems)
+                    } else if points {
+                        Walk::Points
+                    } else {
+                        Walk::Missing
+                    }
+                }
+                Step::Iface(cid, id) => {
+                    let name = self.seal.names.path_text(id);
+                    let iface = &self.seal.choice_seals[cid.index()].iface;
+                    let def = &self.seal.choices[cid.index()];
+                    match iface.get(&name) {
+                        Some((_, elems)) => Walk::Elems(
+                            def.branches
+                                .iter()
+                                .copied()
+                                .zip(elems.iter().copied())
+                                .collect(),
+                        ),
+                        None => Walk::Missing,
+                    }
+                }
+            };
+        }
+        Target { at: cur, lands }
+    }
+
+    /// The elements collect `e` of template `t` gathers, as far as the
+    /// templates tell: the elements of `component_type` under what it
+    /// gathers from, not recursing into a match; and whether any sits in a
+    /// repeat's body.
+    fn collected(&mut self, t: TemplateId, e: ElemId, component_type: ComponentType) -> Collected {
+        let key = (t, e);
+        if let Some(found) = self.collects.get(&key) {
+            return found.clone();
+        }
+        let found = self.collected_uncached(t, e, component_type);
+        self.collects.insert(key, found.clone());
+        found
+    }
+
+    fn collected_uncached(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+    ) -> Collected {
+        let mut out = Vec::new();
+        let mut varies = false;
+        let Some(from) = self.seal.view(t).plan(e).from else {
+            return (out, varies);
+        };
+        let Target { at, .. } = self.walk(t, from);
+        let mut seen = HashSet::new();
+        let roots: Vec<(TemplateId, Option<ElemId>, bool)> = match at {
+            Walk::Elems(es) => es.into_iter().map(|(t, e)| (t, Some(e), false)).collect(),
+            Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),
+            Walk::Points | Walk::Missing => Vec::new(),
+        };
+        for (rt, re, in_repeat) in roots {
+            self.gather(
+                rt,
+                re,
+                component_type,
+                in_repeat,
+                &mut out,
+                &mut varies,
+                &mut seen,
+            );
+        }
+        (out, varies)
+    }
+
+    /// `collected`'s walk under element `e` of template `t` (the template's
+    /// own children when `e` is None).
+    #[allow(clippy::too_many_arguments)]
+    fn gather(
+        &mut self,
+        t: TemplateId,
+        e: Option<ElemId>,
+        component_type: ComponentType,
+        in_repeat: bool,
+        out: &mut Vec<(TemplateId, ElemId)>,
+        varies: &mut bool,
+        seen: &mut HashSet<(TemplateId, ElemId)>,
+    ) {
+        if let Some(e) = e
+            && !seen.insert((t, e))
+        {
+            return;
+        }
+        let tpl = self.seal.view(t);
+        let children = match e {
+            Some(e) => &tpl.row(e).children,
+            None => &tpl.children,
+        };
+        for child in children {
+            match child {
+                Child::Elem(k) => {
+                    let k = *k;
+                    if tpl.is_box(k) {
+                        continue;
+                    }
+                    let row = tpl.row(k);
+                    if row.component_type == component_type {
+                        out.push((t, k));
+                        *varies |= in_repeat;
+                        continue;
+                    }
+                    match row.body {
+                        Body::Repeat { template } => {
+                            self.gather(template, None, component_type, true, out, varies, seen);
+                        }
+                        Body::Choice(cid) => {
+                            for &b in &self.seal.choices[cid.index()].branches {
+                                self.gather(b, None, component_type, in_repeat, out, varies, seen);
+                            }
+                        }
+                        Body::Collect { component_type: ct } => {
+                            // Its children are copies of what it gathered.
+                            if ct == component_type && seen.insert((t, k)) {
+                                let (items, v) = self.collected(t, k, ct);
+                                *varies |= v;
+                                out.extend(items);
+                            }
+                        }
+                        Body::Plain => {
+                            self.gather(t, Some(k), component_type, in_repeat, out, varies, seen);
+                        }
+                    }
+                }
+                // A `$ref` child is a copy of what it names when that is a
+                // component of the type, with the original's ports.
+                Child::Macro(id) => {
+                    if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
+                        && self.seal.ar.refs[p.index()].prop.is_none()
+                        && let Walk::Elems(es) = self.walk(t, p).at
+                    {
+                        for (ct, ce) in es {
+                            if self.row(ct, ce).component_type == component_type {
+                                out.push((ct, ce));
+                                *varies |= in_repeat;
+                            }
+                        }
+                    }
+                }
+                Child::Text(_) => {}
+            }
+        }
+    }
+
+    /// Every interface name a reference uses holds one kind of value per
+    /// prop in every branch, and so does the one component of every option
+    /// a whole pick names.
+    fn check_interfaces(&mut self) -> std::result::Result<(), Failure> {
+        for (ci, def) in self.seal.choices.iter().enumerate() {
+            let (t, e) = def.at;
+            if self.seal.view(t).is_box(e) {
+                continue;
+            }
+            let seal = &self.seal.choice_seals[ci];
+            for name in &seal.used {
+                let Some((component_type, elems)) = seal.iface.get(name) else {
+                    continue;
+                };
+                let members: Vec<(TemplateId, ElemId)> = def
+                    .branches
+                    .iter()
+                    .copied()
+                    .zip(elems.iter().copied())
+                    .collect();
+                self.members_agree(t, e, *component_type, &members, &format!("'{name}'"))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// `members`, the components an interface name or a whole pick stands
+    /// for, hold one kind of value per prop: text in every branch or in
+    /// none. A math cell and a number join to a math cell.
+    fn members_agree(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        component_type: ComponentType,
+        members: &[(TemplateId, ElemId)],
+        what: &str,
+    ) -> std::result::Result<(), Failure> {
+        let n_public = |&(mt, me): &(TemplateId, ElemId)| {
+            self.seal
+                .view(mt)
+                .plan(me)
+                .n_public(component_type)
+                .unwrap_or(component_type.prop_defs().len())
+        };
+        let ty_of = |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).row(me).component_type;
+        // Members of other types (a choice's cases joined, ADR 0076 §5)
+        // are read by prop name.
+        let n = if members.iter().all(|m| ty_of(m) == component_type) {
+            members.iter().map(n_public).max().unwrap_or(0)
+        } else {
+            component_type.prop_defs().len()
+        };
+        let ports: Vec<Vec<Option<usize>>> = (0..n)
+            .map(|pi| {
+                members
+                    .iter()
+                    .map(|m| {
+                        component_type
+                            .stand_in_prop(ty_of(m), pi)
+                            .filter(|&q| q < n_public(m))
+                    })
+                    .collect()
+            })
+            .collect();
+        for (pi, at) in ports.iter().enumerate() {
+            let kinds: Vec<PortType> = members
+                .iter()
+                .zip(at)
+                .map(|(m, q)| match q {
+                    Some(q) => self.port(m.0, m.1, *q),
+                    None => PortType::Num,
+                })
+                .collect();
+            let text = kinds.iter().filter(|&&k| k == PortType::Text).count();
+            if text != 0 && text != kinds.len() {
+                return Err(self.fail(
+                    t,
+                    e,
+                    LegacyCheck::InterfaceKinds {
+                        what: what.into(),
+                        prop: component_type
+                            .prop_name(n, pi)
+                            .unwrap_or_default()
+                            .to_string(),
+                    },
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// What a collect gathers ([`Types::collected`]): the elements, and whether
+/// any sits in a repeat's body.
+type Collected = (Vec<(TemplateId, ElemId)>, bool);
+
+/// The author diagnostics this pass still raises: a closed list.
+///
+/// The pass is an analysis (representation selection, ADR 0105 §1), and an
+/// analysis raises no author diagnostic (ADR 0105 §2). Each of these is a
+/// check that reads how a value is held where it should read what the
+/// value is, and belongs to the typing stage (ADR 0076 §8; ADR 0105, "What
+/// does not hold the rule yet"). **Do not add to this list.** A new rule
+/// about what an author may write is a check on the written form
+/// (`components/types.rs`, `compile/read/types.rs`,
+/// `compile/read/written.rs`); what this pass finds that no check refused
+/// is a bug in the core, an [`Error::Internal`].
+enum LegacyCheck {
+    /// A reference held as text, read by an operator or aliased into a
+    /// port its type shows as a number or a boolean.
+    TextAsNumber(String),
+    /// A reference of several cells inside math, one of them held as text.
+    TextInMath(String),
+    /// A reference inside math whose candidates have different shapes.
+    MixedShapes(String),
+    /// A reference inside math lowered to numbers that names several cells.
+    LeafCells(String),
+    /// A reference a prop reads as `expected` cells (a point's coordinates,
+    /// at least two) that names `got`.
+    Cells {
+        /// The type of the element that reads it.
+        component_type: ComponentType,
+        /// The prop that reads it.
+        prop: String,
+        /// How many cells the prop reads.
+        expected: usize,
+        /// How many the reference names.
+        got: usize,
+    },
+    /// An interface name, or a whole pick, held as text in some branches
+    /// and not in others.
+    InterfaceKinds {
+        /// The name, quoted, or the pick.
+        what: String,
+        /// The prop that differs.
+        prop: String,
+    },
+}
+
+impl LegacyCheck {
+    /// The author's error for it.
+    fn into_error(self) -> Error {
+        match self {
+            LegacyCheck::TextAsNumber(display) => {
+                Error::Unsupported(format!("a text value (${display}) used as a number"))
+            }
+            LegacyCheck::TextInMath(display) => {
+                Error::Unsupported(format!("a text value (${display}) inside math"))
+            }
+            LegacyCheck::MixedShapes(display) => Error::BadMath {
+                text: display,
+                reason: "a reference inside math names values of different shapes".into(),
+            },
+            LegacyCheck::LeafCells(display) => Error::BadMath {
+                text: display,
+                reason: "a reference inside math must name one cell".into(),
+            },
+            LegacyCheck::Cells {
+                component_type,
+                prop,
+                expected,
+                got,
+            } => Error::ArityMismatch {
+                component_type: component_type.tag().into(),
+                prop,
+                expected,
+                got,
+            },
+            LegacyCheck::InterfaceKinds { what, prop } => Error::Unsupported(format!(
+                "{what} holds a different kind of value (number, text or math) in different branches: its '{prop}' must be the same kind in each"
+            )),
+        }
+    }
+}
+
+/// What a reference's shape is checked for.
+#[derive(Clone, Copy)]
+enum ArityOf {
+    /// The prop at this port of the element reads it as one cell.
+    Prop(usize),
+    /// A point's coordinates.
+    Coords,
+    /// A leaf inside math.
+    MathLeaf,
+}
+
+/// The cells a reference names.
+struct Cells {
+    plan: RefId,
+    /// Their types, in order; as many as the most candidate has.
+    types: Vec<PortType>,
+    /// Each candidate's table port when the reference names one.
+    at: Vec<(TemplateId, ElemId, usize)>,
+    /// Whether every build is sure to land on a component.
+    lands: bool,
+    /// Whether every candidate's cell count is known to the compile.
+    known: bool,
+    /// How the cells sit in an expression, as one value of several (ADR
+    /// 0089): a tuple, or a list of entries; `None` for one cell.
+    shape: Option<LeafShape>,
+    /// Whether the candidates say different shapes.
+    mixed: bool,
+}
+
+impl Cells {
+    /// One more candidate's shape.
+    fn join_shape(&mut self, shape: Option<LeafShape>, first: bool) {
+        if first {
+            self.shape = shape;
+        } else if self.shape != shape {
+            self.mixed = true;
+        }
+    }
+}
+
+/// How the cells `sel` names sit in an expression (ADR 0089), on an
+/// element of list shape `shape` whose entries are `width` cells: a
+/// point's coordinates (`Parts`) and an entry of more than one cell a
+/// tuple, a list's points or values a list of entries `width` cells each
+/// (a named sequence's, its own: ADR 0091); one cell none.
+fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> {
+    match sel {
+        PropSel::At(PropAt::Position(_) | PropAt::Coord(..)) | PropSel::TableList => None,
+        PropSel::At(PropAt::Item(_)) => {
+            (width > 1).then_some(LeafShape::Tuple { len: byte(width) })
+        }
+        PropSel::At(PropAt::List) => Some(LeafShape::List { width: byte(width) }),
+        PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
+            width: byte(shape.sequence_width(s)),
+        }),
+        PropSel::Parts { len, .. } => Some(LeafShape::Tuple { len }),
+    }
+}
+
+/// How many cells `sel` is on an element of list shape `shape` whose
+/// entries are `width` cells, given how many points its list holds (`None`
+/// when only a build knows).
+fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>) -> Option<usize> {
+    Some(match sel {
+        PropSel::At(PropAt::Position(_)) | PropSel::At(PropAt::Coord(..)) => 1,
+        PropSel::At(PropAt::Item(_)) => width,
+        PropSel::At(PropAt::List) => width * n_points?,
+        PropSel::At(PropAt::Sequence(s)) => shape.sequence_width(s) * n_points?,
+        PropSel::Parts { len, .. } => len as usize,
+        // Not slots: the build refuses it by name.
+        PropSel::TableList => 0,
+    })
+}
+
+/// Whether expression `id` is, or has among an operator's operands, math
+/// text with no reference that is no number as written (`pi/2`, `6/2`,
+/// `sqrt(2)`; ADR 0043): math the current core keeps as written, so a
+/// `<math>` of it, or an operator over it, is symbolic. A number literal
+/// (`3`, `-2.5`) is not, and text with a reference is decided by its
+/// leaves.
+fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
+    if let Expr::Operator(args) = ar.arena.get(id) {
+        return args.iter().any(|&a| written_math(ar, dast, a));
+    }
+    let mut leaves = Vec::new();
+    ar.arena.cell_leaves(id, &mut leaves);
+    if !leaves.is_empty() {
+        return false;
+    }
+    ar.sym_text
+        .get(&id)
+        .is_some_and(|text| !is_number_literal(text.spell(dast).trim()))
+}
+
+/// Whether `text` is a finite number as written: a sign, digits and a
+/// point, as the engine reads a number (`number_as_math`), and nothing
+/// else.
+fn is_number_literal(text: &str) -> bool {
+    crate::compile::ir::expr::number_as_math(text).is_some_and(f64::is_finite)
+}

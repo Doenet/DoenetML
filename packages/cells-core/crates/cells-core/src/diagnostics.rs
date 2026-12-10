@@ -1,0 +1,276 @@
+//! Diagnostics: what the build reports about a document beyond the cells it
+//! makes. An error names an element that could not be built and stands in
+//! the document as an `_error` component, or a mistake the DoenetML proves
+//! in an element that was built all the same (a reference that names
+//! nothing, D75; an attribute nothing reads, D76 item 5); a warning, an
+//! info or an accessibility finding names an element that was.
+//!
+//! A diagnostic is a function of the document text alone and names its
+//! DAST node, not a source position.
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+
+use crate::Error;
+use crate::dast::NodeId;
+
+/// A diagnostic's kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// An element that could not be built, which stands as an `_error`
+    /// component, or a mistake the DoenetML proves in one that was (D75,
+    /// D76 item 5): either way shown as an error box (DIAG-8).
+    Error,
+    /// An element that was built but likely does not do what its author meant.
+    Warning,
+    /// A note on behavior an author may not expect, which is not a mistake.
+    Info,
+    /// An accessibility issue in an element that was built; see
+    /// [`Diagnostic::level`].
+    Accessibility,
+}
+
+/// A finding about the source, of a [`Kind`] (an error, a warning, a note or
+/// an accessibility issue), at the node it is about.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct Diagnostic {
+    /// Whether the element failed to build, or what sort of finding this is.
+    pub kind: Kind,
+    /// Accessibility only: 1 is a WCAG AA violation, 2 advisory.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<u8>,
+    /// The stable name of the situation: a `doenet-` code of the i18n
+    /// registry where it has one, else a `cells-` code of this core's own.
+    pub code: &'static str,
+    /// The finding as an English sentence.
+    pub message: String,
+    /// The DAST node the diagnostic is about; none for a finding about the
+    /// document as a whole (a cycle).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<NodeId>,
+    /// The values that fill the coded message's blanks, for a caller that
+    /// renders the code in another language.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub args: BTreeMap<&'static str, String>,
+}
+
+impl Diagnostic {
+    /// The element at `node` could not be built because of `error`.
+    pub fn error(node: Option<NodeId>, error: &Error) -> Diagnostic {
+        Diagnostic {
+            kind: Kind::Error,
+            level: None,
+            code: error.code(),
+            message: error.to_string(),
+            node,
+            args: BTreeMap::new(),
+        }
+    }
+
+    /// A warning with code `code` about the element at `node`.
+    pub fn warning(code: &'static str, node: Option<NodeId>, message: String) -> Diagnostic {
+        Diagnostic {
+            kind: Kind::Warning,
+            level: None,
+            code,
+            message,
+            node,
+            args: BTreeMap::new(),
+        }
+    }
+
+    /// An info with code `code` about the element at `node`.
+    pub fn info(code: &'static str, node: Option<NodeId>, message: String) -> Diagnostic {
+        Diagnostic {
+            kind: Kind::Info,
+            level: None,
+            code,
+            message,
+            node,
+            args: BTreeMap::new(),
+        }
+    }
+
+    /// An accessibility finding of `level` (1 AA, 2 advisory) about the element
+    /// at `node`, with the `args` its coded message fills in.
+    pub fn accessibility(
+        level: u8,
+        code: &'static str,
+        node: NodeId,
+        message: String,
+        args: BTreeMap<&'static str, String>,
+    ) -> Diagnostic {
+        Diagnostic {
+            kind: Kind::Accessibility,
+            level: Some(level),
+            code,
+            message,
+            node: Some(node),
+            args,
+        }
+    }
+}
+
+impl Diagnostic {
+    /// What one of the parser's error nodes says, at that node (ADR 0096):
+    /// of its severity, with its code where the parser named one of the
+    /// registry's (else `cells-parse-error`), its English sentence and the
+    /// values of its blanks.
+    pub fn parse(e: &crate::dast::ParseError) -> Diagnostic {
+        use crate::dast::Severity;
+        let kind = match e.severity {
+            Severity::Error => Kind::Error,
+            Severity::Warning => Kind::Warning,
+            Severity::Info => Kind::Info,
+        };
+        let code = e.code.as_deref().and_then(interned::registry_code);
+        // The blanks fill a registry code's message; with no code, none.
+        let args = match code {
+            Some(_) => e
+                .args
+                .iter()
+                .map(|(k, v)| interned::arg_name(k).map(|k| (k, v.clone())))
+                .collect::<Option<BTreeMap<_, _>>>()
+                .unwrap_or_default(),
+            None => BTreeMap::new(),
+        };
+        Diagnostic {
+            kind,
+            level: None,
+            code: code.unwrap_or("cells-parse-error"),
+            message: e.message.clone(),
+            node: Some(e.node),
+            args,
+        }
+    }
+}
+
+/// The parser's codes and the names of their blanks, as the `&'static str`
+/// a diagnostic holds: each distinct one is kept once, for the life of the
+/// process. Only what has the registry's form is taken, so the set stays
+/// small whatever a document carries.
+mod interned {
+    use std::collections::HashSet;
+    use std::sync::{Mutex, OnceLock};
+
+    /// At most this many distinct strings are kept.
+    const CAP: usize = 1024;
+
+    fn intern(s: &str) -> Option<&'static str> {
+        static SET: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+        let mut set = SET.get_or_init(Default::default).lock().ok()?;
+        if let Some(&k) = set.get(s) {
+            return Some(k);
+        }
+        if set.len() >= CAP {
+            return None;
+        }
+        let k: &'static str = Box::leak(s.to_string().into_boxed_str());
+        set.insert(k);
+        Some(k)
+    }
+
+    /// A code of the i18n registry's form, `doenet-` then a letter (e, w,
+    /// i or a) and four digits.
+    pub(super) fn registry_code(code: &str) -> Option<&'static str> {
+        let rest = code.strip_prefix("doenet-")?.as_bytes();
+        let ok = rest.len() == 5
+            && matches!(rest[0], b'e' | b'w' | b'i' | b'a')
+            && rest[1..].iter().all(u8::is_ascii_digit);
+        ok.then(|| intern(code)).flatten()
+    }
+
+    /// The name of a blank: a word of at most 32 ASCII letters and digits.
+    pub(super) fn arg_name(name: &str) -> Option<&'static str> {
+        let ok = !name.is_empty()
+            && name.len() <= 32
+            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_');
+        ok.then(|| intern(name)).flatten()
+    }
+}
+
+/// The order a list is reported in: by node, so the list follows the
+/// document, with findings about the whole document last.
+pub(crate) fn sort(list: &mut [Diagnostic]) {
+    list.sort_by(|a, b| {
+        let key = |d: &Diagnostic| {
+            (
+                d.node.unwrap_or(NodeId::NONE),
+                d.kind,
+                d.code,
+                d.message.clone(),
+            )
+        };
+        key(a).cmp(&key(b))
+    });
+}
+
+impl Error {
+    /// The code of the diagnostic an error becomes: a `doenet-` code where
+    /// the registry names the same situation, a `cells-` code otherwise.
+    pub fn code(&self) -> &'static str {
+        use Error::*;
+        match self {
+            Json(_) => "cells-invalid-json",
+            WireFormat(_) => "cells-invalid-wire-format",
+            // component-type-invalid
+            UnsupportedTag(_) | RetiredListTag { .. } => "doenet-e0002",
+            UnsupportedAttribute { .. } => "cells-unsupported-attribute",
+            DuplicateName(_) => "cells-duplicate-name",
+            // reference-multiple-referents
+            AmbiguousName(_) => "doenet-w0105",
+            // reference-no-referent
+            UnknownName(_) => "doenet-w0104",
+            UnknownProp { .. } => "cells-unknown-prop",
+            PathTooDeep(_) => "cells-path-too-deep",
+            NoDefaultProp(_) => "cells-no-default-prop",
+            UncopyableType(_) => "cells-uncopyable-type",
+            // A container made into another tag (`type-change-from-container`),
+            // else two types no chain relates (`type-change-unrelated`): ADR
+            // 0064 §3 and §5.
+            ExtendTypeMismatch { referent_type, .. } | ExtendNotA { referent_type, .. }
+                if crate::components::ComponentType::from_tag(referent_type)
+                    .and_then(|t| t.typing())
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content) =>
+            {
+                "doenet-e0063"
+            }
+            ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            // The principles' code (`type-change-input-from-value`).
+            InputFromValue { .. } => "doenet-e0062",
+            BoxedReferent(_) => "cells-boxed-referent",
+            ArityMismatch { .. } => "cells-arity-mismatch",
+            BadValue { .. } => "cells-bad-attribute-value",
+            BadLiteralParam(_) => "cells-bad-literal-param",
+            // composite-circular-dependency
+            Cycle(_) => "doenet-e0005",
+            DynamicIndex(_) => "cells-dynamic-index",
+            BadIndex(_) => "cells-bad-index",
+            NotIndexable(_) => "cells-not-indexable",
+            NoEntry { .. } => "cells-no-entry",
+            AmbiguousIteration(..) => "cells-ambiguous-iteration",
+            BadCollectType(_) => "cells-bad-collect-type",
+            BadCollect => "cells-bad-collect",
+            BadMath { .. } => "cells-bad-math",
+            Unsupported(_) => "cells-unsupported",
+            ListKindsMix { .. } => "doenet-e0076",
+            TypeCycle(_) => "cells-type-cycle",
+            NoResponse(_) => "doenet-e0101",
+            SeveralResponses(_) => "doenet-e0102",
+            TypeChainSeveral { .. } => "cells-type-several",
+            MathListInList(_) | MathCommas(_) => "doenet-e0098",
+            ListTypeUnknown(_) => "doenet-e0099",
+            OtherRelease { .. } => "cells-other-release",
+            Banned(_) => "cells-banned",
+            NotInInterface { .. } => "cells-not-in-interface",
+            ChoiceNotConstant { .. } => "cells-choice-not-constant",
+            ChoiceDomain { .. } => "cells-choice-domain",
+            CopyWithStateRedraws { .. } => "doenet-e0068",
+            CopyWithStateAddsOptions { .. } => "doenet-e0069",
+            Unchecked(_) => "cells-unchecked",
+            Internal(_) | AwaitsClones { .. } => "cells-internal",
+        }
+    }
+}

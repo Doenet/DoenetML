@@ -1,0 +1,1102 @@
+//! Cases that pin a DoenetML principle (Doenet/DoenetML,
+//! `docs/principles/`), each named by the principle's id. A construction
+//! the core cannot honor is a diagnostic, never a wrong value.
+
+mod common;
+use common::*;
+
+use cells_core::testing::test_utils::{load, load_error};
+use cells_core::{DiagnosticKind, Document};
+
+fn text(doc: &Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+/// COMP-1 and VAL-3 (ADR 0113): an element written inside math is its
+/// value written there, as a reference to it would be; `hide` does not
+/// pass into a value position (VAL-10). A composite has no value of its
+/// own, and is still refused rather than dropped.
+#[test]
+fn comp_1_an_element_inside_math_is_its_value() {
+    let doc = load(
+        r#"<math name="m">x<math>y</math></math>
+           <math name="h"><number hide>5</number>+x</math>
+           <number name="n">2<number>3</number></number>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "m"), "x y");
+    assert_eq!(text(&doc, "h"), "5 + x");
+    assert_eq!(v(&doc, "n", "value"), 6.0);
+    for src in [
+        r#"<math name="m">2 <group>3</group></math>"#,
+        r#"<number name="m">2 <group>3</group></number>"#,
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "cells-unsupported", "{src}");
+        assert!(message.contains("inside math"), "{src}: {message}");
+    }
+    // A label is presentation, not content.
+    let doc = load(r#"<graph><point name="P">(1,2)<label>A</label></point></graph>"#).unwrap();
+    assert_eq!(v(&doc, "P", "x"), 1.0);
+}
+
+/// COMP-5: an iteration's value and index cannot share a name; the load
+/// says so instead of failing.
+#[test]
+fn comp_5_value_name_and_index_name_must_differ() {
+    let (code, message) = load_error(
+        r#"<repeatForSequence from="1" to="2" valueName="v" indexName="v">$v</repeatForSequence>"#,
+    );
+    assert_eq!(code, "cells-bad-attribute-value");
+    assert!(message.contains("valueName"), "{message}");
+}
+
+/// REF-7: an extend is the same component again. An extend of a repeat or
+/// of an answer is not built that way yet, so it is refused, not built
+/// empty or as a second answer.
+#[test]
+fn ref_7_extends_of_a_repeat_or_an_answer_are_refused() {
+    let (code, _) = load_error(
+        r#"<repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
+           <repeatForSequence name="b" extend="$r"/>"#,
+    );
+    assert_eq!(code, "cells-banned");
+    for extend in [
+        r#"<answer name="b" extend="$a"/>"#,
+        r#"<answer name="b" extend="$a"><award><when>$mi = y</when></award></answer>"#,
+    ] {
+        let (code, message) = load_error(&format!(
+            r#"<mathInput name="mi"/><answer name="a"><award><when>$mi = x</when></award></answer>{extend}"#
+        ));
+        assert_eq!(code, "cells-banned", "{extend}");
+        assert!(message.contains("<answer>"), "{message}");
+    }
+}
+
+/// REF-5: a boolean extends only a boolean value; of a number or a text it
+/// is refused, where it read the cell as a boolean.
+#[test]
+fn ref_5_a_boolean_extends_only_a_boolean() {
+    for src in [
+        r#"<number name="n">3</number><boolean name="b" extend="$n"/>"#,
+        r#"<text name="s">true</text><boolean name="b" extend="$s"/>"#,
+    ] {
+        assert_eq!(load_error(src).0, "doenet-e0065", "{src}");
+    }
+    let mut doc =
+        load(r#"<booleanInput name="bi"/><boolean name="b" extend="$bi"/><p name="p">$b</p>"#)
+            .unwrap();
+    assert_eq!(text(&doc, "p"), "false");
+    set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "true");
+}
+
+/// REF-3, REF-6: an attribute written on an extend of a math replaces the
+/// referent's and inherits the rest, its expression among them, planned
+/// where the referent sits.
+#[test]
+fn ref_3_an_attribute_on_a_math_extend_keeps_the_referents_expression() {
+    let doc = load(
+        r#"<section name="A"><number name="n">1</number><math name="m">x+$n</math></section>
+           <section name="T"><number name="n">2</number>
+             <math name="e" extend="$A.m" displayDecimals="3"/>
+             <p name="p">$e</p>
+           </section>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "T.p"), "x + 1");
+}
+
+/// REF-10: settings that control how content is read apply to an
+/// extend's reading of the referent's text.
+#[test]
+fn ref_10_a_math_extend_reads_the_referents_text_with_its_own_settings() {
+    let doc = load(
+        r#"<math name="m" simplify>x+x</math><math name="e" extend="$m" simplify="none"/>
+           <p name="p">$m; $e</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 x; x + x");
+}
+
+/// CTX-1, CTX-7: a fixed extend of a math follows its referent and takes
+/// no write.
+#[test]
+fn ctx_1_a_fixed_math_extend_follows_its_referent() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="1"/>
+           <math name="m">$n+1</math>
+           <math name="f" extend="$m" fixed/>
+           <p name="p">$f</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2");
+    set(&mut doc, "n", "value", 4.0);
+    assert_eq!(text(&doc, "p"), "5");
+    assert_eq!(set(&mut doc, "f", "value", 9.0).dropped.len(), 1);
+    assert_eq!(v(&doc, "n", "value"), 4.0);
+}
+
+/// VAL-7, TYPE-5: an attribute read as written takes no reference; one
+/// written with a reference is refused, where it was read as absent.
+#[test]
+fn val_7_a_literal_only_attribute_refuses_a_reference() {
+    for src in [
+        r#"<booleanInput name="b"/><math simplify="$b">x+x</math>"#,
+        r#"<text name="t">hi</text><textInput prefill="$t"/>"#,
+        r#"<text name="t">number</text><selectFromSequence type="$t" from="1" to="3"/>"#,
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "cells-banned", "{src}");
+        assert!(message.contains("literal"), "{src}: {message}");
+    }
+}
+
+/// VAL-8: a flag given as an expression is not read as a bare (true)
+/// attribute; it is refused until the core recomputes one.
+#[test]
+fn val_8_a_flag_written_as_an_expression_is_refused() {
+    let (code, message) = load_error(
+        r#"<numberInput name="a" value="3"/><graph><point name="P" hide="$a - 3">(1,2)</point></graph>"#,
+    );
+    assert_eq!(code, "cells-banned");
+    assert!(message.contains("hide"), "{message}");
+    // One reference is still bound.
+    let mut doc =
+        load(r#"<booleanInput name="b"/><graph><point name="P" hide="$b">(1,2)</point></graph>"#)
+            .unwrap();
+    assert_eq!(v(&doc, "P", "hide"), 0.0);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "P", "hide"), 1.0);
+}
+
+/// NAME-0: a keyword in an attribute's value can be written in any case.
+#[test]
+fn name_0_a_keyword_value_is_matched_in_any_case() {
+    let doc =
+        load(r#"<booleanInput name="b" prefill="TRUE"/><booleanInput name="c" prefill="False"/>"#)
+            .unwrap();
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    assert_eq!(v(&doc, "c", "value"), 0.0);
+}
+
+/// INT-2: what a reader writes into one math stays there. Two equal
+/// literal maths are two values, not one shared cell.
+#[test]
+fn int_2_equal_literal_maths_are_written_apart() {
+    let mut doc = load(
+        r#"<math name="a">1</math><math name="b">1</math>
+           <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/>
+           <p name="pa">$a</p><p name="pb">$b</p>"#,
+    )
+    .unwrap();
+    set(&mut doc, "ia", "value", 5.0);
+    assert_eq!(
+        (text(&doc, "pa"), text(&doc, "pb")),
+        ("5".into(), "1".into())
+    );
+}
+
+/// DIAG-5, D76 item 5: an error does not stop the rest of the document. An
+/// attribute nothing reads is an error, and the tag, here the root, is
+/// made without it.
+#[test]
+fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
+    let doc = load(r#"<document foo="1"><p name="p">hi</p></document>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "hi");
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "cells-unsupported-attribute")
+        .expect("a diagnostic for foo");
+    assert_eq!(d.kind, DiagnosticKind::Error);
+}
+
+/// DIAG-5, NAME-7 (D14): a cycle is an error on a component it runs
+/// through, which is boxed; the rest of the document renders.
+#[test]
+fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
+    let doc = load(
+        r#"<number name="a">$b</number><number name="b">$a</number>
+           <p name="p">still here</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "still here");
+    let cycle = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0005")
+        .expect("the cycle is reported");
+    assert_eq!(cycle.kind, DiagnosticKind::Error);
+    assert!(cycle.node.is_some(), "located where the author wrote it");
+}
+
+/// VAL-5, D75: a reference that names nothing (an unknown name, an
+/// ambiguous one, a property the type does not have) is an error at the
+/// reference, and the element it is in still builds, holding the missing
+/// value (DIAG-5).
+#[test]
+fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
+    let doc = load(
+        r#"<section><number name="n">1</number></section><section><number name="n">2</number></section>
+           <graph><point name="P" x="$typo" y="2"/></graph>
+           <p name="unknown">[$typo]</p><p name="ambiguous">[$n]</p><p name="prop">[$P.nothere]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .all(|d| d.kind == DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    for (code, n) in [("doenet-w0104", 2), ("doenet-w0105", 1)] {
+        assert_eq!(
+            doc.diagnostics().iter().filter(|d| d.code == code).count(),
+            n,
+            "{code}"
+        );
+    }
+    for name in ["unknown", "ambiguous", "prop"] {
+        assert_eq!(text(&doc, name), "[＿]", "{name}");
+    }
+    // The point is there, its x missing and its y its own.
+    assert!(cells_core::program::is_missing(v(&doc, "P", "x")));
+    assert_eq!(v(&doc, "P", "y"), 2.0);
+}
+
+/// VAL-5, D40: missing is not NaN. A number made from a missing value is
+/// missing; a math holds the blank; a comparison with one is false, and
+/// a boolean is never blank (D88 item 3); NaN stays for a computation that
+/// has no value.
+#[test]
+fn val_5_missing_propagates_and_is_not_nan() {
+    use cells_core::program::is_missing;
+    let doc = load(
+        r#"<list type="number" name="l">1 2</list><list type="boolean" name="bl">true</list>
+           <number name="sum">$l[5] + 3</number>
+           <number name="nan">0/0</number>
+           <boolean name="and">$bl[3] and true</boolean>
+           <boolean name="eq">$l[5] = $l[5]</boolean>
+           <p name="math"><math>x + $l[5]</math></p>
+           <p name="texts"><number>$l[5]</number> <number>0/0</number></p>"#,
+    )
+    .unwrap();
+    assert!(is_missing(v(&doc, "sum", "value")));
+    let nan = v(&doc, "nan", "value");
+    assert!(nan.is_nan() && !is_missing(nan));
+    assert_eq!(v(&doc, "and", "value"), 0.0);
+    assert_eq!(v(&doc, "eq", "value"), 0.0);
+    assert_eq!(text(&doc, "math"), "x + ＿");
+    assert_eq!(text(&doc, "texts"), "＿ NaN");
+}
+
+/// VAL-5: a missing value never equals anything, so an award comparing
+/// one earns no credit.
+#[test]
+fn val_5_a_missing_value_earns_no_credit() {
+    let mut doc = load(
+        r#"<list type="number" name="l">1</list>
+           <answer name="a"><award><when>$l[5] = $l[5]</when></award></answer>"#,
+    )
+    .unwrap();
+    doc.submit(doc.resolve_path("a").unwrap());
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+}
+
+/// VAL-5, D40: a math holds the blank, a lowered one too (ADR 0005): its
+/// expression is made, in the order written, while its value is missing,
+/// and goes when the value comes back.
+#[test]
+fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
+    let mut doc = load(
+        r#"<list type="number" name="l">1 2</list><numberInput name="k" value="7"/>
+           <p name="a"><math>$l[5]+1</math></p>
+           <p name="b"><math>1 + $l[5]</math></p>
+           <p name="c"><math>2 $l[$k] - 3</math></p>
+           <p name="calls"><math>round($l[5]) + 1</math>; <math>floor($l[5] + 1)</math>;
+             <math>min($l[5], 3)</math>; <math>max(1, $l[5], 4)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "＿ + 1");
+    assert_eq!(text(&doc, "b"), "1 + ＿");
+    assert_eq!(text(&doc, "c"), "2 ＿ - 3");
+    // The functions numeric math calls show the blank too.
+    assert_eq!(
+        text(&doc, "calls")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" "),
+        "round(＿) + 1; floor(＿ + 1); min(＿, 3); max(1, ＿, 4)"
+    );
+    set(&mut doc, "k", "value", 2.0);
+    assert_eq!(text(&doc, "c"), "1");
+}
+
+/// TYPE, VAL-3: a text read where a number is wanted never reads its
+/// string id as the number: it is the number the text writes, or missing
+/// (`ref_5_a_number_reads_a_text_as_math_does`).
+#[test]
+fn type_a_text_is_never_read_as_its_string_id() {
+    let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
+    assert!(missing(&doc, "n", "value"));
+    let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+}
+
+/// D36, TYPE: a tuple with a free symbol is a math, not a point whose
+/// coordinate is a NaN.
+#[test]
+fn type_a_tuple_with_a_symbol_is_a_math() {
+    let doc = load(r#"<math name="m">(x, 1)</math><math name="m3">(x, 1, 2)</math>"#).unwrap();
+    assert_eq!(text(&doc, "m"), "(x, 1)");
+    assert_eq!(text(&doc, "m3"), "(x, 1, 2)");
+}
+
+/// DIAG-1, VAL-3: a reference to a point compared in a condition is
+/// checked at load like any reference inside math, and compares its
+/// coordinates, a tuple in the expression (ADR 0089).
+#[test]
+fn diag_1_a_point_in_a_condition_compares_its_coordinates() {
+    let mut doc =
+        load(r#"<point name="P">(1,2)</point><boolean name="b">$P = (1,2)</boolean>"#).unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    move_point(&mut doc, "P", 3.0, 4.0);
+    assert_eq!(v(&doc, "b", "value"), 0.0);
+    // A math holding a pair compares its entries; a math is no point to
+    // drag (ADR 0047), so a math input bound to it changes them.
+    let mut doc = load(
+        r#"<math name="P">(1,2)</math><boolean name="b">$P = (1,2)</boolean>
+           <mathInput name="mi" bindValueTo="$P"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a"))
+    );
+    assert_eq!(v(&doc, "b", "value"), 1.0);
+    type_into(&mut doc, "mi", "(3, 4)");
+    assert_eq!(v(&doc, "b", "value"), 0.0);
+    // A reference that names one cell in numeric math still must.
+    let (code, _) = load_error(r#"<point name="P">(1,2)</point><number name="n">$P + 1</number>"#);
+    assert_eq!(code, "cells-bad-math");
+}
+
+/// The warnings a document's load gave with `code`.
+fn warned(doc: &Document, code: &str) -> usize {
+    doc.diagnostics().iter().filter(|d| d.code == code).count()
+}
+
+/// Whether `name.prop` holds the missing value (VAL-5, ADR 0046).
+fn missing(doc: &Document, name: &str, prop: &str) -> bool {
+    cells_core::program::is_missing(v(doc, name, prop))
+}
+
+/// D47 decision 3: a boolean is 1 or 0 only where the author asks
+/// (`convertBoolean`); read as a number anywhere else it is a type mix, a
+/// blank in its place and a warning at load.
+#[test]
+fn d47_a_boolean_is_not_a_number() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean><booleanInput name="bi"/>
+           <math name="m">$b + 1</math><number name="n">$b</number><math name="mb">$bi + 1</math>
+           <number name="c" convertBoolean>$b</number><number name="c2" convertBoolean>$b + 1</number>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "m"), "＿ + 1");
+    assert!(missing(&doc, "n", "value"));
+    assert_eq!(text(&doc, "mb"), "＿ + 1");
+    assert_eq!(v(&doc, "c", "value"), 1.0);
+    assert_eq!(v(&doc, "c2", "value"), 2.0);
+    assert_eq!(warned(&doc, "doenet-w0203"), 3);
+}
+
+/// D47 decision 4, D68: a number, a math or a text is not true or false;
+/// read as one it is a type mix, reported, and false (D88 item 3). A
+/// comparison decides a boolean.
+#[test]
+fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
+    let doc = load(
+        r#"<number name="n">2</number><text name="t">true</text><boolean name="b">true</boolean>
+           <boolean name="bn">$n</boolean><boolean name="lit">1</boolean><boolean name="bt">$t</boolean>
+           <boolean name="b1">$b = 1</boolean><boolean name="arith">$b + 1 = 2</boolean>
+           <boolean name="and">$b and $n</boolean>
+           <boolean name="cmp">$n != 0</boolean><boolean name="tcmp">$t = true</boolean>
+           <boolean name="bb">$b = true</boolean><boolean name="nb">not $b</boolean>"#,
+    )
+    .unwrap();
+    for name in ["bn", "lit", "bt", "b1", "arith", "and"] {
+        assert_eq!(v(&doc, name, "value"), 0.0, "{name}");
+    }
+    assert_eq!(warned(&doc, "doenet-w0203"), 6);
+    assert_eq!(v(&doc, "cmp", "value"), 1.0);
+    assert_eq!(v(&doc, "tcmp", "value"), 1.0);
+    assert_eq!(v(&doc, "bb", "value"), 1.0);
+    assert_eq!(v(&doc, "nb", "value"), 0.0);
+}
+
+/// REF-5, D68 decision 4: a text shows a number, a boolean, a math or a
+/// point as its text: never the string a number's cell would be read as.
+#[test]
+fn ref_5_a_text_shows_a_value_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3.5</number><boolean name="b">true</boolean>
+           <math name="m">x+1</math><math name="m3">3</math><math name="tu">(1,2)</math>
+           <point name="P">(1,2)</point>
+           <text name="tn">$n</text><text name="tb">$b</text><text name="tm">$m</text>
+           <text name="tm3">$m3</text><text name="ttu">$tu</text><text name="tp">$P</text>"#,
+    )
+    .unwrap();
+    for (name, shown) in [
+        ("tn", "3.5"),
+        ("tb", "true"),
+        ("tm", "x + 1"),
+        ("tm3", "3"),
+        ("ttu", "(1, 2)"),
+        ("tp", "(1, 2)"),
+    ] {
+        assert_eq!(text(&doc, name), shown, "{name}");
+    }
+}
+
+/// REF-5, D47, D68: a list's entry of another type than its entries is
+/// converted where the principles allow (a text list shows a number, a
+/// boolean or a math), a type mix where a boolean meets a number or a
+/// number or a text meets a boolean, and refused where a text would be
+/// read as a number, as `<number>$t</number>` is: never a string id read
+/// as a number, or a number as a string id.
+#[test]
+fn ref_5_d47_d68_a_list_entry_of_another_type() {
+    let doc = load(
+        r#"<number name="n">3</number><boolean name="b">true</boolean><math name="m">x</math>
+           <text name="t">true</text>
+           <list type="text" name="tl">$n $b $m <number>4</number> hi</list>
+           <list type="number" name="nl">$b <boolean>false</boolean> 2</list>
+           <list type="math" name="ml">$b 2</list>
+           <list type="boolean" name="bl">true $n $t <text>true</text> $b</list>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "tl"), "3, true, x, 4, hi");
+    assert_eq!(text(&doc, "nl"), "＿, ＿, 2");
+    assert_eq!(text(&doc, "ml"), "＿, 2");
+    assert_eq!(text(&doc, "bl"), "true, ＿, ＿, ＿, true");
+    assert_eq!(warned(&doc, "doenet-w0203"), 6);
+}
+
+/// D81 item 1: a math is one value, so a comma outside brackets in what a
+/// type reads as one math (a `<math>`, a `<number>`, a point's content or
+/// `coords`, a `<mathInput>`'s `prefill`) is `doenet-e0098` at load, saying
+/// what to write instead; that element is boxed and the rest renders.
+/// Commas inside brackets are one value, and `<m>` and texts keep theirs.
+#[test]
+fn d81_a_comma_in_a_math_is_an_error() {
+    for (src, message) in [
+        (
+            r#"<math>1, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>1, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<math name="a">x</math><math>$a, 2</math>"#,
+            "A `<math>` is one value, so it can't hold several values separated by commas. For several values, write a `<list>`, as `<list>$a, 2</list>`; for one value such as a tuple, put it in brackets.",
+        ),
+        (
+            r#"<number>1,000</number>"#,
+            "A `<number>` is one number, so it can't hold several values separated by commas (`1,000`). For the number 1000, write it without the comma, as `<number>1000</number>`. For several numbers, write a `<list>` in place of the `<number>`, as `<list>1,000</list>`, or `<list type=\"number\">1,000</list>`.",
+        ),
+        (
+            r#"<point>1, 2</point>"#,
+            "A `<point>` holds one value, so what is written in it can't be several values separated by commas (`1, 2`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<point coords="3, 4"/>"#,
+            "`coords` on a `<point>` is one value, so it can't hold several values separated by commas (`coords=\"3, 4\"`). Write one value, or put a tuple in brackets, as `(1, 2)`.",
+        ),
+        (
+            r#"<mathInput prefill="1, 2"/>"#,
+            "`prefill` on a `<mathInput>` is one value, so it can't hold several values separated by commas (`prefill=\"1, 2\"`). For an input that takes a list, write `<mathInput list>`.",
+        ),
+    ] {
+        assert_eq!(
+            load_error(src),
+            ("doenet-e0098", message.to_string()),
+            "{src}"
+        );
+    }
+    let doc = load(
+        r#"<setup><math name="m">1, 2</math><math name="n">3</math></setup>
+           <p name="p">$m $n</p>
+           <p name="ok"><math>(1, 2)</math> <math>[1, 2)</math> <math>{1, 2}</math> <math>f(1, 2)</math> <math>⟨1, 2⟩</math> <math format="latex">\int x\,dx</math> <m>1, 2</m> <text>a, b</text></p>
+           <text name="t">1, 2</text><p name="tm"><math>$t + 1</math></p>"#,
+    )
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1);
+    assert_eq!(text(&doc, "p"), "＿ 3");
+    assert_eq!(
+        text(&doc, "ok"),
+        "(1, 2) [1, 2) {1, 2} f(1, 2) ⟨1, 2⟩ ∫ x dx 1, 2 a, b"
+    );
+    // A text of several values read as math is the blank, and so is
+    // typing several into a plain math input: it is refused (D81 item 3).
+    assert_eq!(text(&doc, "tm"), "＿ + 1");
+    let mut doc = doc;
+    assert!(doc.parse_math("1, 2").is_err());
+    assert!(doc.parse_math("(1, 2)").is_ok());
+}
+
+/// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
+/// in every form (inside math text, made from a text, a math list's
+/// entry), and as the text changes; a text that is no math is the blank.
+/// Math lowered to numbers reads it as the number it writes.
+#[test]
+fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
+    let mut doc = load(
+        r#"<text name="t">x^2</text><text name="sum">2+3</text><text name="bad">)(</text>
+           <p name="inside"><math>$t + 1</math></p>
+           <math name="made" extend="$t"/><p name="shown">$made</p>
+           <math name="m5">$sum</math><number name="n5">$m5</number>
+           <p name="list"><list type="math">$t <text>y</text> 1</list></p>
+           <p name="blank"><math>$bad + 1</math></p>
+           <number name="lowered">$sum + 1</number>
+           <textInput name="ti" prefill="a"/><p name="typed"><math>2$ti</math></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(text(&doc, "inside"), "x² + 1");
+    assert_eq!(text(&doc, "shown"), "x²");
+    assert_eq!(v(&doc, "n5", "value"), 5.0);
+    assert_eq!(text(&doc, "list"), "x², y, 1");
+    assert_eq!(text(&doc, "blank"), "＿ + 1");
+    assert_eq!(v(&doc, "lowered", "value"), 6.0);
+    assert_eq!(text(&doc, "typed"), "2 a");
+    let id = doc.intern("b+c");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(text(&doc, "typed"), "2 (b + c)");
+}
+
+/// REF-5, D66 decision 6, D69: a number reads a text as the number it
+/// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
+/// literal such as `1e3`), and a text that is no number as the missing
+/// value; in every form, and as the text changes.
+#[test]
+fn ref_5_a_number_reads_a_text_as_math_does() {
+    let mut doc = load(
+        r#"<text name="seven">7</text><text name="half">1/2</text><text name="pi">pi</text>
+           <text name="hello">hello</text><text name="lit">1e3</text><text name="blank"></text>
+           <number name="n7">$seven</number><number name="nhalf">$half</number>
+           <number name="npi">$pi</number><number name="nhello">$hello</number>
+           <number name="nlit">$lit</number><number name="nblank">$blank</number>
+           <integer name="i">$half</integer><number name="e" extend="$half"/>
+           <list type="number" name="l">$seven <text>2/4</text> $hello 1</list>
+           <textInput name="ti" prefill="3"/><number name="nti">$ti</number>
+           <number name="eti" extend="$ti"/>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "n7", "value"), 7.0);
+    assert_eq!(v(&doc, "nhalf", "value"), 0.5);
+    assert_close!(v(&doc, "npi", "value"), std::f64::consts::PI);
+    for name in ["nhello", "nlit", "nblank"] {
+        assert!(missing(&doc, name, "value"), "{name}");
+    }
+    assert_eq!(v(&doc, "i", "value"), 1.0);
+    assert_eq!(v(&doc, "e", "value"), 0.5);
+    assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error)
+    );
+    assert_eq!(v(&doc, "nti", "value"), 3.0);
+    let id = doc.intern("2/5");
+    set(&mut doc, "ti", "value", id);
+    assert_eq!(v(&doc, "nti", "value"), 0.4);
+    assert_eq!(v(&doc, "eti", "value"), 0.4);
+    let id = doc.intern("x");
+    set(&mut doc, "ti", "value", id);
+    assert!(missing(&doc, "nti", "value"));
+}
+
+/// D47 decision 4, D68: `hide` is true or false, so a number or a text
+/// given it is a type mix, the missing value, which hides nothing (D70).
+#[test]
+fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="t">true</text>
+           <p name="p"><math hide="$n">x</math> <math hide="$t">y</math> z</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x y z");
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
+}
+
+/// COLL-4: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
+/// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
+/// text beside components is read as their type; with `type` written, the
+/// pieces have that type and count.
+#[test]
+fn coll_4_a_sort_or_shuffle_takes_one_type() {
+    for (src, kinds) in [
+        (
+            r#"<sort><text>b</text><number>1</number></sort>"#,
+            "text, number",
+        ),
+        (
+            r#"<shuffle><text>b</text><boolean>true</boolean></shuffle>"#,
+            "text, boolean",
+        ),
+        (
+            r#"<number name="n">2</number><boolean name="b">true</boolean><sort>$n $b</sort>"#,
+            "number, boolean",
+        ),
+        (
+            r#"<point name="P">(1,2)</point><sort>$P <number>1</number></sort>"#,
+            "point, number",
+        ),
+        (
+            r#"<sort type="number">3 <text>b</text></sort>"#,
+            "number, text",
+        ),
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "doenet-e0076", "{src}");
+        assert!(message.ends_with(kinds), "{src}: {message}");
+    }
+    let doc = load(
+        r#"<number name="n">2</number><boolean name="b">true</boolean><math name="m">pi</math>
+           <p name="nm"><sort><number>4</number> $m 1</sort></p>
+           <p name="texts"><sort><text>b</text> a 1</sort></p>
+           <p name="maths"><sort>$n x 1</sort></p>
+           <p name="bools"><sort>$b false</sort></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "nm"), "1, π, 4");
+    assert_eq!(text(&doc, "texts"), "1, a, b");
+    assert_eq!(text(&doc, "maths"), "1, 2, x");
+    assert_eq!(text(&doc, "bools"), "false, true");
+}
+
+/// D58: a text ordered against a number can never hold: false (D88 item
+/// 3), with a warning of its own. `=` compares texts as before.
+#[test]
+fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
+    let doc = load(
+        r#"<text name="t">10</text><number name="n">2</number>
+           <boolean name="gt">$t > $n</boolean><boolean name="eq">$t = 10</boolean>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "gt", "value"), 0.0);
+    assert_eq!(warned(&doc, "doenet-w0204"), 1);
+    assert_eq!(v(&doc, "eq", "value"), 1.0);
+}
+
+/// REF-5, D26: an input is not the value it holds, so one made from a value
+/// is refused, suggesting `bindValueTo` or `prefill`. A value made from an
+/// input is its value (REF-1a).
+#[test]
+fn ref_5_an_input_is_not_made_from_a_value() {
+    for src in [
+        r#"<math name="m">3</math><mathInput name="mi" extend="$m"/>"#,
+        r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#,
+        r#"<text name="t">a</text><textInput name="ti" extend="$t"/>"#,
+    ] {
+        let (code, message) = load_error(src);
+        assert_eq!(code, "doenet-e0062", "{src}");
+        assert!(
+            message.contains("bindValueTo") && message.contains("prefill"),
+            "{message}"
+        );
+    }
+    let doc = load(r#"<mathInput name="mi" prefill="2"/><math name="m" extend="$mi"/>"#).unwrap();
+    assert_eq!(text(&doc, "m"), "2");
+}
+
+/// ADR 0076 §4: a tag over an extend wants its own type. A referent that
+/// *is a* one, or stands in as one, is read as it; one no chain connects
+/// is refused at load, saying the form that works (DIAG-3).
+#[test]
+fn adr_0076_a_tag_over_an_extend_wants_its_type() {
+    // A sum is a math, an `and` a boolean, an integer a number.
+    let doc = load(
+        r#"<sum name="s">1 2</sum><math name="m" extend="$s"/>
+           <and name="a"><boolean>true</boolean><boolean>true</boolean></and>
+           <boolean name="b" extend="$a"/>
+           <integer name="i">7</integer><number name="n" extend="$i"/>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "m", "value"), 3.0);
+    assert_eq!(text(&doc, "b"), "true");
+    assert_eq!(v(&doc, "n", "value"), 7.0);
+    for (src, hint) in [
+        (
+            r#"<number name="n">3</number><boolean name="b" extend="$n"/>"#,
+            "<boolean>$n != 0</boolean>",
+        ),
+        (
+            r#"<text name="t">true</text><boolean name="b" extend="$t"/>"#,
+            "<boolean>$t = true</boolean>",
+        ),
+        (
+            r#"<boolean name="b">true</boolean><number name="n" extend="$b"/>"#,
+            "<number convertBoolean>$b</number>",
+        ),
+        (
+            r#"<p name="p">hi</p><text name="t" extend="$p"/>"#,
+            "<text extend=\"$p.text\"/>",
+        ),
+    ] {
+        let (code, message) = load_error(src);
+        // A container made into another tag is its own code (ADR 0064 §3).
+        let want = if src.contains("<p ") {
+            "doenet-e0063"
+        } else {
+            "doenet-e0065"
+        };
+        assert_eq!(code, want, "{src}");
+        assert!(
+            message.contains("nothing it stands in as"),
+            "{src}: {message}"
+        );
+        assert!(message.contains(hint), "{src}: {message}");
+    }
+}
+
+/// ADR 0076 §4, D47: an on/off attribute wants a boolean. A number or a
+/// text bound to one is the missing value there, with a warning naming
+/// the comparison meant; a boolean, or an input that is one, binds it.
+#[test]
+fn adr_0076_an_on_off_attribute_wants_a_boolean() {
+    let doc = load(
+        r#"<number name="n">1</number><text name="t">true</text>
+           <boolean name="b">true</boolean><booleanInput name="bi" prefill="true"/>
+           <graph>
+             <point name="Pn" hide="$n">(1,2)</point>
+             <point name="Pt" hide="$t">(1,2)</point>
+             <point name="Pb" hide="$b">(1,2)</point>
+             <point name="Pbi" hide="$bi">(1,2)</point>
+           </graph>"#,
+    )
+    .unwrap();
+    assert!(missing(&doc, "Pn", "hide"));
+    assert!(missing(&doc, "Pt", "hide"));
+    assert_eq!(v(&doc, "Pb", "hide"), 1.0);
+    assert_eq!(v(&doc, "Pbi", "hide"), 1.0);
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0203")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert!(
+        messages.iter().any(|m| m.contains("`$n != 0`")),
+        "{messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("`$t = true`")),
+        "{messages:?}"
+    );
+}
+
+/// D47, ADR 0064's open case: a boolean among an operator's operands is no
+/// number, whether a reference names it or it is written there; it is the
+/// missing value in its place, with a warning.
+#[test]
+fn d47_a_boolean_is_no_operand_of_an_operator_over_numbers() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean>
+           <sum name="s1"><boolean>true</boolean> 3</sum>
+           <sum name="s2">$b 3</sum>
+           <sum name="ok">2 3</sum>"#,
+    )
+    .unwrap();
+    assert!(missing(&doc, "s1", "value"));
+    assert!(missing(&doc, "s2", "value"));
+    assert_eq!(v(&doc, "ok", "value"), 5.0);
+    assert_eq!(warned(&doc, "doenet-w0203"), 2);
+}
+
+/// D75, ADR 0076 §9: an index the DoenetML proves can never name an
+/// entry is an error at load: past a point's two coordinates, past a
+/// written tuple's entries, into a math written with none. One the
+/// DoenetML does not prove (a math input's, a computed index) is the
+/// missing value until it names one.
+/// ADR 0105 §3: `cells-no-entry` reads what the element itself is written
+/// with. One that takes its value from elsewhere is not written with its
+/// entries: an index into it loads, whatever the core could work out.
+#[test]
+fn d75_an_element_not_written_with_its_entries_is_never_refused() {
+    let doc = load(
+        r#"<math name="m0">(1,2,3)</math><math name="mt" extend="$m0"/>
+           <math name="mr">$m0</math><math name="empty"></math>
+           <p name="a">$mt[2]</p><p name="b">$mt[4]</p>
+           <p name="c">$mr[2]</p><p name="d">$mr[4]</p><p name="e">$empty[1]</p>"#,
+    )
+    .unwrap();
+    let never: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert!(never.is_empty(), "{never:?}");
+    assert_eq!(text(&doc, "a"), "2");
+    assert_eq!(text(&doc, "c"), "2");
+}
+
+#[test]
+fn d75_an_index_that_can_never_give_anything_is_an_error() {
+    let doc = load(
+        r#"<point name="P">(1,2)</point><math name="mt">(1,2,3)</math><math name="ms">5</math>
+           <mathInput name="mi" prefill="(1,2)"/>
+           <p name="a">$P[3]</p><p name="b">$mt[4]</p><p name="c">$ms[1]</p>
+           <p name="ok">$mt[2]</p><p name="later">$mi[4]</p>"#,
+    )
+    .unwrap();
+    let never: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-no-entry")
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(never.len(), 3, "{never:?}");
+    assert!(
+        never
+            .iter()
+            .any(|m| m.contains("'$mt[4]'") && m.contains("has 3 entries"))
+    );
+    assert!(
+        never
+            .iter()
+            .any(|m| m.contains("'$ms[1]'") && m.contains("has no entries"))
+    );
+    assert_eq!(text(&doc, "ok"), "2");
+    assert_eq!(text(&doc, "later"), "＿");
+}
+
+/// ADR 0076 §5: a group the DoenetML guarantees holds one component stands
+/// in as it, so a tag over an extend of it is judged by that component.
+#[test]
+fn adr_0076_a_group_of_one_stands_in_as_its_component() {
+    let doc = load(
+        r#"<group name="g"><number>3</number></group><math name="m" extend="$g"/>
+           <group name="gg"><group><text>hi</text></group></group><text name="t" extend="$gg"/>"#,
+    )
+    .unwrap();
+    assert_eq!(v(&doc, "m", "value"), 3.0);
+    assert_eq!(text(&doc, "t"), "hi");
+}
+
+/// ADR 0064 §1, ADR 0076 step 8 in part: a `<math>` written as a tuple is
+/// a math to an author, however the core holds it. A math extending it is
+/// the math again, and a diagnostic names the `<math>` written.
+#[test]
+fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
+    let doc = load(
+        r#"<math name="m">(1,2)</math><math name="e" extend="$m"/>
+           <math name="m3">(1,2,3)</math><math name="e3" extend="$m3"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "e"), "(1, 2)");
+    assert_eq!(text(&doc, "e3"), "(1, 2, 3)");
+    // A text of it is the math shown (REF-5), as of any math.
+    let doc = load(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "(1, 2)");
+}
+
+/// REF-5, ADR 0076 step 8 in part: a point, a vector and a math convert
+/// among each other, entries to entries, and back: a drag of a point
+/// made of a vector moves the vector.
+#[test]
+fn ref_5_points_vectors_and_maths_convert_entries_to_entries() {
+    let mut doc = load(
+        r#"<graph>
+             <point name="P">(1,2)</point><vector name="vP" extend="$P"/>
+             <vector name="v" tail="(1,1)" displacement="(3,4)"/><point name="Pv" extend="$v"/>
+             <math name="m2">(7,8)</math><vector name="vm" extend="$m2"/>
+           </graph>
+           <math name="mP" extend="$P"/><math name="mv" extend="$v"/>"#,
+    )
+    .unwrap();
+    assert_eq!((v(&doc, "vP", "x"), v(&doc, "vP", "y")), (1.0, 2.0));
+    assert_eq!((v(&doc, "Pv", "x"), v(&doc, "Pv", "y")), (3.0, 4.0));
+    assert_eq!((v(&doc, "vm", "x"), v(&doc, "vm", "y")), (7.0, 8.0));
+    assert_eq!(text(&doc, "mP"), "(1, 2)");
+    assert_eq!(text(&doc, "mv"), "(3, 4)");
+    move_point(&mut doc, "Pv", 9.0, 9.0);
+    assert_eq!((v(&doc, "v", "x"), v(&doc, "v", "y")), (9.0, 9.0));
+}
+
+/// ADR 0064 §2: a text of a point shows the tuple its coordinates are, and
+/// follows them.
+#[test]
+fn adr_0064_a_text_of_a_point_is_its_tuple() {
+    let mut doc =
+        load(r#"<graph><point name="P">(1,2)</point></graph><text name="t">$P</text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "(1, 2)");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(text(&doc, "t"), "(5, 6)");
+}
+
+/// ADR 0064 §1: a `<math>` written as a tuple holds its entries; its
+/// `value` and `expr` index them (D27).
+#[test]
+fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
+    let doc = load(
+        r#"<math name="m">(1,2,3)</math><p name="a">$m.value[2]</p>
+           <math name="m2">(4,5)</math><p name="b">$m2.expr[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "a"), "2");
+    assert_eq!(text(&doc, "b"), "5");
+}
+
+/// ADR 0024, ADR 0064 §2: a reference child naming several cells presents
+/// them whole. A prop that is its referent's own value (a point's
+/// `coords`, a math held as a point's `value`) shows as the referent;
+/// another pair of cells (a circle's `center`) as a point; an index still
+/// names one cell.
+#[test]
+fn adr_0024_a_reference_child_of_several_cells_shows_them_all() {
+    let mut doc = load(
+        r#"<graph><point name="P">(1,2)</point><circle name="c" center="(3,4)" radius="1"/></graph>
+           <math name="m">(1,2)</math><math name="m3">(1,2,3)</math>
+           <p name="a">$P.coords</p><p name="b">$m.value</p><p name="d">$m3.value</p>
+           <p name="e">$c.center</p><p name="g">$P.coords[2]</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document, n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown(&doc, "a"), "(1, 2)");
+    assert_eq!(shown(&doc, "b"), "(1, 2)");
+    assert_eq!(shown(&doc, "d"), "(1, 2, 3)");
+    assert_eq!(shown(&doc, "e"), "(3, 4)");
+    assert_eq!(shown(&doc, "g"), "2");
+    move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(shown(&doc, "a"), "(5, 6)");
+}
+
+/// A reference child naming a math's `value` shows the math, whose value
+/// it is (the current core's `value` of a `<math>`), as the math shows:
+/// `2 + 3` for `<math>2+3</math>`, whose value read as a number is 5.
+#[test]
+fn a_reference_child_of_a_maths_value_shows_the_math() {
+    let doc = load(
+        r#"<math name="s">x+1</math><math name="n">2+3</math><math name="t">(1,2,3)</math>
+           <p name="a">$s.value</p><p name="b">$n.value</p><p name="c">$t.value</p>"#,
+    )
+    .unwrap();
+    for name in ["s", "n", "t"] {
+        let shown = text(&doc, name);
+        let child = ["a", "b", "c"][["s", "n", "t"].iter().position(|n| *n == name).unwrap()];
+        assert_eq!(text(&doc, child), shown, "{name}");
+    }
+    assert_eq!(text(&doc, "a"), "x + 1");
+    assert_eq!(text(&doc, "c"), "(1, 2, 3)");
+}
+
+/// ADR 0064 §3, REF-5, D69: the conversion table. A text is made from a
+/// math, a number or a boolean, the value shown (a boolean as the word);
+/// an angle from a math, a number or a text, its measure, and from
+/// nothing else; a line is made into a math, its equation, and nothing
+/// further. The refusals carry the principles' codes: `e0065` for an
+/// unrelated pair, `e0062` for an input from a value, `e0063` for a
+/// container (§5).
+#[test]
+fn adr_0064_the_conversion_table() {
+    let doc = load(
+        r#"<number name="n">3.5</number><math name="m">x+1</math><boolean name="b">true</boolean>
+           <text name="tn" extend="$n"/><text name="tm" extend="$m"/><text name="tb" extend="$b"/>
+           <text name="t">pi/2</text>
+           <angle name="an" extend="$n"/><angle name="at" extend="$t"/>
+           <line name="l" through="(0,0) (1,1)"/><math name="eq" extend="$l"/>
+           <line name="l2" through="(0,1) (2,1)" variables="s t"/><math name="eq2" extend="$l2"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "tn"), "3.5");
+    assert_eq!(text(&doc, "tm"), "x + 1");
+    assert_eq!(text(&doc, "tb"), "true");
+    assert_eq!(v(&doc, "an", "radians"), 3.5);
+    assert!(close(v(&doc, "at", "radians"), std::f64::consts::FRAC_PI_2));
+    assert_eq!(text(&doc, "eq"), "0 = -x + y");
+    assert_eq!(text(&doc, "eq2"), "0 = 2 t - 2");
+    for (src, code) in [
+        (
+            r#"<point name="P">(1,2)</point><angle name="a" extend="$P"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<line name="l" through="(0,0) (1,1)"/><number name="n" extend="$l"/>"#,
+            "doenet-e0065",
+        ),
+        (
+            r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#,
+            "doenet-e0062",
+        ),
+        (
+            r#"<p name="p">hi</p><math name="m" extend="$p"/>"#,
+            "doenet-e0063",
+        ),
+    ] {
+        assert_eq!(load_error(src).0, code, "{src}");
+    }
+    // An operand of another type in content is a blank with `w0203`.
+    let doc = load(r#"<boolean name="b">true</boolean><math name="m">$b + 1</math>"#).unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
+}
+
+/// DIAG-8: every error shows as a box. A reference that names nothing is
+/// replaced by its box; a tag with an attribute in error is followed by
+/// one, as is a `<math>` that can't show it inside and the graph around
+/// an object; content not shown (a `<setup>`, a hidden text, a case not
+/// chosen) has it before its place; a box an `_error` stands for is not
+/// repeated.
+#[test]
+fn diag_8_every_error_shows_as_a_box() {
+    use cells_core::BoxPlace::{After, Before, Instead};
+    use cells_core::components::ComponentType as T;
+    let cases: &[(&str, cells_core::BoxPlace, T)] = &[
+        (r#"<p>a $zz b</p>"#, Instead, T::Number),
+        (r#"<p>a <math foo="1">x</math> b</p>"#, After, T::Math),
+        (r#"<p><math>$zz + 1</math></p>"#, After, T::Math),
+        (r#"<graph><point x="$zz"/></graph>"#, After, T::Graph),
+        (
+            r#"<setup><number foo="2">1</number></setup>"#,
+            Before,
+            T::Setup,
+        ),
+        (r#"<p>a <text hide><foo/></text> b</p>"#, Before, T::Text),
+        (
+            r#"<boolean name="c">false</boolean><conditionalContent><case condition="$c"><p><foo/></p></case></conditionalContent>"#,
+            Before,
+            T::Case,
+        ),
+    ];
+    for &(src, place, ty) in cases {
+        let doc = load(src).unwrap();
+        let boxes = doc.error_boxes();
+        assert_eq!(boxes.len(), 1, "{src}: {boxes:?}");
+        assert_eq!(boxes[0].place, place, "{src}");
+        assert_eq!(doc.component_type(boxes[0].at), ty, "{src}");
+        assert_eq!(
+            doc.diagnostics()[boxes[0].diagnostic].kind,
+            DiagnosticKind::Error
+        );
+    }
+    // An `_error` in place is its own box.
+    assert!(
+        load(r#"<p>a <foo/> b</p>"#)
+            .unwrap()
+            .error_boxes()
+            .is_empty()
+    );
+}

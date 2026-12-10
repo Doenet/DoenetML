@@ -1,0 +1,4 @@
+stable by default; a point to drag: cells 18 · essential 7 · constant 11 · instrs 0 · components 3
+not stable: cells 18 · essential 7 · constant 11 · instrs 0 · components 3
+stable from an input, which the switch writes: cells 20 · essential 8 · constant 12 · instrs 0 · components 4
+a copy shares its point and its flag: cells 18 · essential 7 · constant 11 · instrs 0 · components 5

@@ -1,0 +1,5 @@
+to an address, around content: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
+to a component: cells 19 · essential 1 · constant 18 · instrs 0 · components 6
+its address and its text: cells 27 · essential 1 · constant 26 · instrs 0 · components 11
+to a numbered equation, its tag in parentheses: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
+to an equation of a repeat's iteration, its tag: cells 21 · essential 1 · constant 16 · instrs 2 · components 13

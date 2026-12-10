@@ -1,0 +1,243 @@
+//! `<point>`: its coordinates from `coords`, `xs`, `x` and `y`, or `(a,
+//! b)` children (arithmetic over pairs and points included, ADR 0083),
+//! where a drag lands through them, and its constraints (ADR 0080):
+//! applied in document order, each to the previous one's result, a drag
+//! coming to rest where they put it, `constraintUsed` saying whether any
+//! applied. The constraint scenarios are the current core's
+//! (`point.test.ts`, `vector.test.ts`, `circle.test.ts`).
+
+use crate::spec;
+
+spec! {
+    point;
+
+    case "no attributes: the origin, free to drag" {
+        doenet r#"<graph><point name="P"/></graph>"#;
+        expect { "P.coords" = (0, 0), "P.constraintUsed" = 0, "P.draggable" = 1, "P.hide" = 0 }
+        request { "P.coords" = (3, -2) }
+        expect { "P.x" = 3, "P.y" = -2 }
+    }
+
+    case "children, coords, xs, and x and y" {
+        doenet r#"<graph>
+                    <point name="A">(1, 2)</point>
+                    <point name="B" coords="(3, 4)"/>
+                    <point name="C" xs="5 6"/>
+                    <point name="D" x="7" y="8"/>
+                    <point name="E" x="9"/>
+                  </graph>"#;
+        expect { "A.coords" = (1, 2), "B.coords" = (3, 4), "C.coords" = (5, 6),
+                 "D.coords" = (7, 8), "E.coords" = (9, 0), "A.x1" = 1, "A.x2" = 2 }
+        request { "A.coords" = (-1, -2) }
+        request { "B.coords" = (-3, -4) }
+        request { "C.coords" = (-5, -6) }
+        request { "E.coords" = (-9, 1) }
+        expect { "A.coords" = (-1, -2), "B.coords" = (-3, -4), "C.coords" = (-5, -6), "E.coords" = (-9, 1) }
+    }
+
+    case "x and y override coords and children" {
+        doenet r#"<graph>
+                    <point name="P" coords="(1, 2)" y="5"/>
+                    <point name="Q" x="-4">(3, 4)</point>
+                  </graph>"#;
+        expect { "P.coords" = (1, 5), "Q.coords" = (-4, 4) }
+    }
+
+    case "coordinates from references: a drag moves what they name" {
+        doenet r#"<graph>
+                    <point name="A">(1, 2)</point>
+                    <point name="P" x="$A.y" y="$A.x"/>
+                  </graph>"#;
+        expect { "P.coords" = (2, 1) }
+        request { "P.coords" = (5, 6) }
+        expect { "A.coords" = (6, 5) }
+    }
+
+    case "hide and draggable are flags" {
+        doenet r#"<graph>
+                    <point name="P" hide>(1, 2)</point>
+                    <point name="Q" draggable="false">(1, 2)</point>
+                  </graph>"#;
+        expect { "P.hide" = 1, "P.draggable" = 1, "Q.hide" = 0, "Q.draggable" = 0, "Q.constraintUsed" = 0 }
+    }
+
+    case "a point of vector arithmetic has its value and drags" {
+        doenet r#"<math name="m" fixed>(6,3)</math>
+                  <graph>
+                    <point name="P">(3,4) + 2(1,-1)</point>
+                    <point name="Q">2$m - 3$P</point>
+                  </graph>"#;
+        expect { "P.coords" = (5, 2), "Q.coords" = (-3, 0) }
+        request { "P.x" = 1, "P.y" = 4 }
+        expect { "Q.coords" = (9, -6) }
+        // A drag of Q writes P: the fixed math does not move.
+        request { "Q.x" = -9, "Q.y" = 9 }
+        expect { "P.coords" = (7, -1), "Q.coords" = (-9, 9) }
+    }
+
+    case "the midpoint of two points" {
+        doenet r#"<graph><point name="P">(1,2)</point><point name="Q">(3,-4)</point>
+                  <point name="M">($P+$Q)/2</point></graph>"#;
+        expect { "M.coords" = (2, -1) }
+    }
+
+    case "a grid, then a line" {
+        doenet r#"<graph><line name="l" equation="y=0" fixed/>
+                  <point name="P" x="-1.5" y="7.9"><constrainToGrid/><constrainTo>$l</constrainTo></point>
+                  </graph>"#;
+        expect { "P.coords" = (-1, 0) }
+        request { "P.x" = 8.5, "P.y" = -6.2 }
+        expect { "P.coords" = (9, 0), "P.constraintUsed" = 1 }
+    }
+
+    case "an attraction to a grid is used only when near" {
+        doenet r#"<graph><point name="P" xs="-7.1 8.9"><attractToGrid/></point></graph>"#;
+        expect { "P.coords" = (-7, 9), "P.constraintUsed" = 1 }
+        request { "P.x" = 1.5, "P.y" = 3.9 }
+        expect { "P.coords" = (1.5, 3.9), "P.constraintUsed" = 0 }
+    }
+
+    case "with grid lines, each coordinate near its own line snaps" {
+        doenet r#"<graph><point name="P" xs="1.5 3.9"><attractToGrid includeGridlines/></point></graph>"#;
+        expect { "P.coords" = (1.5, 4) }
+        request { "P.x" = 2.1, "P.y" = 0.5 }
+        expect { "P.coords" = (2, 0.5) }
+    }
+
+    case "a grid's parameters may be bound" {
+        doenet r#"<mathInput name="dx" prefill="3"/>
+                  <graph><point name="P" xs="4 1.2"><constrainToGrid dx="$dx"/></point></graph>"#;
+        expect { "P.coords" = (3, 1) }
+        request { "dx.value" = 5 }
+        expect { "P.coords" = (5, 1) }
+    }
+
+    case "a point is held inside its graph" {
+        doenet r#"<graph><point name="A" x="1" y="2"><constrainToGraph/></point></graph>"#;
+        request { "A.x" = 105, "A.y" = 3 }
+        expect { "A.coords" = (10.0 - 0.2, 3) }
+    }
+
+    case "outside a graph, constrainToGraph holds nothing" {
+        doenet r#"<point name="A" x="1" y="2"><constrainToGraph/></point>"#;
+        request { "A.x" = 105, "A.y" = 3 }
+        expect { "A.coords" = (105, 3) }
+    }
+
+    case "the nearest of several targets" {
+        doenet r#"<graph><line name="l1">y = x + 7</line><line name="l2">y = x - 3</line>
+                  <point name="P" xs="3 2"><constrainTo>$l1 $l2</constrainTo></point></graph>"#;
+        // Nearer y = x - 3.
+        expect { "P.coords" = (4, 1) }
+        request { "P.x" = -5, "P.y" = 3 }
+        expect { "P.coords" = (-4.5, 2.5) }
+    }
+
+    case "a vector is a segment, and a ray a half line" {
+        doenet r#"<graph><vector name="v" tail="(1,1)" head="(3,1)"/>
+                  <ray name="r" endpoint="(0,5)" through="(1,5)"/>
+                  <point name="P" xs="5 4"><constrainTo>$v</constrainTo></point>
+                  <point name="Q" xs="-3 4"><constrainTo>$r</constrainTo></point></graph>"#;
+        expect { "P.coords" = (3, 1), "Q.coords" = (0, 5) }
+        request { "P.x" = 2, "P.y" = -4 }
+        expect { "P.coords" = (2, 1) }
+    }
+
+    case "an interior holds the point inside" {
+        doenet r#"<graph><circle name="c" center="(0,0)" radius="2"/>
+                  <point name="P" xs="1 0"><constrainToInterior>$c</constrainToInterior></point></graph>"#;
+        expect { "P.coords" = (1, 0) }
+        request { "P.x" = 0, "P.y" = 5 }
+        expect { "P.coords" = (0, 2) }
+    }
+
+    case "a polygon's edges and interior, and a polyline's edges" {
+        doenet r#"<graph><polygon name="s" vertices="(0,0) (4,0) (4,4) (0,4)"/>
+                  <polyline name="o" vertices="(0,10) (4,10) (4,14)"/>
+                  <point name="P" xs="1 1.5"><constrainTo>$s</constrainTo></point>
+                  <point name="Q" xs="1 1"><constrainToInterior>$s</constrainToInterior></point>
+                  <point name="R" xs="0 14"><constrainTo>$o</constrainTo></point></graph>"#;
+        // A polyline does not close: its nearest point is on its first edge.
+        expect { "P.coords" = (0, 1.5), "Q.coords" = (1, 1), "R.coords" = (0, 10) }
+        request { "Q.x" = 6, "Q.y" = 2 }
+        expect { "Q.coords" = (4, 2) }
+    }
+
+    case "constrained to a function, a point rides its graph" {
+        doenet r#"<graph><function name="h">x^2 - 2x</function><point name="P" x="2" y="5"><constrainTo>$h</constrainTo></point></graph>"#;
+        expect { "P.coords" = (2, 0), "P.constraintUsed" = 1 }
+        request { "P.x" = 1 }
+        expect { "P.coords" = (1, -1) }
+        // A y off the graph changes nothing: the function decides it.
+        request { "P.y" = 7 }
+        dropped(1)
+        expect { "P.coords" = (1, -1) }
+    }
+
+    case "a curve that is a function's graph is ridden as the function's" {
+        doenet r#"<graph>
+                    <curve name="c"><function variables="u">u^2</function></curve>
+                    <curve name="d">x^2</curve>
+                    <point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point>
+                    <point name="Q" x="3" y="5"><constrainTo>$d</constrainTo></point>
+                  </graph>"#;
+        expect { "P.coords" = (3, 9), "Q.coords" = (3, 9) }
+        request { "P.x" = -2, "Q.x" = -2 }
+        expect { "P.coords" = (-2, 4), "Q.coords" = (-2, 4) }
+    }
+
+    case "riding a curve, a point stays in its function's domain" {
+        doenet r#"<graph><curve name="c"><function domain="[0,2]">x^2</function></curve>
+                  <point name="P" x="1" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
+        request { "P.x" = 5 }
+        expect { "P.coords" = (2, 4) }
+    }
+
+    case "refused: constrained to a parametric curve" {
+        doenet r#"<graph><curve name="c">(t, t^2)</curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: constrained to a parametric curve given by a function" {
+        doenet r#"<graph><curve name="c"><function>(t, t^2)</function></curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: constrained to a curve through points" {
+        doenet r#"<graph><curve name="c" through="(1,2) (3,4)"/><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "refused: three coordinates" {
+        doenet r#"<graph><point name="P" xs="1 2 3"/></graph>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "attracted to a line: projected onto it only when near it" {
+        doenet r#"<graph>
+                    <line name="l" through="(0,0) (1,0)"/>
+                    <point name="p" x="3" y="2"><attractTo>$l</attractTo></point>
+                    <point name="q" x="3" y="2"><attractTo threshold="3">$l</attractTo></point>
+                  </graph>"#;
+        expect { "p.coords" = (3, 2), "q.coords" = (3, 0) }
+        request { "p.x" = 4, "p.y" = 0.3 }
+        expect { "p.coords" = (4, 0) }
+        request { "p.x" = 4, "p.y" = -0.6 }
+        expect { "p.coords" = (4, -0.6) }
+        // Dragged back near the line, attracted again.
+        request { "p.x" = -1, "p.y" = 0.4 }
+        expect { "p.coords" = (-1, 0) }
+    }
+
+    case "attracted to a point: lands on it only when near it" {
+        doenet r#"<graph>
+                    <point name="goal">(-4.1, 7.4)</point>
+                    <point name="a" x="4.9" y="-1.1"><attractTo>$goal</attractTo></point>
+                  </graph>"#;
+        expect { "a.coords" = (4.9, -1.1) }
+        request { "a.x" = -4, "a.y" = 7.6 }
+        expect { "a.coords" = (-4.1, 7.4) }
+        request { "a.x" = -3.7, "a.y" = 7 }
+        expect { "a.coords" = (-3.7, 7) }
+    }
+}

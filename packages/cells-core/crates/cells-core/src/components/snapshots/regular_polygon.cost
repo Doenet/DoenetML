@@ -1,0 +1,16 @@
+no attributes: a triangle about the origin, a vertex at (1, 0): cells 43 · essential 9 · constant 22 · instrs 5 · components 6
+a square of a given area, and its sizes: cells 48 · essential 9 · constant 24 · instrs 7 · components 7
+an area from a number, which a vertex drag writes: cells 48 · essential 9 · constant 24 · instrs 7 · components 8
+a pentagon of a given side about a center: cells 52 · essential 9 · constant 26 · instrs 8 · components 8
+a hexagon of a given inradius: cells 56 · essential 9 · constant 28 · instrs 9 · components 9
+a center and a vertex; the sizes are not used: cells 41 · essential 8 · constant 23 · instrs 4 · components 7
+one vertex: the center a circumradius to its left: cells 47 · essential 9 · constant 24 · instrs 6 · components 7
+two adjacent vertices, counterclockwise: cells 44 · essential 8 · constant 24 · instrs 5 · components 7
+the circumradius, bound to an input, scales it: cells 48 · essential 10 · constant 23 · instrs 6 · components 7
+a circumradius from a number, which a vertex drag writes: cells 47 · essential 9 · constant 24 · instrs 6 · components 8
+the count written is its first value: an input bound to it rebuilds it: cells 50 · essential 12 · constant 22 · instrs 8 · components 9
+a size given keeps its size when the count changes: cells 50 · essential 11 · constant 22 · instrs 9 · components 8
+two vertices keep their places when the count changes: cells 46 · essential 10 · constant 22 · instrs 7 · components 8
+a count from a number, which an input writes: cells 53 · essential 11 · constant 24 · instrs 9 · components 10
+its vertices by name, and a point list of them: cells 57 · essential 9 · constant 26 · instrs 14 · components 14
+a copy and a clone in a copied graph share its state: cells 85 · essential 15 · constant 38 · instrs 16 · components 20

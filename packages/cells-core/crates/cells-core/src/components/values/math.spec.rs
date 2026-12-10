@@ -1,0 +1,430 @@
+//! `<math>`: an expression, its `value` the number it is (NaN with a free
+//! symbol), read from its text as the current core reads it (ADR 0083),
+//! and a request through it landing on the numbers it reads.
+
+use crate::spec;
+
+spec! {
+    math;
+
+    case "a numeric math is its number, and a request through it lands on what it reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">3$a + 2</math>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>"#;
+        expect { "m.value" = 8 }
+        request { "mi.value" = 14 }
+        expect { "a.value" = 4, "m.value" = 14 }
+    }
+
+    case "a symbolic math is its expression, which follows the numbers it reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="f">x^2 + $a</math>
+                  <number name="n">$f</number>"#;
+        expect { "f.expr" = "x^2 + 2", "f.value" = f64::NAN, "n.value" = f64::NAN }
+        request { "a.value" = 5 }
+        expect { "f.expr" = "x^2 + 5" }
+    }
+
+    case "a math of a numeric math reads its number" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">$a + 1</math>
+                  <math name="n">2$m</math>
+                  <math name="g">$m + y</math>"#;
+        // A numeric math shows no expression while its value is there.
+        expect { "n.value" = 6, "m.expr" = "", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+    }
+
+    case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
+        doenet r#"<numberInput name="t" value="1"><label>t</label></numberInput>
+                  <math name="m">sin($t)</math>
+                  <math name="m2">2cos($t) + 1</math>
+                  <math name="c">sqrt(2)</math>
+                  <math name="x">sin($t x)</math>"#;
+        expect {
+            "m.value" = 1f64.sin(), "m.expr" = "", "m2.value" = 2.0 * 1f64.cos() + 1.0,
+            "c.expr" = "sqrt(2)", "x.expr" = "sin(1 x)",
+        }
+        request { "t.value" = 0.5 }
+        expect { "m.value" = 0.5f64.sin() }
+    }
+
+    case "a call the engine reads with other arguments is the engine's" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math name="m">min($a)</math>
+                  <math name="r">round($a, 1)</math>"#;
+        expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
+    }
+
+    case "a call nothing reads is a warning, and the math a blank (D88 item 4)" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <math>clamp($a, 0)</math>
+                  <math>clamp($a, $a, 1)</math>
+                  <math>clamp($a, 2, 1)</math>
+                  <math>max($a, 1</math>
+                  <math>round(x)</math>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+    }
+
+    case "text that does not parse is a warning and a blank (D88 item 4); a missing operand is a blank" {
+        doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
+        diagnostics["cells-bad-math"]
+        expect { "b.expr" = "3+", "k.value" = 1 }
+    }
+
+    case "simplify and expand" {
+        doenet r#"<numberInput name="n" value="3"><label>n</label></numberInput>
+                  <math name="s" simplify>$n x + 2x</math>
+                  <math name="e" expand>(x + $n)^2</math>"#;
+        expect { "s.expr" = "5 x", "e.expr" = "x^2 + 6 x + 9" }
+        request { "n.value" = 2 }
+        expect { "s.expr" = "4 x", "e.expr" = "x^2 + 4 x + 4" }
+    }
+
+    case "a tuple counts its entries" {
+        doenet r#"<math name="t">(1, x, 3)</math><math name="p">(1, 2)</math><math name="s">x</math>"#;
+        expect { "t.numDimensions" = 3, "p.numDimensions" = 2, "s.numDimensions" = 1 }
+    }
+
+    case "format=latex reads LaTeX" {
+        doenet r#"<math name="m" format="latex">\frac{x}{z}</math>
+                  <math name="h" format="latex">\frac{1}{2}</math>
+                  <math name="n" format="latex">2</math>"#;
+        expect { "m.expr" = "x/z", "h.expr" = "1/2", "h.value" = 0.5, "n.value" = 2 }
+    }
+
+    case "LaTeX holding a reference is refused" {
+        doenet r#"<number name="a">2</number><math name="m" format="latex">\frac{$a}{z}</math>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    case "symbols split unless splitSymbols is false" {
+        doenet r#"<math name="a">xyz</math>
+                  <math name="b" splitSymbols="false">xyz</math>
+                  <math name="c" splitSymbols="true">xyz</math>"#;
+        expect { "a.expr" = "x y z", "b.expr" = "xyz", "c.expr" = "x y z" }
+    }
+
+    case "functionSymbols are applied" {
+        doenet r#"<math name="a">h(x)</math>
+                  <math name="b" functionSymbols="h">h(x)</math>"#;
+        expect { "a.expr" = "h x", "b.expr" = "h(x)" }
+    }
+
+    case "a reading attribute bound to a reference is refused" {
+        doenet r#"<booleanInput name="s"><label>s</label></booleanInput>
+                  <math name="m" splitSymbols="$s">xyz</math>"#;
+        diagnostics["cells-banned"]
+    }
+
+    case "text the compile does not read is the engine's" {
+        doenet r#"<number name="n">3</number>
+                  <math name="a">2x_1y_23+z_456</math>
+                  <math name="b">a ± b</math>
+                  <math name="c">x^() + /2</math>
+                  <math name="d">$n x^()</math>"#;
+        expect {
+            "a.expr" = "2 x_1 y_23 + z_456", "b.expr" = "a ± b",
+            "c.expr" = "x^＿ + ＿/2", "d.expr" = "3 x^＿",
+        }
+    }
+
+    case "an evaluation in math is the function's formula at its input" {
+        doenet r#"<function name="f">x^2</function>
+                  <math name="m">$$f(2) + 1</math>
+                  <math name="s">$$f(y + 1)</math>
+                  <math name="n">$$f($$f(2))</math>"#;
+        expect { "m.value" = 5, "s.expr" = "(y + 1)^2", "n.value" = 16 }
+    }
+
+    case "an evaluation in math follows its input and the numbers its formula reads" {
+        doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
+                  <numberInput name="n" value="3"><label>n</label></numberInput>
+                  <function name="g">$a x + 1</function>
+                  <math name="m">$$g($n) + 1</math>"#;
+        expect { "m.value" = 8 }
+        request { "n.value" = 5 }
+        expect { "m.value" = 12 }
+        request { "a.value" = -1 }
+        expect { "m.value" = -3 }
+    }
+
+    // ADR 0104: `unordered` follows the referent into a comparison and
+    // into a math holding one reference to it, unless that math says not
+    // (`value_references.test.ts`).
+    case "a math holding one reference to an unordered math is unordered" {
+        doenet r#"<math name="u" unordered>(1,2)</math>
+                  <boolean name="b1">$u = (2,1)</boolean>
+                  <boolean name="b2">(1,2) = (2,1)</boolean>
+                  <math name="m">$u</math>
+                  <boolean name="b3">$m = (2,1)</boolean>
+                  <math name="m3">$m</math>
+                  <math name="o" unordered="false">$u</math>
+                  <boolean name="b4">$o = (2,1)</boolean>
+                  <math name="plain">(1,2)</math>"#;
+        expect {
+            "b1.value" = 1, "b2.value" = 0, "b3.value" = 1, "b4.value" = 0,
+            "u.unordered" = 1, "m.unordered" = 1, "m3.unordered" = 1, "o.unordered" = 0,
+            "plain.unordered" = f64::NAN,
+        }
+    }
+
+    // ADR 0064 §1: a tuple is a math holding its entries.
+    case "a tuple's entries are read by index and follow what they read" {
+        doenet r#"<clampNumber name="c" lowerValue="0" upperValue="Infinity">5</clampNumber>
+                  <math name="t">($c, 2, $c + 1)</math>
+                  <number name="second">$t[2]</number>
+                  <number name="n">$t.numDimensions</number>
+                  <number name="first">$t[1]</number>
+                  <number name="third">$t.x3</number>
+                  <mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>"#;
+        expect { "n.value" = 3, "third.value" = 6, "second.value" = 2 }
+        // Clamped below at 0, through the projection inverse.
+        request { "ci.value" = -4 }
+        expect { "c.value" = 0, "first.value" = 0 }
+        request { "ci.value" = 1e9 }
+        expect { "third.value" = 1e9 + 1.0 }
+    }
+
+    // ADR 0058: a literal is the number it means, a reference follows
+    // what it names, and one not written is not given.
+    case "display settings are values" {
+        doenet r#"<mathInput name="k" prefill="3"><label>k</label></mathInput>
+                  <booleanInput name="pz"><label>pz</label></booleanInput>
+                  <math name="m" displayDigits="$k" padZeros="$pz">3.123456x</math>
+                  <math name="lit" displayDigits="5" displayDecimals="1" padZeros avoidScientificNotation="false">2</math>
+                  <math name="none">2</math>"#;
+        expect {
+            "m.displayDigits" = 3, "m.padZeros" = 0,
+            "lit.displayDigits" = 5, "lit.displayDecimals" = 1, "lit.padZeros" = 1,
+            "lit.avoidScientificNotation" = 0,
+            "none.displayDigits" = f64::NAN, "lit.displayBlanks" = f64::NAN,
+        }
+        request { "k.expr" = "5", "pz.value" = 1 }
+        expect { "m.displayDigits" = 5, "m.padZeros" = 1 }
+    }
+
+    // ADR 0043: constant math text that is no number as written is kept as
+    // written; a number literal stays numeric.
+    case "constant math text is kept as written, its value the number" {
+        doenet r#"<math name="q">6/2</math><math name="three">3</math>
+                  <math name="neg">-2.5</math><math name="r">sqrt(2)</math>"#;
+        expect {
+            "q.expr" = "6/2", "q.value" = 3, "three.expr" = "", "three.value" = 3,
+            "neg.expr" = "", "neg.value" = -2.5, "r.value" = std::f64::consts::SQRT_2,
+        }
+    }
+
+    // ADR 0095, as the current core shows them (`math.test.ts`, "simplify
+    // math").
+    case "simplify takes the current core's levels short of full" {
+        doenet r#"<math name="none" simplify="none">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>
+                  <math name="full" simplify="full">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>
+                  <math name="numbers" simplify="numbers">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>
+                  <math name="ordered" simplify="numbersPreserveOrder">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>
+                  <math name="normal" simplify="normalizeorder">1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2</math>"#;
+        expect {
+            "none.expr" = "1 x^2 - 3 + 0 x^2 + 4 - 2 x^2 - 3 + 5 x^2",
+            "full.expr" = "4 x^2 - 2",
+            "numbers.expr" = "-2 x^2 + x^2 + 5 x^2 - 2",
+            "ordered.expr" = "x^2 + 1 - 2 x^2 - 3 + 5 x^2",
+            "normal.expr" = "-2 x^2 + 0 x^2 + 1 x^2 + 5 x^2 - 3 - 3 + 4",
+        }
+    }
+
+    case "a simplify the current core does not name is refused" {
+        doenet r#"<math simplify="some">x+x</math>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0104: `math.test.ts`, "display small numbers as zero by default".
+    case "parseScientificNotation reads numbers in scientific notation" {
+        doenet r#"<math name="s" parseScientificNotation>2x + (1E-15)y</math>
+                  <math name="p">2x + (1E-15)y</math>"#;
+        expect { "s.expr" = "2 x + 1 * 10^(-15) y", "p.expr" = "2 x + (1 E - 15) y" }
+    }
+
+    // `math.test.ts`, "simplify sqrt root of powers".
+    case "it simplifies under its assumptions" {
+        doenet r#"<math name="m1">sqrt(x^2)</math>
+                  <math name="m1a" simplify extend="$m1" />
+                  <math name="m1b" simplify extend="$m1" assumptions="x > 0" />
+                  <math name="m1c" simplify extend="$m1" assumptions="x elementof R" />
+                  <math name="m1d" simplify extend="$m1" assumptions="x ∈ R" />
+                  <math name="m3">sqrt(32 x^2 y^5)</math>
+                  <math name="m3b" simplify extend="$m3" assumptions="x > 0 and y > 0" />
+                  <math name="m3c" simplify extend="$m3" assumptions="x > 0, y > 0" />"#;
+        expect {
+            "m1a.expr" = "sqrt(x^2)", "m1b.expr" = "x", "m1c.expr" = "|x|", "m1d.expr" = "|x|",
+            "m3.expr" = "sqrt(32 x^2 y^5)", "m3b.expr" = "4 x y^2 sqrt(2 y)",
+            "m3c.expr" = "4 x y^2 sqrt(2 y)",
+        }
+    }
+
+    // ADR 0089: a reference inside symbolic math to a value of several
+    // cells is a tuple, as the current core reads it.
+    case "a point is a tuple that follows the point" {
+        doenet r#"<graph><point name="P">(1,2)</point></graph>
+                  <math name="m">$P</math>
+                  <math name="m2">$P + x</math>
+                  <math name="m3" simplify>2$P</math>
+                  <math name="m4">$P.x + $P</math>"#;
+        expect { "m.expr" = "(1, 2)", "m2.expr" = "(1, 2) + x", "m3.expr" = "(2, 4)", "m4.expr" = "1 + (1, 2)" }
+        request { "P.coords" = (3, -4) }
+        expect { "m.expr" = "(3, -4)", "m3.expr" = "(6, -8)" }
+    }
+
+    case "a vector and a tuple are tuples" {
+        doenet r#"<graph><vector name="v">(1,2)</vector></graph><math name="m">2$v</math>
+                  <math name="t">(1,2,3)</math><math name="mt">$t</math>"#;
+        // A tuple's entries, not the cells past them.
+        expect { "m.expr" = "2 (1, 2)", "mt.expr" = "(1, 2, 3)" }
+    }
+
+    case "a list is a list of its entries" {
+        doenet r#"<numberInput name="a" value="1"><label>a</label></numberInput>
+                  <list type="number" name="nl">$a 2.5 3</list>
+                  <math name="m">$nl</math>
+                  <math name="m2">$nl + 1</math>
+                  <list name="ml">x y+1 (a,b)</list>
+                  <math name="mm">$ml + 1</math>
+                  <sequence name="s" to="4"/>
+                  <math name="ms">$s</math>
+                  <list type="point" name="pl">(1,2) (3,4)</list>
+                  <math name="mp">$pl</math>
+                  <math name="mp2">$pl[2]</math>"#;
+        // A point list's entries are tuples, and an entry is one.
+        expect {
+            "m.expr" = "1, 2.5, 3", "m2.expr" = "(1, 2.5, 3) + 1", "mm.expr" = "(x, y + 1, (a, b)) + 1",
+            "ms.expr" = "1, 2, 3, 4", "mp.expr" = "(1, 2), (3, 4)", "mp2.expr" = "(3, 4)",
+        }
+        request { "a.value" = 7 }
+        expect { "m.expr" = "7, 2.5, 3" }
+    }
+
+    case "a list of one is its value, and a list of none the blank" {
+        doenet r#"<list type="number" name="one">7</list><math name="m">2 $one</math>
+                  <list type="number" name="none"/><math name="m0">$none</math>
+                  <math name="m1">$none + 1</math>
+                  <list name="noneM"/><math name="m2">$noneM + 1</math>"#;
+        expect { "m.value" = 14, "m0.expr" = "＿", "m1.expr" = "＿ + 1", "m2.expr" = "＿ + 1" }
+    }
+
+    // A `<list>` copy's entries are planned from its referent's, so a list
+    // of one is its value, a number.
+    case "a copy of a list whose count only a build knows" {
+        doenet r#"<list type="number" name="nl">1 2 3</list><list type="number" name="c" extend="$nl"/>
+                  <math name="m">$c</math>
+                  <list type="number" name="one">1</list><list type="number" name="c1" extend="$one"/>
+                  <math name="m1">$c1 + 1</math>
+                  <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
+                  <math name="mp">$cp + 1</math>"#;
+        expect { "m.expr" = "1, 2, 3", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
+    }
+
+    case "a point in each iteration, and a collected point" {
+        doenet r#"<repeatForSequence name="r" length="2" valueName="v"><point name="P">($v, 1)</point><math name="m">$P + x</math></repeatForSequence>
+                  <group name="g"><point>(1,2)</point><point>(3,4)</point></group>
+                  <collect name="c" from="$g" componentType="point"/>
+                  <math name="mc">$c[2] + x</math>"#;
+        expect { "r[2].m.expr" = "(2, 1) + x", "mc.expr" = "(3, 4) + x" }
+    }
+
+    case "a list of texts in a math is refused" {
+        doenet r#"<list type="text" name="tl">a b</list><math name="m">$tl</math>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
+    // entry is numeric and a math cell where it is symbolic.
+    case "a tuple holds its entries" {
+        doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
+                  <math name="sx">(x, 1)</math><math name="sxp">(x+1, 2)</math>"#;
+        expect {
+            "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
+            "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
+        }
+    }
+
+    case "an entry follows what it reads" {
+        doenet r#"<numberInput name="c" value="5"><label>c</label></numberInput>
+                  <math name="mc">($c, 2)</math><math name="mx">(x+1, $c)</math>"#;
+        expect { "mc.expr" = "(5, 2)", "mx.expr" = "(x + 1, 5)" }
+        request { "c.value" = 9 }
+        expect { "mc.expr" = "(9, 2)", "mx.expr" = "(x + 1, 9)" }
+    }
+
+    // A symbolic entry written as math text alone is state, as a
+    // `<math>x</math>` is (ADR 0018, Migration 2026-12-01).
+    case "a tuple writes each entry it changes" {
+        doenet r#"<numberInput name="c" value="5"><label>c</label></numberInput>
+                  <math name="m">(1,2)</math><mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>
+                  <math name="mc">($c, 2)</math><mathInput name="mic" bindValueTo="$mc"><label>mc</label></mathInput>
+                  <math name="ms">(x, 2)</math><mathInput name="mis" bindValueTo="$ms"><label>ms</label></mathInput>"#;
+        request { "mi.expr" = "(7, 8)" }
+        expect { "m.expr" = "(7, 8)" }
+        request { "mic.expr" = "(6, 2)" }
+        expect { "c.value" = 6, "mc.expr" = "(6, 2)" }
+        request { "mis.expr" = "(y, 3)" }
+        expect { "ms.expr" = "(y, 3)" }
+        // A value of another count names no entries to write.
+        request { "mi.expr" = "(1, 2, 3)" }
+        dropped(1)
+        expect { "m.expr" = "(7, 8)" }
+    }
+
+    // Step 2: `x`, `y`, `z`, `x2`, as the current core names a math's
+    // entries.
+    case "an index or an entry's name is that entry" {
+        doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
+                  <math name="sx">(x, 1)</math><numberInput name="k" value="2"><label>k</label></numberInput>
+                  <math name="a">$m3[1]</math><math name="b">$sx[1]</math><math name="c">$m[$k]</math>
+                  <math name="d">$m.y</math><math name="e">$m3.x3</math><number name="n">$m[2] + 1</number>
+                  <mathInput name="mi" bindValueTo="$m[1]"><label>m</label></mathInput>"#;
+        expect { "a.value" = 2, "b.expr" = "x", "c.value" = 2, "d.value" = 2, "e.value" = 3, "n.value" = 3 }
+        request { "mi.value" = 7 }
+        expect { "m.expr" = "(7, 2)" }
+        request { "k.value" = 1 }
+        expect { "c.value" = 7 }
+    }
+
+    case "a literal index past its entries names none" {
+        doenet r#"<math name="m">(1,2)</math><p>$m[3]</p>"#;
+        diagnostics["cells-no-entry"]
+    }
+
+    // REF-5's math to point: a math holding another count gives no
+    // coordinates, with an info; three read as an iterate's are its three.
+    case "a point's coordinates from a math are its entries, which a drag writes" {
+        doenet r#"<math name="m">(1,2)</math><math name="m3">(1,2,3)</math><math name="mx">x+1</math>
+                  <graph>
+                    <point name="P" coords="$m"/><point name="Q">$m</point>
+                    <point name="E" extend="$m"/><vector name="V" extend="$m"/>
+                    <polygon name="pg" vertices="$m (3,4) (5,6)"/>
+                    <point name="R" coords="$m3"/><point name="S" extend="$mx"/>
+                  </graph>"#;
+        diagnostics["doenet-i0053", "doenet-i0053"]
+        expect {
+            "P.coords" = (1, 2), "Q.coords" = (1, 2), "E.coords" = (1, 2), "V.x" = 1,
+            "pg.x1" = 1, "pg.y1" = 2, "R.x" = crate::program::MISSING,
+            "S.y" = crate::program::MISSING,
+        }
+        request { "P.coords" = (5, 6) }
+        expect { "m.expr" = "(5, 6)", "Q.coords" = (5, 6), "E.coords" = (5, 6), "V.y" = 6 }
+    }
+
+    // D88 items 7 and 8: `valueOnBlank` is the math when it would be `＿`;
+    // a math holding a blank part keeps it.
+    case "valueOnBlank" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <math name="m" valueOnBlank="0">$mi</math>
+                  <math name="p" valueOnBlank="0">$mi + x</math>
+                  <math name="n" valueOnBlank="y">2</math>
+                  <math name="q" valueOnBlank="y">2 $mi</math>
+                  <math name="r" valueOnBlank="y">$mi</math>
+                  <boolean name="b">isblank($m)</boolean>"#;
+        expect { "q.expr" = "2 ＿", "p.expr" = "＿ + x", "r.expr" = "y" }
+        expect { "m.expr" = "0", "m.value" = 0, "n.value" = 2, "b.value" = 0 }
+        request { "mi.expr" = "3x" }
+        expect { "m.expr" = "3 x", "p.expr" = "3 x + x" }
+    }
+}

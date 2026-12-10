@@ -1,0 +1,519 @@
+//! `fixed`, `fixLocation` and a graph's `fixAxes`: the attributes that
+//! hold an element, declared once in [`HOLD_ATTRS`]. What holds an element
+//! is a fact beside its plans ([`Hold`]): every cell of a held element but
+//! those a flag spares refuses requests while the flag is set. `fixed` and
+//! `fixLocation` are values too, a 0/1 prop of every type (ADR 0087),
+//! planned here for every element after its planner, and the hold reads
+//! them: the element's own attribute, else the nearest container's (ADR
+//! 0022) or the referent's of a copy, else a value of its own that a
+//! bound input may write.
+
+use super::Planning;
+use super::rows::Giver;
+use crate::compile::*;
+use crate::components::HOLD_PROPS;
+
+/// An attribute that holds an element: whether an element without it takes
+/// the nearest container's (an element's own setting always wins), and
+/// which types it holds.
+pub(super) struct HoldAttr {
+    pub(super) name: &'static str,
+    /// Whether an element that does not write the attribute takes it from
+    /// the nearest element around it that does, through the repeats and
+    /// choices around its template. Without, only the element's own counts.
+    pub(super) inherited: bool,
+    /// The types it holds. An inherited attribute is read on every type,
+    /// so a container may give it to what is inside.
+    pub(super) holds: fn(ComponentType) -> bool,
+    /// Its position among [`HOLD_PROPS`], when it is a prop of every type
+    /// (ADR 0087): the hold then reads the element's own prop.
+    pub(super) prop: Option<usize>,
+}
+
+/// Every attribute that holds an element. A new one is a row here.
+pub(super) const HOLD_ATTRS: &[HoldAttr] = &[
+    // An element whose value is held: no request changes it.
+    HoldAttr {
+        name: "fixed",
+        inherited: true,
+        holds: every_type,
+        prop: Some(0),
+    },
+    // A located type's location is held (ADR 0022); in this core every
+    // value a located type holds is its location, but for its 0/1
+    // settings (ADR 0087).
+    HoldAttr {
+        name: "fixLocation",
+        inherited: true,
+        holds: ComponentType::located,
+        prop: Some(1),
+    },
+    // A graph's bounds: a pan or a zoom is refused.
+    HoldAttr {
+        name: "fixAxes",
+        inherited: false,
+        holds: is_graph,
+        prop: None,
+    },
+];
+
+fn every_type(_: ComponentType) -> bool {
+    true
+}
+
+fn is_graph(component_type: ComponentType) -> bool {
+    component_type.graph_bounds().is_some()
+}
+
+/// Whether `source` is the constant `v`.
+fn is_constant(source: &Source, v: f64) -> bool {
+    matches!(source, Source::Leaf(Leaf::Const(c)) if *c == v)
+}
+
+/// Whether `source` is absent: nothing planned it yet.
+fn is_absent(source: &Source) -> bool {
+    matches!(source, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
+}
+
+/// Planning, holds: what `fixed`, `fixLocation` and `fixAxes` make of an
+/// element, its flags' values and the fact beside its plans of what they
+/// hold. Reads the record of the element and those around it, never a
+/// plan but its own (ADR 0029).
+impl<'a> Planning<'a> {
+    /// Plan element `e`'s flags (`fixed`, `fixLocation`) and what holds
+    /// it, per row of [`HOLD_ATTRS`]: a flag that is a constant 1 holds it
+    /// always, a constant 0 not at all, any other while its value is set;
+    /// `fixAxes` by its own attribute, a literal or a reference.
+    pub(super) fn plan_hold(&mut self, t: TemplateId, e: ElemId) -> Result<Hold> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let n_props = self.tables[t.index()].plans[e.index()].props.len();
+        let mut by = Vec::new();
+        for row in HOLD_ATTRS {
+            let holds = (row.holds)(component_type);
+            if let Some(k) = row.prop {
+                // A box has no props.
+                let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n_props) else {
+                    continue;
+                };
+                let flag = self.plan_hold_flag(t, e, k, pi)?;
+                let held = match &flag {
+                    _ if !holds => None,
+                    f if is_constant(f, 0.0) => None,
+                    f if is_constant(f, 1.0) => Some(HoldFlag::Always),
+                    // A reference holds while what it names is set, as
+                    // it held before it was a value (ADR 0022).
+                    Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(HoldFlag::Ref(*p)),
+                    _ => Some(HoldFlag::Own(Port::table(pi))),
+                };
+                self.tables[t.index()].plans[e.index()].props[pi] = flag;
+                if let Some(flag) = held {
+                    by.push(HoldBy {
+                        flag,
+                        spares: spares(component_type, k),
+                    });
+                }
+                continue;
+            }
+            // An attribute that is the element's own and does not hold it
+            // is not looked up, so the unread check refuses it (ADR 0021).
+            if !holds {
+                continue;
+            }
+            let flag = match self.rd.nearest_attr(t, e, row.name, row.inherited) {
+                Some(giver) => Some(self.giver_flag(giver, row.name)?),
+                None => None,
+            };
+            // A type with a prop of the attribute's name (a graph's
+            // `fixAxes`) holds the flag as a value too, set while it or
+            // the element's `fixed` is (ADR 0100).
+            if let Some(pi) = component_type
+                .prop_index(row.name)
+                .filter(|&pi| pi < n_props)
+            {
+                let own = flag.clone().unwrap_or_else(|| Source::constant(0.0));
+                let fixed = component_type.hold_prop(0).map(Port::table);
+                self.tables[t.index()].plans[e.index()].props[pi] = match (as_arg(&own), fixed) {
+                    (Some(a), Some(f)) => Source::Flow(Flow::Op(OpSpec::Max, vec![a, Arg::Own(f)])),
+                    _ => own,
+                };
+            }
+            let Some(flag) = flag else {
+                continue;
+            };
+            let flag = match flag {
+                f if is_constant(&f, 0.0) => continue,
+                f if is_constant(&f, 1.0) => HoldFlag::Always,
+                Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => HoldFlag::Ref(p),
+                _ => unreachable!("a giver's flag is a constant or a reference"),
+            };
+            by.push(HoldBy {
+                flag,
+                spares: Vec::new(),
+            });
+        }
+        Ok(Hold(by))
+    }
+
+    /// The value of flag `k` of [`HOLD_PROPS`] for element `e`, at its
+    /// table port `pi` (ADR 0087): its own attribute; else the nearest
+    /// container's, or the referent's of a copy (`extend`), or, given by
+    /// both, the container's unless it is a literal false (the referent's
+    /// then), and the larger of the two when it is a reference, as the
+    /// current core's `contextAttribute.js` takes either, but for a
+    /// component inside a copied one (a clone), whose container's decides;
+    /// else a value of
+    /// its own, 0 to start, which a request may set when the source names
+    /// the flag anywhere (else a constant). A reference to the flag itself
+    /// (`<booleanInput extend="$P.fixed"/>`) is no copy of its holder.
+    fn plan_hold_flag(&mut self, t: TemplateId, e: ElemId, k: usize, pi: usize) -> Result<Source> {
+        let name = HOLD_PROPS[k];
+        let row = self.rd.own_row(t, e);
+        let (node, extend, cloned) = (row.node, row.extend, row.cloned);
+        if node != NodeId::NONE
+            && let Some(attr) = self.rd.dast.attr(node, name)
+        {
+            // An expression is a condition (VAL-8, ADR 0113), through
+            // hidden ports after the element's.
+            if self.is_attr_expression(attr) {
+                let scope = row.name_scope;
+                let component_type = row.component_type;
+                let n_ports = self.tables[t.index()].plans[e.index()].props.len();
+                let nodes = self.rd.dast.attr_children(attr);
+                let (port, made) =
+                    self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+                self.tables[t.index()].plans[e.index()].props.extend(made);
+                return Ok(Source::own(port));
+            }
+            let own = Giver {
+                t,
+                e,
+                row,
+                attr,
+                hops: 0,
+            };
+            return self.giver_flag(own, name);
+        }
+        let around = match self.rd.nearest_attr(t, e, name, true) {
+            Some(giver) => Some(self.giver_flag(giver, name)?),
+            None => None,
+        };
+        let planned = &self.tables[t.index()].plans[e.index()];
+        let given = planned.props[pi].clone();
+        let referent = planned.extend.or(extend);
+        let of_referent = match referent {
+            _ if !is_absent(&given) => Some(given),
+            Some(p) => self.referent_flag(t, p, name)?,
+            None => None,
+        };
+        Ok(match (around, of_referent) {
+            (Some(c), None) => c,
+            // A component inside a copied one sits in the copy in place of
+            // its original: what the copy sets decides, its original's
+            // only where nothing does.
+            (Some(c), Some(_)) if cloned => c,
+            (None, Some(r)) => r,
+            (Some(c), Some(r)) if is_constant(&c, 0.0) => r,
+            (Some(c), Some(r)) => match (as_arg(&c), as_arg(&r)) {
+                (Some(ca), Some(ra)) if !is_constant(&c, 1.0) => {
+                    Source::Flow(Flow::Op(OpSpec::Max, vec![ca, ra]))
+                }
+                _ => c,
+            },
+            (None, None) if self.flags_named[k] => Source::given(0.0),
+            (None, None) => Source::constant(0.0),
+        })
+    }
+
+    /// Flag `name` of what `p` names, the referent of a copy: its flag of
+    /// the same name; of an entry, an item or a pick (`$l[2]`, `$pl[1].x`),
+    /// the flag of what holds it, as a list's entries are held as the list
+    /// is. None when `p` names the flag itself, or no element whose type
+    /// has it.
+    fn referent_flag(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || names_a_flag(plan) {
+            return Ok(None);
+        }
+        // What holds an entry, an item or a pick.
+        let mut flag = self.ar.refs[p.index()].clone();
+        flag.entries.clear();
+        flag.prop = None;
+        if let Some(i) = flag.steps.iter().position(|s| matches!(s, Step::Item(..))) {
+            flag.steps.truncate(i);
+        }
+        flag.display = RefDisplay::Prop(Box::new(flag.display), name);
+        let holder = self.ar.push_ref(flag);
+        // A referent whose flag the source decides is that constant: no
+        // read, and no hold a constant would not make.
+        let k = HOLD_PROPS.iter().position(|&n| n == name).expect("a flag");
+        if let Some((rt, re)) = self.rd.static_target(&self.ar, t, holder)
+            && let Some(v) = self.static_flag(rt, re, k, 0)
+        {
+            return Ok(Some(Source::constant(v)));
+        }
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, holder, name) else {
+            return Ok(None);
+        };
+        self.ar.ref_mut(holder).prop = Some(named);
+        Ok(Some(Source::reference(holder)))
+    }
+
+    /// Flag `k` of element `e` of template `t` when the source decides it
+    /// a constant, as [`Self::plan_hold_flag`] would plan it, from the
+    /// rows alone: literals on it, around it and on its referents. None
+    /// where a reference or a value a request may set decides it, or the
+    /// referents run deeper than a document plausibly nests them.
+    fn static_flag(&self, t: TemplateId, e: ElemId, k: usize, depth: u32) -> Option<f64> {
+        let name = HOLD_PROPS[k];
+        let literal = |giver: Giver<'_>| {
+            self.rd
+                .attr_text(giver.attr)
+                .map(|_| f64::from(u8::from(self.rd.attr_flag(giver.row.node, name))))
+        };
+        let row = self.rd.referent_row(t, e);
+        if row.node != NodeId::NONE
+            && let Some(attr) = self.rd.dast.attr(row.node, name)
+        {
+            return literal(Giver {
+                t,
+                e,
+                row,
+                attr,
+                hops: 0,
+            });
+        }
+        let around = self.rd.nearest_attr(t, e, name, true).map(literal);
+        let of_referent = match row.extend {
+            Some(p) if depth < 32 && !names_a_flag(&self.ar.refs[p.index()]) => {
+                let plan = &self.ar.refs[p.index()];
+                if plan.names_nothing() {
+                    None
+                } else {
+                    let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+                    Some(self.static_flag(rt, re, k, depth + 1))
+                }
+            }
+            Some(_) if depth >= 32 => return None,
+            _ => None,
+        };
+        match (around, of_referent) {
+            (Some(c), None) => c,
+            (Some(c), Some(_)) if row.cloned => c,
+            (None, Some(r)) => r,
+            (Some(Some(0.0)), Some(r)) => r,
+            (Some(Some(c)), Some(_)) => Some(c),
+            (Some(None), Some(_)) => None,
+            (None, None) if self.flags_named[k] => None,
+            (None, None) => Some(0.0),
+        }
+    }
+
+    /// The flag an attribute gives where `giver` wrote it: a literal as
+    /// 0 or 1, a reference planned where its writer sits (its names mean
+    /// what they mean there) and reached from the element that many
+    /// templates up.
+    fn giver_flag(&mut self, giver: Giver<'a>, name: &'static str) -> Result<Source> {
+        let Giver {
+            t: at,
+            e: ge,
+            row:
+                &Elem {
+                    node,
+                    name_scope,
+                    component_type,
+                    ..
+                },
+            attr: a,
+            hops,
+        } = giver;
+        if self.rd.attr_text(a).is_some() {
+            let on = self.rd.attr_flag(node, name);
+            return Ok(Source::constant(if on { 1.0 } else { 0.0 }));
+        }
+        // An expression a container wrote (VAL-8, ADR 0113): the
+        // container's own flag, which its plan makes a condition.
+        if self.is_attr_expression(a) {
+            if component_type.prop_index(name).is_none() {
+                return Err(Error::Unsupported(format!(
+                    "'{name}' written as an expression on a <{}>, which has no '{name}' of its own: write it on each element it should hold",
+                    component_type.tag()
+                )));
+            }
+            // Planned where the container sits, then reached from the
+            // element that many templates up, as a reference it wrote is.
+            let p = self.ar.push_ref(RefPlan {
+                hops: 0,
+                steps: vec![Step::Elem(ge)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(format!("<{}>.{name}", component_type.tag()).into()),
+                node,
+            });
+            let Ok(Some(named)) = self.rd.prop_named(&self.ar, at, p, name) else {
+                return Err(Error::Internal(format!(
+                    "<{}>'s '{name}'",
+                    component_type.tag()
+                )));
+            };
+            self.ar.ref_mut(p).prop = Some(named);
+            self.ar.refs[p.index()].hops += hops;
+            return Ok(Source::reference(p));
+        }
+        let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
+            attr: name.into(),
+            text: self.rd.attr_text(a).unwrap_or_default(),
+        })?;
+        let p = self.rd.plan_ref(&mut self.ar, at, name_scope, m)?;
+        self.ar.refs[p.index()].hops += hops;
+        Ok(Source::reference(p))
+    }
+}
+
+/// Whether reference `plan` names a flag that holds an element itself
+/// (`$P.fixed`): no copy of its holder.
+fn names_a_flag(plan: &RefPlan) -> bool {
+    plan.prop.is_some_and(|prop| {
+        matches!(prop.sel, PropSel::At(PropAt::Position(i))
+            if prop.of.prop_defs().get(i).is_some_and(|d| d.from == PropFrom::Hold))
+    })
+}
+
+/// `source` as an operator's argument: a constant or an alias.
+fn as_arg(source: &Source) -> Option<Arg> {
+    match source {
+        Source::Leaf(Leaf::Const(v)) => Some(Arg::Const(*v)),
+        Source::Flow(Flow::Alias(a)) => Some(*a),
+        _ => None,
+    }
+}
+
+/// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
+/// `component_type`: `fixed` spares itself, as the current core's
+/// `ignoreFixed` does, so what fixed it can release it; `fixLocation`
+/// spares the type's 0/1 props, its settings beside its location
+/// (`draggable`, `hide`, the flags themselves).
+fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
+    if k == 0 {
+        return component_type
+            .hold_prop(0)
+            .map(|pi| pi as u16)
+            .into_iter()
+            .collect();
+    }
+    component_type
+        .prop_defs()
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.from == PropFrom::Hold || component_type.holds_a_boolean(d.name))
+        .map(|(i, _)| i as u16)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::dast::{Element, Nodes, el, mac};
+
+    /// The plan of the element named `name` in the compile, in any
+    /// template: nothing when it was boxed.
+    fn plan<'c>(compiled: &'c Compiled, name: &str) -> Option<&'c ElemPlan> {
+        compiled.plans.templates.iter().find_map(|t| {
+            let e = t.elems.iter().position(|e| {
+                e.name != StrId::NONE && compiled.dast.strings.get(e.name).trim() == name
+            })?;
+            Some(t.plan(ElemId::from_index(e)))
+        })
+    }
+
+    /// Whether the element named `x` in `doc` is held, and whether `doc`
+    /// loads with no error (a refused `x` is not held).
+    fn held_and_clean(doc: Vec<Element>) -> (bool, bool) {
+        let mut all = vec![el("testValue").name("f").attr("value", "1")];
+        all.extend(doc);
+        let dast = crate::testing::dast::build(all.into_iter().map(Into::into));
+        let compiled = crate::testing::compile(&dast).unwrap();
+        // The accessibility lint is about the document (a graph without a
+        // description), not the attribute.
+        let clean = compiled
+            .diagnostics
+            .iter()
+            .all(|d| d.kind == crate::DiagnosticKind::Accessibility);
+        let held = plan(&compiled, "x").is_some_and(|x| !x.hold.is_off());
+        (held, clean)
+    }
+
+    /// Every row of `HOLD_ATTRS` holds as its row says: an own setting
+    /// wins, an inherited one reaches through containers and repeats, and
+    /// an own-only one on a type it does not hold is refused.
+    #[test]
+    fn every_hold_attribute_holds_as_its_row_says() {
+        for row in HOLD_ATTRS {
+            let tag = ComponentType::ALL
+                .iter()
+                .filter(|&&t| (row.holds)(t) && !t.def().flags.internal)
+                .map(|t| t.tag())
+                // One that loads on its own, as `<tag name="x"/>`.
+                .find(|tag| {
+                    std::panic::catch_unwind(|| held_and_clean(vec![el(tag).name("x")]))
+                        .is_ok_and(|(_, clean)| clean)
+                })
+                .unwrap_or_else(|| panic!("{} holds no type that loads", row.name));
+            let x = || el(tag).name("x");
+            let at = |what: &str| format!("{} on <{tag}>: {what}", row.name);
+            let held = |doc: Vec<Element>| {
+                let (held, clean) = held_and_clean(doc);
+                assert!(clean, "{} on <{tag}> loads with an error", row.name);
+                held
+            };
+            assert!(held(vec![x().attr(row.name, "true")]), "{}", at("own"));
+            assert!(
+                !held(vec![x().attr(row.name, "false")]),
+                "{}",
+                at("own false")
+            );
+            assert!(
+                held(vec![x().attr(row.name, mac("f"))]),
+                "{}",
+                at("own reference")
+            );
+            let around =
+                |value: Nodes, inner: Element| vec![el("group").attr(row.name, value).child(inner)];
+            let in_repeat = |inner: Element| {
+                el("repeatForSequence")
+                    .name("r")
+                    .attr("length", "2")
+                    .child(inner)
+            };
+            if row.inherited {
+                assert!(held(around("true".into(), x())), "{}", at("a container's"));
+                assert!(
+                    held(around(mac("f").into(), in_repeat(x()))),
+                    "{}",
+                    at("a container's reference, through a repeat")
+                );
+                assert!(
+                    !held(around("true".into(), x().attr(row.name, "false"))),
+                    "{}",
+                    at("own false in a container's true")
+                );
+            }
+            // On a type it does not hold, an inherited attribute is
+            // accepted, for what is inside; an own-only one is refused.
+            // (`fixed` holds every type.)
+            for other in ["testValue", "point"].map(|tag| ComponentType::from_tag(tag).unwrap()) {
+                if (row.holds)(other) {
+                    continue;
+                }
+                let x = el(other.tag()).name("x").attr(row.name, "true");
+                let (held, clean) = held_and_clean(vec![x]);
+                assert!(!held, "{} holds <{}>", row.name, other.tag());
+                assert_eq!(clean, row.inherited, "{} on <{}>", row.name, other.tag());
+            }
+        }
+    }
+}

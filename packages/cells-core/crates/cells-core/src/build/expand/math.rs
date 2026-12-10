@@ -1,0 +1,552 @@
+//! Math at expansion: a math's source per instance, numeric (lowered to
+//! operators over slots) or symbolic (an `Instantiate` over its leaves),
+//! and whether a component's `expr` is a math cell at all.
+
+use super::*;
+
+/// Expand, math: a math's source per instance, numeric (lowered to operators
+/// over slots) or symbolic (an `Instantiate` over its leaves).
+impl<'c> Builder<'c> {
+    /// A math cell from a template's math text: a constant handle when it has
+    /// no cell leaves, an alias when it is one math leaf and nothing else,
+    /// else an `Instantiate` over its leaves (each a number or a math cell).
+    pub(in crate::build) fn sym_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+    ) -> Result<BuiltSource> {
+        let compiled = self.compiled;
+        let sym = compiled
+            .plans
+            .sym_text
+            .get(&expr)
+            .ok_or_else(|| Error::BadMath {
+                text: format!("{:?}", self.compiled.plans.arena.get(expr)),
+                reason: "no math text recorded".into(),
+            })?;
+        // Spelled only to parse once, or for an error.
+        let text = || sym.spell(compiled.dast);
+        if compiled.plans.arena.has_call(expr) {
+            return Err(Error::BadMath {
+                text: text(),
+                reason: "round, floor, min, max and clamp are for numeric math only".into(),
+            });
+        }
+        // A constant expression is the same in every instance and every
+        // build: made once per load (ADR 0028).
+        let constant = (expr, post);
+        if let Some(&h) = self.math_constants.get(&constant) {
+            return Ok(BuiltSource::Const(h.to_value()));
+        }
+        let parsed;
+        let tree = if let Some(cached) = compiled.plans.sym_trees.get(&expr) {
+            cached.get_or_init(|| sym.parse_tree(compiled.dast, self.engine))
+        } else {
+            parsed = sym.parse_tree(compiled.dast, self.engine);
+            &parsed
+        };
+        let tree = match tree {
+            Ok(tree) => tree,
+            // A relation, tuple or multi-argument function with no cell
+            // leaves is a constant expression all the same (a `<boolean>`
+            // comparing `(a, b)` with `(a, b)`).
+            Err(reason) => match sym.parse_constant(compiled.dast, self.engine) {
+                Ok(h) => return Ok(self.math_constant(constant, h)),
+                Err(_) => {
+                    return Err(Error::BadMath {
+                        text: text(),
+                        reason: reason.clone(),
+                    });
+                }
+            },
+        };
+        let mut leaves = Vec::new();
+        let tree = self.bind_leaves(tree, scope, &mut leaves)?;
+        if leaves.is_empty() {
+            let h = self.engine.import(&tree);
+            return Ok(self.math_constant(constant, h));
+        }
+        if let (Tree::Cell { cell, math: true }, Post::None) = (&tree, post) {
+            return Ok(BuiltSource::Alias(*cell));
+        }
+        // One reference to a value of several cells alone, read as the
+        // tuple of them (a math input bound to a point, ADR 0089): the
+        // tuple of its cells, whose inverse writes each (ADR 0064 §1), as
+        // the template graph makes it.
+        if let (Expr::Cell(_), Post::None, Tree::Shape(crate::sym::Shape::Tuple, xs)) =
+            (compiled.plans.arena.get(expr), post, &tree)
+            && xs.len() == leaves.len()
+            && xs.iter().all(|x| matches!(x, Tree::Cell { .. }))
+            && let Ok(n) = u8::try_from(leaves.len())
+        {
+            return Ok(self.op_source(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), &leaves));
+        }
+        let template = SymTemplateId::from_index(self.sym_templates.len());
+        self.sym_templates.push(tree);
+        if leaves.len() > crate::limits::MAX_REFERENCES {
+            return Err(Error::BadMath {
+                text: text(),
+                reason: format!("more than {} references", crate::limits::MAX_REFERENCES),
+            });
+        }
+        Ok(self.planned_source(
+            PlannedOp::Template {
+                template,
+                post,
+                blank: false,
+            },
+            &leaves,
+        ))
+    }
+
+    /// The value prop of instance `inst` (of `component_type`) that stands
+    /// for its expression prop `pi`, when it is a lowered `<math>`'s value
+    /// of math text `expr`, as the template graph finds it.
+    pub(in crate::build) fn lowered_value(
+        &self,
+        inst: Instance,
+        component_type: crate::components::ComponentType,
+        pi: usize,
+        expr: ExprId,
+    ) -> Option<usize> {
+        let vp = component_type.value_of_expr(pi)?;
+        let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+        matches!(plan.props.get(vp), Some(Source::Flow(Flow::MathValue(x))) if *x == expr)
+            .then_some(vp)
+    }
+
+    /// A lowered math's expression (ADR 0046): math text `expr` with
+    /// `post`, made from its leaves only while slot `value` is missing, so
+    /// a missing operand shows as the blank in it (`round(＿) + 1`). NaN,
+    /// the numeric math's expression, for text with no leaf, a `clamp`
+    /// (which the engine does not read), or text the engine does not
+    /// parse: the value was lowered all the same.
+    pub(in crate::build) fn blank_source(
+        &mut self,
+        expr: ExprId,
+        post: Post,
+        scope: ScopeId,
+        value: SlotId,
+    ) -> Result<BuiltSource> {
+        let compiled = self.compiled;
+        let Some(sym) = compiled.plans.sym_text.get(&expr) else {
+            return Ok(BuiltSource::Const(f64::NAN));
+        };
+        // `round`, `floor`, `min` and `max` the engine reads; not `clamp`.
+        if compiled.plans.arena.calls_outside_engine(expr) {
+            return Ok(BuiltSource::Const(f64::NAN));
+        }
+        let parsed;
+        let tree = if let Some(cached) = compiled.plans.sym_trees.get(&expr) {
+            cached.get_or_init(|| sym.parse_tree(compiled.dast, self.engine))
+        } else {
+            parsed = sym.parse_tree(compiled.dast, self.engine);
+            &parsed
+        };
+        let Ok(tree) = tree else {
+            return Ok(BuiltSource::Const(f64::NAN));
+        };
+        let mut leaves = vec![value];
+        let tree = self.bind_leaves(tree, scope, &mut leaves)?;
+        if leaves.len() == 1 {
+            return Ok(BuiltSource::Const(f64::NAN));
+        }
+        let template = SymTemplateId::from_index(self.sym_templates.len());
+        self.sym_templates.push(tree);
+        Ok(self.planned_source(
+            PlannedOp::Template {
+                template,
+                post,
+                blank: true,
+            },
+            &leaves,
+        ))
+    }
+
+    /// Constant expression `constant` as imported (`h`), its post applied
+    /// and kept for every later instance and build.
+    fn math_constant(&mut self, constant: (ExprId, Post), h: crate::sym::Handle) -> BuiltSource {
+        let h = constant.1.apply(self.engine, h);
+        self.math_constants.insert(constant, h);
+        BuiltSource::Const(h.to_value())
+    }
+
+    /// Rebind a parsed template's `cellN<plan>` leaves to slots: a math leaf
+    /// where the reference names an expression, else a numeric leaf; a
+    /// tuple or a list of them where it names a value of several cells, as
+    /// the type pass settled it (ADR 0089). Distinct leaf slots are
+    /// appended to `leaves`.
+    fn bind_leaves(
+        &mut self,
+        t: &Tree<RefId>,
+        scope: ScopeId,
+        leaves: &mut Vec<SlotId>,
+    ) -> Result<Tree<SlotId>> {
+        let mut bound = |slot: SlotId, math: bool| {
+            if !leaves.contains(&slot) {
+                leaves.push(slot);
+            }
+            Tree::Cell { cell: slot, math }
+        };
+        t.try_expand_leaves(&mut |plan, _| {
+            let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
+                let (slot, math) = self.leaf_slot(plan, scope)?;
+                return Ok(bound(slot, math));
+            };
+            let mut slots = self.math_refs(plan, scope)?;
+            slots.truncate(shape.cells_read(slots.len()));
+            // A reference that names nothing, or a list of none, is the
+            // missing value: the blank.
+            if slots.iter().all(|&s| Some(s) == self.missing) {
+                let missing = self.missing_slot();
+                return Ok(bound(missing, false));
+            }
+            let cells = slots
+                .into_iter()
+                .map(|s| match self.math_target(s) {
+                    Some(m) => bound(m, true),
+                    None => bound(s, false),
+                })
+                .collect();
+            Ok(match shape.tree(cells) {
+                Some(tree) => tree,
+                None => {
+                    let missing = self.missing_slot();
+                    bound(missing, false)
+                }
+            })
+        })
+    }
+
+    /// The slots a `$ref` inside symbolic math names when it names a value
+    /// of several (ADR 0089), none a string id.
+    fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {
+        let slots = self.resolve_ref(plan, scope, None)?;
+        if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
+            let display = self.compiled.ref_display(plan);
+            return Err(Error::Unsupported(format!(
+                "a text value (${display}) inside math"
+            )));
+        }
+        Ok(slots)
+    }
+
+    /// The slot a `$ref` inside symbolic math names, and whether it holds
+    /// an expression (then the slot is the referent's math cell). A text
+    /// is the expression it writes, parsed in the tick (REF-5, ADR 0064
+    /// §3), as the template graph binds it.
+    fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
+        let slot = self.one_ref(plan, scope)?;
+        if self.value_type(slot) == ValueType::Text {
+            let parsed = self.op_slot(OpSpec::Sym(SymKind::TextAsMath), &[slot], scope);
+            return Ok((parsed, true));
+        }
+        Ok(match self.math_target(slot) {
+            Some(m) => (m, true),
+            None => (slot, false),
+        })
+    }
+
+    /// The slot a `$ref` inside math lowered to numbers names: one cell. A
+    /// text is the number it writes, read in the tick
+    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as the template graph
+    /// reads it.
+    fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
+        let slot = self.one_ref(plan, scope)?;
+        if self.value_type(slot) == ValueType::Text {
+            return Ok(self.op_slot(OpSpec::Sym(SymKind::TextAsNumber), &[slot], scope));
+        }
+        Ok(slot)
+    }
+
+    /// The slot a `$ref` inside math names: one cell.
+    fn one_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
+        self.resolve_one(plan, scope).map_err(|e| match e {
+            Error::ArityMismatch { .. } => Error::BadMath {
+                text: self.compiled.ref_display(plan),
+                reason: "a reference inside math must name one cell".into(),
+            },
+            other => other,
+        })
+    }
+
+    /// When `slot` is a prop that stands for an expression (a symbolic
+    /// math's `expr` or `value`, a function, a math answer's props), the
+    /// slot of that expression: where its type says ([`ExprOf`](crate::components::ExprOf)), when the
+    /// slot it names holds math. An answer's response is one only when
+    /// what it submits is (not for a choice or a text answer); a response's
+    /// `submitted` unless its input is a boolean input (`add_response`).
+    pub(in crate::build) fn math_target(&mut self, slot: SlotId) -> Option<SlotId> {
+        self.expr_target(slot)
+            // A math cell that stands for no prop's expression (an entry
+            // of a math list, ADR 0041) is its own.
+            .or_else(|| (self.value_type(slot) == ValueType::Math).then_some(slot))
+    }
+
+    /// The expression slot a prop stands for, by its type's [`ExprOf`](crate::components::ExprOf).
+    pub(in crate::build) fn expr_target(&mut self, slot: SlotId) -> Option<SlotId> {
+        let comp = self.slot_comp[slot.index()];
+        if comp == CompIdx::NONE {
+            return None;
+        }
+        let pi = slot.index() - self.slot_base[comp.index()].index();
+        let crate::components::ExprOf { at, when } =
+            self.components.component_type[comp.index()].expr_of(pi)?;
+        let when = usize::from(when);
+        (when < self.slots().n_public(comp)
+            && self.value_type(self.slot(comp, when)) == ValueType::Math)
+            .then(|| self.slot(comp, usize::from(at)))
+    }
+
+    /// What the cell of `slot` will hold: its template port's type, read
+    /// through the aliases of a component the build made; an interface's
+    /// stand-in holds what its branches' components hold.
+    pub(in crate::build) fn value_type(&self, slot: SlotId) -> ValueType {
+        self.value_type_within(slot, 32)
+    }
+
+    fn value_type_within(&self, slot: SlotId, depth: u32) -> ValueType {
+        if depth == 0 {
+            return ValueType::Number;
+        }
+        if let Some((t, ts)) = self.slots().template_slot(slot) {
+            return self.compiled.plans.port_type(t.index(), ts).value_type();
+        }
+        if let BuiltSource::Alias(t) = self.sources[slot.index()] {
+            return self.value_type_within(t, depth - 1);
+        }
+        // An entry inside a math handle is math (ADR 0041).
+        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Entry)), ..) =
+            &self.sources[slot.index()]
+        {
+            return ValueType::Math;
+        }
+        // A choose holds what its branches hold: text or math when one
+        // does (`$tl[$k]`, `$r[$k].t`; ADR 0041).
+        if let BuiltSource::Op(PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })), start, _) =
+            &self.sources[slot.index()]
+        {
+            let start = start.index() + 1;
+            let mut kind = ValueType::Number;
+            for &t in &self.op_inputs[start..start + *n as usize] {
+                match self.value_type_within(t, depth - 1) {
+                    ValueType::Number => {}
+                    k => kind = k,
+                }
+            }
+            return kind;
+        }
+        let comp = self.slot_comp[slot.index()];
+        if comp == CompIdx::NONE {
+            return ValueType::Number;
+        }
+        // A stand-in holds what any branch may: text or math when one
+        // does (their kinds agree, checked when compiled).
+        let Some(members) = self.stand_ins.get(&comp) else {
+            return ValueType::Number;
+        };
+        let pi = slot.get() - self.slot_base[comp.index()].get();
+        let mut kind = ValueType::Number;
+        for &m in members {
+            if (pi as usize) < self.slots().n_public(m) {
+                let t = self.slot_base[m.index()].offset(pi as usize);
+                match self.value_type_within(t, depth - 1) {
+                    ValueType::Number => {}
+                    k => kind = k,
+                }
+            }
+        }
+        kind
+    }
+
+    /// Whether a component's `expr` is a math cell: its port's type is
+    /// `Math`, for a function, an unbound mathInput, a math with a free
+    /// symbol or a reference to an expression, and for a copy or a stand-in
+    /// of one.
+    pub(in crate::build) fn is_symbolic(&self, comp: CompIdx) -> bool {
+        let component_type = self.components.component_type[comp.index()];
+        match component_type.prop_index("expr") {
+            Some(pi) if pi < self.slots().n_public(comp) => {
+                self.value_type(self.slot(comp, pi)) == ValueType::Math
+            }
+            _ => false,
+        }
+    }
+
+    /// Copy an expression template into the document's arena with its plan
+    /// leaves resolved to slots in `scope`.
+    pub(in crate::build) fn instantiate_expr(
+        &mut self,
+        id: ExprId,
+        scope: ScopeId,
+    ) -> Result<ExprId> {
+        // Equal math is one class (ADR 0033, `Plans::expr_class`): a
+        // class is instantiated once per scope, for an element no hold
+        // makes its own (`share_math`).
+        let class = self
+            .share_math
+            .then(|| (self.compiled.plans.expr_class[id.index()], scope));
+        if let Some(key) = class
+            && let Some(&done) = self.instantiated.get(&key)
+        {
+            return Ok(done);
+        }
+        let e = self.compiled.plans.arena.get(id).clone();
+        let out = match e {
+            Expr::Num(v) => Expr::Num(v),
+            // `e` and infinity where math is numeric (ADR 0083).
+            Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
+            Expr::Sym(s) => Expr::Sym(s),
+            Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope)?),
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => e.with_operands(
+                self.instantiate_expr(a, scope)?,
+                self.instantiate_expr(b, scope)?,
+            ),
+            Expr::Neg(a) => Expr::Neg(self.instantiate_expr(a, scope)?),
+            Expr::Call(f, args) => Expr::Call(
+                f,
+                args.into_iter()
+                    .map(|a| self.instantiate_expr(a, scope))
+                    .collect::<Result<_>>()?,
+            ),
+            Expr::Operator(args) => Expr::Operator(
+                args.into_iter()
+                    .map(|a| self.instantiate_expr(a, scope))
+                    .collect::<Result<_>>()?,
+            ),
+            Expr::Shape(xs) => Expr::Shape(
+                xs.into_iter()
+                    .map(|a| self.instantiate_expr(a, scope))
+                    .collect::<Result<_>>()?,
+            ),
+            Expr::Written(xs) => Expr::Written(
+                xs.into_iter()
+                    .map(|a| self.instantiate_expr(a, scope))
+                    .collect::<Result<_>>()?,
+            ),
+        };
+        let done = self.arena.push(out);
+        if let Some(key) = class {
+            self.instantiated.insert(key, done);
+        }
+        Ok(done)
+    }
+
+    /// Lower a numeric expression to operator slots. A literal is read from
+    /// the build's shared constants, so a bare literal gives a slot no prop
+    /// may alias. A literal goes second where the operator allows it. The
+    /// expression's own operator is a new slot; what it reads is lowered
+    /// once per node.
+    pub(in crate::build) fn lower(&mut self, id: ExprId, scope: ScopeId) -> SlotId {
+        let num = |a: &Arena<SlotId>, e: ExprId| match a.get(e) {
+            Expr::Num(v) => Some(*v),
+            _ => None,
+        };
+        let e = self.arena.get(id).clone();
+        match e {
+            Expr::Num(v) => self.const_slot(v),
+            Expr::Cell(slot) => slot,
+            Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
+                unreachable!("lowering a symbolic expression")
+            }
+            Expr::Neg(a) => {
+                let a = self.lower_shared(a, scope);
+                self.math_op(OpSpec::Negate, &[a], scope)
+            }
+            // Commutative: a literal on the left goes second.
+            Expr::Add(a, b) | Expr::Mul(a, b) => {
+                let spec = match e {
+                    Expr::Add(..) => OpSpec::Add,
+                    _ => OpSpec::Mul,
+                };
+                let (a, b) = match num(&self.arena, a) {
+                    Some(_) if num(&self.arena, b).is_none() => (b, a),
+                    _ => (a, b),
+                };
+                let (a, b) = (self.lower_shared(a, scope), self.lower_shared(b, scope));
+                self.math_op(spec, &[a, b], scope)
+            }
+            // `k - b` as `-b + k`, so a request reaches `b`.
+            Expr::Sub(a, b) if num(&self.arena, a).is_some() && num(&self.arena, b).is_none() => {
+                let (k, b) = (self.lower_shared(a, scope), self.lower_shared(b, scope));
+                let nb = self.math_op(OpSpec::Negate, &[b], scope);
+                self.math_op(OpSpec::Add, &[nb, k], scope)
+            }
+            Expr::Sub(a, b) => {
+                let (a, b) = (self.lower_shared(a, scope), self.lower_shared(b, scope));
+                self.math_op(OpSpec::Sub, &[a, b], scope)
+            }
+            Expr::Div(a, b) => {
+                let (a, b) = (self.lower_shared(a, scope), self.lower_shared(b, scope));
+                self.math_op(OpSpec::Div, &[a, b], scope)
+            }
+            Expr::Pow(a, b) => {
+                let (a, b) = (self.lower_shared(a, scope), self.lower_shared(b, scope));
+                self.math_op(OpSpec::Pow, &[a, b], scope)
+            }
+            Expr::Call(f, args) => {
+                let mut xs = args
+                    .iter()
+                    .map(|&a| self.lower_shared(a, scope))
+                    .collect::<Vec<_>>();
+                match f {
+                    Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
+                    Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
+                    Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
+                    // More than two arguments fold from the left.
+                    Func::Min | Func::Max => {
+                        let spec = if f == Func::Min {
+                            OpSpec::Min
+                        } else {
+                            OpSpec::Max
+                        };
+                        let first = xs.remove(0);
+                        xs.into_iter()
+                            .fold(first, |acc, x| self.math_op(spec, &[acc, x], scope))
+                    }
+                    _ => match f.lowered().expect("a function of one argument") {
+                        Lowered::Op(spec) => self.math_op(spec, &xs, scope),
+                        // `1 / f(x)`: a reversed division, so a request
+                        // reaches `f(x)` (and is dropped there).
+                        Lowered::Recip(spec) => {
+                            let fx = self.math_op(spec, &xs, scope);
+                            let one = self.const_slot(1.0);
+                            self.math_op(OpSpec::RDiv, &[fx, one], scope)
+                        }
+                        Lowered::OfRecip(spec) => {
+                            let one = self.const_slot(1.0);
+                            let r = self.math_op(OpSpec::RDiv, &[xs[0], one], scope);
+                            self.math_op(spec, &[r], scope)
+                        }
+                    },
+                }
+            }
+        }
+    }
+
+    /// `lower`, once per node of the build's arena: a shared node gives one
+    /// slot.
+    fn lower_shared(&mut self, id: ExprId, scope: ScopeId) -> SlotId {
+        if let Some(&s) = self.lowered.get(&id) {
+            return s;
+        }
+        let s = self.lower(id, scope);
+        self.lowered.insert(id, s);
+        s
+    }
+
+    /// `op_slot` for an operator lowered from the author's math: a binary
+    /// one is recorded for orientation.
+    fn math_op(&mut self, spec: OpSpec, inputs: &[SlotId], scope: ScopeId) -> SlotId {
+        let slot = self.op_slot(spec, inputs, scope);
+        if inputs.len() == 2 {
+            self.author_ops.push(slot);
+        }
+        slot
+    }
+}

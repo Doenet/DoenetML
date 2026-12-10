@@ -1,0 +1,7 @@
+a document with nothing scored has full credit: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
+an empty problem counts as one item of full credit: cells 35 · essential 6 · constant 18 · instrs 9 · components 5
+answers and problems of weight 0 count for nothing: cells 137 · essential 28 · constant 32 · instrs 66 · components 14
+the document's credit as a value: cells 26 · essential 5 · constant 12 · instrs 8 · components 4
+an attribute nothing reads warns, and the document loads: cells 25 · essential 5 · constant 12 · instrs 7 · components 4
+an answer counts only while every case around it is active: cells 57 · essential 14 · constant 17 · instrs 24 · components 11
+hidden answers still count: cells 50 · essential 12 · constant 21 · instrs 15 · components 8

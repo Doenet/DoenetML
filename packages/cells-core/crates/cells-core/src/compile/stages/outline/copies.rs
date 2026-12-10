@@ -1,0 +1,616 @@
+//! Container copies (`<graph extend="$g"/>`) given their clones when
+//! outlining, once every name is in the table.
+
+use super::Outlining;
+use crate::compile::*;
+use crate::components::types::ExtendAs;
+
+/// Outlining, extends and container copies: every `extend`'s reference, and
+/// container copies' clones, made once every name is in the table. Plans
+/// nothing else (ADR 0030).
+impl Outlining<'_> {
+    /// Plan every other element's `extend`, once the container copies
+    /// have their clones. One that cannot be planned boxes its element.
+    pub(super) fn plan_extends(&mut self) {
+        let made = self.work.to_plan.clone();
+        for (t, e) in made {
+            let el = &self.outlined(t).elems[e.index()];
+            if el.node == NodeId::NONE
+                || el.cloned
+                || el.extend.is_some()
+                || self.tables[t.index()].is_box(e)
+                || self.dast.attr_peek(el.node, "extend").is_none()
+            {
+                continue;
+            }
+            if let Err(error) = self.with_clones(|cp| cp.plan_extend(t, e)) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            }
+        }
+    }
+
+    /// Give every container copy its clones. A copy of a copy is expanded
+    /// after its referent, whatever the document's order.
+    pub(super) fn expand_container_copies(&mut self) {
+        for (t, e) in std::mem::take(&mut self.container_copies) {
+            // Nothing is expanding between two copies here, so none is
+            // reached again; were one, it is boxed like any failure.
+            if let Err(error) = self.expand_container_copy(t, e) {
+                self.boxes
+                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+            }
+        }
+    }
+
+    /// Give container copy `e` its children: clones of its referent's,
+    /// named under the copy, followed by the children written inside the
+    /// copy. A copy that fails is boxed, and the clones it made die with
+    /// it. The one error returned is a copy reached again while it expands,
+    /// a cycle, which is its reader's failure.
+    pub(super) fn expand_container_copy(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let key = (t, e);
+        if self.expanded.contains(&key) || self.tables[t.index()].is_box(e) {
+            // A copy boxed before its clones were made has none to read.
+            self.outlined_mut(t).elems[e.index()].clones_pending = false;
+            return Ok(());
+        }
+        if !self.expanding.insert(key) {
+            return Err(Error::Cycle(self.rd().elem_label(t, e)));
+        }
+        let n = self.outlined(t).elems.len();
+        let r = self.expand_container_copy_inner(t, e);
+        self.expanding.remove(&key);
+        self.expanded.insert(key);
+        // Its clones are made, or it is boxed and has none to read.
+        self.outlined_mut(t).elems[e.index()].clones_pending = false;
+        if let Err(error) = r {
+            for x in n..self.outlined(t).elems.len() {
+                self.boxes.make_box(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    ElemId::from_index(x),
+                    true,
+                );
+            }
+            self.boxes
+                .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+        }
+        Ok(())
+    }
+
+    fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let p = self
+            .with_clones(|cp| cp.plan_extend(t, e))?
+            .expect("a container copy extends");
+        // `<graph extend="$x.prop"/>` is no container copy: planning refuses
+        // it as an extend of a prop.
+        if self.ar.refs[p.index()].prop.is_some() {
+            return Ok(());
+        }
+        // An extend that names nothing (warned where it is written) has
+        // nothing to clone: the copy is its own children (ADR 0073).
+        if self.ar.refs[p.index()].names_nothing() {
+            return Ok(());
+        }
+        // A referent that is itself a copy has its clones first; one that
+        // is a box has none to clone.
+        let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
+        // The referent: an element of this template, or of another the
+        // path reaches (a group copied into a case), whose children are
+        // cloned here and read through the path.
+        let (rt, r) = match self.rd().plan_elem_target(&self.ar, t, p) {
+            Some(r) => (t, r),
+            None => {
+                let plan = &self.ar.refs[p.index()];
+                let ends_at_elem =
+                    matches!(plan.steps.last(), Some(Step::Elem(_))) && plan.prop.is_none();
+                match target {
+                    (Some(_), Some(at)) if ends_at_elem => at,
+                    _ => {
+                        let tag = self.outlined(t).elems[e.index()].component_type.tag();
+                        return Err(Error::UncopyableType(format!(
+                            "<{tag}> from where its path cannot name one element"
+                        )));
+                    }
+                }
+            }
+        };
+        Reader::new(self.dast, &self.settled).referent_type(
+            &self.ar,
+            self.boxes.visible(&self.tables),
+            &mut self.work.reads,
+            t,
+            e,
+            p,
+        )?;
+        let scope = self.rd().child_scope(t, e);
+        let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        let map = self.work.clones.maps.entry((t, e)).or_default();
+        map.from = rt;
+        map.path = (rt != t).then_some(p);
+        map.unlinked = unlinked;
+        map.elems.insert(r, e);
+        let kids = self.clone_children(t, rt, r, scope, &[(r, e)], e)?;
+        // The clones come first, then the copy's own children.
+        self.outlined_mut(t).elems[e.index()]
+            .children
+            .splice(0..0, kids);
+        Ok(())
+    }
+
+    /// Clones, in template `t`, of the children of `from`, an element of
+    /// template `ft`: `t`'s own, or the one the copy's path reaches.
+    pub(super) fn clone_children(
+        &mut self,
+        t: TemplateId,
+        ft: TemplateId,
+        from: ElemId,
+        scope: ElemId,
+        copied: &[(ElemId, ElemId)],
+        owner: ElemId,
+    ) -> Result<Vec<Child>> {
+        // The copy being made, at the head of the originals cloned so far.
+        let root = copied[0].1;
+        let path = self.work.clones.maps[&(t, root)].path;
+        let kids = self.outlined(ft).elems[from.index()].children.clone();
+        let mut out = Vec::with_capacity(kids.len());
+        for ch in kids {
+            match ch {
+                Child::Elem(c) => {
+                    // A copy among the children has its clones first; a
+                    // clone takes the type outlining settled for its original.
+                    if self.is_container_copy(ft, c) {
+                        self.expand_container_copy(ft, c)?;
+                    }
+                    let el = self.rd().outlined_elem(ft, c)?;
+                    let (component_type, name) = (el.component_type, el.name);
+                    // A repeat whose items follow its table alone is
+                    // cloned with a body of its own item (ADR 0091).
+                    let derived = component_type.def().flags.derived_items
+                        && matches!(el.body, Body::Repeat { .. });
+                    let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
+                    if repeat || component_type.def().machinery == Some(Machinery::Collect) {
+                        return Err(Error::UncopyableType(format!(
+                            "{} inside a copied container",
+                            component_type.tag()
+                        )));
+                    }
+                    // A clone a copy inside the copied container made is
+                    // visible up to that copy's clone, as its original is
+                    // up to that copy; any other up to the copy.
+                    let stop = self
+                        .clone_stops
+                        .get(&(ft, c))
+                        .and_then(|s| copied.iter().find(|(o, _)| o == s))
+                        .map_or(root, |&(_, n)| n);
+                    let ne = self.push_elem_visible_to(
+                        t,
+                        NodeId::NONE,
+                        component_type,
+                        name,
+                        scope,
+                        stop,
+                    )?;
+                    self.clone_stops.insert((t, ne), stop);
+                    let plan = RefPlan {
+                        hops: 0,
+                        steps: vec![Step::Elem(c)],
+                        prop: None,
+                        entries: Vec::new(),
+                        display: RefDisplay::Spelled(
+                            format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
+                        ),
+                        node: NodeId::NONE,
+                    };
+                    let ep = self.ar.push_ref(plan);
+                    // An original in another template is named through the
+                    // copy's path.
+                    let ep = match path {
+                        Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
+                            &mut self.ar,
+                            path,
+                            ep,
+                        ),
+                        None => ep,
+                    };
+                    let copy = self.outlined(t).elems[root.index()].copy;
+                    {
+                        let el = &mut self.outlined_mut(t).elems[ne.index()];
+                        el.extend = Some(ep);
+                        el.cloned = true;
+                        el.copy = copy;
+                    }
+                    self.work.clones.of.insert((t, ne), ((ft, c), root));
+                    self.work
+                        .clones
+                        .maps
+                        .get_mut(&(t, root))
+                        .expect("the copy's map")
+                        .elems
+                        .insert(c, ne);
+                    // The clone took its original's row: it reads it (ADR
+                    // 0032), and is boxed with it should the original be
+                    // boxed later.
+                    record_read(&mut self.work.reads, t, ne, ep);
+                    let child_scope = if name != StrId::NONE { ne } else { scope };
+                    let copied = [copied, &[(c, ne)]].concat();
+                    let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
+                    self.outlined_mut(t).elems[ne.index()].children = sub;
+                    if derived {
+                        self.clone_item_body(t, ne)?;
+                    }
+                    self.work.to_plan.push((t, ne));
+                    out.push(Child::Elem(ne));
+                }
+                // A copy's `$ref` child is its own, planned as its
+                // original's and naming the clones (ADR 0056); so is one
+                // cloned from another template, which is read through the
+                // copy's path.
+                Child::Macro(id)
+                    if self.outlined(t).elems[root.index()].copy.unlinked() || ft != t =>
+                {
+                    let RefChild {
+                        node, has_index, ..
+                    } = self.outlined(ft).ref_children[id.index()];
+                    let tpl = self.outlined_mut(t);
+                    let nid = RefChildId::from_index(tpl.ref_children.len());
+                    tpl.ref_children.push(RefChild {
+                        node,
+                        owner: Some(owner),
+                        has_index,
+                    });
+                    self.work.macros.push((t, nid));
+                    self.work
+                        .clones
+                        .ref_children
+                        .insert((t, nid), ((ft, id), root));
+                    out.push(Child::Macro(nid));
+                }
+                other => out.push(other),
+            }
+        }
+        Ok(out)
+    }
+
+    /// The body of clone `ne` of a repeat whose items follow its table
+    /// alone (ADR 0091): its declared item, as outlining gives the
+    /// original. Its iterations are keyed by the copy it is in (the
+    /// build's `repeat_node`), so a copy holding two is refused, as two
+    /// shapes over a repeat's points are (ADR 0075).
+    fn clone_item_body(&mut self, t: TemplateId, ne: ElemId) -> Result<()> {
+        let ty = self.outlined(t).elems[ne.index()].component_type;
+        let item = ty
+            .def()
+            .item
+            .expect("a repeat with derived items has an item");
+        let mut copy = ne;
+        while self.outlined(t).elems[copy.index()].cloned {
+            let up = self.outlined(t).elems[copy.index()].name_scope;
+            if up == ROOT_SCOPE || up == copy {
+                break;
+            }
+            copy = up;
+        }
+        if !self.derived_clones.insert((t, copy)) {
+            return Err(Error::UncopyableType(
+                "two repeat-like shapes inside one copied container".into(),
+            ));
+        }
+        let sub = self.push_template(Some((t, ne)));
+        let it = self.add_synthetic(sub, item.ty, StrId::NONE);
+        self.outlined_mut(sub).children = vec![Child::Elem(it)];
+        self.add_item_body(sub, it);
+        self.outlined_mut(t).elems[ne.index()].body = Body::Repeat { template: sub };
+        Ok(())
+    }
+
+    /// The reference in `e`'s `extend`, planned once, when outlining, from
+    /// where `e` sits.
+    pub(super) fn plan_extend(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
+        if let Some(p) = self.outlined(t).elems[e.index()].extend {
+            return Ok(Some(p));
+        }
+        let Elem {
+            node, name_scope, ..
+        } = self.outlined(t).elems[e.index()];
+        let Some(a) = self.dast.attr(node, "extend") else {
+            return Ok(None);
+        };
+        // An element is made from one referent, one way (ADR 0056).
+        if self.dast.extend_attr_count(node) > 1 {
+            return Err(Error::Banned(
+                "more than one of extend, copy and copyWithState on one element".into(),
+            ));
+        }
+        let m = self.rd().single_macro(a).ok_or_else(|| Error::BadValue {
+            attr: "extend".into(),
+            text: self.rd().attr_text(a).unwrap_or_default(),
+        })?;
+        let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m)?;
+        // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
+        // extend is a place that wants its own type (ADR 0076 §4), and what
+        // the referent is there is the typing stage's fit, decided here
+        // from the types outlining settled: the extend of the prop it
+        // reads, an error where no chain connects them, or a pair left to
+        // the build (a copy). A container copy names its referent itself.
+        let component_type = self.outlined(t).elems[e.index()].component_type;
+        // A group of one stands in as its one component (§5): the extend
+        // is of it.
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && let Some(one) = self.rd().stands_in_element(rt_t, re)
+            && let Some(Step::Elem(last)) = self.ar.ref_mut(p).steps.last_mut()
+            && *last == re
+        {
+            *last = one;
+        }
+        // A reactive choice whose cases each hold one component, of types
+        // that join (`<math extend="$cc"/>` of a number and a math), is
+        // extended as that component of the case chosen (ADR 0076 §5): its
+        // interface entry under the empty path.
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
+            && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
+            && self.one_component_cases(cid)
+        {
+            self.ar
+                .ref_mut(p)
+                .steps
+                .push(Step::Iface(cid, Box::new([])));
+        }
+        // What extends a repeat's points as a type over them settles once
+        // names resolve (ADR 0075, ADR 0091), not by type.
+        let over_points = |this: &Self| -> bool {
+            let Some(item) = component_type
+                .over_iterations()
+                .and_then(|o| o.def().item)
+                .map(|i| i.ty)
+            else {
+                return false;
+            };
+            matches!(
+                this.rd().ref_target(&this.ar, t, p),
+                Ok((_, Some((rt_t, re)))) if this.rd().point_per_iteration(rt_t, re, item).is_some()
+            )
+        };
+        if !component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && !over_points(self)
+            && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
+        {
+            let referent = self.rd().dast.macro_display(m);
+            let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
+            match crate::components::types::extend_as(rt, component_type, &referent) {
+                ExtendAs::Copy => {}
+                // A math as a point or a vector reads its entries, where it
+                // holds a pair (ADR 0064 §1); any other gives none
+                // (`doenet-i0053`), and the element extends nothing.
+                ExtendAs::Prop("entries") if held != Some(2) => {
+                    let message = match held {
+                        Some(n) => format!(
+                            "`${referent}` holds {n} entries, not a pair: a <{}> of it has no coordinates",
+                            component_type.tag()
+                        ),
+                        None => format!(
+                            "`${referent}` is not written as a pair: a <{}> of it has no coordinates",
+                            component_type.tag()
+                        ),
+                    };
+                    let node = self.ar.refs[p.index()].node;
+                    self.ar.warn(node, "doenet-i0053", &message);
+                    let r = self.ar.ref_mut(p);
+                    r.steps = vec![Step::Nothing];
+                    r.hops = 0;
+                }
+                ExtendAs::Prop(dp) => {
+                    let named = self.rd().prop_named(&self.ar, t, p, dp)?;
+                    let r = self.ar.ref_mut(p);
+                    r.prop = named;
+                    let base = std::mem::replace(&mut r.display, RefDisplay::Written);
+                    r.display = RefDisplay::Prop(Box::new(base), dp);
+                }
+                ExtendAs::NotBuilt => {
+                    return Err(Error::ExtendTypeMismatch {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                    });
+                }
+                // An input is not the value it would hold (REF-5, D26).
+                ExtendAs::InputFromValue => {
+                    return Err(Error::InputFromValue {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                    });
+                }
+                ExtendAs::NotA(hint) => {
+                    return Err(Error::ExtendNotA {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                        hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+                    });
+                }
+            }
+        }
+        self.outlined_mut(t).elems[e.index()].extend = Some(p);
+        Ok(Some(p))
+    }
+
+    /// Whether choice `cid` is a reactive one whose every case, an else
+    /// among them, holds one element, the elements' types joining.
+    fn one_component_cases(&self, cid: ChoiceId) -> bool {
+        let rd = self.rd();
+        let def = rd.choice(cid);
+        def.reactive
+            && !def.branches.is_empty()
+            && def.conditions.last().is_some_and(|c| c.is_none())
+            && def.branches.iter().all(|&b| rd.one_elem(b).is_some())
+            && rd.branches_type(&def.branches).is_some()
+    }
+
+    /// Make each bare `$ref` child that names a container element of its
+    /// own template (`$p` of a `<p>`, `$g` of a `<graph>`) a container
+    /// copy of it, as `<p extend="$p"/>` is: an element of the referent's
+    /// type, standing where the reference is, whose children are clones of
+    /// the referent's. It has no name, so its clones are reached by no
+    /// name, only by where they stand. A reference to a composite, which
+    /// stands as its children (a group, a repeat), stays a `$ref` child,
+    /// and so does any other the build copies or refuses.
+    pub(super) fn make_container_refs(&mut self) {
+        let macros = std::mem::take(&mut self.work.macros);
+        for (t, id) in macros {
+            match self.container_ref(t, id) {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The container copy made for `$ref` child `id`, if it names a
+    /// container element of its template.
+    fn container_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let RefChild {
+            node: m,
+            owner,
+            has_index,
+        } = self.outlined(t).ref_children[id.index()];
+        if has_index || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref(&mut self.ar, t, scope, m)
+            .ok();
+        let target = p.and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            if !plan.entries.is_empty() || plan.names_nothing() {
+                return None;
+            }
+            let r = self.rd().plan_elem_target(&self.ar, t, p)?;
+            let el = &self.outlined(t).elems[r.index()];
+            let ty = el.component_type;
+            (el.node != NodeId::NONE
+                && ty.container()
+                && !ty.copyable()
+                && ty.structure_kind().is_none()
+                && ty.def().machinery.is_none()
+                && !self.tables[t.index()].is_box(r))
+            .then_some((p, ty))
+        });
+        let Some((p, component_type)) = target else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, NodeId::NONE, component_type, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.cloned = true;
+            el.clones_pending = true;
+        }
+        record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        self.ref_copies.insert((t, e));
+        self.container_copies.push((t, e));
+        Some(e)
+    }
+
+    /// Put element `e` where `$ref` child `id` stands among its owner's
+    /// children.
+    fn replace_ref_child(&mut self, t: TemplateId, id: RefChildId, e: ElemId) {
+        let owner = self.outlined(t).ref_children[id.index()].owner;
+        let children = match owner {
+            Some(o) => &mut self.outlined_mut(t).elems[o.index()].children,
+            None => &mut self.outlined_mut(t).children,
+        };
+        for ch in children.iter_mut() {
+            if matches!(*ch, Child::Macro(k) if k == id) {
+                *ch = Child::Elem(e);
+            }
+        }
+    }
+
+    /// Whether `e` is a container copy (`<graph extend="$g"/>`), which
+    /// outlining gives its clones.
+    pub(super) fn is_container_copy(&self, t: TemplateId, e: ElemId) -> bool {
+        if self.ref_copies.contains(&(t, e)) {
+            return true;
+        }
+        let el = &self.outlined(t).elems[e.index()];
+        el.node != NodeId::NONE
+            && !el.cloned
+            && el.component_type.container()
+            && self.dast.attr_peek(el.node, "extend").is_some()
+    }
+}
+
+/// Outlining, a read that needs clones: run again once the container copy it
+/// reached has its clones.
+impl Outlining<'_> {
+    /// Run `f`, which reads what outlining made through references: when it
+    /// reaches a container copy whose clones are not made yet
+    /// ([`Error::AwaitsClones`]), make them, and run it again from the start.
+    pub(super) fn with_clones<T>(
+        &mut self,
+        mut f: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        loop {
+            let n = self.ar.refs.len();
+            match f(self) {
+                Err(Error::AwaitsClones { template, elem }) => {
+                    // What the attempt planned is planned again.
+                    self.ar.truncate_refs(n);
+                    self.expand_container_copy(TemplateId::new(template), ElemId::new(elem))?;
+                }
+                r => return r,
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::compile::*;
+    use crate::testing::dast::{document, el, mac};
+
+    /// Template and element of the element named `name`.
+    fn find(compiled: &Compiled, name: &str) -> (TemplateId, ElemId) {
+        for (ti, tpl) in compiled.plans.templates.iter().enumerate() {
+            for (ei, e) in tpl.elems.iter().enumerate() {
+                if e.name != StrId::NONE && compiled.dast.strings.get(e.name).trim() == name {
+                    return (TemplateId::from_index(ti), ElemId::from_index(ei));
+                }
+            }
+        }
+        panic!("no element named {name}");
+    }
+
+    /// Every `extend` is planned when outlining; a copy of a point is a
+    /// copy, while a point extending a prop aliases it.
+    #[test]
+    fn outlining_plans_every_extend_and_planning_decides_the_copy() {
+        let dast = document([
+            el("point").name("P").attr("x", "1").attr("y", "2"),
+            el("point").name("Q").attr("extend", mac("P")),
+            el("circle").name("c"),
+            el("point").name("R").attr("extend", mac("c.center")),
+        ]);
+        let compiled = crate::testing::compile(&dast).unwrap();
+        for (name, copy) in [("Q", true), ("R", false)] {
+            let (t, e) = find(&compiled, name);
+            let tpl = &compiled.plans.templates[t.index()];
+            assert!(tpl.elems[e.index()].extend.is_some(), "{name}");
+            assert_eq!(tpl.plan(e).extend.is_some(), copy, "{name}");
+        }
+    }
+}

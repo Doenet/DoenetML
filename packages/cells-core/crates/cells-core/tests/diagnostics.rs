@@ -1,0 +1,724 @@
+//! Diagnostics: the list `diagnose` returns is a function of the DAST
+//! alone, covers every option of a select and every repeat body whatever
+//! the seed or the counts, and a load reports the same errors. A tick never
+//! adds one.
+
+use cells_core::CompIdx;
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use cells_core::build::Repeat;
+use cells_core::components::ComponentType;
+use cells_core::dast::NodeId;
+use cells_core::testing::test_utils::{dast_json, load, load_with_seed, repo_root};
+use cells_core::{Diagnostic, DiagnosticKind, Document, LoadOptions, Request, diagnose};
+
+fn diagnose_src(src: &str) -> Vec<Diagnostic> {
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    diagnose(&dast)
+}
+
+fn errors(list: &[Diagnostic]) -> Vec<&Diagnostic> {
+    list.iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .collect()
+}
+
+/// (kind, code, node) of each entry: what two lists are compared on.
+fn keys(list: &[Diagnostic]) -> BTreeSet<(DiagnosticKind, &'static str, Option<NodeId>)> {
+    list.iter().map(|d| (d.kind, d.code, d.node)).collect()
+}
+
+#[test]
+fn an_element_that_fails_becomes_an_error_component_and_the_rest_loads() {
+    let doc =
+        load(r#"<boolean name="f">true</boolean><p name="p"><point name="q" x="1" draggable="$f $f"/></p><number name="n">3</number>"#).unwrap();
+    assert_eq!(doc.value("n", "value"), Some(3.0));
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(errs[0].code, "cells-banned");
+    // The box stands where the point was, carrying its diagnostic's index.
+    let boxes: Vec<_> = CompIdx::below(doc.n_components())
+        .filter(|&c| doc.component_type(c) == ComponentType::Error)
+        .collect();
+    assert_eq!(boxes.len(), 1);
+    let b = boxes[0];
+    assert_eq!(
+        doc.components.parent[b.index()],
+        doc.resolve_path("p").unwrap()
+    );
+    // Its node names its diagnostic; it has no cells of its own.
+    assert_eq!(doc.components.dast_node[b.index()], errs[0].node.unwrap());
+    assert!(doc.comp_cells(b).is_empty());
+    // A box keeps its name (ADR 0027).
+    assert_eq!(doc.resolve_path("q"), Some(b));
+}
+
+/// A reference to a box resolves, and reads as undefined with no
+/// diagnostic of its own.
+#[test]
+fn a_reference_to_a_boxed_element_reads_undefined() {
+    let doc = load(r#"<boolean name="f">true</boolean><number name="a" hide="$f )">1</number><number name="b">$a + 1</number><number name="c">2</number>"#).unwrap();
+    assert_eq!(doc.value("c", "value"), Some(2.0));
+    assert!(doc.value("b", "value").unwrap().is_nan());
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert!(errs[0].message.contains("$f )"), "{}", errs[0].message);
+}
+
+/// One wrong element is one error: what names it, through a prop or
+/// through another element, is not reported unknown.
+#[test]
+fn a_box_does_not_cascade() {
+    let src = r#"<text name="s">a</text><point name="P" extend="$s"/><number name="n">$P.x</number><p name="t">$n</p>"#;
+    let doc = load(src).unwrap();
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 1, "{errs:?}");
+    assert_eq!(errs[0].code, "doenet-e0065");
+    assert!(doc.value("n", "value").unwrap().is_nan());
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// An extend of a box is planned from nothing, so it is boxed in turn,
+/// its error naming the referent as the cause.
+#[test]
+fn an_extend_of_a_box_is_boxed_with_its_cause() {
+    let doc =
+        load(r#"<text name="s">a</text><graph><point name="P" extend="$s"/><point name="Q" extend="$P" x="2"/></graph>"#)
+            .unwrap();
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert_eq!(errs[1].code, "cells-boxed-referent");
+    assert!(errs[1].message.contains("$P"), "{}", errs[1].message);
+}
+
+#[test]
+fn an_unchosen_option_is_still_diagnosed() {
+    // The bad reference resolves at expand, so only a build of the option
+    // finds it: the load's check builds every option, whatever is drawn.
+    let src = r#"<point name="p"/>
+      <select name="s">
+        <option><number name="a">1</number></option>
+        <option><number name="a">$p</number></option>
+      </select>"#;
+    let list = diagnose_src(src);
+    assert_eq!(errors(&list).len(), 1, "{list:?}");
+    assert_eq!(errors(&list)[0].code, "cells-arity-mismatch");
+    // Every seed reports it, whichever option it draws: the load's check
+    // builds every option (ADR 0014), so its list is `diagnose`'s.
+    for seed in 0..8 {
+        let doc = load_with_seed(src, seed).unwrap();
+        assert_eq!(keys(doc.diagnostics()), keys(&list), "seed {seed}");
+    }
+}
+
+#[test]
+fn a_repeat_body_at_count_zero_is_still_diagnosed() {
+    // The cycle check's abstract build stamps the body once at load, so the
+    // load boxes it too; `diagnose` reports the same.
+    let src = r#"<point name="p"/><repeatForSequence name="r" length="0"><number name="x">$p</number></repeatForSequence>"#;
+    let doc = load(src).unwrap();
+    let list = diagnose_src(src);
+    assert_eq!(errors(&list).len(), 1, "{list:?}");
+    assert_eq!(keys(doc.diagnostics()), keys(&list));
+    assert_eq!(doc.structure.repeats[0].iterations, 0);
+}
+
+/// An attribute nothing in the core reads is an error, and its element is
+/// made without it (D76 item 5); the error names the attribute, and
+/// `diagnose` reports the same one.
+#[test]
+fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
+    let src = r#"<point name="p" x="1" hideOffGraphIndicator="false"/><number name="n">3</number>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(doc.value("n", "value"), Some(3.0));
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.component_type(p),
+        ComponentType::Point,
+        "the point is made"
+    );
+    assert_eq!(doc.value("p", "x"), Some(1.0));
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(errs[0].code, "cells-unsupported-attribute");
+    assert!(
+        errs[0].message.contains("'hideOffGraphIndicator'") && errs[0].message.contains("<point>"),
+        "{}",
+        errs[0].message
+    );
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// An author's `<document>` with such an attribute: the attribute is an
+/// error and ignored (D76 item 5, DIAG-5), and the document loads with
+/// its content (once a panic in the check's and the build's aggregates).
+#[test]
+fn a_document_with_an_attribute_nothing_reads_loads() {
+    let src = r#"<document lang="es"><table name="t"/><answer>x</answer></document>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        errors(doc.diagnostics()).len(),
+        1,
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported-attribute" && d.message.contains("'lang'")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// Every element with such an attribute is reported in one load, each on
+/// its own node, and each element, its content included, is made.
+#[test]
+fn every_unread_attribute_is_reported_at_once() {
+    let src = r#"<number name="a" simplify>1</number>
+        <p name="p" disabled><number name="b" simplify>2</number></p>
+        <number name="c">3</number>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(doc.value("c", "value"), Some(3.0));
+    assert_eq!(doc.value("b", "value"), Some(2.0));
+    let errs = errors(doc.diagnostics());
+    let mut messages: Vec<_> = errs.iter().map(|d| d.message.as_str()).collect();
+    messages.sort();
+    assert_eq!(errs.len(), 3, "{messages:?}");
+    assert!(messages[0].contains("'disabled'") && messages[0].contains("<p>"));
+    assert!(messages[1].contains("'simplify'") && messages[1].contains("<number>"));
+    assert!(messages[2].contains("'simplify'") && messages[2].contains("<number>"));
+}
+
+/// An attribute a renderer reads is not refused: one every type may carry
+/// (`styleNumber`, `displayDecimals`) or one a type declares as its
+/// renderer's (`to` on a `<ref>`), in any case. Nor is anything inside the
+/// normalizer's own elements, such as a repeat's `indexName`.
+#[test]
+fn presentation_attributes_and_the_normalizers_elements_are_not_refused() {
+    let src = r#"<graph><point name="p" x="1" styleNumber="2" DISPLAYDECIMALS="1"/></graph>
+        <p><ref to="https://doenet.org">Doenet</ref></p>
+        <repeatForSequence name="r" from="1" to="2" indexName="i"><number name="k">$i</number></repeatForSequence>"#;
+    let doc = load(src).unwrap();
+    assert!(
+        errors(doc.diagnostics()).is_empty(),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(doc.value("p", "x"), Some(1.0));
+    assert_eq!(doc.value("r[2].k", "value"), Some(2.0));
+}
+
+#[test]
+fn a_cycle_is_reported_on_the_component_it_names_and_the_rest_renders() {
+    let src = r#"<point name="a" x="$b.x"/><point name="b" x="$a.x"/><number name="ok">3</number>"#;
+    let doc = load(src).expect("a cycle boxes, not fails");
+    assert_eq!(doc.value("ok", "value"), Some(3.0));
+    let list = diagnose_src(src);
+    let cycle = list
+        .iter()
+        .find(|d| d.code == "doenet-e0005")
+        .unwrap_or_else(|| panic!("{list:?}"));
+    assert!(cycle.node.is_some(), "{cycle:?}");
+}
+
+#[test]
+fn accessibility_findings_are_structural() {
+    let list = diagnose_src(
+        r#"<graph name="g1"/>
+           <graph name="g2"><shortDescription>A graph</shortDescription></graph>
+           <graph name="g3" decorative/>
+           <mathInput name="m1"/>
+           <mathInput name="m2"><shortDescription>first</shortDescription></mathInput>
+           <mathInput name="m3" labelIsName/>
+           <numberInput name="n1"><label>n</label></numberInput>"#,
+    );
+    let a11y: Vec<_> = list
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Accessibility)
+        .collect();
+    assert_eq!(a11y.len(), 2, "{list:?}");
+    assert_eq!(a11y[0].code, "doenet-a0001");
+    assert_eq!(a11y[0].level, Some(1));
+    assert_eq!(
+        a11y[0].args.get("component").map(String::as_str),
+        Some("graph")
+    );
+    assert!(a11y[0].message.contains("`<graph>`"));
+    assert_eq!(a11y[1].code, "doenet-a0003");
+    assert!(
+        a11y[1].message.contains("`<mathInput>`"),
+        "{}",
+        a11y[1].message
+    );
+    // The same list from a load: the elements all stamp.
+    let doc = load(r#"<graph name="g1"/>"#).unwrap();
+    assert_eq!(doc.diagnostics().len(), 1);
+    assert_eq!(doc.diagnostics()[0].code, "doenet-a0001");
+}
+
+/// Lint may run before the compile: an attribute only lint looks up is
+/// still unread, and still refused where nothing else reads it.
+#[test]
+fn lint_records_no_read() {
+    let dast = cells_core::dast::load(
+        dast_json(r#"<graph decorative/><mathInput label="x" labelIsName/>"#).as_bytes(),
+    )
+    .unwrap();
+    assert!(cells_core::lint(&dast).is_empty());
+    let n_attrs: u32 = NodeId::below(dast.len())
+        .map(|n| dast.attrs(n).len() as u32)
+        .sum();
+    assert!(n_attrs >= 3);
+    for n in NodeId::below(dast.len()) {
+        for a in dast.attrs(n) {
+            assert!(!dast.attr_read(a), "{} read", dast.attr_name(a));
+        }
+    }
+}
+
+#[test]
+fn a_rebuild_keeps_the_boxes_and_adds_nothing() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="1"/>
+           <boolean name="f">true</boolean><point name="q" x="1" draggable="$f $f"/>
+           <repeatForSequence name="r" length="$n"><number name="x">1</number></repeatForSequence>"#,
+    )
+    .unwrap();
+    let before = doc.diagnostics().to_vec();
+    assert_eq!(errors(&before).len(), 1);
+    let cell = doc.cell("n", "value").unwrap();
+    let out = doc.request(&[Request { cell, value: 3.0 }]);
+    assert!(out.rebuilt && out.rebuild_error.is_none(), "{out:?}");
+    assert_eq!(doc.diagnostics(), &before[..]);
+}
+
+/// Every golden document and fixture: `diagnose` is the same list however
+/// many times it runs, and what each load at any seed reports, before and
+/// after its counts move, is within it.
+#[test]
+fn every_load_reports_within_the_exhaustive_list() {
+    let docs = documents();
+    assert!(docs.len() >= 10, "the golden set is missing");
+    for (name, bytes) in &docs {
+        let dast = cells_core::dast::load(bytes).unwrap();
+        let list = diagnose(&dast);
+        assert_eq!(list, diagnose(&dast), "{name}: diagnose is not stable");
+        let all = keys(&list);
+        for seed in 0..4u64 {
+            let Ok((mut doc, _)) = Document::load(
+                bytes,
+                LoadOptions {
+                    seed,
+                    ..Default::default()
+                },
+            ) else {
+                // A load fails only for what has no element to box (a
+                // cycle), which the list carries without a node.
+                assert!(list.iter().any(|d| d.node.is_none()), "{name} seed {seed}");
+                continue;
+            };
+            let own = keys(doc.diagnostics());
+            assert!(
+                own.is_subset(&all),
+                "{name} seed {seed}: {:?} not in {:?}",
+                own.difference(&all),
+                all
+            );
+            for count in [0.0, 3.0] {
+                let requests: Vec<Request> = doc
+                    .structure
+                    .repeats
+                    .clone()
+                    .iter()
+                    .map(|r| Request {
+                        cell: count_cell(&doc, r),
+                        value: count,
+                    })
+                    .collect();
+                if requests.is_empty() {
+                    break;
+                }
+                // A count is no input's prop: moving it is unchecked.
+                let out = cells_core::testing::request_unchecked(&mut doc, &requests);
+                assert!(
+                    out.rebuild_error.is_none(),
+                    "{name} seed {seed} count {count}: {out:?}"
+                );
+                let own = keys(doc.diagnostics());
+                assert!(
+                    own.is_subset(&all),
+                    "{name} seed {seed} count {count}: {own:?}"
+                );
+            }
+        }
+    }
+}
+
+fn count_cell(doc: &Document, r: &Repeat) -> cells_core::CellIdx {
+    let pi = doc.component_type(r.comp).count_prop().unwrap();
+    doc.comp_cells(r.comp)[pi]
+}
+
+/// (name, DAST bytes) of every golden document, `sir`, and every
+/// generated fixture present.
+fn documents() -> Vec<(String, Vec<u8>)> {
+    let root = repo_root();
+    let mut sources: Vec<_> = std::fs::read_dir(root.join("crates/cells-bench/golden"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "doenet"))
+        .collect();
+    sources.sort();
+    sources.push(root.join("fixtures/sir.doenet"));
+    let mut out: Vec<(String, Vec<u8>)> = sources
+        .iter()
+        .filter(|p| p.exists())
+        .map(|p| {
+            let src = std::fs::read_to_string(p).unwrap();
+            (stem(p), dast_json(&src).into_bytes())
+        })
+        .collect();
+    let mut generated: Vec<_> = std::fs::read_dir(root.join("fixtures"))
+        .map(|d| d.flatten().map(|e| e.path()).collect())
+        .unwrap_or_default();
+    generated.retain(|p| p.extension().is_some_and(|x| x == "json"));
+    generated.sort();
+    for p in generated {
+        out.push((stem(&p), std::fs::read(&p).unwrap()));
+    }
+    out
+}
+
+fn stem(p: &Path) -> String {
+    p.file_stem().unwrap().to_string_lossy().into_owned()
+}
+
+/// Errors planning finds are boxed where they arise, so a document with
+/// several independent ones plans once, not once per error.
+#[test]
+fn independent_errors_plan_once() {
+    let dast = cells_core::dast::load(
+        dast_json(
+            r#"<boolean name="f">true</boolean><point name="a" x="1" draggable="$f $f"/><number name="b" hide="$f )">2</number>
+               <bogusTag name="c"/><p><otherBogusTag/> and $b</p><number name="d">4</number>"#,
+        )
+        .as_bytes(),
+    )
+    .unwrap();
+    cells_core::trace::start();
+    let list = diagnose(&dast);
+    let plans = cells_core::trace::finish()
+        .iter()
+        .filter(|s| s.name == "plan")
+        .count();
+    assert_eq!(errors(&list).len(), 4, "{list:?}");
+    assert_eq!(plans, 1);
+}
+
+/// An element boxed where it fails takes what is under it along: its
+/// children and its repeat's body are not built or diagnosed, and a
+/// reference to them reads as undefined.
+#[test]
+fn what_is_under_a_box_is_not_built() {
+    let src = r#"<graph name="g" xMin="1+"><point name="A" x="2+"/></graph>
+        <repeatForSequence name="r" length="3+"><number name="x">4+</number></repeatForSequence>
+        <number name="n">$A.x</number><number name="m">$r[1].x</number><number name="k">5</number>"#;
+    let doc = load(src).unwrap();
+    let errs = errors(doc.diagnostics());
+    assert_eq!(errs.len(), 2, "{errs:?}");
+    assert!(
+        errs.iter()
+            .all(|e| e.message.contains("1+") || e.message.contains("3+")),
+        "{errs:?}"
+    );
+    assert!(doc.value("n", "value").unwrap().is_nan());
+    assert!(doc.value("m", "value").unwrap().is_nan());
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// Outlining settles a `<math>`'s type from its own text, each `$ref` one
+/// token, and its planner plans it as that type.
+#[test]
+fn a_maths_type_is_settled_from_its_text() {
+    // Every `<math>` is a math, a tuple holding its entries (ADR 0064 §1).
+    let src = r#"<number name="n">2</number>
+        <math name="a">($n, 2)</math><math name="b">(1, $n, 3)</math>
+        <math name="d">($n)</math><math name="e">x + $n</math><math name="g"/>
+        <number name="ax">$a.x</number>"#;
+    let doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    for name in ["a", "b", "d", "e", "g"] {
+        assert_eq!(
+            doc.component_type(doc.resolve_path(name).unwrap()),
+            ComponentType::Math,
+            "{name}"
+        );
+    }
+    assert_eq!(
+        (doc.value("ax", "value"), doc.value("d", "value")),
+        (Some(2.0), Some(2.0))
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("b").unwrap()),
+        "(1, 2, 3)"
+    );
+}
+
+/// An extend of an element that fails while planning is boxed when linking
+/// with the referent as its cause, whichever is written first.
+#[test]
+fn an_extend_of_an_element_boxed_while_planning_is_boxed_in_any_order() {
+    let p = r#"<point name="P" x="1" y="1" draggable="$f $f"/>"#;
+    let q = r#"<point name="Q" extend="$P" x="2"/>"#;
+    let r = r#"<point name="R" extend="$Q"/>"#;
+    for src in [
+        format!(r#"<boolean name="f">true</boolean><graph>{p}{q}{r}</graph>"#),
+        format!(r#"<boolean name="f">true</boolean><graph>{r}{q}{p}</graph>"#),
+    ] {
+        let doc = load(&src).unwrap();
+        let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
+        codes.sort();
+        assert_eq!(
+            codes,
+            [
+                "cells-banned",
+                "cells-boxed-referent",
+                "cells-boxed-referent",
+            ],
+            "{src}"
+        );
+        assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
+    }
+}
+
+/// An element that fails after a container copy cloned what is under it
+/// is boxed in place, and the copy is boxed with its clones when linking:
+/// the document compiles once.
+#[test]
+fn a_failure_under_a_cloned_subtree_compiles_once() {
+    for (src, plans_wanted, cause) in [
+        // Fails while planning.
+        (
+            r#"<graph name="C" extend="$X"/><graph name="A" xMin="1+"><graph name="X"><point name="p" x="1"/></graph></graph><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            1,
+            "1+",
+        ),
+        // Fails while outlining, as a container copy of a repeat (an
+        // extend that names nothing no longer fails, ADR 0073); the unread
+        // attribute is boxed in place, and takes no plan of its own (ADR
+        // 0030).
+        (
+            r#"<graph name="R"><repeatForSequence length="2"><point/></repeatForSequence></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
+            1,
+            "cannot copy",
+        ),
+    ] {
+        let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+        cells_core::trace::start();
+        let list = diagnose(&dast);
+        let plans = cells_core::trace::finish()
+            .iter()
+            .filter(|s| s.name == "plan")
+            .count();
+        let messages: Vec<_> = errors(&list).iter().map(|d| d.message.clone()).collect();
+        assert!(messages[0].contains("'$X'"), "{messages:?}");
+        assert!(messages[1].contains(cause), "{messages:?}");
+        assert!(messages.last().unwrap().contains("$f )"), "{messages:?}");
+        assert_eq!(plans, plans_wanted, "{src}");
+        let doc = load(src).unwrap();
+        assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()), "{src}");
+    }
+}
+
+/// A clone reads its original: an original boxed for its own error after
+/// it was cloned takes its clone along silently, the original's error the
+/// only diagnostic; the copy itself stands, and a reference to the clone
+/// reads as undefined.
+#[test]
+fn a_clone_of_an_element_boxed_later_is_boxed_silently() {
+    let src = r#"<boolean name="f">true</boolean><graph name="X"><point name="p" x="1" draggable="$f $f"/><point name="q" x="2"/></graph>
+        <graph name="C" extend="$X"/><number name="n">$C.p.x</number><number name="m">$C.q.x</number>"#;
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    cells_core::trace::start();
+    let list = diagnose(&dast);
+    let plans = cells_core::trace::finish()
+        .iter()
+        .filter(|s| s.name == "plan")
+        .count();
+    assert_eq!(plans, 1);
+    let errs = errors(&list);
+    assert_eq!(errs.len(), 1, "{list:?}");
+    assert!(errs[0].message.contains("'draggable'"), "{errs:?}");
+    let doc = load(src).unwrap();
+    assert!(doc.value("n", "value").unwrap().is_nan());
+    assert_eq!(doc.value("m", "value"), Some(2.0));
+    assert_eq!(
+        doc.component_type(doc.resolve_path("C").unwrap()),
+        ComponentType::Graph
+    );
+    assert_eq!(keys(&list), keys(doc.diagnostics()));
+}
+
+/// An element with an attribute nothing read is made without it, found
+/// when linking, so the document plans once. A point that is a box under
+/// it is one error; a reference into it reads undefined, and an extend of
+/// it is boxed with it as the cause.
+#[test]
+fn an_unread_attribute_boxes_nothing_and_plans_once() {
+    let src = r#"<boolean name="f">true</boolean><graph name="g" bogus="1"><point name="A" x="1" draggable="$f $f"/></graph>
+        <number name="n">$A.x</number><point name="Q" extend="$A"/>
+        <number name="k">5</number>"#;
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    cells_core::trace::start();
+    let list = diagnose(&dast);
+    let plans = cells_core::trace::finish()
+        .iter()
+        .filter(|s| s.name == "plan")
+        .count();
+    assert_eq!(plans, 1);
+    let mut codes: Vec<_> = errors(&list).iter().map(|d| d.code).collect();
+    codes.sort();
+    assert_eq!(
+        codes,
+        [
+            "cells-banned",
+            "cells-boxed-referent",
+            "cells-unsupported-attribute"
+        ],
+        "{list:?}"
+    );
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.component_type(doc.resolve_path("g").unwrap()),
+        ComponentType::Graph
+    );
+    assert!(doc.value("n", "value").unwrap().is_nan());
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert_eq!(keys(&list), keys(doc.diagnostics()));
+}
+
+/// A reference through an element boxed while planning, and a copy of
+/// what is under it, plan the same whichever is planned first.
+#[test]
+fn what_reads_a_box_made_while_planning_does_not_depend_on_order() {
+    let g = r#"<graph name="g" xMin="1+"><point name="A" x="1"/></graph>"#;
+    let n = r#"<number name="n">$g.A.x</number>"#;
+    let q = r#"<point name="Q" extend="$g.A"/>"#;
+    let k = r#"<number name="k">5</number>"#;
+    let mut seen = None;
+    for src in [format!("{g}{n}{q}{k}"), format!("{n}{q}{k}{g}")] {
+        let doc = load(&src).unwrap();
+        assert!(doc.value("n", "value").unwrap().is_nan(), "{src}");
+        assert_eq!(doc.value("k", "value"), Some(5.0), "{src}");
+        let mut codes: Vec<_> = errors(doc.diagnostics()).iter().map(|d| d.code).collect();
+        codes.sort();
+        assert_eq!(
+            codes,
+            ["cells-bad-attribute-value", "cells-boxed-referent"],
+            "{src}"
+        );
+        assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()), "{src}");
+        let count = errors(doc.diagnostics()).len();
+        assert_eq!(*seen.get_or_insert(count), count);
+    }
+}
+
+/// The codes of a list's errors, sorted, and how often the document was
+/// planned to find them.
+fn error_codes_and_plans(src: &str) -> (Vec<&'static str>, usize) {
+    let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
+    cells_core::trace::start();
+    let list = diagnose(&dast);
+    let plans = cells_core::trace::finish()
+        .iter()
+        .filter(|s| s.name == "plan")
+        .count();
+    let mut codes: Vec<_> = errors(&list).iter().map(|d| d.code).collect();
+    codes.sort();
+    (codes, plans)
+}
+
+/// What an element reads of the graph it sits in is read of an ancestor,
+/// so the tree holds the dependency (ADR 0050, decision 2): a graph that
+/// is boxed while planning takes what is in it with it, in one compile,
+/// and a reference from outside to what is in it is a reference to a box.
+#[test]
+fn what_sits_in_a_boxed_graph_is_boxed_with_it() {
+    let src = r#"<graph name="g" xMin="1+"><parabola name="p"/></graph>
+            <number name="n" extend="$p.vertex.x"/><number name="k">5</number>"#;
+    let (codes, plans) = error_codes_and_plans(src);
+    assert_eq!(codes, ["cells-bad-attribute-value", "cells-boxed-referent"]);
+    assert_eq!(plans, 1);
+    let doc = load(src).unwrap();
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// The same for the nearest container whose `fixed` an element inherits
+/// (ADR 0022): the container is an ancestor, and its box is the
+/// element's. Boxed when sealing, the container is outlined as a box when
+/// compiling again, so what was under it is gone: a reference to it names
+/// nothing (D75).
+#[test]
+fn what_inherits_a_boxed_containers_fixed_is_boxed_with_it() {
+    let src = r#"<point name="f"/>
+        <group name="c" fixed="$f"><point name="P" x="1"/></group>
+        <point name="Q" extend="$P"/><number name="k">5</number>"#;
+    let (codes, plans) = error_codes_and_plans(src);
+    assert_eq!(codes, ["cells-arity-mismatch", "doenet-w0104"]);
+    assert_eq!(plans, 2);
+    let doc = load(src).unwrap();
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert_eq!(keys(&diagnose_src(src)), keys(doc.diagnostics()));
+}
+
+/// Sealing's type checks run once every type is settled, so every element
+/// that fails one is reported by one pass and they are boxed together:
+/// a document with several compiles twice, not once more per failure
+/// (ADR 0050, decision 4). What reads one of them reads a box, and what
+/// is under one reports nothing.
+#[test]
+fn several_type_failures_compile_twice() {
+    let bad = r#"<point x="$p"/>"#;
+    let src = format!(
+        r#"<point name="p"/>{}<number name="k">5</number>
+        <group name="g"><point name="A" x="$p"/><number name="m">$A.x</number></group>
+        <graph name="s" xMin="$p"><point x="$p"/></graph>"#,
+        bad.repeat(5)
+    );
+    let (codes, plans) = error_codes_and_plans(&src);
+    // The five, `A`, and the graph; not the point in the graph.
+    assert_eq!(codes, ["cells-arity-mismatch"; 7], "{codes:?}");
+    assert_eq!(plans, 2);
+    let doc = load(&src).unwrap();
+    assert_eq!(doc.value("k", "value"), Some(5.0));
+    assert!(doc.value("m", "value").unwrap().is_nan());
+    assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+}
+
+/// A line's equation inlines a `<math>` it names, so the reference is in
+/// no source of its plan: the read is recorded, and a math that is a box
+/// boxes the line with the math as its cause (ADR 0050, decision 2),
+/// whichever is written first, directly or through a math between them.
+#[test]
+fn a_line_that_inlines_a_boxed_math_is_boxed_with_it() {
+    let line = r#"<graph><line name="l">y = $b</line></graph>"#;
+    for maths in [
+        r#"<point name="p"/><math name="b" simplify="$p">2x + 1</math>"#,
+        r#"<point name="p"/><math name="a" simplify="$p">x</math><math name="b">2$a + x - x + 1</math>"#,
+    ] {
+        for src in [format!("{maths}{line}"), format!("{line}{maths}")] {
+            let (codes, plans) = error_codes_and_plans(&src);
+            assert_eq!(codes, ["cells-banned", "cells-boxed-referent"], "{src}");
+            assert_eq!(plans, 1, "{src}");
+            let doc = load(&src).unwrap();
+            assert_eq!(doc.value("l", "slope"), None, "{src}");
+            assert_eq!(keys(&diagnose_src(&src)), keys(doc.diagnostics()));
+        }
+    }
+}

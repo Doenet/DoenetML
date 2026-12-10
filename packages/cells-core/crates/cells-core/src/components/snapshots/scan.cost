@@ -1,0 +1,13 @@
+running sums, by every name and by index: cells 15 · essential 0 · constant 15 · instrs 0 · components 7
+running products: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
+running minima and maxima: cells 30 · essential 0 · constant 30 · instrs 0 · components 19
+differences are one fewer than the operands: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+one operand, and none: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
+an operand from an input follows it: cells 13 · essential 1 · constant 9 · instrs 1 · components 7
+a request on an entry cannot change it: cells 14 · essential 1 · constant 13 · instrs 0 · components 7
+a copy has the referent's entries: cells 12 · essential 0 · constant 12 · instrs 0 · components 9
+a piece that is no number makes it symbolic: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
+a math list's entries are the numbers they hold: cells 25 · essential 0 · constant 25 · instrs 0 · components 11
+over math, each entry the expression over its prefix: cells 25 · essential 0 · constant 25 · instrs 0 · components 24
+over a math list of numbers, the numbers; forced, as forced: cells 20 · essential 0 · constant 20 · instrs 0 · components 17
+an operand that becomes an expression makes its entries expressions: cells 14 · essential 2 · constant 9 · instrs 3 · components 7

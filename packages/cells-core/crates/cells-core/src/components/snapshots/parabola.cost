@@ -1,0 +1,12 @@
+a point constrained to it goes to its nearest point: cells 228 · essential 6 · constant 19 · instrs 2 · components 4
+its equation follows its coefficients, numbers folded: cells 225 · essential 6 · constant 12 · instrs 4 · components 5
+nothing given: y = x², each coefficient its own: cells 226 · essential 9 · constant 12 · instrs 2 · components 5
+through one point: its vertex: cells 226 · essential 8 · constant 13 · instrs 2 · components 5
+through two points, with `a` free: cells 229 · essential 11 · constant 13 · instrs 2 · components 7
+through three points: cells 230 · essential 12 · constant 13 · instrs 2 · components 7
+a vertex, and a point dragged onto it: cells 224 · essential 7 · constant 12 · instrs 2 · components 5
+a vertex and a point: cells 228 · essential 10 · constant 13 · instrs 2 · components 6
+a copy overwrites what it gives: cells 634 · essential 4 · constant 30 · instrs 3 · components 5
+too many points: a warning: cells 215 · essential 4 · constant 11 · instrs 1 · components 3
+a vertex and two points: a warning: cells 215 · essential 4 · constant 11 · instrs 1 · components 3
+its curve spans the graph: cells 220 · essential 4 · constant 16 · instrs 1 · components 3

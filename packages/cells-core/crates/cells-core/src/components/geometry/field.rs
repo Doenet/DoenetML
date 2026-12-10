@@ -1,0 +1,289 @@
+//! `<slopeField>` and `<vectorField>` (ADR 0092): a function of `x` and
+//! `y` drawn over the graph as marks on a lattice, a slope field's one
+//! output a mark's slope and a vector field's two an arrow.
+//!
+//! The parser's sugar wraps a field's expression in a `<function
+//! variables="x y">` (or the field's own `variables`), so a field holds
+//! one `<function>` member, planned here as a curve plans its own: its
+//! formula in its variables, or the function its one reference names,
+//! passed through in that function's own variables.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::values::curve::{
+    self as function, formula_binds, n_variables, plan_domain, written_variables,
+};
+use crate::components::{ComponentType, Role};
+use crate::error::{Error, Result};
+use crate::program::Post;
+
+/// What a field is among the two, which its planner reads: how many
+/// outputs its function gives, and how long a mark is by default.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Field {
+    /// The outputs its function must give: 1 for a slope, 2 for a vector.
+    outputs: usize,
+    /// A mark's default length, in pixels.
+    mark_length: f64,
+    /// The other field, which takes a function with the other number of
+    /// outputs, as a warning names it.
+    other: &'static str,
+}
+
+component! {
+    /// A field of marks over a lattice, drawn from its function, each tag
+    /// with the outputs it takes.
+    tags {
+        /// `<slopeField>y - x</slopeField>` or `<slopeField>$f</slopeField>`: a
+        /// mark of slope `f(x, y)` at each point of the lattice, `dx` by `dy`
+        /// from (`xoffset`, `yoffset`), `markLength` pixels long, at most
+        /// `maxMarks`. Its function is `expr` in `variablesExpr` (math cells),
+        /// taking `numInputs` and giving `numOutputs`, with the domain props of
+        /// a function of one input; `haveFunction` is 1 when it has one with
+        /// the outputs it needs. The renderer evaluates it.
+        "slopeField" => Field { outputs: 1, mark_length: 20.0, other: "vectorField" },
+        /// `<vectorField>(y, -x)</vectorField>`: an arrow of `F(x, y)` at each
+        /// point of the lattice, all `markLength` long when `normalize`, else the
+        /// longest.
+        "vectorField" => Field { outputs: 2, mark_length: 24.0, other: "slopeField" },
+    }
+    renders: InGraph,
+    props {
+        haveFunction: by_planner { rendered },
+        expr: by_planner { rendered },
+        variablesExpr: by_planner { rendered },
+        numInputs: by_planner { rendered },
+        numOutputs: by_planner { rendered },
+        domainMin: by_planner { rendered },
+        domainMax: by_planner { rendered },
+        domainMinClosed: by_planner { rendered },
+        domainMaxClosed: by_planner { rendered },
+        dx: by_planner { rendered },
+        dy: by_planner { rendered },
+        xoffset: by_planner { rendered },
+        yoffset: by_planner { rendered },
+        markLength: by_planner { rendered },
+        maxMarks: by_planner { rendered },
+        // A vector field's: every arrow drawn the same length.
+        normalize: by_planner { rendered },
+    }
+    // Its style overrides, over its style's (ADR 0084).
+    presentation { lineStyle, lineWidth }
+    attributes {
+        // Moved onto the `<function>` the parser's sugar wraps the
+        // expression in; one left here does nothing, which the parser
+        // says (`doenet-w0124`).
+        variables: Written,
+        dx: Scalar,
+        dy: Scalar,
+        xoffset: Scalar,
+        yoffset: Scalar,
+        markLength: Scalar,
+        maxMarks: Scalar,
+        normalize: OptFlag,
+    }
+    children: Math { functions: [Function] },
+    planner: Plan(plan),
+}
+
+/// The diagnostic code of a field given a function with the wrong number
+/// of outputs.
+const WRONG_OUTPUTS: &str = "cells-field-outputs";
+
+/// The props of a field's function: whether it has one, its expression,
+/// its variables, its inputs and outputs, and its domain.
+type FieldFunction = ([Wire; 5], [Wire; 4]);
+
+/// Its function, from its `<function>` member; its lattice from its
+/// attributes.
+fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
+    let ty = ctx.component_type();
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ty);
+    let number = |given: Option<Source>, a: Attr, default: f64| {
+        Wire::attr(a, given).unwrap_or_else(|| Wire::constant(default))
+    };
+    let normalize = match &attrs.normalize {
+        Some(_) if field.outputs == 1 => {
+            return Err(Error::Unsupported(format!(
+                "'normalize' on a <{}>: only a <vectorField> takes it",
+                ty.tag()
+            )));
+        }
+        Some(source) => Wire::scalar(source.clone(), GivenId::Attr(attr::normalize, 0)),
+        None => Wire::constant(0.0),
+    };
+    if attrs
+        .children
+        .as_ref()
+        .is_some_and(|nodes| !nodes.is_empty())
+    {
+        return Err(Error::Unsupported(format!(
+            "<{}> whose content is not one <function>",
+            ty.tag()
+        )));
+    }
+    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3]) =
+        match attrs.functions.as_slice() {
+            [] => no_function(),
+            [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "<{}> with several <function>s",
+                    ty.tag()
+                )));
+            }
+        };
+    wiring.set_planned(Planned {
+        haveFunction: have,
+        expr,
+        variablesExpr: variables,
+        numInputs: inputs,
+        numOutputs: outputs,
+        domainMin: d0,
+        domainMax: d1,
+        domainMinClosed: d2,
+        domainMaxClosed: d3,
+        dx: number(attrs.dx, attr::dx, 1.0),
+        dy: number(attrs.dy, attr::dy, 1.0),
+        xoffset: number(attrs.xoffset, attr::xoffset, 0.0),
+        yoffset: number(attrs.yoffset, attr::yoffset, 0.0),
+        markLength: number(attrs.markLength, attr::markLength, field.mark_length),
+        maxMarks: number(attrs.maxMarks, attr::maxMarks, 2500.0),
+        normalize,
+    });
+    Ok(wiring)
+}
+
+/// No function: nothing to draw.
+fn no_function() -> FieldFunction {
+    (
+        [
+            Wire::constant(0.0),
+            Wire::absent(),
+            Wire::absent(),
+            Wire::absent(),
+            Wire::absent(),
+        ],
+        function::whole_line(),
+    )
+}
+
+/// The field's function from its `<function>` member: the function the
+/// member's one reference names, in that function's own variables and
+/// domain, or the member's formula in its variables, with its domain for
+/// one input.
+fn plan_function(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    field: Field,
+    ty: ComponentType,
+    member: &Member,
+) -> Result<FieldFunction> {
+    let f = function::Attrs::of(&member.record);
+    let nodes = f.children.clone().unwrap_or_default();
+    let (toks, _) = ctx.math_tokens(&nodes)?;
+    if let [Token::Cell(p)] = toks[..]
+        && let Some(named) = ctx.reference_type(p)?.filter(|t| names_function(*t))
+    {
+        let mut prop = |name: &'static str| -> Result<Wire> {
+            Ok(if has_prop(named, name) {
+                Source::reference(ctx.with_prop(p, name)?).into()
+            } else {
+                Wire::absent()
+            })
+        };
+        let expr = prop("expr")?;
+        let variables = prop("variablesExpr")?;
+        let inputs = prop("numInputs")?;
+        let outputs = prop("numOutputs")?;
+        let domain = [
+            prop("domainMin")?,
+            prop("domainMax")?,
+            prop("domainMinClosed")?,
+            prop("domainMaxClosed")?,
+        ];
+        // It has a function when the one named gives the outputs it needs
+        // (a piecewise function, one).
+        let have = if has_prop(named, "numOutputs") {
+            let at = wiring.hidden_wire(outputs.clone());
+            let need = wiring.hidden_wire(Wire::constant(field.outputs as f64));
+            Wire::computed(OpSpec::Eq, vec![at, need])
+        } else {
+            Wire::constant(f64::from(field.outputs == 1))
+        };
+        return Ok(([have, expr, variables, inputs, outputs], domain));
+    }
+    let m = tuple_entries(&toks).map_or(1, |entries| entries.len().max(1));
+    if toks.is_empty() || m != field.outputs {
+        if !toks.is_empty() {
+            let needs = if field.outputs == 1 {
+                "one output"
+            } else {
+                "two outputs"
+            };
+            let has = if m == 1 {
+                "1 output".to_string()
+            } else {
+                format!("{m} outputs")
+            };
+            ctx.warn(
+                WRONG_OUTPUTS,
+                &format!(
+                    "`<{}>` needs a function with {needs}, but the one given has {has}. \
+                     `<{}>` is the component for that function.",
+                    ty.tag(),
+                    field.other
+                ),
+            );
+        }
+        return Ok(no_function());
+    }
+    let written = written_variables(ctx, &f)?;
+    let n = written.len().max(1);
+    let vars = n_variables(ctx, written, n);
+    let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();
+    let was = ctx.set_formula_binds(Some(formula_binds(&f)));
+    let id = ctx
+        .math_text(&nodes)
+        .and_then(|mt| ctx.sym_math(&nodes, &mt));
+    ctx.set_formula_binds(was);
+    let id = id?;
+    let variables = if ids.len() == 1 {
+        ids[0]
+    } else {
+        ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")))
+    };
+    let domain = if n == 1 {
+        plan_domain(ctx, wiring, f.domain.as_deref())?.0
+    } else {
+        function::whole_line()
+    };
+    Ok((
+        [
+            Wire::constant(1.0),
+            Source::sym_expr(id, Post::None).into(),
+            Source::sym_expr(variables, Post::None).into(),
+            Wire::constant(n as f64),
+            Wire::constant(m as f64),
+        ],
+        domain,
+    ))
+}
+
+/// Whether `ty` has a prop `name`.
+fn has_prop(ty: ComponentType, name: &str) -> bool {
+    ty.prop_defs().iter().any(|d| d.name == name)
+}
+
+/// Whether a component of type `ty` is a function: a `<function>`, a
+/// derivative or a piecewise function.
+fn names_function(ty: ComponentType) -> bool {
+    ty.plays(Role::Function)
+        || ty.plays(Role::PiecewiseFunction)
+        || (has_prop(ty, "numOutputs") && has_prop(ty, "variablesExpr"))
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "field.spec.rs"]
+mod spec;

@@ -1,0 +1,191 @@
+//! A copy with state is made when it is first shown (ADR 0056, decisions 5
+//! and 6): a build seeds every copy, and one in a case that is closed when
+//! it is built takes its referent's state again when the case first
+//! opens, in a follow-up of the tick that opened it. Saved state holds
+//! which copies are made, and a made copy's snapshot where it differs from
+//! its source.
+
+use std::collections::HashSet;
+use std::sync::Arc;
+
+use super::{Built, CellIdx, CompIdx, Document};
+use crate::build::ScopeId;
+use crate::compile::ir::ElemKey;
+use crate::tick::TickOutcome;
+
+/// How many times one make may rebuild the document and make the copies
+/// the rebuild shows: a bound, not a count any document reaches.
+const MAX_MAKES: u32 = 8;
+
+/// A copy with state as one build made it.
+pub(super) struct CopyMade {
+    pub(super) comp: CompIdx,
+    /// What saved state and the session name it by.
+    pub(super) key: (ScopeId, ElemKey),
+    /// Its seeded cells, each with the cell it takes its value from.
+    pub(super) seeds: Vec<(CellIdx, CellIdx)>,
+}
+
+impl Built {
+    /// Every copy with state, in component order.
+    pub(super) fn copies_made(&self) -> Vec<CopyMade> {
+        let mut out: Vec<CopyMade> = Vec::new();
+        for &(comp, cell, source) in &self.structure.copy_seeds {
+            match out.last_mut() {
+                Some(last) if last.comp == comp => last.seeds.push((cell, source)),
+                _ => {
+                    let i = cell.index() - self.n_const;
+                    let key = (
+                        self.structure.essential_slots[i].0,
+                        self.structure.essential_keys[i].0,
+                    );
+                    out.push(CopyMade {
+                        comp,
+                        key,
+                        seeds: vec![(cell, source)],
+                    });
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether component `c` is shown: every case around it is active.
+    pub(super) fn shown(&self, c: CompIdx) -> bool {
+        let mut at = self.parent(c);
+        while let Some(p) = at {
+            if let Some(active) = self.component_type(p).gate_prop()
+                && self.cells[self.comp_cells(p)[active].index()] != 1.0
+            {
+                return false;
+            }
+            at = self.parent(p);
+        }
+        true
+    }
+}
+
+impl Document {
+    /// Make every copy with state that is shown and not made: each seeded
+    /// cell takes its source's value as it is now, written directly as a
+    /// restore writes, and the copy is made (ADR 0056, decision 5). One
+    /// follow-up, whatever it makes, folded into `out`; nothing when no
+    /// copy is to be made. A rebuild it causes makes the copies that
+    /// rebuild shows.
+    pub(super) fn make_shown_copies(&mut self, out: &mut TickOutcome) {
+        if self.structure.copy_seeds.is_empty() {
+            return;
+        }
+        let mut followed = false;
+        for _ in 0..MAX_MAKES {
+            let writes = self.copy_writes(|_, _| false);
+            if writes.is_none() {
+                return;
+            }
+            if !followed {
+                out.follow_ups += 1;
+                followed = true;
+            }
+            let rebuilt = self.write_seeds(writes.unwrap_or_default(), out);
+            if !rebuilt {
+                return;
+            }
+        }
+    }
+
+    /// The writes that make every shown copy not yet made, which are now
+    /// made, and of a made copy those `reseed` allows; `None` when no copy
+    /// is to be made.
+    fn copy_writes(
+        &mut self,
+        mut reseed: impl FnMut(&Self, CellIdx) -> bool,
+    ) -> Option<Vec<(CellIdx, f64)>> {
+        let mut writes = Vec::new();
+        let mut any = false;
+        let made = self.session.made.clone();
+        let mut newly = Vec::new();
+        for copy in self.copies_made() {
+            let is_made = made.contains(&copy.key);
+            if !is_made && !self.shown(copy.comp) {
+                continue;
+            }
+            for &(cell, source) in &copy.seeds {
+                if !is_made || reseed(self, cell) {
+                    writes.push((cell, self.cells[source.index()]));
+                }
+            }
+            if !is_made {
+                newly.push(copy.key);
+                any = true;
+            }
+        }
+        if newly.is_empty() && writes.is_empty() {
+            return None;
+        }
+        let made = Arc::make_mut(&mut self.session.made);
+        made.extend(newly);
+        (any || !writes.is_empty()).then_some(writes)
+    }
+
+    /// Write `writes` to their essential cells, recompute, and rebuild if
+    /// the structure moved: whether it rebuilt.
+    fn write_seeds(&mut self, writes: Vec<(CellIdx, f64)>, out: &mut TickOutcome) -> bool {
+        let mut changed = Vec::new();
+        for (cell, value) in writes {
+            let old = self.built.cells[cell.index()];
+            if value != old && !(value.is_nan() && old.is_nan()) {
+                self.built.cells[cell.index()] = value;
+                changed.push(cell);
+            }
+        }
+        if changed.is_empty() {
+            return false;
+        }
+        let seen: HashSet<CellIdx> = out.changed.iter().copied().collect();
+        out.changed
+            .extend(changed.iter().copied().filter(|c| !seen.contains(c)));
+        self.recompute();
+        if self.structure_settled() {
+            return false;
+        }
+        match self.rebuild() {
+            Ok(passes) => {
+                out.rebuilt = true;
+                out.rebuild_passes += passes;
+                out.changed.clear();
+                true
+            }
+            Err(e) => {
+                out.rebuild_error = Some(e.to_string());
+                false
+            }
+        }
+    }
+
+    /// After saved state is restored (ADR 0056, decision 6): a copy made
+    /// before the reload takes again, from its source as restored, each
+    /// seeded value the state did not hold, and every copy shown and not
+    /// made is made.
+    pub(super) fn reseed_restored_copies(&mut self) {
+        if self.structure.copy_seeds.is_empty() {
+            return;
+        }
+        for _ in 0..MAX_MAKES {
+            let touched = self.session.touched.clone();
+            let writes = self.copy_writes(|doc, cell| {
+                let at = doc.structure.essential_slots[cell.index() - doc.n_const];
+                !touched.contains(&at)
+            });
+            let Some(writes) = writes else { return };
+            let mut out = TickOutcome::default();
+            if !self.write_seeds(writes, &mut out) {
+                return;
+            }
+        }
+    }
+
+    /// Whether the copy with state made at `key` is made.
+    pub(super) fn copy_is_made(&self, key: (ScopeId, ElemKey)) -> bool {
+        self.session.made.contains(&key)
+    }
+}

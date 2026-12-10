@@ -1,0 +1,8 @@
+/* A text, a number or an image a click is waited on (ADR 0092). */
+.click-target {
+    cursor: pointer;
+}
+.click-target:focus-visible {
+    outline: 2px solid var(--mainBlue, #1a5a99);
+    outline-offset: 2px;
+}

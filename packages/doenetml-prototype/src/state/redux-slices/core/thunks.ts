@@ -14,9 +14,20 @@ import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 
 /**
  * Create a DoenetCoreWorker that is wrapped in Comlink for a nice async API.
+ * The cells core runs only in its own worker (`cells-worker.js`), which
+ * answers the same calls and starts without the other two cores.
  */
-export function createWrappedCoreWorker() {
-    const worker = new Worker(doenetGlobalConfig.doenetWorkerUrl, {
+export function createWrappedCoreWorker(coreType?: CoreType) {
+    let url = doenetGlobalConfig.doenetWorkerUrl;
+    if (coreType === "cells") {
+        if (!doenetGlobalConfig.doenetCellsWorkerUrl) {
+            throw Error(
+                "The cells core needs its own worker (cells-worker.js), which this build does not provide",
+            );
+        }
+        url = doenetGlobalConfig.doenetCellsWorkerUrl;
+    }
+    const worker = new Worker(url, {
         type: "classic",
     });
 
@@ -64,8 +75,14 @@ export const coreThunks = {
 
             // We need to load a new worker
 
-            const worker = createWrappedCoreWorker();
-            await worker.setCoreType(coreType);
+            const worker = createWrappedCoreWorker(coreType);
+            // `CoreWorker` takes "rust" or "javascript"; the cells worker,
+            // which answers the same calls, takes "cells".
+            await (
+                worker as unknown as Comlink.Remote<{
+                    setCoreType(coreType: CoreType): void;
+                }>
+            ).setCoreType(coreType);
             const key = workerCache.length;
             workerCache[key] = { worker, coreType };
             dispatch(_coreReducerActions._setWorkerCacheKey(key));

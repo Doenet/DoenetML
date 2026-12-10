@@ -1,4 +1,5 @@
 import React from "react";
+import { SubmitAllButton } from "./_check-work";
 import { BasicComponentWithPassthroughChildren } from "../types";
 
 /**
@@ -11,5 +12,19 @@ export const _PassThroughWithTag: BasicComponentWithPassthroughChildren<{}> = ({
     node,
     htmlId,
 }) => {
-    return React.createElement(node.name, { id: htmlId }, children);
+    // A `<div>` or `<span>` with section-wide check work (ADR 0097) ends
+    // with its button; an element that can hold nothing (`<br>`) gets no
+    // children at all.
+    const checkWork = (
+        node.data as { props?: { createSubmitAllButton?: boolean } }
+    ).props?.createSubmitAllButton;
+    if (!checkWork) {
+        return React.createElement(node.name, { id: htmlId }, children);
+    }
+    return React.createElement(
+        node.name,
+        { id: htmlId },
+        children,
+        <SubmitAllButton key="submit-all" node={node as any} />,
+    );
 };

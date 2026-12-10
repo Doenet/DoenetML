@@ -25,3 +25,5 @@ const workerBlobUrl = URL.createObjectURL(
     ),
 );
 doenetGlobalConfig.doenetWorkerUrl = workerBlobUrl;
+// Only the inlined worker is at hand, so this build has no cells core.
+doenetGlobalConfig.doenetCellsWorkerUrl = null;

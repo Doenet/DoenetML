@@ -1,0 +1,329 @@
+use std::sync::Arc;
+
+use thiserror::Error;
+
+/// An error the core reports.
+#[derive(Debug, Clone, Error)]
+pub enum Error {
+    /// The DAST JSON handed to the core does not parse or has the wrong shape.
+    #[error("invalid DAST JSON: {0}")]
+    Json(#[source] Arc<serde_json::Error>),
+    /// The bytes handed to the core are malformed binary DAST, or are not UTF-8.
+    #[error("invalid binary DAST: {0}")]
+    WireFormat(String),
+    /// The source uses a tag (or `<division type>`) this core has no component for.
+    #[error("unsupported tag <{0}>")]
+    UnsupportedTag(String),
+    /// A typed list's tag, which `<list>` replaced (D46 part 1, item 6).
+    #[error("<{tag}> is no longer a tag: write {written}")]
+    RetiredListTag {
+        /// The tag as written.
+        tag: String,
+        /// The `<list>` to write instead.
+        written: String,
+    },
+    /// An element carries an attribute that nothing in the core reads, and that
+    /// is not presentation.
+    #[error(
+        "attribute '{attr}' is not supported on <{tag}> in this core: nothing reads it, so the tag is made without it"
+    )]
+    UnsupportedAttribute {
+        /// The element's tag.
+        tag: String,
+        /// The attribute nothing reads.
+        attr: String,
+    },
+    /// Two siblings in one name scope carry the same `name`.
+    #[error("duplicate name '{0}'")]
+    DuplicateName(String),
+    /// A reference's name matches several components visible where it stands.
+    #[error("reference '${0}' is ambiguous: several components with that name are visible")]
+    AmbiguousName(String),
+    /// A reference names no component visible from where it stands.
+    #[error("unknown reference '${0}'")]
+    UnknownName(String),
+    /// A reference `$name.prop` names a prop the component's type does not have.
+    #[error("component '{name}' has no prop '{prop}'")]
+    UnknownProp {
+        /// The component the reference names.
+        name: String,
+        /// The prop it lacks.
+        prop: String,
+    },
+    /// A reference path goes past `$name.prop` (or past what an index allows).
+    #[error("reference path '${0}' is too deep; only $name and $name.prop are supported")]
+    PathTooDeep(String),
+    /// A bare `$name` is read as a value, but its type has no default prop.
+    #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
+    NoDefaultProp(String),
+    /// A reference copies a component whose type cannot be copied.
+    #[error("cannot copy a <{0}>")]
+    UncopyableType(String),
+    /// An element's `extend` names a component of another type that the
+    /// build cannot make one of the element's type: a conversion REF-5
+    /// allows that it does not run yet, or a pair only the build sees.
+    #[error(
+        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and this core cannot make one of it yet"
+    )]
+    ExtendTypeMismatch {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the component it names.
+        referent_type: String,
+        /// The tag of the extending element.
+        component_type: String,
+    },
+    /// An element's `extend` names a component no chain of relations makes
+    /// one of the element's type (ADR 0076 §3): which relation is missing,
+    /// and the form that works (DIAG-3).
+    #[error(
+        "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and nothing it stands in as or converts to is one{hint}"
+    )]
+    ExtendNotA {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the component it names.
+        referent_type: String,
+        /// The tag of the extending element.
+        component_type: String,
+        /// The form that works, after `. `, or empty.
+        hint: String,
+    },
+    /// An input's `extend` names a value: an input is not its value (REF-5,
+    /// D26; the principles' `doenet-e0062`).
+    #[error(
+        "a <{component_type}> cannot be made from a <{referent_type}> (extend=\"${referent}\"): an input is not the value it holds. To edit ${referent}, write <{component_type} bindValueTo=\"${referent}\"/>; to start from its value, write <{component_type} prefill=\"${referent}\"/>"
+    )]
+    InputFromValue {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the value it names.
+        referent_type: String,
+        /// The input's tag.
+        component_type: String,
+    },
+    /// A reference names a component boxed by an error of its own, so the reader
+    /// is boxed too (ADR 0027).
+    #[error("'${0}' names a component with an error of its own, so this cannot be planned from it")]
+    BoxedReferent(String),
+    /// A reference supplies a prop with a different number of cells than the prop
+    /// takes.
+    #[error(
+        "prop '{prop}' of <{component_type}> expects {expected} cell(s) but the reference supplies {got}"
+    )]
+    ArityMismatch {
+        /// The tag of the component whose prop is supplied.
+        component_type: String,
+        /// The prop.
+        prop: String,
+        /// The cells the prop takes.
+        expected: usize,
+        /// The cells the reference supplies.
+        got: usize,
+    },
+    /// An attribute that takes a number holds no number (text that is no
+    /// number, a blank) or a number out of its range; one that takes a
+    /// reference holds something else.
+    #[error("attribute '{attr}' cannot be '{text}': it takes a number or a reference")]
+    BadValue {
+        /// The attribute.
+        attr: String,
+        /// Its text, or the value it came to.
+        text: String,
+    },
+    /// A `<constrainToGrid>` parameter that must be a literal number is not one.
+    #[error("attribute '{0}' must be a literal number")]
+    BadLiteralParam(String),
+    /// Values depend on each other in a loop, at load or in a later build.
+    #[error("dependency cycle involving component '{0}'")]
+    Cycle(String),
+    /// A reference's index has a form the core cannot plan.
+    #[error(
+        "index in '${0}' is not supported: a repeat, collect or point list takes a literal integer, an iteration index name (plus or minus a literal) or one reference to a cell; a point's coordinates and a list's points take a literal integer or one reference to a cell"
+    )]
+    DynamicIndex(String),
+    /// A reference's index is not a number. One that is a number but names
+    /// no entry reads the missing value instead (ADR 0041).
+    #[error("bad index in '${0}'")]
+    BadIndex(String),
+    /// A reference indexes a component that is neither a repeat nor a collect.
+    #[error(
+        "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
+    )]
+    NotIndexable(String),
+    /// A literal index that names none of the entries its referent is
+    /// written with: the reference can never give anything (D75; a
+    /// well-formedness check, ADR 0105 §3).
+    #[error("'${display}[{entry}]' can never give anything: {referent} {has}")]
+    NoEntry {
+        /// The reference as written, before the index.
+        display: String,
+        /// The entry it asks for.
+        entry: i64,
+        /// What it indexes, as written.
+        referent: String,
+        /// How many entries that has: "has 2 entries", "has no entries".
+        has: String,
+    },
+    /// A reference names one iteration of a repeat whose template has several
+    /// component children, without naming which.
+    #[error("'${0}' names an iteration with {1} component children, so it needs a child name")]
+    AmbiguousIteration(String, usize),
+    /// A `<collect>`'s `componentType` is not a known tag.
+    #[error("<collect> componentType '{0}' is not a known tag")]
+    BadCollectType(String),
+    /// A `<collect>` lacks its `from` reference or its `componentType`.
+    #[error("<collect> needs a 'from' reference and a 'componentType'")]
+    BadCollect,
+    /// Math text in the source, or typed into a `<mathInput>`, does not parse or
+    /// has the wrong number of entries.
+    #[error("cannot parse math '{text}': {reason}")]
+    BadMath {
+        /// The math text.
+        text: String,
+        /// Why it does not parse.
+        reason: String,
+    },
+    /// The source (or saved state) uses something this core does not implement,
+    /// such as a tuple too long or a `<selectFromSequence>` of letters.
+    #[error("unsupported: {0}")]
+    Unsupported(String),
+    /// A `<math>` written in a list with a comma outside brackets
+    /// (`doenet-e0098`): a math is one value (D81).
+    #[error(
+        "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
+    )]
+    MathListInList(String),
+    /// A comma outside brackets in a type's one math value, its content or
+    /// an attribute (`doenet-e0098`, D81): the message says what to write
+    /// instead (`one_value::comma_message`).
+    #[error("{0}")]
+    MathCommas(String),
+    /// Places that each take their type from the next, in a cycle (ADR
+    /// 0076 §4): the chain.
+    #[error("a type that depends on itself: {0}")]
+    TypeCycle(String),
+    /// A field of an answer's responses naming none of them
+    /// (`doenet-e0101`, D84).
+    #[error("'${0}' names no response of the answer: name an input it records")]
+    NoResponse(String),
+    /// An answer's one response named where it has several
+    /// (`doenet-e0102`, D84 item 3).
+    #[error(
+        "'${0}' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
+    )]
+    SeveralResponses(String),
+    /// A place whose chain of "same as" places ends at types that are no
+    /// one type (ADR 0076 §4): the chain and the types.
+    #[error("{chain}, which are of more than one type ({types}): give them one type")]
+    TypeChainSeveral {
+        /// The chain, as an author reads it.
+        chain: String,
+        /// The types at its end.
+        types: String,
+    },
+    /// A `<list>`, `<sort>` or `<shuffle>` whose items share no type
+    /// (`doenet-e0076`, COLL-4).
+    #[error("a <{tag}> of items of more than one type: {kinds}")]
+    ListKindsMix {
+        /// The element's tag.
+        tag: String,
+        /// The types its items have, as named for an author.
+        kinds: String,
+    },
+    /// A `<list type>` naming no type of list (`doenet-e0099`).
+    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    ListTypeUnknown(String),
+    /// Saved state handed to the core was written by another core release.
+    #[error("saved state from core release {saved} cannot be restored by release {core}")]
+    OtherRelease {
+        /// The release that wrote the state.
+        saved: String,
+        /// This core's release.
+        core: String,
+    },
+    /// The source uses a form the core forbids by design, such as copying a whole
+    /// `<select>` or an index after an interface name.
+    #[error("not allowed: {0}")]
+    Banned(String),
+    /// A build after the load hit an error the load's checks should have caught
+    /// (a core bug).
+    #[error(
+        "a build after the load found an error the load did not report, which the core must never let happen: {0}"
+    )]
+    Unchecked(String),
+    /// Compiling planned an element it then cannot build (a core bug).
+    #[error("the core planned an element it cannot build (a core bug): {0}")]
+    Internal(String),
+    /// A reference reached a container copy whose clones outlining has not
+    /// made yet. Never reported, but as a core bug.
+    #[error("a container copy's clones were read before outlining made them (a core bug)")]
+    AwaitsClones {
+        /// The template that holds the container copy.
+        template: u32,
+        /// The container copy's element in that template.
+        elem: u32,
+    },
+    /// A load-time choice reads a value a student can change (ADR 0037).
+    #[error(
+        "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
+    )]
+    ChoiceNotConstant {
+        /// The choice's tag.
+        tag: String,
+        /// The attribute that makes the choice.
+        attr: String,
+        /// The attribute's text.
+        text: String,
+        /// What it reads that a student can change.
+        reason: String,
+    },
+    /// A load-time choice that some draw or some scope could not make
+    /// (ADR 0014, ADR 0037).
+    #[error("<{tag}>: {reason}")]
+    ChoiceDomain {
+        /// The choice's tag.
+        tag: String,
+        /// Why the choice cannot be made.
+        reason: String,
+    },
+    /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
+    /// it keeps its referent's random choices, so it cannot draw again.
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot give `{attr}`, which decides them; use copy to draw again"
+    )]
+    CopyWithStateRedraws {
+        /// The referent, as written.
+        referent: String,
+        /// The attribute written.
+        attr: String,
+    },
+    /// A `copyWithState` adds children a draw chooses among (ADR 0056).
+    #[error(
+        "copyWithState keeps the random choices of '${referent}', so it cannot add options to choose among; use copy to draw again"
+    )]
+    CopyWithStateAddsOptions {
+        /// The referent, as written.
+        referent: String,
+    },
+    /// A reference uses an interface name of a `<select>` or
+    /// `<conditionalContent>` that not every branch has, with one type.
+    #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]
+    NotInInterface {
+        /// The choice, as labelled for authors.
+        choice: String,
+        /// The interface name.
+        name: String,
+        /// Which branch lacks it, or gives it another type.
+        reason: String,
+    },
+}
+
+/// The core's result type, failing with [`enum@Error`].
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<serde_json::Error> for Error {
+    fn from(e: serde_json::Error) -> Error {
+        Error::Json(Arc::new(e))
+    }
+}

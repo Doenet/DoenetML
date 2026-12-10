@@ -1,0 +1,329 @@
+<!-- Every component type the cells core has, placed where it can be drawn: in
+     text, and in a graph. The prototype's cells prerender test renders it
+     through the cells bridge and fails on any element no renderer draws, and
+     on any component type of the core this document does not use: a type
+     added to the core is added here, with its renderer. -->
+<variantControl numVariants="2" />
+<setup>
+    <number name="n">3</number>
+    <text name="t">dog</text>
+    <boolean name="b">true</boolean>
+    <function name="f">x^2</function>
+    <point name="P1">(0,0)</point>
+    <point name="P2">(1,1)</point>
+    <point name="P3">(2,3)</point>
+    <line name="l1" through="(0,0) (1,1)" />
+    <line name="l2" through="(0,1) (1,0)" />
+    <functionIterates name="it" function="$f" initialValue="1" numIterates="3" />
+    <styleDefinitions>
+        <styleDefinition styleNumber="9" lineColor="#000000" />
+    </styleDefinitions>
+</setup>
+
+<section>
+    <title>Text</title>
+    <p>
+        <em>e</em> <alert>a</alert> <term>t</term> <q>q</q> <sq>s</sq>
+        <c>c</c> <attr>at</attr> <span>sp</span> <tag>t</tag> <tagc>tc</tagc>
+        <tage>te</tage> 1<ndash />2<mdash />3<nbsp />4<ellipsis /><lq />x<rq />
+        <lsq />y<rsq /><br />
+    </p>
+    <hr />
+    <div>d</div>
+    <pre>pr</pre>
+    <blockQuote>bq</blockQuote>
+    <ol>
+        <li>a</li>
+    </ol>
+    <ul>
+        <li>b</li>
+    </ul>
+    <p>Hi<footnote>See page 3.</footnote></p>
+    <p><m>y</m></p>
+    <md>
+        <mrow>x</mrow>
+        <mrow>y</mrow>
+    </md>
+    <me>x^2</me>
+    <men>a^2 + b^2 = c^2</men>
+    <mdn>
+        <mrow>x = 1</mrow>
+        <mrow numbered="false">y = 2</mrow>
+    </mdn>
+    <latex>\frac{1}{2}</latex>
+</section>
+
+<subsection />
+<subsubsection />
+<problem />
+<exercise />
+<example />
+<question />
+<activity />
+<definition />
+<note />
+<theorem>
+    <statement>s</statement>
+    <proof><p>p</p></proof>
+</theorem>
+<paragraphs />
+<objectives />
+<part />
+<task />
+<problems />
+<exercises />
+<division type="section" />
+<introduction>i</introduction>
+<page><p>On a page.</p></page>
+<image source="https://example.com/i.png" width="120px">
+    <shortDescription>An image</shortDescription>
+</image>
+<p>Inline <image source="doenet:abc" displayMode="inline" decorative /></p>
+<video youtube="dQw4w9WgXcQ"><shortDescription>A video</shortDescription></video>
+<conclusion>c</conclusion>
+<aside><title>A</title><p>z</p></aside>
+<aside collapsible="false"><p>open</p></aside>
+<hint><p>h</p></hint>
+<solution><p>s</p></solution>
+<figure><caption>A figure</caption><p>x</p></figure>
+<table>
+    <title>T</title>
+    <tabular>
+        <col width="25%" halign="center" />
+        <row><cell>1</cell></row>
+    </tabular>
+</table>
+<spreadsheet>
+    <row><cell>1</cell></row>
+</spreadsheet>
+<sideBySide widths="40% 60%"><p>a</p><p>b</p></sideBySide>
+<sbsGroup widths="30% 70%">
+    <sideBySide><p>a</p><p>b</p></sideBySide>
+</sbsGroup>
+<stack><p>c</p></stack>
+<pretext><article><p>x</p></article></pretext>
+<pretext><book><p>y</p></book></pretext>
+<p><ref to="https://doenet.org">d</ref></p>
+
+<section>
+    <title>Values</title>
+    <p>
+        $n $t $b <math>x+1</math> <evaluate function="$f" input="2" />
+        <clampNumber lowerValue="0" upperValue="1">5</clampNumber>
+        $it.iterates
+        <list type="number">1 2 3</list> <list type="text">a b</list>
+        <list name="ml">x y+1</list> $ml[2]
+        <list type="boolean">true false</list>
+        <list>1 2 3</list> <list type="text">a b</list>
+        <list><ref to="https://doenet.org">a</ref><ref to="https://doenet.org">b</ref></list>
+        <list>(1,2) (3,4)</list>
+        <integer>3.7</integer> <intComma>25236501.35</intComma>
+        <coords>(1,2)</coords>
+        <extractMath type="operand" operandNumber="2">a+b/c</extractMath>
+        <extractMathOperator>x+y</extractMathOperator>
+    <me>x^3</me> <men>e = mc^2</men> <isBlank>x</isBlank>
+    <mdn><mrow>z = 3</mrow></mdn>
+        <pluralize>dog</pluralize>
+    </p>
+    <p>
+        <abs>-3</abs> <sign>-2</sign> <floor>2.5</floor> <ceil>2.5</ceil>
+        <round>2.5</round> <setSmallToZero>1e-20</setSmallToZero>
+        <wrapNumberPeriodic lowerValue="0" upperValue="5">7</wrapNumberPeriodic>
+        <sum>1 2</sum> <product>2 3</product> <mean>1 2</mean>
+        <median>1 2 3</median> <variance>1 2</variance>
+        <standardDeviation>1 2</standardDeviation> <count>1 2</count>
+        <min>1 2</min> <max>1 2</max> <mod>7 3</mod> <gcd>4 6</gcd>
+        <lcm>4 6</lcm> <argMin>3 1 4</argMin> <argMax>3 1 4</argMax>
+        <indexOf target="20">10 20 30</indexOf>
+        <searchSorted target="25">10 20 30</searchSorted>
+    </p>
+    <p>
+        <and>true false</and> <or>true false</or> <xor>true false</xor>
+        <iff>true true</iff> <implies>true false</implies> <not>true</not>
+        <isInteger>2</isInteger> <isNumber>2</isNumber>
+        <isBetween limits="3 5">4</isBetween>
+        <isBlank>x</isBlank>
+    </p>
+    <p>
+        <cumulativeSum>30 45 12</cumulativeSum>
+        <cumulativeProduct>1 2 3</cumulativeProduct>
+        <cumulativeMin>3 1 2</cumulativeMin>
+        <cumulativeMax>1 3 2</cumulativeMax>
+        <differences>1 4 9</differences> <sort type="number">3 1 2</sort>
+        <shuffle>1 2 3</shuffle> <sequence from="1" to="5" />
+        <selectRandomNumbers from="3" to="5" /> <sampleRandomNumbers />
+        <selectPrimeNumbers /> <samplePrimeNumbers />
+        <sortIndices>30 10 20</sortIndices>
+        <tally categories="1 2 3">1 2 2 3</tally>
+        <binCounts bins="0 1 2">0.5 1.5 1.2</binCounts>
+        <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="5 3 2" numDraws="4" />
+        <selectFromSequence from="1" to="10" />
+        <select><option>a</option><option>b</option></select>
+    </p>
+    <p>
+        <repeatForSequence from="1" to="3" valueName="v">$v</repeatForSequence>
+        <repeat for="$it.iterates" valueName="w">$w</repeat>
+        <asList><number>1</number><number>2</number></asList>
+        <group><text>g</text></group>
+    </p>
+    <summaryStatistics statisticsToDisplay="mean median count">2 4 9</summaryStatistics>
+    <conditionalContent>
+        <case condition="$n=3"><p>three</p></case>
+    </conditionalContent>
+    <feedback condition="$b"><p>Right!</p></feedback>
+</section>
+
+<section>
+    <title>Inputs</title>
+    <matrix name="m22"><row>1 2</row><row>3 4</row></matrix>
+    <cascade>
+        <section><p>Step one</p></section>
+        <section><p>Step two</p></section>
+        <cascadeMessage><p>Done.</p></cascadeMessage>
+    </cascade>
+    <p>
+        <numberInput><label>N</label></numberInput>
+        <slider from="0" to="10"><label>S</label></slider>
+        <booleanInput><label>B</label></booleanInput>
+        <mathInput><label>M</label></mathInput>
+        <textInput><label>T</label></textInput>
+        <fractionInput prefillNumerator="1"><label>F</label></fractionInput>
+        <matrixInput prefill="(1,2)" showSizeControls label="Grid" />
+        <matrixInput bindValueTo="$m22" label="Bound" />
+        <choiceInput>
+            <label>C</label>
+            <choice>a</choice>
+            <choice>b</choice>
+        </choiceInput>
+        <choiceInput selectMultiple>
+            <label>Several</label>
+            <choice>a</choice>
+            <choice>b</choice>
+        </choiceInput>
+    </p>
+    <answer name="ansX">x</answer>
+    <callAction target="$ansX" actionName="submitAnswer">
+        <label>Submit</label>
+    </callAction>
+    <answer>
+        <mathInput name="mi"><label>Answer</label></mathInput>
+        <award><when>$mi = x</when></award>
+    </answer>
+    <answer numAwardsCredited="2" colorInputsSeparately>
+        <mathInput name="sepA" />
+        <mathInput name="sepB" />
+        <award credit="0.5"><when>$sepA = x</when></award>
+        <award credit="0.5"><when>$sepB = y</when></award>
+    </answer>
+    <answer>
+        <considerAsResponses>$P1</considerAsResponses>
+        <award><when>$P1 = (0,0)</when></award>
+    </answer>
+    <answer>
+        <shortDescription>Pick one</shortDescription>
+        <choice credit="1">yes</choice>
+        <choice>no</choice>
+    </answer>
+    <section sectionWideCheckWork maxNumAttempts="3">
+        <title>Checked together</title>
+        <answer>x</answer>
+        <p sectionWideCheckWork><answer>y</answer></p>
+    </section>
+    <triggerSet>
+        <label>Go</label>
+        <updateValue target="$n" newValue="4" />
+    </triggerSet>
+</section>
+
+<section>
+    <title>Shapes in text</title>
+    <stylePalette palette="okabeIto" />
+    <p>
+        $P1 <vector /> <ray /> <rectangle /> <regularPolygon /> <triangle />
+        <circle /> <line /> <lineSegment />
+        <polygon vertices="(0,0) (1,0) (0,1)" />
+        <angle through="$P1 $P2 $P3" /> <angle through="$P1 $P2 $P3" inDegrees />
+        <bestFitLine data="$P1 $P2 $P3" /> <parabola />
+        <equilibriumPoint>(4,0)</equilibriumPoint> <endpoint>(7,0)</endpoint>
+        <intersection>$l1 $l2</intersection> $f
+        <clampFunction>$f</clampFunction>
+        <wrapFunctionPeriodic>$f</wrapFunctionPeriodic>
+        <derivative>$f</derivative>
+        <piecewiseFunction><function>x</function></piecewiseFunction>
+        <curve><function>x^2</function></curve>
+        <equilibriumCurve through="(1,2) (3,4) (2,6)" />
+        <slopeField>y - x</slopeField> <vectorField>(-y, x)</vectorField>
+        <interval>(1, 2)</interval>
+        <subsetOfReals>(1, 2) union [3, 4]</subsetOfReals>
+        <list type="interval">(1, 2) [3, 4)</list>
+        <matrix><row>a b</row><row>c d</row></matrix>
+        <matrix><column>1 3</column><column>2 4</column></matrix>
+    </p>
+</section>
+
+<graph name="g">
+    <shortDescription>Every shape</shortDescription>
+    <xLabel>x</xLabel>
+    <yLabel>y</yLabel>
+    <point>(1,2)<constraints><constrainToGrid dx="3" dy="2" /></constraints></point>
+    <circle name="c" />
+    <point>(1,2)<constraints><constrainTo>$c</constrainTo></constraints></point>
+    <point>(2,1)<constraints><attractTo>$c</attractTo></constraints></point>
+    <point>(3,1)<constraints><attractToGrid dx="2" dy="2" /></constraints></point>
+    <point>(3,2)<constraints><constrainToGraph /></constraints></point>
+    <point>(0,0)<constraints><constrainToInterior>$c</constrainToInterior></constraints></point>
+    $P1 $P2 $P3 $l1 $l2
+    <lineSegment />
+    <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
+    <list type="point" extend="$poly.vertices" />
+    <repeatForSequence name="r" from="1" to="3" valueName="v">
+        <point>($v, $v)</point>
+    </repeatForSequence>
+    <polyline vertices="$r" />
+    <triangle vertices="(1,2) (3,5) (-5,2)" />
+    <rectangle />
+    <regularPolygon />
+    <ray />
+    <vector />
+    <angle through="$P1 $P2 $P3" />
+    <angle through="$P1 $P2 $P3" emphasizeRightAngle="false" />
+    <stickyGroup>
+        <point>(3,4)</point>
+        <point>(5,4)</point>
+    </stickyGroup>
+    $f
+    <derivative>$f</derivative>
+    <clampFunction>$f</clampFunction>
+    <wrapFunctionPeriodic>$f</wrapFunctionPeriodic>
+    <parabola />
+    <bestFitLine data="$P1 $P2 $P3" />
+    <intersection>$l1 $l2</intersection>
+    <equilibriumPoint switchable>(4,0)</equilibriumPoint>
+    <equilibriumLine through="(1,2) (3,4)" />
+    <endpoint open>(7,0)</endpoint>
+    <legend><label>f</label></legend>
+    <piecewiseFunction>
+        <function domain="(0, Infinity)">1</function>
+        <function>0</function>
+    </piecewiseFunction>
+    <curve><function domain="[-1, 5]">x^2</function></curve>
+    <curve through="(-9,0) (-7,3) (-5,0)">
+        <bezierControls>(-8,1) <controlVectors direction="both">(0,0) (2,0)</controlVectors></bezierControls>
+    </curve>
+    <equilibriumCurve through="(1,2) (3,4) (2,6)" stable="false" switchable />
+    <slopeField dx="2" dy="2">y - x</slopeField>
+    <vectorField normalize>(-y, x)</vectorField>
+    <collect from="$g" componentType="point" />
+    $n $t $b <math>x</math> <m>x</m> <abs>-3</abs> <and>true</and>
+    <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
+    <text anchor="$P1">origin</text>
+    <integer>2</integer> <intComma>2000</intComma> <pluralize>dog</pluralize>
+    <coords>(4,5)</coords>
+    <extractMath type="numOperands">a+b</extractMath>
+    <extractMathOperator>x+y</extractMathOperator>
+    <list>1 2</list> <list>(1,2) (3,4)</list>
+    <list><circle center="(6,1)" radius="1" /><circle center="(2,1)" radius="1" /></list>
+    <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
+    <booleanInput><label>B</label></booleanInput>
+    <slider><label>S</label></slider>
+</graph>

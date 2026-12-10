@@ -1,0 +1,599 @@
+//! Number display settings, as planned: `displayDigits` and the others
+//! ([`PropFrom::Display`]), for every type that has them, whatever its
+//! planner (ADR 0058).
+
+use super::Planning;
+use crate::compile::*;
+
+/// Planning, display settings: each setting the element writes itself onto
+/// the type's prop for it, after the type's own planner. Reads the
+/// element's own attributes, never another element's plan (ADR 0029).
+impl Planning<'_> {
+    /// Plan the display-setting props of element `e`, which its planner
+    /// left absent: a literal as the number it means (a flag written bare
+    /// or `true` on, `false` off; a bare `displaySmallAsZero` its default
+    /// threshold), a reference or an expression as the value it names,
+    /// which a tick may change. A setting the element does not write stays
+    /// not given (NaN): a reader takes it from the nearest referent that
+    /// writes it, else its default, as the current core's
+    /// `utils/numberDisplay.js` does. A copy that aliases its referent's
+    /// props (a bare copy, a clone) keeps them.
+    pub(super) fn plan_display(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        // A presentation setting written as a text (ADR 0089); one no
+        // element writes (an input an answer makes) its default.
+        for (pi, def) in component_type.prop_defs().iter().enumerate() {
+            let Some(choices) = def.choices else {
+                continue;
+            };
+            let plan = &self.tables[t.index()].plans[e.index()];
+            if !plan.props.get(pi).is_some_and(is_absent) {
+                continue;
+            }
+            let written = if node == NodeId::NONE {
+                None
+            } else {
+                d.attr(node, def.name)
+            };
+            let source = match written {
+                Some(a) => self.plan_setting(t, e, a, def.name, choices)?,
+                None => self.choice_text(choice_value(choices[0])),
+            };
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        for (pi, def) in component_type.prop_defs().iter().enumerate() {
+            if def.from != PropFrom::Display {
+                continue;
+            }
+            let plan = &self.tables[t.index()].plans[e.index()];
+            if !plan.props.get(pi).is_some_and(is_absent) {
+                continue;
+            }
+            if def.choices.is_some() {
+                continue;
+            }
+            let Some(a) = d.attr(node, def.name) else {
+                // Not written: the setting of a sole child that is one
+                // reference, unless the element writes the setting this
+                // one is coupled with (ADR 0071).
+                // `hide` is no number display setting: a child's is its own.
+                let coupled = match def.name {
+                    "displayDigits" => d.attr(node, "displayDecimals").is_some(),
+                    "displayDecimals" => d.attr(node, "displayDigits").is_some(),
+                    "hide" => true,
+                    _ => false,
+                };
+                if !coupled
+                    && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
+                {
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
+                    && let Some(source) = self.function_setting(t, scope, node, def.name)?
+                {
+                    // A value of a function (an `<evaluate>`) shows as
+                    // its function says, as the current core's
+                    // `<evaluate>` takes its function's settings (ADR
+                    // 0095).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                }
+                continue;
+            };
+            let source = match self.rd.attr_text(a) {
+                Some(text) => Source::constant(literal_setting(def.name, &text)),
+                // `hide` as a condition (`hide="not $s"`, D88): its
+                // ports after the plan's.
+                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
+                }
+                None => self.rd.plan_value(
+                    &mut self.ar,
+                    t,
+                    scope,
+                    def.name,
+                    d.attr_children(a),
+                    None,
+                )?,
+            };
+            let source = if def.name == "hide" {
+                self.fit_boolean(t, source)
+            } else {
+                source
+            };
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
+        Ok(())
+    }
+
+    /// `source`, a setting that is true or false (`hide`), where it is one
+    /// reference to a value of another type: the missing value, with a
+    /// type-mix warning where it is written (D47 decision 4, D68), as a
+    /// declared boolean attribute's is (`hide="$n"`, `hide="$t"`). The
+    /// missing value hides nothing (D70).
+    fn fit_boolean(&mut self, t: TemplateId, source: Source) -> Source {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        let kind = match self.rd.ref_value_kind(&self.ar, t, p) {
+            Some(
+                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+            ) => kind,
+            _ => return source,
+        };
+        let node = self.ar.refs[p.index()].node;
+        let message = crate::compile::read::not_a_boolean(&self.rd.dast.macro_display(node), kind);
+        self.ar.type_mix(node, &message)
+    }
+
+    /// Setting `name` of the referent of `node`'s sole child, when its
+    /// children are one bare reference (`<number>$n</number>`, no text
+    /// beside it, no index, no prop) to a component whose type has the
+    /// setting: a reference to it, as the current core's
+    /// `childGroupsIfSingleMatch` takes a sole child's setting. A
+    /// referent that writes none holds it not given, so the reader
+    /// goes on to the default.
+    fn sole_child_setting(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        let mut sole = None;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                NodeKind::Macro if sole.is_none() => sole = Some(n),
+                NodeKind::Other => {}
+                _ => return Ok(None),
+            }
+        }
+        let Some(m) = sole else {
+            return Ok(None);
+        };
+        self.ref_setting(t, scope, m, name)
+    }
+
+    /// Setting `name` of the function the element at `node` names (an
+    /// `<evaluate>`'s), when its `function` is one bare reference, as
+    /// [`Self::sole_child_setting`] reads a sole child's.
+    fn function_setting(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let Some(m) = self
+            .rd
+            .dast
+            .attr(node, "function")
+            .and_then(|a| self.rd.single_macro(a))
+        else {
+            return Ok(None);
+        };
+        self.ref_setting(t, scope, m, name)
+    }
+
+    /// Setting `name` of what macro `m` names, when it is one bare name
+    /// (no index, no prop) of a component whose type has the setting: a
+    /// reference to it. A referent that writes none holds it not given,
+    /// so the reader goes on to the default.
+    fn ref_setting(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
+            return Ok(None);
+        }
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        if self.ar.refs[p.index()].prop.is_some() {
+            return Ok(None);
+        }
+        let has_setting = self
+            .rd
+            .ref_target_type(&self.ar, t, p)?
+            .is_some_and(|ty| ty.prop_index(name).is_some());
+        if !has_setting {
+            return Ok(None);
+        }
+        let named = self.rd.prop_named(&self.ar, t, p, name)?;
+        self.ar.ref_mut(p).prop = named;
+        Ok(Some(Source::reference(p)))
+    }
+}
+
+/// A display setting `name` written as the literal `text`: a number as
+/// written; a flag bare or `true` on (`displaySmallAsZero` its default
+/// threshold, 1e-14), `false` off; anything else not given (NaN).
+fn literal_setting(name: &str, text: &str) -> f64 {
+    let text = text.trim().to_ascii_lowercase();
+    match text.as_str() {
+        "" | "true" if name == "displaySmallAsZero" => 1e-14,
+        "" | "true" => 1.0,
+        "false" => 0.0,
+        _ => text.parse().unwrap_or(f64::NAN),
+    }
+}
+
+/// Whether `source` is a value not given (`Source::absent`), as a planner
+/// leaves a prop for planning after it.
+fn is_absent(source: &Source) -> bool {
+    matches!(source, Source::Leaf(Leaf::Const(v)) if v.is_nan())
+}
+
+/// Planning, presentation settings written as a text (ADR 0089).
+impl Planning<'_> {
+    /// `source` as a hidden port of element `e`'s plan, after its own.
+    fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props.push(source);
+        Port::table(props.len() - 1)
+    }
+
+    /// A given text cell holding `text`.
+    fn choice_text(&mut self, text: &str) -> Source {
+        let id = self.ar.intern_literal(self.rd.dast, text);
+        Source::Leaf(Leaf::GivenText(Some(id)))
+    }
+
+    /// A presentation setting written as a text among `choices` (ADR
+    /// 0089), as the current core reads an attribute with valid values:
+    /// trimmed and lower-cased, a value it does not take its default (the
+    /// first), with a warning when written literally. A reference to a
+    /// text is read in the tick (`SymKind::TextChoice`), its inputs
+    /// hidden ports after the plan's; a reference to anything else is
+    /// refused.
+    fn plan_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+    ) -> Result<Source> {
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let default = choice_value(choices[0]);
+        // A setting that may be two positive numbers instead (a graph's
+        // `grid="1 2"`, ADR 0100), when it is not one of its texts.
+        if let Some(spacings) = spacing_props(choices)
+            && let Some(source) = self.plan_spacings(t, e, a, name, choices, spacings)?
+        {
+            return Ok(source);
+        }
+        if let Some(text) = self.rd.attr_text(a) {
+            let written = text.trim().to_ascii_lowercase();
+            let picked = choices
+                .iter()
+                .filter(|&&c| !c.starts_with('#'))
+                .find_map(|&c| match c.split_once('=') {
+                    Some((k, v)) => (k == written).then_some(v),
+                    None => (c == written).then_some(c),
+                });
+            let value = match picked {
+                Some(v) => v,
+                None => {
+                    let tag = component_type.tag();
+                    self.ar.warn(
+                        node,
+                        INVALID_VALUE,
+                        &format!(
+                            "Invalid {name} {} for <{tag}>: using {default}",
+                            text.trim()
+                        ),
+                    );
+                    default
+                }
+            };
+            return Ok(self.choice_text(value));
+        }
+        let Some(m) = self.rd.single_macro(a) else {
+            return Err(Error::BadValue {
+                attr: name.into(),
+                text: String::new(),
+            });
+        };
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let written = match self.rd.ref_value_kind(&self.ar, t, p) {
+            Some(ValueKind::Text) => Source::reference(p),
+            // A boolean is the text `true` or `false`.
+            Some(ValueKind::Boolean) => {
+                let at = self.hide(t, e, Source::reference(p));
+                let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, at, 1.0));
+                let no = self.choice_text("false");
+                let no = self.hide(t, e, no);
+                let yes = self.choice_text("true");
+                let yes = self.hide(t, e, yes);
+                Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
+            }
+            _ => {
+                return Err(Error::Unsupported(format!(
+                    "{name}=\"{}\": only a literal or a reference to a text or a boolean is modelled",
+                    self.rd.dast.macro_display(m)
+                )));
+            }
+        };
+        let mut inputs = vec![written, self.choice_text(default)];
+        let mut n = 0;
+        for &c in choices {
+            let (k, v) = c.split_once('=').unwrap_or((c, c));
+            // What the attribute is written bare is no text a reference
+            // holds; the marker is no value.
+            if k.is_empty() || c.starts_with('#') {
+                continue;
+            }
+            inputs.push(self.choice_text(k));
+            inputs.push(self.choice_text(v));
+            n += 1;
+        }
+        let ports = inputs.into_iter().map(|s| self.hide(t, e, s)).collect();
+        Ok(Source::computed(
+            crate::program::OpSpec::Sym(crate::program::SymKind::TextChoice { n: byte(n) }),
+            ports,
+        ))
+    }
+}
+
+/// A choice entry saying the setting may instead be two positive numbers,
+/// and naming the two number props that hold them, `#numbers=x,y` (a
+/// graph's `grid="1 2"`, ADR 0100).
+pub(crate) const NUMBERS: &str = "#numbers=";
+
+/// The two number props a setting's choices name for a value of two
+/// numbers ([`NUMBERS`]), if they name them.
+fn spacing_props(choices: &'static [&'static str]) -> Option<(&'static str, &'static str)> {
+    choices
+        .iter()
+        .find_map(|c| c.strip_prefix(NUMBERS))
+        .and_then(|names| names.split_once(','))
+}
+
+/// The current core's warning for a grid it cannot read.
+const GRID_INVALID: &str = "doenet-w0119";
+
+/// A piece of a value of numbers: literal text, or a reference.
+enum Piece<'s> {
+    Text(&'s str),
+    Ref(NodeId),
+}
+
+/// The value of constant math text `text` (`2`, `pi/2`, `sqrt(2)`), as the
+/// current core's `me.fromText(..).evaluate_to_constant()` reads one
+/// piece of a grid; None when it is not constant math.
+fn constant_math(text: &str) -> Option<f64> {
+    let mut toks = Vec::new();
+    ir::expr::tokenize(text, &mut toks).ok()?;
+    let mut arena: Arena<RefId> = Arena::default();
+    let id = Parser::parse(&toks, &mut arena).ok()?;
+    constant_expr(&arena, id)
+}
+
+/// The value of a constant expression: numbers, named constants and the
+/// functions the lowering knows; None for anything else.
+fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
+    let v = |id| constant_expr(arena, id);
+    Some(match arena.get(id) {
+        Expr::Num(x) => *x,
+        Expr::Sym(name) => ir::expr::named_constant(name)?,
+        Expr::Add(a, b) => v(*a)? + v(*b)?,
+        Expr::Sub(a, b) => v(*a)? - v(*b)?,
+        Expr::Mul(a, b) => v(*a)? * v(*b)?,
+        Expr::Div(a, b) => v(*a)? / v(*b)?,
+        Expr::Pow(a, b) => v(*a)?.powf(v(*b)?),
+        Expr::Neg(a) => -v(*a)?,
+        Expr::Call(f, args) => {
+            let args = args.iter().map(|&a| v(a)).collect::<Option<Vec<f64>>>()?;
+            f.eval(&args)
+        }
+        _ => return None,
+    })
+}
+
+use crate::compile::ir::record::INVALID_VALUE;
+
+/// The value a choice entry gives (`true=medium` gives `medium`).
+fn choice_value(entry: &'static str) -> &'static str {
+    entry.split_once('=').map_or(entry, |(_, v)| v)
+}
+
+/// Planning, a setting given as two positive numbers (ADR 0100).
+impl Planning<'_> {
+    /// The setting `name` of element `e` written as attribute `a`, when
+    /// it is no text among `choices` and may be two positive numbers (a
+    /// graph's `grid`), as the current core's `Graph.js` reads it: split
+    /// at white space into groups, each the product of its pieces (a
+    /// constant, `pi/2`, or a reference to a number or a math, `2$gx`),
+    /// usable when there are two or more and each is positive. The two
+    /// number props `spacings` names hold the first two, and the setting
+    /// is the empty text; when unusable, both are missing and the setting
+    /// is its default (`none`), with the current core's warning when
+    /// written in full. None for a value the text path reads: one of its
+    /// texts, or a lone reference.
+    fn plan_spacings(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        a: AttrId,
+        name: &str,
+        choices: &'static [&'static str],
+        (xs, ys): (&'static str, &'static str),
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
+        let Elem {
+            node,
+            component_type,
+            name_scope: scope,
+            ..
+        } = *self.rd.own_row(t, e);
+        let mut groups: Vec<Vec<Piece<'_>>> = Vec::new();
+        let mut open: Vec<Piece<'_>> = Vec::new();
+        let mut has_ref = false;
+        for &n in d.attr_children(a) {
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    has_ref = true;
+                    open.push(Piece::Ref(n));
+                }
+                NodeKind::Text => {
+                    for (k, piece) in d.str(n).split(char::is_whitespace).enumerate() {
+                        // White space ends the group open before it.
+                        if (k > 0 || piece.is_empty()) && !open.is_empty() {
+                            groups.push(std::mem::take(&mut open));
+                        }
+                        if !piece.is_empty() {
+                            open.push(Piece::Text(piece));
+                        }
+                    }
+                }
+                NodeKind::Element => return Ok(None),
+                NodeKind::Other => {}
+            }
+        }
+        if !open.is_empty() {
+            groups.push(open);
+        }
+        let (Some(x), Some(y)) = (component_type.prop_index(xs), component_type.prop_index(ys))
+        else {
+            return Err(Error::Internal(format!("no props {xs} and {ys}")));
+        };
+        let default = choice_value(choices[0]);
+        let none = |p: &mut Self| p.choice_text(default);
+        if !has_ref {
+            let text = self.rd.attr_text(a).unwrap_or_default();
+            let written = text.trim().to_ascii_lowercase();
+            let a_choice = choices
+                .iter()
+                .filter(|c| !c.starts_with('#'))
+                .any(|c| c.split_once('=').map_or(*c, |(k, _)| k) == written);
+            if a_choice {
+                return Ok(None);
+            }
+            let values: Option<Vec<f64>> = (groups.len() >= 2)
+                .then(|| {
+                    groups
+                        .iter()
+                        .map(|g| {
+                            let mut product = 1.0;
+                            for piece in g {
+                                let Piece::Text(s) = piece else { return None };
+                                product *= constant_math(s)?;
+                            }
+                            (product > 0.0).then_some(product)
+                        })
+                        .collect()
+                })
+                .flatten();
+            return Ok(Some(match values {
+                Some(v) => {
+                    let plan = &mut self.tables[t.index()].plans[e.index()].props;
+                    plan[x] = Source::constant(v[0]);
+                    plan[y] = Source::constant(v[1]);
+                    self.choice_text("")
+                }
+                None => {
+                    self.ar.warn(
+                        node,
+                        GRID_INVALID,
+                        &format!(
+                            "`<{}>`: cannot interpret {name}=\"{}\". It must be none, medium, dense, or two positive numbers separated by a space, such as {name}=\"1 0.5\". No grid is drawn.",
+                            component_type.tag(),
+                            text
+                        ),
+                    );
+                    none(self)
+                }
+            }));
+        }
+        // A lone reference is read as a text (a reader's `dense`).
+        if let [group] = &groups[..]
+            && let [Piece::Ref(_)] = &group[..]
+        {
+            return Ok(None);
+        }
+        // With a reference, an unusable value is not the author's to fix:
+        // no warning (the current core's `authoredInFull`).
+        if groups.len() < 2 {
+            return Ok(Some(none(self)));
+        }
+        let mut usable = Vec::with_capacity(groups.len());
+        let mut values = Vec::with_capacity(2);
+        for group in &groups {
+            let mut toks = Vec::new();
+            for piece in group {
+                match piece {
+                    Piece::Text(s) => {
+                        if ir::expr::tokenize(s, &mut toks).is_err() {
+                            return Ok(Some(none(self)));
+                        }
+                    }
+                    Piece::Ref(m) => {
+                        let p = self.rd.plan_ref(&mut self.ar, t, scope, *m)?;
+                        match self.rd.ref_value_kind(&self.ar, t, p) {
+                            Some(ValueKind::Number | ValueKind::Math) => {}
+                            _ => {
+                                return Err(Error::Unsupported(format!(
+                                    "{name}=\"{}\": a piece of a value of numbers that is not a number or a math",
+                                    d.macro_display(*m)
+                                )));
+                            }
+                        }
+                        toks.push(Token::Cell(p));
+                    }
+                }
+            }
+            let id = match Parser::parse(&toks, &mut self.ar.arena) {
+                Ok(id) => id,
+                Err(_) => return Ok(Some(none(self))),
+            };
+            let source = self.rd.plan_from_expr(&self.ar, id);
+            let value = self.hide(t, e, source);
+            if values.len() < 2 {
+                values.push(value);
+            }
+            usable.push(self.hide(
+                t,
+                e,
+                Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(value)]),
+            ));
+        }
+        let mut all = usable[0];
+        for &u in &usable[1..] {
+            all = self.hide(t, e, Source::computed(OpSpec::Mul, vec![all, u]));
+        }
+        for (pi, v) in [(x, values[0]), (y, values[1])] {
+            let source = Source::computed(OpSpec::Vec(VecOp::Choose { n: 1 }), vec![all, v]);
+            self.tables[t.index()].plans[e.index()].props[pi] = source;
+        }
+        let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, all, 1.0));
+        let no = none(self);
+        let no = self.hide(t, e, no);
+        let yes = self.choice_text("");
+        let yes = self.hide(t, e, yes);
+        Ok(Some(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, no, yes],
+        )))
+    }
+}

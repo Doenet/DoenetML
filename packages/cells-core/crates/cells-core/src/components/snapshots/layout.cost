@@ -1,0 +1,7 @@
+a table takes no place among the divisions: cells 18 · essential 2 · constant 16 · instrs 0 · components 9
+a section inside a table is numbered from 1: cells 22 · essential 3 · constant 19 · instrs 0 · components 5
+an input in a side-by-side of a group: cells 21 · essential 1 · constant 19 · instrs 1 · components 11
+values in an asList and a latex snippet: cells 15 · essential 0 · constant 15 · instrs 0 · components 8
+the PreTeXt wrappers are looked through: cells 22 · essential 3 · constant 19 · instrs 0 · components 7
+a tabular's columns are presentation around its cells: cells 9 · essential 0 · constant 9 · instrs 0 · components 9
+a graph's axis labels load: cells 20 · essential 8 · constant 12 · instrs 0 · components 6

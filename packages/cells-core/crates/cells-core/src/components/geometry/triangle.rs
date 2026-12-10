@@ -1,0 +1,110 @@
+//! `<triangle>`: a polygon of three vertices, planned as the polygon is. A
+//! vertex the author does not give is essential state at its default: the
+//! first (0, 1), the second (1, 0), the third (0, 0); a fourth given is not
+//! read.
+
+use super::polygon::plan_vertices;
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::tick::snap::Shape;
+
+component! {
+    /// `<triangle vertices="...">`, optionally rigid, as a polygon.
+    tags: ["triangle"],
+    flags: [copyable, located],
+    renders: InGraph,
+    props {
+        numVertices: list_len { rendered },
+        // The mean of the vertices; the renderer's center handle requests
+        // it, and it translates every vertex. The vertices follow, as the
+        // list.
+        cx: by_planner { interactive },
+        cy: by_planner { interactive },
+        // Whether a whole drag, and a vertex's, may move it (ADR 0070).
+        draggable: by_planner { rendered },
+        verticesDraggable: by_planner { rendered },
+        // Its perimeter and the area it encloses, from its vertices (ADR
+        // 0107).
+        perimeter: by_planner,
+        area: by_planner,
+        // Whether its reflect action may reflect it (ADR 0107).
+        allowReflection: by_planner { boolean },
+    }
+    combined_props {
+        center: [cx, cy],
+    }
+    list {
+        names: [vertices],
+        item: vertex,
+        coords: [x, y],
+        alternate_name: vertexX,
+        attribute: vertices,
+        interactive: true,
+        rendered: true,
+    }
+    alternate_names {
+        centerX1: cx,
+        centerX2: cy,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    sticky: Shape::Closed,
+    // A point constrained to it is moved onto its nearest edge (ADR 0080).
+    constrain_target { polygon: true, vertices: 3 }
+    attributes {
+        vertices: Points,
+        rigid: Bool(false),
+        preserveSimilarity: Bool(false),
+        rotationCenter: Point,
+        rotateAround: Text,
+        rotationVertex: Number(1.0),
+        minShrink: Number(0.1),
+        allowDilation: Bool(true),
+        allowRotation: Bool(true),
+        allowTranslation: Bool(true),
+        allowReflection: Bool(true),
+        draggable: Flag(true),
+        verticesDraggable: OptFlag,
+    }
+    params {
+        // A missing vertex's coordinates.
+        ESS1X, ESS1Y, ESS2X, ESS2Y, ESS3X, ESS3Y,
+    }
+    children: None,
+    planner: Plan(plan),
+}
+
+// Planned as a polygon, whose table it shares.
+const _: () = assert!(
+    Props::AT.numVertices == super::polygon::NUM_VERTICES
+        && Props::AT.cx == super::polygon::CX
+        && Props::AT.cy == super::polygon::CY
+        && Props::AT.draggable == super::polygon::DRAGGABLE
+        && Props::AT.verticesDraggable == super::polygon::VERTICES_DRAGGABLE
+        && Props::AT.perimeter == super::polygon::PERIMETER
+        && Props::AT.area == super::polygon::AREA,
+    "a triangle's props must be laid out as a polygon's"
+);
+
+/// Plans a triangle: a polygon whose three vertices have defaults.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    use param::*;
+    let mut wiring = plan_vertices(
+        ctx,
+        ComponentType::Triangle,
+        &[
+            ([ESS1X, ESS1Y], [0.0, 1.0]),
+            ([ESS2X, ESS2Y], [1.0, 0.0]),
+            ([ESS3X, ESS3Y], [0.0, 0.0]),
+        ],
+    )?;
+    let allowed = Attrs::of(ctx.record()).allowReflection;
+    wiring.set_planned([(Props::PORTS.allowReflection, super::polygon::flag(allowed))]);
+    Ok(wiring)
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "triangle.spec.rs"]
+mod spec;

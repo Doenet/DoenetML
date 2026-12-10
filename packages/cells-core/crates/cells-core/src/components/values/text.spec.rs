@@ -1,0 +1,136 @@
+//! `<text>`: literal text, or one reference: a text's value, or a number,
+//! boolean or list shown as text (ADR 0053).
+
+use crate::spec;
+
+spec! {
+    text;
+
+    case "literal text is its value, no text the empty one" {
+        doenet r#"<text name="t">hello there</text><text name="e"/>"#;
+        expect { "t.value" = "hello there", "e.value" = "" }
+    }
+
+    case "an input bound to it writes it" {
+        doenet r#"<text name="e"/><textInput name="ei" bindValueTo="$e"><label>e</label></textInput>"#;
+        request { "ei.value" = "filled" }
+        expect { "e.value" = "filled" }
+    }
+
+    case "a reference to a list is its entries joined" {
+        doenet r#"<list type="text" name="tl">apple banana</list>
+                  <text name="t">$tl</text>
+                  <list type="number" name="nl">1 2.5 3</list>
+                  <text name="n">$nl</text>
+                  <list type="boolean" name="bl">true false</list>
+                  <text name="b">$bl</text>
+                  <list name="ml">x y+1</list>
+                  <text name="m">$ml</text>
+                  <list type="text" name="one">pear</list>
+                  <text name="o">$one</text>"#;
+        expect {
+            "t.value" = "apple, banana", "n.value" = "1, 2.5, 3", "b.value" = "true, false",
+            "m.value" = "x, y + 1", "o.value" = "pear",
+        }
+    }
+
+    case "a reference to a number or a boolean is its text, following it" {
+        doenet r#"<numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <booleanInput name="bi"><label>b</label></booleanInput>
+                  <text name="n">$ni</text>
+                  <text name="b">$bi</text>"#;
+        expect { "n.value" = "2", "b.value" = "false" }
+        request { "ni.value" = 7, "bi.value" = 1 }
+        expect { "n.value" = "7", "b.value" = "true" }
+    }
+
+    // Numeric math reads a text as the number it writes (ADR 0064 §3).
+    case "a text inside math is the number it writes" {
+        doenet r#"<text name="t">3</text><number name="n">$t + 1</number>"#;
+        expect { "n.value" = 4 }
+    }
+
+    case "a reference to a math is its expression, following it" {
+        doenet r#"<math name="m">x+1</math><text name="t">$m</text>
+                  <mathInput name="mi" prefill="y^2"><label>m</label></mathInput>
+                  <text name="u">$mi</text>"#;
+        expect { "t.value" = "x + 1", "u.value" = "y^2" }
+        request { "mi.expr" = "2z" }
+        expect { "u.value" = "2 z" }
+    }
+
+    // A text of text and references joins them, each as it shows.
+    case "a text of text and references joins them" {
+        doenet r#"<mathInput name="mi" prefill="x+1"><label>m</label></mathInput>
+                  <textInput name="ti" prefill="there"><label>t</label></textInput>
+                  <number name="n">3</number>
+                  <boolean name="b">true</boolean>
+                  <text name="t">Hello $ti, $n is $mi or $b.</text>
+                  <text name="t2">$n$n</text>
+                  <setup><list name="tl">a b</list><list name="nl">1 2</list></setup>
+                  <text name="t3">[$tl] [$nl]</text>
+                  <text name="verb">is</text><text name="animal">fox</text>
+                  <text name="t4">$verb $animal</text>
+                  <booleanInput name="bi"><label>b</label></booleanInput>
+                  <text name="t5">You are hungry. $bi</text>"#;
+        expect {
+            "t.value" = "Hello there, 3 is x + 1 or true.", "t2.value" = "33",
+            "t3.value" = "[a, b] [1, 2]", "t4.value" = "is fox",
+            "t5.value" = "You are hungry. false",
+        }
+        request { "ti.value" = "you" }
+        expect { "t.value" = "Hello you, 3 is x + 1 or true." }
+    }
+
+    case "a text of a list follows its entries, and of a number its value" {
+        doenet r#"<textInput name="ti" prefill="kiwi"><label>t</label></textInput>
+                  <numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <list type="text" name="tl">apple $ti</list>
+                  <text name="t">$tl</text>
+                  <text name="n">$ni</text>"#;
+        expect { "t.value" = "apple, kiwi", "n.value" = "2" }
+        request { "ti.value" = "fig" }
+        expect { "t.value" = "apple, fig" }
+        request { "ni.value" = 7 }
+        expect { "n.value" = "7" }
+    }
+
+    // An element among its children is built and joined as it shows in
+    // text (ADR 0053, amended): a value through its text, markup by its
+    // delimiters and children.
+    case "an element inside is built and joined as it shows in text" {
+        doenet r#"<text name="a">Hello</text> <text name="b">there</text>
+                  <text name="t">We <text>could</text> be $b.</text>
+                  <text name="v"><boolean>true</boolean>, <number>5-2</number>, <math>5-2</math></text>
+                  <text name="q"><q>Hello,</q> said the <em>cow</em>. <lsq/>x<rsq/><ndash/></text>"#;
+        expect {
+            "t.value" = "We could be there.", "v.value" = "true, 3, 5 - 2",
+            "q.value" = "\"Hello,\" said the cow. \u{2018}x\u{2019}\u{2013}",
+        }
+    }
+
+    case "an element inside follows its value" {
+        doenet r#"<numberInput name="ni" value="2"><label>n</label></numberInput>
+                  <text name="t">n is <number>$ni</number>, <text>$ni</text></text>"#;
+        expect { "t.value" = "n is 2, 2" }
+        request { "ni.value" = 7 }
+        expect { "t.value" = "n is 7, 7" }
+    }
+
+    case "refused: an element inside that shows in no text" {
+        doenet r#"<text name="t">a <asList>x</asList></text>"#;
+        diagnostics["cells-unsupported"]
+    }
+
+    // D88 items 7 and 10: `valueOnBlank` is the text when it would be `＿`
+    // or empty.
+    case "valueOnBlank" {
+        doenet r#"<textInput name="ti"><label>t</label></textInput>
+                  <text name="t" valueOnBlank="none yet">$ti</text>
+                  <text name="e" valueOnBlank="empty"></text>
+                  <text name="w" valueOnBlank="unused">word</text>"#;
+        expect { "t.value" = "none yet", "e.value" = "empty", "w.value" = "word" }
+        request { "ti.value" = "rain" }
+        expect { "t.value" = "rain" }
+    }
+}

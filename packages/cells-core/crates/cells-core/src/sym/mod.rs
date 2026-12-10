@@ -1,0 +1,47 @@
+//! The symbolic side of math cells. A math cell is an `f64` cell holding a
+//! [`Handle`] into the document's one [`Engine`]; the core never looks
+//! inside an expression, it only calls the engine's operations. A builder
+//! [`Tree`] enters the engine through [`Engine::import`]. A compiled curve
+//! tape samples a constant-shape expression without the engine.
+
+pub(crate) mod brent;
+pub(crate) mod compare;
+pub(crate) mod display;
+pub(crate) mod engine;
+pub(crate) mod extract;
+pub(crate) mod extrema;
+pub(crate) mod interpolate;
+pub(crate) mod linear;
+pub(crate) mod parse_opts;
+pub(crate) mod piecewise;
+pub(crate) mod subset;
+pub(crate) mod tape;
+pub(crate) mod tree;
+pub(crate) mod workarounds;
+
+pub use compare::{CompareOpts, SetRel};
+pub use display::Display;
+pub use engine::Engine;
+pub use extract::Extract;
+pub use parse_opts::ParseOpts;
+pub use subset::SubsetPart;
+pub use tree::{Leaf, Shape, Tree};
+
+crate::index::index_type! {
+    /// An expression in the [`Engine`]: a position in its store. A math
+    /// cell holds one as its `f64` value.
+    pub struct Handle;
+}
+
+impl Handle {
+    /// As a math cell's value.
+    pub fn to_value(self) -> f64 {
+        self.get() as f64
+    }
+
+    /// A math cell's value as the handle it holds. The caller has checked
+    /// that it is one (not NaN, in the engine).
+    pub fn from_value(v: f64) -> Handle {
+        Handle::new(v as u32)
+    }
+}

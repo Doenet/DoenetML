@@ -1,0 +1,170 @@
+//! Math text: tokenized once while outlining ([`MathText`]), parsed once
+//! by parsing ([`ParsedMath`]), and kept as text for the symbolic engine
+//! ([`SymText`]).
+
+use crate::compile::*;
+
+/// Math text tokenized once: its `$ref`s are placeholders,
+/// `Token::Cell(RefId::NONE)`, until planned.
+pub(crate) struct MathText {
+    pub(in crate::compile) toks: Vec<Token>,
+    /// The `$ref` nodes, one per placeholder, in order, and the
+    /// evaluations (`<evaluate>` elements, a function macro `$$f(x)`)
+    /// inlined there once planned (ADR 0088).
+    pub(in crate::compile) macros: Vec<NodeId>,
+    /// The nodes the text was read from.
+    pub(in crate::compile) nodes: Box<[NodeId]>,
+    /// How the engine reads the text, when it is a `<math>`'s own (ADR
+    /// 0083); text the tokenizer does not read is then the engine's
+    /// (`Token::Opaque`).
+    pub(in crate::compile) read: Option<MathRead>,
+}
+
+/// How a `<math>`'s own text is read (ADR 0083): text the compile's
+/// tokenizer and parser do not read may be the engine's, with the options
+/// the math's literal attributes give.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct MathRead {
+    /// The engine's options, none for text read by default.
+    pub(in crate::compile) opts: Option<crate::sym::ParseOpts>,
+}
+
+impl MathText {
+    pub(crate) fn tokens(&self) -> &[Token] {
+        &self.toks
+    }
+
+    /// Where the text came from, for an error.
+    pub(in crate::compile) fn src(&self) -> MathSrc<'_> {
+        MathSrc(&self.nodes)
+    }
+}
+
+/// The nodes math text was read from, spelled only when an error shows it.
+#[derive(Clone, Copy)]
+pub(crate) struct MathSrc<'n>(pub(in crate::compile) &'n [NodeId]);
+
+impl MathSrc<'_> {
+    /// The text, each `$ref` as written, trimmed.
+    pub(crate) fn text(self, dast: &Dast) -> String {
+        spell_math(dast, self.0).trim().to_string()
+    }
+}
+
+/// Math text from `nodes` as written: its text, and `$` with each
+/// reference's path. Other elements are skipped, as tokenizing skips them.
+pub(in crate::compile) fn spell_math(dast: &Dast, nodes: &[NodeId]) -> String {
+    let mut text = String::new();
+    for &n in nodes {
+        match dast.kind(n) {
+            NodeKind::Text => text.push_str(dast.str(n)),
+            NodeKind::Macro => {
+                text.push('$');
+                text.push_str(&dast.macro_display(n));
+            }
+            _ => {}
+        }
+    }
+    text
+}
+
+/// The symbolic engine's text of a math template, spelled only when the
+/// math is symbolic.
+#[derive(Debug, Clone)]
+pub(crate) enum SymText {
+    /// Math text from the DAST: its nodes, and the plan of each `$ref` among
+    /// them, in order, which the text spells as its leaf.
+    Nodes {
+        nodes: Box<[NodeId]>,
+        plans: Box<[RefId]>,
+        /// How the engine reads it, when not as text by default: a
+        /// `<math>`'s `format`, `splitSymbols` and `functionSymbols`
+        /// (ADR 0083).
+        opts: Option<Box<crate::sym::ParseOpts>>,
+    },
+    /// One reference's leaf alone.
+    Leaf(RefId),
+    /// Text the compile spelled already (a condition's operand).
+    Spelled(String),
+}
+
+impl SymText {
+    /// The references the text reads, in order: what the seal checks as
+    /// the build will bind them (a spelled operand's `cellN<plan>` leaves).
+    pub(crate) fn plans(&self) -> Vec<RefId> {
+        match self {
+            SymText::Nodes { plans, .. } => plans.to_vec(),
+            SymText::Leaf(p) => vec![*p],
+            SymText::Spelled(text) => text
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .filter_map(|w| w.strip_prefix("cellN").or_else(|| w.strip_prefix("cellM")))
+                .filter_map(|n| n.parse().ok())
+                .map(RefId::new)
+                .collect(),
+        }
+    }
+
+    /// The text, each `$ref` written `cellN<plan>`.
+    pub(crate) fn spell(&self, dast: &Dast) -> String {
+        let leaf = |p: RefId| crate::sym::engine::leaf_name(p.get(), false);
+        match self {
+            SymText::Nodes { nodes, plans, .. } => {
+                let mut text = String::new();
+                let mut plans = plans.iter();
+                for &n in nodes.iter() {
+                    match dast.kind(n) {
+                        NodeKind::Text => text.push_str(dast.str(n)),
+                        // Spaces keep `2$a` from reading as one token.
+                        NodeKind::Macro => {
+                            let p = *plans.next().expect("a plan per reference");
+                            text.push(' ');
+                            text.push_str(&leaf(p));
+                            text.push(' ');
+                        }
+                        _ => {}
+                    }
+                }
+                text
+            }
+            SymText::Leaf(p) => leaf(*p),
+            SymText::Spelled(text) => text.clone(),
+        }
+    }
+
+    /// How the engine reads the text: `None` as text by default.
+    pub(crate) fn opts(&self) -> Option<&crate::sym::ParseOpts> {
+        match self {
+            SymText::Nodes { opts, .. } => opts.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// The text parsed by `engine` as a builder tree, as its options say
+    /// ([`crate::sym::Engine::parse_tree`]).
+    pub(crate) fn parse_tree<L: crate::sym::Leaf>(
+        &self,
+        dast: &Dast,
+        engine: &mut crate::sym::Engine,
+    ) -> std::result::Result<crate::sym::Tree<L>, String> {
+        engine.parse_tree_as(&self.spell(dast), self.opts())
+    }
+
+    /// The text parsed by `engine` as a constant, as its options say
+    /// ([`crate::sym::Engine::parse_constant`]).
+    pub(crate) fn parse_constant(
+        &self,
+        dast: &Dast,
+        engine: &mut crate::sym::Engine,
+    ) -> std::result::Result<crate::sym::Handle, String> {
+        engine.parse_constant_as(&self.spell(dast), self.opts())
+    }
+}
+
+/// A `<math>`'s text parsed once, as the type outlining settled.
+#[derive(Debug, Clone)]
+pub(crate) enum ParsedMath {
+    /// A math: one expression.
+    Expr(ExprId),
+    /// A point or a tuple: an expression per entry.
+    Entries(Vec<ExprId>),
+}

@@ -1,0 +1,2 @@
+a value in a cell follows its source: cells 9 · essential 1 · constant 7 · instrs 1 · components 9
+an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 5

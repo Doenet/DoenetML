@@ -1,0 +1,48 @@
+//! `<clampNumber>`: its content held between `lowerValue` and
+//! `upperValue`, 0 and 1 unless given; a request lands within them.
+
+use crate::spec;
+
+spec! {
+    clamp_number;
+
+    case "between 0 and 1 by default" {
+        doenet r#"<clampNumber name="a">5</clampNumber>
+                  <clampNumber name="b">-2</clampNumber>
+                  <clampNumber name="c">0.3</clampNumber>"#;
+        expect {
+            "a.value" = 1, "b.value" = 0, "c.value" = 0.3,
+            "a.lowerValue" = 0, "a.upperValue" = 1,
+        }
+    }
+
+    case "the bounds given, and an unbounded side" {
+        doenet r#"<clampNumber name="a" lowerValue="-3" upperValue="3">-7</clampNumber>
+                  <clampNumber name="b" lowerValue="-3" upperValue="3">2.5</clampNumber>
+                  <clampNumber name="c" lowerValue="0" upperValue="Infinity">1000000000</clampNumber>"#;
+        expect { "a.value" = -3, "b.value" = 2.5, "c.value" = 1e9 }
+    }
+
+    case "it follows its content and its bounds" {
+        doenet r#"<numberInput name="x" value="5"><label>x</label></numberInput>
+                  <numberInput name="hi" value="2"><label>hi</label></numberInput>
+                  <clampNumber name="c" upperValue="$hi">$x</clampNumber>"#;
+        expect { "c.value" = 2 }
+        request { "hi.value" = 10 }
+        expect { "c.value" = 5 }
+        request { "x.value" = -1 }
+        expect { "c.value" = 0 }
+    }
+
+    case "a request lands on its content, held within the bounds" {
+        doenet r#"<number name="n">0.5</number>
+                  <clampNumber name="c" lowerValue="0" upperValue="2">$n</clampNumber>
+                  <mathInput name="mi" bindValueTo="$c"><label>c</label></mathInput>"#;
+        request { "mi.value" = 1.5 }
+        expect { "n.value" = 1.5, "c.value" = 1.5 }
+        request { "mi.value" = 3 }
+        expect { "n.value" = 2, "c.value" = 2 }
+        request { "mi.value" = -4 }
+        expect { "n.value" = 0, "c.value" = 0 }
+    }
+}

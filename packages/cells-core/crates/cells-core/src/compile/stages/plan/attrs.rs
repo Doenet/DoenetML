@@ -1,0 +1,637 @@
+//! Attributes, as planned: each prop's source from the element's record,
+//! and the `<math>`s a plan inlines.
+
+use super::Planning;
+use super::copies::{AttrSite, site_attr};
+use crate::compile::*;
+use crate::components::{ListPoints, PropType};
+
+/// Planning, attributes: each prop's source from the element's record, and the
+/// `<math>`s a plan inlines. Run by every planner; reads the record, never
+/// another element's plan (ADR 0029).
+impl<'a> Planning<'a> {
+    /// The prop sources of a type described by [`PropFrom`]: attributes,
+    /// bindings, computed chains, children. A `by_planner` prop is refused:
+    /// a type with one is planned by a function.
+    pub(super) fn plan_attrs(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        extend: Option<RefId>,
+    ) -> Result<()> {
+        self.plan_table(t, e, extend, false)
+    }
+
+    /// `plan_attrs` for machinery that plans the `by_planner` props itself
+    /// after the table: they are left absent.
+    pub(super) fn plan_table(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        extend: Option<RefId>,
+        by_machinery: bool,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        let Elem {
+            component_type,
+            copy,
+            ..
+        } = *self.rd.own_row(t, e);
+        // Where each attribute is read: the element, then, for a copy
+        // (ADR 0056), the chain of referents it stands on, each planned
+        // where it sits. An extend reads only its own, and takes the rest
+        // as the referent's ports.
+        let sites = match extend {
+            Some(p) if copy.unlinked() => self.copy_sites(t, e, p),
+            _ => None,
+        }
+        .unwrap_or_else(|| vec![self.own_site(t, e)]);
+        let unlinked = sites.len() > 1;
+        // Without an attribute a prop is the type's default, or under
+        // `extend` the referent's port of the same position (ADR 0032).
+        let default = |v: f64, pi: usize| match extend {
+            Some(p) if !unlinked => Source::port_of(p, pi),
+            _ => Source::given(v),
+        };
+        let mut props = TableProps::of(component_type);
+        // Hidden ports after the table (`read_as_number`).
+        let mut hidden = Vec::new();
+        // The element's own children, as its type reads them (ADR 0034):
+        // what a `PropFrom::Children` prop is planned from; a copy's, its
+        // nearest referent's that writes content.
+        let (child_site, children) = if component_type.def().children.kind == ChildrenKind::Value {
+            let mut found = (0, ValueChildren::blank());
+            for (i, site) in sites.iter().enumerate() {
+                let v = self.parsed.record(site.t, site.e)?.child_value();
+                if !matches!(v.value, ChildValue::Blank) || i + 1 == sites.len() {
+                    found = (i, v);
+                    break;
+                }
+            }
+            found
+        } else {
+            (0, ValueChildren::blank())
+        };
+        for (pi, def) in component_type.prop_defs().iter().enumerate() {
+            let _p = crate::trace::tally(match def.from {
+                PropFrom::Attribute => "attribute",
+                PropFrom::AttributeOr { .. } => "attribute or",
+                PropFrom::Computed { .. } => "computed",
+                PropFrom::Children => "children",
+                PropFrom::ByPlanner => "by planner",
+                PropFrom::Aggregate(_) => "aggregate",
+                PropFrom::Anchor { .. } => "anchor",
+                PropFrom::ListLen => "list length",
+                PropFrom::Display => "display",
+                PropFrom::Hold => "hold",
+            });
+            let bound = match def.bind.and_then(|b| site_attr(d, &sites, b)) {
+                Some((si, a)) => {
+                    // A bound prop ignores the attribute that would have
+                    // given it a first value (`prefill`), as the current
+                    // core does: read, so not refused (ADR 0021).
+                    if let Some(first) = def.attr {
+                        site_attr(d, &sites, first);
+                    }
+                    let bind = def.bind.unwrap();
+                    let site = &sites[si];
+                    let source = match self.rd.single_macro(a) {
+                        Some(m) => Source::reference(self.rd.plan_ref(
+                            &mut self.ar,
+                            site.t,
+                            site.scope,
+                            m,
+                        )?),
+                        // An expression is a math recomputed from its
+                        // references, which takes a write as a `<math>`
+                        // does (VAL-8, INT-3, ADR 0113).
+                        None if self.is_attr_expression(a) => {
+                            let id = self.rd.plan_math(
+                                &mut self.ar,
+                                site.t,
+                                site.scope,
+                                d.attr_children(a),
+                            )?;
+                            self.rd.plan_from_expr(&self.ar, id)
+                        }
+                        None => {
+                            return Err(Error::BadValue {
+                                attr: bind.into(),
+                                text: self.rd.attr_text(a).unwrap_or_default(),
+                            });
+                        }
+                    };
+                    Some(self.read_at_site(site, source))
+                }
+                None => None,
+            };
+            let source = match (bound, def.from) {
+                (Some(p), _) => p,
+                (None, PropFrom::Attribute) => match site_attr(d, &sites, def.attr_name()) {
+                    // A boolean attribute written bare is true, as a flag
+                    // is (`<stickyGroup relativeToGraphScales>`).
+                    Some((_, a))
+                        if self.rd.attr_text(a).is_some_and(|s| s.trim().is_empty())
+                            && component_type
+                                .prop_type(def.name)
+                                .and_then(PropType::value_kind)
+                                == Some(crate::compile::api::ValueKind::Boolean) =>
+                    {
+                        Source::given(1.0)
+                    }
+                    // A 0/1 prop written as an expression is a condition
+                    // (VAL-8, ADR 0113).
+                    Some((si, a))
+                        if self.is_attr_expression(a)
+                            && component_type
+                                .prop_type(def.name)
+                                .and_then(PropType::value_kind)
+                                == Some(crate::compile::api::ValueKind::Boolean) =>
+                    {
+                        let site = sites[si].clone();
+                        self.plan_attr_condition(
+                            &site,
+                            component_type,
+                            d.attr_children(a),
+                            &mut hidden,
+                        )?
+                    }
+                    Some((si, a)) => {
+                        let site = &sites[si];
+                        let v = self.rd.plan_value(
+                            &mut self.ar,
+                            site.t,
+                            site.scope,
+                            def.attr_name(),
+                            d.attr_children(a),
+                            def.ref_prop,
+                        )?;
+                        self.read_at_site(site, v)
+                    }
+                    None => default(def.default, pi),
+                },
+                (None, PropFrom::AttributeOr { alias }) => {
+                    match site_attr(d, &sites, def.attr_name()) {
+                        Some((si, a)) => {
+                            let site = &sites[si];
+                            let v = self.rd.plan_value(
+                                &mut self.ar,
+                                site.t,
+                                site.scope,
+                                def.attr_name(),
+                                d.attr_children(a),
+                                None,
+                            )?;
+                            self.read_at_site(site, v)
+                        }
+                        None => Source::own(Port::table(alias as usize)),
+                    }
+                }
+                (None, PropFrom::Computed { op, args }) => Source::from_def(op, &args),
+                (None, PropFrom::Children) => match &children.value {
+                    // A mathInput's `prefill` stands in for blank children.
+                    ChildValue::Blank => match def.attr.and_then(|a| site_attr(d, &sites, a)) {
+                        Some((si, a)) => {
+                            let site = &sites[si];
+                            let v = match self.rd.try_value(
+                                &mut self.ar,
+                                site.t,
+                                site.scope,
+                                d.attr_children(a),
+                                None,
+                            )? {
+                                Some(p) => p,
+                                None => Source::math(self.rd.plan_math(
+                                    &mut self.ar,
+                                    site.t,
+                                    site.scope,
+                                    d.attr_children(a),
+                                )?),
+                            };
+                            self.read_at_site(site, v)
+                        }
+                        None => default(def.default, pi),
+                    },
+                    _ => {
+                        let site = &sites[child_site];
+                        let source =
+                            self.plan_value_children(site.t, site.e, site.scope, &children)?;
+                        let source = self.read_at_site(site, source);
+                        self.read_as_number(t, component_type, pi, source, &mut hidden)
+                    }
+                },
+                // Wired by the build from the tree (ADR 0032, decision 4).
+                (None, PropFrom::Aggregate(a)) => Source::aggregate(a),
+                // Planned after the table, for every type (`plan_anchor`,
+                // `plan_display`, `plan_hold_flags`).
+                (None, PropFrom::Anchor { .. } | PropFrom::Display | PropFrom::Hold) => {
+                    Source::absent()
+                }
+                // A table's list is its own props' points.
+                (None, PropFrom::ListLen) => match component_type.list().map(|l| &l.points) {
+                    Some(ListPoints::Table(points)) => Source::constant(points.len() as f64),
+                    _ => {
+                        return Err(Error::Internal(format!(
+                            "<{}>'s `{}` is the length of a list only a planner gives",
+                            component_type.tag(),
+                            def.name
+                        )));
+                    }
+                },
+                // A table says what every prop is; only a function
+                // plans a `by_planner` prop, or machinery (`by_machinery`).
+                (None, PropFrom::ByPlanner) if by_machinery => Source::absent(),
+                (None, PropFrom::ByPlanner) => {
+                    return Err(Error::Internal(format!(
+                        "<{}>'s `{}` is by_planner, and its type is planned from its table",
+                        component_type.tag(),
+                        def.name
+                    )));
+                }
+            };
+            // A copy with state starts a given value where its referent's
+            // is when it is made, unless it writes the value itself (ADR
+            // 0056).
+            let source = if copy == CopyKind::CopyWithState && sites.len() > 1 {
+                let own = sites[0].node;
+                let writes =
+                    |name: Option<&str>| name.is_some_and(|n| d.attr_peek(own, n).is_some());
+                let written = writes(def.bind)
+                    || writes(def.attr)
+                    || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
+                        && writes(Some(def.attr_name())))
+                    || (matches!(def.from, PropFrom::Children) && child_site == 0);
+                if !written && is_seeded_leaf(&source) {
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
+                        self.referent_port_arg(&sites[1], Port::table(pi)),
+                    )))
+                } else {
+                    source
+                }
+            } else {
+                source
+            };
+            // `valueOnBlank` (D88 item 7): the value, unless it would be
+            // `＿`. A request writes through as before (INT-1).
+            let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
+                (PropFrom::Children, Some((si, a)))
+                    if component_type
+                        .def()
+                        .attributes
+                        .iter()
+                        .any(|k| k.name == "valueOnBlank") =>
+                {
+                    let site = &sites[si];
+                    let on_blank = self.rd.plan_value(
+                        &mut self.ar,
+                        site.t,
+                        site.scope,
+                        "valueOnBlank",
+                        d.attr_children(a),
+                        None,
+                    )?;
+                    let on_blank = self.read_at_site(site, on_blank);
+                    let n = component_type.prop_defs().len();
+                    let held = Port::table(n + hidden.len());
+                    hidden.push(source);
+                    let fallback = Port::table(n + hidden.len());
+                    hidden.push(on_blank);
+                    Source::computed(OpSpec::BlankTo, vec![held, fallback])
+                }
+                _ => source,
+            };
+            props[Port::table(pi)] = Some(source);
+        }
+        let mut props = props.finish();
+        props.extend(hidden);
+        self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
+    }
+
+    /// `source`, planned for prop `pi` of an element of `component_type`,
+    /// as that prop reads it: where the prop is the number the type shows
+    /// (a `<number>`'s value) and `source` a reference to what may be a
+    /// math cell (an entry inside a handle, `$mi[2]`, `$f.maxima[1][2]`; a
+    /// math list's entry, `$ml[3]`), the number that cell holds, its
+    /// expression evaluated ([`Flow::ValueOf`], picked by the type pass as
+    /// an operator's value is, ADR 0043), through a hidden port pushed on
+    /// `hidden` after the table; a reference to a text, the number its
+    /// text is (`SymKind::TextAsNumber`); otherwise `source` itself. A
+    /// reference the records show is a number, a boolean, a point or a
+    /// list is read as it is.
+    pub(super) fn read_as_number(
+        &self,
+        t: TemplateId,
+        component_type: ComponentType,
+        pi: usize,
+        source: Source,
+        hidden: &mut Vec<Source>,
+    ) -> Source {
+        use crate::components::TextKind;
+        let shows_number = matches!(
+            component_type.text_kind(),
+            Some(TextKind::Number(v) | TextKind::Grouped(v)) if v == pi
+        );
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
+        // A prop the type declares a number (an `<integer>`'s value before
+        // it is rounded), though not the one it shows.
+        let declared_number = component_type
+            .prop_defs()
+            .get(pi)
+            .and_then(|def| component_type.prop_type(def.name))
+            .is_some_and(PropType::is_number);
+        let kind = self.rd.ref_value_kind(&self.ar, t, p);
+        let held = Port::table(component_type.prop_defs().len() + hidden.len());
+        match kind {
+            // A text is the number it writes, as math reads it, else
+            // missing (REF-5, D69; ADR 0064 §3).
+            Some(ValueKind::Text) if shows_number || declared_number => {
+                hidden.push(source);
+                let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
+                Source::computed(op, vec![held])
+            }
+            None | Some(ValueKind::Math) if shows_number => {
+                hidden.push(source);
+                Source::value_of(held, held)
+            }
+            _ => source,
+        }
+    }
+
+    /// A 0/1 attribute of an element of `component_type` written as an
+    /// expression (`hide="!$h"`, `hide="$a > 2"`, VAL-8, ADR 0113): a
+    /// condition, as a `<boolean>`'s content is, through hidden ports
+    /// pushed on `hidden` after the table, each read from `site`. Like a
+    /// `<boolean>` of more than one reference, it takes no write.
+    pub(super) fn plan_attr_condition(
+        &mut self,
+        site: &AttrSite,
+        component_type: ComponentType,
+        nodes: &[NodeId],
+        hidden: &mut Vec<Source>,
+    ) -> Result<Source> {
+        let n_ports = component_type.prop_defs().len() + hidden.len();
+        let (port, made) =
+            self.plan_condition_after(site.t, site.scope, component_type, n_ports, nodes)?;
+        for source in made {
+            let source = self.read_at_site(site, source);
+            hidden.push(source);
+        }
+        Ok(Source::own(port))
+    }
+
+    /// A condition over `nodes`, planned from `scope`, for an element of
+    /// `component_type` whose plan has `n_ports` ports: the port holding
+    /// it, and the hidden ports to push after those to make it.
+    pub(super) fn plan_condition_after(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        component_type: ComponentType,
+        n_ports: usize,
+        nodes: &[NodeId],
+    ) -> Result<(Port, Vec<Source>)> {
+        let mut wiring = ElemWiring::of(component_type);
+        let n_table = component_type.prop_defs().len();
+        for _ in n_table..n_ports {
+            wiring.hidden(Source::constant(0.0));
+        }
+        let port = self.plan_condition(t, scope, &mut wiring, nodes)?;
+        Ok((port, wiring.hidden_after(n_ports - n_table)))
+    }
+
+    /// Whether attribute `a` is an expression: neither literal text nor
+    /// one reference.
+    pub(super) fn is_attr_expression(&self, a: AttrId) -> bool {
+        self.rd.attr_text(a).is_none() && self.rd.single_macro(a).is_none()
+    }
+
+    /// Children or an attribute read as a value ([`ValueChildren`]), not
+    /// blank: a reference, a literal, or math text. A literal is a value
+    /// slot.
+    pub(super) fn plan_value_children(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        v: &ValueChildren,
+    ) -> Result<Source> {
+        // A `<number>` reads a boolean only where the author asks for 1 or
+        // 0 (`convertBoolean`, D47); elsewhere a boolean is a type mix.
+        let el = self.rd.own_row(t, e);
+        let shows_number = matches!(
+            el.component_type.text_kind(),
+            Some(crate::components::TextKind::Number(_) | crate::components::TextKind::Grouped(_))
+        );
+        let convert_boolean = shows_number
+            && el.node != NodeId::NONE
+            && self.rd.dast.attr(el.node, "convertBoolean").is_some()
+            && self.rd.attr_on(el.node, "convertBoolean");
+        Ok(match &v.value {
+            ChildValue::Reference(p)
+                if shows_number
+                    && !convert_boolean
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
+            {
+                let node = self.ar.refs[p.index()].node;
+                let message = boolean_as_number(&self.rd.dast.macro_display(node));
+                self.ar.type_mix(node, &message)
+            }
+            // A list of no entries is the missing value where one value is
+            // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
+            // end reads it through the reference.
+            ChildValue::Reference(p) => match self.splice(t, e, *p) {
+                super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
+                _ => Source::reference(*p),
+            },
+            ChildValue::Text { text, .. } if literal_value(text.trim()).is_some() => {
+                literal_value(text.trim()).expect("a literal")
+            }
+            // Not a single literal or reference: math text.
+            _ => {
+                let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
+                let r = self.rd.plan_math(&mut self.ar, t, scope, &v.nodes);
+                self.ar.booleans_in_math = was;
+                match r {
+                    // The author's math that doesn't parse is a warning,
+                    // and the value the blank (D88 items 1 and 4).
+                    Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
+                        self.ar.warn(el.node, error.code(), &error.to_string());
+                        Source::constant(crate::program::MISSING)
+                    }
+                    r => Source::math(r?),
+                }
+            }
+        })
+    }
+
+    /// Replace cell leaves that name a `<math>` element of this template
+    /// with that math's own expression, as parsed, when it has free
+    /// symbols, for element `e`'s plan. The reference is then in no source
+    /// of the plan, so each math inlined is a recorded read of `e`'s (ADR
+    /// 0050, decision 2's third row): a math that is a box boxes `e`, the
+    /// math its cause.
+    pub(super) fn inline_symbolic_maths(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        id: ExprId,
+    ) -> Result<ExprId> {
+        self.inline_maths(t, e, id, &mut Vec::new())
+    }
+
+    /// `inline_symbolic_maths`, with the maths being inlined around `id`:
+    /// one reached again (two maths naming each other) is left a cell.
+    fn inline_maths(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        id: ExprId,
+        inlining: &mut Vec<ElemId>,
+    ) -> Result<ExprId> {
+        let expr = self.ar.arena.get(id).clone();
+        Ok(match expr {
+            Expr::Cell(p) => {
+                let plan = &self.ar.refs[p.index()];
+                let is_value = plan.prop.is_none_or(|pr| pr.is("value"));
+                let Some(target) = (is_value)
+                    .then(|| self.rd.plan_elem_target(&self.ar, t, p))
+                    .flatten()
+                else {
+                    return Ok(id);
+                };
+                // Every `<math>` is parsed before planning; one that did not parse is
+                // left a cell, its error its own.
+                let Some(Ok(ParsedMath::Expr(inner))) = self.parsed.math(t, target) else {
+                    return Ok(id);
+                };
+                let inner = *inner;
+                if inlining.contains(&target) {
+                    return Ok(id);
+                }
+                let mut syms = Vec::new();
+                self.ar.arena.symbols(inner, &mut syms);
+                if syms.is_empty() {
+                    return Ok(id);
+                }
+                // Its expression stands where the reference stood: the
+                // read the plan no longer shows.
+                self.rd.referent_type(
+                    &self.ar,
+                    self.boxes.visible(&self.tables),
+                    &mut self.planned.reads,
+                    t,
+                    e,
+                    p,
+                )?;
+                inlining.push(target);
+                let inlined = self.inline_maths(t, e, inner, inlining);
+                inlining.pop();
+                inlined?
+            }
+            // An operator's text is its own: nothing inlines into it.
+            Expr::Num(_) | Expr::Sym(_) | Expr::Operator(_) | Expr::Shape(_) | Expr::Written(_) => {
+                id
+            }
+            Expr::Neg(a) => {
+                let a = self.inline_maths(t, e, a, inlining)?;
+                self.ar.arena.push(Expr::Neg(a))
+            }
+            Expr::Call(f, args) => {
+                let args = args
+                    .into_iter()
+                    .map(|a| self.inline_maths(t, e, a, inlining))
+                    .collect::<Result<_>>()?;
+                self.ar.arena.push(Expr::Call(f, args))
+            }
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => {
+                let (na, nb) = (
+                    self.inline_maths(t, e, a, inlining)?,
+                    self.inline_maths(t, e, b, inlining)?,
+                );
+                self.ar.arena.push(expr.with_operands(na, nb))
+            }
+        })
+    }
+}
+
+/// Whether `source` is a given value a copy with state seeds from its
+/// referent's (ADR 0056): a given leaf, or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source) -> bool {
+    matches!(
+        source,
+        Source::Leaf(
+            Leaf::Given(_)
+                | Leaf::GivenText(_)
+                | Leaf::GivenMath(_)
+                | Leaf::Scope(
+                    ScopeConst::Seed(_) | ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_)
+                )
+        )
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::testing::dast::{document, el, load, mac};
+    use crate::testing::{prop_value as value, request_prop as request};
+
+    #[test]
+    fn a_bare_copy_is_its_referent() {
+        let mut doc = load(document([
+            el("testValue").name("v").attr("value", "3"),
+            el("testValue").name("w").attr("extend", mac("v")),
+        ]))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            (value(&doc, "w.value"), value(&doc, "w.double")),
+            (3.0, 6.0)
+        );
+        assert!(request(&mut doc, "w.value", 4.0).dropped.is_empty());
+        assert_eq!(value(&doc, "v.value"), 4.0);
+        request(&mut doc, "v.value", 1.0);
+        assert_eq!(
+            (value(&doc, "w.value"), value(&doc, "w.double")),
+            (1.0, 2.0)
+        );
+    }
+
+    #[test]
+    fn an_own_attribute_is_the_copys() {
+        let mut doc = load(document([
+            el("testValue").name("v").attr("value", "3"),
+            el("testValue")
+                .name("w")
+                .attr("extend", mac("v"))
+                .attr("value", "5"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            (value(&doc, "w.value"), value(&doc, "w.double")),
+            (5.0, 10.0)
+        );
+        request(&mut doc, "w.value", 6.0);
+        assert_eq!((value(&doc, "w.value"), value(&doc, "v.value")), (6.0, 3.0));
+        request(&mut doc, "v.value", 2.0);
+        assert_eq!((value(&doc, "w.value"), value(&doc, "v.value")), (6.0, 2.0));
+    }
+
+    #[test]
+    fn a_defaulted_referent_is_shared() {
+        let mut doc = load(document([
+            el("testValue").name("v"),
+            el("testValue").name("w").attr("extend", mac("v")),
+        ]))
+        .unwrap();
+        assert_eq!(value(&doc, "w.value"), 0.0);
+        request(&mut doc, "w.value", 7.0);
+        assert_eq!(value(&doc, "v.value"), 7.0);
+    }
+}

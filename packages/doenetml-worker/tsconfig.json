@@ -4,5 +4,5 @@
         "rootDir": "./src",
         "outDir": "./dist/"
     },
-    "exclude": ["vite*.config.ts", "dist/**/*"]
+    "exclude": ["vite*.config.ts", "dist/**/*", "dist-cells/**/*"]
 }

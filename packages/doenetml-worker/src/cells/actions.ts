@@ -1,0 +1,705 @@
+/**
+ * Renderer actions, resolved for the cells core (ADR 0020): each one the
+ * prototype's component renderers send becomes requests, a point group, or a
+ * core action (`submit`, `trigger`, or one by name). The core never sees a
+ * renderer action.
+ */
+import { CONTROL_DIRECTIONS, vertexCells } from "./contracts";
+import { CellsTable } from "./table";
+
+export type Effect =
+    | { kind: "none" }
+    | { kind: "request"; pairs: [cell: number, value: number][] }
+    /** Points moved together (ADR 0006): `[xCell, x, yCell, y]` flattened
+     * into pairs, as `Core.request_points` takes them. */
+    | { kind: "points"; pairs: [cell: number, value: number][] }
+    | { kind: "submit"; answer: number }
+    | { kind: "trigger"; component: number }
+    /** A core action by name (ADR 0040), such as a click a button waits
+     * on (ADR 0042). */
+    | { kind: "act"; component: number; action: string; args?: number[] };
+
+type Resolver = (
+    table: CellsTable,
+    component: number,
+    args: Record<string, any>,
+) => Effect;
+
+/** The cell of a prop the action writes; a renderer action naming a prop its
+ * component does not have is a bridge bug. */
+function cellOf(table: CellsTable, c: number, prop: string): number {
+    const cell = table.cell(c, prop);
+    if (cell === undefined) {
+        throw Error(
+            `the cells bridge: <${table.componentType(c)}> has no prop ${prop}`,
+        );
+    }
+    return cell;
+}
+
+type Point = [x: number, y: number];
+
+/** The cells of the points an action moves, `[xCell, yCell]` each, with the
+ * coordinates it moves them to: one point alone is a request, several are a
+ * point group (ADR 0006). */
+function movePoints(moves: [Point, Point][]): Effect {
+    const pairs = moves.flatMap(
+        ([[cx, cy], [x, y]]) =>
+            [
+                [cx, x],
+                [cy, y],
+            ] as [number, number][],
+    );
+    return { kind: moves.length > 1 ? "points" : "request", pairs };
+}
+
+/** The vertices `pointCoords` names (`{index: [x, y]}`), as moves of
+ * `vertexCells[index]`. */
+function vertexMoves(
+    vertexCells: Point[],
+    pointCoords: Record<string, Point>,
+): [Point, Point][] {
+    return Object.entries(pointCoords).flatMap(([i, at]) =>
+        vertexCells[Number(i)] ? [[vertexCells[Number(i)], at]] : [],
+    ) as [Point, Point][];
+}
+
+/** The cells of `c`'s vertices, `[xCell, yCell]` each: its list's, or
+ * the points of the repeat it is over (ADR 0075). */
+function listPoints(table: CellsTable, c: number): Point[] {
+    return vertexCells(table, c);
+}
+
+/** Both of a two-point shape's points, `[xProp, yProp, coords]` each, as one
+ * point group: one the action does not move is asked for where it is. */
+function moveBoth(
+    table: CellsTable,
+    c: number,
+    ...ends: [x: string, y: string, at: Point | undefined][]
+): Effect {
+    const moves = ends.map(([xp, yp, at]): [Point, Point] => {
+        const cells: Point = [cellOf(table, c, xp), cellOf(table, c, yp)];
+        return [cells, at ?? [table.value(cells[0]), table.value(cells[1])]];
+    });
+    return movePoints(moves);
+}
+
+/** A point's drag, which its `draggable` may forbid (ADR 0070): then it
+ * changes nothing, as the current core's movePoint. */
+const movePoint: Resolver = (t, c, { x, y }) =>
+    allows(t, c, "draggable")
+        ? {
+              kind: "points",
+              pairs: [
+                  [cellOf(t, c, "x"), x],
+                  [cellOf(t, c, "y"), y],
+              ],
+          }
+        : { kind: "none" };
+
+/** The cells of a curve's named sequence `name`, one per through point
+ * (ADR 0091), or its through points' (`throughPoints`, two each). */
+function curveCells(table: CellsTable, c: number, name: string): number[] {
+    return Array.from(table.core.prop_cells(c, name));
+}
+
+/** A curve's through point dragged, as the current core's
+ * moveThroughPoint (`throughPointInd` its 0-based index, `throughPoint`
+ * where to). */
+const moveThroughPoint: Resolver = (
+    t,
+    c,
+    { throughPointInd, throughPoint },
+) => {
+    const cells = curveCells(t, c, "throughPoints");
+    const k = Number(throughPointInd);
+    const at: Point | undefined =
+        2 * k + 1 < cells.length ? [cells[2 * k], cells[2 * k + 1]] : undefined;
+    return at && throughPoint
+        ? movePoints([[at, [throughPoint[0], throughPoint[1]]]])
+        : { kind: "none" };
+};
+
+/** A curve's control vector dragged, as the current core's
+ * moveControlVector (`controlVectorInds` its through point and side, 0
+ * toward the previous point and 1 toward the next, `controlVector` where
+ * to): the core writes what gives it, as the point's direction says, and
+ * drops a drag of a side the spline gives (ADR 0091). */
+const moveControlVector: Resolver = (
+    t,
+    c,
+    { controlVectorInds, controlVector },
+) => {
+    const [k, side] = (controlVectorInds ?? []).map(Number);
+    // Each side a list of points, x then y (ADR 0091).
+    const cells = curveCells(
+        t,
+        c,
+        side === 0 ? "previousControls" : "nextControls",
+    );
+    const [x, y] = [cells[2 * k], cells[2 * k + 1]];
+    return x !== undefined && y !== undefined && controlVector
+        ? movePoints([
+              [
+                  [x, y],
+                  [controlVector[0], controlVector[1]],
+              ],
+          ])
+        : { kind: "none" };
+};
+
+/** A through point's control direction changed, as the current core's
+ * changeVectorControlDirection (`throughPointInd`, `direction` by name):
+ * state the core keeps, unless the curve has no `<bezierControls>`. */
+const changeVectorControlDirection: Resolver = (
+    t,
+    c,
+    { throughPointInd, direction },
+) => {
+    const cell = curveCells(t, c, "vectorControlDirections")[
+        Number(throughPointInd)
+    ];
+    const code = CONTROL_DIRECTIONS.indexOf(String(direction).toLowerCase());
+    return cell !== undefined && code >= 0
+        ? { kind: "request", pairs: [[cell, code]] }
+        : { kind: "none" };
+};
+
+/** A whole-line drag, as the current core's moveLine: a line given by a
+ * direction moves by its first point only. */
+const moveLine: Resolver = (t, c, { point1coords, point2coords }) => {
+    const p1: Point = [cellOf(t, c, "x1"), cellOf(t, c, "y1")];
+    const p2: Point = [cellOf(t, c, "x2"), cellOf(t, c, "y2")];
+    const direction = t.value(cellOf(t, c, "basedOnDirection")) === 1;
+    return movePoints(
+        direction
+            ? [[p1, point1coords]]
+            : [
+                  [p1, point1coords],
+                  [p2, point2coords],
+              ],
+    );
+};
+
+/** A click that flips the 0/1 prop `prop` when the element's literal
+ * `switchable` holds, as the current core's switchPoint and switchLine. */
+function switchFlag(prop: string): Resolver {
+    return (t, c) => {
+        const switchable = t.attrThrough(c, "switchable");
+        if (switchable === null || switchable.trim().toLowerCase() === "false")
+            return { kind: "none" };
+        const cell = cellOf(t, c, prop);
+        return {
+            kind: "request",
+            pairs: [[cell, t.value(cell) === 1 ? 0 : 1]],
+        };
+    };
+}
+
+/** Whether `c`'s 0/1 prop `prop` lets a drag move it (ADR 0070): the core
+ * computes the flag and holds nothing by it; a type without the prop is
+ * draggable. */
+function allows(t: CellsTable, c: number, prop: string): boolean {
+    const cell = t.cell(c, prop);
+    return cell === undefined || t.value(cell) !== 0;
+}
+
+/** A shape's drag, gated as the current core's move actions gate it: one
+ * part dragged (a vertex) needs `parts` (`verticesDraggable`), more than
+ * one (the whole shape) `draggable`; a drag the flag forbids changes
+ * nothing. `count` is how many parts the drag moves. */
+function gated(
+    parts: string,
+    count: (args: Record<string, any>) => number,
+    resolver: Resolver,
+): Resolver {
+    return (t, c, args) =>
+        allows(t, c, count(args) === 1 ? parts : "draggable")
+            ? resolver(t, c, args)
+            : { kind: "none" };
+}
+
+/** A polygon's reflection across the vertical line through the mean of
+ * its vertices, every vertex asked for as one point group, as the current
+ * core's reflectPolygon; nothing while `allowReflection` is false. */
+const reflect: Resolver = (t, c) => {
+    if (!allows(t, c, "allowReflection")) return { kind: "none" };
+    const vertices = listPoints(t, c);
+    if (vertices.length === 0) return { kind: "none" };
+    const xs = vertices.map(([x]) => t.value(x));
+    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
+    return movePoints(
+        vertices.map(([x, y], i): [Point, Point] => [
+            [x, y],
+            [2 * mean - xs[i], t.value(y)],
+        ]),
+    );
+};
+
+/** A polygon's drag: as many parts as `pointCoords` names. */
+function polygonDrag(resolver: Resolver): Resolver {
+    return gated(
+        "verticesDraggable",
+        ({ pointCoords }) => Object.keys(pointCoords ?? {}).length,
+        resolver,
+    );
+}
+
+/** What follows other components and does not move, as in the current
+ * core (a best-fit line): a drag changes nothing. */
+const fixed: Resolver = () => ({ kind: "none" });
+
+/** Keyed by component type, then action name. */
+/** A division a reader opens and closes (ADR 0084): its own open state,
+ * which shows while it is collapsible. */
+const DIVISION: Record<string, Resolver> = {
+    revealSection: (t, c) => ({
+        kind: "request",
+        pairs: [[cellOf(t, c, "openState"), 1]],
+    }),
+    closeSection: (t, c) => ({
+        kind: "request",
+        pairs: [[cellOf(t, c, "openState"), 0]],
+    }),
+};
+
+export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
+    // A click or a focus changes nothing of a point: the core's action of
+    // that name, which a button may wait on (ADR 0042). The prototype's
+    // point renderer does not send them yet.
+    point: {
+        move: movePoint,
+        pointClicked: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "pointClicked",
+        }),
+        pointFocused: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "pointFocused",
+        }),
+    },
+    graph: {
+        changeBoundingBox: (t, c, { xMin, xMax, yMin, yMax }) => ({
+            kind: "request",
+            pairs: [
+                [cellOf(t, c, "xmin"), xMin],
+                [cellOf(t, c, "xmax"), xMax],
+                [cellOf(t, c, "ymin"), yMin],
+                [cellOf(t, c, "ymax"), yMax],
+            ],
+        }),
+    },
+    textInput: {
+        updateImmediateValue: (t, c, { text }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), t.core.intern(String(text))]],
+        }),
+        // The cells core keeps no separate immediate value: every keystroke
+        // was already the value.
+        updateValue: () => ({ kind: "none" }),
+    },
+    booleanInput: {
+        updateBoolean: (t, c, { boolean }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), boolean ? 1 : 0]],
+        }),
+    },
+    choiceInput: {
+        // Of an input that selects several, the core's action sets each
+        // choice's flag (ADR 0077, amended) and marks it changed.
+        updateSelectedIndices: (t, c, { selectedIndices }) =>
+            t.value(cellOf(t, c, "selectMultiple")) === 1
+                ? {
+                      kind: "act",
+                      component: c,
+                      action: "updateSelectedIndices",
+                      args: (selectedIndices as unknown[]).map(Number),
+                  }
+                : {
+                      kind: "request",
+                      pairs: [
+                          [
+                              cellOf(t, c, "selectedIndex"),
+                              selectedIndices[0] ?? 0,
+                          ],
+                      ],
+                  },
+    },
+    line: { moveLine },
+    // A whole-segment drag sends both endpoints; an endpoint's drag, one.
+    lineSegment: {
+        moveLineSegment: gated(
+            "endpointsDraggable",
+            ({ point1coords, point2coords }) =>
+                Number(!!point1coords) + Number(!!point2coords),
+            (t, c, { point1coords, point2coords }) => {
+                // Placed by a midpoint, slope or length, an end dragged
+                // alone holds the other where it is, as the current core's
+                // moveLineSegment does.
+                if (t.value(cellOf(t, c, "basedOnSlopeOrMidpoint")) === 1) {
+                    return moveBoth(
+                        t,
+                        c,
+                        ["x1", "y1", point1coords],
+                        ["x2", "y2", point2coords],
+                    );
+                }
+                const moves: [Point, Point][] = [];
+                if (point1coords) {
+                    moves.push([
+                        [cellOf(t, c, "x1"), cellOf(t, c, "y1")],
+                        point1coords,
+                    ]);
+                }
+                if (point2coords) {
+                    moves.push([
+                        [cellOf(t, c, "x2"), cellOf(t, c, "y2")],
+                        point2coords,
+                    ]);
+                }
+                return movePoints(moves);
+            },
+        ),
+    },
+    // The center; the inverse carries the through points along.
+    circle: {
+        moveCircle: (t, c, { center }) =>
+            movePoints([[[cellOf(t, c, "cx"), cellOf(t, c, "cy")], center]]),
+    },
+    polygon: {
+        movePolygon: polygonDrag((t, c, { pointCoords }) =>
+            movePoints(vertexMoves(listPoints(t, c), pointCoords)),
+        ),
+        reflectPolygon: reflect,
+    },
+    // A polygon that is not closed (ADR 0075).
+    polyline: {
+        movePolyline: polygonDrag((t, c, { pointCoords }) =>
+            movePoints(vertexMoves(listPoints(t, c), pointCoords)),
+        ),
+        reflectPolyline: reflect,
+    },
+    // A ray's and a vector's drag asks for both points, the one not dragged
+    // where it is, as the current core's moveRay and moveVector keep it.
+    ray: {
+        moveRay: (t, c, { endpointcoords, throughcoords }) =>
+            moveBoth(
+                t,
+                c,
+                ["endpointX", "endpointY", endpointcoords],
+                ["throughX", "throughY", throughcoords],
+            ),
+    },
+    // What a drag may move (ADR 0070): both ends need `draggable`, one
+    // its own flag, as the current core's moveVector.
+    vector: {
+        moveVector: (t, c, args) => {
+            const { tailcoords, headcoords } = args;
+            const flag =
+                tailcoords && headcoords
+                    ? "draggable"
+                    : headcoords
+                      ? "headDraggable"
+                      : "tailDraggable";
+            return allows(t, c, flag)
+                ? moveBoth(
+                      t,
+                      c,
+                      ["tailX", "tailY", tailcoords],
+                      ["headX", "headY", headcoords],
+                  )
+                : { kind: "none" };
+        },
+    },
+    // A rectangle's corner drag holds the opposite corner, as the current
+    // core's movePolygon does; a whole drag moves every vertex.
+    rectangle: {
+        movePolygon: polygonDrag((t, c, { pointCoords }) => {
+            const vertices = listPoints(t, c);
+            const moves = vertexMoves(vertices, pointCoords);
+            const dragged = Object.keys(pointCoords).map(Number);
+            if (dragged.length === 1 && vertices.length === 4) {
+                const [cx, cy] = vertices[(dragged[0] + 2) % 4];
+                moves.push([
+                    [cx, cy],
+                    [t.value(cx), t.value(cy)],
+                ]);
+            }
+            return movePoints(moves);
+        }),
+    },
+    // A vertex drag turns and scales it about its center (the core's
+    // inverse). Its vertices are its iterations' points (ADR 0091), each
+    // inverted alone, so a drag of several asks for what the current
+    // core's movePolygon sets from them: the center, the mean of every
+    // vertex (one not dragged where it is), and the first vertex dragged.
+    regularPolygon: {
+        movePolygon: polygonDrag((t, c, { pointCoords }) => {
+            const vertices = listPoints(t, c);
+            const moves = vertexMoves(vertices, pointCoords);
+            if (moves.length <= 1) {
+                return movePoints(moves);
+            }
+            let [sx, sy] = [0, 0];
+            vertices.forEach(([xc, yc], i) => {
+                const at = (pointCoords as Record<string, Point>)[i];
+                sx += at ? at[0] : t.value(xc);
+                sy += at ? at[1] : t.value(yc);
+            });
+            const n = vertices.length;
+            return movePoints([
+                [
+                    [cellOf(t, c, "cx"), cellOf(t, c, "cy")],
+                    [sx / n, sy / n],
+                ],
+                moves[0],
+            ]);
+        }),
+    },
+    // A vertex drag moves that vertex; a whole drag moves all three, as a
+    // polygon's.
+    triangle: {
+        movePolygon: polygonDrag((t, c, { pointCoords }) =>
+            movePoints(vertexMoves(listPoints(t, c), pointCoords)),
+        ),
+        reflectPolygon: reflect,
+    },
+    // The core snaps and clamps (ADR 0003).
+    slider: {
+        changeValue: (t, c, { value }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), Number(value)]],
+        }),
+    },
+    numberInput: {
+        updateValue: (t, c, { value }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "value"), value ?? NaN]],
+        }),
+    },
+    // Typed text is parsed in the core and the expression requested, on
+    // the input's own expression or, bound, on the one it is bound to (an
+    // entry of a math list, a symbolic math, a subset). A mathInput bound
+    // to a number stays numeric: its expression is a constant, and the
+    // number is requested on its value.
+    mathInput: {
+        updateValue: (t, c, { text }) => {
+            const blank = String(text).trim() === "";
+            const expr = cellOf(t, c, "expr");
+            if (
+                t.core.cell_holds(expr) !== "math" ||
+                t.core.cell_class(expr) === "constant"
+            ) {
+                const n = blank ? NaN : Number(text);
+                if (!blank && Number.isNaN(n)) return { kind: "none" };
+                return { kind: "request", pairs: [[cellOf(t, c, "value"), n]] };
+            }
+            let handle = NaN;
+            if (!blank) {
+                try {
+                    handle = t.core.parse_math_for(c, String(text));
+                } catch {
+                    // Text that does not parse changes nothing; the renderer
+                    // keeps what was typed.
+                    return { kind: "none" };
+                }
+            }
+            return { kind: "request", pairs: [[expr, handle]] };
+        },
+    },
+    hint: {
+        toggle: (t, c, { open }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), open ? 1 : 0]],
+        }),
+        // The current core's renderer's names for opening and closing it.
+        revealHint: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 1]],
+        }),
+        closeHint: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 0]],
+        }),
+    },
+    answer: {
+        submitAnswer: (_t, c) => ({ kind: "submit", answer: c }),
+    },
+    solution: {
+        revealSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 1]],
+        }),
+        closeSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 0]],
+        }),
+    },
+    triggerSet: {
+        triggerActions: (_t, c) => ({ kind: "trigger", component: c }),
+    },
+    // A division a reader opens and closes (ADR 0084).
+    section: DIVISION,
+    aside: DIVISION,
+    proof: DIVISION,
+    // Derived geometry: what the renderers of the shapes they are drawn as
+    // send. An equilibrium point or line and an endpoint move as a point
+    // or a line does, and switch their flag on the current core's switch
+    // actions, which the prototype's renderers do not send yet.
+    bestFitLine: { moveLine: fixed },
+    equilibriumPoint: { move: movePoint, switchPoint: switchFlag("stable") },
+    endpoint: { move: movePoint, switchPoint: switchFlag("open") },
+    equilibriumLine: { moveLine, switchLine: switchFlag("stable") },
+    // A button calling another component's action: the core's `trigger`.
+    callAction: {
+        callAction: (_t, c) => ({ kind: "trigger", component: c }),
+    },
+    // A button setting another component's value, alone: the same press.
+    updateValue: {
+        updateValue: (_t, c) => ({ kind: "trigger", component: c }),
+    },
+    // A curve's through point dragged (ADR 0049), as the current core's
+    // moveThroughPoint; an equilibrium curve switches its flag too.
+    // Its Bézier controls dragged and their directions changed (ADR 0091).
+    curve: {
+        moveThroughPoint,
+        moveControlVector,
+        changeVectorControlDirection,
+    },
+    equilibriumCurve: {
+        moveThroughPoint,
+        moveControlVector,
+        changeVectorControlDirection,
+        switchCurve: switchFlag("stable"),
+    },
+    // A fraction input's box (ADR 0045): typed into as a math input.
+    _fractionInputComponent: {
+        updateValue: (t, c, args) =>
+            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+    },
+    // A matrix input's size controls (ADR 0045), as the current core's
+    // actions: a request on its size, which rebuilds the grid; and its
+    // boxes, typed into as math inputs.
+    matrixInput: {
+        updateNumRows: (t, c, { numRows }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "numRows"), Number(numRows)]],
+        }),
+        updateNumColumns: (t, c, { numColumns }) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "numColumns"), Number(numColumns)]],
+        }),
+    },
+    _matrixComponentInput: {
+        updateValue: (t, c, args) =>
+            RENDERER_ACTIONS.mathInput.updateValue(t, c, args),
+    },
+    // A click on or a focus of a text, a number, a label or an image: the
+    // core's action of that name, which a button may wait on (ADR 0092).
+    text: coreActs(["textClicked", "textFocused"]),
+    number: coreActs(["numberClicked", "numberFocused"]),
+    label: coreActs(["labelClicked", "labelFocused"]),
+    image: coreActs(["imageClicked", "imageFocused"]),
+};
+
+// A container's button submitting every answer it holds (ADR 0097): the
+// core's action of that name.
+for (const type of [
+    "document",
+    "section",
+    "p",
+    "div",
+    "span",
+    "ol",
+    "ul",
+    "li",
+]) {
+    RENDERER_ACTIONS[type] = {
+        ...RENDERER_ACTIONS[type],
+        submitAllAnswers: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "submitAllAnswers",
+        }),
+    };
+}
+
+/** Renderer actions that are the core's actions of the same names. */
+function coreActs(names: string[]): Record<string, Resolver> {
+    return Object.fromEntries(
+        names.map((action) => [
+            action,
+            (_t: CellsTable, c: number): Effect => ({
+                kind: "act",
+                component: c,
+                action,
+            }),
+        ]),
+    );
+}
+
+/** A value's drag in a graph, as the current core's `moveText`, `moveMath`
+ * and `moveNumber`: its anchor, a point (`anchorX`, `anchorY`), for every
+ * type that has one. */
+const ANCHOR_MOVES = new Set(["moveText", "moveMath", "moveNumber"]);
+
+function moveAnchor(
+    t: CellsTable,
+    c: number,
+    { x, y }: Record<string, any>,
+): Effect {
+    return {
+        kind: "points",
+        pairs: [
+            [cellOf(t, c, "anchorX"), x],
+            [cellOf(t, c, "anchorY"), y],
+        ],
+    };
+}
+
+/** What a renderer action does to the cells core, or null when the table
+ * has no entry for it. */
+export function resolveRendererAction(
+    table: CellsTable,
+    component: number,
+    actionName: string,
+    args: Record<string, any>,
+): Effect | null {
+    // What a reader has on screen is the viewer's and the host's to
+    // record (the current core sends it on as an event); no cell of the
+    // document follows it, so it changes nothing here.
+    if (actionName === "recordVisibilityChange") return { kind: "none" };
+    const resolver =
+        RENDERER_ACTIONS[table.componentType(component)]?.[actionName] ??
+        (ANCHOR_MOVES.has(actionName) &&
+        table.cell(component, "anchorX") !== undefined
+            ? moveAnchor
+            : undefined);
+    if (!resolver) return null;
+    return withValueChanged(table, component, resolver(table, component, args));
+}
+
+/** A student's write to an input marks it changed (ADR 0094): the
+ * `valueChanged` of the input written, or of the input that owns the box
+ * written (a matrix input's, a fraction input's), is requested 1 along
+ * with the value. */
+export function withValueChanged(
+    table: CellsTable,
+    component: number,
+    effect: Effect,
+): Effect {
+    if (effect.kind !== "request") return effect;
+    for (
+        let c: number | null = component, up = 0;
+        c !== null && up < 3;
+        c = table.parent(c), up++
+    ) {
+        const cell = table.cell(c, "valueChanged");
+        if (cell !== undefined) {
+            return { kind: "request", pairs: [...effect.pairs, [cell, 1]] };
+        }
+    }
+    return effect;
+}

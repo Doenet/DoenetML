@@ -1,0 +1,349 @@
+//! Choices at expansion: a select's picks from the document seed, a
+//! conditional content's cases, and references through a branch interface.
+
+use super::*;
+
+/// Expand, choices: a select's picks, a conditional content's cases, and
+/// references through a branch interface.
+impl<'c> Builder<'c> {
+    /// Expand choice `cid` at component `comp`; returns its children.
+    pub(in crate::build) fn expand_choice(
+        &mut self,
+        cid: ChoiceId,
+        node: NodeId,
+        scope: ScopeId,
+        comp: CompIdx,
+    ) -> Result<Vec<ChildEntry>> {
+        let c = self.compiled.plans;
+        let def = &c.choices[cid.index()];
+        let mut inst = ChoiceInst {
+            comp,
+            scopes: Vec::new(),
+            branch_of: Vec::new(),
+            iface_comps: Vec::new(),
+        };
+        let mut kids = Vec::new();
+        if !def.reactive {
+            let picks = self.pick(cid, scope);
+            // A pick's scope is its option and which pick of it this is
+            // (ADR 0017), so its state is the option's whatever order the
+            // options were drawn in.
+            let mut picked: HashMap<usize, u32> = HashMap::new();
+            for (j, b) in picks.into_iter().enumerate() {
+                let m = picked.entry(b).or_insert(0);
+                *m += 1;
+                let s = self.scope_for(scope, node, pick_position(b, *m));
+                // What the variant picks in this option (ADR 0085).
+                self.assign_option(scope, def.at, j, b, s);
+                self.enter_scope(s, def.branches[b]);
+                kids.extend(self.expand(def.branches[b], s, comp)?);
+                inst.scopes.push(s);
+                inst.branch_of.push(b);
+            }
+        } else {
+            let choice = self.components.component_type[comp.index()]
+                .choice_prop()
+                .expect("a reactive choice has its choice");
+            let choice = self.slot(comp, choice);
+            for k in 1..=def.branches.len() {
+                let s = self.scope_for(scope, node, k as u32);
+                let n = Role::Case.ty().prop_defs().len();
+                let case =
+                    self.new_component(Role::Case.ty(), StrId::NONE, comp, NodeId::NONE, scope, n);
+                let pos = self.const_slot(k as f64);
+                // The flags that hold it: nothing holds a made case (ADR
+                // 0087).
+                for h in 0..crate::components::HOLD_PROPS.len() {
+                    let at = Role::Case.ty().hold_prop(h).expect("a case has props");
+                    let flag = self.slot(case, at);
+                    self.sources[flag.index()] = BuiltSource::Const(0.0);
+                }
+                let active = Role::Case.ty().gate_prop().expect("a case is a gate");
+                let active_slot = self.slot(case, active);
+                self.sources[active_slot.index()] = self.op_source(OpSpec::Eq, &[choice, pos]);
+                self.enter_scope(s, def.branches[k - 1]);
+                let these = self.expand(def.branches[k - 1], s, case)?;
+                self.set_children(case, &these);
+                for x in these.iter().filter_map(|x| x.as_comp()) {
+                    self.components.parent[x.index()] = case;
+                }
+                kids.push(ChildEntry::comp(case));
+                inst.scopes.push(s);
+                inst.branch_of.push(k - 1);
+            }
+            for name in &def.used {
+                let component_type = def.iface[name].0;
+                // Unnamed: a test path `cc.x` finds the active case's `x`.
+                let members = self.members(def, name, &inst);
+                let ic = self.stand_in(component_type, &members, comp, scope);
+                self.stand_ins.insert(ic, members);
+                inst.iface_comps.push(ic);
+            }
+        }
+        self.comp_choice.insert(comp, self.choice_insts.len());
+        self.choice_insts.push(inst);
+        Ok(kids)
+    }
+
+    /// The components carrying interface name `name` in every built
+    /// branch: the ones its interface component stands for.
+    fn members(&self, def: &ChoiceDef, name: &str, inst: &ChoiceInst) -> Vec<CompIdx> {
+        let elems = &def.iface[name].1;
+        inst.scopes
+            .iter()
+            .zip(&inst.branch_of)
+            .map(|(&s, &b)| self.scope_comps[s.index()][elems[b].index()])
+            .filter(|&m| m != CompIdx::NONE)
+            .collect()
+    }
+
+    /// A component standing for `members`, of their type, with as many
+    /// props as the most any of them has: a list as long as the longest,
+    /// the shorter ones missing past their end.
+    fn stand_in(
+        &mut self,
+        component_type: ComponentType,
+        members: &[CompIdx],
+        parent: CompIdx,
+        scope: ScopeId,
+    ) -> CompIdx {
+        // Members of other types (a choice's cases joined, ADR 0076 §5)
+        // are read by prop name, so the stand-in has its type's props.
+        let n = if members
+            .iter()
+            .all(|&m| self.components.component_type[m.index()] == component_type)
+        {
+            members
+                .iter()
+                .map(|&m| self.slots().n_public(m))
+                .max()
+                .unwrap_or(component_type.prop_defs().len())
+        } else {
+            component_type.prop_defs().len()
+        };
+        let w = self.new_component(component_type, StrId::NONE, parent, NodeId::NONE, scope, n);
+        if n != component_type.prop_defs().len() {
+            self.n_public[w.index()] = n as u32;
+        }
+        if let Some(&first) = members.first()
+            && self.components.component_type[first.index()] == component_type
+            && let Some(own) = self.components.shape(first).own
+        {
+            self.components.own_entries.insert(w, own);
+        }
+        w
+    }
+
+    /// Sources and kinds of stand-in `w` for `members`: each prop chooses
+    /// among theirs by `choice`. The members hold one kind of value per
+    /// prop, which the stand-in holds too.
+    fn stand_in_sources(&mut self, w: CompIdx, members: &[CompIdx], choice: SlotId) {
+        let component_type = self.components.component_type[w.index()];
+        let symbolic = members.iter().any(|&m| self.is_symbolic(m));
+        let n = byte(members.len());
+        let expr = component_type.prop_index("expr");
+        let scope = self.components.scope[w.index()];
+        for pi in 0..self.slots().n_public(w) {
+            let branch_slots: Vec<SlotId> = members
+                .iter()
+                .map(|&m| {
+                    let mt = self.components.component_type[m.index()];
+                    let n_m = self.slots().n_public(m);
+                    // A symbolic stand-in's expression, from a member whose
+                    // value is a number (a lowered math, or a number): that
+                    // number as an expression, as the template graph has it.
+                    if symbolic && Some(pi) == expr && !self.is_symbolic(m) {
+                        return match mt
+                            .default_prop()
+                            .and_then(|dp| mt.prop_index(dp))
+                            .filter(|&q| q < n_m)
+                        {
+                            Some(q) => {
+                                let value = self.slot(m, q);
+                                self.op_slot(OpSpec::Sym(SymKind::NumberAsMath), &[value], scope)
+                            }
+                            None => self.missing_slot(),
+                        };
+                    }
+                    match component_type.stand_in_prop(mt, pi).filter(|&q| q < n_m) {
+                        Some(q) => self.slot(m, q),
+                        None => self.missing_slot(),
+                    }
+                })
+                .collect();
+            // One kind of value in every branch: checked when compiled
+            // (ADR 0032, `compile/stages/seal/types.rs`).
+            let kind = self.value_type(branch_slots[0]);
+            let s = self.slot(w, pi);
+            let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
+            self.sources[s.index()] = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
+            if kind == ValueType::Text {
+                self.typed_slots.push((s, ValueType::Text));
+            }
+        }
+        if symbolic && let Some(pi) = component_type.prop_index("expr") {
+            let s = self.slot(w, pi);
+            self.typed_slots.push((s, ValueType::Math));
+        }
+    }
+
+    /// A select's picks: option indices drawn from a stream that depends on
+    /// the document seed and the select's position (its element and the
+    /// iteration chain it sits in), so it draws the same way in every build.
+    fn pick(&self, cid: ChoiceId, scope: ScopeId) -> Vec<usize> {
+        let def = &self.compiled.plans.choices[cid.index()];
+        let n = def.branches.len();
+        // A select with no options picks nothing.
+        if n == 0 {
+            return Vec::new();
+        }
+        let (t, e) = def.at;
+        // What the document's variant picks (ADR 0085).
+        if let Some(indices) = self.desired_indices(scope, t, e)
+            && indices.iter().all(|&i| i >= 1 && i as usize <= n)
+        {
+            return indices.iter().map(|&i| i as usize - 1).collect();
+        }
+        let mut h = self.seeded_stream(scope, t, e);
+        // The number the check evaluated (ADR 0037).
+        let num_to_select = self.compiled.plans.num_to_select(cid);
+        // The options picked for the variant it is in (ADR 0085), in an
+        // order drawn when it picks more than one.
+        if !def.for_variants.is_empty()
+            && let Some(name) = self.variant_name(scope, t, e)
+        {
+            let mut options: Vec<usize> = (0..n)
+                .filter(|&b| def.for_variants[b].contains(&name))
+                .collect();
+            if !options.is_empty() {
+                if num_to_select > 1 {
+                    for i in (1..options.len()).rev() {
+                        h = splitmix(h);
+                        let u = (h >> 11) as f64 / (1u64 << 53) as f64;
+                        let j = ((u * (i + 1) as f64) as usize).min(i);
+                        options.swap(i, j);
+                    }
+                }
+                return options;
+            }
+        }
+        let mut weights = def.weights.clone();
+        let mut picks = Vec::with_capacity(num_to_select as usize);
+        for _ in 0..num_to_select {
+            h = splitmix(h);
+            let total: f64 = weights.iter().sum();
+            let mut r = (h >> 11) as f64 / (1u64 << 53) as f64 * total;
+            let mut b = n - 1;
+            for (i, &w) in weights.iter().enumerate() {
+                if r < w {
+                    b = i;
+                    break;
+                }
+                r -= w;
+            }
+            picks.push(b);
+            if !def.with_replacement {
+                weights[b] = 0.0;
+            }
+        }
+        picks
+    }
+
+    /// Sources of the interface components of reactive choices: each
+    /// public prop chooses among the branches' cells by the choice cell.
+    /// Must run before instance sources.
+    pub(in crate::build) fn choice_sources(&mut self) {
+        for i in 0..self.choice_insts.len() {
+            let inst = self.choice_insts[i].clone();
+            // A load-time choice has no interface stand-ins.
+            let Some(choice) = self.components.component_type[inst.comp.index()].choice_prop()
+            else {
+                continue;
+            };
+            let choice = self.slot(inst.comp, choice);
+            for &ic in &inst.iface_comps {
+                let members = self.stand_ins[&ic].clone();
+                self.stand_in_sources(ic, &members, choice);
+            }
+        }
+    }
+
+    /// Where the interface name with name-table id `id` of choice `cid`
+    /// lands from `cur`. From the missing value (a choice that is a box,
+    /// read as undefined, ADR 0027) it is the missing value: a boxed
+    /// choice has no interface to look the name up in.
+    pub(in crate::build) fn resolve_iface(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        cur: Resolved,
+    ) -> (Resolved, ScopeId) {
+        let def = &self.compiled.plans.choices[cid.index()];
+        let u = def.used_at[id];
+        match cur {
+            Resolved::Iter(c, s) => {
+                let elems = &def.iface[&def.used[u.index()]].1;
+                let inst = &self.choice_insts[self.comp_choice[&c]];
+                let j = inst
+                    .scopes
+                    .iter()
+                    .position(|&x| x == s)
+                    .expect("a pick of this select");
+                let s = inst.scopes[j];
+                (
+                    Resolved::Comp(self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()]),
+                    s,
+                )
+            }
+            Resolved::Comp(c) => {
+                let inst = &self.choice_insts[self.comp_choice[&c]];
+                (
+                    Resolved::Comp(inst.iface_comps[u.index()]),
+                    self.components.scope[c.index()],
+                )
+            }
+            Resolved::Missing => (Resolved::Missing, ScopeId::DOCUMENT),
+            Resolved::Chosen { .. } => unreachable!("a walk steps into each chosen item"),
+        }
+    }
+}
+
+/// Expand, a load-time choice's seed: the stream a select draws from, stable
+/// across builds and versions.
+impl<'c> Builder<'c> {
+    /// The start of a load-time choice's stream: the document seed mixed
+    /// with the element's stable key and the stable levels of the scope it
+    /// sits in, so it draws the same way in every build and in
+    /// every version of the document that keeps the element's key.
+    ///
+    /// Inside a section with a `<variantControl>`, the section's variant
+    /// seed takes the document seed's place (ADR 0085).
+    pub(super) fn seeded_stream(&self, scope: ScopeId, t: TemplateId, e: ElemId) -> u64 {
+        let key = self.compiled.plans.templates[t.index()].sealed.elems[e.index()].key;
+        let seed = self.enclosing_seed(scope, t, e);
+        let mut h = splitmix(seed ^ 0x5eed_5e1e_c7ed_0001);
+        h = splitmix(h ^ stable_hash(self.compiled.plans.keys.key_text(key).as_bytes()));
+        let mut s = scope;
+        while s != ScopeId::DOCUMENT {
+            let (parent, n, k) = self.scopes[s];
+            let level = self.compiled.plans.keys.scope_level(n, k).to_string();
+            h = splitmix(h ^ stable_hash(level.as_bytes()));
+            s = parent;
+        }
+        h
+    }
+}
+
+/// FNV-1a: a hash of bytes that no Rust release or platform changes.
+pub(crate) fn stable_hash(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {
+        (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+pub(crate) fn splitmix(x: u64) -> u64 {
+    let mut z = x.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}

@@ -1,0 +1,361 @@
+//! `<graph>`: the container shapes are drawn in, its visible ranges, and
+//! their scales (ADR 0084).
+
+use super::media::{MEDIUM, layout};
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::program::VecOp;
+
+component! {
+    /// `<graph>`: its x and y range, and their scales. With
+    /// `identicalAxisScales` and an `aspectRatio`, the ranges the author
+    /// left out follow from those given and the ratio, as the current
+    /// core's `Graph.js` computes them; without an `aspectRatio`, the ratio
+    /// follows from the scales.
+    tags: ["graph"],
+    flags: [container],
+    encloses: Graph(xmin, xmax, ymin, ymax),
+    needs: Description,
+    list_item: Top,
+    props {
+        // Pan and zoom request all four.
+        xmin: by_planner { interactive, rendered },
+        xmax: by_planner { interactive, rendered },
+        ymin: by_planner { interactive, rendered },
+        ymax: by_planner { interactive, rendered },
+        // `xmax - xmin`; a request keeps the midpoint and moves both ends,
+        // and is refused for a scale that is not finite and positive.
+        xScale: computed(OpSpec::Vec(VecOp::Span), [xmin, xmax]),
+        yScale: computed(OpSpec::Vec(VecOp::Span), [ymin, ymax]),
+        // Width over height.
+        aspectRatio: by_planner,
+        // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,
+        // its width in pixels, and how it aligns and displays.
+        size: by_planner,
+        width: by_planner,
+        horizontalAlign: choice(&["center", "left", "right"]),
+        displayMode: choice(&["block", "inline"]),
+        // What it shows, each a 0/1 value a reference may give (ADR 0100):
+        // a tick label shows as its axis's ticks do unless given.
+        displayXAxis: by_planner,
+        displayYAxis: by_planner,
+        displayXAxisTicks: by_planner,
+        displayYAxisTicks: by_planner,
+        displayXAxisTickLabels: by_planner,
+        displayYAxisTickLabels: by_planner,
+        showNavigation: by_planner,
+        showBorder: by_planner,
+        // Whether a pan or a zoom is refused: `fixAxes`, or `fixed`,
+        // planned with what holds it (`plan/fix.rs`).
+        fixAxes: by_planner,
+        // Where its axes' labels sit, and its grid, settings written as a
+        // text (ADR 0089, ADR 0100). A grid may instead be two spacings,
+        // held by `xGridSpacing` and `yGridSpacing` (missing otherwise).
+        xLabelPosition: choice(&["right", "left"]) { rendered },
+        yLabelPosition: choice(&["top", "bottom"]) { rendered },
+        yLabelAlignment: choice(&["left", "right"]) { rendered },
+        grid: choice(&["none", "medium", "dense", "true=medium", "false=none", "=medium", "#numbers=xGridSpacing,yGridSpacing"]) { rendered },
+        // A grid's spacings, when given as two positive numbers (ADR 0100).
+        xGridSpacing: by_planner { rendered },
+        yGridSpacing: by_planner { rendered },
+    }
+    // The current core's names of the ranges (`$g.yMax`).
+    alternate_names {
+        xMin: xmin,
+        xMax: xmax,
+        yMin: ymin,
+        yMax: ymax,
+    }
+    // How it is laid out and what it shows, which the renderer reads.
+    attributes {
+        xmin: Value,
+        xmax: Value,
+        ymin: Value,
+        ymax: Value,
+        aspectRatio: Scalar,
+        identicalAxisScales: LiteralFlag,
+        size: Choice(MEDIUM),
+        width: Length,
+        displayXAxis: OptFlag,
+        displayYAxis: OptFlag,
+        displayXAxisTicks: OptFlag,
+        displayYAxisTicks: OptFlag,
+        displayXAxisTickLabels: OptFlag,
+        displayYAxisTickLabels: OptFlag,
+        showNavigation: OptFlag,
+        showBorder: OptFlag,
+    }
+    planner: Plan(plan),
+}
+
+/// The position of `xmin`: the left edge of the visible x-range.
+pub const XMIN: usize = Props::AT.xmin;
+/// The position of `xmax`: the right edge of the visible x-range.
+pub const XMAX: usize = Props::AT.xmax;
+/// The position of `ymin`: the bottom of the visible y-range.
+pub const YMIN: usize = Props::AT.ymin;
+/// The position of `ymax`: the top of the visible y-range.
+pub const YMAX: usize = Props::AT.ymax;
+
+/// The ranges as given, each its default (±10) when not, and the aspect
+/// ratio: given, else 1; from the scales with `identicalAxisScales` and
+/// no `aspectRatio`. With both, a range not given follows from the
+/// others, `Graph.js`' `xMin` to `yMax`, until a request writes a value
+/// of its own.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let a = Attrs::of(ctx.record());
+    let l = layout(ctx, a.size, a.width, attr::size, MEDIUM);
+    // A setting given, else shown: nothing writes one not given.
+    let given = |source: &Option<Source>, id: Attr| {
+        source
+            .clone()
+            .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
+    };
+    let flag = |source: &Option<Source>, id: Attr| {
+        given(source, id).unwrap_or_else(|| Wire::constant(1.0))
+    };
+    // A tick label given, else as the axis's ticks.
+    let labels = |source: &Option<Source>, id: Attr, ticks: Port| {
+        given(source, id).unwrap_or_else(|| Wire::own(ticks))
+    };
+    let shows = Shows {
+        size: l.size,
+        width: l.width,
+        x_axis: flag(&a.displayXAxis, attr::displayXAxis),
+        y_axis: flag(&a.displayYAxis, attr::displayYAxis),
+        x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
+        y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
+        x_labels: labels(
+            &a.displayXAxisTickLabels,
+            attr::displayXAxisTickLabels,
+            at.displayXAxisTicks,
+        ),
+        y_labels: labels(
+            &a.displayYAxisTickLabels,
+            attr::displayYAxisTickLabels,
+            at.displayYAxisTicks,
+        ),
+        navigation: flag(&a.showNavigation, attr::showNavigation),
+        border: flag(&a.showBorder, attr::showBorder),
+    };
+    let given = [
+        a.xmin.is_some(),
+        a.xmax.is_some(),
+        a.ymin.is_some(),
+        a.ymax.is_some(),
+    ];
+    let prelim = [
+        Wire::attr(attr::xmin, a.xmin.clone()).unwrap_or_else(|| Wire::given_by(attr::xmin, -10.0)),
+        Wire::attr(attr::xmax, a.xmax.clone()).unwrap_or_else(|| Wire::given_by(attr::xmax, 10.0)),
+        Wire::attr(attr::ymin, a.ymin.clone()).unwrap_or_else(|| Wire::given_by(attr::ymin, -10.0)),
+        Wire::attr(attr::ymax, a.ymax.clone()).unwrap_or_else(|| Wire::given_by(attr::ymax, 10.0)),
+    ];
+    let identical = matches!(a.identicalAxisScales, Some(Some(true)));
+    let ratio = Wire::attr(attr::aspectRatio, a.aspectRatio.clone());
+    let mut wiring = ElemWiring::of(ComponentType::Graph);
+    // A graph inside a graph is drawn in it: its ranges are its parent's,
+    // and a request on one is a request on the parent's (`graphParentXmin`).
+    let mut parent = |name| {
+        ctx.ancestor_prop(|ty| ty == ComponentType::Graph, name)
+            .flatten()
+    };
+    if let (Some(xmin), Some(xmax), Some(ymin), Some(ymax)) = (
+        parent("xmin"),
+        parent("xmax"),
+        parent("ymin"),
+        parent("ymax"),
+    ) {
+        wiring.set_planned(Planned {
+            xmin: xmin.into(),
+            xmax: xmax.into(),
+            ymin: ymin.into(),
+            ymax: ymax.into(),
+            aspectRatio: Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
+                .unwrap_or_else(|| Wire::constant(1.0)),
+            size: shows.size,
+            width: shows.width,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
+        });
+        return Ok(wiring);
+    }
+    let Some(ratio) = ratio.filter(|_| identical) else {
+        let [xmin, xmax, ymin, ymax] = prelim;
+        let ratio = if identical {
+            Wire::computed(OpSpec::Div, vec![at.xScale, at.yScale])
+        } else {
+            Wire::attr(attr::aspectRatio, a.aspectRatio.clone())
+                .unwrap_or_else(|| Wire::constant(1.0))
+        };
+        wiring.set_planned(Planned {
+            xmin,
+            xmax,
+            ymin,
+            ymax,
+            aspectRatio: ratio,
+            size: shows.size,
+            width: shows.width,
+            displayXAxis: shows.x_axis,
+            displayYAxis: shows.y_axis,
+            displayXAxisTicks: shows.x_ticks,
+            displayYAxisTicks: shows.y_ticks,
+            displayXAxisTickLabels: shows.x_labels,
+            displayYAxisTickLabels: shows.y_labels,
+            showNavigation: shows.navigation,
+            showBorder: shows.border,
+            // Planned with what holds it (`plan/fix.rs`).
+            fixAxes: Wire::absent(),
+            xGridSpacing: Wire::absent(),
+            yGridSpacing: Wire::absent(),
+        });
+        return Ok(wiring);
+    };
+    let [x0, x1, y0, y1] = given;
+    // Which ranges are their own value: given, or (an x range neither of
+    // whose ends is given, with no y range to follow) the default. Each
+    // other range follows from the others and the ratio, over a value of
+    // its own that starts with none (NaN): `NanTo(own, formula)`, so that a request
+    // (a pan) writes the range's own value, which holds from then on.
+    let follows = [!x0 && (y0 && y1 || x1), !x1 && (y0 && y1 || x0), !y0, !y1];
+    let attrs = [attr::xmin, attr::xmax, attr::ymin, attr::ymax];
+    let [p0, p1, p2, p3] = std::array::from_fn(|i| {
+        let w = if follows[i] {
+            Wire::given_by(attrs[i], NO_VALUE)
+        } else {
+            prelim[i].clone()
+        };
+        wiring.hidden_wire(w)
+    });
+    let r = wiring.hidden_wire(ratio);
+    let w = &mut wiring;
+    let k = |w: &mut ElemWiring, v: f64| w.hidden(Source::constant(v));
+    let op = |w: &mut ElemWiring, op: OpSpec, a: Port, b: Port| {
+        w.hidden(Source::computed(op, vec![a, b]))
+    };
+    let y_scale = (y0 && y1).then(|| {
+        let s = op(w, OpSpec::Sub, p3, p2);
+        op(w, OpSpec::Mul, s, r)
+    });
+    let x_scale = (x0 && x1).then(|| {
+        let s = op(w, OpSpec::Sub, p1, p0);
+        op(w, OpSpec::Div, s, r)
+    });
+    let half = k(w, 2.0);
+    // `20 / r` and `10 / r`: the default scale, as tall as the ratio makes it.
+    let twenty = k(w, 20.0);
+    let ten = k(w, 10.0);
+    let xmin = match (x0, y_scale) {
+        (true, _) => p0,
+        (false, Some(adj)) if x1 => op(w, OpSpec::Sub, p1, adj),
+        (false, Some(adj)) => {
+            let h = op(w, OpSpec::Div, adj, half);
+            w.hidden(Source::computed(OpSpec::Negate, vec![h]))
+        }
+        (false, None) if x1 => op(w, OpSpec::Sub, p1, twenty),
+        (false, None) => p0,
+    };
+    // Every range given: the larger scale wins, `xmin + max(xmax - xmin,
+    // adj)` as `Graph.js` has it, written `max(xmax, xmin + adj)` so that a
+    // request on `xmax` lands on the `xmax` given, as the current core's
+    // does, and not on `xmin` too (which would refuse it, and make a pan
+    // zoom).
+    let xmax = match y_scale {
+        Some(adj) if x0 && x1 => {
+            let m = op(w, OpSpec::Add, p0, adj);
+            op(w, OpSpec::Max, p1, m)
+        }
+        Some(adj) if x0 => op(w, OpSpec::Add, p0, adj),
+        Some(_) if x1 => p1,
+        Some(adj) => op(w, OpSpec::Div, adj, half),
+        None if x1 => p1,
+        None if x0 => op(w, OpSpec::Add, p0, twenty),
+        None => p1,
+    };
+    let twenty_r = op(w, OpSpec::Div, twenty, r);
+    let ten_r = op(w, OpSpec::Div, ten, r);
+    let ymin = match (y0, x_scale) {
+        (true, _) => p2,
+        (false, Some(adj)) if y1 => op(w, OpSpec::Sub, p3, adj),
+        (false, Some(adj)) => {
+            let h = op(w, OpSpec::Div, adj, half);
+            w.hidden(Source::computed(OpSpec::Negate, vec![h]))
+        }
+        (false, None) if y1 => op(w, OpSpec::Sub, p3, twenty_r),
+        (false, None) => w.hidden(Source::computed(OpSpec::Negate, vec![ten_r])),
+    };
+    let ymax = match x_scale {
+        Some(adj) if y0 && y1 => {
+            let m = op(w, OpSpec::Add, p2, adj);
+            op(w, OpSpec::Max, p3, m)
+        }
+        Some(adj) if y0 => op(w, OpSpec::Add, p2, adj),
+        Some(_) if y1 => p3,
+        Some(adj) => op(w, OpSpec::Div, adj, half),
+        None if y1 => p3,
+        None if y0 => op(w, OpSpec::Add, p2, twenty_r),
+        None => ten_r,
+    };
+    let ranges = [(xmin, p0), (xmax, p1), (ymin, p2), (ymax, p3)];
+    let [xmin, xmax, ymin, ymax] = std::array::from_fn(|i| {
+        let (range, own) = ranges[i];
+        if follows[i] {
+            Wire::computed(OpSpec::NanTo, vec![own, range])
+        } else {
+            Wire::own(range)
+        }
+    });
+    wiring.set_planned(Planned {
+        xmin,
+        xmax,
+        ymin,
+        ymax,
+        aspectRatio: Wire::own(r),
+        size: shows.size,
+        width: shows.width,
+        displayXAxis: shows.x_axis,
+        displayYAxis: shows.y_axis,
+        displayXAxisTicks: shows.x_ticks,
+        displayYAxisTicks: shows.y_ticks,
+        displayXAxisTickLabels: shows.x_labels,
+        displayYAxisTickLabels: shows.y_labels,
+        showNavigation: shows.navigation,
+        showBorder: shows.border,
+        // Planned with what holds it (`plan/fix.rs`).
+        fixAxes: Wire::absent(),
+        // Planned with its grid setting (`plan/display.rs`).
+        xGridSpacing: Wire::absent(),
+        yGridSpacing: Wire::absent(),
+    });
+    Ok(wiring)
+}
+
+/// What a graph shows and how it is laid out (ADR 0100).
+struct Shows {
+    size: Wire,
+    width: Wire,
+    x_axis: Wire,
+    y_axis: Wire,
+    x_ticks: Wire,
+    y_ticks: Wire,
+    x_labels: Wire,
+    y_labels: Wire,
+    navigation: Wire,
+    border: Wire,
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "graph.spec.rs"]
+mod spec;

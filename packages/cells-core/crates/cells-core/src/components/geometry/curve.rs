@@ -1,0 +1,778 @@
+//! `<curve>` and `<equilibriumCurve>` (ADR 0049): the graph of a function,
+//! a parametric curve `(x(t), y(t))` for `t` from `parMin` to `parMax`, or
+//! a Bézier spline through points.
+
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::values::curve::{
+    self as function, FunctionParts, first_variable, function_curve, plan_domain,
+    referenced_function, whole_line,
+};
+use crate::components::{ComponentType, ConstrainTarget};
+use crate::error::{Error, Result};
+use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
+
+component! {
+    /// `<curve>(5t^3, 3t^5)</curve>`, `<curve><function>x^2</function></curve>`
+    /// or `<curve through="(1,2) (3,4) (-5,6)"/>`. `curveType` is 0 for a
+    /// function's graph, 1 for a parametric curve and 2 for a Bézier
+    /// spline, as the current core's `function`, `parameterization` and
+    /// `bezier`. Its curve is `SAMPLES` points: a function's values from
+    /// `samples` on over `xmin` to `xmax`, the graph's range cut to the
+    /// function's domain; otherwise their x-coordinates from `samplesX` on
+    /// and their y-coordinates from `samples` on, at parameters spaced
+    /// evenly from `parMin` to `parMax` (`parametric` is 1).
+    tags: ["curve"],
+    flags: [copyable, located],
+    renders: InGraph,
+    props {
+        curveType: by_planner { rendered },
+        parMin: by_planner { rendered },
+        parMax: by_planner { rendered },
+        xmin: by_planner { rendered },
+        xmax: by_planner { rendered },
+        // Always 1: it has a curve.
+        curve: by_planner { rendered },
+        parametric: by_planner { rendered },
+        samples: by_planner { rendered, sampled: curve },
+        samplesX: by_planner { rendered, sampled: parametric },
+        // A function's graph's function (ADR 0087), as a function's own
+        // (ADR 0049): its expression, its variable and its domain; a
+        // parametric curve's first coordinate's (ADR 0092); no value for a
+        // spline.
+        functionExpr: by_planner,
+        variable: by_planner,
+        domainMin: by_planner,
+        domainMax: by_planner,
+        domainMinClosed: by_planner,
+        domainMaxClosed: by_planner,
+        // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
+        // 0092): a literal, as written.
+        flipFunction: by_planner,
+        // The variable it gives its children's functions: `x`, unless
+        // `variable` names another (ADR 0092).
+        variableForChild: by_planner,
+        // A spline's form (`centripetal`, `uniform`) and tension, as
+        // written, a text and a number, whatever the curve (ADR 0100).
+        splineForm: by_planner,
+        splineTension: by_planner,
+        // A parametric curve's second coordinate's function, as the props
+        // above hold its first's (ADR 0092); no value for a function's
+        // graph or a spline.
+        functionExpr2: by_planner,
+        variable2: by_planner,
+        domainMin2: by_planner,
+        domainMax2: by_planner,
+        domainMinClosed2: by_planner,
+        domainMaxClosed2: by_planner,
+        // Where its label sits (ADR 0089).
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
+    }
+    list {
+        names: [throughPoints, through],
+        item: throughPoint,
+        coords: [throughX, throughY],
+        alternate_name: throughPointX,
+        attribute: through,
+        // A through point's drag requests it; the renderer draws each.
+        interactive: true,
+        rendered: true,
+        // Each point's control direction, and its control vectors and
+        // points, each side a list of points (ADR 0091), which a renderer
+        // draws and drags as it does the points. `$c.controlVectors[k][j]`
+        // is side `j`'s vector at point `k`, as the current core's.
+        sequences: [vectorControlDirections],
+        point_sequences: [
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
+        groups: [
+            controlVectors: [previousControls, nextControls],
+            controlPoints: [previousControlPoints, nextControlPoints],
+        ],
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle }
+    // A point constrained to a function's graph rides it, as it rides the
+    // function's (ADR 0049); constrained to a parametric curve or a
+    // spline, it is refused (ADR 0087).
+    constrain_target { by_element: constrain_target }
+    attributes {
+        through: Points,
+        parMin: Scalar,
+        parMax: Scalar,
+        variable: Math,
+        splineTension: Number(0.8),
+        splineForm: Text,
+        flipFunction: LiteralFlag,
+    }
+    children: Math { functions: [Function], controls: [BezierControls] },
+    planner: Plan(plan),
+}
+
+/// `<bezierControls>`: a `<curve>`'s control vectors, one per through point
+/// in order: written as vectors `(3,1) (-1,5)`, each the point's control
+/// vector toward the previous point (the one toward the next is its
+/// opposite), or as `<controlVectors>`.
+pub(crate) mod bezier_controls_tag {
+    use super::*;
+
+    component! {
+        /// `<bezierControls>(3,1) (-1,5)</bezierControls>`.
+        tags: ["bezierControls"],
+        flags: [owned],
+        children: Math { entries: [ControlVectors] },
+        owner: Curve,
+    }
+}
+
+/// `<controlVectors direction="both">(-1,5) (4,2)</controlVectors>`: a
+/// through point's control vectors: with `direction` `symmetric` (the
+/// default with one vector) the one toward the previous point and its
+/// opposite, `both` (the default with two) each, `previous` or `next` one
+/// side, the other from the spline, `none` both from the spline;
+/// `pointNumber` names the point, else the next after the last named.
+pub(crate) mod control_vectors_tag {
+    use super::*;
+
+    component! {
+        /// `<controlVectors>`.
+        tags: ["controlVectors"],
+        flags: [owned],
+        attributes {
+            direction: Text,
+            pointNumber: Literal(0.0),
+        }
+        children: Math { vectors: [Vector] },
+        owner: BezierControls,
+    }
+}
+
+/// A curve's named sequences of points, one point per through point (ADR
+/// 0091): its control vectors (toward the previous point, then the next)
+/// and its control points, the point plus each.
+const CONTROL_SEQUENCES: [&str; 4] = [
+    "previousControls",
+    "nextControls",
+    "previousControlPoints",
+    "nextControlPoints",
+];
+
+/// How a parametric or function curve's pieces were given: their
+/// expressions and parts.
+type Coordinate = (Source, FunctionParts);
+
+/// The variable a curve gives its children (`variableForChild`): `x`,
+/// unless `variable` names a symbol or a math.
+fn curve_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Source> {
+    Ok(match attrs.variable.as_deref() {
+        None => ctx.symbol("x"),
+        Some(nodes) => {
+            let (toks, _) = ctx.math_tokens(nodes)?;
+            match &toks[..] {
+                [Token::Ident(v)] => ctx.symbol(v),
+                [Token::Cell(p)] => Source::reference(ctx.with_prop(*p, "expr")?),
+                _ => {
+                    return Err(Error::Unsupported(
+                        "a curve's `variable` that is no symbol".into(),
+                    ));
+                }
+            }
+        }
+    })
+}
+
+/// The coordinates the children give: a function's, or each entry of a
+/// tuple written as math in `variable`.
+fn coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    variable: &Source,
+) -> Result<Vec<Coordinate>> {
+    let variable = variable.clone();
+    let in_variable = |variable: &Source| FunctionParts {
+        variable: variable.clone().into(),
+        domain: whole_line(),
+        plain: false,
+    };
+    let mut out = Vec::new();
+    if let Some(nodes) = attrs.children.as_deref() {
+        // `$f`: the function it names.
+        if let Some(f) = referenced_function(ctx, nodes)? {
+            return Ok(vec![f]);
+        }
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        for entry in entries {
+            out.push((ctx.sym_tokens(&entry)?, in_variable(&variable)));
+        }
+        return Ok(out);
+    }
+    for member in &attrs.functions {
+        let f = function::Attrs::of(&member.record);
+        let nodes = f.children.clone().unwrap_or_default();
+        if let Some(f) = referenced_function(ctx, &nodes)? {
+            out.push(f);
+            continue;
+        }
+        let var: Wire = match first_variable(ctx, &f)? {
+            Some(v) => v.wire,
+            None => variable.clone().into(),
+        };
+        let (domain, _) = plan_domain(ctx, wiring, f.domain.as_deref())?;
+        let (toks, _) = ctx.math_tokens(&nodes)?;
+        // A function returning a tuple gives both coordinates.
+        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        for entry in entries {
+            out.push((
+                ctx.sym_tokens(&entry)?,
+                FunctionParts {
+                    variable: var.clone(),
+                    domain: domain.clone(),
+                    plain: false,
+                },
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// Control vectors as written: the point they are for (when named), their
+/// direction (when given) and the vectors.
+type Written = (Option<usize>, Option<String>, Vec<[Source; 2]>);
+
+/// What `<bezierControls>` gives a through point (ADR 0091): its
+/// direction and the vectors `VecOp::BezierControl` reads by it, each a
+/// pair of ports: the symmetric one `S`, the previous side's `A`, the next
+/// side's `N` (`next`) and `B` (`both`). The first vector of its
+/// `<controlVectors>` is `S`, `A` and `N`, one pair of ports, so a drag
+/// of any writes it; its second is `B`. A vector not written is state of
+/// its own, 1 by each coordinate, as the current core's essential
+/// controls: `S` one, `A` another, `N` and `B` a third.
+struct PointControls {
+    dir: Port,
+    sym: [Port; 2],
+    prev: [Port; 2],
+    next: [Port; 2],
+    second: [Port; 2],
+}
+
+/// A direction's code (`bezier_controls`), as `<controlVectors
+/// direction>` names it, in any case.
+fn direction_code(direction: &str) -> Result<f64> {
+    Ok(match direction.trim().to_ascii_lowercase().as_str() {
+        "none" => bezier_controls::NONE,
+        "symmetric" => bezier_controls::SYMMETRIC,
+        "both" => bezier_controls::BOTH,
+        "previous" => bezier_controls::PREVIOUS,
+        "next" => bezier_controls::NEXT,
+        other => {
+            return Err(Error::BadValue {
+                attr: "direction".into(),
+                text: other.into(),
+            });
+        }
+    })
+}
+
+/// The controls `<bezierControls>` gives each of `n` through points (ADR
+/// 0091), each its own state: a point with no `<controlVectors>` has
+/// direction `none` and its vectors 1 by each coordinate, a student's to
+/// change; one with them its direction (`symmetric` unless it says) and
+/// its vectors as written. With no `<bezierControls>`, every direction is
+/// `none`, which nothing changes.
+fn given_controls(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    n: usize,
+) -> Result<Vec<PointControls>> {
+    let have = attrs.controls.first();
+    // A vector of its own: 1 by each coordinate, state with controls.
+    let own = |wiring: &mut ElemWiring| -> [Port; 2] {
+        std::array::from_fn(|_| match have {
+            Some(_) => wiring.hidden(Source::given(1.0)),
+            None => wiring.hidden(Source::constant(1.0)),
+        })
+    };
+    let mut out = Vec::with_capacity(n);
+    for _ in 0..n {
+        let dir = match have {
+            Some(_) => wiring.hidden(Source::given(bezier_controls::NONE)),
+            None => wiring.hidden(Source::constant(bezier_controls::NONE)),
+        };
+        let (sym, prev, next) = (own(wiring), own(wiring), own(wiring));
+        out.push(PointControls {
+            dir,
+            sym,
+            prev,
+            next,
+            second: next,
+        });
+    }
+    let Some(controls) = have else {
+        return Ok(out);
+    };
+    let controls_attrs = bezier_controls_tag::Attrs::of(&controls.record);
+    // Written as vectors: each symmetric.
+    let mut written: Vec<Written> = Vec::new();
+    if let Some(nodes) = controls_attrs.children.as_deref() {
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        for v in vectors_in(&toks) {
+            written.push((None, None, vec![vector(&v)?]));
+        }
+    }
+    for member in &controls_attrs.entries {
+        let cv = control_vectors_tag::Attrs::of(&member.record);
+        let mut vs = Vec::new();
+        if let Some(nodes) = cv.children.as_deref() {
+            let (toks, _) = ctx.math_tokens(nodes)?;
+            for v in vectors_in(&toks) {
+                vs.push(vector(&v)?);
+            }
+        }
+        for v in &cv.vectors {
+            let nodes = crate::components::geometry::vector::Attrs::of(&v.record)
+                .children
+                .unwrap_or_default();
+            vs.push(ctx.tuple(&nodes)?);
+        }
+        let k = cv
+            .pointNumber
+            .ok()
+            .filter(|k| k.is_finite() && *k >= 1.0)
+            .map(|k| k as usize - 1);
+        written.push((k, cv.direction, vs));
+    }
+    let mut next = 0;
+    for (k, direction, vs) in written {
+        let k = k.unwrap_or(next);
+        next = k + 1;
+        if k >= n {
+            continue;
+        }
+        // `symmetric` unless it says, as the current core's default.
+        let code = direction_code(direction.as_deref().unwrap_or("symmetric"))?;
+        let point = &mut out[k];
+        point.dir = wiring.hidden(Source::given(code));
+        let mut vs = vs.into_iter();
+        if let Some([x, y]) = vs.next() {
+            let first = [wiring.hidden(x), wiring.hidden(y)];
+            (point.sym, point.prev, point.next) = (first, first, first);
+        }
+        if let Some([x, y]) = vs.next() {
+            point.second = [wiring.hidden(x), wiring.hidden(y)];
+        }
+    }
+    Ok(out)
+}
+
+/// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
+/// pair's tokens, and each reference standing alone, which names a vector
+/// (`$c.controlVectors[1][2]`, ADR 0091).
+fn vectors_in(toks: &[Token]) -> Vec<Vec<Token>> {
+    let mut out = Vec::new();
+    let mut depth = 0;
+    let mut start = 0;
+    for (i, t) in toks.iter().enumerate() {
+        match t {
+            Token::Cell(_) if depth == 0 => out.push(vec![t.clone()]),
+            Token::LParen => {
+                if depth == 0 {
+                    start = i;
+                }
+                depth += 1;
+            }
+            Token::RParen => {
+                depth -= 1;
+                if depth == 0 {
+                    out.push(toks[start..=i].to_vec());
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// A vector `(a, b)` as its two coordinates, numbers or references, or a
+/// reference to one as its referent's two.
+fn vector(toks: &[Token]) -> Result<[Source; 2]> {
+    if let [Token::Cell(p)] = toks {
+        return Ok([Source::coord(*p, 0), Source::coord(*p, 1)]);
+    }
+    let entries = tuple_entries(toks)
+        .filter(|e| e.len() == 2)
+        .ok_or_else(|| Error::Unsupported("a control vector that is not (a, b)".into()))?;
+    let coord = |e: &[Token]| -> Result<Source> {
+        Ok(match e {
+            [Token::Num(v)] => Source::given(*v),
+            [Token::Op('-'), Token::Num(v)] => Source::given(-v),
+            [Token::Cell(p)] => Source::reference(*p),
+            _ => {
+                return Err(Error::Unsupported(
+                    "a control vector's coordinate that is not a number or a reference".into(),
+                ));
+            }
+        })
+    };
+    Ok([coord(&entries[0])?, coord(&entries[1])?])
+}
+
+/// What a `<constrainTo>` naming a curve of record `record` makes of it
+/// (ADR 0087): its function's graph, ridden, when it is the graph of one
+/// function; a parametric curve or a spline is refused. Told from what the
+/// author wrote, as the planner tells it: through points make a spline,
+/// two coordinates a parametric curve.
+pub(crate) fn constrain_target(
+    ctx: &mut PlanCtx<'_, '_>,
+    record: &Record,
+) -> Result<ConstrainTarget> {
+    let attrs = Attrs::of(record);
+    if !attrs.through.is_empty() {
+        return Err(Error::Unsupported(
+            "constrainTo a <curve> through points (a Bézier spline): only a function's graph"
+                .into(),
+        ));
+    }
+    let mut n = 0;
+    let mut count = |ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]| -> Result<()> {
+        let text = ctx.math_text(nodes)?;
+        let toks = text.tokens();
+        n += tuple_entries(toks).map_or(usize::from(!toks.is_empty()), |e| e.len());
+        Ok(())
+    };
+    match attrs.children.as_deref() {
+        Some(nodes) => count(ctx, nodes)?,
+        None => {
+            for member in &attrs.functions {
+                let f = function::Attrs::of(&member.record);
+                count(ctx, f.children.as_deref().unwrap_or_default())?;
+            }
+        }
+    }
+    match n {
+        1 => Ok(ConstrainTarget::Graph {
+            expr: "functionExpr",
+            function: true,
+            // Drawn `x = f(y)`, it is ridden so (ADR 0092).
+            flipped: attrs.flipFunction == Some(Some(true)),
+        }),
+        2 => Err(Error::Unsupported(
+            "constrainTo a parametric <curve>: only a function's graph".into(),
+        )),
+        _ => Err(Error::Unsupported(
+            "constrainTo a <curve> that is not one function's graph".into(),
+        )),
+    }
+}
+
+/// The wires of a curve's table, in order, and its through points.
+pub(crate) struct CurveWires {
+    props: [Wire; 25],
+    points: Vec<[Wire; 2]>,
+}
+
+/// No function: the props a parametric curve and a spline leave without a
+/// value.
+fn no_function() -> [Wire; 6] {
+    std::array::from_fn(|_| Wire::absent())
+}
+
+/// A curve's table: its first nine props, then its function's (a
+/// parametric curve's first coordinate's), then whether it is flipped,
+/// its children's variable, its spline form and tension, and a parametric
+/// curve's second coordinate's function.
+fn table(first: [Wire; 9], function: [Wire; 6], extra: [Wire; 4], second: [Wire; 6]) -> [Wire; 25] {
+    let mut all = first.into_iter().chain(function).chain(extra).chain(second);
+    std::array::from_fn(|_| all.next().expect("twenty-five props"))
+}
+
+/// The graph's y-range, as [`function::graph_range`] its x-range: what a
+/// flipped function's graph is sampled over.
+fn graph_y_range(ctx: &PlanCtx<'_, '_>) -> [Wire; 2] {
+    match (
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymin),
+        ctx.enclosing_graph_prop(crate::components::prop::graph::Props::PORTS.ymax),
+    ) {
+        (Some(ymin), Some(ymax)) => [ymin.into(), ymax.into()],
+        _ => [Wire::constant(-10.0), Wire::constant(10.0)],
+    }
+}
+
+/// Plans a curve of type `component_type`, whose table starts as a
+/// `<curve>`'s.
+pub(crate) fn plan_curve(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+) -> Result<(ElemWiring, CurveWires)> {
+    let attrs = Attrs::of(ctx.record());
+    let at = Props::PORTS;
+    let n = attrs.through.len();
+    let mut wiring = ElemWiring::with_list(component_type, n);
+    let constant = Wire::constant;
+    let flip = match attrs.flipFunction {
+        None => false,
+        Some(Some(on)) => on,
+        Some(None) => {
+            return Err(Error::Unsupported(
+                "'flipFunction' on a <curve> must be a literal: it decides how the curve is drawn"
+                    .into(),
+            ));
+        }
+    };
+    let variable = curve_variable(ctx, &attrs)?;
+    // A form that is none of a spline's is refused only on a spline.
+    let form = match attrs.splineForm.as_deref().map(str::trim) {
+        None => Some("centripetal"),
+        Some(f) => ["centripetal", "uniform"].into_iter().find(|&k| k == f),
+    };
+    let form_text = ctx.intern(form.unwrap_or("centripetal"));
+    let extra = |wiring: &mut ElemWiring| {
+        [
+            constant(f64::from(flip)),
+            Wire::own(wiring.hidden(variable.clone())),
+            Wire::given_text(GivenId::Attr(attr::splineForm, 0), form_text),
+            constant(attrs.splineTension),
+        ]
+    };
+    if n > 0 {
+        // A Bézier spline through the points.
+        if 1 + n * BEZIER_POINT_CELLS > crate::limits::MAX_VEC_IN * 4 {
+            return Err(Error::Unsupported("a curve through so many points".into()));
+        }
+        let points: Vec<[Wire; 2]> = attrs
+            .through
+            .iter()
+            .enumerate()
+            .map(|(k, p)| Wire::point(p, attr::through, k))
+            .collect();
+        let uniform = match form {
+            Some(f) => f == "uniform",
+            None => {
+                let other = attrs.splineForm.as_deref().unwrap_or_default();
+                return Err(Error::Unsupported(format!("splineForm=\"{other}\"")));
+            }
+        };
+        let controls = given_controls(ctx, &mut wiring, &attrs, n)?;
+        let tension = wiring.hidden_wire(constant(attrs.splineTension));
+        let both = wiring.hidden_wire(constant(bezier_controls::BOTH));
+        let mut inputs = vec![tension];
+        // Each point's control vectors by its direction (ADR 0091), and
+        // its control points, the point plus each.
+        let mut directions = Vec::with_capacity(n);
+        let mut sequences: [Vec<Wire>; 4] = std::array::from_fn(|_| Vec::with_capacity(2 * n));
+        for (k, c) in controls.into_iter().enumerate() {
+            let [x, y] = wiring.item(k);
+            let [px, py] = wiring.item(k.saturating_sub(1));
+            let [nx, ny] = wiring.item((k + 1).min(n - 1));
+            let mut args = vec![tension, px, py, x, y, nx, ny, c.dir];
+            args.extend(c.sym);
+            args.extend(c.prev);
+            args.extend(c.next);
+            args.extend(c.second);
+            let cv = wiring.hidden_vector(
+                VecOp::BezierControl {
+                    first: k == 0,
+                    last: k + 1 == n,
+                    uniform,
+                },
+                args,
+            );
+            inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
+            let at = [x, y, x, y];
+            directions.push(Wire::own(c.dir));
+            // Each side's vector, x then y, and its point.
+            for j in 0..4 {
+                sequences[j / 2].push(Wire::own(cv[j]));
+                sequences[2 + j / 2].push(Wire::computed(OpSpec::Add, vec![cv[j], at[j]]));
+            }
+        }
+        wiring.set_sequence("vectorControlDirections", directions);
+        for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
+            wiring.set_sequence(name, wires);
+        }
+        let sample = |coord: u8| {
+            Wire::computed(
+                OpSpec::Sym(SymKind::SampleBezier { coord, uniform }),
+                inputs.clone(),
+            )
+        };
+        let props = table(
+            [
+                constant(2.0),
+                constant(0.0),
+                constant((n - 1) as f64),
+                Wire::absent(),
+                Wire::absent(),
+                constant(1.0),
+                constant(1.0),
+                sample(1),
+                sample(0),
+            ],
+            no_function(),
+            extra(&mut wiring),
+            no_function(),
+        );
+        return Ok((wiring, CurveWires { props, points }));
+    }
+    let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
+    if flip && coords.len() != 1 {
+        return Err(Error::Unsupported(
+            "'flipFunction' on a <curve> that is not one function's graph".into(),
+        ));
+    }
+    match coords.len() {
+        // A function's graph.
+        1 => {
+            let (expr, parts) = coords.into_iter().next().unwrap();
+            let expr = wiring.hidden(expr);
+            let variable = wiring.hidden_wire(parts.variable);
+            let domain = parts.domain.map(|w| wiring.hidden_wire(w));
+            let [lo, hi, lo_closed, hi_closed] = domain;
+            let function = [
+                Wire::own(expr),
+                Wire::own(variable),
+                Wire::own(lo),
+                Wire::own(hi),
+                Wire::own(lo_closed),
+                Wire::own(hi_closed),
+            ];
+            let first = if flip {
+                // Drawn as `x = f(y)` (ADR 0092): sampled as the parametric
+                // curve `(f(t), t)` over the graph's y-range cut to the
+                // domain.
+                let [gymin, gymax] = graph_y_range(ctx);
+                let gymin = wiring.hidden_wire(gymin);
+                let gymax = wiring.hidden_wire(gymax);
+                let range = wiring
+                    .hidden_vector(VecOp::DomainRange, vec![gymin, gymax, domain[0], domain[1]]);
+                let mut sample = |piece: Port| {
+                    let mut inputs = vec![at.xmin, at.xmax];
+                    inputs.extend(function::one_piece(&mut wiring, piece, variable, domain));
+                    Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
+                };
+                let (xs, ys) = (sample(expr), sample(variable));
+                [
+                    constant(0.0),
+                    Wire::own(at.xmin),
+                    Wire::own(at.xmax),
+                    Wire::own(range[0]),
+                    Wire::own(range[1]),
+                    constant(1.0),
+                    constant(1.0),
+                    ys,
+                    xs,
+                ]
+            } else {
+                let [xmin, xmax, samples] = function_curve(
+                    ctx,
+                    &mut wiring,
+                    false,
+                    [expr, variable],
+                    domain,
+                    [at.xmin, at.xmax],
+                );
+                [
+                    constant(0.0),
+                    Wire::own(at.xmin),
+                    Wire::own(at.xmax),
+                    xmin,
+                    xmax,
+                    constant(1.0),
+                    constant(0.0),
+                    samples,
+                    Wire::absent(),
+                ]
+            };
+            let props = table(first, function, extra(&mut wiring), no_function());
+            Ok((
+                wiring,
+                CurveWires {
+                    props,
+                    points: Vec::new(),
+                },
+            ))
+        }
+        // A parametric curve.
+        2 => {
+            let range = |source: Option<Source>, a: Attr, default: f64| {
+                Wire::attr(a, source).unwrap_or_else(|| constant(default))
+            };
+            // Each coordinate's samples, and its function as its props hold
+            // it (ADR 0092).
+            let mut sample = |(expr, parts): Coordinate| {
+                let expr = wiring.hidden(expr);
+                let variable = wiring.hidden_wire(parts.variable);
+                let domain = parts.domain.map(|w| wiring.hidden_wire(w));
+                let mut inputs = vec![at.parMin, at.parMax];
+                for w in whole_line() {
+                    inputs.push(wiring.hidden_wire(w));
+                }
+                inputs.extend([expr, variable]);
+                inputs.extend(domain);
+                let function: [Wire; 6] =
+                    [expr, variable, domain[0], domain[1], domain[2], domain[3]].map(Wire::own);
+                (
+                    Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+                    function,
+                )
+            };
+            let mut coords = coords.into_iter();
+            let (x, y) = (coords.next().unwrap(), coords.next().unwrap());
+            let ((xs, fx), (ys, fy)) = (sample(x), sample(y));
+            let extra = extra(&mut wiring);
+            let props = table(
+                [
+                    constant(1.0),
+                    range(attrs.parMin, attr::parMin, -10.0),
+                    range(attrs.parMax, attr::parMax, 10.0),
+                    Wire::absent(),
+                    Wire::absent(),
+                    constant(1.0),
+                    constant(1.0),
+                    ys,
+                    xs,
+                ],
+                fx,
+                extra,
+                fy,
+            );
+            Ok((
+                wiring,
+                CurveWires {
+                    props,
+                    points: Vec::new(),
+                },
+            ))
+        }
+        k => Err(Error::Unsupported(format!(
+            "a curve of {k} coordinates: give one function, two, or `through` points"
+        ))),
+    }
+}
+
+/// Plans a curve.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
+    // Its label position after its table's start, planned after
+    // (`plan_display`).
+    wires.finish(&mut wiring, [Wire::absent()]);
+    Ok(wiring)
+}
+
+impl CurveWires {
+    /// Its table's wires, then `extra`, and its through points, into
+    /// `wiring`: for a type whose table starts as a `<curve>`'s.
+    pub(crate) fn finish(self, wiring: &mut ElemWiring, extra: impl IntoIterator<Item = Wire>) {
+        wiring.set_public(self.props.into_iter().chain(extra));
+        wiring.set_list(self.points);
+    }
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "curve.spec.rs"]
+mod spec;

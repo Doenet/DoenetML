@@ -1,0 +1,12 @@
+no attributes: from the origin to (1, 0): cells 24 · essential 8 · constant 12 · instrs 1 · components 3
+children are the displacement: cells 24 · essential 8 · constant 12 · instrs 1 · components 3
+a displacement and a tail: the head follows: cells 24 · essential 8 · constant 12 · instrs 1 · components 3
+a displacement and a head: the tail follows: cells 24 · essential 8 · constant 12 · instrs 1 · components 3
+a head and a tail: the displacement follows, and moves the head: cells 23 · essential 8 · constant 13 · instrs 2 · components 4
+a head alone: from the origin: cells 22 · essential 8 · constant 12 · instrs 2 · components 3
+the magnitude scales the vector from its tail: cells 27 · essential 9 · constant 13 · instrs 3 · components 4
+points from points: a drag moves them: cells 23 · essential 8 · constant 13 · instrs 2 · components 5
+all three: the head is ignored: cells 24 · essential 8 · constant 12 · instrs 1 · components 3
+a copy that gives a tail shares the displacement: cells 30 · essential 10 · constant 12 · instrs 2 · components 4
+an extend of a pair-valued prop is a vector of that displacement: cells 40 · essential 16 · constant 12 · instrs 6 · components 7
+an input bound to each part of a vector given by a default: cells 26 · essential 7 · constant 9 · instrs 7 · components 6

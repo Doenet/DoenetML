@@ -1,9 +1,15 @@
 import React from "react";
 import { BasicComponent } from "../types";
+import { useClickTarget } from "./_click-target";
 import type { NumberPropsInText } from "@doenet/doenetml-worker";
 
-type NumberData = { props: NumberPropsInText };
+type NumberData = { props: NumberPropsInText & { clickTarget?: boolean } };
 
 export const Number: BasicComponent<NumberData> = ({ node }) => {
-    return <span>{node.data.props.text}</span>;
+    const click = useClickTarget(
+        "number",
+        node.data.id,
+        node.data.props.clickTarget,
+    );
+    return <span {...click}>{node.data.props.text}</span>;
 };

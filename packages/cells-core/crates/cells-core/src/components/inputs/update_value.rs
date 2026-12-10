@@ -1,0 +1,281 @@
+//! `<updateValue>`: a button that sets another component's value.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::ActionView;
+use crate::error::Result;
+use crate::program::Post;
+use crate::tick::Request;
+
+component! {
+    /// `<updateValue target="$a" newValue="$b"/>`: `target` aliases the
+    /// target's value cell, so pressing it is a request on that cell for
+    /// `newValue`'s current value; `targetExpr` the target's expression,
+    /// which an expression is requested on when the target has one (a
+    /// symbolic `<math>`). A button with its `<label>` as its
+    /// text; hidden when something else presses it (`triggerWhen`,
+    /// `triggerWith`, a click or focus on what it names, ADR 0042).
+    tags: ["updateValue"],
+    flags: [warns_when_dropped],
+    triggers { when: triggerWhen }
+    props {
+        // Pressing it, or its `<triggerSet>`, requests it (`trigger`).
+        target: by_planner { written_by_action },
+        newValue: by_planner { read_by_action },
+        // Read by the core when a tick settles (ADR 0042).
+        triggerWhen: by_planner { read_by_action },
+        hide: by_planner { rendered },
+        // The target's expression, where it has one (ADR 0043).
+        targetExpr: by_planner { written_by_action },
+    }
+    attributes {
+        target: Value,
+        newValue: Content,
+        r#type: Text,
+        simplify: On,
+        triggerWhen: Content,
+        triggerWith: After(Act),
+        triggerWhenObjectsClicked: After(Click),
+        triggerWhenObjectsFocused: After(Focus),
+        hide: Flag(false),
+    }
+    actions { trigger: update, updateValue: update }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// The position of `target`: an alias of the target's value cell.
+pub const TARGET: usize = Props::AT.target;
+/// The position of `newValue`: the value it requests.
+pub const NEW_VALUE: usize = Props::AT.newValue;
+
+/// Its target and new value, read as a table's attributes are, and what
+/// presses it.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
+    let pressed_otherwise = super::in_trigger_set(ctx)
+        || attrs.triggerWhen.is_some()
+        || attrs.triggerWith
+        || attrs.triggerWhenObjectsClicked
+        || attrs.triggerWhenObjectsFocused;
+    let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
+    // A list target is set as a whole (D85): through its entries, or,
+    // over a value (its own pieces, a list input's), through that value,
+    // any count.
+    let over_value = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(crate::components::values::over_value::is_over_value)
+    };
+    let list_target = match &attrs.target {
+        Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
+            .operand_expr(source)
+            .map(|id| Wire::from(Source::Flow(Flow::MathHandle(id, Post::None)))),
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => match ctx.reference_entries(*p) {
+            Some(entries) => Some(crate::components::values::list::entries_op(
+                ctx,
+                &mut wiring,
+                &entries,
+                false,
+            )?),
+            None => None,
+        },
+        _ => None,
+    };
+    if let Some(target_expr) = list_target {
+        let whole = matches!(
+            &attrs.target,
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p)
+        );
+        let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
+        wiring.set_planned(Planned {
+            target: Wire::absent(),
+            newValue: new_value,
+            triggerWhen: when,
+            hide: if pressed_otherwise {
+                Wire::constant(1.0)
+            } else {
+                Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
+            },
+            targetExpr: target_expr,
+        });
+        return Ok(wiring);
+    }
+    // A target that may hold an expression: that expression, as a bound
+    // math input's (its math cell itself, which a request writes). A
+    // point, two cells, only as the tuple of them (ADR 0089), which a
+    // tuple writes coordinate by coordinate.
+    let kind = match &attrs.target {
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx.entry_kind(&ListEntry::Ref(*p)),
+        _ => None,
+    };
+    let target_expr = match &attrs.target {
+        Some(source) if matches!(kind, Some(ValueKind::Math | ValueKind::Point)) => ctx
+            .operand_expr(source)
+            .map(|id| Source::Flow(Flow::MathHandle(id, Post::None))),
+        _ => None,
+    };
+    let target = match attrs.target {
+        Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
+        target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
+    };
+    let post = if attrs.simplify {
+        Post::Simplify
+    } else {
+        Post::None
+    };
+    let new_value = new_value(
+        ctx,
+        attrs.newValue,
+        attrs.r#type.as_deref(),
+        target_expr.is_some().then_some(post),
+        &mut wiring,
+    )?;
+    let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
+    wiring.set_planned(Planned {
+        target,
+        newValue: new_value,
+        triggerWhen: when,
+        hide: if pressed_otherwise {
+            Wire::constant(1.0)
+        } else {
+            Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
+        },
+        targetExpr: target_expr,
+    });
+    Ok(wiring)
+}
+
+/// A list target's `newValue`, read as a list (D85 item 1): another
+/// list's entries, or its text split as a list's is (`1 3`, `x + 1, y`),
+/// as one tuple.
+fn list_new_value(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    v: Option<ValueChildren>,
+    list: bool,
+) -> Result<Wire> {
+    let Some(v) = v else {
+        return Ok(Wire::absent());
+    };
+    let entries: Vec<ListEntry> = match &v.value {
+        ChildValue::Reference(p) => match ctx.reference_entries(*p) {
+            Some(entries) => entries,
+            None => vec![ListEntry::Ref(*p)],
+        },
+        ChildValue::Text { text, .. } => crate::components::values::list::split_pieces(text)
+            .into_iter()
+            .enumerate()
+            .map(|(k, piece)| ListEntry::Text(k as u32, piece))
+            .collect(),
+        ChildValue::Blank => return Ok(Wire::absent()),
+        ChildValue::Math => {
+            return Err(crate::error::Error::Unsupported(
+                "a list's new value of text and references: write the list it is and reference it"
+                    .into(),
+            ));
+        }
+    };
+    crate::components::values::list::entries_op(ctx, wiring, &entries, list)
+}
+
+/// Its `newValue`: a literal (`true` and `false` are 1 and 0), one
+/// reference, a condition as a `<boolean>`'s content is (`not $b`), or
+/// else math text: with `post` (`simplify`), for a target that may hold
+/// an expression, the expression where the text reads as one (ADR 0043),
+/// `post` applied; otherwise its number. With `type="boolean"` it is
+/// read as a `<boolean>`'s content; with `type="text"` it is text: one
+/// reference, or its text and references joined (ADR 0053); with
+/// `type="number"`, a number. Absent when not given.
+fn new_value(
+    ctx: &mut PlanCtx<'_, '_>,
+    v: Option<ValueChildren>,
+    ty: Option<&str>,
+    mut post: Option<Post>,
+    wiring: &mut ElemWiring,
+) -> Result<Wire> {
+    let Some(v) = v else {
+        return Ok(Wire::absent());
+    };
+    match ty.map(|t| t.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("math") => {}
+        Some("number") => post = None,
+        Some("boolean") => return super::trigger_when(ctx, Some(v), wiring),
+        Some("text") => {
+            return match v.value {
+                ChildValue::Reference(p) => Ok(Source::reference(p).into()),
+                ChildValue::Text { id: Some(id), .. } => {
+                    Ok(Wire::given_text(GivenId::Attr(attr::newValue, 0), id))
+                }
+                _ => match ctx.content_joined(&v, wiring, |_, _, p| Source::reference(p))? {
+                    Some(joined) => Ok(joined.into()),
+                    None => Err(crate::error::Error::Unsupported(
+                        "<updateValue type=\"text\"> with an element in its new value".into(),
+                    )),
+                },
+            };
+        }
+        Some(other) => {
+            return Err(crate::error::Error::Unsupported(format!(
+                "<updateValue type=\"{other}\">"
+            )));
+        }
+    }
+    let given = |x: f64| Wire::given(GivenId::Attr(attr::newValue, 0), x);
+    Ok(match &v.value {
+        ChildValue::Blank => Wire::absent(),
+        ChildValue::Reference(p) => Source::reference(*p).into(),
+        ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("true") => given(1.0),
+        ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("false") => given(0.0),
+        // A condition (`not $b`, `$n > 2`) where it reads as one, else
+        // math.
+        _ if reads_as_condition(ctx, &v.nodes) => Wire::own(ctx.condition(&v.nodes, wiring)?),
+        _ => match ctx.value_of(&v)? {
+            // Math text: the expression when the type pass reads it as one
+            // (ADR 0043), `post` applied, else its number.
+            Source::Flow(Flow::Math(id)) if let Some(post) = post => {
+                let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, post)));
+                let number = wiring.hidden(Source::math(id));
+                Source::held_of(expr, number).into()
+            }
+            source => Wire::scalar(source, GivenId::Attr(attr::newValue, 0)),
+        },
+    })
+}
+
+/// Whether text reads as a condition: a comparison, a connective or a
+/// truth value among its tokens, or text math cannot read.
+fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> bool {
+    // Its tokens only: planning its references here would read them as
+    // math, where a boolean is a type mix.
+    match ctx.math_text(nodes) {
+        Ok(mt) => mt.tokens().iter().any(|t| match t {
+            Token::Ident(w) => matches!(w.as_str(), "not" | "and" | "or" | "true" | "false"),
+            Token::Op(c) => "<>!≠≤≥".contains(*c),
+            Token::Eq => true,
+            _ => false,
+        }),
+        Err(_) => true,
+    }
+}
+
+/// `trigger` (and the current core's `updateValue`): requests
+/// `newValue`'s current value on its target: an expression on the
+/// target's expression, anything else on its value. An expression for a
+/// target that holds none (a numeric `<math>`) is no value it can take.
+fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
+        (true, true) => at.targetExpr,
+        (true, false) => return Vec::new(),
+        (false, _) => at.target,
+    };
+    vec![view.request(prop, view.value(at.newValue))]
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "update_value.spec.rs"]
+mod spec;

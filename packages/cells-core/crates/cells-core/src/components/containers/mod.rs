@@ -1,0 +1,381 @@
+//! Document, graph, p, setup, group, sticky group, section, the text
+//! and layout containers, and the text markup: types that hold other components. Document and section also hold credit.
+
+use super::define::*;
+
+/// Containers that are only that, as a list: each entry a type in a module
+/// of its own, `name: ["tag", ..];`, a rendered container planned from its
+/// table, with its other flags after `with` (`with [passes_divisions]`)
+/// and what else its block says between braces (`{ structure:
+/// Transparent, presentation { widths } }`, the sections of
+/// [`component!`](crate::components::define::component) that come after
+/// `flags`, in its order). The entry's doc comment is its definition's.
+macro_rules! containers {
+    ($(
+        $(#[$doc:meta])*
+        $module:ident: [$($tag:literal),+ $(,)?]
+            $(with [$($flag:ident),+ $(,)?])?
+            $({ $($more:tt)* })?;
+    )*) => {$(
+        pub(crate) mod $module {
+            use $crate::components::define::*;
+
+            component! {
+                $(#[$doc])*
+                tags: [$($tag),+],
+                flags: [container $($(, $flag)+)?],
+                $($($more)*)?
+                planner: Props,
+            }
+        }
+    )*};
+}
+
+pub(crate) mod image;
+pub(crate) mod layout;
+pub(crate) mod markup;
+pub(crate) mod media;
+pub(crate) mod reference;
+pub mod section;
+pub(crate) mod video;
+
+pub(crate) mod blocks;
+pub(crate) mod cascade;
+pub mod graph;
+pub(crate) mod label;
+pub(crate) mod style;
+
+pub use section::SECTION_TAGS;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "document.spec.rs"]
+mod document_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "short_description.spec.rs"]
+mod short_description_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "title.spec.rs"]
+mod title_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "inline_math.spec.rs"]
+mod inline_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "display_math.spec.rs"]
+mod display_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "math_row.spec.rs"]
+mod math_row_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "numbered_equation.spec.rs"]
+mod numbered_equation_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "numbered_display_math.spec.rs"]
+mod numbered_display_math_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "side_by_side.spec.rs"]
+mod side_by_side_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "stack.spec.rs"]
+mod stack_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "tabular.spec.rs"]
+mod tabular_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "spreadsheet.spec.rs"]
+mod spreadsheet_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "row.spec.rs"]
+mod row_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "cell.spec.rs"]
+mod cell_spec;
+
+/// `<document>`: the root, and the credit of everything scored in it.
+pub mod document {
+    use super::*;
+    use crate::compile::api::*;
+    use crate::document::ActionView;
+    use crate::error::Result;
+    use crate::tick::Request;
+
+    component! {
+        /// The root. `creditAchieved` and `percentCreditAchieved` are
+        /// aggregates over the scored items. With `sectionWideCheckWork`
+        /// it submits every answer at once (ADR 0097).
+        tags: ["document"],
+        flags: [style_scope],
+        roles: [Root],
+        props {
+            creditAchieved: aggregate(Credit, ScoredItems) { score },
+            percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
+            sectionWideCheckWork: by_planner { boolean },
+            numSubmissions: by_planner { written_by_action, read_by_action, rendered },
+            maxNumAttempts: by_planner,
+            numAttemptsLeft: by_planner { read_by_action, rendered },
+            suppressAnswerSubmitButtons: by_planner { rendered, boolean },
+            createSubmitAllButton: by_planner { rendered, boolean },
+            justSubmitted: aggregate(JustSubmitted, ScoredItems) { rendered, boolean },
+        creditAchievedForCheckWork: by_planner { rendered },
+        }
+        presentation {
+            showCorrectness,
+            colorCorrectness,
+            colorAnswersSeparately,
+            submitLabel,
+            submitLabelNoCorrectness,
+        }
+        attributes {
+            sectionWideCheckWork: OptFlag,
+            maxNumAttempts: Value,
+        }
+        actions { submitAllAnswers: submit_all }
+        planner: Plan(plan),
+    }
+
+    /// `submitAllAnswers`: each answer not just submitted submits, and the
+    /// submission counts (ADR 0097).
+    fn submit_all(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+        super::check_work::submit_all(view, Props::AT.numAttemptsLeft, Props::AT.numSubmissions)
+    }
+
+    /// Its section-wide check work; it holds no other wiring.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        let at = Props::PORTS;
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let check = super::check_work::plan(
+            ctx,
+            &mut wiring,
+            super::check_work::Ports {
+                section_wide: at.sectionWideCheckWork,
+                num_submissions: at.numSubmissions,
+                max_num_attempts: at.maxNumAttempts,
+                suppress: at.suppressAnswerSubmitButtons,
+            },
+            attrs.sectionWideCheckWork,
+            attrs.maxNumAttempts,
+        );
+        wiring.set_planned(Planned {
+            sectionWideCheckWork: check.section_wide,
+            numSubmissions: check.num_submissions,
+            maxNumAttempts: check.max_num_attempts,
+            numAttemptsLeft: check.num_attempts_left,
+            suppressAnswerSubmitButtons: check.suppress,
+            createSubmitAllButton: check.create_button,
+            creditAchievedForCheckWork: check.credit_for_check_work,
+        });
+        Ok(wiring)
+    }
+
+    /// The position of `creditAchieved`: the weighted credit of the document's scored items.
+    pub const CREDIT: usize = Props::AT.creditAchieved;
+    /// The position of `percentCreditAchieved`: that credit as a percentage.
+    pub const PERCENT_CREDIT: usize = Props::AT.percentCreditAchieved;
+}
+
+containers! {
+    /// `<shortDescription>`: the accessible description of its parent (a
+    /// graph, an input); text, not rendered in place.
+    short_description: ["shortDescription"] {
+        renders: Never,
+    };
+}
+
+pub(crate) mod error {
+    use super::*;
+
+    component! {
+        /// `_error`: what an element that could not be built stands as in the
+        /// document: no props; its DAST node names its diagnostic. Made by
+        /// the build, never by a tag.
+        tags: ["_error"],
+        flags: [internal, owned, bare],
+        roles: [Refused],
+    }
+}
+
+containers! {
+    /// `<hint>`: a container the reader opens; `open` is its own state (0
+    /// or 1).
+    hint: ["hint"] {
+        props {
+            open: attr(0.0) { interactive, rendered },
+        }
+    };
+
+    /// `<setup>`: an unrendered container.
+    setup: ["setup"] with [style_holder] {
+        renders: Never,
+        scored: Skip,
+    };
+}
+
+/// `<group>` and `<asList>`.
+pub(crate) mod group {
+    use crate::components::TextKind;
+    use crate::components::define::*;
+
+    component! {
+        /// A rendered container with no props of its own, looked through.
+        tags {
+            /// `<group>`: what a repeat is over the items of (its role). The
+            /// prototype renders `<label>` (`label.rs`) the same way.
+            "group",
+            /// `<asList>`: a `<group asList>`, its children shown separated
+            /// by commas; its text is theirs, so separated; no repeat is over
+            /// its items.
+            "asList" => .roles(&[]).text(TextKind::Separated(", ")),
+        }
+        flags: [container],
+        roles: [Group],
+        structure: Transparent,
+        // `<group rendered="c">` is a conditional content with one case.
+        rewrite { rendered: ConditionalContent }
+        presentation { asList }
+        planner: Props,
+    }
+}
+
+// The specs of the inline modules here sit beside this file.
+#[cfg(all(test, feature = "testing"))]
+#[path = "group.spec.rs"]
+mod group_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "setup.spec.rs"]
+mod setup_spec;
+#[cfg(all(test, feature = "testing"))]
+#[path = "sticky_group.spec.rs"]
+mod sticky_group_spec;
+
+/// `<stickyGroup>`: members that snap to one another when dragged.
+pub mod sticky_group {
+    use super::*;
+
+    component! {
+        /// `<stickyGroup>`: a container whose members snap to one another when
+        /// dragged. `threshold` NaN means the default.
+        tags: ["stickyGroup"],
+        flags: [container],
+        encloses: Sticky(threshold, relativeToGraphScales),
+        props {
+            threshold: attr(NO_VALUE),
+            relativeToGraphScales: attr(0.0),
+        }
+        planner: Props,
+    }
+
+    /// The position of `threshold`: how near a dragged member must come to snap; NaN for
+    /// the default.
+    pub const THRESHOLD: usize = Props::AT.threshold;
+    /// The position of `relativeToGraphScales`: 1 when `threshold` is measured in the
+    /// enclosing graph's scales.
+    pub const RELATIVE: usize = Props::AT.relativeToGraphScales;
+}
+
+// Text and layout containers: rendered, with no props of their own. What
+// they look like (a list's bullets, a side-by-side's widths, a
+// spreadsheet's height) is presentation, read by the renderer from the
+// element's attributes (`Document::attr_text`), not state.
+
+containers! {
+    /// `<title>`: the heading of the document or of the section it sits in.
+    title: ["title"] {
+        list_item: Title,
+    };
+
+    /// `<m>`: inline math notation. Its text is LaTeX; a `$ref` inside
+    /// shows the referent's value.
+    inline_math: ["m"] {
+        encloses: Notation,
+        props {
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
+        }
+    };
+
+    /// `<md>` and `<me>`: displayed math notation, one line per `<mrow>`.
+    display_math: ["md", "me"] {
+        encloses: Notation,
+        props {
+            // Planned as a display setting is (ADR 0071).
+            hide: display,
+            ..anchor
+        }
+    };
+}
+
+pub(crate) mod aside;
+pub(crate) mod check_work;
+pub(crate) mod equation;
+pub(crate) use equation::{math_row, numbered_display_math, numbered_equation};
+
+containers! {
+    /// `<sideBySide>`: its children in columns, `widths` wide, between
+    /// `margins`, aligned by `valigns`: presentation the renderer resolves
+    /// from the attributes as written (ADR 0089), with an `<sbsGroup>`'s.
+    side_by_side: ["sideBySide"] {
+        list_item: Panels,
+        presentation { width, widths, margins, valign, valigns }
+    };
+
+    /// `<stack>`: its children one above the other.
+    stack: ["stack"];
+
+    /// `<tabular>`: a table of `<row>`s, after its `<col>`s. Its size,
+    /// alignment and borders are presentation, as written (ADR 0089); a
+    /// cell's alignment and borders fall back on its row's, its column's
+    /// and the tabular's.
+    tabular: ["tabular"] {
+        list_item: Top,
+        presentation { width, height, halign, valign, topBorder, startBorder, bottomBorder, endBorder }
+    };
+
+    /// `<spreadsheet>`: a grid of `<row>`s. The prototype shows the cells'
+    /// values and does not edit them.
+    spreadsheet: ["spreadsheet"] {
+        list_item: Top,
+        presentation { height }
+    };
+
+    /// `<row>` of a tabular or spreadsheet: its alignment and borders, and
+    /// whether it is a header, are presentation, as written (ADR 0089).
+    row: ["row"] {
+        presentation { header, halign, valign, startBorder, bottomBorder }
+    };
+
+    /// `<cell>` of a row: its alignment, borders and span are
+    /// presentation, as written (ADR 0089).
+    cell: ["cell"] {
+        presentation { halign, bottomBorder, endBorder, colSpan }
+    };
+
+    /// `<legend>` of a graph: one `<label>` per curve, in the order the
+    /// graph's curves appear.
+    legend: ["legend"] {
+        renders: InGraph,
+    };
+}
+
+/// The hint's and the legend's specs: each is an inline module above, so
+/// its spec file sits beside this one.
+#[cfg(all(test, feature = "testing"))]
+#[path = "hint.spec.rs"]
+mod hint_spec;
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "legend.spec.rs"]
+mod legend_spec;

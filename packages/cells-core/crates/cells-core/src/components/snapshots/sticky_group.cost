@@ -1,0 +1,9 @@
+polygons and a point attract when translated, through every copy: cells 57 · essential 28 · constant 15 · instrs 5 · components 21
+nothing within the threshold: no snap: cells 20 · essential 8 · constant 12 · instrs 0 · components 5
+a threshold of its own: cells 21 · essential 8 · constant 13 · instrs 0 · components 5
+a threshold relative to the graph's scales: cells 21 · essential 8 · constant 13 · instrs 0 · components 5
+members from a repeat attract: cells 34 · essential 12 · constant 22 · instrs 0 · components 11
+a shape does not stick to its own member vertex: cells 27 · essential 10 · constant 13 · instrs 2 · components 5
+a drag of a non-member that moves a member does not snap: cells 21 · essential 8 · constant 12 · instrs 1 · components 6
+a member computed from another member: cells 28 · essential 10 · constant 13 · instrs 3 · components 5
+members inside choices are the active case's and the select's picks: cells 28 · essential 12 · constant 13 · instrs 3 · components 10

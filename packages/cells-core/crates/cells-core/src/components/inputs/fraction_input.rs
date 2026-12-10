@@ -1,0 +1,176 @@
+//! `<fractionInput>`: a numerator and a denominator, each a math input the
+//! fraction input owns (ADR 0045), and the fraction they make.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+
+component! {
+    /// `<fractionInput>`: two owned math inputs, the numerator and the
+    /// denominator, which a student types into; `numerator` and
+    /// `denominator` are their expressions, and `expr` the fraction
+    /// `numerator / denominator` they make, a math cell, which `value`
+    /// evaluates. `prefillNumerator` and `prefillDenominator` are each
+    /// box's first expression. It is an answer's input (its `expr`) and
+    /// reads as a `<math>` of its fraction, blank while both boxes are.
+    /// Bound to a value (a `$ref` child, else `bindValueTo`), each box is
+    /// that value's numerator or denominator, which typing writes back,
+    /// and `expr` the value as a fraction. A value that is a number (a
+    /// numeric `<math>`) shows over 1, and typing into it is dropped: a
+    /// number cell holds no expression (ADR 0005).
+    tags: ["fractionInput"],
+    flags: [copyable, not_extendable],
+    reads_as: Math,
+    response: Math(expr),
+    text: Math(expr, value),
+    needs: Label,
+    default_prop: value,
+    props {
+        value: by_planner { expr_of: expr },
+        expr: by_planner { expr_of: expr },
+        numerator: by_planner { expr_of: numerator },
+        denominator: by_planner { expr_of: denominator },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094).
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
+    }
+    attributes {
+        prefillNumerator: Content,
+        prefillDenominator: Content,
+        bindValueTo: Ref,
+    }
+    params { VALUE_CHANGED }
+    inner {
+        numerator: FractionInputPart,
+        denominator: FractionInputPart,
+    }
+    children: Value,
+    planner: Plan(plan),
+}
+
+/// `_fractionInputComponent`: one box of a fraction input, which the
+/// parser's normalizer writes as the fraction input's child (`part` names
+/// which). An unbound math input its fraction input plans: `expr` is an
+/// essential math cell a student types into, `value` evaluates it.
+pub(crate) mod part {
+    use crate::components::define::*;
+
+    component! {
+        /// A box of a `<fractionInput>`, its numerator or its denominator:
+        /// a math input, planned with its fraction input.
+        tags: ["_fractionInputComponent"],
+        flags: [owned],
+        props {
+            value: by_planner { interactive, rendered, expr_of: expr },
+            expr: by_planner { interactive, rendered, expr_of: expr },
+        }
+        owner: FractionInput,
+    }
+}
+
+/// Each owned box an unbound math input holding its prefill, and the
+/// fraction input's props read from theirs. Bound (a `$ref` child, else
+/// `bindValueTo`) to a value, each box is that value's numerator or
+/// denominator ([`bound_box`]), and its fraction the value as a fraction.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let bound = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
+        _ if attrs.children.element.is_some() => None,
+        (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => Some(Source::reference(*p)),
+        (ChildValue::Blank, None) => None,
+        _ => None,
+    };
+    if bound.is_none() && !matches!(attrs.children.value, ChildValue::Blank) {
+        return Err(Error::Unsupported(
+            "a <fractionInput> whose content is other than one reference".into(),
+        ));
+    }
+    let at = part::Props::PORTS;
+    let (num, den) = (ctx.inner(0)?, ctx.inner(1)?);
+    let ports = Props::PORTS;
+    let mut wiring = ElemWiring::of(ComponentType::FractionInput);
+    let expr = match bound {
+        Some(source) => {
+            let id = ctx
+                .operand_expr(&source)
+                .expect("a reference has an expression");
+            ctx.plan_inner(num, bound_box(id, false));
+            ctx.plan_inner(den, bound_box(id, true));
+            Source::sym_expr(id, Post::Fraction)
+        }
+        None => {
+            ctx.plan_inner(num, owned_box(attrs.prefillNumerator.as_ref())?);
+            ctx.plan_inner(den, owned_box(attrs.prefillDenominator.as_ref())?);
+            ctx.inner_quotient((num, at.expr), (den, at.expr))
+        }
+    };
+    wiring.set_planned(Planned {
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![ports.expr]).into(),
+        expr: expr.into(),
+        numerator: num.port(at.expr).into(),
+        denominator: den.port(at.expr).into(),
+    });
+    Ok(wiring)
+}
+
+/// A box of a bound fraction input: the numerator (or, with `den`, the
+/// denominator) of the value expression `id` stands for, as the current
+/// core splits it (`SymKind::FractionPart`); typing into it writes the
+/// value with that part replaced.
+fn bound_box(id: ExprId, den: bool) -> ElemWiring {
+    let at = part::Props::PORTS;
+    let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
+    let bound = wiring.hidden(Source::sym_expr(id, Post::None));
+    wiring.set_public(part::Props {
+        value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
+        expr: Source::computed(OpSpec::Sym(SymKind::FractionPart { den }), vec![bound]).into(),
+    });
+    wiring
+}
+
+/// An owned box: an unbound math input whose expression starts as
+/// `prefill`, literal math text, and whose value evaluates it.
+fn owned_box(prefill: Option<&ValueChildren>) -> Result<ElemWiring> {
+    let text = match prefill {
+        None => "",
+        Some(v) => match &v.value {
+            ChildValue::Blank => "",
+            ChildValue::Text { text, .. } => text.trim(),
+            _ => {
+                return Err(Error::Unsupported(
+                    "a <fractionInput> prefill other than literal math".into(),
+                ));
+            }
+        },
+    };
+    let tree = if text.is_empty() {
+        None
+    } else {
+        // Build-time only, so a throwaway engine parses it.
+        Some(
+            crate::sym::Engine::new()
+                .parse_tree(text)
+                .map_err(|reason| Error::BadMath {
+                    text: text.into(),
+                    reason,
+                })?,
+        )
+    };
+    let at = part::Props::PORTS;
+    let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
+    wiring.set_public(part::Props {
+        value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
+        expr: Source::Leaf(Leaf::GivenMath(tree)).into(),
+    });
+    Ok(wiring)
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "fraction_input.spec.rs"]
+mod spec;
