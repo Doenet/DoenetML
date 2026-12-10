@@ -119,13 +119,13 @@ macro_rules! component_types {
         pub enum ComponentType {
             $(
                 $(#[$doc])*
-                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`](", stringify!($def), ")" $(, ", as `<", $tag, ">`")?, ".")]
+                #[doc = concat!("\n\nDefined by [`", stringify!($def), "`]" $(, ", as `<", $tag, ">`")?, ".")]
                 $variant,
             )*
             $(
                 #[cfg(test)]
                 $(#[$tdoc])*
-                #[doc = concat!("\n\nDefined by [`", stringify!($tdef), "`](", stringify!($tdef), "), for tests.")]
+                #[doc = concat!("\n\nDefined by [`", stringify!($tdef), "`], for tests.")]
                 $tvariant,
             )*
         }

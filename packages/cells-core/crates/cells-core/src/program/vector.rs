@@ -11,12 +11,12 @@
 //! |--------------------------|---------------------------------------|----------------------------------------------------------------------|-------------------|
 //! | `Shape` (rigid)          | identity on n points                  | one point requested: rotate (and dilate if allowed) all about the    | the n points,     |
 //! |                          |                                       | pivot; several: translate all by the smallest requested shift        | never the pivot   |
-//! | `CircleCenterPoint`      | (C, P) → (C, |P−C|)                   | center: translate P with C; radius: move P along its ray from C      | C, P              |
+//! | `CircleCenterPoint`      | (C, P) → (C, \|P−C\|)                 | center: translate P with C; radius: move P along its ray from C      | C, P              |
 //! | `CirclePoints{n}`        | n points → (circumcenter or midpoint, | center: translate every point; radius: scale every point about the   | every point       |
 //! |                          | radius)                               | center                                                               |                   |
 //! | `CircleTwoPointsRadius`  | (P1, P2, r) → center                  | center: translate both points                                        | P1, P2, never r   |
 //! | `PolarSlope`             | (P1, m, d) → P1 + d·(cos θ, sin θ)    | P2: write m = dy/dx and the signed distance d                        | m, d              |
-//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = unit(P2 − P1) (rotated back if ⊥) and d = |P2 − P1|   | u, d              |
+//! | `PolarDirection`         | (P1, u, d) → P1 + d·unit(u) (or ⊥)    | P2: write u = unit(P2 − P1) (rotated back if ⊥) and d = \|P2 − P1\| | u, d              |
 //! | `LinePointsFromCoeffs`   | (a, b, c) → two points on ax+by+c=0   | points: translation keeps a, b and rescales c; otherwise all three   | a, b, c           |
 //! | `ProjectCircle`          | (P, C, r) → nearest point on circle   | projection: the requested point is projected and written to P        | P                 |
 //! | `ProjectLine`            | (P, A, B) → nearest point on line AB  | projection: the requested point is projected and written to P        | P                 |
