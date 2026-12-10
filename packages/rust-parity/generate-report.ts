@@ -387,6 +387,8 @@ function readPrincipleResults(file: string): PrincipleTestReport | null {
 type Outcome = "holds" | "knownGap" | "failed" | "skipped";
 
 function outcomeOf(test: PrincipleTestRecord): Outcome {
+    // its `describe` failed before it ran: a failure, also of an `it.fails`
+    if (test.suiteFailed) return "failed";
     if (test.state === "skipped" || test.state === "pending") return "skipped";
     if (test.fails) {
         // An `it.fails` "passes" when its body fails: the gap it records is
@@ -511,14 +513,16 @@ function summarizeByPrinciple(report: PrincipleTestReport) {
         if (tier !== undefined) count(tiers.get(tier)!, test);
     }
     for (const file of report.filesNotLoaded) {
-        count(unclassified, {
+        const notLoaded: PrincipleTestRecord = {
             file,
             name: "(file failed to load)",
             state: "failed",
             fails: false,
             tags: [],
             error: "Test file failed to load",
-        });
+        };
+        count(all, notLoaded);
+        count(unclassified, notLoaded);
     }
 
     return {

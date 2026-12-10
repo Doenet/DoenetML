@@ -10,7 +10,7 @@
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { Reporter, TestModule } from "vitest/node";
+import type { Reporter, TestCase, TestModule, TestSuite } from "vitest/node";
 
 /** One test, as `principles-*.json` records it. */
 export type PrincipleTestRecord = {
@@ -23,6 +23,12 @@ export type PrincipleTestRecord = {
     tags: string[];
     /** The first line of the first error's stack, for a failed test. */
     error?: string;
+    /**
+     * Its `describe` or file failed before it could run (a `beforeAll` threw):
+     * Vitest reports it as skipped, and it is recorded as failed with that
+     * error, whatever `fails` says.
+     */
+    suiteFailed?: true;
 };
 
 export type PrincipleTestReport = {
@@ -61,14 +67,18 @@ export default class PrinciplesReporter implements Reporter {
             for (const test of testModule.children.allTests()) {
                 count++;
                 const result = test.result();
-                const error = result.errors?.[0];
+                const suiteError =
+                    result.state === "skipped" ? failedAncestor(test) : null;
+                const error = suiteError ?? result.errors?.[0];
+                const state = suiteError ? "failed" : result.state;
                 report.tests.push({
                     file,
                     name: test.fullName,
-                    state: result.state,
+                    state,
                     fails: !!test.options.fails,
                     tags: [...(test.tags ?? [])],
-                    ...(result.state === "failed" && error
+                    ...(suiteError ? { suiteFailed: true as const } : {}),
+                    ...(state === "failed" && error
                         ? {
                               error: (error.stack || error.message || "")
                                   .split("\n")[0]
@@ -83,5 +93,22 @@ export default class PrinciplesReporter implements Reporter {
         }
         fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
         fs.writeFileSync(out, JSON.stringify(report));
+    }
+}
+
+/**
+ * The first error of the nearest `describe` (or file) above a skipped test
+ * that failed, as when its `beforeAll` throws: Vitest then marks every test in
+ * it skipped. A test skipped on purpose (`it.skip`, `describe.skipIf`) in a
+ * `describe` that ran has no such ancestor; one inside a `describe` whose
+ * `beforeAll` threw is counted failed with the rest.
+ */
+function failedAncestor(test: TestCase) {
+    let parent: TestSuite | TestModule = test.parent;
+    while (true) {
+        const error = parent.errors()[0];
+        if (error) return error;
+        if (parent.type === "module") return null;
+        parent = parent.parent;
     }
 }

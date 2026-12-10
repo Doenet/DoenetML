@@ -654,7 +654,9 @@
                 of a split principle's second-tier part (<code>VAL-7.write</code>) is counted on the
                 part's row, not the principle's. A test's tier is the lowest its tags name.
                 <i>Holds</i> is a test that passes; an <code>it.fails</code> test whose gap is still
-                there is a <i>known gap</i>, and one whose body now passes holds. Tests tagged
+                there is a <i>known gap</i>, and one whose body now passes holds. A test whose
+                <code>describe</code> failed before it ran (its <code>beforeAll</code> threw), which
+                Vitest reports as skipped, is counted failed with that error. Tests tagged
                 <code>internal</code> read the JavaScript core's private state, so on another core
                 they fail for that reason; <i>Not internal</i> leaves them out. Tests with no
                 principle tag are <i>unclassified</i>. The JavaScript core's table comes from

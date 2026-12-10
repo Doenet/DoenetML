@@ -57,7 +57,8 @@ last test run without rerunning anything, use `npm run parity:report`.
 - **By principle:** `principles-reporter.ts`, a Vitest reporter both runs use,
   records each test's tags and whether it is an `it.fails` (Vitest's JSON
   report has the tags but not that), in `out/principles-rust.json` and
-  `out/principles-javascript.json`.
+  `out/principles-javascript.json`. A test Vitest skips because its
+  `describe`'s `beforeAll` threw is recorded as failed, with that error.
 
 The dashboard's "How this is measured" section explains how each number is
 computed and what it does not capture.
