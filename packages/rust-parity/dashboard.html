@@ -892,7 +892,7 @@
             ["javascript", "JavaScript core"],
         ].filter(([key]) => REPORT.principles?.[key]);
         if (!cores.length) {
-            $("principles-body").innerHTML = `<p class="empty panel">No results by principle. Run <code>npm run parity -w @doenet/rust-parity</code> (the Rust core) or <code>npm run parity:js-tests -w @doenet/rust-parity</code> (the JavaScript core), then <code>npm run parity:report</code>.</p>`;
+            $("principles-body").innerHTML = `<p class="empty panel">No results by principle. Run <code>npm run parity -w @doenet/rust-parity</code> (the Rust core) or <code>npm run parity:js-tests -w @doenet/rust-parity</code> (the JavaScript core), then <code>npm run parity:report -w @doenet/rust-parity</code>.</p>`;
             return;
         }
         const labels = REPORT.failureKindLabels ?? {};

@@ -414,7 +414,7 @@ describe("Deep property chains @group4", async () => {
         // The reference to the rest of a chain written as a tag was once
         // made a child of itself in the resolver, which then hung on an
         // index change (`failOnResolverParentCycle`)
-        { tags: principle("NAME-2") },
+        { tags: [...principle("NAME-2"), "internal"] },
         async () => {
             const guard = failOnResolverParentCycle();
             onTestFinished(() => guard.mockRestore());

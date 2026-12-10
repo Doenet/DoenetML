@@ -12,7 +12,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/`.
 
 | Suite | Size | Character |
 |---|---|---|
-| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 2026; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,131 the `internal` tag (§2.2) |
+| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 2026; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,132 the `internal` tag (§2.2) |
 | `T/tagSpecific/` | 5,010 tests in 177 files | one file per tag; mixes behavior, math correctness and rendering |
 | `T/prefigure/` | 518 | PreFigure output, i.e. rendering |
 | `T/copying/` | 1,544 | references, extend and copy. Most of the principle-stating files live here |
@@ -59,8 +59,9 @@ how constructions behave.
 
   Two public APIs on the core would turn those into behavioral tests: `diagnostics()`, and a
   normalized rendered-tree query.
-- **The parity report is grouped by gap** (missing prop, missing action, …), not by principle. It
-  cannot answer "does the new core satisfy every Tier 1 principle?".
+- **The parity report was grouped by gap** (missing prop, missing action, …), not by principle, so
+  it could not answer "does the new core satisfy every Tier 1 principle?". It now has a table by
+  principle and tier as well (§2.2).
 - **Cypress tests select by component index.** Most build `#_id_<index>` from an index they
   look up during the test. That is fine within one load, but not across a reload (SAVE-5); PR
   #2364 fixes the one active test that carried indices across `cy.reload()`. Nine selectors
@@ -179,7 +180,7 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
 
 **Done: the existing tests tagged, `internal`, and the reports** (#2812 part 2):
 - The files whose tests named a principle id in a test name, a `describe` name or a doc comment
-  are tagged: 144 files carry a `principle()` tag, 4,332 tests in all (2,634 Tier 1, 1,696
+  are tagged: 144 files carry a `principle()` tag, 4,332 tests in all (2,634 Tier 1, 1,688
   Tier 2, 10 Tier 3), naming 74 of the 121 principles. Each test was read and tagged with what it
   checks, which is not always the id its name mentions; a mention in passing was left untagged.
   Untagged tests are the remaining files, to be tagged by family in later small PRs.
@@ -189,7 +190,7 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
   `componentInfoObjects`, an entry's `activeChildren`, `replacements` or `sharedParameters`, or a
   `stateValues` name that no component lists as a public property in the schema. The
   `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks keep their `skipIf` and are tagged
-  `internal` too. 6,131 tests are `internal`, 3,235 of them the conformance matrix's, which reads
+  `internal` too. 6,132 tests are `internal`, 3,235 of them the conformance matrix's, which reads
   its cells' text through `core.core.components`.
 - The conformance matrix's rows carry the principles their comments name (`ROW_PRINCIPLES`);
   rows that name only decisions are untagged.
