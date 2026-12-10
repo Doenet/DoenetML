@@ -12,9 +12,9 @@ vi.mock("hyperformula");
  * vector in the plane, as a point is (D49, D67); what isn't coordinates (an
  * array, a set, an interval) is blank wherever it is given, with one
  * `doenet-i0053` at what the author wrote, a warning when written and an
- * info when a value that can change gives it (DIAG-2, DIAG-4, D82); a blank
- * coordinate takes no write (INT-1); and `w0006`, `w0008` and `w0202` say
- * what the author wrote (DIAG-3).
+ * info when a value that can change gives it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.4, D82); a blank
+ * coordinate takes no write (INTERACTION-1.1); and `w0006`, `w0008` and `w0202` say
+ * what the author wrote (DIAGNOSTICS-2.3).
  */
 describe("Vectors, and what isn't coordinates @group4", async () => {
     async function load(doenetML: string) {
@@ -108,7 +108,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "an array written as coordinates is a warning; from a value that can change, an info",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, type } = await load(`
     <graph><shortDescription>g</shortDescription>
@@ -185,7 +185,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "a math holding an array as an entry of a list of points or vectors is blank, with the entry's diagnostic",
-        { tags: principle("DIAG-2", "DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-2.4") },
         async () => {
             const { text, located, diagnostics, type } = await load(`
     <math name="m">[3,4]</math>
@@ -199,7 +199,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
             // is (each entry keeps its own dimension, D53 item 1)
             expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); ＿");
             // at the list; a warning for a math the author wrote, an info for
-            // an input (DIAG-2)
+            // an input (DIAGNOSTICS-2.2)
             expect(located("doenet-i0053")).eqls([
                 "warning 4:5",
                 "warning 5:5",
@@ -220,7 +220,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "a blank coordinate takes no write: a drag leaves the array it comes from",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { text, core, resolvePathToNodeIdx } = await load(`
     <math name="arr">[5,6]</math>
@@ -254,7 +254,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "a math holding an array in a list an object reads, or in a vector list, is blank there too, and takes no drag",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { sv, text, core, resolvePathToNodeIdx } = await load(`
     <math name="arr">[5,6]</math>
@@ -298,7 +298,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "one cause, one diagnostic: an array beside another piece of a vector or ray, and a copy",
-        { tags: principle("DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { diagnostics, located } = await load(`
     <graph decorative>
@@ -331,7 +331,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "the diagnostic of an entry of a list is at the list, also inside a repeat or a group",
-        { tags: principle("DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { located } = await load(`
     <repeat for="1 2" valueName="i">
@@ -351,7 +351,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "says what was written: x and z, with y 0; a blank head is a blank",
-        { tags: principle("DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             const { text, diagnostics } = await load(`
     <graph decorative>
@@ -369,7 +369,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "w0006 names the ray's attributes that disagree, as w0008 names a vector's",
-        { tags: principle("DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             const { diagnostics } = await load(`
     <graph decorative>

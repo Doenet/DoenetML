@@ -13,7 +13,7 @@ import {
 
 export default class BooleanComponent extends InlineComponent {
     static componentType = "boolean";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
     // never blank: true or false, whatever it is computed from (D88,

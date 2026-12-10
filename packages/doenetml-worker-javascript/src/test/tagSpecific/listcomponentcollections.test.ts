@@ -627,7 +627,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
 
     it(
         "a mix of numbers and maths is sorted as before",
-        { tags: principle("COLL-4") },
+        { tags: principle("LISTS-2.5") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -636,7 +636,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
             });
 
-            // A text and a number are two types, an error at load (COLL-4); they
+            // A text and a number are two types, an error at load (LISTS-2.5); they
             // used to be sorted as text (`3, b`).
             await expectTexts(core, resolvePathToNodeIdx, {
                 p1: "1, 2.5, 3",

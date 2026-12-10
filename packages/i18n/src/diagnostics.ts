@@ -504,7 +504,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0048",
         "doenet-e0049",
         "doenet-e0050",
-        // A choice never fails by chance (SEL-4, D39): when its random draws
+        // A choice never fails by chance (CHOICES-2.4, D39): when its random draws
         // find nothing, a select draws among the valid choices exactly, and
         // whether any exists is decided before it draws.
         "doenet-e0052",

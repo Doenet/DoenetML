@@ -29,7 +29,7 @@ export default class Rectangle extends Polygon {
     }
     static componentType = "rectangle";
 
-    // Missing while its center is a missing point (D40, VAL-5;
+    // Missing while its center is a missing point (D40, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 
@@ -1717,7 +1717,7 @@ export default class Rectangle extends Polygon {
         }
 
         // A rectangle that is `rigid` or has `preserveSimilarity` ends a drag
-        // only in a move its attributes allow, as a polygon does (INT-4,
+        // only in a move its attributes allow, as a polygon does (INTERACTION-1.4,
         // `Polyline._keepSimilar`). It stays upright, so it never turns: a
         // drag of a vertex scales it about its center (`rotateAround`) when
         // it may dilate, else translates it, as a polygon that may not turn

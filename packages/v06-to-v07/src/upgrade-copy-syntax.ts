@@ -591,7 +591,7 @@ async function showsOneThingAt(
  *
  * With one component, v0.6's `componentIndex="1"` meant that component, which v0.7
  * reaches as the group itself: an index after the group passes on to the component
- * (NAME-2), so `$g[1]` would index into it instead.
+ * (NAMES-1.3), so `$g[1]` would index into it instead.
  */
 async function groupContent(
     core: Awaited<ReturnType<typeof createCoreForLookup>>,

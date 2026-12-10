@@ -5,7 +5,7 @@
  * blank: shown, compared, and not blank to `<isBlank>`. It applies only to
  * a value that is wholly `＿` (D88 item 8): a math or text holding a blank
  * part (`x + ＿`, `x ＿ y`) keeps what it holds. Writes are unchanged
- * (INT-1): a bound input writes through to the tag's sources.
+ * (INTERACTION-1.1): a bound input writes through to the tag's sources.
  */
 
 /**

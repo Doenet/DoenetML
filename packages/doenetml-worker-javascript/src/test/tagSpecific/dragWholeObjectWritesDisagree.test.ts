@@ -12,11 +12,11 @@ vi.mock("hyperformula");
  * (D65 decision 2). The object moves rigidly when it can; otherwise it takes
  * what the writes give and deforms, with no follow-up moving the rest by how
  * far one point missed. `rigid` on a polyline or polygon enforces rigidity:
- * a drag that can't be rigid leaves it as it was (INT-4, #2781 decision 5).
+ * a drag that can't be rigid leaves it as it was (INTERACTION-1.4, #2781 decision 5).
  */
 describe(
     "A whole object whose writes disagree, dragged @group3",
-    { tags: principle("INT-4") },
+    { tags: principle("INTERACTION-1.4") },
     async () => {
         type Drag = {
             actionName: string;
@@ -787,7 +787,7 @@ describe(
             }
         });
 
-        it("a line segment through a fixed point doesn't move (INT-4)", async () => {
+        it("a line segment through a fixed point doesn't move (INTERACTION-1.4)", async () => {
             const { x, points } = await dragged(
                 `<math name="x">1</math><point name="B" fixed>(2, 3)</point><graph><lineSegment name="o" endpoints="($x, 1) $B"/></graph>`,
                 segment,
@@ -806,7 +806,7 @@ describe(
          * the rest with it, as the vertices' writes agree. Each coordinate of a
          * vertex written as text is written with the other as it was, which is
          * not a disagreement. With a fixed point instead, the shape doesn't move
-         * (INT-4).
+         * (INTERACTION-1.4).
          */
         for (const tag of ["polygon", "polyline", "triangle"]) {
             for (const rigid of ["", " rigid"]) {

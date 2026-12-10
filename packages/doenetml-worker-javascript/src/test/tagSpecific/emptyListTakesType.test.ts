@@ -13,7 +13,7 @@ vi.mock("hyperformula");
  * an item of a `<list>` or typed list, takes that list's type (D46 part 1
  * item 16's amendment, #2735), so that D85's idiom of appending to a list
  * of references works: through other such lists, math when every list in
- * the chain is so, never through a reference (TYPE-1), and not in other
+ * the chain is so, never through a reference (TYPES-2.1), and not in other
  * surroundings.
  */
 describe("an empty <list> takes the type of the list it is in @group3", async () => {
@@ -142,7 +142,7 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
 
     it(
         "not through a reference: e0076 suggests writing type on the empty <list>",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const { typeOf, diagnostics } = await load(`
     <text name="a">x</text><text name="b">y</text>

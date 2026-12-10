@@ -8,8 +8,8 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A sampler's draws are made once and never again (COMP-8): a
- * `copyWithState` carries them, as it carries a selection (CPY-8), and both
+ * A sampler's draws are made once and never again (CHOICES-1.1): a
+ * `copyWithState` carries them, as it carries a selection (COPIES-1.3), and both
  * keep them through a reload. A `copy` draws its own (D33) (#2477).
  */
 describe("Copies of a sampler @group4", () => {
@@ -39,7 +39,7 @@ describe("Copies of a sampler @group4", () => {
     for (const { tag, attributes, variable, copyDrawsDiffer } of samplers) {
         it(
             `${tag}: copyWithState shows its source's draws, copy draws its own, and both keep them through a reload`,
-            { tags: [...principle("COMP-8", "CPY-8"), "internal"] },
+            { tags: [...principle("CHOICES-1.1", "COPIES-1.3"), "internal"] },
             async () => {
                 const doenetML = `
     <${tag} name="s" ${attributes}/>
@@ -85,11 +85,11 @@ describe("Copies of a sampler @group4", () => {
 
     it(
         "an extend of a sampler drawing from what is written after it keeps the draws through a reload",
-        { tags: [...principle("COMP-8"), "internal"] },
+        { tags: [...principle("CHOICES-1.1"), "internal"] },
         async () => {
             // An extend shows the sampler's draws as they are, so they are not
             // made before what they are drawn from is all there, which would
-            // draw them again once it is, at each reload (COMP-8).
+            // draw them again once it is, at each reload (CHOICES-1.1).
             const doenetML = `
     <sampleRandomNumbers name="s" numSamples="$g.n" />
     <sampleRandomNumbers name="e" extend="$s" />
@@ -128,12 +128,12 @@ describe("Copies of a sampler @group4", () => {
 
     describe(
         "a sampler drawing from what is written after it and its copyWithState draws once, and the copy shows its draws (#2553 item 1)",
-        { tags: principle("COMP-8", "SAVE-1", "CPY-8") },
+        { tags: principle("CHOICES-1.1", "SAVING-2.1", "COPIES-1.3") },
         () => {
             // The sampler's parameters are read once what they come from is
             // there, whatever order the document is written in, so it draws
-            // once, and not again on a reload (COMP-8, SAVE-1), and the copy
-            // shows its draws (CPY-8).
+            // once, and not again on a reload (CHOICES-1.1, SAVING-2.1), and the copy
+            // shows its draws (COPIES-1.3).
             const layouts = [
                 {
                     name: "a count from a group",
@@ -267,7 +267,7 @@ describe("Copies of a sampler @group4", () => {
 
     it(
         "a copyWithState of a sampler with a fractional numSamples shows its source's draws",
-        { tags: [...principle("CPY-8"), "internal"] },
+        { tags: [...principle("COPIES-1.3"), "internal"] },
         async () => {
             // The sampler draws the ceiling of a fractional count.
             const { core, resolvePathToNodeIdx } = await createTestCore({

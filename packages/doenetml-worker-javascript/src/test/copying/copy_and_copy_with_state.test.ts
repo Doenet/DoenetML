@@ -579,10 +579,10 @@ describe("copy and copyWithState @group3", () => {
     for (const tag of ["selectRandomNumbers", "selectFromSequence"]) {
         it(
             `copyWithState of a section: a ${tag} whose range comes from a group written later selects once, from the range (#2553 item 2)`,
-            { tags: principle("SEL-7", "CPY-8") },
+            { tags: principle("CHOICES-2.7", "COPIES-1.3") },
             async () => {
                 // The selection is made once its parameters are there, whatever
-                // order the document is written in (SEL-7), so the copy carries
+                // order the document is written in (CHOICES-2.7), so the copy carries
                 // a selection from the range, not one made without it.
                 const doenetML = `
 <section name="sec"><${tag} name="s" from="$g.a" to="$g.b" numToSelect="2"/></section>
@@ -1018,10 +1018,10 @@ ${repeat}
 
     it(
         "copyWithState of a module: a module attribute reaching a choice through a point's coordinates is an error at load",
-        { tags: principle("SEL-6") },
+        { tags: principle("CHOICES-2.6") },
         async () => {
             // A point's coordinate isn't a form the load-time check can
-            // analyse, so a selection can't read one (D39, SEL-6): the select
+            // analyse, so a selection can't read one (D39, CHOICES-2.6): the select
             // is an error in every instance of the module, and has no choices
             // to carry.
             const doc = await loaded(`
@@ -1544,7 +1544,7 @@ ${repeat}
             expect((await component("tic")).stateValues.value).eq("y");
             expect((await component("bic")).stateValues.value).eq(true);
             // the child replaces the source's, as a substitute reads one
-            // (REF-4a, #2546)
+            // (REFERENCES-1.7, #2546)
             expect((await component("subc")).stateValues.value.tree).eqls([
                 "+",
                 "y",

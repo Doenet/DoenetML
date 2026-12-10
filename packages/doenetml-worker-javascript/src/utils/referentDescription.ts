@@ -264,7 +264,7 @@ function sameEntryOfArray(
 
 /**
  * Whether a variable holding `null` has no value, so a reference reading
- * `null` from it is missing, `＿` (D40, VAL-5, #2460): `null` is never shown
+ * `null` from it is missing, `＿` (D40, VALUES-1.2, #2460): `null` is never shown
  * to an author, and where it means "no value" the value is missing. #2483's
  * `nullIsMissing`, once an opt-in for `maxNumber` alone, is the rule: it
  * holds for every variable but one whose definition sets it to `false`.

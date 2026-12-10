@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 
 /**
  * A `<conditionalContent>` and a chooser that picks one are not collections
- * (D72, COLL-1): each stands for what it shows, so an index after one reaches
+ * (D72, LISTS-1.3): each stands for what it shows, so an index after one reaches
  * into what it shows, and neither has a `numItems`. One with nothing to show
  * shows nothing (D73). A reference whose meaning would change with the branch
  * shown is an error, decided when the document loads (D74).
@@ -75,7 +75,7 @@ const cc = (a: string, b: string) =>
 
 describe(
     "An index after a one-shown-thing reaches into what it shows (D72) @group4",
-    { tags: principle("COLL-1") },
+    { tags: principle("LISTS-1.3") },
     () => {
         it(
             "of a conditionalContent, live and after a reload",
@@ -215,7 +215,7 @@ describe(
 
 describe(
     "A one-shown-thing has no numItems (D72) @group4",
-    { tags: principle("COLL-1") },
+    { tags: principle("LISTS-1.3") },
     () => {
         it(
             "of a conditionalContent or a one-pick select names nothing",
@@ -250,7 +250,7 @@ describe(
                 expect(await e.text("p1")).eq("＿");
                 expect(e.codes()).eqls(["doenet-w0104"]);
 
-                // a copy that doesn't say picks as many as its source (CPY-1)
+                // a copy that doesn't say picks as many as its source (COPIES-1.1)
                 const f = await load(
                     `<select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p name="p1">$s2.numItems</p>`,
                 );
@@ -261,10 +261,10 @@ describe(
     },
 );
 
-describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REF-7, CPY-1) @group4", () => {
+describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REFERENCES-1.9, COPIES-1.1) @group4", () => {
     it(
         "an index after it reaches into the pick, and it has no numItems",
-        { tags: [...principle("REF-7", "CPY-1"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
             for (const how of ["extend", "copy"]) {
                 const d = await load(
@@ -285,7 +285,7 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
 
     it(
         "of a one-pick chooser of values, an index after it reaches into its one value",
-        { tags: [...principle("REF-7", "CPY-1"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
             for (const how of ["extend", "copy"]) {
                 const d = await load(
@@ -300,7 +300,7 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
 
     it(
         "an index after it is decided at load from its source's options (D74)",
-        { tags: [...principle("REF-7", "CPY-1"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
             for (const how of ["extend", "copy"]) {
                 const d = await load(
@@ -347,7 +347,7 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
 
     it(
         "a copy picking several of one picking one is still a collection",
-        { tags: [...principle("CPY-1"), "internal"] },
+        { tags: [...principle("COPIES-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p name="p1">$s3.numItems</p><p name="p2">$s3[2]</p>`,
@@ -360,8 +360,8 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
 });
 
 describe(
-    'A copy written with numToSelect="1" of a select of several is decided at load (DIAG-6) @group4',
-    { tags: principle("DIAG-6") },
+    'A copy written with numToSelect="1" of a select of several is decided at load (DIAGNOSTICS-2.6) @group4',
+    { tags: principle("DIAGNOSTICS-2.6") },
     () => {
         it(
             "an index after it is read at load as reaching into the pick",
@@ -684,7 +684,7 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
     );
 });
 
-describe("A reference through a chooser inside a chooser loads (DIAG-5) @group4", () => {
+describe("A reference through a chooser inside a chooser loads (DIAGNOSTICS-2.5) @group4", () => {
     it(
         "a composite in a section in an option of one in a section in an option of another",
         { tags: ["internal"] },

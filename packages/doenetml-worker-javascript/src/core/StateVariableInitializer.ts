@@ -1646,7 +1646,7 @@ export async function initializeStateVariable({
 /**
  * The type a reference to a public variable whose class declares none
  * makes (`shadowingInstructions.createComponentOfType`): the one decided
- * from the DoenetML when the document loaded (TYPE, D45, D52;
+ * from the DoenetML when the document loaded (TYPES-1.1, D45, D52;
  * `doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`), for an array
  * one type for every entry or the type of each. A type the DoenetML doesn't
  * decide stays unset: a reference that reads it is an error at load
@@ -2240,7 +2240,7 @@ async function createArraySizeStateVariable({
  * What {@link arrayEntryNamesFromPropIndex} gives for a variable the index
  * names nothing in. No state variable has this name, so a dependency that
  * asks for it optionally (`variablesOptional`) gets nothing, and a reference
- * to it shows nothing (VAL-5), rather than the whole variable the index was
+ * to it shows nothing (VALUES-1.2), rather than the whole variable the index was
  * written on (#2407).
  */
 export const INDEX_NAMES_NOTHING = "__index_names_nothing";
@@ -2255,7 +2255,7 @@ export const INDEX_NAMES_NOTHING = "__index_names_nothing";
  * watched condition of the component the reference belongs to
  * (`DiagnosticsManager.watchCondition`): reported while the value is a
  * scalar, withdrawn when it has entries, and reported again if it becomes a
- * scalar later, as a reload would decide it (B33, DIAG-6). It is withdrawn
+ * scalar later, as a reload would decide it (B33, DIAGNOSTICS-2.6). It is withdrawn
  * for good once the reference no longer reads `component`
  * (`watch.isCurrent`) or `component` is gone.
  *
@@ -2279,7 +2279,7 @@ async function reportIndexIntoScalarOf({
 }) {
     // A warning when the value cannot change, so it is always a scalar, and
     // an info when it can, as an input's or one made from a reference to
-    // something that can change (DIAG-2). It is reached by the reference,
+    // something that can change (DIAGNOSTICS-2.2). It is reached by the reference,
     // so a reader's write to it counts.
     const diagnostic = codedDiagnostic({
         type: levelFromSource(!canChange(component, changeContext(core), true)),
@@ -2347,7 +2347,7 @@ async function reportIndexIntoScalarOf({
  * (`freshIndexWarnings`), a save holds the copy
  * (`StatePersistence.recordCopySnapshots`) with the decision
  * (`heldCopySnapshot`), and a reload reads it back: the warning after a
- * reload is the one before it (DIAG-6).
+ * reload is the one before it (DIAGNOSTICS-2.6).
  */
 async function reportIndexIntoScalarAsMade({
     core,
@@ -2445,7 +2445,7 @@ export async function arrayEntryNamesFromPropIndex({
         /**
          * Whether an index of the reference can change (`$l[$i]` with `i`
          * an input, `pathHasIndexThatCanChange`), so an index that names
-         * nothing is an info, not a warning (DIAG-2).
+         * nothing is an info, not a warning (DIAGNOSTICS-2.2).
          */
         indexFromValue?: boolean;
         position?: Position;
@@ -2502,7 +2502,7 @@ export async function arrayEntryNamesFromPropIndex({
      * as a list (`typeHasEntries`), by the declared type (a point's
      * `coords`, an image's `licenseNames`) or, for a property with none, the
      * type decided when the document loaded (an answer's
-     * `submittedResponse`, `propertyTypesAtLoad.ts`; TYPE-1, TYPE-3).
+     * `submittedResponse`, `propertyTypesAtLoad.ts`; TYPES-2.1, TYPES-2.3).
      */
     function holdsEntries(stateVarObj: any, varName: string) {
         const atLoad = component.doenetAttributes?.propertyTypes?.[varName];
@@ -2631,7 +2631,7 @@ export async function arrayEntryNamesFromPropIndex({
             // `$line.point1[2][1]` and `$f.maximumLocations[1][1]` name
             // nothing, as `$line.points[1][2][1]` does, where each
             // `arrayVarNameFromPropIndex` dropped the extra index (D27,
-            // NAME-2, #2478).
+            // NAMES-1.3, #2478).
             //
             // That includes an entry that a property of its own name stands
             // for (an alias: `x` for `x1`, `selectedValue` for
@@ -2703,7 +2703,7 @@ export async function arrayEntryNamesFromPropIndex({
         // names nothing only while the value is below 1: an info, reported
         // while it lasts, as a condition of the component the reference
         // belongs to, which is decided again when the index changes
-        // (DIAG-2, B33). `$l[0]` is a warning, below.
+        // (DIAGNOSTICS-2.2, B33). `$l[0]` is a warning, below.
         core.diagnosticsManager.setConditionDiagnostics(
             watch.owner,
             `indexBelowOne:${reference.text}`,

@@ -282,7 +282,7 @@ fails on that component's node, its owner's for a component the
 stamping made, and the compile boxes it as it boxes any element that
 cannot be built. Its readers are boxed in turn, the loop is broken, and
 the rest of the document renders. This is the DoenetML principles'
-DIAG-5 ("an error does not stop the rest of the document") and decision
+DIAGNOSTICS-2.5 ("an error does not stop the rest of the document") and decision
 D14 ("every cycle is an error on the authored component, and the rest
 renders"). A document with k cycles compiles k + 1 times, as with k
 boxes. Only a cycle through no component the author wrote still fails

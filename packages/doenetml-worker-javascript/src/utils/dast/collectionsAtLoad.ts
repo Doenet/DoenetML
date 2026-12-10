@@ -3,17 +3,17 @@
  * about one (#2712 item 2). For any component written in the DoenetML, it
  * says:
  *
- * - **whether it is a collection** (COLL-1), and which tag: a list (`<list>`,
+ * - **whether it is a collection** (LISTS-1.3), and which tag: a list (`<list>`,
  *   `<mathList>` … `<vectorList>`), a `<sequence>`, a `<collect>`, a
  *   `<sort>`, a `<shuffle>`, a `<repeat>` or `<repeatForSequence>`, or a
  *   `<select>` or other chooser or sampler whose `numToSelect` (or
  *   `numSamples`) is written as anything but a literal `1`
  *   (`collectionTagAsWritten`). Which it is comes from the tag as written,
  *   never from how many items it holds. A `<group>` is a wrapper, not a
- *   collection (COLL-3), and a `<conditionalContent>`, or a chooser that
+ *   collection (LISTS-2.4), and a `<conditionalContent>`, or a chooser that
  *   picks one, stands for what it shows (D72);
  * - **its items' kind and type** (D46 part 2): what each item is, as a
- *   `<sort>` or `<shuffle>` reads it (COLL-4: a list or collection in it is
+ *   `<sort>` or `<shuffle>` reads it (LISTS-2.5: a list or collection in it is
  *   flattened, a wrapper of one stands for it, a wrapper of several is one
  *   item of content), from the item reader of `reorderedItemsAtLoad.ts`
  *   (`itemsOf`), and the one type they are all of, when the DoenetML says
@@ -27,7 +27,7 @@
  * collection, a property holding several values, the value of an input
  * that is a list) and whether a component is a one-shown-thing
  * (`showsOne`, D72), by the one definition of one (`oneShownAtLoad.ts`),
- * and what a wrapper stands for (`standsFor`, COLL-3).
+ * and what a wrapper stands for (`standsFor`, LISTS-2.4).
  *
  * Each answer is read from the DoenetML as it is when asked: before the
  * sugar, text written in a `<sort>` or `<shuffle>` is read as the items the
@@ -70,7 +70,7 @@ export const COMPOSITE_COLLECTIONS = new Set([
 
 /**
  * The tag `componentType`, written as `node`, if it is a collection
- * (COLL-1): a chooser or sampler picks as `node` says, or, when a copy
+ * (LISTS-1.3): a chooser or sampler picks as `node` says, or, when a copy
  * doesn't say, as the one it copies (`copied`, the collection that is, if
  * any), else one; any other tag is a collection whatever it holds (a list,
  * a `<sequence>`, a `<repeat>`, a `<collect>`, …).
@@ -103,7 +103,7 @@ export function collectionWritten(
 }
 
 /**
- * The tag of the collection `node` is written as (COLL-1), or `undefined`
+ * The tag of the collection `node` is written as (LISTS-1.3), or `undefined`
  * when it is not one. Unlike a name after it (`collectionAt` in
  * `namesAfterCollectionsAtLoad.ts`), a `<group>` is not looked through: a
  * `<group>` is a group, whatever it holds, so a tag made from it is made
@@ -223,7 +223,7 @@ export function collectionDescriber({
         { componentType: string; tag: string | undefined }
     >();
 
-    /** The tag of the collection `node` is written as (COLL-1), if any. */
+    /** The tag of the collection `node` is written as (LISTS-1.3), if any. */
     function tagOf(node: SerializedComponent): string | undefined {
         const known = tags.get(node);
         if (known && known.componentType === node.componentType) {
@@ -238,12 +238,12 @@ export function collectionDescriber({
         return tag;
     }
 
-    /** Whether `node` is a collection (COLL-1). */
+    /** Whether `node` is a collection (LISTS-1.3). */
     function isCollection(node: SerializedComponent) {
         return tagOf(node) !== undefined;
     }
 
-    /** The items `node` gives, written in a collection (COLL-4). */
+    /** The items `node` gives, written in a collection (LISTS-2.5). */
     function itemsOf(node: SerializedComponent) {
         return items().itemsOf(node, new Set());
     }
@@ -312,9 +312,9 @@ export function collectionDescriber({
     }
 
     /**
-     * Whether `copy`, a reference, names a list: a collection (COLL-1), or
+     * Whether `copy`, a reference, names a list: a collection (LISTS-1.3), or
      * a property holding several values, or a list as one value, or the
-     * value of an input that is a list (`<mathInput list>`, REF-1a); or,
+     * value of an input that is a list (`<mathInput list>`, REFERENCES-1.3); or,
      * unless `orShowsOne` is false, a one-shown-thing (D72).
      */
     function namesList(copy: SerializedComponent, orShowsOne = true) {
@@ -326,7 +326,7 @@ export function collectionDescriber({
         }
         const path: any[] = ref.unresolvedPath ?? [];
         if (path.length === 0) {
-            // an input whose value is a list (`<mathInput list>`, REF-1a)
+            // an input whose value is a list (`<mathInput list>`, REFERENCES-1.3)
             const referentType = referents.referentType(ref.nodeIdx);
             if (
                 referentType !== undefined &&
@@ -388,7 +388,7 @@ export function collectionDescriber({
     }
 
     /**
-     * What `node` stands for when it is a wrapper (COLL-3, D72): for a
+     * What `node` stands for when it is a wrapper (LISTS-2.4, D72): for a
      * `<group>` of one component (`isWrapperOfOneAtLoad`: not counting
      * blank text or a `<setup>`), that component; for a one-shown-thing
      * (`showsOne`), what each of its cases (its `<else>` too) or options
@@ -409,7 +409,7 @@ export function collectionDescriber({
             return undefined;
         }
         const below = new Set(seen).add(node.componentIdx);
-        /** The one component `children` hold, as COLL-3 counts. */
+        /** The one component `children` hold, as LISTS-2.4 counts. */
         const onlyOf = (children: (SerializedComponent | string)[]) => {
             const content = children.filter((child) =>
                 typeof child === "string"

@@ -51,7 +51,7 @@ export type ComponentSizeValue = { size: number; isAbsolute: boolean };
 
 /**
  * How a size is read, the same way whether it is written out or comes from
- * a reference (VAL-3, #1788). `componentSize` is what it is read as: `null`
+ * a reference (VALUES-1.1, #1788). `componentSize` is what it is read as: `null`
  * for one it can't read, which is read as if the attribute weren't written
  * (the component's default), and 100% for a percentage past 100%.
  * `reason`, `pastAll` and `em` say why, for the warnings at load

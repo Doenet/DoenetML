@@ -1,14 +1,14 @@
 /**
  * The type of every property, decided from the DoenetML when the document
- * loads (TYPE, D45; Doenet/DoenetML#2568): every value a reference reaches
+ * loads (TYPES-1.1, D45; Doenet/DoenetML#2568): every value a reference reaches
  * has one type, and what the reader enters, or saved state, never changes
  * it.
  *
  * Most properties have one type, which their component declares
  * (`shadowingInstructions.createComponentOfType`): `x` of a `<point>` is a
  * `<math>`. The few that don't declare one are typed here, by one function
- * each, from what is written (TYPE-1): the primitive attributes (`type`) and
- * the tags of what is written in the component, a reference typed as REF-5
+ * each, from what is written (TYPES-2.1): the primitive attributes (`type`) and
+ * the tags of what is written in the component, a reference typed as REFERENCES-2.2
  * types it (a bare `$y` is y's tag, a repeat's `valueName` the type its `for`
  * holds). Never from a value.
  *
@@ -37,12 +37,12 @@
  * more than one type beside a list whose length can change, a choice holding
  * a `<repeat>` of what isn't typed) is not marked, and a reference that reads
  * it is an error at load, `doenet-e0091`, in place of the reference
- * (TYPE-3, `referencesToUndecidedTypes`). The component itself still works:
+ * (TYPES-2.3, `referencesToUndecidedTypes`). The component itself still works:
  * an answer grades and records its responses as before.
  *
  * Also reported here: an `<answer>` reading a response from a
  * `<conditionalContent>` that is of one type in one case and of another in
- * another (`doenet-e0082`, TYPE-2, COMP-11), which becomes that error.
+ * another (`doenet-e0082`, TYPES-2.2, CHOICES-1.5), which becomes that error.
  */
 import type { SerializedComponent, SerializedAttribute } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -61,7 +61,7 @@ import { typeHasProperty } from "./typeChangeAtLoad";
 /**
  * What `doenetAttributes.propertyTypes` holds: a type by variable name, or,
  * for an array whose entries may differ in type (an `<answer>`'s responses,
- * TYPE-2), the type of each entry (none for an answer with no responses).
+ * TYPES-2.2), the type of each entry (none for an answer with no responses).
  */
 export type PropertyTypes = Record<string, string | string[]>;
 
@@ -155,8 +155,8 @@ export function propertyTypeReader({
 }) {
     /**
      * Each `<conditionalContent>` an `<answer>` reads a response from that
-     * is of one type in one case and of another in another (TYPE-2,
-     * COMP-11), with the two types.
+     * is of one type in one case and of another in another (TYPES-2.2,
+     * CHOICES-1.5), with the two types.
      */
     const responseCaseErrors = new Map<
         SerializedComponent,
@@ -176,7 +176,7 @@ export function propertyTypeReader({
      */
     const decided = new Map<number, PropertyTypes | null>();
 
-    // matched exactly, as a tag is (NAME-0, D51)
+    // matched exactly, as a tag is (NAMES-1.1, D51)
     function canonical(type: string | undefined) {
         return type === undefined
             ? undefined
@@ -279,7 +279,7 @@ export function propertyTypeReader({
 
     /**
      * The tag of what a component written in a component (a choice's
-     * content, a tally's item) is, read as REF-5 reads it: a bare `$y` is
+     * content, a tally's item) is, read as REFERENCES-2.2 reads it: a bare `$y` is
      * y's tag, a tag made with `extend` or `copy` its own tag. `undefined`
      * when the DoenetML doesn't say.
      */
@@ -892,7 +892,7 @@ export function propertyTypeReader({
      * hold: one marked a response (`isResponse` written, or a reference
      * `referencesAreResponses` names, `named`), or, in `potential`, a
      * reference the answer's sugar marked `isPotentialResponse`; and those
-     * of what they hold. Those in a `<conditionalContent>` follow COMP-11's
+     * of what they hold. Those in a `<conditionalContent>` follow CHOICES-1.5's
      * every-branch rule (`caseResponses`); those in another composite (a
      * `<select>`, a `<repeat>`) are of a number not known; a reference
      * copying a component written with `isResponse` is a response not known.
@@ -985,7 +985,7 @@ export function propertyTypeReader({
 
     /**
      * The responses of the cases of a `<conditionalContent>`, by the
-     * every-branch rule (COMP-11): what each case holds when every case
+     * every-branch rule (CHOICES-1.5): what each case holds when every case
      * holds responses of the same types and number; else, as their number
      * is not known, one response of a number not known, of the one type
      * they share, if they share one. A response of different types in
@@ -1344,7 +1344,7 @@ export function propertyTypeReader({
     }
 
     /**
-     * The types of an `<answer>`'s responses (`currentResponses`, TYPE-2),
+     * The types of an `<answer>`'s responses (`currentResponses`, TYPES-2.2),
      * read from what is written as `Answer.js` reads them when the document
      * runs: the inputs written `forAnswer` it, then, in order, the responses
      * its awards hold, its inputs, and what its `<considerAsResponses>`
@@ -1460,7 +1460,7 @@ export function propertyTypeReader({
             }
             if (inherits(tag, "award")) {
                 // An `<award copy="$aw"/>` holds its source's children, then
-                // those written in it (CPY-1), when the DoenetML gives its
+                // those written in it (COPIES-1.1), when the DoenetML gives its
                 // source (`written`).
                 const award = written(child);
                 if (!award) {
@@ -1585,7 +1585,7 @@ export function propertyTypeReader({
                 if (types !== undefined) {
                     result.currentResponses = types;
                     // what was submitted is of the types the DoenetML gives,
-                    // never those saved (TYPE-4)
+                    // never those saved (TYPES-2.4)
                     result.submittedResponses = types;
                     // the singulars, the first response's (D84, D88)
                     const first = typeof types === "string" ? types : types[0];
@@ -1613,7 +1613,7 @@ export function propertyTypeReader({
     }
 
     /**
-     * The types of the values of `node` read as REF-5 reads its implicit
+     * The types of the values of `node` read as REFERENCES-2.2 reads its implicit
      * property (`kindOfComponentType`): the types decided here, by variable
      * name.
      */
@@ -1703,7 +1703,7 @@ export function propertyTypeReader({
         // them (`returnWrappingComponents` in `Core.js`): `$c.center` is a
         // `<point>`, `$pl.vertices` points and `$v.displacement` a
         // `<vector>`, of the type of the component that wraps them, not of
-        // the one its class declares (D52 decision 2, TYPE-1).
+        // the one its class declares (D52 decision 2, TYPES-2.1).
         const wrapped = wrappedType({
             wrapping: entryWrapping ?? description.wrappingComponents,
             dimensionsLeft:
@@ -1718,7 +1718,7 @@ export function propertyTypeReader({
             return { type: declared, several, variableName: arrayVariable };
         }
         const decided = node ? propertyTypesOf(node)[arrayVariable] : undefined;
-        // Of entries that may differ in type (TYPE-2), a literal index has
+        // Of entries that may differ in type (TYPES-2.2), a literal index has
         // its entry's type, and the whole, or an index that can reach several
         // entries, the one type they share, if they share one.
         const type = Array.isArray(decided)
@@ -1890,7 +1890,7 @@ export function markPropertyTypesAtLoad({
      * Whether `component`, of `tag`, is an `<answer>` made with `copy` (or
      * `copyWithState`) that writes children of its own. (One made with
      * `extend` that writes any is an error, `doenet-e0084`, as an extend
-     * shares its source's responses, REF-7.)
+     * shares its source's responses, REFERENCES-1.9.)
      */
     function answerCopyWritingChildren(
         component: SerializedComponent,
@@ -1955,7 +1955,7 @@ export function markPropertyTypesAtLoad({
 
     // A `<conditionalContent>` an answer reads a response from that is of
     // one type in one case and of another in another is an error at load
-    // (TYPE-2, COMP-11), shown in place of it, as it would be in any case.
+    // (TYPES-2.2, CHOICES-1.5), shown in place of it, as it would be in any case.
     for (const [container, { firstType, secondType }] of responseCaseErrors) {
         const diagnostic = {
             ...codedDiagnostic({
@@ -2000,7 +2000,7 @@ function undecidedWhat(variableName: string) {
 
 /**
  * A reference among `serializedComponents` that reads a property whose type
- * the DoenetML doesn't decide (TYPE-3, D52): `$a.currentResponses` of an
+ * the DoenetML doesn't decide (TYPES-2.3, D52): `$a.currentResponses` of an
  * `<answer>` whose responses are of more than one type in places not known,
  * also written as a tag (`<math extend="$a.currentResponses[2]"/>`), or a
  * bare `$a` of one, which reads its `submittedResponses`. A reference that

@@ -159,7 +159,7 @@ function readDeclaredDefaultValueText(el: DastElement): string | undefined {
 /**
  * Map from attribute name, as declared, to declared-attribute metadata for a
  * `<module>` definition's `<moduleAttributes>` child. Names are matched
- * exactly (NAME-0, D51), as the core matches them (`moduleAttributesWritten`
+ * exactly (NAMES-1.1, D51), as the core matches them (`moduleAttributesWritten`
  * in `utils/moduleAttributeNames.ts`); one written on the instance in
  * another case is the schema check's `doenet-w0197`.
  *

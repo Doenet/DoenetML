@@ -417,7 +417,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     // A text aliased into a port the type shows as a number
                     // or a boolean (`<number>$t</number>`) would read the
                     // string id as the number: refused, never a wrong value
-                    // (TYPE; VAL-3 converts it once the tick can parse text).
+                    // (TYPES-1.1; VALUES-1.1 converts it once the tick can parse text).
                     if check
                         && ty == PortType::Text
                         && let Arg::Ref(p, _) = arg
@@ -554,7 +554,7 @@ impl<'s, 'a> Types<'s, 'a> {
         // A math cell that stands for no prop's expression (an entry of a
         // math list, ADR 0041) is its own; a text is the expression it
         // writes, which the build parses in the tick (`SymKind::TextAsMath`,
-        // REF-5, ADR 0064 §3), so the math is symbolic.
+        // REFERENCES-2.2, ADR 0064 §3), so the math is symbolic.
         if matches!(cells.types[0], PortType::Math | PortType::Text) {
             return true;
         }

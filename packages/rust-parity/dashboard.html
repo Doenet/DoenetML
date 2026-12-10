@@ -650,9 +650,9 @@
             </li>
             <li>
                 <b>By principle and tier</b> counts the tests tagged with each principle id
-                (<code>principle("ID")</code>, <code>src/test/principles/registry.ts</code>). A test
-                of a split principle's second-tier part (<code>VAL-7.write</code>) is counted on the
-                part's row, not the principle's. A test's tier is the lowest its tags name.
+                (<code>principle("VALUES-1.2")</code>, read from the headings of
+                <code>docs/principles/</code> by <code>src/test/principles/registry.ts</code>). A
+                test's tier is the lowest its tags name.
                 <i>Holds</i> is a test that passes; an <code>it.fails</code> test whose gap is still
                 there is a <i>known gap</i>, and one whose body now passes holds. A test whose
                 <code>describe</code> failed before it ran (its <code>beforeAll</code> threw), which

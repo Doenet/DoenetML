@@ -1,18 +1,18 @@
 /**
  * A bare reference to a `<choice>` written in a `<choiceInput>` adds no
  * choice (#2097). `$c1` is whether the choice was submitted, a boolean
- * (REF-1a, D21: a `<choice>`'s implicit property is `submitted`), and a
+ * (REFERENCES-1.3, D21: a `<choice>`'s implicit property is `submitted`), and a
  * choice can only be copied (D42). So `<choiceInput>$c1 $c2</choiceInput>`
  * made a choice input holding two booleans, with no choices, and the only
  * hint was `doenet-w0107` ("Found invalid children: `<boolean>`"), which says
  * nothing about the choice.
  *
  * Each such reference is now `doenet-w0210` at the reference, suggesting
- * `<choice copy="$c1"/>` (DIAG-3), and names nothing (a blank, D37), as a
+ * `<choice copy="$c1"/>` (DIAGNOSTICS-2.3), and names nothing (a blank, D37), as a
  * reference to a `<variantControl>` does (`variantControlReferences.ts`), so
  * the misleading `w0107` is not given too.
  *
- * Decided at load from the DoenetML (DIAG-7): the reference's referent is a
+ * Decided at load from the DoenetML (DIAGNOSTICS-1.1): the reference's referent is a
  * `<choice>` written out, or a tag made as one with `copy`.
  */
 import type { DiagnosticRecord } from "@doenet/utils";

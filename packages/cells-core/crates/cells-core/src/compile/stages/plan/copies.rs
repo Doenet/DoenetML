@@ -17,7 +17,7 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
         // A copy of a prop holds the value the prop has when the copy is
-        // made (CPY-5, ADR 0056): a seed of its value.
+        // made (COPIES-1.5, ADR 0056): a seed of its value.
         if self.rd.own_row(t, e).copy.unlinked() {
             let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value else {
                 return Err(Error::Unsupported(format!(
@@ -38,7 +38,7 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }
-        // A text made from a value that is no text (REF-5): planned as one
+        // A text made from a value that is no text (REFERENCES-2.2): planned as one
         // with the value written in it, which shows it.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
             && component_type

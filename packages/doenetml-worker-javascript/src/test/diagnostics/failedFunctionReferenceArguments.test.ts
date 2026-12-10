@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * The arguments of a function reference that names nothing (`$$f(…)` with no
  * `f`) are made as if written in a `<setup>` at the reference's place (D40,
- * NAME-4, #2489): they are not shown, but a component named in them is made,
+ * NAMES-1.5, #2489): they are not shown, but a component named in them is made,
  * and its name names it, as a name in a `<setup>` does.
  */
 async function shownAndReported(doenetML: string, names = ["p"]) {
@@ -29,7 +29,7 @@ async function shownAndReported(doenetML: string, names = ["p"]) {
 // The function reference names nothing, so it is an error at load, in its
 // place (D75, `doenet-e0104`), and so is an ambiguous `$m` (`doenet-e0105`);
 // the arguments are made all the same.
-const tags = [...principle("DIAG-1", "DIAG-5"), "changed:D75"];
+const tags = [...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"), "changed"];
 
 describe("The arguments of a function reference that names nothing @group4", async () => {
     it(

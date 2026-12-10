@@ -170,7 +170,7 @@ fn for_answer_inputs_are_the_answers_inputs() {
 
 /// An answer's inputs of more than one type are no type of the answer when
 /// every award is decided by a `<when>` (D55: what a `<when>` reads is not
-/// part of the type), as values-and-attributes.md's `<mathInput>` and
+/// part of the type), as types.md's `<mathInput>` and
 /// `<textInput>` read by `$mi = x and $ti = hi` (D68 decision 3). An award
 /// with content there has nothing to compare: refused.
 #[test]

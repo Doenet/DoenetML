@@ -203,7 +203,7 @@ impl Expander {
                             }
                             Err(err) => {
                                 // The arguments are made as if written in a `<setup>` at the
-                                // reference's place (D40, NAME-4): not shown, but a component
+                                // reference's place (D40, NAMES-1.5): not shown, but a component
                                 // named there is made, and that name names it, as a name in a
                                 // `<setup>` does (`$m` of `$$f(<math name="m"/>)`). A reference
                                 // in them is resolved, and reported when it fails, now rather

@@ -1,6 +1,6 @@
 /**
  * `list` on a `<mathInput>` is a literal attribute, decided when the
- * document loads (TYPE-1, D81 item 3, #2709 item 2): a `<mathInput list>`
+ * document loads (TYPES-2.1, D81 item 3, #2709 item 2): a `<mathInput list>`
  * is made a `_mathListInput` (`MathListInput.js`), whose value is a list of
  * maths, marked as written as `<mathInput>` (`doenetAttributes.writtenAs`),
  * so messages name the tag the author wrote. `list="false"` is a plain
@@ -8,7 +8,7 @@
  * is read, as for any literal attribute, and the input is a plain one.
  *
  * A `<mathInput>` written with `extend` or `copy` of a list input is a list
- * input too (REF-7, CPY-1), as is one written with `list` itself.
+ * input too (REFERENCES-1.9, COPIES-1.1), as is one written with `list` itself.
  *
  * Before anything reads what type an input's value is.
  */
@@ -217,8 +217,8 @@ export function convertListInputsAtLoad({
  * the one definition, `oneShownAtLoad.ts`, D72 item 5) is marked as a
  * reference is: it stands for the one list it shows now, if it does (D85
  * item 7). A chooser that picks another count, or a count given by a
- * reference, is a collection (COLL-1), and a group of several holds several
- * (COLL-3): a list holding one is written entry by entry, its count fixed
+ * reference, is a collection (LISTS-1.3), and a group of several holds several
+ * (LISTS-2.4): a list holding one is written entry by entry, its count fixed
  * (D85 item 3). Each authored list with a component written in it is
  * marked too (`doenetAttributes.componentWritten`): its entries aren't its
  * own, though the component shows nothing now (D85 item 3).

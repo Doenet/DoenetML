@@ -77,8 +77,14 @@ describe("Missing values and missing tags (D37) @group2", () => {
     // in place of the tag (D75); a source that names nothing now makes the
     // tag missing (below).
     it(
-        "is the error in place of a tag whose source names nothing, whatever it adds (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "is the error in place of a tag whose source names nothing, whatever it adds (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             for (const tag of [
                 `<math extend="$nothing"/>`,
@@ -114,8 +120,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "gives the bare form the same error in its place (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "gives the bare form the same error in its place (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const bare = await shownAndReported(`<p name="p">[$nothing]</p>`);
             const tag = await shownAndReported(
@@ -190,8 +196,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "reports a property the type doesn't have as the error in its place, bare or tag (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "reports a property the type doesn't have as the error in its place, bare or tag (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { text, warnings, errors } = await shownAndReported(
                 `<number name="n">3</number><p name="p">[$n.nonexistent][<number extend="$n.nonexistent"/>]</p>`,
@@ -355,8 +361,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     });
 
     it(
-        "treats a missing operand as a blank, and a missing value as never equal (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "treats a missing operand as a blank, and a missing value as never equal (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { text } = await shownAndReported(`
     <mathList name="l">1 2</mathList>
@@ -374,12 +380,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "treats a bare reference that names nothing now as a blank operand, as the tag (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "changed:D75"] },
+        "treats a bare reference that names nothing now as a blank operand, as the tag (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             // One that names nothing whatever the document does is the
             // error (D75), shown after the operator, which is made with a
-            // blank, as before (DIAG-5).
+            // blank, as before (DIAGNOSTICS-2.5).
             const { text, warnings } = await shownAndReported(`
     <mathList name="l">1</mathList><booleanList name="bl">true</booleanList>
     <p name="p">[<sum>$l[5] 3</sum>][<sum><math extend="$l[5]"/> 3</sum>][<count>$l[5] 3</count>][<and>$bl[5] true</and>][<or>$bl[5] true</or>]</p>
@@ -463,8 +469,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     });
 
     it(
-        "reads a missing child of a label as a blank, as a text does, and a boolean as false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "reads a missing child of a label as a blank, as a text does, and a boolean as false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             // A `<label>` makes its text with converters of its own; a missing
             // child is the plain blank there too, not `<T/>`'s value, on its own,
@@ -729,8 +735,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
  */
 describe("Missing content and missing values (D40) @group2", () => {
     it(
-        "makes a number or function whose content is only a missing reference missing, and a boolean false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a number or function whose content is only a missing reference missing, and a boolean false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { text, core, resolvePathToNodeIdx } =
                 await shownAndReported(`
@@ -764,8 +770,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "keeps a math or text holding a missing reference as it was, makes a number computed from it missing, and a boolean or comparison false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "keeps a math or text holding a missing reference as it was, makes a number computed from it missing, and a boolean or comparison false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // The blank takes part in a math expression (D37). A number computed
             // from it is missing (`n1`, D40, #2460). A comparison with it is
@@ -844,8 +850,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "reads a reference to a number whose content is missing as missing, never equal (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "reads a reference to a number whose content is missing as missing, never equal (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { text } = await shownAndReported(`
     <number name="n">$noMath[$two]</number>
@@ -1109,8 +1115,14 @@ describe("Missing content and missing values (D40) @group2", () => {
     // The submitted response is the blank of its type before a submission,
     // as `$ans` is (D88): a math holding `＿`, not a tag that names nothing.
     it(
-        "makes a tag of an answer's submitted response blank before a submission (VAL-5, ANS-2, D88)",
-        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
+        "makes a tag of an answer's submitted response blank before a submission (VALUES-1.2, ANSWERS-1.2, D88)",
+        {
+            tags: [
+                ...principle("VALUES-1.2", "ANSWERS-1.2"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const { text, core, resolvePathToNodeIdx } =
                 await shownAndReported(`
@@ -1151,8 +1163,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const doenetML = `
     <p name="src"><text>a</text></p>
@@ -1223,9 +1235,9 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a blank entry of a list of points missing, not drawn, and a shape made from it missing",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
-            // A missing point is not `<point/>`'s (0, 0) (VAL-5): it shows `＿`
+            // A missing point is not `<point/>`'s (0, 0) (VALUES-1.2): it shows `＿`
             // inline and is not drawn, and a shape whose points include it is
             // missing (D40), until the reference names a point again.
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1311,9 +1323,9 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "gives a blank point entry no action, and moves the entry after it, through a `<collect>` too",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
-            // A blank point can't be dragged (VAL-5); the entries after it keep
+            // A blank point can't be dragged (VALUES-1.2); the entries after it keep
             // their places, so a drag of one moves that point, and only it.
             const { core, resolvePathToNodeIdx } = withListEntriesAsComponents(
                 await createTestCore({
@@ -1461,10 +1473,10 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a function through, or a best-fit line of, a missing point missing, not made through the origin",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // A blank point among a function's `through` or a best-fit line's
-            // `data` is missing, as it is among a shape's points (D40, VAL-5),
+            // `data` is missing, as it is among a shape's points (D40, VALUES-1.2),
             // rather than a point at (0, 0) it is made through.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1568,8 +1580,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     );
 
     it(
-        "is missing, as is what reads it, until the reference names something again (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "is missing, as is what reads it, until the reference names something again (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1651,8 +1663,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     );
 
     it(
-        "makes a reference to a blank entry through a path resolved at run time missing (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a reference to a blank entry through a path resolved at run time missing (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // `$r[1].a[1]` is a reference a copy makes once it has resolved the
             // path, which is missing while the entry is blank, as `$a[1]` is.
@@ -1887,11 +1899,11 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "keeps a blank entry of a list a `<collect>` collects missing",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // A `<collect>` of a list with a blank entry has that blank entry:
             // a blank point is not drawn, a shape made from it is missing, and a
-            // reference to it is missing (D40, VAL-5), until it names a point.
+            // reference to it is missing (D40, VALUES-1.2), until it names a point.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
@@ -1961,7 +1973,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 });
 
 /**
- * D40, VAL-5 (#2460, #2516, #2525): the type of a result decides how a
+ * D40, VALUES-1.2 (#2460, #2516, #2525): the type of a result decides how a
  * missing input acts. A math holds the blank; a number or a boolean computed
  * from a missing input is missing; a comparison with a blank is false. `null`
  * is never shown: where it means "no value", the value is missing.
@@ -1983,8 +1995,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     }
 
     it(
-        "makes a number computed from a missing input missing, and keeps a NaN from present inputs (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a number computed from a missing input missing, and keeps a NaN from present inputs (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { texts, stateVariables, resolvePathToNodeIdx } =
                 await textsOf(
@@ -2020,7 +2032,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a number operator over a blank entry missing, keeps a math one holding the blank, and counts it",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2038,7 +2050,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a NaN that an operator computes from a blank missing, and keeps one from present inputs",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2052,7 +2064,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a numeric function at a blank, or a missing function, missing, and a symbolic one hold the blank",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2070,8 +2082,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     );
 
     it(
-        "makes a boolean computed from a missing operand true or false, never blank, a comparison included (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a boolean computed from a missing operand true or false, never blank, a comparison included (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { texts, stateVariables, resolvePathToNodeIdx } =
                 await textsOf(
@@ -2109,8 +2121,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     // relation with a blank operand is true: listed in #2674's PR as found,
     // not fixed.
     it(
-        "a condition reading a missing operand is two-valued (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D75"] },
+        "a condition reading a missing operand is two-valued (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2146,8 +2158,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     );
 
     it(
-        "comes back once the missing input names something (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "comes back once the missing input names something (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2184,7 +2196,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "shows a blank entry of a list as a blank in the list's text, LaTeX and matrix size",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2211,7 +2223,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "reads a property that holds null as missing, never as null",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2435,8 +2447,8 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
     );
 
     it(
-        "makes a math list entry whose content is a reference past the end a blank entry (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a math list entry whose content is a reference past the end a blank entry (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2599,8 +2611,8 @@ describe("Missing values, round 3 (#2544) @group2", () => {
     );
 
     it(
-        "makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2825,8 +2837,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     }
 
     it(
-        "makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3022,7 +3034,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             `<point x="1" y="2">2x</point>`,
             `<vector x="1">5</vector>`,
             // or whose number of coordinates is decided as its value is,
-            // a value the DoenetML decides (D49 decision 3, DIAG-2; #2737)
+            // a value the DoenetML decides (D49 decision 3, DIAGNOSTICS-2.2; #2737)
             `<point x="1"><math>5</math></point>`,
             `<vector x="1"><math>5</math></vector>`,
             // or a vector in angle brackets (#2737)
@@ -3332,8 +3344,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a number computed from a missing reference in a repeat missing, as outside it (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "makes a number computed from a missing reference in a repeat missing, as outside it (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3361,10 +3373,10 @@ describe("Missing values, round 4 (#2596) @group2", () => {
 
     it(
         "makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // An iteration's copy of `$noMath[$two]` is a typeless `_missing`, not a
-            // missing point, and it names nothing as one does (D49, VAL-5).
+            // missing point, and it names nothing as one does (D49, VALUES-1.2).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <graph>
@@ -3412,8 +3424,13 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a math holding only a reference that names nothing the error in a repeat and a case, as outside them (DIAG-1, DIAG-7)",
-        { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+        "makes a math holding only a reference that names nothing the error in a repeat and a case, as outside them (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+                "changed",
+            ],
+        },
         async () => {
             // A copy made as a shadow (an iteration, a case) in a `<math>` once
             // made a `_missing`, which couldn't be written through (#2596).
@@ -3456,8 +3473,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a boolean holding a reference that names nothing in a repeat false, and not written to, as outside it (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a boolean holding a reference that names nothing in a repeat false, and not written to, as outside it (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // A copy made as a shadow in a `<boolean>` makes what it makes
             // outside one (#2596). A boolean is never blank (D88).

@@ -228,8 +228,8 @@ describe("content words follow the document locale @group4", () => {
         });
 
         it(
-            "keeps the pre-localization value out of an author's reach, an error at load (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "keeps the pre-localization value out of an author's reach, an error at load (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 // The attribute writes to `submitLabelPreLocalize` so the derived
                 // definition can tell an unspecified attribute from a specified

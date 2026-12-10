@@ -13,12 +13,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Which value a tag may be made from (REF-5): a text is never read as a
+ * Which value a tag may be made from (REFERENCES-2.2): a text is never read as a
  * boolean (D68), a component becomes only what it stands in as (D69), an
  * angle is a math both ways (D66 decision 17), a value that doesn't convert
  * is missing with an info, and an input made from a value suggests the
  * input holding it (D65 decision 6). Each is decided when the document
- * loads, so the diagnostics are the same after a reload (DIAG-6, DIAG-7).
+ * loads, so the diagnostics are the same after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -175,8 +175,8 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     ];
     for (const [what, doenetML, message] of blanks) {
         it(
-            `${what} is a blank with w0203, so the boolean is false (VAL-5, D88)`,
-            { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, D88)`,
+            { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
@@ -478,8 +478,8 @@ ${line}
     ];
     for (const [what, doenetML, message] of inContent) {
         it(
-            `${what} is a blank with w0203, naming the property (VAL-5, D88)`,
-            { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+            `${what} is a blank with w0203, naming the property (VALUES-1.2, D88)`,
+            { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
@@ -760,8 +760,8 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
 });
 
 describe(
-    "A value that doesn't convert is missing, with an info (REF-5, #2659) @group4",
-    { tags: principle("REF-5") },
+    "A value that doesn't convert is missing, with an info (REFERENCES-2.2, #2659) @group4",
+    { tags: principle("REFERENCES-2.2") },
     () => {
         it(
             "<number extend> of a text that isn't a number",
@@ -926,8 +926,8 @@ describe(
 );
 
 describe(
-    "A list tag made from a list of a type it can't be made from is an error at load (REF-5, #2649) @group4",
-    { tags: principle("REF-5") },
+    "A list tag made from a list of a type it can't be made from is an error at load (REFERENCES-2.2, #2649) @group4",
+    { tags: principle("REFERENCES-2.2") },
     () => {
         for (const [what, doenetML, written, sourceType] of [
             [
@@ -951,7 +951,7 @@ describe(
         ]) {
             it(
                 what,
-                { tags: [...principle("DIAG-6"), "internal"] },
+                { tags: [...principle("DIAGNOSTICS-2.6"), "internal"] },
                 async () => {
                     const d = await load(doenetML);
                     const expected = [

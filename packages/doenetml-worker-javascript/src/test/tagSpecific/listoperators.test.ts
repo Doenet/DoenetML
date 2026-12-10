@@ -721,7 +721,7 @@ describe("List operator tag tests @group4", async () => {
 
         it(
             "text out of alphabetical order is unsorted",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 const { text, warnings } = await resultsFor(`
     <textList name="tl">apple pear fig</textList>
@@ -729,7 +729,7 @@ describe("List operator tag tests @group4", async () => {
     `);
                 expect(text).eq("0");
                 // values from a reference to a list written as literals can't
-                // change, so it is a warning (DIAG-2)
+                // change, so it is a warning (DIAGNOSTICS-2.2)
                 expect(warnings.filter(notSorted).length).eq(1);
             },
         );
@@ -762,7 +762,7 @@ describe("List operator tag tests @group4", async () => {
 
         it(
             "many targets on an unsorted list report once",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 // The list is one fact about the document however many targets ask
                 // about it, so it is reported once, not once per target.
@@ -772,7 +772,7 @@ describe("List operator tag tests @group4", async () => {
     `);
                 expect(text).eq("0, 0, 0, 0, 0");
                 // the target comes from a reference to literals, which can't
-                // change, so it is a warning (DIAG-2)
+                // change, so it is a warning (DIAGNOSTICS-2.2)
                 expect(warnings.filter(notSorted).length).eq(1);
             },
         );
@@ -792,7 +792,7 @@ describe("List operator tag tests @group4", async () => {
 
         it(
             "a value that is not a number does not hide the disorder around it",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 // `1` and `9` are still compared with each other across the `x`
                 // between them. Comparing only neighbors would find no inversion
@@ -804,14 +804,14 @@ describe("List operator tag tests @group4", async () => {
     `);
                 expect(text).eq("0");
                 // values from a reference to a list written as literals can't
-                // change, so it is a warning (DIAG-2)
+                // change, so it is a warning (DIAGNOSTICS-2.2)
                 expect(warnings.filter(notSorted).length).eq(1);
             },
         );
 
         it(
             "a math that is not a real number is ordered after the numbers, as `x` is",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 // `i` evaluates to something that is not a real number, so, as
                 // `x`, it has no numerical value: `<sort>` puts it after the
@@ -823,7 +823,7 @@ describe("List operator tag tests @group4", async () => {
     `);
                 expect(text).eq("0");
                 // values from a reference to a list written as literals can't
-                // change, so it is a warning (DIAG-2)
+                // change, so it is a warning (DIAGNOSTICS-2.2)
                 expect(warnings.filter(notSorted).length).eq(1);
 
                 // Between two numbers it is out of that order, as `x` is.
@@ -870,7 +870,7 @@ describe("List operator tag tests @group4", async () => {
 
         it(
             "sorting the values first restores the position",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 // The remedy the warning names, and the shape of the reference
                 // page's example.
@@ -897,7 +897,7 @@ describe("List operator tag tests @group4", async () => {
                 });
 
                 // The page says the first one warns, as its values come from a
-                // list written as literals (DIAG-2); the second must not add a
+                // list written as literals (DIAGNOSTICS-2.2); the second must not add a
                 // second warning of its own.
                 const reported = getDiagnosticsByType(core).warnings.map(
                     (w) => w.message,
@@ -918,10 +918,10 @@ describe("List operator tag tests @group4", async () => {
 
         it(
             "a list that goes out of order reports an info while it is, and answers again",
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 // A list unsorted only in passing, from an input, gives an info
-                // while it is (DIAG-2), one however often it happens, gone once
+                // while it is (DIAGNOSTICS-2.2), one however often it happens, gone once
                 // the order is restored, and the operator answers again.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `

@@ -87,9 +87,9 @@ function collectListClass(Base) {
         static listEntryTypeAttribute = "componentType";
 
         // Its properties of its own are those of the composite `<collect>`,
-        // so the two builds agree (COMP-4, COLL-2).
+        // so the two builds agree (LISTS-2.2, LISTS-2.3).
         // Built as a list, it keeps none of the attributes of the authored
-        // list it is built on as properties, as the composite (COMP-4).
+        // list it is built on as properties, as the composite (LISTS-2.2).
         static attributePropertiesKept = [];
 
         static get listOwnProperties() {

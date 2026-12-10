@@ -1,7 +1,7 @@
 import { contentGivesACoordinate, holdsOneTuple } from "./coordinateContent";
 
 /**
- * Missing values and missing components (D37, VAL-5).
+ * Missing values and missing components (D37, VALUES-1.2).
  *
  * A reference to one thing (a name, an index, a property, an iteration or a
  * pick) gives that thing or a missing value, and a tag whose source is
@@ -28,7 +28,7 @@ const NON_CONTENT_CHILD_TYPES = ["label", "description", "shortDescription"];
 
 /**
  * The definition of `contentMissing`: whether what a component holds as
- * content is only missing children (D40, VAL-5, #2461). It is so when it has
+ * content is only missing children (D40, VALUES-1.2, #2461). It is so when it has
  * at least one child that is missing (`valueMissing`), or whose own content
  * is (`contentMissing`, a `<math>` a sugar wrapped around the content), and
  * no other child apart from blank text and its label and descriptions.
@@ -370,7 +370,7 @@ export function missingWhenContentMissingDefinitions({
                 // A point a shape is made from, given by an attribute of one
                 // point (`BaseComponent.missingWhenPointsMissing`), that is
                 // missing: `<ray through="$nothing"/>`, `<circle
-                // center="$pl[3]"/>` (D40, VAL-5).
+                // center="$pl[3]"/>` (D40, VALUES-1.2).
                 ...Object.fromEntries(
                     pointAttributes.map((attributeName) => [
                         `point_${attributeName}`,

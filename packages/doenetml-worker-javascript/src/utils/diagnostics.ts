@@ -49,7 +49,7 @@ export class DiagnosticError extends Error {
     readonly args?: DiagnosticArgs;
     /**
      * Where the author wrote the cause, when that is more exact than the
-     * component the error replaces (an attribute of it, DIAG-4).
+     * component the error replaces (an attribute of it, DIAGNOSTICS-2.4).
      */
     readonly position?: DiagnosticRecord["position"];
 

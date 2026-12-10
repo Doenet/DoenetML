@@ -17,7 +17,7 @@ export type ComponentInfoObjects = {
      * `componentTypeAsWritten`. */
     componentTypeLowerCaseMapping: Record<string, string>;
     /** `written` if it is a component type, matched exactly as a tag is
-     * (NAME-0, D51), else `undefined`. */
+     * (NAMES-1.1, D51), else `undefined`. */
     componentTypeAsWritten: (written: string) => string | undefined;
     /** A function that returns `true` if `inheritedComponentType` is inherited from `baseComponentType` */
     isInheritedComponentType: ({

@@ -344,7 +344,7 @@ describe("An answer's responses are a record reached by name (D84) @group4", () 
             componentIdx: await resolvePathToNodeIdx("m1"),
             core,
         });
-        // a record of one response stands for it (COLL-3)
+        // a record of one response stands for it (LISTS-2.4)
         expect(await textOf(core, resolvePathToNodeIdx, "p1")).eq("5");
         expect(await textOf(core, resolvePathToNodeIdx, "p2")).eq("5");
     });

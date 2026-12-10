@@ -167,7 +167,7 @@ export default class Function extends InlineComponent {
     /**
      * A function is defined by its first `<math>` or `<function>` child, so
      * of one written on its copy and the source's, the last written wins
-     * (REF-4a, `addChildrenFromComposite`, #2486).
+     * (REFERENCES-1.7, `addChildrenFromComposite`, #2486).
      */
     static childGroupsReadOnce = ["maths", "functions"];
 
@@ -646,7 +646,7 @@ export default class Function extends InlineComponent {
                     // whether the domain and what decides the number of
                     // inputs are written in the DoenetML, so a domain that
                     // doesn't fit is a warning, or come from values that can
-                    // change, so it is an info (DIAG-2); a label decides
+                    // change, so it is an info (DIAGNOSTICS-2.2); a label decides
                     // neither
                     domainDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
@@ -1560,7 +1560,7 @@ export default class Function extends InlineComponent {
                 // whether the points are written in the DoenetML, so a point
                 // that is not numerical, or two at the same x, is a warning,
                 // or come from values that can change, so it is an info
-                // (DIAG-2)
+                // (DIAGNOSTICS-2.2)
                 pointsDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: [

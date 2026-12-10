@@ -304,7 +304,7 @@ export default class Textinput extends Input {
                 // A text input holds text. A value of another type, such as
                 // the math an `<updateValue>` without `type="text"` sends,
                 // is refused rather than stored, where reading it as text
-                // would throw (DIAG-5, #2607).
+                // would throw (DIAGNOSTICS-2.5, #2607).
                 if (typeof desiredStateVariableValues.value !== "string") {
                     return { success: false };
                 }

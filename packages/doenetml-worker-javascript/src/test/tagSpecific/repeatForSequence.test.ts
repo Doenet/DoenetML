@@ -2927,7 +2927,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
 
     it(
         "reference to an iteration still reports when the nested reference resolves nowhere",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // The counterpart of the two cases above: falling back to the origins up the
             // `shadows` chain must not swallow a reference that has no referent anywhere.
@@ -2963,7 +2963,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
             });
 
             // An info rather than a warning: the index comes from a value that
-            // can change (DIAG-2)
+            // can change (DIAGNOSTICS-2.2)
             const { warnings, infos } = getDiagnosticsByType(core);
             expect(warnings).eqls([]);
             const indexInfos = infos.filter((d) => d.code === "doenet-w0104");

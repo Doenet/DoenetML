@@ -285,7 +285,7 @@ impl Outlining<'_> {
         };
         let mut items = Vec::new();
         // A list of components among its children counts as its items
-        // (COLL-4).
+        // (LISTS-2.5).
         fn elem_items(
             rd: Reader<'_>,
             t: TemplateId,

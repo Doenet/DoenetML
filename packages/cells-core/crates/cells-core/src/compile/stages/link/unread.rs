@@ -1,6 +1,6 @@
 //! The unread-attribute check, run when linking. An attribute nothing read
 //! is an error at its tag, and the tag is made without it (D76 item 5,
-//! DIAG-8): nothing read it, so the element planned is that tag. A layout
+//! DIAGNOSTICS-1.2): nothing read it, so the element planned is that tag. A layout
 //! attribute written with a reference is refused, and its element boxed
 //! in place, like any failure.
 
@@ -16,7 +16,7 @@ impl Linking<'_, '_> {
     /// reference is boxed in place; a node the check names with no element
     /// made for it is boxed by compiling again. The root component cannot
     /// be boxed, since every other one is inside it: there the refusal is
-    /// reported and the document goes on (DIAG-5).
+    /// reported and the document goes on (DIAGNOSTICS-2.5).
     pub(super) fn box_unread_attributes(&mut self) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let unread = unread_attributes(self.rd.dast, &self.boxes.all());

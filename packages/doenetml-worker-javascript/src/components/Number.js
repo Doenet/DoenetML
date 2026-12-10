@@ -108,7 +108,7 @@ const MISSING_OPERAND = Symbol("missing operand");
  * reads it. Logic over a blank is two-valued, as in a `<boolean>` (D88): a
  * comparison with a blank operand counts `0`, and a blank operand of a
  * connective is not true (`not $nothing` counts `1`). Arithmetic on a blank
- * (`$nothing + $b`, or a blank a type mix left, VAL-5) makes the value
+ * (`$nothing + $b`, or a blank a type mix left, VALUES-1.2) makes the value
  * `valueOnNaN`, which `computedFromMissing` then shows as missing, as
  * `<number>$nothing</number>` is.
  */
@@ -290,7 +290,7 @@ function numberCountingBooleans(dependencyValues) {
 /**
  * Whether `children`, the children a `<number>` computes its value from
  * (with `value`, `valueMissing` and a text's `number`), make a `NaN` value
- * blank (D40, VAL-5, #2460, D88): one is a missing input (`isMissingInput`),
+ * blank (D40, VALUES-1.2, #2460, D88): one is a missing input (`isMissingInput`),
  * or a text that isn't a number, which is returned as `notANumber` for its
  * info.
  */
@@ -392,7 +392,7 @@ export default class NumberComponent extends InlineComponent {
         });
     }
     static componentType = "number";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
     // missing while its content is only missing children (D40,
@@ -793,7 +793,7 @@ export default class NumberComponent extends InlineComponent {
         };
 
         // Whether the value is a `NaN` that comes from a missing input
-        // (D40, VAL-5, #2460): `<number>$nothing + 1</number>`,
+        // (D40, VALUES-1.2, #2460): `<number>$nothing + 1</number>`,
         // `<number>$l[5] + 1</number>`, or `<number><math>＿</math>+1</number>`.
         // A number can't hold a blank, so it is missing (`valueMissing`),
         // shown as `＿`, rather than `NaN`. A `NaN` from present inputs
@@ -801,7 +801,7 @@ export default class NumberComponent extends InlineComponent {
         //
         // So is a `NaN` from a text that isn't a number (`<number>$t</number>`
         // of `hello`), with an info while it isn't, as `<number
-        // extend="$t"/>` is (REF-5, VAL-5, `doenet-i0053`).
+        // extend="$t"/>` is (REFERENCES-2.2, VALUES-1.2, `doenet-i0053`).
         stateVariableDefinitions.computedFromMissing = {
             returnDependencies: () => ({
                 value: {
@@ -1194,10 +1194,10 @@ export default class NumberComponent extends InlineComponent {
                 if (dependencyValues.textChild.length === 1) {
                     // A number made from a text (`<number extend="$t"/>`,
                     // `<number>$ti</number>`) writes the text of the number
-                    // back to it, as a value made from another does (INT-1).
+                    // back to it, as a value made from another does (INTERACTION-1.1).
                     // Not a `NaN` (`x` typed into an input bound to it): a
                     // text that isn't a number makes a missing number, not
-                    // `NaN` (VAL-5), and would leave the text unreadable to
+                    // `NaN` (VALUES-1.2), and would leave the text unreadable to
                     // a number made from it, so the input snaps back.
                     if (
                         typeof desiredValue === "number" &&

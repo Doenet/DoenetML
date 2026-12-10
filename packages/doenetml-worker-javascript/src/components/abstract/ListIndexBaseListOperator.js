@@ -176,7 +176,7 @@ export default class ListIndexBaseListOperator extends ValueListComponent {
                 },
                 // Whether the target, and the values, are written in the
                 // DoenetML, which makes a diagnostic about them a warning
-                // rather than an info (DIAG-2)
+                // rather than an info (DIAGNOSTICS-2.2)
                 targetDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["target"],

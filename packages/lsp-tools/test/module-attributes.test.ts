@@ -147,7 +147,7 @@ describe("getModuleDeclaredAttributes", () => {
     });
 
     it("keeps names that differ only in case apart", () => {
-        // Names are matched exactly (NAME-0, D51), as the core matches them
+        // Names are matched exactly (NAMES-1.1, D51), as the core matches them
         // (`moduleAttributesWritten`): `a` and `A` are two module attributes.
         const el = elementNamed(
             `<module name="m"><moduleAttributes>

@@ -16,7 +16,7 @@ vi.mock("hyperformula");
  * reaches in its options or cases (#2452, D40 decision 5 as narrowed by D41;
  * #2520 items 1–6). The warnings decided at load are decided from every
  * option or case, so they are the same whatever is picked or shown, and
- * after a reload (DIAG-6, DIAG-7).
+ * after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
  */
 
 async function setup(doenetML: string) {
@@ -290,7 +290,7 @@ describe("Options or cases that hold one component and several (#2520 item 1)", 
 describe("An index after options or cases that hold several, decided at load (Doenet/DoenetML#2643 items 4 and 5)", () => {
     it(
         "every case holds several: one error at load, nothing more as the case changes",
-        { tags: principle("DIAG-7", "DIAG-6") },
+        { tags: principle("DIAGNOSTICS-1.1", "DIAGNOSTICS-2.6") },
         async () => {
             const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math><math>4</math></else></conditionalContent>
@@ -311,7 +311,7 @@ describe("An index after options or cases that hold several, decided at load (Do
 
     it(
         "every option holds several, in a group or not: the same error in every variant",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             for (const doenetML of [
                 `<select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
@@ -339,7 +339,7 @@ describe("An index after options or cases that hold several, decided at load (Do
 
     it(
         "options of different shapes: the error at load in every variant",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             // the option holding several written as a group was counted as one
             // component, so only the variants picking it were told, at run time;
@@ -401,7 +401,7 @@ describe("An index after options or cases that hold several, decided at load (Do
 
     it(
         "a case written as an extend of a group holding several: the error at load, whichever case is shown",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             // read through what it extends, as is a bare `$g2`
             // (Doenet/DoenetML#2654 item 6), as a group written in the case is
@@ -570,9 +570,9 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
 
     it(
         "the settings a composite keeps private are a group's own when it holds several",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
-            // COLL-2: `hide`, `fixed` and `disabled` are settings every
+            // LISTS-2.3: `hide`, `fixed` and `disabled` are settings every
             // component has; a wrapper of several keeps them as its own. One
             // holding one stands for it. (Was each child's, run together.)
             const d =
@@ -595,11 +595,11 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
 
     it(
         "suggests an index after a repeat, or a select that picks several, and the name after it works",
-        { tags: principle("DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             // A property after a repeat or a select of several is its own (D59),
             // so the warning suggests an index (`w0200`); the suggested index
-            // and a name after it reach one item (DIAG-3). (It suggested
+            // and a name after it reach one item (DIAGNOSTICS-2.3). (It suggested
             // `$r.P.x`, every item's `P`, before.)
             const d =
                 await setup(`<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point><point>($v,2)</point></repeat>
@@ -671,12 +671,12 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
 });
 
 describe(
-    "An index read from an iteration whose count follows an input (DIAG-2, DIAG-6)",
-    { tags: principle("DIAG-2") },
+    "An index read from an iteration whose count follows an input (DIAGNOSTICS-2.2, DIAGNOSTICS-2.6)",
+    { tags: principle("DIAGNOSTICS-2.2") },
     () => {
         it(
             "is an info that goes with the iteration, as a reload shows",
-            { tags: principle("DIAG-6") },
+            { tags: principle("DIAGNOSTICS-2.6") },
             async () => {
                 // A select that picks several: an index after a one-pick select
                 // reaches into its pick (D72), so `w0181` does not arise for it.

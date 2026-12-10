@@ -1968,11 +1968,11 @@ describe("Repeat tag tests @group1", async () => {
 
     it(
         "repeat iterates over combination of list, group, sequence, components, and string",
-        { tags: principle("COLL-5") },
+        { tags: principle("REPEATS-2.1") },
         async () => {
             // A group of one component stands for it; a group of several is one
             // item, which is content, so beside numbers it is an error at load
-            // (COLL-5, #2567).
+            // (REPEATS-2.1, #2567).
             for (const [group, ok] of [
                 ["<numberList>3 4</numberList>", true],
                 ["<number>3</number><number>4</number>", false],
@@ -2016,7 +2016,7 @@ describe("Repeat tag tests @group1", async () => {
 
     it("repeat over a for that mixes components and list references", async () => {
         // The items of `for` are numbered the way they are shown. (A group
-        // holding several is one item, COLL-5, so they are written in `for`
+        // holding several is one item, REPEATS-2.1, so they are written in `for`
         // itself.)
         const cases = [
             { for: "$m7 $m8", values: ["7", "8"] },
@@ -2052,7 +2052,7 @@ describe("Repeat tag tests @group1", async () => {
 
     it("repeat over a group holding composites written inside it", async () => {
         // A group holding one composite stands for it; one holding several
-        // is one item (COLL-5), so those are written in a `<sort>`, whose
+        // is one item (REPEATS-2.1), so those are written in a `<sort>`, whose
         // items, already in order, are flattened.
         const cases = [
             {

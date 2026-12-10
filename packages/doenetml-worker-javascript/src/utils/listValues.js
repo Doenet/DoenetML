@@ -200,7 +200,7 @@ export function extractComparableValue({
  * (`treeContainsBlank`): a math left blank, a math whose text does not parse
  * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
  * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
- * equals nothing, itself and other blanks included (D37 rule 1, D10, VAL-5).
+ * equals nothing, itself and other blanks included (D37 rule 1, D10, VALUES-1.2).
  */
 export function isBlankMath(math) {
     return treeContainsBlank(math.tree);
@@ -320,7 +320,7 @@ export function valuesAreEqual(a, b, numeric) {
 
 /**
  * Whether `value` has no value to be placed by: a blank (`missing`, a
- * reference that names nothing, VAL-5, or a math holding a blank, `blank`)
+ * reference that names nothing, VALUES-1.2, or a math holding a blank, `blank`)
  * or, compared by number, a value that
  * is not one (`NaN`, as a `<number>` whose content does not parse is).
  */
@@ -378,7 +378,7 @@ export function compareForSorting(a, b, numeric) {
  * nothing, `_missing`, or a tag of something missing) and a blank entry of
  * a list among them, as a value marked `missing`, rather than leaving it
  * out: `<sort>` and `<sortIndices>` place it last (`compareForSorting`,
- * VAL-5).
+ * VALUES-1.2).
  */
 export function returnListValueStateVariableDefinitions({
     componentName,
@@ -686,7 +686,7 @@ export function returnListValueStateVariableDefinitions({
 
 /**
  * Whether the child `component` for `item`, one of
- * `componentIndicesForValues`, is missing (VAL-5): a `_missing` (a reference
+ * `componentIndicesForValues`, is missing (VALUES-1.2): a `_missing` (a reference
  * that names nothing), a tag of something missing (`valueMissing`), a math
  * holding only missing children (`contentMissing`), or, for an entry of a
  * list, a blank entry (`entriesMissing`).
@@ -906,7 +906,7 @@ function valueOfInput(component, componentInfoObjects) {
  * `true` or `false`, as a `<booleanList>` reads its text. Any text reads as a
  * number, math or text. Text that doesn't is an item of a type of its own,
  * a math, as text with no `type` is, so that the `<sort>` or `<shuffle>`
- * holding it is an error (`doenet-e0076`, COLL-4).
+ * holding it is an error (`doenet-e0076`, LISTS-2.5).
  */
 function textReadsAsType(text, type) {
     if (type === "boolean") {
@@ -1014,7 +1014,7 @@ export function returnBreakStringsIntoTypeSugarInstruction(
             // an authored list reads it (`<sort><math>d</math> a</sort>`
             // reads `a` as a math, `<sort><number>$x</number> 3 1</sort>`
             // reads numbers), rather than as a math, which would mix two
-            // types (COLL-4). A piece that doesn't read as that type (`3`
+            // types (LISTS-2.5). A piece that doesn't read as that type (`3`
             // beside `<point>`s) is a math, as text with no `type` is.
             type = typeOfComponentsBeside = typeOfComponents(
                 matchedChildren,

@@ -1441,7 +1441,7 @@ describe("Graph tag tests @group2", async () => {
 
     it(
         "a grid value from a reference is an info, not a warning",
-        { tags: [...principle("DIAG-2"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             // An unusable value coming from a reference is normally an input the
             // reader has not filled in yet, so it must not warn on load — only a
@@ -1449,7 +1449,7 @@ describe("Graph tag tests @group2", async () => {
             // graph gets a grid the reader chooses, so an unusable one is not even
             // reliably a mistake: `$ti` below is unusable until the reader types
             // `dense` into it. So it is an info, there while the value is
-            // unusable and gone when it is not (DIAG-2).
+            // unusable and gone when it is not (DIAGNOSTICS-2.2).
             const gridInfos = () =>
                 getDiagnosticsByType(core)
                     .infos.filter((d: any) => d.code === "doenet-w0119")
@@ -1578,8 +1578,8 @@ describe("Graph tag tests @group2", async () => {
     );
 
     it(
-        "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (D45, DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75", "internal"] },
+        "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (D45, DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1622,8 +1622,8 @@ describe("Graph tag tests @group2", async () => {
 
     // check for bug in placeholder adapter
     it(
-        "graph with label as submitted response, createComponentOfType specified (ANS-2, D88)",
-        { tags: [...principle("ANS-2"), "changed:D88", "internal"] },
+        "graph with label as submitted response, createComponentOfType specified (ANSWERS-1.2, D88)",
+        { tags: [...principle("ANSWERS-1.2"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

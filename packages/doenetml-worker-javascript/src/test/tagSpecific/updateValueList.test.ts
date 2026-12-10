@@ -313,7 +313,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
 
     it(
         "an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { text, click, type, diagnostics, messages } = await load(`
     <math name="a">1</math>
@@ -364,7 +364,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
                 `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
             ]);
 
-            // the bound input snaps back, with no diagnostic (INT-1)
+            // the bound input snaps back, with no diagnostic (INTERACTION-1.1)
             await type("mib", "11, 12");
             expect(await text("plb")).eq("1, 2");
             expect(await text("a")).eq("1");
@@ -514,10 +514,10 @@ describe("updateValue sets a list as a whole @group1", async () => {
 
     it(
         "an index past the end of what the target has now changes nothing, and says so",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
-            // ACT-2a: never silent. An info, since a list a reader can set
-            // (here, as a whole) can come to have the entry (DIAG-2).
+            // ACTIONS-1.3: never silent. An info, since a list a reader can set
+            // (here, as a whole) can come to have the entry (DIAGNOSTICS-2.2).
             const { text, click, diagnostics } = await load(`
     <numberList name="scores"/>
     <updateValue name="add" target="$scores" newValue="$scores 5" />
@@ -550,9 +550,9 @@ describe("updateValue sets a list as a whole @group1", async () => {
 
     it(
         "a refusal for a fixed that comes from a value is an info",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
-            // DIAG-2: `fixed="$bi"` is decided by the input, not the DoenetML;
+            // DIAGNOSTICS-2.2: `fixed="$bi"` is decided by the input, not the DoenetML;
             // the same written `fixed` is a warning (above)
             const { click, diagnostics } = await load(`
     <booleanInput name="bi" prefill="true" />
@@ -630,14 +630,14 @@ describe("updateValue sets a list as a whole @group1", async () => {
 
     it(
         "a property after the whole list is the list's own, not each entry's",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { text, click, diagnostics } = await load(`
     <pointList name="pl">(1,2) (3,4)</pointList>
     <updateValue name="u" target="$pl.x" newValue="7" />
     <p name="p">$pl</p>
     `);
-            // names nothing, reported at load (D59, COLL-2)
+            // names nothing, reported at load (D59, LISTS-2.3)
             expect(diagnostics()).eqls([
                 { type: "warning", code: "doenet-w0200" },
             ]);

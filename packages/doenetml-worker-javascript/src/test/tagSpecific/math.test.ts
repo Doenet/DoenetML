@@ -3640,7 +3640,7 @@ describe("Math tag tests @group3", async () => {
     // #2509): `asList="false"` shows the items without commas, but they are
     // still several values, not a product. In brackets, and as a function's
     // arguments, a list is its items as separate entries, whatever its
-    // `asList` (D82, COMP-2).
+    // `asList` (D82, LISTS-1.1).
     async function listsInMath(doenetML: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML,
@@ -3657,7 +3657,7 @@ describe("Math tag tests @group3", async () => {
 
     it(
         "aslist inside math, sequence",
-        { tags: principle("COMP-2") },
+        { tags: principle("LISTS-1.1") },
         async () => {
             const { tree, mismatches } = await listsInMath(`
   <sequence name="seq" to="4" />
@@ -3678,7 +3678,7 @@ describe("Math tag tests @group3", async () => {
             expect(await tree("nolist")).eq("＿");
             expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
             // in brackets, the items as separate entries whatever `asList`,
-            // which says only how a list is shown (D82, COMP-2): a tuple
+            // which says only how a list is shown (D82, LISTS-1.1): a tuple
             expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
             expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
             expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
@@ -3695,7 +3695,7 @@ describe("Math tag tests @group3", async () => {
                 ["apply", "sin", "x"],
             ]);
             expect(await tree("functionOfList")).eq(10);
-            // as a function's arguments too, whatever `asList` (D82, COMP-2)
+            // as a function's arguments too, whatever `asList` (D82, LISTS-1.1)
             expect(await tree("functionNoList")).eq(10);
             expect(mismatches).eq(6);
         },
@@ -3703,7 +3703,7 @@ describe("Math tag tests @group3", async () => {
 
     it(
         "aslist inside math, repeat",
-        { tags: principle("COMP-2") },
+        { tags: principle("LISTS-1.1") },
         async () => {
             const { tree, mismatches } = await listsInMath(`
   <repeat name="repeat" valueName="v" for="1 2 3">
@@ -3731,7 +3731,7 @@ describe("Math tag tests @group3", async () => {
                 ["*", 9, "x"],
             ]);
             // its iterations are separate entries whatever `asList` (D82,
-            // COMP-2)
+            // LISTS-1.1)
             expect(await tree("nolist2")).eqls([
                 "tuple",
                 "x",

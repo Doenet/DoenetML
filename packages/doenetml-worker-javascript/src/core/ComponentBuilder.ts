@@ -94,7 +94,7 @@ function errorDiagnosticOf(serializedComponent: any) {
 
 /**
  * In production, an `_error` made after load, whose error was not reported
- * at load, is missing instead (DIAG-7, `ErrorsAfterLoad`): its error is
+ * at load, is missing instead (DIAGNOSTICS-1.1, `ErrorsAfterLoad`): its error is
  * reported as a warning, and a blank (`＿`) is shown in its place rather than
  * an error box, so a reader never sees an error appear. Anything else is
  * returned as it is.
@@ -791,7 +791,7 @@ export async function createChildrenThenComponent({
         // extend="$m"/>` or `copy="$m"` of an `m` in error, or of something
         // holding one) reports nothing: the error was reported once, where
         // the author wrote its cause, and the copy only shows it again
-        // (DIAG-4, #2449).
+        // (DIAGNOSTICS-2.4, #2449).
         if (!isCopyOfReportedError(serializedComponent, core)) {
             core.addDiagnostic(errorDiagnosticOf(serializedComponent));
         }
@@ -878,7 +878,7 @@ export async function createChildrenThenComponent({
         stateId,
         // A component with no root name is named on events by its
         // `stateId`, which is the same on every load of the document with the
-        // same saved state, where its index is not (D30, D65 decision 3; SAVE-5)
+        // same saved state, where its index is not (D30, D65 decision 3; the Tier 3 note in saving.md)
         rootName: core.rootNames?.[componentIdx] ?? stateId,
         ancestors,
         definingChildren,
@@ -1133,7 +1133,7 @@ export async function createChildrenThenComponent({
 
     // A component that leaves out a child in error (a `<graph>`, a
     // `<point>`, `leavesOutChildErrors`) is made without it, so the error
-    // goes no further up (DIAG-5).
+    // goes no further up (DIAGNOSTICS-2.5).
     const results = {
         newComponent: newComponent,
         lastErrorMessage:
@@ -1185,8 +1185,8 @@ export async function checkForStateVariablesUpdatesForNewComponent({
     ) {
         // Saved from a component of another type that had the `stateId`
         // (one a copy of a `<collect>` made before the reader changed what
-        // it collects), whose values this one could not take (SAVE-1,
-        // DIAG-5): it starts from its own default, and the entry is dropped.
+        // it collects), whose values this one could not take (SAVING-2.1,
+        // DIAGNOSTICS-2.5): it starts from its own default, and the entry is dropped.
         delete core.updateInfo.stateVariableUpdatesForMissingComponents[
             stateId
         ];

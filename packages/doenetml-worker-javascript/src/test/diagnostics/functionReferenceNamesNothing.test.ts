@@ -37,11 +37,14 @@ async function shownAndReported(doenetML: string) {
 
 const twoFs = `<group><function name="f">x</function><function name="f">x^2</function></group>`;
 
-const tags = [...principle("DIAG-1", "DIAG-4", "DIAG-5"), "changed:D75"];
+const tags = [
+    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+    "changed",
+];
 
 describe("A function reference that names nothing @group4", async () => {
     it(
-        "is an error in its place, coded, quoting the whole function reference (DIAG-1, DIAG-5)",
+        "is an error in its place, coded, quoting the whole function reference (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags },
         async () => {
             const cases: {
@@ -67,7 +70,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<p name="p"><math>$$f(2)+1</math></p>`,
                     // the math is made with a blank, the error shown after
-                    // it in the paragraph (DIAG-5)
+                    // it in the paragraph (DIAGNOSTICS-2.5)
                     text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
@@ -75,7 +78,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<p name="p"><math>$f+1</math></p>`,
                     // the math is made with a blank, the error shown after
-                    // it in the paragraph (DIAG-5)
+                    // it in the paragraph (DIAGNOSTICS-2.5)
                     text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$f",
@@ -97,7 +100,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<p name="p"><math>$$(f)(2)+1</math></p>`,
                     // the math is made with a blank, the error shown after
-                    // it in the paragraph (DIAG-5)
+                    // it in the paragraph (DIAGNOSTICS-2.5)
                     text: "＿ + 1",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
@@ -135,7 +138,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<point name="P" x="$$f(2)" y="3" /><p name="p">$P</p>`,
                     // in an attribute: the point is made, with a blank in
-                    // the reference's place (D76 decision 5, DIAG-5)
+                    // the reference's place (D76 decision 5, DIAGNOSTICS-2.5)
                     text: "(＿, 3)",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
@@ -209,7 +212,7 @@ describe("A function reference that names nothing @group4", async () => {
             },
             {
                 // an index after a group holding one function passes to it
-                // (NAME-2), which takes none
+                // (NAMES-1.3), which takes none
                 doenetML: `${groupF}<p name="p">[$$f[2](2)]</p>`,
                 text: "[＿]",
                 code: "doenet-w0180",
@@ -267,7 +270,7 @@ describe("A function reference that names nothing @group4", async () => {
     });
 
     it(
-        "still reports a reference in its arguments (#2434) (DIAG-1, DIAG-4)",
+        "still reports a reference in its arguments (#2434) (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4)",
         { tags },
         async () => {
             const cases: {
@@ -284,7 +287,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<p name="p"><math>$$f($a)+1</math></p>`,
                     // the math is made with a blank, the error shown after
-                    // it in the paragraph (DIAG-5)
+                    // it in the paragraph (DIAGNOSTICS-2.5)
                     text: "＿ + 1",
                     references: ["$$f($a)", "$a"],
                 },
@@ -307,7 +310,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<point name="P" x="$$f($a)" y="3" /><p name="p">$P</p>`,
                     // in an attribute: the point is made, with a blank in
-                    // the reference's place (D76 decision 5, DIAG-5)
+                    // the reference's place (D76 decision 5, DIAGNOSTICS-2.5)
                     text: "(＿, 3)",
                     references: ["$$f($a)", "$a"],
                 },

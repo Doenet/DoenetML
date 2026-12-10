@@ -2189,11 +2189,11 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
 
     it(
         "a selected distribution's parameter from an input is an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // A selected distribution used to freeze the parameters its values
             // came from when an input changed them. What a selection draws from
-            // can't come from an input now (D39, SEL-1), so each of these is an
+            // can't come from an input now (D39, CHOICES-2.1), so each of these is an
             // error at load, and nothing is selected. A sampler still follows
             // its parameters (the "sampled" tests here).
             for (const doenetML of [
@@ -3427,10 +3427,10 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
 
     it(
         "numToSelect and the range from an input are an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // What a selection chooses from can't come from an input (D39,
-            // SEL-1): an error at load in every variant, and nothing is selected.
+            // CHOICES-2.1): an error at load in every variant, and nothing is selected.
             const { core } = await createTestCore({
                 doenetML: `
     <mathInput prefill="20" name="numToSelect"/>

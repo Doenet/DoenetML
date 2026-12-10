@@ -14,7 +14,7 @@ export default class ConditionalContent extends CompositeComponent {
     // properties (D41 decision 2).
     static attributesAreProperties = false;
 
-    // An index reaches into what the shown case holds (D72, COLL-1).
+    // An index reaches into what the shown case holds (D72, LISTS-1.3).
     static takesIndex = true;
 
     static componentDocs = {
@@ -60,7 +60,7 @@ export default class ConditionalContent extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // Its settings are its own, as a collection's are (COLL-2).
+        // Its settings are its own, as a collection's are (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.warnIfCondition = {

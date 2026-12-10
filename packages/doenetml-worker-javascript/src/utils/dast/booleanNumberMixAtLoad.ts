@@ -1,7 +1,7 @@
 /**
  * Booleans and numbers are kept apart unless the author asks (D47 decisions
  * 3 and 4, #2582), and a text is not ordered against a number (D58). Each is
- * a type mix, decided at load from what is written (DIAG-2), wherever it is:
+ * a type mix, decided at load from what is written (DIAGNOSTICS-2.2), wherever it is:
  *
  * - **A boolean where a number or a math is wanted** (`doenet-w0203`,
  *   `booleanAsNumber`): a boolean child of a `<math>`, of a `<number>`
@@ -9,7 +9,7 @@
  *   operator, or of a math attribute (`<point x="$b">`), also one in a
  *   `<group>` written there (each item is judged), and a boolean in
  *   arithmetic inside a comparison (`<boolean>$b + 1 = 2</boolean>`). It is
- *   a blank in its place (VAL-5), and the warning names the way to ask for
+ *   a blank in its place (VALUES-1.2), and the warning names the way to ask for
  *   `1` or `0`: `<number convertBoolean>`, the one place a boolean is read
  *   as a number.
  * - **A number or a math where a boolean is wanted** (`numberAsBoolean`,
@@ -48,7 +48,7 @@
  * kept in a `<setup>` (`blankPlace`).
  *
  * A type change between them (`<math extend="$b"/>`, `<boolean
- * extend="$n"/>`) is a REF-5 error, decided by `typeChangeRule`
+ * extend="$n"/>`) is a REFERENCES-2.2 error, decided by `typeChangeRule`
  * (`typeChange.js`), not here.
  *
  * What is written on an `extend` or a `copy` (`<boolean extend="$c">$n</boolean>`,
@@ -58,7 +58,7 @@
  *
  * What a child is, is read as `itemReader` reads the items of a `<sort>`
  * (`reorderedItemsAtLoad.ts`): a bare reference is its referent's type, a
- * property its declared or decided type (TYPE, D45), a list its entries'
+ * property its declared or decided type (TYPES-1.1, D45), a list its entries'
  * type, and a wrapper of one component that component. A child whose type
  * the DoenetML doesn't decide, or a wrapper holding several, is not judged.
  * A composite (and a reference to one) is read once (`summaryOf`), so
@@ -69,7 +69,7 @@
  * `<math>`, and splits a `<booleanList>`'s text) and after the type-change
  * check, and before the list forms and the value references, while each
  * reference is still a `_copy`, and before the checks of random choices
- * (SEL-6), which then read the blank.
+ * (CHOICES-2.6), which then read the blank.
  */
 import type { SerializedAttribute, SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -754,7 +754,7 @@ export function checkBooleanNumberMixAtLoad({
                 }
                 type = referents.referentType(ref.nodeIdx);
                 // A bare reference reads the referent's implicit property
-                // (REF-1a): `$c` of a `<choice>` is whether it was
+                // (REFERENCES-1.3): `$c` of a `<choice>` is whether it was
                 // submitted, a boolean, not the choice. A `<label>`'s is the
                 // label itself (`implicitPropReturnsSameType`).
                 const implicit =
@@ -909,7 +909,7 @@ export function checkBooleanNumberMixAtLoad({
     /**
      * Make `component` a blank: a reference that names nothing (D37).
      * `written` is what it stands for, as written, which a random choice's
-     * error names (SEL-6, `choiceFeasibilityAtLoad.ts`).
+     * error names (CHOICES-2.6, `choiceFeasibilityAtLoad.ts`).
      */
     function blank(component: SerializedComponent, written?: string) {
         written ??= fullyAsWritten(component);
@@ -923,7 +923,7 @@ export function checkBooleanNumberMixAtLoad({
         blanked.children = [];
         blanked.state = {};
         // `typeMixAtLoad`: a selection's parameter that is one is not
-        // analysable (SEL-6, `choiceFeasibilityAtLoad.ts`)
+        // analysable (CHOICES-2.6, `choiceFeasibilityAtLoad.ts`)
         blanked.doenetAttributes = {
             noReferent: true,
             typeMixAtLoad: true,
@@ -940,7 +940,7 @@ export function checkBooleanNumberMixAtLoad({
     }
 
     /**
-     * Make the place of `child`, one of `parent`'s children, a blank (VAL-5).
+     * Make the place of `child`, one of `parent`'s children, a blank (VALUES-1.2).
      * A bare reference (`$b`) is that place, and is made the blank. A tag
      * written there (`<boolean name="q">true</boolean>`, also one written
      * with `extend` or `copy`) is a component of its own, which a reference
@@ -1251,7 +1251,7 @@ export function checkBooleanNumberMixAtLoad({
          * operator it writes as a symbol (`¬`, `≠`, `≤`, `≥`, `∈`, `∉`)
          * spelled as DoenetML spells it (`not `, `!=`, `<=`, `>=`,
          * `elementof`, `notelementof`), unless the author wrote the symbol
-         * (DIAG-3).
+         * (DIAGNOSTICS-2.3).
          */
         function asSpelled(text: string) {
             const written = strings.join(" ");
@@ -1628,7 +1628,7 @@ export function checkBooleanNumberMixAtLoad({
             );
         }
         if (found.length > 0) {
-            // A type mix is a blank in its place (VAL-5), and logic over a
+            // A type mix is a blank in its place (VALUES-1.2), and logic over a
             // blank is two-valued (D88): `<boolean>$b = 1</boolean>` is
             // `false`. In a component written as a tag or in an attribute,
             // each child the mix is made of is made a blank, so that what else
@@ -1670,7 +1670,7 @@ export function checkBooleanNumberMixAtLoad({
      * Inside content of an `<answer>` reported as of another type than its
      * input (`doenet-w0205`, `answerTypesAtLoad.ts`), whose advice ("write it
      * as a boolean") resolves a mix too: a mix there is blanked, but not
-     * reported again (D67 decision 3, DIAG-3).
+     * reported again (D67 decision 3, DIAGNOSTICS-2.3).
      */
     let quiet = 0;
 

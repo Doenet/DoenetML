@@ -2486,7 +2486,7 @@ describe("Circle tag tests @group3", async () => {
         // The center and the through point read each other, so their writes
         // disagree: the center's, the circle's first point, wins (D65
         // decision 2) and the circle deforms, with no follow-up moving the
-        // through point by how far the center missed (INT-4, #2781
+        // through point by how far the center missed (INTERACTION-1.4, #2781
         // decision 5). The through point is then twice as high as the
         // center.
         let desiredCy = 5;
@@ -2563,8 +2563,8 @@ describe("Circle tag tests @group3", async () => {
     }
 
     it(
-        "circle where center depends on through point (INT-4)",
-        { tags: principle("INT-4") },
+        "circle where center depends on through point (INTERACTION-1.4)",
+        { tags: principle("INTERACTION-1.4") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2583,8 +2583,8 @@ describe("Circle tag tests @group3", async () => {
     );
 
     it(
-        "circle where through point depends on center (INT-4)",
-        { tags: principle("INT-4") },
+        "circle where through point depends on center (INTERACTION-1.4)",
+        { tags: principle("INTERACTION-1.4") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

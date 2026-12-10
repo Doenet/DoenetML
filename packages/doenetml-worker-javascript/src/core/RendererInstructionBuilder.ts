@@ -1108,7 +1108,7 @@ export class RendererInstructionBuilder {
         this.componentsToRender[entryIdx] = { children: [] };
 
         // a blank takes no action: it is not drawn in a graph, and can't be
-        // dragged or clicked (VAL-5)
+        // dragged or clicked (VALUES-1.2)
         const actions: Record<string, any> = {};
         for (const actionName of missing
             ? []

@@ -385,7 +385,7 @@ export class CountAmongSiblingsDependency extends Dependency {
  * what comes before the section) in the parameters it needs before it can
  * expand, such as `<sequence to="$s.sectionNumber"/>` after the section `s`.
  * Read through the parent's children, that was a circular dependency, and
- * the document failed to load (DIAG-5, #2578 item 1). And since it reads one
+ * the document failed to load (DIAGNOSTICS-2.5, #2578 item 1). And since it reads one
  * sibling, not all of them, a numbering that reads the sibling's own count in
  * turn costs one dependency per item rather than one per item and sibling
  * before it.
@@ -717,7 +717,7 @@ export class ValueDependency extends Dependency {
  * `returnChildGroups`), are decided by the DoenetML alone, rather than by
  * values that can change (`partsDecidedByDoenetML`, `canChange`). A
  * definition whose diagnostic can come from either reads it to set the
- * level (DIAG-2, `levelFromSource`).
+ * level (DIAGNOSTICS-2.2, `levelFromSource`).
  *
  * With `dimension: true`, it asks of their dimension, not their value
  * (`dimensionChangeContext`): a drag or write changes a point's value or a
@@ -778,7 +778,7 @@ export class DecidedByDoenetMLDependency extends ChildDependency {
  * in that attribute of this component, are decided by the DoenetML alone
  * (`contentCanChange`, `pathHasIndexThatCanChange`): the level of a
  * diagnostic that something is missing from it, an action's target or a
- * collect's source (DIAG-2, `levelFromSource`). The indices are read from
+ * collect's source (DIAGNOSTICS-2.2, `levelFromSource`). The indices are read from
  * the reference as written (`$ml.xs[$i]`), as a path once resolved holds
  * only their values. Like `decidedByDoenetML`, it is decided once, the first
  * time it is read; a component not made yet can change.

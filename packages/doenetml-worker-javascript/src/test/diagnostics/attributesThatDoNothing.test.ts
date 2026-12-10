@@ -543,9 +543,9 @@ describe("A size it can't read as written @group4", () => {
 
     it(
         "a size from a reference is read as the same size written out, as it changes too",
-        { tags: principle("VAL-3") },
+        { tags: principle("VALUES-1.1") },
         async () => {
-            // VAL-3: each written size beside the same size from a reference;
+            // VALUES-1.1: each written size beside the same size from a reference;
             // only the written one is warned of
             const doenetML = `<mathInput name="mi" prefill="6"/>
 <textInput name="ti" prefill="5px"/>

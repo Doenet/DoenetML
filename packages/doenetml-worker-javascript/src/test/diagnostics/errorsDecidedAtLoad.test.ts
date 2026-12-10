@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * DIAG-7 (D38): an error is decided when the document loads, from the
+ * DIAGNOSTICS-1.1 (D38): an error is decided when the document loads, from the
  * DoenetML alone, so no error appears while a reader works. Each document
  * below has content that is made only after an interaction (a case that is
  * not true yet, an iteration of a repeat whose length starts at 0), with an
@@ -326,8 +326,8 @@ const documents: [string, string, string[]][] = [
 ];
 
 describe(
-    "Errors are decided when the document loads (DIAG-7) @group4",
-    { tags: principle("DIAG-7") },
+    "Errors are decided when the document loads (DIAGNOSTICS-1.1) @group4",
+    { tags: principle("DIAGNOSTICS-1.1") },
     () => {
         for (const [label, body, codes] of documents) {
             it(label, async () => {
@@ -413,8 +413,8 @@ const inOptions: [string, string, string, string[]][] = [
 ];
 
 describe(
-    "Errors are decided when the document loads, in an option not picked (DIAG-7) @group4",
-    { tags: principle("DIAG-7") },
+    "Errors are decided when the document loads, in an option not picked (DIAGNOSTICS-1.1) @group4",
+    { tags: principle("DIAGNOSTICS-1.1") },
     () => {
         for (const [label, outside, content, codes] of inOptions) {
             it(label, async () => {
@@ -495,8 +495,8 @@ describe("What is not a literal is decided when the content is made, as before @
 });
 
 describe(
-    "How many entries a value makes a list hold (DIAG-2, DIAG-7) @group4",
-    { tags: [...principle("DIAG-2", "DIAG-7"), "internal"] },
+    "How many entries a value makes a list hold (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1) @group4",
+    { tags: [...principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1"), "internal"] },
     () => {
         async function setup(doenetML: string) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -588,8 +588,8 @@ describe(
 );
 
 describe(
-    "A select whose literals keep it from selecting (DIAG-7) @group4",
-    { tags: principle("DIAG-7") },
+    "A select whose literals keep it from selecting (DIAGNOSTICS-1.1) @group4",
+    { tags: principle("DIAGNOSTICS-1.1") },
     () => {
         it("is reported at load, and takes the error from its mark when made, selecting nothing", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -649,16 +649,16 @@ describe(
 );
 
 /**
- * SEL-8 (#2508 part 5, #2506): a warning about what the author wrote is
+ * CHOICES-2.8 (#2508 part 5, #2506): a warning about what the author wrote is
  * reported at load in every case, option and iteration template, picked or
  * not, at its line, as an error is. What a reference written there names
  * is decided when the document loads, as is an attribute a copy doesn't
  * have (`doenet-e0004`).
  */
-describe("Warnings decided at load, in content made later (SEL-8) @group4", () => {
+describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4", () => {
     // A reference that can never name anything is an error at load (D75),
     // the same in every case, option and iteration template, picked or not
-    // (DIAG-7).
+    // (DIAGNOSTICS-1.1).
     const errorsIn: [string, string, string, string][] = [
         [
             "a literal index that names nothing",
@@ -688,8 +688,13 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
     ];
     for (const [label, outside, content, code] of errorsIn) {
         it(
-            `${label} is an error (DIAG-1, DIAG-7)`,
-            { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+            `${label} is an error (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)`,
+            {
+                tags: [
+                    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+                    "changed",
+                ],
+            },
             async () => {
                 for (const [where, doenetML] of [
                     ["a case", `${before}${outside}${inCase(content)}`],
@@ -712,7 +717,7 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
 
     // What the load can't prove names nothing stays a warning: a false error
     // is worse than a missed one (D75 items 2 and 3). Never an error, in
-    // every case, option and iteration template, picked or not (DIAG-7).
+    // every case, option and iteration template, picked or not (DIAGNOSTICS-1.1).
     const warningsIn: [string, string, string, string[], string[]][] = [
         [
             "a property after an index into a repeat",
@@ -765,8 +770,8 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
         warningCodes,
     ] of warningsIn) {
         it(
-            `${label} stays a warning (DIAG-1, DIAG-7)`,
-            { tags: principle("DIAG-1", "DIAG-7") },
+            `${label} stays a warning (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)`,
+            { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1") },
             async () => {
                 for (const [where, doenetML] of [
                     ["a case", `${before}${outside}${inCase(content)}`],
@@ -792,8 +797,8 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
     }
 
     it(
-        "an alias a tag declares is a property it has (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "an alias a tag declares is a property it has (DIAGNOSTICS-2.1)",
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             // `value` of a `<vector>` is an alias: not an error at load, as
             // a false error is worse than a missed one (D75 item 3)
@@ -814,7 +819,7 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
 
     it(
         "an attribute an extend doesn't have is an error, decided at load",
-        { tags: principle("SEL-8", "DIAG-7") },
+        { tags: principle("CHOICES-2.8", "DIAGNOSTICS-1.1") },
         async () => {
             const outside = `<math name="m1">1</math>`;
             const content = `<text extend="$m1" bar="1"/>`;
@@ -861,7 +866,7 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
  * A reference that is an error at load (D75), written in an attribute: the
  * error is at the reference, and the tag is made, with a blank in the
  * reference's place, as a tag with an attribute it doesn't have is made
- * (D76 decision 5; DIAG-4, DIAG-5). An attribute can't show an error, and
+ * (D76 decision 5; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). An attribute can't show an error, and
  * the tag isn't in error, so it isn't the error in its place.
  */
 describe("A reference that is an error, in an attribute @group4", () => {
@@ -918,8 +923,13 @@ describe("A reference that is an error, in an attribute @group4", () => {
     ];
     for (const [label, outside, content, reference] of shapes) {
         it(
-            `${label}: the error is at the reference, and the tag is made (DIAG-4, DIAG-5)`,
-            { tags: [...principle("DIAG-4", "DIAG-5"), "changed:D75"] },
+            `${label}: the error is at the reference, and the tag is made (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5)`,
+            {
+                tags: [
+                    ...principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                    "changed",
+                ],
+            },
             async () => {
                 const doenetML = `${outside}${content}`;
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -941,8 +951,8 @@ describe("A reference that is an error, in an attribute @group4", () => {
     }
 
     it(
-        "is a blank in its place: a condition is false and a credit none, not read as if unwritten (DIAG-5)",
-        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        "is a blank in its place: a condition is false and a credit none, not read as if unwritten (DIAGNOSTICS-2.5)",
+        { tags: [...principle("DIAGNOSTICS-2.5"), "changed"] },
         async () => {
             const doenetML = `<conditionalContent name="cc"><case condition="$typo"><p name="p1">case</p></case><else><p name="p2">else</p></else></conditionalContent>
 <answer name="ans"><mathInput name="mi"/><award credit="$typo2"><when>$mi=1</when></award></answer>
@@ -991,8 +1001,8 @@ describe("A reference that is an error, in an attribute @group4", () => {
     );
 
     it(
-        "a label's `for` in a graph, which the label ignores, leaves the label (DIAG-5)",
-        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        "a label's `for` in a graph, which the label ignores, leaves the label (DIAGNOSTICS-2.5)",
+        { tags: [...principle("DIAGNOSTICS-2.5"), "changed"] },
         async () => {
             const doenetML = `<graph><label name="l" for="$typo">hi</label></graph>`;
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1012,8 +1022,13 @@ describe("A reference that is an error, in an attribute @group4", () => {
     );
 
     it(
-        "in a case not shown and an iteration not made, is reported at load, and the tag is made when shown (DIAG-5, DIAG-7)",
-        { tags: [...principle("DIAG-5", "DIAG-7"), "changed:D75"] },
+        "in a case not shown and an iteration not made, is reported at load, and the tag is made when shown (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-1.1"),
+                "changed",
+            ],
+        },
         async () => {
             for (const content of [
                 `<point name="P" styleNumber="$typo">(1,2)</point>`,
@@ -1073,7 +1088,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     // show an error among their children. The tag is made, with a blank in
     // the reference's place, as before D75, and the error, reported at the
     // reference, is shown once, after the outermost such tag, in the nearest
-    // tag that shows it (a `<p>`, the document), or below a `<graph>` (DIAG-5).
+    // tag that shows it (a `<p>`, the document), or below a `<graph>` (DIAGNOSTICS-2.5).
 
     /** What each diagnostic marks in `doenetML`. */
     function marked(doenetML: string, diagnostics: any[]) {
@@ -1118,10 +1133,14 @@ describe("A reference that is an error, in a tag that can't show an error @group
         };
     }
 
-    const tags = [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"];
+    const tags = [
+        ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+        "changed",
+        "internal",
+    ];
 
     it(
-        "in a math in a paragraph: the math is made with a blank, the error after it (DIAG-1, DIAG-5)",
+        "in a math in a paragraph: the math is made with a blank, the error after it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p">a <math name="m">$typo + 1</math> b</p>`;
@@ -1138,7 +1157,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a math list, a property its tag doesn't have: the list is made with a blank entry (DIAG-1, DIAG-5)",
+        "in a math list, a property its tag doesn't have: the list is made with a blank entry (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<math name="x">1</math><p name="p"><mathList name="l">1 $x.bogus 3</mathList></p>`;
@@ -1153,7 +1172,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a line in a graph, and a point's coordinate: made with a blank, the errors below the board (DIAG-1, DIAG-5)",
+        "in a line in a graph, and a point's coordinate: made with a blank, the errors below the board (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<graph name="g"><line name="l">$typo</line><point name="P">($typo2, 1)</point><point name="Q">(2,3)</point></graph>`;
@@ -1188,7 +1207,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a condition of an answer: the answer keeps its input and its other awards, the error after it (DIAG-1, DIAG-5)",
+        "in a condition of an answer: the answer keeps its input and its other awards, the error after it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<answer name="a"><mathInput name="mi"/><award><when>$mi = $typo</when></award><award credit="0.5"><when>$mi = 2</when></award></answer>`;
@@ -1220,7 +1239,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "as an award's content, or a response to consider: the answer is made, the award gives no credit (DIAG-1, DIAG-5)",
+        "as an award's content, or a response to consider: the answer is made, the award gives no credit (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             for (const doenetML of [
@@ -1263,7 +1282,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "directly in a paragraph, or a tag made from it there: the error in its place (DIAG-1, DIAG-5)",
+        "directly in a paragraph, or a tag made from it there: the error in its place (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<math name="x">1</math><p name="p">[$typo]</p><p name="q">[<math extend="$x.bogus"/>]</p><function name="f">t</function><p name="r">[$$f.bogus(2)]</p>`;
@@ -1286,7 +1305,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in an attribute: the tag is made, the error after it (DIAG-1, DIAG-5)",
+        "in an attribute: the tag is made, the error after it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><point name="P" styleNumber="$typo">(1,2)</point></p><graph name="g"><point name="Q" styleNumber="$typo2">(3,4)</point></graph>`;
@@ -1302,11 +1321,15 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a case not shown: reported at load, shown with the case once it is (DIAG-1, DIAG-5, DIAG-7)",
+        "in a case not shown: reported at load, shown with the case once it is (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
         {
             tags: [
-                ...principle("DIAG-1", "DIAG-5", "DIAG-7"),
-                "changed:D75",
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                ),
+                "changed",
                 "internal",
             ],
         },
@@ -1349,7 +1372,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a repeat: shown with each iteration, reported once (DIAG-1, DIAG-5)",
+        "in a repeat: shown with each iteration, reported once (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></p>`;
@@ -1367,7 +1390,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a list made by a repeat: shown once, after the list (DIAG-1, DIAG-5)",
+        "in a list made by a repeat: shown once, after the list (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="p"><mathList name="l"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></mathList></p>`;
@@ -1379,8 +1402,14 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "a copy of the paragraph shows the error again, reported once (DIAG-4, DIAG-5)",
-        { tags: [...principle("DIAG-4", "DIAG-5"), "changed:D75", "internal"] },
+        "a copy of the paragraph shows the error again, reported once (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const doenetML = `<p name="p1"><math name="m">$typo + 1</math></p><p name="p2" extend="$p1"/><p name="p3">$m</p>`;
             const { errors, childTypes, sv } = await load(doenetML);
@@ -1393,7 +1422,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a paragraph in a feedback, a cell, an answer: they are kept, the error after the outermost (DIAG-1, DIAG-5)",
+        "in a paragraph in a feedback, a cell, an answer: they are kept, the error after the outermost (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         { tags: [...tags, "internal"] },
         async () => {
             // An error made at load is handed up past a paragraph, and the
@@ -1431,7 +1460,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
     );
 
     it(
-        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAG-5, DIAG-7)",
+        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
         { tags: [...tags, "internal"] },
         async () => {
             const doenetML = `<p name="q">q</p><repeat name="r" for="1 2" valueName="v"><feedback><p>$v $typo</p></feedback></repeat>`;

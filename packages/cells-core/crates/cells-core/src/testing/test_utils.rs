@@ -138,7 +138,7 @@ pub fn load_error(source: &str) -> (&'static str, String) {
 
 /// The cycle a loaded document reports: the message of its
 /// `doenet-e0005`, if it has one. A cycle boxes the component it names,
-/// so the rest of the document loads (DIAG-5).
+/// so the rest of the document loads (DIAGNOSTICS-2.5).
 pub fn cycle_of(doc: &crate::Document) -> Option<String> {
     doc.diagnostics()
         .iter()

@@ -249,11 +249,11 @@ makes: a text piece as written, a reference's or a child's value.
   and blank text beside one reference leaves it a reference. An element
   among its children (`<text>We <text>could</text></text>`) stays
   refused: building it under a value's children is an open question
-  (COMP-1).
+  (PLACEMENT-1.1).
 
 ## Amendment: an element inside a `<text>` is built and joined, 2026-12-08
 
-A user decision for `<text>` alone; COMP-1 otherwise stays on hold. An
+A user decision for `<text>` alone; PLACEMENT-1.1 otherwise stays on hold. An
 element among a `<text>`'s children (`<text>We <text>could</text> be
 $b.</text>`, `<text><q>Hello,</q> said the <em>cow</em>.</text>`) is
 built, as a `<label>`'s element children are (ADR 0075), and the text's
@@ -290,7 +290,7 @@ element children in the tick.
 
 ## Migration note, 2026-12-09 (ADR 0113)
 
-The amendment's "COMP-1 otherwise stays on hold" is superseded: an
+The amendment's "PLACEMENT-1.1 otherwise stays on hold" is superseded: an
 element in any value position is its value written there, read as a
 reference to it (ADR 0113). A `<text>` keeps its own reading, joining
 each element as it shows in text.

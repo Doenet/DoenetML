@@ -47,9 +47,9 @@ const derivingChildResultsInProgress: WeakMap<
  * The references, as written and quoted (`` `$r1` ``), of the children a
  * `<matrix>` does not take when each is a `<tabular>`'s `<row>` it names, or
  * `undefined` otherwise. A `<row>` is a tabular's row by where it is written
- * (TYPE-1), as in a `<setup>`, so a matrix that references it drops it; its
+ * (TYPES-2.1), as in a `<setup>`, so a matrix that references it drops it; its
  * message says so and how to write a row of a matrix there (#2781
- * decision 3, DIAG-3).
+ * decision 3, DIAGNOSTICS-2.3).
  */
 function tabularRowsReferenced(
     parent: any,
@@ -702,12 +702,12 @@ const INPUTS_NOT_ON_INPUT = [
 ];
 
 /**
- * A reference to an input reads as the input's value (REF-1a): `$mi` in a
+ * A reference to an input reads as the input's value (REFERENCES-1.3): `$mi` in a
  * `<text>` is mi's math, shown as text. So does an input that a reference
  * to a wrapper holding it alone brings (`$g` of a `<group>` holding one
  * `<mathInput>`, `<group extend="$g"/>`, each iteration of `$r` of a
  * `<repeat>`, `$r[1]`, `$cc`: a wrapper of one stands for its component,
- * COLL-3, REF-1a as amended for #2727), in a tag that reads its children
+ * LISTS-2.4, REFERENCES-1.3 as amended for #2727), in a tag that reads its children
  * rather than shows them: one whose class does not
  * render its children (a `<text>`, a `<number>`, a `<math>`, a `<sum>`, a
  * `<point>`, …). Most of these take an input already, through its adapter
@@ -722,7 +722,7 @@ const INPUTS_NOT_ON_INPUT = [
  * Only an input made by a reference (a shadow) is read this way: one
  * written in such a tag is an error at load (`doenet-e0100`). A tag that
  * shows its children (a `<p>`, a `<label>`) takes the input itself, which a
- * reference to a wrapper holding it shows there, linked (REF-1a). Nor an
+ * reference to a wrapper holding it shows there, linked (REFERENCES-1.3). Nor an
  * input whose value is an array (a `<choiceInput>`'s `selectedValues`),
  * which has no one component type.
  *
@@ -748,7 +748,7 @@ async function substituteValueOfReferencedInput({
     ) {
         return undefined;
     }
-    // a wrapper of one stands for its component (COLL-3); a wrapper of
+    // a wrapper of one stands for its component (LISTS-2.4); a wrapper of
     // several is content, read as is (`<text>$g</text>` of a group holding
     // an input and more stays the type mismatch it was). What it holds is
     // its active replacements: those past `replacementsToWithhold` are
@@ -802,7 +802,7 @@ async function substituteValueOfReferencedInput({
         componentInfoObjects.publicStateVariableInfo[child.componentType]
             ?.stateVariableDescriptions[variable];
     // a `<slider>`'s `value` is of its `type`, decided when the document
-    // loads (`doenetAttributes.propertyTypes`, TYPE, D45)
+    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1, D45)
     const valueType =
         description?.createComponentOfType ??
         child.doenetAttributes?.propertyTypes?.[variable];

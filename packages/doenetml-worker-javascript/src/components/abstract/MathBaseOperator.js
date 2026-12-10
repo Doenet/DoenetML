@@ -53,7 +53,7 @@ export default class MathOperator extends MathComponent {
 
     /**
      * Whether the operator counts its operands rather than computing from
-     * their values (`<count>`), so a missing operand is counted (VAL-5)
+     * their values (`<count>`), so a missing operand is counted (VALUES-1.2)
      * rather than making the result missing (D40).
      */
     static countsMissingOperands = false;
@@ -304,7 +304,7 @@ export default class MathOperator extends MathComponent {
 
                 // A numeric operator computes a number, which can't hold a
                 // blank, so a missing number operand makes it missing (D40,
-                // VAL-5, #2460): `<sum>` or `<mean>` of `<numberList>1
+                // VALUES-1.2, #2460): `<sum>` or `<mean>` of `<numberList>1
                 // $nothing 3</numberList>` is `＿`, not `NaN`, while every
                 // other operand is a number too. An operator forced symbolic,
                 // or one with a symbolic operand, holds the blank (`<sum>$nothing

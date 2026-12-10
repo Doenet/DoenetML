@@ -94,8 +94,8 @@ describe("An index after a property @group4", async () => {
     ];
 
     it(
-        "selects an entry of the property's value, as of a math holding it (NAME-2, REF-1)",
-        { tags: [...principle("NAME-2"), "changed:D80"] },
+        "selects an entry of the property's value, as of a math holding it (NAMES-1.3, REFERENCES-1.2)",
+        { tags: [...principle("NAMES-1.3"), "changed"] },
         async () => {
             const { core, scoreState, diagnostics, doenetML } =
                 await check(TABLE);
@@ -112,8 +112,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "names nothing past the entries, silently, and in a value with no entries, with a warning (NAME-2, DIAG-1)",
-        { tags: principle("NAME-2", "DIAG-1") },
+        "names nothing past the entries, silently, and in a value with no entries, with a warning (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: principle("NAMES-1.3", "DIAGNOSTICS-2.1") },
         async () => {
             const { diagnostics } = await check([
                 ["$P.coords[3]", "＿"],
@@ -134,8 +134,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a property whose value is a list, but whose type has no entries, names nothing (NAME-2, DIAG-1)",
-        { tags: principle("NAME-2", "DIAG-1") },
+        "a property whose value is a list, but whose type has no entries, names nothing (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: principle("NAMES-1.3", "DIAGNOSTICS-2.1") },
         async () => {
             // A choice's `feedbacks` holds a list, but is typed as one
             // feedback: the index is reported, by the type, as `$n.value[1]`
@@ -152,8 +152,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a property whose value is a subset reports the index, as a subset does (NAME-2, DIAG-1)",
-        { tags: principle("NAME-2", "DIAG-1") },
+        "a property whose value is a subset reports the index, as a subset does (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: principle("NAMES-1.3", "DIAGNOSTICS-2.1") },
         async () => {
             // A subset of the reals is a math type, but a subset has no
             // entries: `$s[1]` of a `<subsetOfReals>` is `w0100`, and so is
@@ -175,8 +175,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a line has no coords, and a math no tuple, which name nothing, an error at load (NAME-2, DIAG-1)",
-        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D75"] },
+        "a line has no coords, and a math no tuple, which name nothing, an error at load (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { diagnostics } = await check([
                 ["$l.coords[1]", ""],
@@ -190,8 +190,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "selects the entry in an award, a case and a repeat (NAME-2)",
-        { tags: [...principle("NAME-2"), "changed:D80"] },
+        "selects the entry in an award, a case and a repeat (NAMES-1.3)",
+        { tags: [...principle("NAMES-1.3"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx, text, diagnostics } =
                 await load(`
@@ -240,8 +240,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "selects the entry of a property whose type is decided at load, and warns for one with no entries (NAME-2, TYPE-1)",
-        { tags: [...principle("NAME-2", "TYPE-1"), "changed:D80"] },
+        "selects the entry of a property whose type is decided at load, and warns for one with no entries (NAMES-1.3, TYPES-2.1)",
+        { tags: [...principle("NAMES-1.3", "TYPES-2.1"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx, text, diagnostics } =
                 await load(`
@@ -270,8 +270,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "selects the entry of an answer's current response, as of its submitted one, not a response by position (NAME-2)",
-        { tags: [...principle("NAME-2"), "changed:D80"] },
+        "selects the entry of an answer's current response, as of its submitted one, not a response by position (NAMES-1.3)",
+        { tags: [...principle("NAMES-1.3"), "changed"] },
         async () => {
             // `currentResponse` names the one response (D84), so an index
             // after it selects the entries of its value (D80), as after
@@ -312,11 +312,11 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "selects the entry of a property whose value is a list, live and after a reload (NAME-2, TYPE-1)",
-        { tags: [...principle("NAME-2", "TYPE-1"), "changed:D80"] },
+        "selects the entry of a property whose value is a list, live and after a reload (NAMES-1.3, TYPES-2.1)",
+        { tags: [...principle("NAMES-1.3", "TYPES-2.1"), "changed"] },
         async () => {
             // D80 item 1: "the entries of a list". A response holding a list
-            // (typed at load, TYPE-1), a list-typed property
+            // (typed at load, TYPES-2.1), a list-typed property
             // (`matrixSize`), and one of a list's entry
             // (`$ml[1].functionSymbols`). They were `w0100`.
             const doenetML = `
@@ -381,8 +381,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "follows an index from a value, and the point as it moves (NAME-2, VAL-1)",
-        { tags: principle("NAME-2", "VAL-1") },
+        "follows an index from a value, and the point as it moves (NAMES-1.3, PROPERTIES-1.1)",
+        { tags: principle("NAMES-1.3", "PROPERTIES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx, text, diagnostics } =
                 await load(`
@@ -418,8 +418,8 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a write through the index changes that entry of the property, also through a list entry and an extend (INT-2)",
-        { tags: [...principle("INT-2"), "changed:D80"] },
+        "a write through the index changes that entry of the property, also through a list entry and an extend (INTERACTION-1.2)",
+        { tags: [...principle("INTERACTION-1.2"), "changed"] },
         async () => {
             const doenetML = `
     <point name="P">(3,4)</point>
@@ -464,15 +464,20 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAME-2, DIAG-1, DIAG-2)",
-        { tags: [...principle("NAME-2", "DIAG-1", "DIAG-2"), "changed:D80"] },
+        "an index after an alias of an array's entry selects the entries of that entry's value (D80, NAMES-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        {
+            tags: [
+                ...principle("NAMES-1.3", "DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2"),
+                "changed",
+            ],
+        },
         async () => {
             // `x` stands for `x1`, a choice input's `selectedValue` for
             // `selectedValue1`. An index after either reads that entry's
             // value by D27, never the array's other entries, by the
             // maintainer's decision on #2844 (D80 supersedes #2518's record
             // that `$P.x[2]` is `x2`). A scalar has no entries: `w0100`, an
-            // info where the reader can change the value (DIAG-2).
+            // info where the reader can change the value (DIAGNOSTICS-2.2).
             const doenetML = `
     <point name="P">(3,4)</point>
     <graph><point name="G">(3,4)</point></graph>
@@ -530,7 +535,7 @@ describe("An index after a property @group4", async () => {
                 "warning doenet-w0100 $P.x1[2]",
                 "warning doenet-w0100 $P.y[1]",
                 "warning doenet-w0100 $P.x[1][1]",
-                // the index comes from an input, so it can change (DIAG-2)
+                // the index comes from an input, so it can change (DIAGNOSTICS-2.2)
                 "info doenet-w0100 $P.x[$i]",
                 "info doenet-w0100 $G.x[2]",
                 "warning doenet-w0100 $pl[2].x[2]",
@@ -565,7 +570,7 @@ describe("An index after a property @group4", async () => {
 
             // A write through the alias's index names nothing, so the point
             // keeps its coordinates. The input bound to the point makes its
-            // value one the reader changes, so the index is an info (DIAG-2).
+            // value one the reader changes, so the index is an info (DIAGNOSTICS-2.2).
             const written = await load(`
     <point name="P">(3,4)</point>
     <mathInput name="w" bindValueTo="$P.x[1]"/>

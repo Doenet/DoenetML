@@ -611,7 +611,7 @@ describe("Specifying single variant tests @group1", async () => {
       <!-- item is a select of texts in every option, so $s.item names a
       text (#2450). A one-pick select stands for what it picks, so a select
       of numbers here would be a number in one option and a text in the
-      others, an error (#2745 item 3, COLL-1, D74) -->
+      others, an error (#2745 item 3, LISTS-1.3, D74) -->
       <option><p name="p">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
       <option><p name="p">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>

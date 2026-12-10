@@ -274,7 +274,7 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
                 },
                 // whether each distribution's parameters are written in the
                 // DoenetML, which makes a diagnostic about them a warning
-                // rather than an info (DIAG-2)
+                // rather than an info (DIAGNOSTICS-2.2)
                 ...samplingParametersDecidedDependencies(),
                 rng: {
                     dependencyType: "value",
@@ -298,9 +298,9 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
          * be drawn from, so its values are NaN) is an error, as every
          * selection's failure is (D39, `selectError`): what it draws from is
          * decided by the DoenetML, or comes from another selection, and never
-         * changes (SEL-1). A notice that drawing is slow, or a problem with
+         * changes (CHOICES-2.1). A notice that drawing is slow, or a problem with
          * parameters when it selects none, keeps the level the parameters
-         * give (DIAG-2, `withSamplingLevels`).
+         * give (DIAGNOSTICS-2.2, `withSamplingLevels`).
          */
         function selectionDiagnostics(dependencyValues, diagnostics) {
             const failure = randomNumbersSelectionFailure({
@@ -344,7 +344,7 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
             ]);
             if (kept) {
                 // Still check the parameters it was made from, as when it
-                // was first made, so a reload reports the same (DIAG-6,
+                // was first made, so a reload reports the same (DIAGNOSTICS-2.6,
                 // #2506). Asking for none draws nothing.
                 const { diagnostics } = sampleFromRandomNumbers({
                     ...dependencyValues,

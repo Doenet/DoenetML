@@ -202,7 +202,7 @@ describe("a composite reports its own failure rather than losing it @group4", ()
                 ).length,
             ).eq(1);
             // A failure after load is a bug, which the end-of-load assertion
-            // reports (DIAG-7): in production it is a warning.
+            // reports (DIAGNOSTICS-1.1): in production it is a warning.
             expect(
                 takeErrorsReportedAfterLoad().map((error) =>
                     error.message.includes(INJECTED),
@@ -286,7 +286,7 @@ describe("a composite reports its own failure rather than losing it @group4", ()
                 ).length,
             ).eq(1);
             // A failure after load is a bug, which the end-of-load assertion
-            // reports (DIAG-7): in production it is a warning.
+            // reports (DIAGNOSTICS-1.1): in production it is a warning.
             expect(
                 takeErrorsReportedAfterLoad().map((error) =>
                     error.message.includes(INJECTED),
@@ -355,7 +355,7 @@ describe("a composite reports its own failure rather than losing it @group4", ()
                 ).length,
             ).eq(1);
             // A failure after load is a bug, which the end-of-load assertion
-            // reports (DIAG-7): in production it is a warning.
+            // reports (DIAGNOSTICS-1.1): in production it is a warning.
             expect(
                 takeErrorsReportedAfterLoad().map((error) =>
                     error.message.includes(INJECTED),

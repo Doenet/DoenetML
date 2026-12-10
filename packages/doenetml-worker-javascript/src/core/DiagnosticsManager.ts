@@ -12,7 +12,7 @@ type ConditionEntry = {
 
 /**
  * What happens to an error reported after the document has loaded
- * ({@link DiagnosticsManager.markLoaded}), which DIAG-7 forbids: an error is
+ * ({@link DiagnosticsManager.markLoaded}), which DIAGNOSTICS-1.1 forbids: an error is
  * decided at load, from the DoenetML alone (D38, #2463).
  *
  * - `"assert"`, in tests, or in Node in development
@@ -45,7 +45,7 @@ export function defaultErrorsAfterLoad(): ErrorsAfterLoad {
  * ({@link setConditionDiagnostics}) is there while the condition holds and
  * the component is shown ({@link isShown}), so a diagnostic caused by values
  * that can change appears and goes away with its cause (B33). A warning or
- * error a condition gives, which comes from what the author wrote (DIAG-2),
+ * error a condition gives, which comes from what the author wrote (DIAGNOSTICS-2.2),
  * is reported whether or not the component is shown, and stays once the
  * component is deleted (#2506).
  */
@@ -76,7 +76,7 @@ export class DiagnosticsManager {
      * The authored diagnostics (warnings and errors) that conditions of
      * components since deleted gave, by dedup key. An authored diagnostic
      * says the DoenetML should change, so it stays once reported, whether
-     * or not its content is still shown (DIAG-1, SEL-8, #2506), as when a
+     * or not its content is still shown (DIAGNOSTICS-2.1, CHOICES-2.8, #2506), as when a
      * case that held it is no longer chosen.
      */
     _keptAuthored: Map<string, ConditionEntry>;
@@ -92,7 +92,7 @@ export class DiagnosticsManager {
      * on its conditions is reported. Core sets it: a component inside content
      * a composite withholds, as a `<conditionalContent>` withholds a case not
      * chosen, explains nothing about what is shown, and a reload, which does
-     * not make it, reports none of it (DIAG-6).
+     * not make it, reports none of it (DIAGNOSTICS-2.6).
      */
     isShown: (componentIdx: number) => boolean;
     /**
@@ -102,7 +102,7 @@ export class DiagnosticsManager {
     sources: readonly string[] = [];
     /**
      * Whether the document has loaded ({@link markLoaded}). After that, an
-     * error is a bug (DIAG-7), handled as {@link errorsAfterLoad} says.
+     * error is a bug (DIAGNOSTICS-1.1), handled as {@link errorsAfterLoad} says.
      */
     loaded = false;
     /** What happens to an error reported after load ({@link ErrorsAfterLoad}). */
@@ -215,7 +215,7 @@ export class DiagnosticsManager {
 
     /**
      * Mark the end of load: the document's components are made and its first
-     * render is decided. Every error is decided by then (DIAG-7), so one
+     * render is decided. Every error is decided by then (DIAGNOSTICS-1.1), so one
      * reported after it is a bug, handled as {@link errorsAfterLoad} says.
      * One reported at load and again later, as when its content is made, is
      * the same one, kept once, and is not reported again.
@@ -370,12 +370,12 @@ export class DiagnosticsManager {
      * replacing what it gave before: `diagnostics` while the condition holds,
      * `[]` once it ends (B33).
      *
-     * For a diagnostic caused by values that can change (DIAG-2), which
-     * explains why part of a document shows nothing *now* (DIAG-1): it is to
+     * For a diagnostic caused by values that can change (DIAGNOSTICS-2.2), which
+     * explains why part of a document shows nothing *now* (DIAGNOSTICS-2.1): it is to
      * appear when its condition starts and go away when it ends, and while it
      * holds there is one of it, however many times it is decided again. A
      * reload, which decides it once from the current state, then reports the
-     * same (DIAG-6).
+     * same (DIAGNOSTICS-2.6).
      *
      * `condition` names what is decided, such as `"typeChange"`, and is
      * scoped to the component. A diagnostic two components give — two
@@ -396,7 +396,7 @@ export class DiagnosticsManager {
             this.assertDiagnosticIsValid(diagnostic);
         }
         // A condition comes from values that can change, so it gives no
-        // error (DIAG-2, DIAG-7); one it gives after load is a bug.
+        // error (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1); one it gives after load is a bug.
         if (this.loaded) {
             const previousKeys = new Set(
                 (
@@ -566,7 +566,7 @@ export class DiagnosticsManager {
 /**
  * Whether `diagnostic` is authored: a warning or an error, which says the
  * DoenetML should change, rather than an info, which explains what values
- * give now (DIAG-1, DIAG-2), or an accessibility diagnostic, which is about
+ * give now (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2), or an accessibility diagnostic, which is about
  * what is shown.
  */
 function isAuthored(diagnostic: DiagnosticRecord): boolean {
@@ -632,7 +632,7 @@ function withoutExplainedIndexInfos(
 
 /**
  * The codes that say why an index names nothing whatever their level: an
- * info when the value they are about can change (DIAG-2), as `doenet-w0100`
+ * info when the value they are about can change (DIAGNOSTICS-2.2), as `doenet-w0100`
  * for an index into a math from an input, which explains the tag's
  * `doenet-i0054` as its warning does.
  */

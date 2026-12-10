@@ -22,7 +22,7 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static additionalSchemaChildren = ["string"];
 
     // The white space between references separates angles (`$a $b`), as in
-    // a list written as text (VAL-12), so the sugar sees it.
+    // a list written as text (LISTS-1.6), so the sugar sees it.
     static includeBlankStringChildren = true;
     static removeBlankStringChildrenPostSugar = true;
 
@@ -39,7 +39,7 @@ export default class ConstrainToAngles extends ConstraintComponent {
     static returnSugarInstructions() {
         let sugarInstructions = super.returnSugarInstructions();
 
-        // Angles written as text and references are a list (VAL-12, angles
+        // Angles written as text and references are a list (LISTS-1.6, angles
         // decided on review of #2733): the text is split as a list's is,
         // by commas if there is one outside brackets, else by spaces, so
         // `pi/4 3pi/4`, `0, pi/2, pi` and `$a $b` are each two or three

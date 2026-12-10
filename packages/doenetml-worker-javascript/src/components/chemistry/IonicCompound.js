@@ -75,7 +75,7 @@ export default class IonicCompound extends InlineComponent {
                 },
                 // whether the ions are written in the DoenetML, so charges
                 // that don't form a compound are a warning, or come from
-                // values that can change, so they are an info (DIAG-2)
+                // values that can change, so they are an info (DIAGNOSTICS-2.2)
                 ionsDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: ["ions"],

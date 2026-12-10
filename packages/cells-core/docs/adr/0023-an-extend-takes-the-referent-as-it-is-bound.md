@@ -12,7 +12,7 @@ element of the same scope (reached by an index, from another repeat or
 choice, or an element the compile made) is refused with a diagnostic; a
 bare extend of it still aliases.
 
-We chose this because an extend is the same component (REF-6 of the
+We chose this because an extend is the same component (REFERENCES-1.8 of the
 principles, Tier 1: "every reference inside the extended subtree means
 what it means in the source, through any number of chained extends"),
 and the cells core had been re-planning the referent's attributes where
@@ -55,7 +55,7 @@ no diagnostic.
   an inherited `hide`. Planners change nothing: a planner that reads
   `ctx.base()`'s children and plans them gets the right scope.
 - A point that extends another and writes one coordinate takes the
-  other from the referent's `(a, b)` children, as REF-3 says ("an
+  other from the referent's `(a, b)` children, as REFERENCES-1.5 says ("an
   attribute you don't write comes from x"); it used to default it to 0.
 - Refusing override-extends across a scope is an ADR 0021 choice: a wrong
   answer with no diagnostic becomes a reported gap. Supporting them

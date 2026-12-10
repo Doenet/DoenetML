@@ -74,7 +74,7 @@ export default class Collect extends CompositeComponent {
         attributes.componentType = {
             createComponentOfType: "text",
             description: "Component type of descendants to collect.",
-            // A tag name, matched exactly (NAME-0, D62); one written in
+            // A tag name, matched exactly (NAMES-1.1, D62); one written in
             // another case is corrected at load, with `doenet-w0197`, for
             // now (`correctAttributeNameCase` in `convertNormalizedDast.ts`).
             valueNamesComponentType: true,
@@ -94,7 +94,7 @@ export default class Collect extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2). The `hide`, `fixed`
+        // A collection's settings are its own (LISTS-2.3). The `hide`, `fixed`
         // and `disabled` written on a `<collect>` go to what it collects, so
         // its own are those it takes from where it is, and its own `hide`
         // (`$c.hide`, which a list form has) is not set.
@@ -239,7 +239,7 @@ export default class Collect extends CompositeComponent {
                     // content of a case no longer active: what the composite
                     // makes changed, so it is missing by a value, an info,
                     // and collects nothing, as on a reload, which doesn't
-                    // make it (DIAG-2, DIAG-6, #2506).
+                    // make it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, #2506).
                     return {
                         setValue: { sourceName: "" },
                         conditionDiagnostics: [
@@ -256,7 +256,7 @@ export default class Collect extends CompositeComponent {
                     // a composite, missing now because what the composite
                     // makes depends on values that can change (`$cc.S` while
                     // the case holding `S` is not active, with a condition
-                    // from an input), is an info (DIAG-2). When what the
+                    // from an input), is an info (DIAGNOSTICS-2.2). When what the
                     // composite makes cannot change (a case whose condition
                     // is `false`), it is decided by the DoenetML, a warning,
                     // whatever the values in it, or a reader's writes to
@@ -300,7 +300,7 @@ export default class Collect extends CompositeComponent {
                 },
                 // whether `componentType` is written in the DoenetML: a
                 // warning then, and an info when it comes from a value that
-                // can change (DIAG-2)
+                // can change (DIAGNOSTICS-2.2)
                 componentTypeDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["componentType"],
@@ -313,7 +313,7 @@ export default class Collect extends CompositeComponent {
                 if (dependencyValues.componentTypeAttr !== null) {
                     const cType =
                         dependencyValues.componentTypeAttr.stateValues.value;
-                    // Matched exactly, as a tag is (NAME-0, D62). One written
+                    // Matched exactly, as a tag is (NAMES-1.1, D62). One written
                     // in another case was corrected at load, with a warning;
                     // one that comes from a value that can change is not, and
                     // gets the suggestion.
@@ -496,7 +496,7 @@ export default class Collect extends CompositeComponent {
             },
         };
 
-        // The number of items, what it collects (COLL-2, D41 decision 2).
+        // The number of items, what it collects (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "collectedComponents",
         });
@@ -660,7 +660,7 @@ export default class Collect extends CompositeComponent {
 
         // The `<collect>`'s `styleNumber` fills in for a component that
         // sets none; it does not override one the component sets
-        // (D29's container model, CTX-5).
+        // (D29's container model, INHERITANCE-1.5).
         const collectedAttributes =
             component.attributes.styleNumber &&
             (await collectedSetsStyle(
@@ -995,7 +995,7 @@ export default class Collect extends CompositeComponent {
 /**
  * Whether what a `<collect>` collects sets its own style, which the
  * collect's `styleNumber` then does not override (D29's container model,
- * CTX-5).
+ * INHERITANCE-1.5).
  *
  * An entry of a list (`listInd`) sets one when its source or its list does
  * (`entryPresentation`, the list's `styleNumber`). Its source's style counts

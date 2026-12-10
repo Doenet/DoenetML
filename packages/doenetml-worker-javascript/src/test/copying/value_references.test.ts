@@ -616,8 +616,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         });
 
         it(
-            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPE, D45)",
-            { tags: principle("TYPE") },
+            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1, D45)",
+            { tags: principle("TYPES-1.1") },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -667,7 +667,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // A text choice is written, so `selectedValue` is a text from
                 // the start, before the case holding it is shown: the type is
                 // the DoenetML's, never the value's, and the references are made
-                // once, as texts (TYPE, D45).
+                // once, as texts (TYPES-1.1, D45).
                 expect(await state()).eqls({
                     x: 1,
                     y: true,
@@ -2141,8 +2141,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             }
 
             it(
-                "is a blank math in a comparison, equal to nothing (VAL-5, D88)",
-                { tags: [...principle("VAL-5"), "changed:D88"] },
+                "is a blank math in a comparison, equal to nothing (VALUES-1.2, D88)",
+                { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
@@ -2290,7 +2290,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it(
                 "an answer gives no credit for two missing values, or one and a blank input",
-                { tags: [...principle("ANS-2"), "changed:D88"] },
+                { tags: [...principle("ANSWERS-1.2"), "changed"] },
                 async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
@@ -2546,8 +2546,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
 
             it(
-                "a boolean operator reads it as not true, and is never blank (VAL-5, D88)",
-                { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+                "a boolean operator reads it as not true, and is never blank (VALUES-1.2, D88)",
+                { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
                 async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
@@ -2615,8 +2615,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
 
             it(
-                "behaves the same in a repeat and a group as at document level (VAL-5, D88)",
-                { tags: [...principle("VAL-5"), "changed:D88"] },
+                "behaves the same in a repeat and a group as at document level (VALUES-1.2, D88)",
+                { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     const block = (prefix: string, i: string, j: string) => `
       <boolean name="${prefix}eq">$l[${i}] = $l[${j}]</boolean>
@@ -2742,8 +2742,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
 
             it(
-                "is missing when its entry is withheld (VAL-5, D88)",
-                { tags: [...principle("VAL-5"), "changed:D88"] },
+                "is missing when its entry is withheld (VALUES-1.2, D88)",
+                { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     // When `numSamples` drops, `<sampleRandomNumbers>` withholds
                     // the samples it no longer has rather than removing them, so
@@ -2857,7 +2857,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     responses: submittedResponses.map((r: any) =>
                         r?.tree !== undefined ? r.tree : r,
                     ),
-                    // decided at load (TYPE-2)
+                    // decided at load (TYPES-2.2)
                     types: await responseTypes(core, ansIdx),
                     credit: stateVariables[ansIdx].stateValues.creditAchieved,
                     numResponses:
@@ -3129,7 +3129,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 ).toHaveLength(1);
                 // The type of `$mc.values[1]` is known only once the module
                 // is made, so the answer's types aren't decided, and a
-                // reference to them would be an error at load (TYPE-3).
+                // reference to them would be an error at load (TYPES-2.3).
                 expect(await submitted(core, directIdx)).eqls({
                     responses: [1, 1],
                     types: undefined,
@@ -3171,7 +3171,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it(
                 "a variable that holds null is recorded as a blank, one with no value as the empty value of its type",
-                { tags: [...principle("ANS-2"), "changed:D88"] },
+                { tags: [...principle("ANSWERS-1.2"), "changed"] },
                 async () => {
                     // A `selectedValue` a copy made the reference for holds
                     // nothing once the selected choice is withheld, and is
@@ -3289,7 +3289,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // is recorded as a missing boolean, `false`, as `<boolean/>`
                 // is (D52 decision 1). What it names is known only as the
                 // document runs, so the answer's types aren't decided
-                // (TYPE-3).
+                // (TYPES-2.3).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <number name="n">3</number>
@@ -3311,7 +3311,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it(
                 "a missing tag is one blank response, whether it is a considerAsResponses's child, in an award or the answer's input",
-                { tags: [...principle("ANS-2"), "changed:D88"] },
+                { tags: [...principle("ANSWERS-1.2"), "changed"] },
                 async () => {
                     // A missing tag (D37; here an index past the end, from a
                     // value, which may name something later, D75 item 2;

@@ -277,7 +277,7 @@ fn entry_wire(
 }
 
 /// Reference `p`, an entry of a value list whose entries are `kind`, when
-/// it names a value of another type (REF-5, ADR 0064 §3): shown as a text
+/// it names a value of another type (REFERENCES-2.2, ADR 0064 §3): shown as a text
 /// in a text list; a type mix, the missing value with a warning, where a
 /// boolean meets a number or a math (D47) or a number, a math, a text or
 /// a point meets a boolean (D47, D68); in a number list, a text the
@@ -300,7 +300,7 @@ fn fit_entry(
             Some(ctx.type_mix(Some(p), &message))
         }
         // A text is the number it writes, as math reads it, else missing
-        // (REF-5, D69; ADR 0064 §3).
+        // (REFERENCES-2.2, D69; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);

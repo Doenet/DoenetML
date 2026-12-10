@@ -16,12 +16,12 @@ import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
  * A `<list>` of components with no typed list (D-B of PR 69): objects such as
  * `<atom>`s or `<line>`s, or content such as `<p>`s and `<group>`s kept
  * whole as records (D46 part 2), stays a `<list>`, and is this class: a
- * collection (COLL-1's many things) built as a composite, as a `<shuffle>`
+ * collection (LISTS-1.3's many things) built as a composite, as a `<shuffle>`
  * is, that keeps its items in the order written. So, as for a `<shuffle>`:
  * an index picks an item (`$l[2]`), `numItems` counts them, a name or a
- * property after it is its own (COLL-2), a `<list>` or other collection in
+ * property after it is its own (LISTS-2.3), a `<list>` or other collection in
  * it is flattened into its items, a `<group>` of several is one item, and a
- * `<sort>` or `<shuffle>` of it flattens it (COLL-4). It shows its items with
+ * `<sort>` or `<shuffle>` of it flattens it (LISTS-2.5). It shows its items with
  * commas between them when they are objects, and one after another when
  * they are content (D46 part 1 item 12; the load sets `asList` false for
  * content).

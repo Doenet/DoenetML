@@ -329,7 +329,7 @@ export default class Sort extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         Object.assign(
@@ -382,7 +382,7 @@ export default class Sort extends CompositeComponent {
             },
         };
 
-        // The number of items, what it sorts (COLL-2, D41 decision 2).
+        // The number of items, what it sorts (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "sortedValues",
         });
@@ -397,7 +397,7 @@ export default class Sort extends CompositeComponent {
         workspace,
         nComponents,
     }) {
-        // Items not of one type, decided at load (COLL-4): the error.
+        // Items not of one type, decided at load (LISTS-2.5): the error.
         const errorResult = reorderErrorReplacements({
             component,
             nComponents,

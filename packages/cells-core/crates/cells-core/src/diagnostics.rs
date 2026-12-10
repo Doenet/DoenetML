@@ -21,7 +21,7 @@ use crate::dast::NodeId;
 pub enum Kind {
     /// An element that could not be built, which stands as an `_error`
     /// component, or a mistake the DoenetML proves in one that was (D75,
-    /// D76 item 5): either way shown as an error box (DIAG-8).
+    /// D76 item 5): either way shown as an error box (DIAGNOSTICS-1.2).
     Error,
     /// An element that was built but likely does not do what its author meant.
     Warning,

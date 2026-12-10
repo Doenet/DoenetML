@@ -436,7 +436,7 @@ export class StatePersistence {
      * source has drawn since, so it is held though a reload would draw the
      * same. A `copy` carries no reader state (D33): its snapshot holds only
      * what it made from a property or a list entry (`holdsValue`), which
-     * keeps the value it was made with (CPY-5), and it is otherwise held
+     * keeps the value it was made with (COPIES-1.5), and it is otherwise held
      * only for what decided what it made. With
      * the snapshot it holds what decided what the copy made, where a copy
      * made again could decide otherwise: whether a copy written as a
@@ -467,7 +467,7 @@ export class StatePersistence {
             if (
                 // A copy made now that decides its type change otherwise,
                 // as an info naming another value while it still shows
-                // nothing, would report another info after a reload (DIAG-6)
+                // nothing, would report another info after a reload (DIAGNOSTICS-2.6)
                 typeChange?.key === madeTypeChange?.key &&
                 typeChange?.diagnostic?.message ===
                     madeTypeChange?.diagnostic?.message &&

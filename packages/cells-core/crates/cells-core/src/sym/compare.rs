@@ -85,7 +85,7 @@ pub struct CompareOpts {
     /// Each side of a pair expanded first (`expandOnCompare`), likewise.
     pub expand: bool,
     /// A blank matches a blank (`matchBlanks`, D88 items 2 and 8), so
-    /// `x + ＿` equals `x + ＿`; otherwise a blank equals nothing (VAL-5).
+    /// `x + ＿` equals `x + ＿`; otherwise a blank equals nothing (VALUES-1.2).
     pub match_blanks: bool,
 }
 

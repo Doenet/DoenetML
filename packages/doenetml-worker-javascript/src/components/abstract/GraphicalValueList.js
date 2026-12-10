@@ -603,7 +603,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                     }
                     if (dependencyValues.child) {
                         // a blank coordinate of a math child that isn't
-                        // coordinates takes no write (INT-1, #2778)
+                        // coordinates takes no write (INTERACTION-1.1, #2778)
                         if (
                             dependencyValues.child.length === 1 &&
                             !childNotCoordinates(
@@ -969,7 +969,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
             dependencies.globalDependencies = {
                 ...dependencies.globalDependencies,
                 // whether the children are written in the DoenetML, for the
-                // level of `doenet-i0053` (DIAG-2)
+                // level of `doenet-i0053` (DIAGNOSTICS-2.2)
                 childrenDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: listClass.listChildGroups.map((x) => x.group),
@@ -1046,7 +1046,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                     return { success: false };
                 }
                 // an entry that is blank as it isn't coordinates (a math
-                // holding an array) takes no write (INT-1, #2778)
+                // holding an array) takes no write (INTERACTION-1.1, #2778)
                 if (
                     mathEntryNotCoordinates(
                         args,
@@ -1059,7 +1059,7 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
                 const current = written[arrayKey] ?? before;
-                // An edit can't change an entry's dimension (INT-1, D85
+                // An edit can't change an entry's dimension (INTERACTION-1.1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
                 // dimension is its own (D53 item 1).
@@ -1247,7 +1247,7 @@ const ADAPTED_VALUE_NAMES = ["coordsShadow", "displacementShadow"];
  * array, a set or an interval: `$m` of `[3,4]` in `<line through="$m
  * (1,2)">`): its first coordinate, which would be the whole value. The
  * entry is blank, with `doenet-i0053` (`mathEntryNotCoordinates`), and so
- * is its coordinate here, which takes no write (INT-1, #2778).
+ * is its coordinate here, which takes no write (INTERACTION-1.1, #2778).
  */
 export function childNotCoordinates(dependencyValues, dim) {
     const child = dependencyValues.child?.[0];

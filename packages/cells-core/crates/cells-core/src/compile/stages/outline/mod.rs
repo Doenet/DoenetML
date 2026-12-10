@@ -490,7 +490,7 @@ impl<'a> Outlining<'a> {
                 Some(StructureKind::Repeat { .. })
             );
         // An extend of a repeat would need its template cloned, which no
-        // stage does; refused rather than built empty (REF-7). A type
+        // stage does; refused rather than built empty (REFERENCES-1.9). A type
         // whose items follow its table alone (ADR 0091) has nothing in
         // its body to clone: its copy aliases the table.
         if repeats && !component_type.def().flags.derived_items && d.attr(el, "extend").is_some() {
@@ -499,7 +499,7 @@ impl<'a> Outlining<'a> {
             )));
         }
         // The same name for an iteration's value and its index would make
-        // one of them unreachable (COMP-5).
+        // one of them unreachable (REPEATS-1.1).
         if repeats {
             let rd = self.rd();
             if let (Some(v), Some(i)) = (

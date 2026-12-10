@@ -14,9 +14,9 @@ vi.mock("hyperformula");
 
 /**
  * The leftovers of #2672 (#2677, PR 68 of #2509): stand-ins read through
- * composites (D69), a number made from a text in content (REF-5, VAL-5),
- * writing back through an angle and a number made from a text (INT-1), the
- * diagnostics of an extend given children (D71, DIAG-1), an unlinked copy of
+ * composites (D69), a number made from a text in content (REFERENCES-2.2, VALUES-1.2),
+ * writing back through an angle and a number made from a text (INTERACTION-1.1), the
+ * diagnostics of an extend given children (D71, DIAGNOSTICS-2.1), an unlinked copy of
  * a text as a number, children written on a copy of a value or an object
  * (D78 decision 2), and an angle made from a text (D78 decision 3, in
  * `value_pairs.test.ts`).
@@ -134,8 +134,8 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
     }
 
     it(
-        "<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const d = await load(
                 `<conditionalContent name="cc"><case condition="true"><label>true</label></case></conditionalContent><boolean name="b">$cc</boolean>`,
@@ -170,12 +170,12 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
 });
 
 describe(
-    "A text in content (D68, REF-5) @group4",
-    { tags: principle("REF-5") },
+    "A text in content (D68, REFERENCES-2.2) @group4",
+    { tags: principle("REFERENCES-2.2") },
     () => {
         it(
             "a text in a <group> in a <booleanList> is a blank with w0203, as directly in the list (#2677 item 2)",
-            { tags: principle("VAL-5") },
+            { tags: principle("VALUES-1.2") },
             async () => {
                 const message =
                     "doenet-w0203: `$t` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$t = true`.";
@@ -191,7 +191,7 @@ describe(
 
         it(
             "<number>$t</number> of a text that isn't a number is missing with an info, and follows the text (#2677 item 3)",
-            { tags: principle("VAL-5") },
+            { tags: principle("VALUES-1.2") },
             async () => {
                 const d = await load(`
 <textInput name="ti" prefill="hello"/>
@@ -246,8 +246,8 @@ describe("What stands in as more than a text is not one (D69, #2677 item 4) @gro
         ["an <m>", `<m name="x">x</m>`, "m"],
     ]) {
         it(
-            `<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VAL-5, D88)`,
-            { tags: [...principle("VAL-5"), "changed:D88"] },
+            `<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VALUES-1.2, D88)`,
+            { tags: [...principle("VALUES-1.2"), "changed"] },
             async () => {
                 const d = await load(`${source}<boolean name="b">$x</boolean>`);
                 expect(d.diagnostics()).eqls([
@@ -260,9 +260,12 @@ describe("What stands in as more than a text is not one (D69, #2677 item 4) @gro
     }
 });
 
-describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
-    it("through an angle made from a math (#2677 item 5)", async () => {
-        const d = await load(`
+describe(
+    "Writing back (INTERACTION-1.1) @group4",
+    { tags: principle("INTERACTION-1.1") },
+    () => {
+        it("through an angle made from a math (#2677 item 5)", async () => {
+            const d = await load(`
 <math name="m">pi/2</math>
 <angle name="a" extend="$m"/>
 <mathInput name="mi">$a</mathInput>
@@ -271,17 +274,17 @@ describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
 <math name="mm" extend="$a2"/>
 <mathInput name="mi2">$mm</mathInput>
 `);
-        expect(d.diagnostics()).eqls([]);
-        await d.setMath("mi", "1");
-        expect((await d.stateValue("m", "value")).tree).eq(1);
-        expect((await d.stateValue("a", "radians")).tree).eq(1);
-        await d.setMath("mi2", "2");
-        expect((await d.stateValue("m2", "value")).tree).eq(2);
-        expect((await d.stateValue("a2", "radians")).tree).eq(2);
-    });
+            expect(d.diagnostics()).eqls([]);
+            await d.setMath("mi", "1");
+            expect((await d.stateValue("m", "value")).tree).eq(1);
+            expect((await d.stateValue("a", "radians")).tree).eq(1);
+            await d.setMath("mi2", "2");
+            expect((await d.stateValue("m2", "value")).tree).eq(2);
+            expect((await d.stateValue("a2", "radians")).tree).eq(2);
+        });
 
-    it("through an angle given its radians or degrees", async () => {
-        const d = await load(`
+        it("through an angle given its radians or degrees", async () => {
+            const d = await load(`
 <math name="m">pi/2</math>
 <angle name="a" radians="$m"/>
 <mathInput name="mi">$a</mathInput>
@@ -291,20 +294,20 @@ describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
 <angle name="t" through="(1,0) (0,0) (0,1)"/>
 <mathInput name="mit">$t</mathInput>
 `);
-        expect(d.diagnostics()).eqls([]);
-        await d.setMath("mi", "1");
-        expect((await d.stateValue("m", "value")).tree).eq(1);
-        await d.setMath("mid", "\\pi");
-        expect((await d.stateValue("dm", "value")).tree).eq(180);
-        // an angle its points measure is not changed
-        await d.setMath("mit", "1");
-        expect((await d.stateValue("t", "radians")).evaluate_to_constant()).eq(
-            Math.PI / 2,
-        );
-    });
+            expect(d.diagnostics()).eqls([]);
+            await d.setMath("mi", "1");
+            expect((await d.stateValue("m", "value")).tree).eq(1);
+            await d.setMath("mid", "\\pi");
+            expect((await d.stateValue("dm", "value")).tree).eq(180);
+            // an angle its points measure is not changed
+            await d.setMath("mit", "1");
+            expect(
+                (await d.stateValue("t", "radians")).evaluate_to_constant(),
+            ).eq(Math.PI / 2);
+        });
 
-    it("through a number made from a text input or a text (#2677 item 6)", async () => {
-        const d = await load(`
+        it("through a number made from a text input or a text (#2677 item 6)", async () => {
+            const d = await load(`
 <textInput name="ti" prefill="3"/>
 <number name="N" extend="$ti"/>
 <mathInput name="mi" bindValueTo="$N"/>
@@ -314,19 +317,19 @@ describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
 <number name="N3">$ti</number>
 <mathInput name="mi3" bindValueTo="$N3"/>
 `);
-        expect(d.diagnostics()).eqls([]);
-        await d.setMath("mi", "7");
-        expect(await d.stateValue("ti", "value")).eq("7");
-        expect(await d.stateValue("N", "value")).eq(7);
-        await d.setMath("mi2", "9");
-        expect(await d.stateValue("t", "value")).eq("9");
-        await d.setMath("mi3", "2");
-        expect(await d.stateValue("ti", "value")).eq("2");
-        expect(await d.stateValue("N", "value")).eq(2);
-    });
+            expect(d.diagnostics()).eqls([]);
+            await d.setMath("mi", "7");
+            expect(await d.stateValue("ti", "value")).eq("7");
+            expect(await d.stateValue("N", "value")).eq(7);
+            await d.setMath("mi2", "9");
+            expect(await d.stateValue("t", "value")).eq("9");
+            await d.setMath("mi3", "2");
+            expect(await d.stateValue("ti", "value")).eq("2");
+            expect(await d.stateValue("N", "value")).eq(2);
+        });
 
-    it("not a NaN, which a text can't hold as a number: the input snaps back", async () => {
-        const d = await load(`
+        it("not a NaN, which a text can't hold as a number: the input snaps back", async () => {
+            const d = await load(`
 <textInput name="ti" prefill="3"/>
 <number name="N">$ti</number>
 <mathInput name="mi" bindValueTo="$N"/>
@@ -334,23 +337,24 @@ describe("Writing back (INT-1) @group4", { tags: principle("INT-1") }, () => {
 <number name="N2" extend="$t"/>
 <mathInput name="mi2" bindValueTo="$N2"/>
 `);
-        await d.setMath("mi", "x");
-        expect(await d.stateValue("ti", "value")).eq("3");
-        expect(await d.stateValue("N", "value")).eq(3);
-        await d.setMath("mi2", "x");
-        expect(await d.stateValue("t", "value")).eq("4");
-        // and the number made from the text is still edited after
-        await d.setMath("mi2", "7");
-        expect(await d.stateValue("t", "value")).eq("7");
-        expect(await d.stateValue("N2", "value")).eq(7);
-        expect(d.diagnostics()).eqls([]);
-    });
-});
+            await d.setMath("mi", "x");
+            expect(await d.stateValue("ti", "value")).eq("3");
+            expect(await d.stateValue("N", "value")).eq(3);
+            await d.setMath("mi2", "x");
+            expect(await d.stateValue("t", "value")).eq("4");
+            // and the number made from the text is still edited after
+            await d.setMath("mi2", "7");
+            expect(await d.stateValue("t", "value")).eq("7");
+            expect(await d.stateValue("N2", "value")).eq(7);
+            expect(d.diagnostics()).eqls([]);
+        });
+    },
+);
 
-describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", () => {
+describe("The diagnostics of an extend given children (D71, DIAGNOSTICS-2.1) @group4", () => {
     it(
         "a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, D71 item 8)",
-        { tags: principle("DIAG-1") },
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const d = await load(`
 <boolean name="b">true</boolean>
@@ -385,7 +389,7 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 
     it(
         "an extend of a <slider>, a <codeEditor> or another input not built on _input given children suggests copy, as an input's does (#2677 item 9)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3") },
         async () => {
             const d = await load(`
 <slider name="s"/>
@@ -405,7 +409,7 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 
     it(
         "an extend of a test of its children given children suggests no form (#2677 item 9)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3") },
         async () => {
             const d = await load(`
 <isNumber name="a">5</isNumber>
@@ -431,7 +435,7 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 
     it(
         "the children quoted are written so the form works (#2677 item 9)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3") },
         async () => {
             const d = await load(
                 '<math name="m">x</math><math extend="$m">`y`</math>' +
@@ -463,7 +467,7 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
 
     it(
         "a <booleanInput> made from a point is e0065, suggesting no input (#2677 item 10)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3") },
         async () => {
             const d = await load(`
 <point name="P">(1,2)</point>
@@ -478,7 +482,7 @@ describe("The diagnostics of an extend given children (D71, DIAG-1) @group4", ()
     );
 });
 
-describe("An unlinked copy of a text as a number follows what the text holds (CPY-5, #2677 item 11) @group4", () => {
+describe("An unlinked copy of a text as a number follows what the text holds (COPIES-1.5, #2677 item 11) @group4", () => {
     it("from a text that isn't a number at first", async () => {
         const d = await load(`
 <textInput name="ti" prefill="hello"/>
@@ -499,7 +503,7 @@ describe("An unlinked copy of a text as a number follows what the text holds (CP
 
     it(
         "a copy of a property still holds its value",
-        { tags: principle("CPY-5") },
+        { tags: principle("COPIES-1.5") },
         async () => {
             const d = await load(`
 <textInput name="ti" prefill="3"/>
@@ -632,8 +636,8 @@ describe("Children written on a copy of a value or an object replace its content
     });
 
     it(
-        "a container's children are still added after the source's (REF-4)",
-        { tags: [...principle("REF-4"), "internal"] },
+        "a container's children are still added after the source's (REFERENCES-1.6)",
+        { tags: [...principle("REFERENCES-1.6"), "internal"] },
         async () => {
             const d = await load(`
 <p name="p">a</p>

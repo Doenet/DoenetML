@@ -147,7 +147,7 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         expect(html).not.toContain("dast-error");
     });
 
-    test("every error shows as a box, a reference's in its place (DIAG-8)", async () => {
+    test("every error shows as a box, a reference's in its place (DIAGNOSTICS-1.2)", async () => {
         const html = await renderSource(
             `<p>a $zz b</p>` +
                 `<p>c <math foo="1">x</math> d</p>` +

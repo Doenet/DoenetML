@@ -448,7 +448,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 m6: "7",
                 m8: "3",
             });
-            // `$P.x` is a math, as a point declares (TYPE, D45)
+            // `$P.x` is a math, as a point declares (TYPES-1.1, D45)
             expect(await d.texts(["p3"])).eqls({ p3: "1" });
             expect(await d.replacedBy("p5")).eqls(["_error"]);
             expect(await d.replacedBy("p7")).eqls(["math"]);
@@ -501,10 +501,10 @@ describe("A reference written as a tag of a composite is decided when the docume
     );
 
     // A one-shown-thing in a case or pick stands for what it shows (D72,
-    // COLL-1), so a tag made from the case or pick is made from that.
+    // LISTS-1.3), so a tag made from the case or pick is made from that.
     it(
         "a pick holding a conditionalContent is held to the same rules",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -791,8 +791,14 @@ describe("A reference written as a tag of a composite is decided when the docume
     );
 
     it(
-        "a tag whose reference names nothing, more than one thing, or a property its source does not have is the error in its place, as a bare one is (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "a tag whose reference names nothing, more than one thing, or a property its source does not have is the error in its place, as a bare one is (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             // Each names nothing whatever the document does, so each is the error
             // at load, in place of the tag (D75; warnings with a blank before).
@@ -855,8 +861,14 @@ describe("A reference written as a tag of a composite is decided when the docume
     );
 
     it(
-        "a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag; one its tag doesn't have is the error (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "a property none of the components a composite holds has is missing, with a warning, for a scalar or a list tag; one its tag doesn't have is the error (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const d = await setup(`
 <group name="g"><text>a</text></group>
@@ -874,7 +886,7 @@ describe("A reference written as a tag of a composite is decided when the docume
             // a `<number>` has no `nothing` whatever the document does, so
             // `$n.nothing` is the error (D75): the list, which can't show it,
             // is made with a blank, as before, and the error is shown after
-            // it (DIAG-5)
+            // it (DIAGNOSTICS-2.5)
             expect(await d.texts(["p1", "p2", "m3", "p4"])).eqls({
                 p1: "＿",
                 p2: "＿",
@@ -1608,7 +1620,7 @@ describe("What still changes at run time, without changing what the component is
 
     it(
         "an extend in what it is of, or extends of each other",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -1618,7 +1630,7 @@ describe("What still changes at run time, without changing what the component is
 `);
             // The else of `cc` holds two components, decided when the document
             // loads, for the tag in each case of `cc`, reported then though the
-            // case is not shown (DIAG-7), and only that: not circular too, once
+            // case is not shown (DIAGNOSTICS-1.1), and only that: not circular too, once
             // made. The extends of `c1` and `c2`, and of `k1`, `k2` and
             // `k3`, are circular, an error at each extend, decided when the
             // document loads over every case (B32, #2439,
@@ -1821,10 +1833,10 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point from a choiceInput is missing, with an info, while no choice or several are selected",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // #2546 item 8: it was `(0, 0)`, made from no value, or the first
-            // of several (VAL-5, D37).
+            // of several (VALUES-1.2, D37).
             const d = await setup(`
 <choiceInput name="ci" selectMultiple><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
 <graph><point extend="$ci" name="Q"/></graph>
@@ -1998,9 +2010,9 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point copied from a choiceInput is decided when made, as one copied from a mathInput is",
-        { tags: [...principle("CPY-5"), "internal"] },
+        { tags: [...principle("COPIES-1.5"), "internal"] },
         async () => {
-            // CPY-1: a copy's link is cut. Made while nothing is selected, it
+            // COPIES-1.1: a copy's link is cut. Made while nothing is selected, it
             // stays missing; on `main` it became the first selection's value.
             const d = await setup(`
 <choiceInput name="ci" selectMultiple><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
@@ -2024,11 +2036,11 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point from a tally's categories is an error, with several or none",
-        { tags: [...principle("TYPE-1"), "internal"] },
+        { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             // The same rule: a tally's categories are numbers or texts, so a
             // point is `e0065` (D36). Their type is decided when the document
-            // loads (TYPE-1), a text for a tally with none, so a point is an
+            // loads (TYPES-2.1), a text for a tally with none, so a point is an
             // error with none too, where it was missing with `i0061` while its
             // type was worked out from its values. On `main` before #2440 both
             // were `(0, 0)`.

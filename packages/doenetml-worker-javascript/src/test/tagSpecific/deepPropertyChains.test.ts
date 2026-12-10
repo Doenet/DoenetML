@@ -12,7 +12,7 @@ vi.mock("hyperformula");
  * Deep property chains (D19, decided December 2026; Doenet/DoenetML#2810):
  * each step after a property is a property of the value so far, so
  * `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex` is
- * (VAL-1, NAME-2). A list's own properties still come first (D59), and a
+ * (PROPERTIES-1.1, NAMES-1.3). A list's own properties still come first (D59), and a
  * step that names nothing gets the warning a single property gets (D75).
  */
 describe("Deep property chains @group4", async () => {
@@ -116,8 +116,8 @@ describe("Deep property chains @group4", async () => {
     }
 
     it(
-        "a property after a vertex, a point of a line, a vector's head or a circle's center is that point's (VAL-1, NAME-2)",
-        { tags: principle("VAL-1", "NAME-2") },
+        "a property after a vertex, a point of a line, a vector's head or a circle's center is that point's (PROPERTIES-1.1, NAMES-1.3)",
+        { tags: principle("PROPERTIES-1.1", "NAMES-1.3") },
         async () => {
             const diagnostics = await check([
                 // worked before: a coordinate or index after one property
@@ -147,8 +147,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a property after a point's property is that value's, as after a math (VAL-1)",
-        { tags: principle("VAL-1") },
+        "a property after a point's property is that value's, as after a math (PROPERTIES-1.1)",
+        { tags: principle("PROPERTIES-1.1") },
         async () => {
             const diagnostics = await check([
                 ["$Q.latex", "\\left( \\frac{1}{2}, 2 \\right)"],
@@ -166,8 +166,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a list's own properties come first: a property after a property's list names nothing (D59, COLL-2)",
-        { tags: principle("COLL-2") },
+        "a list's own properties come first: a property after a property's list names nothing (D59, LISTS-2.3)",
+        { tags: principle("LISTS-2.3") },
         async () => {
             const diagnostics = await check([
                 ["$l.points.x", "＿"],
@@ -183,8 +183,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a property after a property's list that the load cannot see is not a chain, and is still reported (D59, COLL-2, DIAG-1)",
-        { tags: principle("COLL-2", "DIAG-1") },
+        "a property after a property's list that the load cannot see is not a chain, and is still reported (D59, LISTS-2.3, DIAGNOSTICS-2.1)",
+        { tags: principle("LISTS-2.3", "DIAGNOSTICS-2.1") },
         async () => {
             const { text, diagnostics } = await load(`
     <repeat name="r" for="1"><point name="P">(1,2)</point></repeat>
@@ -198,8 +198,13 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a step of a chain that names nothing gets the diagnostic a single property gets, naming the reference (D75, DIAG-1, DIAG-3)",
-        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
+        "a step of a chain that names nothing gets the diagnostic a single property gets, naming the reference (D75, DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3"),
+                "changed",
+            ],
+        },
         async () => {
             // A first step the point's tag doesn't have is the error at load
             // (D75). A step after a property's value, or after an index, is
@@ -226,8 +231,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain after an index past the end names nothing, as the index alone does (NAME-2)",
-        { tags: principle("NAME-2") },
+        "a chain after an index past the end names nothing, as the index alone does (NAMES-1.3)",
+        { tags: principle("NAMES-1.3") },
         async () => {
             const diagnostics = await check([
                 ["$l.points[3]", "＿"],
@@ -240,8 +245,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain after an entry of a list is a property of that entry's value (VAL-1, NAME-2, DIAG-1)",
-        { tags: principle("VAL-1", "NAME-2", "DIAG-1") },
+        "a chain after an entry of a list is a property of that entry's value (PROPERTIES-1.1, NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: principle("PROPERTIES-1.1", "NAMES-1.3", "DIAGNOSTICS-2.1") },
         async () => {
             const { text, type, diagnostics } = await load(`
     <graph name="gr"><point>(3,2)</point><point>(5,4)</point></graph>
@@ -303,8 +308,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain follows its source as it moves (VAL-1)",
-        { tags: principle("VAL-1") },
+        "a chain follows its source as it moves (PROPERTIES-1.1)",
+        { tags: principle("PROPERTIES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx, text } = await load(`
     ${SHAPES}
@@ -328,8 +333,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain written as a tag follows its source as it moves (VAL-1)",
-        { tags: principle("VAL-1") },
+        "a chain written as a tag follows its source as it moves (PROPERTIES-1.1)",
+        { tags: principle("PROPERTIES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx, text, diagnostics } =
                 await load(`
@@ -360,8 +365,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain read in an attribute, and written as a tag (VAL-1, NAME-2)",
-        { tags: principle("VAL-1", "NAME-2") },
+        "a chain read in an attribute, and written as a tag (PROPERTIES-1.1, NAMES-1.3)",
+        { tags: principle("PROPERTIES-1.1", "NAMES-1.3") },
         async () => {
             const { text, sv, diagnostics } = await load(`
     ${SHAPES}
@@ -384,8 +389,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain through a run-time index follows the index (NAME-2)",
-        { tags: principle("NAME-2") },
+        "a chain through a run-time index follows the index (NAMES-1.3)",
+        { tags: principle("NAMES-1.3") },
         async () => {
             const { text, type } = await load(`
     ${SHAPES}
@@ -410,11 +415,11 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain written as a tag follows a run-time index (NAME-2)",
+        "a chain written as a tag follows a run-time index (NAMES-1.3)",
         // The reference to the rest of a chain written as a tag was once
         // made a child of itself in the resolver, which then hung on an
         // index change (`failOnResolverParentCycle`)
-        { tags: [...principle("NAME-2"), "internal"] },
+        { tags: [...principle("NAMES-1.3"), "internal"] },
         async () => {
             const guard = failOnResolverParentCycle();
             onTestFinished(() => guard.mockRestore());
@@ -454,8 +459,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain after an entry of a vector's xs is a property of that math, and a write reaches the displacement (VAL-1, COLL-2, INT-2)",
-        { tags: principle("VAL-1", "COLL-2", "INT-2") },
+        "a chain after an entry of a vector's xs is a property of that math, and a write reaches the displacement (PROPERTIES-1.1, LISTS-2.3, INTERACTION-1.2)",
+        { tags: principle("PROPERTIES-1.1", "LISTS-2.3", "INTERACTION-1.2") },
         async () => {
             const { text, type, diagnostics } = await load(`
     <graph><vector name="v" tail="(1,1)" head="(4,5)"/></graph>
@@ -499,8 +504,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a write through a chain whose last step is invertible moves the source (INT-2, VAL-2)",
-        { tags: principle("INT-2", "VAL-2") },
+        "a write through a chain whose last step is invertible moves the source (INTERACTION-1.2, PROPERTIES-1.2)",
+        { tags: principle("INTERACTION-1.2", "PROPERTIES-1.2") },
         async () => {
             const { text, sv, type } = await load(`
     ${SHAPES}
@@ -519,8 +524,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain is read again from saved state (INT-2)",
-        { tags: principle("INT-2", "storage") },
+        "a chain is read again from saved state (INTERACTION-1.2)",
+        { tags: principle("INTERACTION-2.1") },
         async () => {
             const doenetML = `
     ${SHAPES}
@@ -548,8 +553,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain whose run-time index is empty is info i0018, as its first step alone is; one written as a literal is a warning (DIAG-1, DIAG-2)",
-        { tags: principle("DIAG-1", "DIAG-2") },
+        "a chain whose run-time index is empty is info i0018, as its first step alone is; one written as a literal is a warning (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics, type } = await load(`
     <point name="P">(3,4)</point>
@@ -609,8 +614,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain whose index is written as one that selects nothing is a warning, as its first step alone is (DIAG-1, DIAG-2)",
-        { tags: principle("DIAG-1", "DIAG-2") },
+        "a chain whose index is written as one that selects nothing is a warning, as its first step alone is (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const diagnostics = await check([
                 ["$Q.xs[0]", "＿"],
@@ -624,8 +629,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a step an item lacks is a warning while the run-time index before it selects nothing, as the DoenetML decides it (D75, DIAG-1, DIAG-2)",
-        { tags: principle("DIAG-1", "DIAG-2") },
+        "a step an item lacks is a warning while the run-time index before it selects nothing, as the DoenetML decides it (D75, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics } = await load(`
     <point name="P">(3,4)</point>

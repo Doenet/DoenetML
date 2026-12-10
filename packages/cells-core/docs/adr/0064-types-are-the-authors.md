@@ -2,9 +2,9 @@
 
 Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
-`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPE and TYPE-1 to TYPE-5
-(D45), REF-5 (D26, D36, D64, D69), VAL-3, the type mixes of D47, D58 and
-D68, values with entries (D27, "Values with entries"; COLL-1) and DIAG-3.
+`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5
+(D45), REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
+D68, values with entries (D27, "Values with entries"; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
 of its own) and ADR 0041 (every list is a sequence).
@@ -14,11 +14,11 @@ of its own) and ADR 0041 (every list is a sequence).
 The principles separate two things this core runs together:
 
 - **The author's type**: what a component *is*, decided from the DoenetML
-  before anyone reads the document (TYPE). A tag you write makes that tag
+  before anyone reads the document (TYPES-1.1). A tag you write makes that tag
   (D36): `<math>` is always a math, whatever it holds. A conversion
-  between types happens only where the principles allow it (REF-5's
+  between types happens only where the principles allow it (REFERENCES-2.2's
   table), and a value of one type where another is wanted is either
-  converted (VAL-3) or a *type mix*: a blank in its place and a warning at
+  converted (VALUES-1.1) or a *type mix*: a blank in its place and a warning at
   load (D47, D68, D58).
 - **The core's representation**: which cells hold the value and whether
   each is a number, a string id or an engine handle (`PortType`,
@@ -34,19 +34,19 @@ Here the representation decides the type. Probes of the core at `6a6c5a5`
 | `<math extend="$m"/>` of that math | the math again | "cannot extend a `<point>` as a `<math>`" |
 | `<math>$P</math>`, `<text>$P</text>`, `$m + (1,1)` | the tuple | "a reference inside math must name one cell" |
 | `<boolean>$P = (1,2)</boolean>` | compares the coordinates | the document failed to load |
-| `<number>$t</number>` of the text `hi` | `NaN` (VAL-3) | `5`: the string id read as a number |
+| `<number>$t</number>` of the text `hi` | `NaN` (VALUES-1.1) | `5`: the string id read as a number |
 | `<math>$b+1</math>`, `<number>$b</number>` | blank, `w0203` (D47) | `2`, `1` |
 | `<boolean>$n</boolean>`, `<boolean>$t</boolean>` | blank, `w0203` (D47, D68) | `false`, silently |
 | `<boolean>$b = 1</boolean>` | type mix, `w0203` | `true` |
 | `$t > $n`, `$t = $n` | `w0204` / compares | refused |
 | `<number convertBoolean>$b</number>` | `1` | refused: nothing reads `convertBoolean` |
-| `<text extend="$n"/>`, `<number extend="$t"/>` | allowed (REF-5) | refused |
-| `<point extend="$v"/>`, `<math extend="$P"/>`, `<point extend="$m"/>` | allowed (REF-5) | refused |
+| `<text extend="$n"/>`, `<number extend="$t"/>` | allowed (REFERENCES-2.2) | refused |
+| `<point extend="$v"/>`, `<math extend="$P"/>`, `<point extend="$m"/>` | allowed (REFERENCES-2.2) | refused |
 | `<number extend="$a"/>` of an angle, `<math extend="$l"/>` of a line | allowed (D69) | refused |
 | `<mathInput extend="$m"/>` | `e0062`, an input is not its value | allowed |
 | `$v[1]`, `$mi[1]`, `$mv[1]` of `⟨8,9⟩`, `$m.value[2]` | an entry (D27) | "cannot be indexed" |
 | `$ms[1]` of a scalar | `w0100`, "has no entries" | `cells-not-indexable` |
-| diagnostic for `<label extend="$t"/>` | names `<label>` (DIAG-3) | names `<group>` |
+| diagnostic for `<label extend="$t"/>` | names `<label>` (DIAGNOSTICS-2.3) | names `<group>` |
 
 ## Decision
 
@@ -55,7 +55,7 @@ Here the representation decides the type. Probes of the core at `6a6c5a5`
 Outlining settles each element's **author type** from its tag (and a
 parent's declaration, ADR 0055), never from what it holds. Every check
 the principles state in types reads the author type: an extend's type
-change, a branch interface (COMP-11), a list's entry type, an answer's
+change, a branch interface (CHOICES-1.5), a list's entry type, an answer's
 type, a diagnostic. How the value is held is the planner's choice, read
 only by the build.
 
@@ -68,7 +68,7 @@ a `<point>`, go away.
 ### 2. Values with entries are one shape, read alike
 
 A **value with entries** is a point, a vector, coords, a math holding a
-tuple or vector, a matrix, and an input holding one (COLL-1's "one
+tuple or vector, a matrix, and an input holding one (LISTS-1.3's "one
 thing"). Each exposes its entries the same way: an `entries` sequence
 (ADR 0041) whose length is settled at load where the DoenetML settles
 it (a point's two coordinates, a written numeric tuple) and read from the
@@ -87,7 +87,7 @@ From that one shape:
   coordinates, and `<text>$P</text>` shows `(1, 2)`.
 - **A type change** between them (§3) maps entries to entries.
 
-### 3. One conversion table (REF-5, D69)
+### 3. One conversion table (REFERENCES-2.2, D69)
 
 `ComponentType::conversion(from, to)` is the one table, declared by the
 types and read by outlining (an extend, a copy), the type pass and the
@@ -98,11 +98,11 @@ bridge. Its answers:
 | same type | none |
 | number, math ↔ number, math | the value (today's `extends_as`) |
 | number, math, boolean → text | the value shown, as `rendered_text` shows it |
-| text → number, math | the text parsed: a number, or `NaN` / a blank that doesn't parse (VAL-3) |
+| text → number, math | the text parsed: a number, or `NaN` / a blank that doesn't parse (VALUES-1.1) |
 | point, vector, coords ↔ each other | entries to entries |
 | math → point, vector, coords | entries 1 and 2; missing with info `doenet-i0053` while the math is not a pair |
 | point, vector, coords → math | a math holding the tuple of its entries |
-| an input → its value type and what that converts to | the value's conversion (REF-1a, D69 decision 3) |
+| an input → its value type and what that converts to | the value's conversion (REFERENCES-1.3, D69 decision 3) |
 | angle → math, number, text | its measure (D69 decision 3); an angle from a math, number or text |
 | a type with an adapter → the adapter's type | the adapter's prop (`<math extend="$l"/>` is the line's equation), and nothing further (D69) |
 | boolean ↔ number, math; text → boolean | **`doenet-e0065`**, suggesting `<number convertBoolean>`, `$n != 0`, `$t = true` (D47, D68) |
@@ -119,7 +119,7 @@ where it can't (a text shown from a number is not written back).
 `PortType` gains `Bool`. A boolean's value, a comparison, `and`, `or`,
 `not` and the tests are `Bool`; a number never becomes one and a `Bool`
 never joins a `Num`. The type pass then decides every mix from the
-DoenetML (TYPE-1), and each is a blank in its place (ADR 0046's missing
+DoenetML (TYPES-2.1), and each is a blank in its place (ADR 0046's missing
 value) with a warning at load:
 
 - a boolean where a number or a math is wanted (in a `<math>`, a
@@ -144,7 +144,7 @@ Every type diagnostic uses the principles' code where one exists
 (`doenet-e0062`, `e0063`, `e0065`, `e0066`, `i0053`, `w0100`, `w0203`,
 `w0204`), names the tags the author wrote, never a representation
 (`<tuple>`, a `<label>` as `<group>`), and suggests the form that works
-(DIAG-3).
+(DIAGNOSTICS-2.3).
 
 The i18n registry on this branch (`packages/i18n/diagnostic-codes.lock.json`)
 ends at `w0169`: these codes were added on Doenet's `main` after it
@@ -156,12 +156,12 @@ its own, one per principle code, so the switch is a rename
 
 - **Keep the representation as the type and translate at the edges**
   (report `<point>` as `<math>` in diagnostics, allow point↔math
-  extends). Rejected: every rule the principles state in types (REF-5,
-  COMP-11, TYPE-2's entry types, D55's answer type) would need the same
+  extends). Rejected: every rule the principles state in types (REFERENCES-2.2,
+  CHOICES-1.5, TYPES-2.2's entry types, D55's answer type) would need the same
   translation, and a `<math>(x,1)</math>` already showed that a type read
   off the text is wrong in a way a translation can't fix.
 - **Decide a math's shape as it runs** (a tuple now, a scalar later).
-  Rejected for written text, whose shape the DoenetML settles (TYPE-1);
+  Rejected for written text, whose shape the DoenetML settles (TYPES-2.1);
   kept only where the value is a reader's (a `<mathInput>`) or a
   symbolic expression, through the entry instruction, which is a value
   that may be missing, never a change of type.
@@ -173,7 +173,7 @@ its own, one per principle code, so the switch is a rename
 ## Consequences
 
 - A document the principles call valid that this core refused now loads
-  (REF-5's pairs, `<math>$P</math>`, an index into a vector), and one
+  (REFERENCES-2.2's pairs, `<math>$P</math>`, an index into a vector), and one
   that gave a silent wrong value gives the principles' blank and warning.
 - Some documents that loaded now warn (`<math>$b+1</math>`) or are
   refused (`<mathInput extend="$m"/>`), as the principles decide.
@@ -231,8 +231,8 @@ its own, one per principle code, so the switch is a rename
    given a number or a text is a type mix (`plan_display`, `fit_boolean`;
    `hide="$t"` failed a debug assertion in the type pass). A `<text>` of a
    math shows its expression (`text::shown`), `x + 1`, not the `NaN` it is
-   lowered to. Tests: `tests/principles.rs` (`ref_5_a_text_shows_*`,
-   `ref_5_d47_d68_a_list_entry_*`, `d47_d68_hide_*`).
+   lowered to. Tests: `tests/principles.rs` (`references_2_2_a_text_shows_*`,
+   `references_2_2_d47_d68_a_list_entry_*`, `d47_d68_hide_*`).
    2026-12-02, §3's text parse for a number: a `<number>`, an
    `<integer>`, a number list's entry and `<number extend>` of a text or a
    `<textInput>` read it as the number it writes, as math reads text (D66
@@ -242,7 +242,7 @@ its own, one per principle code, so the switch is a rename
    changes is read again. Still refused: a text inside math text
    (`<number>$t + 1</number>`) and a math made from a text, which need a
    text parsed as an expression. Test:
-   `ref_5_a_number_reads_a_text_as_math_does`.
+   `references_2_2_a_number_reads_a_text_as_math_does`.
    2026-12-02, §3's text parse for a math: a text inside symbolic math
    (`<math>$t + 1</math>`), a `<math extend>` of a text or a
    `<textInput>`, and a math list's text entry read it as the expression
@@ -255,7 +255,7 @@ its own, one per principle code, so the switch is a rename
    text only as a text (D58): a text the typing tells but the reading by
    name misses, a text answer's response now among them (`ref_type`), is
    the order type mix alone and refused elsewhere. Test:
-   `ref_5_a_math_reads_a_text_as_the_expression_it_writes`.
+   `references_2_2_a_math_reads_a_text_as_the_expression_it_writes`.
 5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
    input (D55): `<answer><textInput/>…</answer>` is a text answer
    (`answer_inputs_kind`).

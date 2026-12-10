@@ -3,7 +3,7 @@
  * one test a selection makes before it draws (`<selectFromSequence>`,
  * `<selectPrimeNumbers>`, `<select>`), and the load-time check
  * (`utils/dast/choiceFeasibilityAtLoad.ts`) makes for each value its
- * parameters can take (D39, SEL-4, SEL-5). Both call these functions, so,
+ * parameters can take (D39, CHOICES-2.4, CHOICES-2.5). Both call these functions, so,
  * with every value known, the check finds a selection that can't be made
  * exactly when the selection itself would. (A `type="math"` sequence's
  * values the check counts itself, as they are maths.)

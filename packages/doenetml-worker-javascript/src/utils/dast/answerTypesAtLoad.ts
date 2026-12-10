@@ -1,6 +1,6 @@
 /**
  * An `<answer>`'s type, decided from the DoenetML when the document loads
- * (ANS-4, D55; Doenet/DoenetML#2608), before the sugar of the answer and of
+ * (ANSWERS-1.3, D55; Doenet/DoenetML#2608), before the sugar of the answer and of
  * its awards, which read it.
  *
  * An award's content is compared with the input written inside the answer,
@@ -10,7 +10,7 @@
  *    it. A written `type` that disagrees is an error, `doenet-e0092`, and
  *    the input's type is used.
  * 2. With no input inside, a written `type` decides it, else the typed
- *    content of its awards, references included (typed as TYPE-1 types
+ *    content of its awards, references included (typed as TYPES-2.1 types
  *    them, `responseRead` in `propertyTypesAtLoad.ts`): a math when any is
  *    a math, else a text when any is a text, else a boolean when any is a
  *    boolean. That type also picks the input the answer's sugar adds, so
@@ -121,7 +121,7 @@ export function decideAnswerTypesAtLoad({
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
-    /** The DoenetML, to quote a reference as written (DIAG-3). */
+    /** The DoenetML, to quote a reference as written (DIAGNOSTICS-2.3). */
     sources?: readonly string[];
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
@@ -176,7 +176,7 @@ export function decideAnswerTypesAtLoad({
      * the tag to name it by: a tag (also one made with `extend` or `copy`)
      * by its tag; a bare reference by its referent's tag, or, for an input,
      * by the type of its value; a reference to a property by the property's
-     * type, as decided at load (TYPE-1). `undefined` when not known, or of
+     * type, as decided at load (TYPES-2.1). `undefined` when not known, or of
      * no type an award compares.
      */
     function comparedTypeOf(
@@ -213,7 +213,7 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
-     * A bare reference `c` as the author wrote it (`$ti`, DIAG-3), or `""`
+     * A bare reference `c` as the author wrote it (`$ti`, DIAGNOSTICS-2.3), or `""`
      * for anything else.
      */
     function referenceAsWritten(c: SerializedComponent) {
@@ -376,7 +376,7 @@ export function decideAnswerTypesAtLoad({
      * What the composite `c` written in an answer expands to, as written:
      * its content at any depth through composites and the options and cases
      * of a `<select>` or `<conditionalContent>`. A composite's content is
-     * shown as if written in its place (COMP-1, #1874). A `<setup>` shows
+     * shown as if written in its place (PLACEMENT-1.1, #1874). A `<setup>` shows
      * nothing. (`awardsInComposite` in `Answer.js` reads the same awards.)
      * With `keepCollections`, a collection written in it (a `<collect>`,
      * a `<sequence>`) is kept as one thing, as `isListContent` reads it.
@@ -481,8 +481,8 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * Whether `c`, the one component of an award's content, is a list (D81
-     * items 2 and 4, Doenet/DoenetML#2710), by what is written (TYPE-1,
-     * COLL-1): a collection written as a tag (a `<list>` or typed list, a
+     * items 2 and 4, Doenet/DoenetML#2710), by what is written (TYPES-2.1,
+     * LISTS-1.3): a collection written as a tag (a `<list>` or typed list, a
      * `<sequence>`, a `<collect>`, a chooser of several, …), or a reference
      * to one, to a property of several values (`$P.xs`) or to a `<mathInput
      * list>` (`namesList`); whatever its count. An index (`$l[1]`) is one
@@ -493,7 +493,7 @@ export function decideAnswerTypesAtLoad({
      * `<conditionalContent>`) that holds one, read as if written in its
      * place; so is a copy with nothing of its own (`<group copy="$g"/>`).
      *
-     * A `<math>` is one value (D55, TYPE-1), so a `<math>` written with a
+     * A `<math>` is one value (D55, TYPES-2.1), so a `<math>` written with a
      * comma outside brackets (`<math>1, 2</math>`, or a reference or copy
      * of one) is not a list: it is an error (`doenet-e0098`,
      * `mathCommasInListAtLoad.ts`, which makes it a blank), and the answer
@@ -721,7 +721,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * `content` with each composite written in it replaced by what it
-     * expands to (COMP-1), so that content inside a `<group>` is
+     * expands to (PLACEMENT-1.1), so that content inside a `<group>` is
      * compared as if written in its place (#2657 item 8).
      */
     function expandComposites(
@@ -773,7 +773,7 @@ export function decideAnswerTypesAtLoad({
                 : undefined;
         if (writtenRaw !== undefined && written === undefined) {
             // A `type` that names no type, reported here for every answer,
-            // at the attribute (D67 decision 5, DIAG-4). The answer's sugar
+            // at the attribute (D67 decision 5, DIAGNOSTICS-2.4). The answer's sugar
             // reads it as a math and reports nothing more.
             diagnostics.push({
                 ...codedDiagnostic({
@@ -1027,7 +1027,7 @@ export function decideAnswerTypesAtLoad({
 
         // D81 item 4 (Doenet/DoenetML#2710): an answer whose content is a
         // list of maths compares a list, decided here from what is written
-        // (TYPE-1), whatever the list's count. The input its sugar adds is a
+        // (TYPES-2.1), whatever the list's count. The input its sugar adds is a
         // `<mathInput list>` (the answer's type follows it, D55), and each
         // award reads plain text with a comma outside brackets as a
         // `<mathList>` (`Award.js`): `_listAnswer`, on the answer and on
@@ -1080,7 +1080,7 @@ export function decideAnswerTypesAtLoad({
                 for (const { at, content } of listContents) {
                     // (nor for a `<collect>` with no `componentType`, which
                     // collects nothing, reported at it, `doenet-w0252`:
-                    // DIAG-4)
+                    // DIAGNOSTICS-2.4)
                     if (
                         typedContent(content).some(
                             ({ type }) => type !== "math",

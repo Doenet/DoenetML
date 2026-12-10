@@ -1646,7 +1646,7 @@ function _buildAttributeDerivedDefinitions({
     // A size it can't read (`width="$w px"` with `w` negative, or not a
     // number) is `null`, and is read as if the attribute weren't written, so
     // the component has its default, as when that size is written out and
-    // dropped at load (VAL-3, #1788, `componentSizeUnits.ts`).
+    // dropped at load (VALUES-1.1, #1788, `componentSizeUnits.ts`).
     const readsAttributeComponent = (dependencyValues: any, usedDefault: any) =>
         Boolean(dependencyValues.attributeComponent) &&
         !(
@@ -1744,7 +1744,7 @@ function _buildAttributeDerivedDefinitions({
         // A primitive attribute is written as text in the DoenetML and can't
         // be a reference or be written to, so a value it can't take, which is
         // replaced by the default (`doenet-i0048`), is the author's: a
-        // warning (DIAG-2, #2506), as `type="banana"` on a `<slider>`. One
+        // warning (DIAGNOSTICS-2.2, #2506), as `type="banana"` on a `<slider>`. One
         // read from an attribute component can come from a value that changes
         // (`format="$t"`, or `$m.format` bound to an input), so it stays an
         // info. (A value dropped for a default of `null`, `doenet-i0051`, is

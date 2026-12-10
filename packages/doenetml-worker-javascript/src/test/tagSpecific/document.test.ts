@@ -538,11 +538,16 @@ describe("Document tag tests @group4", async () => {
     // An attribute a `<document>` doesn't have is `doenet-e0004`, as on any
     // tag, but the document can't be replaced by the error, as another
     // component is: the attribute is ignored, and the rest of the document
-    // renders (DIAG-5). It failed to load (#2614 item 1). So does a repeated
+    // renders (DIAGNOSTICS-2.5). It failed to load (#2614 item 1). So does a repeated
     // attribute (`doenet-e0003`), the first one written being kept.
     it(
         "an attribute a document doesn't have is an error at the attribute, and the document loads",
-        { tags: [...principle("DIAG-4", "DIAG-5"), "internal"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                "internal",
+            ],
+        },
         async () => {
             for (const [doenetML, code, marked] of [
                 [

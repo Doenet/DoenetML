@@ -226,7 +226,7 @@ describe("hasImplicitSingleIndex (strict rule, issue #1181)", () => {
     });
 
     describe("attribute names in another case are applied, for now (mirrors the parser)", () => {
-        // Attribute names are matched exactly (NAME-0, D51), but for one
+        // Attribute names are matched exactly (NAMES-1.1, D51), but for one
         // release the parser still applies one written in another case under
         // the component's spelling, with `doenet-w0197`, so
         // `<select NumToSelect="2">` selects two. A lookup that missed it
@@ -267,7 +267,7 @@ describe("hasImplicitSingleIndex (strict rule, issue #1181)", () => {
         });
     });
 
-    describe("element names are matched exactly (NAME-0, D51)", () => {
+    describe("element names are matched exactly (NAMES-1.1, D51)", () => {
         // `<SELECT>` is no component (`doenet-e0002`), and the schema check
         // reports it as no element, so it has no implicit index.
 

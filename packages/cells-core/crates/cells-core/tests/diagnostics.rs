@@ -151,7 +151,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
 }
 
 /// An author's `<document>` with such an attribute: the attribute is an
-/// error and ignored (D76 item 5, DIAG-5), and the document loads with
+/// error and ignored (D76 item 5, DIAGNOSTICS-2.5), and the document loads with
 /// its content (once a panic in the check's and the build's aggregates).
 #[test]
 fn a_document_with_an_attribute_nothing_reads_loads() {

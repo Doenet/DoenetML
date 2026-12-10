@@ -254,7 +254,7 @@ export default class VectorList extends GraphicalValueList {
             "displacementShadow",
         ];
         // A math child that isn't coordinates (`$m` of `[3,4]`): its head is
-        // blank, as its entry is, and takes no write (INT-1, #2778).
+        // blank, as its entry is, and takes no write (INTERACTION-1.1, #2778).
         const blankChild = (child) =>
             childNotCoordinates({ child: [child] }, 0);
         // The endpoints of one entry from its child, and the writes that give

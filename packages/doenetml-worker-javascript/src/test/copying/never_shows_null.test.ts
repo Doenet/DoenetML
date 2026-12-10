@@ -8,7 +8,7 @@ vi.mock("hyperformula");
 
 /**
  * `null`, `undefined` and `[object …]` are JavaScript, not DoenetML, so none
- * of them ever reaches what an author sees (D40, VAL-5, #2460): where `null`
+ * of them ever reaches what an author sees (D40, VALUES-1.2, #2460): where `null`
  * means "no value", the value is missing, a blank `＿`.
  *
  * For every component type, written bare (`<T name="x"/>`), every public
@@ -38,7 +38,7 @@ function javascriptShown(value: any, path: string, seen = new Set<any>()) {
 describe("Never shows null (D40) @group3", () => {
     it(
         "shows no null, undefined or [object in a property of any component type, or what is drawn",
-        { tags: [...principle("VAL-5"), "internal"], timeout: 1800000 },
+        { tags: [...principle("VALUES-1.2"), "internal"], timeout: 1800000 },
         async () => {
             const { core: firstCore } = await createTestCore({
                 doenetML: "<p/>",
@@ -111,8 +111,8 @@ describe("Never shows null (D40) @group3", () => {
     );
 
     it(
-        "shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // the width and height defaults of `<subsetOfRealsInput>` read
             // `undefined%` (#2460). `$P.scales` held an array declared a number,

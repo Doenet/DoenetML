@@ -431,7 +431,7 @@ export default class RepeatValueList extends ValueListComponent {
             displayNames: DISPLAY_SETTINGS,
         });
 
-        // Whether each entry is missing (D40, VAL-5, #2544): a number can't
+        // Whether each entry is missing (D40, VALUES-1.2, #2544): a number can't
         // hold a blank, so an entry of a `<number>` template whose value is
         // `NaN` and that reads a missing input at its index is missing, as
         // the iteration's `<number>` was (`computedFromMissing`):

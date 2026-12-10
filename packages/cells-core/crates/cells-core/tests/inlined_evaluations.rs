@@ -82,7 +82,7 @@ fn an_evaluation_of_any_other_function_stays_refused() {
         let m = refusal(src);
         assert!(m.contains(why), "{src}: {m}");
     }
-    // A condition reads no element (COMP-1, on hold).
+    // A condition reads no element (PLACEMENT-1.1, on hold).
     for src in [
         r#"<function name="f">x^2</function><boolean>$$f(2) > 3</boolean>"#,
         r#"<function name="f">x^2</function><answer><award><when>$$f(2) > 3</when></award></answer>"#,

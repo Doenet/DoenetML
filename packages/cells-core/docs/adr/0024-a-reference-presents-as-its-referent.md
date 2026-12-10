@@ -15,9 +15,9 @@ container extend come after the referent's, so of a child a component
 uses one of, the last one written wins.
 
 We chose this because a reference is the referent itself, shown again
-(REF-1 and CTX-11 of the principles, Tier 1: "references and copies show
-their source's label unless they set their own"; CTX-10: "display
-settings travel with the value"), and because REF-4 says children written
+(REFERENCES-1.2 and INHERITANCE-1.9 of the principles, Tier 1: "references and copies show
+their source's label unless they set their own"; INHERITANCE-1.8: "display
+settings travel with the value"), and because REFERENCES-1.6 says children written
 inside an extend are appended after the source's. The cells core had
 dropped a container extend's own children (`<p extend="$p">b</p>` showed
 only `p`'s content), refused a `<label>` child on a point as an unknown
@@ -53,7 +53,7 @@ and §3.6).
   contracts do.
 - `plan_container_copy` appends the element's own children after the
   clones; `label` and `titleChild` in the bridge take the last child
-  (REF-4a, D25).
+  (REFERENCES-1.7, D25).
 - Not covered: a `<label>` child's reference (`<label>$n</label>`) is
   compiled as any child's is, but a label with math is drawn as text.
 - *2026-11-25* (ADR 0075): a `<label>` is a type of its own, a container

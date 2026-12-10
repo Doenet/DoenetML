@@ -1,7 +1,7 @@
 /**
  * The type of each of an `<answer>`'s responses, as a reference to them
  * makes it: the types decided from the DoenetML when the document loads
- * (`doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`, TYPE-2), one
+ * (`doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`, TYPES-2.2), one
  * per entry. `undefined` when the DoenetML doesn't decide them, when no
  * reference may read them (`doenet-e0091`).
  *

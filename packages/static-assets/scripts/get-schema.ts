@@ -507,7 +507,7 @@ type SchemaAttribute = {
     valueSuggestions?: Record<string, string>;
     /**
      * `true` when the attribute's value names a tag (`<collect
-     * componentType>`, a `<list>`'s `type`), matched exactly (NAME-0, D62):
+     * componentType>`, a `<list>`'s `type`), matched exactly (NAMES-1.1, D62):
      * a value naming a tag in another case is applied under the tag's
      * spelling, with `doenet-w0197`, for now.
      */

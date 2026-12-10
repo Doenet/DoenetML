@@ -13,7 +13,7 @@ import {
 } from "../attribute-name-case";
 
 /**
- * Attribute names are case-sensitive (NAME-0, D51), but for one release an
+ * Attribute names are case-sensitive (NAMES-1.1, D51), but for one release an
  * attribute written in another case than its component's (`<graph xmin>` for
  * `xMin`, `SIMPLIFY`, `Extend`, `Name`) is still applied: it is renamed to the
  * component's spelling here, with a warning that it will be an error

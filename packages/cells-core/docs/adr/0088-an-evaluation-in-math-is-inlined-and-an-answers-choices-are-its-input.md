@@ -60,7 +60,7 @@ inside math (decision (d)), a `<choice>` written directly in an
    derivative, a formula only known in the tick, inputs that do not
    match the variables in number, an `<evaluate>` with other
    attributes) is refused where the evaluation is written, as before.
-   An evaluation inside a condition stays refused (COMP-1, on hold), and
+   An evaluation inside a condition stays refused (PLACEMENT-1.1, on hold), and
    so does one in math read with `format`, `splitSymbols` or
    `functionSymbols`.
 3. **An answer's choices are the input it makes.** An `<answer>` whose

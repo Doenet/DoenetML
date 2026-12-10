@@ -906,7 +906,7 @@ export function withoutEmptyLists(tree: any): any {
  * codes in `emptyCodes`). So an input bound to `<math>($l, x)</math>` of an
  * empty `l`, which shows `x`, can be typed to `y`: it asks for `(＿, y)`,
  * which the math's template `($l, x)` takes, as before `($l, x)` was `x`
- * (INT-1). `null` when brackets an empty list was taken out of are given
+ * (INTERACTION-1.1). `null` when brackets an empty list was taken out of are given
  * another number of items than they show (`(c, d, e)` for `($l, $m)` that
  * shows `(a, b)`): the write is refused, and the input snaps back.
  */
@@ -1618,7 +1618,7 @@ export function addsTuplesOfDifferentDimensions(expression: any): boolean {
 /**
  * Whether an edit sets `desiredValue` as the coordinates of an object of
  * `numDimensions` dimensions without changing its dimension. An object's
- * dimension is not changed from the inverse direction (INT-1, D85 item 6):
+ * dimension is not changed from the inverse direction (INTERACTION-1.1, D85 item 6):
  * an edit giving a point, vector or other graphical object more or fewer
  * coordinates than it has snaps back, rather than keeping some of them.
  */

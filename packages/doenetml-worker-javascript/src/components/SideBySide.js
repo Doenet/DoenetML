@@ -31,7 +31,7 @@ export class SideBySide extends BlockComponent {
         });
     }
     static componentType = "sideBySide";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -1322,7 +1322,7 @@ export class SbsGroup extends BlockComponent {
         });
     }
     static componentType = "sbsGroup";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
     static rendererType = "containerBlock";
     static renderChildren = true;
@@ -2459,7 +2459,7 @@ export class Stack extends BlockComponent {
         });
     }
     static componentType = "stack";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
     static rendererType = "containerBlock";
     static renderChildren = true;

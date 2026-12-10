@@ -14,7 +14,7 @@ vi.mock("hyperformula");
 
 /**
  * A `copy` is its source's DoenetML pasted where it sits, with the
- * attributes and children written on it applied (CPY-1, REF-4). These are
+ * attributes and children written on it applied (COPIES-1.1, REFERENCES-1.6). These are
  * copies of composites, and of components whose content a written attribute
  * or child decides.
  */
@@ -44,7 +44,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` written on a copy of a one-case conditionalContent is its condition",
-        { tags: principle("CPY-1", "REF-4") },
+        { tags: principle("COPIES-1.1", "REFERENCES-1.6") },
         async () => {
             // #2217: it was ignored, and the copy showed nothing.
             const { core, resolvePathToNodeIdx, texts, errors, warnings } =
@@ -60,7 +60,7 @@ describe("Copies of composites @group3", () => {
                 );
             expect([...errors, ...warnings]).eqls([]);
             // `p5` adds a case of its own, holding `more`, after the source's
-            // (REF-4).
+            // (REFERENCES-1.6).
             expect(await texts()).eqls({
                 p1: "yes",
                 p2: "yes",
@@ -86,7 +86,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` on a copy of a conditionalContent with several cases is ignored, with a warning",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             const { texts, errors, warnings } = await load(
                 `<conditionalContent name="c"><case condition="false"><text>yes</text></case><else><text>no</text></else></conditionalContent>
@@ -101,7 +101,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "a `condition` its source ignores is not given to the case of a copy",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // Written beside a `<case>`, the source's `condition` is ignored
             // (`doenet-w0079`), so its case shows. A copy that writes no
@@ -121,7 +121,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` on a copy of a conditionalContent whose one case is written out is ignored, as written whole",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // Written whole, `<conditionalContent condition="false"><case
             // condition="true">yes</case></conditionalContent>` ignores its
@@ -148,7 +148,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`valueName` and `indexName` on a copy of a repeat name its own values, in what it copies and in its children",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // #2211: the copy's names read the wrong placeholder, `NaN`, or
             // nothing at all.
@@ -181,7 +181,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "a copy of a repeatForSequence follows its sequence, in what it copies and in its children",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // Each name's component of an iteration is given the iteration's
             // value again when it changes.
@@ -204,7 +204,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`replacement` written on a copy of a substitute is of its type",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // #2216: it was made a number, so the math copy did not load and
             // the text copy showed `NaN+1`.
@@ -233,11 +233,11 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`type` written on a copy of a substitute reads the source's content, match and replacement as that type",
-        { tags: principle("CPY-1") },
+        { tags: principle("COPIES-1.1") },
         async () => {
             // #2546 item 2: the math branch read the source's text child, and
             // the copy did not load. The source's DoenetML written with the
-            // copy's `type` reads it so (CPY-1).
+            // copy's `type` reads it so (COPIES-1.1).
             const { texts, errors, warnings } = await load(
                 `<substitute name="t" type="text" match="x" replacement="y">x+1</substitute>
 <p name="p1"><substitute copy="$t" type="math"/></p>
@@ -278,11 +278,11 @@ describe("Copies of composites @group3", () => {
 
     it(
         "a child written on a copy of a substitute replaces its source's",
-        { tags: principle("REF-4a", "REF-7") },
+        { tags: principle("REFERENCES-1.7", "REFERENCES-1.9") },
         async () => {
             // #2546 item 3: the source's child was kept, silently. A substitute
-            // reads one child, so the last written wins (REF-4a), as for a
-            // `<function>`'s formula. On an extend it is `doenet-e0057` (REF-7).
+            // reads one child, so the last written wins (REFERENCES-1.7), as for a
+            // `<function>`'s formula. On an extend it is `doenet-e0057` (REFERENCES-1.9).
             const { texts, errors, warnings } = await load(
                 `<substitute name="s" match="x" replacement="y">x+1</substitute>
 <p name="p1"><substitute copy="$s">x+2</substitute></p>
@@ -311,8 +311,8 @@ describe("Copies of composites @group3", () => {
 /**
  * A child written on a copy or extend that the component would not use
  * (#2486). Of a child a component reads only one of, the last written wins
- * on a copy (REF-4a), and any child a component has no use for beside its
- * source's is ignored, with a warning (DIAG-1). An extend of a value or an
+ * on a copy (REFERENCES-1.7), and any child a component has no use for beside its
+ * source's is ignored, with a warning (DIAGNOSTICS-2.1). An extend of a value or an
  * object is what it holds, so a child written inside one is an error at
  * load (`doenet-e0057`, D71), not ignored.
  */
@@ -331,7 +331,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a function's formula that is a reference is its formula, on the source and on the copy",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             // #2546 item 6: a formula written as a reference was not recognized
             // as one, so a formula written on its copy was not applied, and on
@@ -365,7 +365,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a function's or a pattern's formula written on a copy applies, and on an extend is an error",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<function name="f">x^2</function>
@@ -410,7 +410,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a matrix copy's rows or math replace its source's rows (D78 decision 2)",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<matrix name="M"><row>1 2</row><row>3 4</row></matrix>
@@ -442,10 +442,10 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a math written on a matrix copy replaces its source's, and on an extend is an error",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             // #2546 item 1: a matrix takes one `<math>` child, the last written
-            // (REF-4a), so one written on a copy replaces its source's. It was
+            // (REFERENCES-1.7), so one written on a copy replaces its source's. It was
             // ignored with `doenet-w0190`.
             const { sv, errors, warnings } = await load(
                 `<matrix name="A"><row>1 2</row><row>3 4</row></matrix>
@@ -482,7 +482,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a matrix written with several math children uses the last, with a warning",
-        { tags: principle("REF-4a", "DIAG-1") },
+        { tags: principle("REFERENCES-1.7", "DIAGNOSTICS-2.1") },
         async () => {
             // #2546 item 1: they were joined into one expression, a 1×1
             // product.
@@ -531,7 +531,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a matrix written with several math children writes to the last",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<matrix name="M"><math name="a">1</math><math name="b">2</math></matrix>
@@ -565,7 +565,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a curve copy ignores functions beside its through points, and bezier controls without them",
-        { tags: principle("DIAG-1") },
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<graph><curve name="c" through="(1,2) (3,4)"/>
@@ -604,7 +604,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "an orbital diagram copy's diagram applies",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<orbitalDiagram name="o"><orbitalDiagram>(1s, U)</orbitalDiagram></orbitalDiagram>
@@ -619,7 +619,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a point copy of a list entry is at the coordinates written in it",
-        { tags: principle("REF-4a") },
+        { tags: principle("REFERENCES-1.7") },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<pointList name="pl">(1,2) (3,4)</pointList>

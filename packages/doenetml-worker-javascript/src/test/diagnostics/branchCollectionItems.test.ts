@@ -8,18 +8,18 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /** One cause, one diagnostic: a `<collect>` with no `componentType`. */
-const DIAG4 = { tags: principle("DIAG-4") };
+const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 
 /**
  * A name the branches of a `<conditionalContent>` or a one-pick `<select>`
  * declare as collections is a collection of one type of item in every
  * branch (D74's amendment): items of different types are an error
  * (`doenet-e0094`), at load, in the bare form and in the tag form alike
- * (REF-1, COMP-11), and a type that can't be read at load is a warning
+ * (REFERENCES-1.2, CHOICES-1.5), and a type that can't be read at load is a warning
  * (`doenet-w0224`), never a false error (D75.3). An iteration that isn't one
  * component is a collection of iterations, and a chooser in a branch stands
- * for what it shows (COLL-1). Each document is loaded with and without list
- * forms (COMP-4).
+ * for what it shows (LISTS-1.3). Each document is loaded with and without list
+ * forms (LISTS-2.2).
  */
 
 type Result = { texts: Record<string, string>; diagnostics: string[] };
@@ -84,7 +84,7 @@ describe("an item type that can't be read at load is a warning", () => {
                     `<p name="p">$cc.x</p>`,
                 ["p"],
                 // a `<collect>` with no `componentType` collects nothing, its
-                // own warning, which the branch check defers to (DIAG-4)
+                // own warning, which the branch check defers to (DIAGNOSTICS-2.4)
                 {
                     texts: { p: "" },
                     diagnostics: ["warning doenet-w0252"],
@@ -103,7 +103,7 @@ describe("an item type that can't be read at load is a warning", () => {
                 `<p name="p">$cc.x</p>`,
             ["p"],
             // a `<collect>` with no `componentType` collects nothing: a
-            // warning at each (DIAG-4)
+            // warning at each (DIAGNOSTICS-2.4)
             {
                 texts: { p: "" },
                 diagnostics: ["warning doenet-w0252", "warning doenet-w0252"],
@@ -174,7 +174,7 @@ describe("an item type that can't be read at load is a warning", () => {
                 ) +
                 `<p name="p">$cc.x</p>`,
             ["p"],
-            // the collect's own warning (DIAG-4)
+            // the collect's own warning (DIAGNOSTICS-2.4)
             { texts: { p: "" }, diagnostics: ["warning doenet-w0252"] },
         );
     });
@@ -351,7 +351,7 @@ describe("what the warning suggests makes the items readable", () => {
         "a repeat whose `for` is an error has only that error",
         DIAG4,
         async () => {
-            // `doenet-e0081` is shown in place of the iterations (DIAG-4)
+            // `doenet-e0081` is shown in place of the iterations (DIAGNOSTICS-2.4)
             await expectBoth(
                 `<textList name="tl">a b</textList>` +
                     cc(
@@ -408,7 +408,7 @@ describe("a bare reference to a collection in a branch", () => {
                 ) +
                 `<p name="p">$cc.x</p>`,
         );
-        // at the collect, not again at the reference (DIAG-4)
+        // at the collect, not again at the reference (DIAGNOSTICS-2.4)
         expect(messages).toEqual([
             'doenet-w0252: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
         ]);
@@ -459,7 +459,7 @@ describe("a bare reference to a collection in a branch", () => {
                     ) +
                     `<p name="p">$cc.x</p>`,
             );
-            // at the collect, not again at the reference (DIAG-4)
+            // at the collect, not again at the reference (DIAGNOSTICS-2.4)
             expect(messages).toEqual([
                 'doenet-w0252: This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.',
             ]);
@@ -684,7 +684,7 @@ describe("an index into a select with no options", () => {
     });
 
     it("as a function argument", DIAG4, async () => {
-        // one cause, one diagnostic (DIAG-4): no `w0106` for the function
+        // one cause, one diagnostic (DIAGNOSTICS-2.4): no `w0106` for the function
         // of the `<evaluate>` left unexpanded
         await expectBoth(
             `<function name="f" variables="z">10+z</function><select name="s"/><p name="p">$$f($s[1])</p>`,
@@ -763,7 +763,7 @@ describe("a `<setup>` beside what a pick shows", () => {
 });
 
 describe("a name in error as a function argument", DIAG4, () => {
-    // One cause, one diagnostic (DIAG-4): the `<evaluate>` in error is not
+    // One cause, one diagnostic (DIAGNOSTICS-2.4): the `<evaluate>` in error is not
     // expanded, so the reference in its `function` is left unmatched, which
     // is no `w0106` of its own (#2781). A reference in an attribute of a
     // component in error to what wouldn't fit there is still one.

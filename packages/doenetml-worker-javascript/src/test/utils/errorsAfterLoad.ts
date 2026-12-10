@@ -3,7 +3,7 @@ import type { PublicDoenetMLCore } from "../../CoreWorker";
 
 /**
  * The cores the current test made (`createTestCore`), whose errors after
- * load (DIAG-7) are checked when it ends (`setupErrorsAfterLoad.ts`).
+ * load (DIAGNOSTICS-1.1) are checked when it ends (`setupErrorsAfterLoad.ts`).
  */
 const coresOfThisTest: PublicDoenetMLCore[] = [];
 
@@ -34,7 +34,7 @@ export function takeErrorsReportedAfterLoad(
 
 /**
  * Fail if a core the test made reported an error after load, and forget the
- * cores. An error is decided at load, from the DoenetML alone (DIAG-7, D38),
+ * cores. An error is decided at load, from the DoenetML alone (DIAGNOSTICS-1.1, D38),
  * so one reported after it is a bug: in production it is a warning, and its
  * component is missing.
  *
@@ -56,7 +56,7 @@ export function checkNoErrorsAfterLoad() {
     coresOfThisTest.length = 0;
     if (errors.length > 0) {
         throw Error(
-            `An error was reported after the document loaded (DIAG-7). Errors are decided at load, from the DoenetML alone:\n` +
+            `An error was reported after the document loaded (DIAGNOSTICS-1.1). Errors are decided at load, from the DoenetML alone:\n` +
                 errors
                     .map(
                         (e) =>

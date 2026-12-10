@@ -18,8 +18,8 @@ vi.mock("hyperformula");
  * an index inside a case, `e0064`'s count of what a group may hold, and a
  * tag that makes its own content made from a reference that can name a
  * different written tag as what is shown changes (D78.1). Each is decided when the document loads where the
- * DoenetML decides it (DIAG-7), so it is the same live and after a reload
- * (DIAG-6).
+ * DoenetML decides it (DIAGNOSTICS-1.1), so it is the same live and after a reload
+ * (DIAGNOSTICS-2.6).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -107,7 +107,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5) @group4", () => {
+describe("A list reached through an iteration (#2676 items 1 and 2; REFERENCES-2.2, VALUES-1.2) @group4", () => {
     it(
         "a list of one entry is that entry, as made directly",
         { tags: ["internal"] },
@@ -131,7 +131,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
 
     it(
         "a count the DoenetML decides is an error at load, as made directly",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const cases: [string, number][] = [
                 [`<mathList>$ml2</mathList>`, 2],
@@ -142,7 +142,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
                 const d = await load(
                     `<mathList name="ml2">1 2</mathList><mathList name="x">1 2 3</mathList><booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1">${template}</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
                 );
-                // reported at load, in a case not shown yet (DIAG-7)
+                // reported at load, in a case not shown yet (DIAGNOSTICS-1.1)
                 expect(d.errorCodes(), template).eqls(["doenet-e0064"]);
                 expect(d.diagnostics()[0], template).contains(
                     `\`$r[1]\` holds ${count}.`,
@@ -179,7 +179,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
 
     it(
         "a count a value decides is a blank with a warning while it isn't one",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const d = await load(
                 `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
@@ -198,7 +198,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
 
     it(
         "the count is watched: the tag is decided again when it changes, with nothing else read",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             for (const [doenetML, start, values] of [
                 [
@@ -244,7 +244,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
 
     it(
         "a list holding nothing says so, with no entry to use",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const d = await load(
                 `<mathInput name="n" prefill="0"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
@@ -261,7 +261,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
 
     it(
         "a reference beside an entry is a blank with a warning, not the list in a math",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const d = await load(
                 `<math name="a">1</math><repeat name="r" for="1"><mathList>$a 2</mathList></repeat><math name="e" extend="$r[1]"/>`,
@@ -322,8 +322,8 @@ describe("A <group> made from a one-pick chooser or a name after an index in a c
     }
 
     it(
-        "in a case not shown, it is reported at load (DIAG-7)",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        "in a case not shown, it is reported at load (DIAGNOSTICS-1.1)",
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1 2"><math name="m">x</math></repeat></case></conditionalContent><selectFromSequence name="sfs" from="1" to="5"/><conditionalContent><case condition="$b"><group name="g" extend="$sfs"/></case></conditionalContent><group name="h" extend="$r[1].m"/>`,
@@ -366,8 +366,8 @@ describe("A <group> made from a one-pick chooser or a name after an index in a c
 });
 
 describe(
-    "A <group> made from a collect, sort or shuffle in either build (#2676 item 6; COMP-4) @group4",
-    { tags: principle("COMP-4") },
+    "A <group> made from a collect, sort or shuffle in either build (#2676 item 6; LISTS-2.2) @group4",
+    { tags: principle("LISTS-2.2") },
     () => {
         const sources: [string, string][] = [
             [
@@ -405,7 +405,7 @@ describe(
     },
 );
 
-describe("e0064 says what a group may hold (#2676 item 7; DIAG-2) @group4", () => {
+describe("e0064 says what a group may hold (#2676 item 7; DIAGNOSTICS-2.2) @group4", () => {
     const counts: [string, string, string][] = [
         [
             "a case with no else, beside two",
@@ -724,8 +724,8 @@ describe("A tag that makes its own content is made only from a reference that al
     );
 
     it(
-        "is reported at load in a case not shown (DIAG-7)",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        "is reported at load in a case not shown (DIAGNOSTICS-1.1)",
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `${cc(rA, rB)}<booleanInput name="b2"/><conditionalContent><case condition="$b2"><repeat name="r2" extend="$cc.r"/></case></conditionalContent>`,

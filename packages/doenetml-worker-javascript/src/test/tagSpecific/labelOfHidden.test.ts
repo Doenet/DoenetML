@@ -9,7 +9,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An object's label is its `<label>` child (CTX-11), whether or not the
+ * An object's label is its `<label>` child (INHERITANCE-1.9), whether or not the
  * object is hidden. The label child is hidden with the object, as any child
  * is, but that is not a `hide` of the label's own, so the object's `label`
  * is still the child's value. Only a `<label hide>` leaves the object
@@ -19,7 +19,7 @@ vi.mock("hyperformula");
  */
 describe(
     "The label of a hidden object @group2",
-    { tags: principle("CTX-11") },
+    { tags: principle("INHERITANCE-1.9") },
     async () => {
         it("a hidden point keeps its label, for a property and for a copy or extend that shows it", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -113,7 +113,7 @@ describe(
 
         it(
             "a label made of components keeps them when the object is hidden",
-            { tags: principle("VAL-1") },
+            { tags: principle("PROPERTIES-1.1") },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -131,7 +131,7 @@ describe(
                     false,
                     true,
                 );
-                // a property has no `hide` (VAL-1)
+                // a property has no `hide` (PROPERTIES-1.1)
                 expect(
                     stateVariables[await resolvePathToNodeIdx("pl")].stateValues
                         .text,
@@ -172,7 +172,7 @@ describe(
 
         it(
             "a label with its own hide leaves the object unlabeled",
-            { tags: principle("VAL-1") },
+            { tags: principle("PROPERTIES-1.1") },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -196,7 +196,7 @@ describe(
                             .stateValues.label,
                     ).eq("");
                 }
-                // the hidden label's own value still holds its children (VAL-1)
+                // the hidden label's own value still holds its children (PROPERTIES-1.1)
                 expect(
                     stateVariables[await resolvePathToNodeIdx("plh")]
                         .stateValues.text,

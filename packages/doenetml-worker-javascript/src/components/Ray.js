@@ -30,7 +30,7 @@ export default class Ray extends GraphicalComponent {
     }
     static componentType = "ray";
 
-    // Missing while its endpoint, a point it goes through or its direction is a missing point (D40, VAL-5;
+    // Missing while its endpoint, a point it goes through or its direction is a missing point (D40, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["endpoint", "through", "direction"];
     static styleOverrideCategories = ["line"];
@@ -612,7 +612,7 @@ export default class Ray extends GraphicalComponent {
                 // whether the endpoint, through point and direction are
                 // written in the DoenetML, so dimensions that don't match
                 // are a warning, or come from values that can change, so
-                // they are an info (DIAG-2)
+                // they are an info (DIAGNOSTICS-2.2)
                 decidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["endpoint", "through", "direction"],
@@ -627,7 +627,7 @@ export default class Ray extends GraphicalComponent {
                 // an attribute that isn't coordinates (an array,
                 // `endpoint="[3,4]"`) already reports `doenet-i0053`,
                 // which explains the count it gives: one cause, one
-                // diagnostic (DIAG-4, #2778)
+                // diagnostic (DIAGNOSTICS-2.4, #2778)
                 endpointAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "endpoint",
@@ -644,7 +644,7 @@ export default class Ray extends GraphicalComponent {
                     variableNames: ["coordsAreNotCoordinates"],
                 },
                 // a copy, linked or not, of a ray whose pieces disagree: the
-                // source reports it (DIAG-4, `copyOfMismatch`)
+                // source reports it (DIAGNOSTICS-2.4, `copyOfMismatch`)
                 shadowSource: {
                     dependencyType: "shadowSource",
                     variableNames: ["numDimensions"],
@@ -660,9 +660,9 @@ export default class Ray extends GraphicalComponent {
 
                 // `doenet-w0006`: two of what gives the ray its value have
                 // different numbers of coordinates. It names each as
-                // written (DIAG-3), as a vector's `doenet-w0008` does, and
+                // written (DIAGNOSTICS-2.3), as a vector's `doenet-w0008` does, and
                 // isn't given when what disagrees is explained by its own
-                // diagnostic, or by the source of a copy (DIAG-4)
+                // diagnostic, or by the source of a copy (DIAGNOSTICS-2.4)
                 const reported =
                     !copyOfMismatch(dependencyValues) &&
                     ["endpointAttr", "throughAttr", "directionAttr"].every(

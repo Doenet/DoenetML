@@ -155,7 +155,7 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
 
             it("declared attribute in another case is applied, for now, with doenet-w0197", async () => {
                 // Author declared `Center`; the copy writes `CENTER`. Names
-                // are matched exactly (NAME-0, D51), but for one release the
+                // are matched exactly (NAMES-1.1, D51), but for one release the
                 // core still sets the declared one from it, with
                 // `doenet-w0197` (`moduleAttributesWritten`); the LSP reports
                 // that warning, not an unknown attribute.

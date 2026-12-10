@@ -11,7 +11,7 @@ vi.mock("hyperformula");
  * The content of a `<point>` or `<vector>` beside `x`, `y` and `z`, read as
  * its value is, and drags of a vector made from a point or of one
  * dimension (Doenet/DoenetML#2737; D49 decision 3, D67 decision 6, D85 item
- * 6, INT-1, DIAG-2, D82).
+ * 6, INTERACTION-1.1, DIAGNOSTICS-2.2, D82).
  */
 describe("A point's or vector's content, as its value is @group4", async () => {
     async function load(doenetML: string) {
@@ -65,7 +65,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     for (const componentType of ["point", "vector"]) {
         it(
             `<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`,
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 const { text, sv, diagnostics, type } = await load(`
     <mathList name="ml">5, (4,5)</mathList>
@@ -93,7 +93,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
                 expect(await text("p")).eq("[＿]");
                 expect(diagnostics("doenet-w0202")).eqls([]);
 
-                // decided again as the value changes (DIAG-2)
+                // decided again as the value changes (DIAGNOSTICS-2.2)
                 await type("i", "1");
                 expect(await text("p")).eq("[3]");
                 expect(diagnostics("doenet-w0202")).eqls([
@@ -104,7 +104,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
 
         it(
             `<${componentType}> content overridden entirely is the same message, a warning, when the DoenetML decides it`,
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 for (const content of ["5", "<math>5</math>", "⟨5⟩"]) {
                     const { diagnostics } = await load(`
@@ -142,7 +142,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
 
         it(
             `<${componentType}> doesn't take an array as coordinates (D82)`,
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 const arrayMessage = (level: string) =>
                     `${level}: This \`<${componentType}>\` reads [5, 6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6).`;
@@ -154,7 +154,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     <p name="p">[$A][$B]</p>
     `);
                 expect(await text("p")).eq("[＿][(1, 2)]");
-                // one message for `B`, not also `w0202` (DIAG-3)
+                // one message for `B`, not also `w0202` (DIAGNOSTICS-2.3)
                 expect(diagnostics("doenet-i0053")).eqls([
                     arrayMessage("warning"),
                     arrayMessage("warning"),
@@ -227,8 +227,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     }
 
     it(
-        "<vector>$Q</vector> of a point drags, writing Q only its own coordinates (INT-1)",
-        { tags: principle("INT-2") },
+        "<vector>$Q</vector> of a point drags, writing Q only its own coordinates (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.2") },
         async () => {
             const { text, drag } = await load(`
     <point name="Q">(1,2)</point>
@@ -364,8 +364,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     });
 
     it(
-        "an array written as an entry of a list of points or vectors, or as an attribute, is blank, and the message names what was written (DIAG-3)",
-        { tags: principle("DIAG-3", "DIAG-4") },
+        "an array written as an entry of a list of points or vectors, or as an attribute, is blank, and the message names what was written (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3", "DIAGNOSTICS-2.4") },
         async () => {
             const inList = (value: string, suggestion: string) =>
                 `warning: An entry of this list, ${value}, is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as ${suggestion}.`;

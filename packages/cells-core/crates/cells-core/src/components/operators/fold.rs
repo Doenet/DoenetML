@@ -180,7 +180,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     };
     let numeric = match fold {
         _ if pieces.is_empty() => Wire::absent(),
-        // A repeat or a collect counts its items (COLL-1), which follow
+        // A repeat or a collect counts its items (LISTS-1.3), which follow
         // its count.
         Fold::Count => {
             let mut known = 0.0;

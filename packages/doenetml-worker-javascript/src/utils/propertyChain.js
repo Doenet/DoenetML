@@ -1,7 +1,7 @@
 import { typeHasEntries } from "./listEntryReference";
 
 /**
- * Deep property chains (D19, VAL-1, NAME-2): each step after a property is a
+ * Deep property chains (D19, PROPERTIES-1.1, NAMES-1.3): each step after a property is a
  * property of the value so far. `$Q.x.latex` is `.latex` of the math `$Q.x`
  * gives, as `$m.latex` is; `$l.points[1].coords` is `.coords` of the point
  * `$l.points[1]` gives; `$pl[2].coords.latex` is `.latex` of the math
@@ -32,7 +32,7 @@ export const PROPERTY_CHAIN = "__property_chain";
  * first step is a property, or an index into a list and a property of that
  * entry (`chainPrefixLength`). A first step that gives a list
  * (`$l.points.x`, `$P.xs.text`, no index) is not a chain: a name or property
- * after a list is the list's own (D59, COLL-2), decided at load
+ * after a list is the list's own (D59, LISTS-2.3), decided at load
  * (`namesAfterCollectionsAtLoad.ts`) where it can be.
  */
 export function propertyChainOf({

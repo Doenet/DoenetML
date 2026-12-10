@@ -3,7 +3,7 @@
 Status: proposed 2026-11-30. Sweep 5's extend-references triage. Follows
 ADR 0024 (a reference presents as its referent), ADR 0025 (a bare
 reference to an input is its value) and ADR 0030 (outlining makes every
-element and name); takes up REF-1 of `docs/principles-alignment.md`
+element and name); takes up REFERENCES-1.2 of `docs/principles-alignment.md`
 (§4.1, item 13: "bare `$p`, `$g` through the container copy path").
 
 ## Context

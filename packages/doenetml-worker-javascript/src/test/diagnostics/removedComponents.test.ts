@@ -11,10 +11,10 @@ vi.mock("hyperformula");
 // were never moved to the current core, and each stopped the document at
 // load. They, and the inputs' `collaborateGroups` attribute, are removed: an
 // unknown tag or attribute is an error at its place, and the rest of the
-// document renders (DIAG-5).
+// document renders (DIAGNOSTICS-2.5).
 describe(
     "Removed components don't stop the document @group4",
-    { tags: principle("DIAG-5") },
+    { tags: principle("DIAGNOSTICS-2.5") },
     async () => {
         async function loadAndCheck(doenetML: string, code: string) {
             const { core, resolvePathToNodeIdx } = await createTestCore({

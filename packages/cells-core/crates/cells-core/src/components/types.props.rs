@@ -803,7 +803,7 @@ impl ComponentType {
 
 impl PropType {
     /// Whether a value of this type is a number (an integer is one): what
-    /// reads a text as the number it writes (REF-5, D69; ADR 0064 §3).
+    /// reads a text as the number it writes (REFERENCES-2.2, D69; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
     }

@@ -112,7 +112,7 @@ does it:
   the cases, as it is of the evaluation; the current core shows it
   (`{s} < x < t`, "latex combines pieces", "ignore function pieces with
   non-numerical domain"). A piecewise function inside a `<function>`
-  stays refused (an element inside math, COMP-1). The words `if`, `or` and
+  stays refused (an element inside math, PLACEMENT-1.1). The words `if`, `or` and
   `otherwise` are English (locales are out of scope). A letters sequence
   whose `from`, `to` and `length` all are given rounds its step as numbers
   do; the current core floors it.
@@ -126,7 +126,7 @@ does it:
 - Not done here: `parseScientificNotation` on a `<mathInput>` or
   `<matrixInput>` (their tests read `rawRendererValue`, out of scope);
   `assumptions` in a comparison; a `<math>` inside a `<round>` (an element
-  inside math, COMP-1).
+  inside math, PLACEMENT-1.1).
 
 ## Migration
 

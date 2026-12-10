@@ -682,7 +682,7 @@ function makeFreshSelection(dependencyValues) {
 
     // Whether it can select is the test the load-time check makes for each
     // value its parameters can take (`primeSelectionFailure`), decided
-    // before any draw (SEL-4, DIAG-7).
+    // before any draw (CHOICES-2.4, DIAGNOSTICS-1.1).
     const failure = primeSelectionFailure(dependencyValues);
     if (failure) {
         const error = selectError({
@@ -740,7 +740,7 @@ function makeFreshSelection(dependencyValues) {
         if (!foundValidCombination) {
             // The draws found none, so valid combinations are rare: draw
             // among them exactly, so the select never fails by chance
-            // (SEL-4). One exists, as found above.
+            // (CHOICES-2.4). One exists, as found above.
             selectedValues = drawValidCombination({
                 ...space,
                 rng: dependencyValues.variantRng,

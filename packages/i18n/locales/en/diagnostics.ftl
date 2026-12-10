@@ -46,7 +46,7 @@ line-equation-invalid-format = Invalid format for equation of line in variables 
 ## `<ray>`
 
 # Overspecified: the attribute named second in the message decides the value
-# the ignored one would have given (DIAG-3: it names the attributes as
+# the ignored one would have given (DIAGNOSTICS-2.3: it names the attributes as
 # written). Attribute and tag names stay in English.
 ray-overprescribed-through = The `through` attribute is ignored: a `<ray>` written with `endpoint` and `direction` goes in that direction.
 
@@ -62,7 +62,7 @@ ray-dimension-mismatch = `{ $first }` gives this `<ray>` { $firstCount ->
 
 ## `<vector>`
 
-# Overspecified (DIAG-3: it names the attributes as written). Attribute and
+# Overspecified (DIAGNOSTICS-2.3: it names the attributes as written). Attribute and
 # tag names stay in English.
 vector-overprescribed-head = The `head` attribute is ignored: a `<vector>` written with `tail` and `displacement` ends where they put it.
 
@@ -353,7 +353,7 @@ function-domain-insufficient-dimensions =
 function-domain-invalid-format = Invalid format for domain for function.
 
 # A warning, or an info when what decides a count can change: the function's
-# inputs or the arguments (DIAG-2; D81 item 5, #2794 item 1). A function
+# inputs or the arguments (DIAGNOSTICS-2.2; D81 item 5, #2794 item 1). A function
 # given $given arguments takes $count, so its value is a blank. $form is
 # `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
 # `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
@@ -643,7 +643,7 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # An index after a `<group>` that holds several components, or none: `$g[2]`
 # on a `<group name="g">` holding two, or `$r[1][2]`, an index after an
 # iteration of a repeat that holds two. A group holding one component passes
-# the index to it (NAME-2); otherwise the reference names nothing, as an index
+# the index to it (NAMES-1.3); otherwise the reference names nothing, as an index
 # never selects one of a group's children.
 # $reference is the reference as the author wrote it, up to and including that
 # index, with its `$` (and, when the index ends it, the arguments of a function
@@ -746,7 +746,7 @@ reference-index-past-instances =
 # first case). $container is the name of the `<conditionalContent>` or
 # `<select>` when $hasName is "true", and its tag otherwise; DoenetML, so it
 # stays in English. $branch is `item` for a name after the `valueName` of a
-# `<repeat>` whose `for` holds items of several components (COLL-5), each
+# `<repeat>` whose `for` holds items of several components (REPEATS-2.1), each
 # item being a branch, and $ordinal the item's place in the `for`; or
 # `someItem` when that place is not known when the document loads (an item
 # after anything in `for` other than a reference to a `<group>`, which may
@@ -1191,7 +1191,7 @@ composite-circular-dependency =
 # $suggestion (when $hasSuggestion is `true`) is the reference with its
 # property in the case the component has it: property names are
 # case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
-# entry is suggested by index (NAME-2): `$P.X1` suggests `$P.xs[1]`, and
+# entry is suggested by index (NAMES-1.3): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
         [true] . Did you mean `{ $suggestion }`?
@@ -1224,7 +1224,7 @@ extend-children-ignored = Children written inside a `<{ $componentType }>` with 
 copy-children-ignored = A child written inside a `<{ $componentType }>` with `copy` is ignored: a `<{ $componentType }>` doesn't use it beside the children of what it copies.
 
 # The `target` of an `<updateValue>` is a container of several things, which
-# has no one value to change (#2554, COLL-3): a `<group>` holding several
+# has no one value to change (#2554, LISTS-2.4): a `<group>` holding several
 # components ($container is `group`, and $count how many), or a `<repeat>` or
 # `<repeatForSequence>`, which makes an item for each iteration ($container is
 # `repeat`). $componentType is the action's tag name, $component the
@@ -1359,7 +1359,7 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   for one to a `<conditionalContent>` or a chooser picking one, which can
 #   show such a component, or several components together: a `<group>` of
 #   several, or a case or option holding several (`$$f($cc)`, D81 item 5,
-#   COLL-3). For several, the message says to collect the maths with a
+#   LISTS-2.4). For several, the message says to collect the maths with a
 #   `<collect>` first.
 # - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
 #   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
@@ -1639,15 +1639,15 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # is `notShown` otherwise); at any depth, also in a `<group>`, an
 # iteration, an option, a case or a `<p>` there, and $tag is the nearest
 # such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
-# as an item, or as the one component of a wrapper there, COLL-3). An input
+# as an item, or as the one component of a wrapper there, LISTS-2.4). An input
 # is a thing shown where it is written, not a value; a reference to it (`$x`)
-# is its value (REF-1a, D46). The message suggests writing the input outside
+# is its value (REFERENCES-1.3, D46). The message suggests writing the input outside
 # the tag with a name and putting the reference in it. When $copied is
 # `yes`, the input isn't written there but pasted by a `copy` ($copyTag, the
 # tag of the copy as written, such as `group` for `<group copy="$g"/>`;
 # $copyAttribute, `copy` or `copyWithState`, as written),
 # whose source holds it: a copy is its source's DoenetML pasted in place, so
-# the input is a new one written there (CPY-1); the message then suggests a
+# the input is a new one written there (COPIES-1.1); the message then suggests a
 # reference to the input in place of the copy. When $copied is `choices`,
 # the input is in a `<choice>` of the source of an inline `<choiceInput>` or
 # `<answer>` made with `copy` or `extend` ($copyTag and $copyAttribute, as
@@ -1688,7 +1688,7 @@ list-in-brackets-empty = { $hasReference ->
        *[other] {""}
     }.
 
-# A warning (VAL-5, #2722): a `<math>` is written as an interval, with
+# A warning (VALUES-1.2, #2722): a `<math>` is written as an interval, with
 # brackets of two kinds around it (`[1, 2, 7)`, `(1, 2, 7]`), but holds
 # $count values, more than an interval's two endpoints, so it can't be read
 # as math and is the blank `＿`. A list in the brackets counts as its items
@@ -1791,12 +1791,12 @@ extend-choice-input-shuffle-order = An `extend` of a `<choiceInput>` shares its 
 # An `extend` of an `<answer>` shares its responses, credit and attempts
 # with its source ($source, the reference as written), so it can't change an
 # attribute that decides them ($attribute, its name as the `<answer>` declares
-# it, whatever case it is written in) (REF-7, D32).
+# it, whatever case it is written in) (REFERENCES-1.9, D32).
 extend-answer-grading-attribute = An `extend` of an `<answer>` shares its responses and credit with `{ $source }`, which grades them, so it can't change `{ $attribute }`. To grade with a different `{ $attribute }`, use `copy`.
 
 # Inputs, awards or responses written inside an `extend` of an `<answer>`,
 # which shares its responses and credit with its source ($source, the
-# reference as written) (REF-7, D32). A label or description may be written.
+# reference as written) (REFERENCES-1.9, D32). A label or description may be written.
 extend-answer-children = What is written inside an `extend` of an `<answer>` would be new inputs, awards or responses, but an extend shares its responses and credit with `{ $source }`. To make an answer that grades more, use `copy`. An extend may be given a `<label>`.
 
 extend-module-attribute = A `<module>` makes its content from its attributes. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To make the module with a different `{ $attribute }`, use `copy`.
@@ -2095,7 +2095,7 @@ type-change-property-not-one-value = { $holds ->
 # LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
 # `<text>` that stays in English; or a number, for a
 # number made from a text. `numberInContent` is for a `<number>` whose
-# content holds a text that isn't a number (`<number>$t</number>`, REF-5):
+# content holds a text that isn't a number (`<number>$t</number>`, REFERENCES-2.2):
 # $source is then empty. `arrayInContent` is for a `<point>` or `<vector>`
 # whose content (or `coords` or `displacement`) is an array in square
 # brackets, `[5, 6]`, which isn't coordinates (#2737), or a set, `{5, 6}`,
@@ -3017,7 +3017,7 @@ copy-with-state-adds-options =
 # something a reader drags or writes to (a `<number>` a dragged point reads).
 # $componentType is the selection's own tag. A selection's parameters must
 # come from the DoenetML, so the selection is an error in every variant (D39,
-# SEL-1). The tags, attribute names and `indexName` stay in English.
+# CHOICES-2.1). The tags, attribute names and `indexName` stay in English.
 choice-parameter-reader-changeable =
     { $kind ->
         [sampler] `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which reaches a `<{ $changeableType }>`, a sampler, which draws again when what it reads changes or when it is resampled. What a random selection chooses from must come from what the author wrote: literals, other random selections (not samplers), content that can't change, and a repeat's `indexName`.
@@ -3025,7 +3025,7 @@ choice-parameter-reader-changeable =
     }
 
 # A random selection that can't select as written for some value its
-# parameters can take, decided at load (SEL-5). $when names those values, as
+# parameters can take, decided at load (CHOICES-2.5). $when names those values, as
 # "`$a` = 1, `$i` = 2" (references are DoenetML, and stay as written); for
 # $kind "unproven" it gives the values at which it can't be decided, or, when
 # the values were bounded instead, their ranges, as "`$i` ∈ {1, 2, 3, …}"
@@ -3063,7 +3063,7 @@ choice-not-always-possible =
     }
 
 # A parameter of a random selection that the load-time check can't analyse
-# (SEL-6). $part is what isn't analysable, as written (DoenetML). With
+# (CHOICES-2.6). $part is what isn't analysable, as written (DoenetML). With
 # $through "component", it is inside the `<{ $throughType }>` that
 # $reference names.
 choice-parameter-not-analysable =
@@ -3091,7 +3091,7 @@ copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than
 copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
 
 # A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
-# than one type (COLL-4, D41, D46). $first and $second are two of the items found, each
+# than one type (LISTS-2.5, D41, D46). $first and $second are two of the items found, each
 # described by a kind: "one", a component of the tag $first; "piece", the
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
@@ -3109,7 +3109,7 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
 # reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
 # as written (`$l2`), to an empty `<list>` written with no `type`, so a list
-# of $emptyTag, which a list naming it doesn't type (TYPE-1, #2735): `type`
+# of $emptyTag, which a list naming it doesn't type (TYPES-2.1, #2735): `type`
 # written on it, $suggestedType, the type of the other, makes them one type;
 # `no` otherwise. $mTag is `m` when $wrap isn't `m`.
 reorder-items-of-several-types = `<{ $component }>` takes items of one type, but it has { $firstKind ->
@@ -3136,7 +3136,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of items with no value to
-# compare, with no `sortByProp` (COLL-4, D46): content ($kind `content`, as a
+# compare, with no `sortByProp` (LISTS-2.5, D46): content ($kind `content`, as a
 # `<p>`), or objects other than points and vectors ($kind `object`, as an
 # `<atom>` or a `<line>`). $item is the tag of the first item. $suggestText is
 # `yes` for content with a `text` property, which `sortByProp="text"` sorts by.
@@ -3158,7 +3158,7 @@ attribute-written-as-reference = The attribute `{ $attribute }` can't be written
 
 # A `<sort>` or `<sortIndices>` ($component) whose `sortByProp` names no
 # property ($property) of an item it sorts, the first such of the tag $item
-# (#2627 item 5, DIAG-3). Reported at load. $suggestion (when $hasSuggestion is
+# (#2627 item 5, DIAGNOSTICS-2.3). Reported at load. $suggestion (when $hasSuggestion is
 # `true`) is the property in the case the item has it, as property names are
 # case-sensitive (D51). `sortByProp`,
 # the property and the tags stay in English.
@@ -3169,7 +3169,7 @@ sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a
 
 # An `<answer>` reads a response from a `<conditionalContent>` that is of
 # one type, $firstType, in one case and of another, $secondType, in another
-# (TYPE-2, COMP-11): the response would change type as the case shown
+# (TYPES-2.2, CHOICES-1.5): the response would change type as the case shown
 # changes, so it is an error at load, shown in place of the
 # `<conditionalContent>`. The tags stay in English.
 answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
@@ -3213,7 +3213,7 @@ answer-response-singular-of-several = { $reason ->
     } Write the name of the response's input after `{ $record }`, such as `{ $suggestion }`, and name the input if it has no name.
 
 # A reference reads a property whose type isn't decided from what is written
-# (TYPE-3), so it is an error in place of the reference. $source is the
+# (TYPES-2.3), so it is an error in place of the reference. $source is the
 # reference as written (DoenetML, which stays in English). $what is
 # `responses` for an `<answer>`'s responses, `choices` for a `<choiceInput>`'s
 # values, and `other` for any other property.
@@ -3224,7 +3224,7 @@ property-type-undecided =
        *[other] `{ $source }` reads a property whose type isn't decided by what is written, so it can't be read.
     }
 
-# An `<answer>`'s type is its input's (ANS-4, D55): the awards compare their
+# An `<answer>`'s type is its input's (ANSWERS-1.3, D55): the awards compare their
 # content with the input written inside it. This `type` disagrees, so it is
 # ignored. $typeWritten is the `type` as written (trimmed), $type the type it
 # names (`math`, `text` or `boolean`), $input the input's tag (DoenetML, which
@@ -3232,7 +3232,7 @@ property-type-undecided =
 # `boolean`, also DoenetML).
 answer-type-disagrees-with-input = This `<answer>` has `type="{ $typeWritten }"`, but the `<{ $input }>` written in it gives a `{ $inputType }`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{ $type }`.
 
-# An `<updateValue>` reads `newValue` as its target's type (ACT-2a, D54), so
+# An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3, D54), so
 # a `type` that disagrees with the target is ignored. $typeWritten is the
 # `type` as written (trimmed), $reference the `target` as written (with its
 # `$`), $targetTag the target's tag and $type the type `newValue` is read as
@@ -3242,7 +3242,7 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 
 # An `<updateValue>`'s `target` may be of more than one type, as the cases of
 # a `<conditionalContent>` or the options of a `<select>` hold components of
-# different types (ACT-2a, D54 decision 3). `newValue` is one value, read one
+# different types (ACTIONS-1.3, D54 decision 3). `newValue` is one value, read one
 # way, so the `<updateValue>` changes nothing. $reference is the `target` as
 # written (with its `$`), $firstTag and $secondTag two of the tags it may be,
 # and $firstType and $secondType the types each reads `newValue` as. All are
@@ -3267,7 +3267,7 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # when the target is a point, a vector or another graphical object (or one
 # of its points) of $numDimensions dimensions, and the new value has
 # $numEntries coordinates: an edit doesn't change an object's dimension
-# (INT-1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
+# (INTERACTION-1.1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
 # the new value adds tuples of different dimensions (`$P+(1,1,1)`), which
 # have no sum, so it counts as one coordinate (#2809). It is `entryDimension` when the target is a
 # list of points or vectors whose entries come from elsewhere, and entry
@@ -3275,7 +3275,7 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # coordinates: each entry is written through its source, which keeps its
 # dimension (D85 items 3 and 6, #2775). When several entries would, $entry
 # is the first whose dimension and the new value's the DoenetML decides
-# (then a warning), or else the first (then an info, DIAG-2). All but the
+# (then a warning), or else the first (then an info, DIAGNOSTICS-2.2). All but the
 # numbers are DoenetML,
 # which stays in English.
 update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $reason ->
@@ -3312,7 +3312,7 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
     }
 
 # The content of an `<award>` (or written in the `<answer>`) is of another type
-# than the input it is compared with (ANS-4, D55), so it never earns credit.
+# than the input it is compared with (ANSWERS-1.3, D55), so it never earns credit.
 # $contentType is the content's tag, $type the type it gives (`math`, `text`
 # or `boolean`), $input the input's tag and $inputType the type the input
 # gives. $isReference is `true` when the content is a reference, named by the
@@ -3335,7 +3335,7 @@ award-list-compared-with-one-value =
     }
 
 # An answer with more than one input compares an award's content with none of
-# them (ANS-4, D55). $numInputs is how many inputs are written in it.
+# them (ANSWERS-1.3, D55). $numInputs is how many inputs are written in it.
 # $ownContent is `true` when the content is written directly in the `<answer>`
 # and `false` when it is in an `<award>`. Tags stay in English.
 award-content-several-inputs =
@@ -3344,7 +3344,7 @@ award-content-several-inputs =
        *[false] This `<award>`'s content is compared with none of the answer's { $numInputs } inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
     }
 
-# An answer with an input written outside it with `forAnswer` (ANS-4, D55): an
+# An answer with an input written outside it with `forAnswer` (ANSWERS-1.3, D55): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a
 # `<considerAsResponses>`, or its content needs no input), with no input at
@@ -3377,18 +3377,18 @@ answer-label-not-on-input =
     }
 
 # A bare reference to a `<choice>` (`$c1`) in a `<choiceInput>` is whether the
-# choice was submitted, a boolean (REF-1a, D21), not the choice, which can only
+# choice was submitted, a boolean (REFERENCES-1.3, D21), not the choice, which can only
 # be copied (D42). $reference is the reference as written. Tags and attribute
 # names stay in English.
 choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` was submitted, not the choice, so it adds no choice to this `<choiceInput>`. To include the choice, write `<choice copy="{ $reference }"/>`.
 
 # The `target` of a `<callAction>` names a property after a component (`$p.x`,
 # `$p.styleDescription[1]`), so it names no component and the action does
-# nothing (NAME-2). $component is the action's tag, $reference the target as
+# nothing (NAMES-1.3). $component is the action's tag, $reference the target as
 # written. Tags and attribute names stay in English.
 action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $reference }`, names a property, not a component, so the action does nothing. Its `target` names the component to act on: remove the property.
 
-# The `for` of a `<repeat>` holds items of one type (COLL-5, D44), decided
+# The `for` of a `<repeat>` holds items of one type (REPEATS-2.1, D44), decided
 # at load. $reason is `mix` for items of more than one type, the first two
 # described as in `reorder-items-of-several-types` ($firstKind, $first,
 # $firstCount, $firstPiece and the same for $second); or `type` when the
@@ -3423,7 +3423,7 @@ repeat-for-items-of-several-types = { $reason ->
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of an item holding several
-# components, which has nothing to be compared by (COLL-4, D41). The item is
+# components, which has nothing to be compared by (LISTS-2.5, D41). The item is
 # described by $itemKind: "group", a `<group>` of $itemCount components, or
 # "item", the items of the collection $item, each holding $itemCount
 # components. The message names what to write instead: a `<collect>` of the
@@ -3440,7 +3440,7 @@ sort-item-of-several = { $itemKind ->
 
 # A reference to a name declared in the branches of a `<conditionalContent>`
 # (its `<case>`s and its `<else>`), of a `<select>` that picks one (its
-# `<option>`s), or of the items of a `<repeat>`'s `for` (COLL-5), where some
+# `<option>`s), or of the items of a `<repeat>`'s `for` (REPEATS-2.1), where some
 # branch has no component of that name: what it names would change with the
 # branch shown, so it is an error (D74), shown in the reference's place. The
 # arguments are those of `reference-name-missing-in-branch`, which this
@@ -3515,7 +3515,7 @@ reference-name-item-type-unreadable = `{ $reference }`: the type of the items of
 # of those item types, $firstItemType and $secondItemType, differ (a
 # collection is compared by its item type, not its tag, D74's amendment);
 # they stay in English. An item type is `iteration` for a `<repeat>` whose
-# iteration isn't one component (COLL-1).
+# iteration isn't one component (LISTS-1.3).
 
 reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $name }` { $kind ->
         [items] holds { $firstItemType ->

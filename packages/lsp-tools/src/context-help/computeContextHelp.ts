@@ -128,7 +128,7 @@ function suggestionsHelp(
 
 /**
  * The attribute of `el` named `name`, or, failing that, the one it differs
- * from only in case. Help, not a check: names are matched exactly (NAME-0,
+ * from only in case. Help, not a check: names are matched exactly (NAMES-1.1,
  * D51), but the docs of the attribute an author meant are what help should
  * show, and one written in another case is still applied, for now, with
  * `doenet-w0197`, which the schema check reports.

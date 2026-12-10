@@ -1,6 +1,6 @@
 /**
- * Every random choice that can appear can be made as written (D39, SEL-5 to
- * SEL-7). If the DoenetML can't show that, the document has an error, the
+ * Every random choice that can appear can be made as written (D39, CHOICES-2.5 to
+ * CHOICES-2.7). If the DoenetML can't show that, the document has an error, the
  * same in every variant.
  *
  * For each choice (a `<select>`, `<selectFromSequence>` or
@@ -37,7 +37,7 @@
  * `<integer>2.4</integer>` is 2. One whose value an attribute may change, so
  * that the check can't compute it, is an error (`doenet-e0074`).
  *
- * ## What a parameter can be (SEL-6)
+ * ## What a parameter can be (CHOICES-2.6)
  *
  * A parameter, or the content of a `<number>` it reads, that reads no value
  * from the variant or an iteration is its value, whatever its form (`3!`,
@@ -46,24 +46,24 @@
  * something is held to the forms below (`$a + $n^2` isn't one). Content that
  * reads such a value is analysable when it is:
  * - a literal;
- * - a reference SEL-1 allows, with a known range, each a slot:
+ * - a reference CHOICES-2.1 allows, with a known range, each a slot:
  *   - another random choice, `$a` or `$a[2]` (in a letters sequence's
  *     `from` or `to`, a letters choice): what it can select, found from its
- *     own parameters (SEL-7, so choices are checked in the order their
+ *     own parameters (CHOICES-2.7, so choices are checked in the order their
  *     references give, and a choice reading one in error is that error);
  *   - a repeat's `indexName`: every iteration that can exist, `1` to the
  *     most iterations the repeat can have, or `1, 2, 3, …` with no end when
- *     the count isn't analysable (it may come from an input, SEL-2);
+ *     the count isn't analysable (it may come from an input, CHOICES-2.2);
  *   - a repeat's `valueName`, when what the repeat iterates over is in these
  *     forms;
  *   - a module attribute: what the module and each copy of it write;
  * - a `<number>`, `<integer>` or `<math>` whose content is in these forms,
  *   with no attribute that changes how it computes its value, or that
  *   extends one with nothing of its own: its content is compiled into the
- *   parameter, each reference in it a slot. SEL-6 names a `<number>` and an
+ *   parameter, each reference in it a slot. CHOICES-2.6 names a `<number>` and an
  *   `<integer>`; a `<math>` is read too, as `numToSelect` read through a
  *   chain of `<math>`s and extends is a test the principles keep binding
- *   (COMP-8, "…initially unresolved");
+ *   (CHOICES-1.1, "…initially unresolved");
  * - `+ − ×`, `/`, `min`, `max`, `abs`, `floor`, `ceil` and `round` of these.
  *
  * Content with a reference in it whose text doesn't parse (`($a`), or parses
@@ -96,7 +96,7 @@
  * and they are not read. (A `<selectRandomNumbers>` read by another choice
  * ranges over what it can draw.)
  *
- * ## The proof (SEL-5)
+ * ## The proof (CHOICES-2.5)
  *
  * The values a choice reads come from the variant (what other choices
  * select) and from the iteration it is in (an index). The bounds described
@@ -131,7 +131,7 @@
  * is the same in every variant, and is left to the choice itself, which
  * reports a failure as an error (`selectError`, `choiceErrorsAtLoad.ts`).
  * A choice never reports a failure as anything but an error: one that fails
- * after the document has loaded is one this check missed (DIAG-7).
+ * after the document has loaded is one this check missed (DIAGNOSTICS-1.1).
  *
  * A reference in a parameter that names nothing in the DoenetML
  * (`to="$nothing"`, `doenet-w0104`) names nothing in every variant: it is a
@@ -142,7 +142,7 @@
  * "`to` isn't a number").
  *
  * A choice in error becomes an `_error` in place of the choice, as for
- * SEL-1 (`choiceParametersAtLoad.ts`), and so does a choice that extends or
+ * CHOICES-2.1 (`choiceParametersAtLoad.ts`), and so does a choice that extends or
  * copies it. A choice that extends or copies another takes its parameters
  * from it, and is not checked itself.
  *
@@ -422,7 +422,7 @@ function valueCaveatOf(
     const caveats = VALUE_ATTRIBUTES[componentType] ?? {};
     let found: Caveat | undefined;
     for (const name of Object.keys(component?.attributes ?? {})) {
-        // Matched exactly (NAME-0, D51), as the attributes were given the
+        // Matched exactly (NAMES-1.1, D51), as the attributes were given the
         // component's spelling before the document loads.
         const caveat = Object.hasOwn(caveats, name) ? caveats[name] : undefined;
         if (caveat === "unknown") {
@@ -629,7 +629,7 @@ export function setBoundsObserver(observer: BoundsObserver | undefined) {
     boundsObserver = observer;
 }
 
-/** A part of a parameter that isn't in an analysable form (SEL-6). */
+/** A part of a parameter that isn't in an analysable form (CHOICES-2.6). */
 class NotAnalysable {
     part: string;
     /** The `<number>` or `<integer>` it is in, when it is in one. */
@@ -727,7 +727,7 @@ export function checkChoiceFeasibilityAtLoad({
     }
 
     // ------------------------------------------------------------------
-    // Analysis: each parameter as an expression in the atoms (SEL-6)
+    // Analysis: each parameter as an expression in the atoms (CHOICES-2.6)
     // ------------------------------------------------------------------
 
     const specs = new Map<any, ChoiceSpec | NotAnalysable | Skip>();
@@ -843,7 +843,7 @@ export function checkChoiceFeasibilityAtLoad({
             }
             return expr;
         }
-        // a reference SEL-1 allows that the check can't read: true or
+        // a reference CHOICES-2.1 allows that the check can't read: true or
         // false, so both
         const atom: Atom = {
             id: nextAtomId++,
@@ -1456,7 +1456,7 @@ export function checkChoiceFeasibilityAtLoad({
      * holds it (`held`). With no reference in it, it is a literal: its value,
      * as the component computes it. With one, each reference in it is
      * analysed, and its text is parsed as math into `tree`, which must be in
-     * one of the forms SEL-6 allows, unless it is a `<boolean>` or a
+     * one of the forms CHOICES-2.6 allows, unless it is a `<boolean>` or a
      * `<text>`, whose value is only ever computed.
      */
     function analyseContent(
@@ -1667,7 +1667,7 @@ export function checkChoiceFeasibilityAtLoad({
 
     /**
      * A math-expressions tree as arithmetic of the atoms, the structure of
-     * what a component holds, for the bounds (SEL-6: its forms).
+     * what a component holds, for the bounds (CHOICES-2.6: its forms).
      */
     function fromTree(
         tree: any,
@@ -1754,7 +1754,7 @@ export function checkChoiceFeasibilityAtLoad({
     }
 
     /**
-     * What a reference written in a parameter is (SEL-6), read by a
+     * What a reference written in a parameter is (CHOICES-2.6), read by a
      * component of type `type`.
      */
     function analyseReference(node: any, type = "number"): Expr {
@@ -1767,7 +1767,7 @@ export function checkChoiceFeasibilityAtLoad({
             if (node.doenetAttributes?.typeMixAtLoad && type !== "boolean") {
                 // A boolean where a number is wanted, a blank with
                 // `doenet-w0203` (D47 decision 3): it is no number, so not
-                // analysable (SEL-6). `<number convertBoolean>` is the one
+                // analysable (CHOICES-2.6). `<number convertBoolean>` is the one
                 // way to ask for `1` or `0`. A number where a boolean is
                 // wanted (`withReplacement="$n"`, decision 4) is a blank
                 // boolean, false in every variant, as `$nothing` is.
@@ -2218,7 +2218,7 @@ export function checkChoiceFeasibilityAtLoad({
     /**
      * What decides how many iterations a repeat has and what it iterates
      * over, analysed, or `unbounded` when that can't be analysed (it may
-     * come from an input, SEL-2).
+     * come from an input, CHOICES-2.2).
      */
     function repeatCountOf(repeat: any) {
         if (repeatCounts.has(repeat)) {
@@ -2233,7 +2233,7 @@ export function checkChoiceFeasibilityAtLoad({
                 ).toLowerCase();
                 // each attribute alone: one that can't be analysed leaves
                 // what it decides unknown, how many iterations (`to`,
-                // `length`, which may come from an input, SEL-2) or what
+                // `length`, which may come from an input, CHOICES-2.2) or what
                 // they are
                 let countUnknown = false;
                 let valuesUnknown = false;
@@ -5242,7 +5242,7 @@ export function checkChoiceFeasibilityAtLoad({
     /**
      * `expr` as a template (`utils/selectionParameters.ts`), each reference
      * that reads the variant or an iteration a slot of `slots`. What reads
-     * neither is its value, computed now. Anything else isn't one of SEL-6's
+     * neither is its value, computed now. Anything else isn't one of CHOICES-2.6's
      * forms: a `<boolean>` or `<text>` computed from such a value, a
      * component with an attribute that changes its value, a value the check
      * can't read.
@@ -5692,7 +5692,7 @@ export function checkChoiceFeasibilityAtLoad({
     }
 
     // ------------------------------------------------------------------
-    // Each choice, in the order its references give (SEL-7)
+    // Each choice, in the order its references give (CHOICES-2.7)
     // ------------------------------------------------------------------
 
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
@@ -5872,7 +5872,7 @@ export function checkChoiceFeasibilityAtLoad({
     /**
      * Whether a choice read by another was checked and found able to
      * select. Choices are visited in document order, but one may read a
-     * choice written after it (SEL-7).
+     * choice written after it (CHOICES-2.7).
      */
     function ensureChecked(choice: any): boolean {
         if (!CHECKED_TYPES.has(choice.componentType)) {

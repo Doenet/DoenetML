@@ -208,7 +208,7 @@ export function returnGroupIntoListEntriesOfComponentType({
  * (`list-brackets-unmatched`). `componentType` is the component the author
  * wrote: the list, or the owner of the attribute the list is the value of.
  *
- * Its level follows DIAG-1. For a list of texts (`entriesAreText`), an
+ * Its level follows DIAGNOSTICS-2.1. For a list of texts (`entriesAreText`), an
  * unbalanced bracket is valid text, and often meant (`a) apple, b) banana`),
  * so it is an info that only explains the reading. For any other list, an
  * entry with an unbalanced bracket is not a valid value, so it is a warning:

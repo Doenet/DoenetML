@@ -6095,7 +6095,7 @@ describe("Function tag tests @group4", async () => {
 
         // The domain written as `(` is a list whose brackets don't balance
         // (Doenet/DoenetML#2492). An interval can't hold an unbalanced
-        // bracket, so the list warns (DIAG-1); only a list of texts, where
+        // bracket, so the list warns (DIAGNOSTICS-2.1); only a list of texts, where
         // such a bracket is valid text, gives an info.
         const unmatched = diagnosticsByType.warnings.filter(
             (warning) => warning.code === "doenet-i0058",

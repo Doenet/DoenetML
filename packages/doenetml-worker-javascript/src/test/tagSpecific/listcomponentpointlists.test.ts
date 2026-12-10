@@ -1562,7 +1562,7 @@ describe("Point and vector lists as list components @group4", async () => {
             byX: "(1, 2), (2, 0), (3, 1)",
             byY: "(2, 0), (3, 1), (1, 2)",
             byProp: "(2, 0), (3, 1), (1, 2)",
-            // the text beside the points is read as a point (COLL-4); it
+            // the text beside the points is read as a point (LISTS-2.5); it
             // used to be left out
             mixed: "(0, 5), (1, 2), (2, 0), (2.5, 1), (3, 1)",
             indices: "2, 3, 1",
@@ -1740,8 +1740,8 @@ describe("Point and vector lists as list components @group4", async () => {
     });
 
     it(
-        "an entry describes its style and whether a constraint was used, as a point or vector does (COMP-3)",
-        { tags: [...principle("COMP-3"), "changed:D80", "internal"] },
+        "an entry describes its style and whether a constraint was used, as a point or vector does (LISTS-1.2)",
+        { tags: [...principle("LISTS-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

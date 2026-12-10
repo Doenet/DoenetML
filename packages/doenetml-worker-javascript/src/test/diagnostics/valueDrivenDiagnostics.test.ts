@@ -13,9 +13,9 @@ vi.mock("hyperformula");
 
 /**
  * A diagnostic caused by values that can change appears when its condition
- * starts and goes away when it ends (B33, DIAG-1, DIAG-2): while it holds
+ * starts and goes away when it ends (B33, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2): while it holds
  * there is one of it, however often it is decided again, and the
- * diagnostics after a reload match those before it (DIAG-6).
+ * diagnostics after a reload match those before it (DIAGNOSTICS-2.6).
  */
 
 /** A document whose diagnostics are read as `[code, line, message]`. */
@@ -51,7 +51,7 @@ async function setup(doenetML: string) {
 
     /**
      * The diagnostics with one of `codes` now and after a reload, which
-     * must be the same (DIAG-6).
+     * must be the same (DIAGNOSTICS-2.6).
      */
     async function diagnosticsSurvivingReload(codes: string[]) {
         const before = diagnostics(codes);
@@ -282,14 +282,14 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
 
     it(
         "an index into a math follows the value from a scalar to a tuple and back",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const d = await setup(`
 <mathInput name="mi" prefill="5"/>
 <math name="m">$mi</math>
 <p name="p">[$m[2]]</p>
 `);
-            // an info, as `m`'s value comes from an input (DIAG-2)
+            // an info, as `m`'s value comes from an input (DIAGNOSTICS-2.2)
             const warning = {
                 code: "doenet-w0100",
                 type: "info",
@@ -438,12 +438,12 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
 describe("Infos that follow their value, after a reload too (#2506) @group4", () => {
     it(
         "a selectRandomNumbers whose selection a reload keeps reports its error again",
-        { tags: principle("DIAG-6") },
+        { tags: principle("DIAGNOSTICS-2.6") },
         async () => {
             // Its parameter is a reference, so a save holds its selection, and
             // a reload keeps it rather than selecting again (#2468). It can't
             // select as written, which is an error wherever its parameter comes
-            // from (D39), and is the same after a reload (DIAG-6).
+            // from (D39), and is the same after a reload (DIAGNOSTICS-2.6).
             const d =
                 await setup(`<selectFromSequence name="sd" from="-1" to="-1"/>
 <selectRandomNumbers type="gaussian" standardDeviation="$sd"/>
@@ -651,10 +651,10 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
     });
 
     it(
-        "an index after a group of one in one case and a group of several in another is e0094 (D74, COLL-3)",
-        { tags: principle("COLL-3") },
+        "an index after a group of one in one case and a group of several in another is e0094 (D74, LISTS-2.4)",
+        { tags: principle("LISTS-2.4") },
         async () => {
-            // A `<group>` of one math stands for the math (COLL-3), and a group
+            // A `<group>` of one math stands for the math (LISTS-2.4), and a group
             // of two is a container, so `x` has different types in the two
             // cases (D74 item 1), as a `<math>` and a group of two do; and the
             // index names nothing in either (a math takes none, a group of

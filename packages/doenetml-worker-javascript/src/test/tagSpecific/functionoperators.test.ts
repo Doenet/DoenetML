@@ -15,8 +15,8 @@ vi.mock("hyperformula");
 
 describe("Function Operator tag tests @group1", async () => {
     // `variables` on a derivative replaces its function's variables, with
-    // a warning where it drops some (DIAG-1)
-    const DIAG1 = { tags: principle("DIAG-1") };
+    // a warning where it drops some (DIAGNOSTICS-2.1)
+    const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
 
     async function test_function_operator({
         symbolic,
@@ -1319,7 +1319,7 @@ describe("Function Operator tag tests @group1", async () => {
         ]);
 
         // each `variables` (or `variable`) leaving out some of its
-        // function's variables is a warning at the derivative (DIAG-1),
+        // function's variables is a warning at the derivative (DIAGNOSTICS-2.1),
         // also with `derivVariables` written (d18, d28, d38); renaming or
         // reordering them (d44) is not
         const keep = (dropped: string, first: string) =>
@@ -4143,15 +4143,19 @@ describe("Function Operator tag tests @group1", async () => {
     );
 
     it(
-        "handle no child (DIAG-1, DIAG-5)",
+        "handle no child (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
-            tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"],
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
         },
         async () => {
             // `$nothing` names nothing, decided by the DoenetML: the error
             // (D75). The derivative, which can't show it, is made with a
             // blank, as before, and the error is shown after it in the
-            // paragraph (DIAG-5).
+            // paragraph (DIAGNOSTICS-2.5).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
       <p name="p1"><derivative name="d1" symbolic></derivative></p>

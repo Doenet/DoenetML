@@ -500,11 +500,11 @@ describe("Module tag tests @group1", async () => {
 
     it(
         "a module attribute replaces the coordinates written on its default",
-        { tags: principle("COMP-13") },
+        { tags: principle("PLACEMENT-1.3") },
         async () => {
             // The value passed replaces the default's value, whether its
             // content or the attributes that give what the content gives
-            // (COMP-13; as a copy's written children do, D78 decision 2).
+            // (PLACEMENT-1.3; as a copy's written children do, D78 decision 2).
             // The other attributes stay.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2206,8 +2206,8 @@ ${moduleDefinition}
         // attribute on the copy as anywhere else in that scope. The copied
         // `xmin` takes no part: it is not written there (#2403).
         it(
-            "attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope, an error (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope, an error (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 for (const outer of [
                     `<number name="xmin">-3</number>`,

@@ -1,17 +1,17 @@
 /**
  * The warning for an `<updateValue>` whose `target` is a container of
  * several things, decided when the document loads (`doenet-w0195`, #2554
- * item 2, DIAG-1): a `<group>` holding several components, or a `<repeat>`
+ * item 2, DIAGNOSTICS-2.1): a `<group>` holding several components, or a `<repeat>`
  * or `<repeatForSequence>`, which makes an item for each iteration. Neither
- * has one value to change (COLL-3), so the action does nothing; the author
+ * has one value to change (LISTS-2.4), so the action does nothing; the author
  * is told to name the component, or the item, to change.
  *
  * Only a `target` that is one reference to the container itself is checked
  * (`$g`, `$r`): one with a property or an index after it (`$g.a`, `$r[1]`)
  * names what it changes. A `<group>` holding one component stands for it
- * (COLL-3), and one holding none has nothing to change, which the action
+ * (LISTS-2.4), and one holding none has nothing to change, which the action
  * reports when it acts (`doenet-w0043`). Only what the DoenetML says is
- * read (DIAG-7): a container made by a reference or a copy is not checked.
+ * read (DIAGNOSTICS-1.1): a container made by a reference or a copy is not checked.
  *
  * Also a `<callAction>` whose `target` names a property (`doenet-w0211`,
  * #1565; `callActionTargetDiagnostics`).
@@ -52,7 +52,7 @@ export function checkActionTargetsAtLoad({
      * A `<callAction>` acts on the component its `target` names, so a
      * `target` with a property after that component (`$p.x`,
      * `$p.styleDescription[1]`) names nothing, and the action does nothing
-     * (NAME-2; #1565): `doenet-w0211`, at load (DIAG-7). Only a referent
+     * (NAMES-1.3; #1565): `doenet-w0211`, at load (DIAGNOSTICS-1.1). Only a referent
      * that is not a composite is checked, since what is after a composite
      * may name what it makes, decided when it expands; nor one made by
      * `extend` or `copy`, since a name after it may name what it has from

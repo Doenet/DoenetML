@@ -586,7 +586,7 @@ export class Dependency {
                     propIndex: this.propIndex,
                     // A reference written as a tag the document found in
                     // error when it loaded (`typeChangeAtLoad`) reports that
-                    // error alone (DIAG-5)
+                    // error alone (DIAGNOSTICS-2.5)
                     reportIndexIntoScalar:
                         !this.definition.indexPastComposite &&
                         !inErrorAtLoad(referringComponent),
@@ -1149,7 +1149,7 @@ export class Dependency {
                     componentObj.componentIdx = componentIdx;
                 }
 
-                // The id saved state is keyed by (SAVE-3), which, unlike
+                // The id saved state is keyed by (SAVING-2.3), which, unlike
                 // the index, is the same each time the document is built.
                 if (this.includeStateIds) {
                     componentObj.stateId = depComponent.stateId;
@@ -1184,7 +1184,7 @@ export class Dependency {
                     // shown, an iteration a repeat no longer has) is not
                     // evaluated by a reader that asks only what it has, not
                     // what it holds (`withheldValuesNotRead`): from outside,
-                    // withheld content acts as missing (SAVE-4, D40, #2152).
+                    // withheld content acts as missing (SAVING-1.1, D40, #2152).
                     // Its variables are named, with no value, and their
                     // changes are left for when it is read once shown.
                     const valuesNotRead =
@@ -1589,7 +1589,7 @@ export class Dependency {
      * resolved from the component, whatever order the document is written
      * in (#2553), rather than without it. A random choice whose parameter
      * reads `$g.n` then draws once, from what `n` gives, not before the
-     * group is there and again after (COMP-8, SEL-7).
+     * group is there and again after (CHOICES-1.1, CHOICES-2.7).
      *
      * Whether there is such a composite. Must be awaited, as
      * {@link Dependency.addBlockerForUnexpandedComposite}.
@@ -1690,7 +1690,7 @@ export class Dependency {
 /**
  * Whether `component` is a reference written as a tag that the document
  * found in error when it loaded (`doenetAttributes.typeChangeAtLoad`, D36):
- * that error is all it reports (DIAG-5), not an index its reference leaves
+ * that error is all it reports (DIAGNOSTICS-2.5), not an index its reference leaves
  * on what it reaches.
  */
 export function inErrorAtLoad(component: any): boolean {

@@ -350,7 +350,7 @@ export class PublicDoenetMLCore {
             requestedVariant?: Record<string, any>;
             stateVariableChanges?: string;
             initializeCounters: Record<string, number>;
-            /** What happens to an error reported after load (DIAG-7). */
+            /** What happens to an error reported after load (DIAGNOSTICS-1.1). */
             errorsAfterLoad?: ErrorsAfterLoad;
         },
         updateRenderersCallback: UpdateRenderersCallback,
@@ -441,7 +441,7 @@ export class PublicDoenetMLCore {
 
     /**
      * The load of the document stopped on the circular dependency `error`
-     * (D57, D14, NAME-7): a cycle the load-time checks didn't predict. Blame
+     * (D57, D14, NAMES-1.7): a cycle the load-time checks didn't predict. Blame
      * one authored node on it (`blameLoadCycle`), and build the document
      * again, from the resolver and the normalized DAST as they were before
      * the first conversion, with that node made `doenet-e0005` by the cycle
