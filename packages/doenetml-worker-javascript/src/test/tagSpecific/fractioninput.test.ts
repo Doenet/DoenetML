@@ -771,7 +771,7 @@ describe("FractionInput tag tests @group3", async () => {
     // boxes and showed `＿` (#2623 item 4). It is what the same tag made from
     // any math gives, as for `<mathInput extend="$g.value"/>`: an input isn't
     // the same thing as its value, an error that says how to edit the value
-    // (`doenet-e0062`, REF-5).
+    // (`doenet-e0062`, REFERENCES-2.2).
     describe("made from a property of another fraction input", () => {
         for (const [tag, written] of [
             ["fractionInput", `extend="$g.value"`],
@@ -781,7 +781,7 @@ describe("FractionInput tag tests @group3", async () => {
         ]) {
             it(
                 `<${tag} ${written}/> is an error, as from a math`,
-                { tags: principle("REF-5") },
+                { tags: principle("REFERENCES-2.2") },
                 async () => {
                     const source = written.split('"')[1];
                     const { core, resolvePathToNodeIdx } = await createTestCore(

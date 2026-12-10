@@ -74,7 +74,7 @@ together they pin:
   comparison and refuses a write. A second index reads a coordinate of the
   entry (`$tl[2][2]`). An index may be any expression and re-resolves as it
   or the list changes.
-- **Transparency** (principle COMP-4). Every parent reads a sequence as its
+- **Transparency** (principle LISTS-2.2). Every parent reads a sequence as its
   entries: a `<p>` separates them with commas, a `<math>` makes a `list`,
   `<sum>` sees one operand each, a typed list absorbs another's entries, a
   `<point>` takes `($nl[1], $ml[1])`. A sequence of one is a scalar wherever
@@ -425,10 +425,10 @@ otherwise.
      8), the second is structural (step 4).
    - An element child of a list or of an operator over a list of
      operands is an entry (decision 9), where the principles review's
-     COMP-1 refuses an element inside `<math>` or `<number>` content: a
+     PLACEMENT-1.1 refuses an element inside `<math>` or `<number>` content: a
      list reads its element children as this decision makes them
      meaningful, and every other value still refuses one. A
-     `mergeMathLists` set by a reference is refused (VAL-7) rather than
+     `mergeMathLists` set by a reference is refused (ATTRIBUTES-1.2) rather than
      read as false.
    - A reference to a list in an iteration (`$r[1].l`), or a `<sequence>`
      or a sampler among a list's children (`from_children` none), still
@@ -893,7 +893,7 @@ otherwise.
 7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.
 8. *2026-12-09 (sweep 7, ADR 0113):* the departure that every value but
-   a list refuses an element child (COMP-1, decision 9) is superseded:
+   a list refuses an element child (PLACEMENT-1.1, decision 9) is superseded:
    an element inside `<math>`, `<number>`, `<boolean>`, a `<when>`, an
    operator or a point's coordinates is its value written there, read as
    a reference to it. A list written in a condition stays refused (no

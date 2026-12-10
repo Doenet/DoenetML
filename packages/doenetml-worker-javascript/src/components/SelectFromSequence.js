@@ -217,7 +217,7 @@ export default class SelectFromSequence extends Sequence {
                 },
                 // whether `coprime` and the `type` it is ignored for are
                 // written in the DoenetML: a warning then, and an info when
-                // they come from values that can change (DIAG-2). Whether
+                // they come from values that can change (DIAGNOSTICS-2.2). Whether
                 // `excludeCombinations` is given is always written.
                 coprimeDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
@@ -1063,7 +1063,7 @@ function makeFreshSelection(dependencyValues) {
     // Whether it can select is the test the load-time check makes for each
     // value its parameters can take (`sequenceSelectionFailure`), decided
     // before any draw, so a selection that can't be made fails the same way
-    // in every variant (SEL-4, DIAG-7).
+    // in every variant (CHOICES-2.4, DIAGNOSTICS-1.1).
     const decision = sequenceSelectionFailure(dependencyValues);
     if (decision.failure) {
         const error = selectError({
@@ -1146,7 +1146,7 @@ function makeFreshSelection(dependencyValues) {
         if (!foundValidCombination) {
             // The draws found none, so valid combinations are rare: draw
             // among them exactly, so the select never fails by chance
-            // (SEL-4). One exists, as found above. Coprime combinations are
+            // (CHOICES-2.4). One exists, as found above. Coprime combinations are
             // counted rather than gone through, as there can be far too many
             // combinations to go through (1 and the even numbers to 2000,
             // three at a time); `coprime` is never set with excluded
@@ -1274,7 +1274,7 @@ function selectValuesAndIndices({
 
             if (!foundValid) {
                 // The draws found no valid value, which is very unlikely,
-                // but a choice never fails by chance (SEL-4): draw the whole
+                // but a choice never fails by chance (CHOICES-2.4): draw the whole
                 // selection again from the list of valid values, below. A
                 // selection either way is uniform among the valid ones.
                 drewFromAll = false;

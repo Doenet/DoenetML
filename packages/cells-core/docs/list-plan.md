@@ -110,7 +110,7 @@ Each step leaves the suite passing.
    element child, `cells-no-entry` past them (D75). Content beside a
    value is `doenet-e0076`. Not yet: an index only the run decides, an
    item written as a reference (`<list>$a1 $a2</list>`), a list of
-   components in a list flattened (COLL-4), a `<sort>` or `<shuffle>` of
+   components in a list flattened (LISTS-2.5), a `<sort>` or `<shuffle>` of
    one, and D83's `type` naming any tag.
    **Done** (2026-12-02), but for `<sort>` and `<shuffle>`: items written
    as references (`<list>$c1 $c2</list>`, its `$ref` children added in
@@ -121,7 +121,7 @@ Each step leaves the suite passing.
    (D83), `doenet-e0099` for an input, a composite or a group.
    **Done** (2026-12-03): a `<sort>` or `<shuffle>` of components, written
    in it (`<shuffle><p/>…</shuffle>`) or given by reference (`$a $b`, a
-   list of components `$l`, its items, COLL-4). Its rows are the
+   list of components `$l`, its items, LISTS-2.5). Its rows are the
    components themselves, written or copied (`ElemPlan::keeps_children`;
    outlining adds its `$ref` children, `add_ordered_refs`); its order,
    drawn for a shuffle and by `sortByProp` for a sort (which a sort of

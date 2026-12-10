@@ -288,7 +288,7 @@ export default class BaseComponent {
     /**
      * Whether the attributes of this component are properties an author
      * reads (`$P.draggable`). A collection's are not (D41 decision 2,
-     * COLL-2): a property after a collection applies to each item, so an
+     * LISTS-2.3): a property after a collection applies to each item, so an
      * attribute of the collection must not shadow the items' properties
      * (`$c.maxNumber` of a `<collect>`). The settings every component has
      * stay properties, with those in `attributePropertiesKept`
@@ -342,7 +342,7 @@ export default class BaseComponent {
      * The renderer this component is drawn by: its class's, or, for a
      * missing component (`isMissing`), the blank renderer, which shows `＿`
      * inline, is not drawn in a graph, and draws none of its children (D37,
-     * VAL-5).
+     * VALUES-1.2).
      */
     get rendererType() {
         if (
@@ -393,7 +393,7 @@ export default class BaseComponent {
 
     /**
      * Whether a component of this type is missing while its content is only
-     * missing children (D40, VAL-5, #2461; `missingWhenContentMissingDefinitions`):
+     * missing children (D40, VALUES-1.2, #2461; `missingWhenContentMissingDefinitions`):
      * `<number>$nothing</number>` is a missing number, `＿`, not `NaN`. Set
      * on the types whose value is made from their children (`<number>`,
      * `<function>` and the shapes), not on a `<math>` or a
@@ -422,7 +422,7 @@ export default class BaseComponent {
 
     /**
      * Whether a component of this type is missing while its value is
-     * computed from a missing input (D40, VAL-5, #2460;
+     * computed from a missing input (D40, VALUES-1.2, #2460;
      * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
      * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
      * is never blank instead, `neverBlank`, D88.) A type that sets it
@@ -433,7 +433,7 @@ export default class BaseComponent {
     /**
      * The attributes giving a shape its points (`vertices`, `through`,
      * `endpoints`, each a `pointList`) whose missing entry makes it missing
-     * (D40, VAL-5): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
+     * (D40, VALUES-1.2): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
      * two points is a missing polygon, not drawn, rather than one with a
      * vertex at the origin, and is made from its points again when the
      * entry is there (`missingWhenContentMissingDefinitions`).
@@ -443,7 +443,7 @@ export default class BaseComponent {
     /**
      * The attributes giving a shape one point (`center`, `vertex`, a ray's
      * `endpoint` and `through`) whose missing point makes it missing (D40,
-     * VAL-5): `<circle center="$pl[3]"/>` while `pl` has two points is a
+     * VALUES-1.2): `<circle center="$pl[3]"/>` while `pl` has two points is a
      * missing circle, as `missingWhenEntriesMissing` is for a list of points.
      */
     static missingWhenPointsMissing = [];
@@ -451,7 +451,7 @@ export default class BaseComponent {
     /**
      * Whether a component of this type is missing while what it holds is
      * only references that name nothing now, or a blank entry of a list
-     * (`contentNamesNothing`; D40, VAL-5, #2544): `<point>$pl[$i]</point>`
+     * (`contentNamesNothing`; D40, VALUES-1.2, #2544): `<point>$pl[$i]</point>`
      * while `i` is past the end of `pl` is a missing point, not `(＿, 0)`.
      * Set on `<point>` and `<vector>`, which can't use
      * `missingWhenContentMissing`: that reads whether a reference's source is
@@ -2044,7 +2044,7 @@ export default class BaseComponent {
         // computes the value from that attribute, as the referent does.
         // A `copy` (`withoutReaderState`) holds it only for a reference to
         // a property or a list entry, which has no DoenetML of its own
-        // (CPY-5); of a reference to a component, it is that component's
+        // (COPIES-1.5); of a reference to a component, it is that component's
         // DoenetML written again, which starts as that was written (D33).
         const definedByAttribute =
             this.constructor.attributesDefiningPrimaryValue?.some(
@@ -2106,7 +2106,7 @@ export default class BaseComponent {
 
         // A component made from a property or a list entry has no DoenetML
         // of its own: what it holds is the value, which a `copy` takes too
-        // (CPY-5, `snapshotListEntrySource`)
+        // (COPIES-1.5, `snapshotListEntrySource`)
         const holdsValue = parameters.copyAll && shadowsValue;
         if (holdsValue) {
             // which a `copy` holds through a reload (`copySnapshotOf`)
@@ -2139,7 +2139,7 @@ export default class BaseComponent {
             }
         }
 
-        // The value captured from a property or a list entry (CPY-5) is what
+        // The value captured from a property or a list entry (COPIES-1.5) is what
         // a component made from this with the state carried is defined
         // with, not a reader's change to it: it keeps it as what it was
         // made with (`initialEssentialState`), which a `copy` of it starts

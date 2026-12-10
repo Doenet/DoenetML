@@ -1,6 +1,6 @@
 /**
  * The error of a `<select>` that its literals keep from selecting, decided
- * when the document loads (DIAG-7, D38, #2463): `doenet-e0035`, more to
+ * when the document loads (DIAGNOSTICS-1.1, D38, #2463): `doenet-e0035`, more to
  * select without replacement than the options written in it.
  *
  * Such a select fails in every variant. It reports the error when it is
@@ -146,7 +146,7 @@ function selectErrorAtLoad(
 }
 
 /**
- * An attribute of `component`, matched exactly (NAME-0, D51): one written
+ * An attribute of `component`, matched exactly (NAMES-1.1, D51): one written
  * in another case was given the component's spelling before the document
  * loads (`doenet-w0197`), or is an attribute the component doesn't have.
  */

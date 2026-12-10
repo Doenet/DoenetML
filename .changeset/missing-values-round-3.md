@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-Three more places show a blank `＿` where they showed `NaN` or a partial point (D40, VAL-5).
+Three more places show a blank `＿` where they showed `NaN` or a partial point (D40, VALUES-1.2).
 
 - **A `<number>` in a `<repeat>` or `<repeatForSequence>` computed from an entry past the end of a list**, or from a `<number>` or `<math>` outside it that is missing, is `＿`, not `NaN`: `<repeatForSequence from="1" to="3" indexName="i"><number>$l[$i] + 1</number></repeatForSequence>` with `<numberList name="l">10 20</numberList>` shows `11, 21, ＿`, and a reference to the third iteration (`$r[3]`) is missing, never equal to anything. It shows the same whether or not the repeat holds its iterations as a list.
 - **A tag of a property that holds no value is missing whenever it has none**, also when it had a value when the tag was made: with `<image name="im" aspectRatio="2">` and an input bound to `$im.aspectRatio` that is then cleared, `<math extend="$im.aspectRatio"/>`, `<text>$im.aspectRatio</text>`, a `<number>` computed from it and the bound input show `＿`, where they showed `NaN`, and the `<math>` and the `<number>` are drawn as a blank. They hold the value again once the property has one. A `copy` made while the property had a value keeps it, as before.

@@ -1,6 +1,6 @@
 /**
  * What an action's `target` (`<updateValue>`, `<animateFromSequence>`)
- * reaches when it is a composite or a wrapper (COLL-2, COLL-3; #2598 items 1
+ * reaches when it is a composite or a wrapper (LISTS-2.3, LISTS-2.4; #2598 items 1
  * and 2):
  * - a wrapper holding one component stands for it, at any depth: `$g` of a
  *   `<group>` holding one input, `$r[1]` of an iteration holding one
@@ -9,7 +9,7 @@
  *   reported when the document loads (`doenet-w0200`,
  *   `namesAfterCollectionsAtLoad.ts`), which leaves the action no target;
  *   `target="$r[1].mi"` names one item's;
- * - a wrapper holding several components is only a container (COLL-3): it
+ * - a wrapper holding several components is only a container (LISTS-2.4): it
  *   is kept as the target, which has no value (`doenet-w0044`, or
  *   `doenet-w0195` at load when it is written as the target);
  * - a property the composite has of its own (`$g.hide`, `$r.numItems`) is
@@ -66,12 +66,12 @@ export function compositeTargetsDependency({
         recursive: true,
         // through the wrappers an item is made in, and groups of one
         recurseNonStandardComposites: true,
-        // a wrapper of several is a container, kept whole (COLL-3)
+        // a wrapper of several is a container, kept whole (LISTS-2.4)
         stopAtWrappersOfSeveral: true,
         // a property of the composite's own (`$g.hide`)
         stopIfHaveProp: firstName,
         // a property of the collection a group holding only it stands for
-        // (`$g.numItems`, COLL-3)
+        // (`$g.numItems`, LISTS-2.4)
         ownPropertyThroughGroups:
             firstName && componentType === "group" ? firstName : undefined,
     };
@@ -107,7 +107,7 @@ export function pathOfTarget(
 
 /**
  * The arguments of `doenet-w0044` that suggest the property `pathPart`
- * names in another case on a `componentType` (D51, DIAG-3): `Value` on a
+ * names in another case on a `componentType` (D51, DIAGNOSTICS-2.3): `Value` on a
  * `<number>` suggests `value`, and an array entry the index form (`X1` on a
  * `<point>` suggests `xs[1]`), with the indices written after it.
  */

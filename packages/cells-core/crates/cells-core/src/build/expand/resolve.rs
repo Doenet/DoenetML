@@ -144,7 +144,7 @@ impl<'c> Builder<'c> {
                         items.iter().map(|&i| Resolved::Comp(i)).collect()
                     }
                     // A list of components' items: its children, a copied
-                    // list of components among them its items (COLL-4).
+                    // list of components among them its items (LISTS-2.5).
                     Step::Item(Collection::Items, _) => {
                         let mut items = Vec::new();
                         self.list_items_of(c, &mut items);
@@ -531,7 +531,7 @@ pub(in crate::build) fn in_range(len: usize, k: i64) -> Option<usize> {
 impl Builder<'_> {
     /// The items of list of components `c` (D46 part 2), in order: its
     /// children, a copied list of components among them its items in
-    /// its place (COLL-4).
+    /// its place (LISTS-2.5).
     fn list_items_of(&self, c: CompIdx, out: &mut Vec<Resolved>) {
         let (s, n) = (
             self.components.child_start[c.index()] as usize,

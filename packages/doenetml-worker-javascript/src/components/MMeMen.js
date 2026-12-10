@@ -32,7 +32,7 @@ export class M extends InlineComponent {
         });
     }
     static componentType = "m";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
     // Its children make one expression, so it counts as a value for what an
     // `extend` of it may be given (D71 decision 7): `<m extend="$e">+1</m>`
@@ -458,7 +458,7 @@ export class M extends InlineComponent {
                     variableName: "latex",
                 },
                 // whether the LaTeX is what the author wrote, or comes from
-                // values that can change (DIAG-2)
+                // values that can change (DIAGNOSTICS-2.2)
                 latexDecided: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: ["inline"],

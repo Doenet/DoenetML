@@ -206,7 +206,7 @@ attributes {
 
 The compile parses every declared attribute into a typed record
 (`Attrs`, generated), handling literal against reference against math
-text, the three attribute forms of VAL-6 to VAL-8, a flag's spellings,
+text, the three attribute forms of ATTRIBUTES-1.1 to ATTRIBUTES-1.3, a flag's spellings,
 a point list's items, and the scope each value was written in. An
 undeclared attribute is an error on the element, with no read-recording
 side channel (`Dast::attr_read`, `link/unread.rs`): ADR 0021's rule is

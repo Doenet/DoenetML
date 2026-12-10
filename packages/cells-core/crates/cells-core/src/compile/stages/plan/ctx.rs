@@ -722,7 +722,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// A reference to how many items the collection `p` names holds, when
-    /// it names, by a path of names alone, one that lists items (COMP-2): a
+    /// it names, by a path of names alone, one that lists items (LISTS-1.1): a
     /// repeat's iterations (its count) or a collect's gathered components.
     /// None for anything else.
     pub(crate) fn items_count(&mut self, p: RefId) -> Option<RefId> {
@@ -997,7 +997,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element's `<math>` text as it was parsed, or the
     /// error parsing it met. An extend that writes no text of its own reads
     /// the nearest text along the chain of referents it stands on, whose
-    /// references were planned where that referent sits (REF-3, REF-6):
+    /// references were planned where that referent sits (REFERENCES-1.5, REFERENCES-1.8):
     /// math text is no attribute, so it is not in the merged record.
     pub(crate) fn parsed_math(&self) -> Result<ParsedMath> {
         if let Some(math) = &self.inherited_math {

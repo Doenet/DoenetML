@@ -12,7 +12,7 @@ vi.mock("hyperformula");
  * A value or an object is what it holds, so children written inside an
  * `extend` of one are an error at load; a container presents what it holds,
  * so its `extend` may be given children, which are added, and a `<title>`
- * replaces its title (D71, REF-7, #2668). A `<label>`, `<shortDescription>`
+ * replaces its title (D71, REFERENCES-1.9, #2668). A `<label>`, `<shortDescription>`
  * or `<description>` may be written where the tag takes one (a `<point>`'s
  * `<label>`, an input's); on a tag that takes none (a `<number>`, a
  * `<text>`) it is an error as any other child is (user decision on D71
@@ -165,17 +165,21 @@ describe("Children inside an extend of a value or an object are an error at load
         ],
     ];
     for (const [what, doenetML, message] of cases) {
-        it(what, { tags: [...principle("REF-7"), "internal"] }, async () => {
-            const d = await load(doenetML);
-            expect(d.diagnostics()).eqls([message]);
-            expect(await d.typeOf("x")).eq("_error");
-            await d.reload();
-            expect(d.diagnostics()).eqls([message]);
-        });
+        it(
+            what,
+            { tags: [...principle("REFERENCES-1.9"), "internal"] },
+            async () => {
+                const d = await load(doenetML);
+                expect(d.diagnostics()).eqls([message]);
+                expect(await d.typeOf("x")).eq("_error");
+                await d.reload();
+                expect(d.diagnostics()).eqls([message]);
+            },
+        );
     }
 
     // Made from a property or a list's entry, not a component: the error
-    // is in its place all the same (DIAG-5), and a reference to it is
+    // is in its place all the same (DIAGNOSTICS-2.5), and a reference to it is
     // missing.
     for (const [what, doenetML, message] of [
         [
@@ -200,7 +204,12 @@ describe("Children inside an extend of a value or an object are an error at load
     ]) {
         it(
             `made from ${what}`,
-            { tags: [...principle("REF-7", "DIAG-5"), "internal"] },
+            {
+                tags: [
+                    ...principle("REFERENCES-1.9", "DIAGNOSTICS-2.5"),
+                    "internal",
+                ],
+            },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([message]);
@@ -215,7 +224,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "made from a property, in a case made true later",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -249,7 +258,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "in a case not yet true, at load",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -289,7 +298,7 @@ describe("Children inside an extend of a value or an object are an error at load
     });
     it(
         "a label, a shortDescription or a description on a tag that takes none (user decision on D71 decision 5)",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
 <number name="n">2</number>
@@ -329,7 +338,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "beside other children, the form suggested leaves out what the tag doesn't take",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
 <point name="P">(1,2)</point>
@@ -349,7 +358,7 @@ describe("Children inside an extend of a value or an object are an error at load
 
     it(
         "a label on a tag that takes none, in a case that isn't true, at load",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             const d = await load(`
 <booleanInput name="bi"/>

@@ -254,7 +254,7 @@ describe("references and copies", () => {
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        // The copy shows the referent's children, then its own (REF-4).
+        // The copy shows the referent's children, then its own (REFERENCES-1.6).
         const texts = (e: any) =>
             e.children.map((c: any) =>
                 typeof c === "string"
@@ -265,7 +265,7 @@ describe("references and copies", () => {
         expect(texts(p)).toEqual(["a", "x"]);
         expect(texts(pe)).toEqual(["a", "x", "b"]);
         // A reference has its referent's label unless it gives its own,
-        // the last `<label>` written winning (ADR 0024, REF-4a).
+        // the last `<label>` written winning (ADR 0024, REFERENCES-1.7).
         expect(props("textInput").map((q) => q.label)).toEqual([
             "Name",
             "Name",
@@ -374,7 +374,7 @@ describe("values and lists", () => {
                     : `<${(root.elements[c.id] as any).name}>`,
             ),
         );
-        // COMP-2: commas between the items, and no whitespace item.
+        // LISTS-1.1: commas between the items, and no whitespace item.
         expect(ps[0]).toEqual(["<number>", ", ", "<number>"]);
         expect(ps[1]).toEqual(["<number>", ", ", "<number>"]);
     });
@@ -392,7 +392,7 @@ describe("missing values", () => {
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        // VAL-5, D40: missing is the blank; NaN stays for 0/0 (ADR 0046).
+        // VALUES-1.2, D40: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
         expect(props("number").map((p) => p.text)).toEqual([
             "＿",
@@ -453,7 +453,7 @@ describe("missing values", () => {
     });
 });
 
-describe("error boxes (DIAG-8)", () => {
+describe("error boxes (DIAGNOSTICS-1.2)", () => {
     /** The messages of the error elements the renderer reaches, in
      * document order. */
     function boxes(root: ReturnType<CellsBridge["flatDast"]>): string[] {
@@ -2559,7 +2559,7 @@ describe("number display settings", () => {
         ).toEqual(["3.1", "2.71828", "1.2"]);
     });
 
-    it("keep the whitespace after a group's last item (COMP-2)", async () => {
+    it("keep the whitespace after a group's last item (LISTS-1.1)", async () => {
         const bridge = await load(
             `<p><group asList><group><number>1</number> </group><group><number>2</number> </group></group></p>`,
         );

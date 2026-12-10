@@ -454,7 +454,7 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
 
     it(
         "an extend stays an error as its source's content or its index changes",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             // The source's content changing remakes the extend's replacements,
             // which must still be the error alone, not made into the tag the
@@ -505,7 +505,7 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
             });
             await check("a1, a2");
 
-            // Decided when the document loaded, from what is written (DIAG-7),
+            // Decided when the document loaded, from what is written (DIAGNOSTICS-1.1),
             // so `$r[$n]` is reported once, as written, whatever index it has
             expect(
                 getDiagnosticsByType(core).errors.map((error) => [
@@ -820,14 +820,14 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
     /**
      * A composite tag (`<repeat>`, `<select>`, `<collect>`, `<sort>`) is made
      * only from one of its own kind, and a property, or an entry of one or of
-     * a list, is a value, never one (REF-5). An extend or copy of a property
+     * a list, is a value, never one (REFERENCES-2.2). An extend or copy of a property
      * holding several values showed nothing, with no error; of one
      * holding one value, or of an entry, it was `doenet-e0065`, naming the
      * value's type (#2546 item 4).
      */
     describe(
         "a composite tag made from a property",
-        { tags: principle("REF-5") },
+        { tags: principle("REFERENCES-2.2") },
         () => {
             const SOURCES = `<sequence name="s" from="1" to="3"/>
 <number name="n">3</number>

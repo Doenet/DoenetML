@@ -8,7 +8,7 @@ import type { SerializedComponent } from "./types";
  * The tags whose children are content made in their parent's place, as a
  * `<repeat>` makes its template once per iteration and a `<case>` its
  * content when it is true: an error among them is shown with that content,
- * when and as often as it is made, in the parent that shows it (DIAG-7).
+ * when and as often as it is made, in the parent that shows it (DIAGNOSTICS-1.1).
  */
 const CONTENT_MADE_ELSEWHERE = new Set([
     "case",
@@ -49,7 +49,7 @@ type Step = {
  * in a `<feedback>` or a `<cell>` is not it; the feedback, the cell's
  * table is the outermost tag that can't show it). In a
  * `<graph>`, it is given to the graph, which leaves it out of what it draws
- * and shows it below its board (`leavesOutChildErrors`, DIAG-5). In content
+ * and shows it below its board (`leavesOutChildErrors`, DIAGNOSTICS-2.5). In content
  * made in its parent's place (`CONTENT_MADE_ELSEWHERE`: a case, an option,
  * a repeat's template), it is shown with that content, when that parent
  * shows errors. A blank directly among the children of the tag that shows
@@ -59,7 +59,7 @@ type Step = {
  *
  * The error is reported once, at the reference, by the load; the `_error`
  * made here carries the same diagnostic, at the same place, so reports
- * nothing more when made (DIAG-4).
+ * nothing more when made (DIAGNOSTICS-2.4).
  */
 export function showReferenceErrorsAtLoad({
     serializedComponents,

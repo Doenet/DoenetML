@@ -47,7 +47,7 @@ import {
 /**
  * Whether a target of an action (`<updateValue>`, `<animateFromSequence>`)
  * that is gone (`doenet-w0043`) is decided by the DoenetML, so the
- * diagnostic is a warning (`levelFromSource`, DIAG-2). It is not when the
+ * diagnostic is a warning (`levelFromSource`, DIAGNOSTICS-2.2). It is not when the
  * targets are the replacements of a composite, which are what has the
  * property, or not, as their values change, so the diagnostic is an info.
  * Otherwise (the target itself, a list included), it is decided
@@ -69,10 +69,10 @@ export function missingTargetDecided({
 
 /**
  * The level of the diagnostic for a target of an action without the
- * property to change (`doenet-w0044`), by what decides it (DIAG-2). A
+ * property to change (`doenet-w0044`), by what decides it (DIAGNOSTICS-2.2). A
  * target that is the component written has the property, or not, by its
  * type, which the DoenetML decides: a warning. Targets that are what a
- * composite or a wrapper stands for (COLL-2, COLL-3) are decided by the
+ * composite or a wrapper stands for (LISTS-2.3, LISTS-2.4) are decided by the
  * DoenetML only when what it holds cannot change (`targetsDecided`): `$g` of
  * a `<group>` holding one `<p>` is a warning, and `$cc` of a
  * `<conditionalContent>` whose case shown follows an input, showing a `<p>`,
@@ -127,7 +127,7 @@ export default class UpdateValue extends InlineComponent {
 
         // Not needed: `newValue` is read as the target's type, decided
         // when the document loads and written here
-        // (`updateValueTypesAtLoad.ts`, ACT-2a, D54). One written that
+        // (`updateValueTypesAtLoad.ts`, ACTIONS-1.3, D54). One written that
         // disagrees with the target is an error there, and ignored. Not a
         // `defaultPrimitiveValue`, which would be written before the load
         // can tell it from one the author wrote.
@@ -350,7 +350,7 @@ export default class UpdateValue extends InlineComponent {
                         componentIdx: stateValues.targetComponent.componentIdx,
                     };
                     // a composite or a wrapper, through which the target
-                    // reaches its component(s) (COLL-2, COLL-3). A list is
+                    // reaches its component(s) (LISTS-2.3, LISTS-2.4). A list is
                     // one target, the list itself, set as a whole (D85),
                     // and `$l[2]` one entry of it.
                     const fromReplacements = compositeTargetsDependency({
@@ -387,7 +387,7 @@ export default class UpdateValue extends InlineComponent {
                     // has none from values when its replacements can change
                     // (a case whose condition comes from an input), an info,
                     // and from the DoenetML when they cannot
-                    // (`condition="false"`), a warning (DIAG-2).
+                    // (`condition="false"`), a warning (DIAGNOSTICS-2.2).
                     diagnostics.push(
                         codedDiagnostic({
                             type: levelFromSource(
@@ -669,7 +669,7 @@ export default class UpdateValue extends InlineComponent {
 
         // Decided at load for a list target (`updateValueTypesAtLoad.ts`):
         // whether `newValue` is written as literal text, so its count is
-        // the author's (DIAG-2), and what the list's entries come from, as
+        // the author's (DIAGNOSTICS-2.2), and what the list's entries come from, as
         // written, for `doenet-w0223`.
         stateVariableDefinitions.newValueCountDecided = {
             additionalStateVariablesDefined: ["wholeListEntrySources"],
@@ -816,7 +816,7 @@ export default class UpdateValue extends InlineComponent {
             let value = newValue;
             if (Object.hasOwn(listRules, target.componentIdx)) {
                 // a list, set as a whole (D85): its entries, which it takes
-                // or refuses, saying why (ACT-2a: never silent)
+                // or refuses, saying why (ACTIONS-1.3: never silent)
                 value = Array.isArray(newValue) ? newValue : [newValue];
                 const refused = await this.wholeListRefusal({
                     listIdx: target.componentIdx,
@@ -849,7 +849,7 @@ export default class UpdateValue extends InlineComponent {
             ) {
                 // an index past what the target has now (any entry of an
                 // empty list, `$l[3]` of a list of two, `$P.xs[3]` of a
-                // point in the plane): no entry to set (ACT-2a: never
+                // point in the plane): no entry to set (ACTIONS-1.3: never
                 // silent)
                 await this.reportIndexPastEnd(target);
                 continue;
@@ -869,7 +869,7 @@ export default class UpdateValue extends InlineComponent {
             });
 
             // a point, vector or other graphical object keeps its dimension
-            // (INT-1, D85 item 6): another one is refused, saying why
+            // (INTERACTION-1.1, D85 item 6): another one is refused, saying why
             if (await this.dimensionRefusal({ target, stateVariable, value })) {
                 continue;
             }
@@ -914,11 +914,11 @@ export default class UpdateValue extends InlineComponent {
      * Whether a list target refuses `numEntries` entries written as a whole
      * (D85), by what it takes (`rule`, its `wholeListWriteRule`; `null` for
      * a list without one, a `<sequence>`), adding a diagnostic that says why
-     * when it does (`doenet-w0223`; ACT-2a: an update that can't be applied
+     * when it does (`doenet-w0223`; ACTIONS-1.3: an update that can't be applied
      * is reported, never silent). It is a warning when the DoenetML decides
      * it: a fixed or computed list, or a count `newValue` gets from literal
      * text. A count from references can change, and so can `fixed` written
-     * from a value (`fixed="$bi"`), so then it is an info (DIAG-2).
+     * from a value (`fixed="$bi"`), so then it is an info (DIAGNOSTICS-2.2).
      */
     async wholeListRefusal({ listIdx, rule, numEntries }) {
         let args;
@@ -926,7 +926,7 @@ export default class UpdateValue extends InlineComponent {
         if (rule === null || rule.takes === "none") {
             args = { reason: rule?.reason ?? "computed" };
             if (FIXED_REASONS.has(args.reason)) {
-                // `fixed="$bi"`: fixed now, by a value (DIAG-2)
+                // `fixed="$bi"`: fixed now, by a value (DIAGNOSTICS-2.2)
                 const ctx = this.coreFunctions.changeContext();
                 decided = !(await fixedCanChange({
                     list: ctx.components[listIdx],
@@ -938,7 +938,7 @@ export default class UpdateValue extends InlineComponent {
             args = {
                 reason: "count",
                 count: rule.count,
-                // each quoted as written (DIAG-3)
+                // each quoted as written (DIAGNOSTICS-2.3)
                 sources: (await this.stateValues.wholeListEntrySources).map(
                     (source) => `\`${source}\``,
                 ),
@@ -978,14 +978,14 @@ export default class UpdateValue extends InlineComponent {
      * Whether writing `entries` as a whole to the list of points or vectors
      * with index `listIdx`, whose entries come from elsewhere (D85 item 3),
      * would give one of them another dimension, adding a diagnostic that
-     * says which when it would (`doenet-w0223`; ACT-2a: never silent). Each
+     * says which when it would (`doenet-w0223`; ACTIONS-1.3: never silent). Each
      * entry is written through its own source, which keeps its dimension
      * (D85 item 6), so the write applies or snaps back whole, never half. A
      * list of its own pieces isn't judged here: its entries are replaced as
      * text is, so their dimension can change (D85 item 2). An entry of a
      * point or vector list keeps its own dimension (D53 item 1).
      *
-     * Its level follows where the dimensions come from (DIAG-2): a warning
+     * Its level follows where the dimensions come from (DIAGNOSTICS-2.2): a warning
      * when the DoenetML decides both an offending entry's and the new
      * value's (`dimensionDecided`), naming that entry, and an info, naming
      * the first offending entry, only when every one of them depends on a
@@ -1063,7 +1063,7 @@ export default class UpdateValue extends InlineComponent {
 
     /**
      * Whether the DoenetML decides a refusal of a write of another dimension
-     * (DIAG-2, #2775): both the dimension of what is written to (asked by
+     * (DIAGNOSTICS-2.2, #2775): both the dimension of what is written to (asked by
      * `targetDimensionCanChange`, with `ctx` a `dimensionChangeContext`)
      * and that of `newValue` are decided by it, not by a value that can
      * change. A point or vector a reader drags or writes to keeps its
@@ -1084,9 +1084,9 @@ export default class UpdateValue extends InlineComponent {
     /**
      * Whether writing `value` to `stateVariable` of `target` would give a
      * point, vector or other graphical object another dimension, adding a
-     * diagnostic that says why when it would (`doenet-w0223`; ACT-2a: an
+     * diagnostic that says why when it would (`doenet-w0223`; ACTIONS-1.3: an
      * update that can't be applied is reported, never silent). An edit
-     * doesn't change an object's dimension (INT-1, D85 item 6); the write
+     * doesn't change an object's dimension (INTERACTION-1.1, D85 item 6); the write
      * would snap back, as a bound input does. The variable is the object's
      * coordinates when it is a location (`isLocation`) that holds as many
      * coordinates as the object has dimensions: the object's own (`$P`,
@@ -1095,7 +1095,7 @@ export default class UpdateValue extends InlineComponent {
      * item 1); one coordinate (`$P.x`) is not. It is a
      * warning when the DoenetML decides both dimensions, the target's and
      * `newValue`'s, and an info when either depends on a value that can
-     * change (`dimensionDecided`, DIAG-2).
+     * change (`dimensionDecided`, DIAGNOSTICS-2.2).
      */
     async dimensionRefusal({ target, stateVariable, value }) {
         if (!(value instanceof me.class)) {
@@ -1176,11 +1176,11 @@ export default class UpdateValue extends InlineComponent {
 
     /**
      * Report that `target`, with an index in the path after it, has no entry
-     * there now (`doenet-w0043`; ACT-2a: an update that can't be applied is
+     * there now (`doenet-w0043`; ACTIONS-1.3: an update that can't be applied is
      * reported, never silent): any entry of an empty list, `$l[3]` of a list
      * of two, `$P.xs[3]` of a point in the plane. Raised when the update
      * runs, as `doenet-w0223` is. An info when the target or the index can
-     * change (DIAG-2): a reader's write counts (`canChange` through a
+     * change (DIAGNOSTICS-2.2): a reader's write counts (`canChange` through a
      * reference), so any target a reader can write to (a list an
      * `<updateValue>` sets as a whole, or this one's own target), or
      * `$l[$i]` with `i` an input. A warning when neither can, as a fixed
@@ -1253,7 +1253,7 @@ export default class UpdateValue extends InlineComponent {
  * Whether `target`, with `unresolvedPath` after it, is a list itself, which
  * an `<updateValue>` sets as a whole (D85 item 1): a list component with
  * nothing after it. `$l[2]` is one entry, and `$l.x` the list's own property
- * (COLL-2).
+ * (LISTS-2.3).
  */
 function isWholeList(target, unresolvedPath, componentInfoObjects) {
     return (
@@ -1269,7 +1269,7 @@ const FIXED_REASONS = new Set(["fixed", "contentFixed", "entryFixed"]);
 /**
  * Whether the `fixed` or `fixLocation` that makes `list` refuse a write as a
  * whole (D85) for `reason` can change (`fixed="$bi"`), so the refusal is
- * decided by a value, not the DoenetML (DIAG-2). It reads where a component
+ * decided by a value, not the DoenetML (DIAGNOSTICS-2.2). It reads where a component
  * takes the attribute from (`contextAttribute.js`): its own, where it writes
  * one, decides; otherwise what it sits in or stands for (its parent, the
  * composite that made it, what it adapts, copies or references, the list it
@@ -1407,7 +1407,7 @@ function locationVariableOf(component, name) {
 /**
  * Whether the dimension of entry `ind` of `list`, a list whose entries come
  * from elsewhere, can change, for the level of a write refused for giving
- * it another one (DIAG-2), with `ctx` a `dimensionChangeContext`: a point a
+ * it another one (DIAGNOSTICS-2.2), with `ctx` a `dimensionChangeContext`: a point a
  * reader drags keeps its dimension, so `$P` written with a literal is
  * decided, and `$Pmi` (`coords="$mi"`, an input) is not. Each entry is
  * written through its source (D85

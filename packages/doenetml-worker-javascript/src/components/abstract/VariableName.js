@@ -39,7 +39,7 @@ export default class Variable extends MathComponent {
                 },
                 // whether the variable is written in the DoenetML, so one
                 // that is not a variable is a warning, or comes from values
-                // that can change, so it is an info (DIAG-2)
+                // that can change, so it is an info (DIAGNOSTICS-2.2)
                 valueDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     childGroups: ["maths", "strings"],

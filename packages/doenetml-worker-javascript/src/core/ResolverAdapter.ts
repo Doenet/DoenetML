@@ -91,7 +91,7 @@ export async function addReplacementsToResolver({
     // as its replacement, and the range (0..1) was past the end of that
     // group's index resolutions, so none were added when the iteration
     // appeared: an index passing through it named nothing until a reload
-    // (REF-7, SAVE-1, #2478).
+    // (REFERENCES-1.9, SAVING-2.1, #2478).
     const indexResolution =
         fragmentParent &&
         placedIndexResolution.ReplaceRange?.parent === parentIdx
@@ -102,7 +102,7 @@ export async function addReplacementsToResolver({
     // How many of the fragment's children are the whole content of its parent,
     // when that is a `<group>` a copy or an extend made
     // (`FlatFragment.parentContent`): the resolver decides from them whether an
-    // index after the group passes to its one component (NAME-2), as for any
+    // index after the group passes to its one component (NAMES-1.3), as for any
     // group. Its attribute components follow them.
     let parentContent: number | undefined;
     if (fragmentParent) {
@@ -377,7 +377,7 @@ export async function determineParentAndIndexResolutionForResolver({
         // (`<mathList name="c2" copy="$c1"/>` of `<mathList name="c1"
         // copy="$l"/>`). Its names then belong to the list that `_copy`
         // fills, which has the copy's name, so `$c2.h` reaches the copy of
-        // `l.h` as `$c1.h` does (NAME-2, NAME-3).
+        // `l.h` as `$c1.h` does (NAMES-1.3, NAMES-1.4).
         let filledList = core._components[parentIdx];
         while (
             filledList?.replacementOf?.doenetAttributes?.forList !==
@@ -574,7 +574,7 @@ export function gatherDiagnosticsAndAssignDoenetMLRange({
         overwriteDoenetMLRange,
     );
     // A diagnostic is marked where the composite is written, except one
-    // already marked inside it (an attribute of it, or a tag in it, DIAG-4),
+    // already marked inside it (an attribute of it, or a tag in it, DIAGNOSTICS-2.4),
     // which keeps its place: `e0004` at a `<module>`'s undeclared attribute
     // (D76 decision 5), `w0075` at the `<moduleAttributes>`' child.
     const inside = diagnostics.filter((diagnostic) =>

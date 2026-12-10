@@ -18,9 +18,9 @@ suite: 22 tests fail, in five groups.
 | Group | Tests | Cause |
 |---|---|---|
 | A. A reference gives one cell where entries are wanted | `iterates::sir_*`, every property test that loads `fixtures/sir.doenet` (`constants`, `live`, `writable`, `round_trip` censuses) | `<functionIterates initialValue="$initial">` reads the math's coordinates (`Source::coord`, `compile/stages/plan/iterates.rs:162-170`): `ArityMismatch` on `<tuple>`'s `coords` |
-| B. A point or a shape reads a math's coordinates | `spec/polygon`, `spec/polyline`, `extend::a_reference_into_a_later_math_reads_its_planned_type`, `plan_order::collects_and_maths_plan_in_any_order`, `principles::ref_5_*` | `x="$m.x"`, `<point extend="$m"/>`, `2$m - 3$P` in a point's text, `vertices="… $P+2$m"`: each reads the point the math is |
+| B. A point or a shape reads a math's coordinates | `spec/polygon`, `spec/polyline`, `extend::a_reference_into_a_later_math_reads_its_planned_type`, `plan_order::collects_and_maths_plan_in_any_order`, `principles::references_2_2_*` | `x="$m.x"`, `<point extend="$m"/>`, `2$m - 3$P` in a point's text, `vertices="… $P+2$m"`: each reads the point the math is |
 | C. Tests that pin the representation | `iterates::tuple_math_and_clamp_number` (`component_type == Tuple`, `$t.n`, `$t.x3`), `outputs::what_a_renderer_reads_is_an_output` (`tu.n`), `extend::a_container_copys_clones_exist_before_planning` (`g2.m.y`), `diagnostics::a_maths_type_is_settled_from_its_text` | They read the point's or tuple's props |
-| D. A math in a graph is dragged | `principles::diag_1_*` (`move_point` on `<math name="P">(1,2)</math>`) | Only a point can be dragged |
+| D. A math in a graph is dragged | `principles::diagnostics_2_1_*` (`move_point` on `<math name="P">(1,2)</math>`) | Only a point can be dragged |
 | E. This session's type half | `principles::adr_0024_*` | Built on the point representation (`$m.value` as the point's coordinates) |
 
 ## The design
@@ -77,7 +77,7 @@ the JS core has them). So group C's `$m.x` reads keep working, and
 
 A point's coordinates from a reference to a math (`coords="$m"`,
 `<point>$m</point>`, `<point extend="$m"/>`, the iterates' initial value,
-a vertex) are its entries 1 and 2, which is REF-5's math → point
+a vertex) are its entries 1 and 2, which is REFERENCES-2.2's math → point
 conversion. `Source::coord(p, j)` resolves to entry `j + 1` where the
 referent is a math with entries. That is three places that must agree:
 the type pass's `arity` (`compile/stages/seal/types.rs:445`), the build's
@@ -137,7 +137,7 @@ representation.
 2. **Entries are read as entries.** Bind `$m[k]` and `$m.x`/`.y`/`.z`/`.xk`
    of a math with entries to the entry cell. Resolve `Source::coord` on
    one (section 3) in the type pass, the build and the graph together, with
-   `doenet-i0053` for a count that is not 2. Add REF-5's math → point and
+   `doenet-i0053` for a count that is not 2. Add REFERENCES-2.2's math → point and
    math → vector to `Conversion::built_prop` (read `entries`). Still
    behind the switch; the coverage tests (`template_graph`, `live`) prove
    the build and the graph agree.
@@ -151,7 +151,7 @@ representation.
    is made, once every element is planned, a reference to `entries` where
    the math holds as many as are read, else the missing value with
    `doenet-i0053` (`compile/stages/plan/entries.rs`), so the type pass,
-   the build and the template graph needed no change. REF-5's math to
+   the build and the template graph needed no change. REFERENCES-2.2's math to
    point and vector over an extend read `entries` (`Conversion::built_prop`),
    `doenet-i0053` and nothing extended where the math holds no pair, and a
    math still settled as a point falls back to the point it is. A
@@ -212,7 +212,7 @@ representation.
    `compile/read/vector_math.rs`), so `2$m - 3$P` and a polygon's
    `$P+2$m` keep their values and drags. Tests: the settled-type
    diagnostic test (every math a math, `$a.x` its entry), a container
-   copy's `$g2.m.y` by a reference, and DIAG-1's math row compared
+   copy's `$g2.m.y` by a reference, and DIAGNOSTICS-2.1's math row compared
    through a math input bound to it, as a math in a graph is a label
    (decision 2). The bridge's and the cells viewer's tests pass against a
    `--no-opt` build.

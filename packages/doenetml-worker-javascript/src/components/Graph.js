@@ -114,7 +114,7 @@ export default class Graph extends BlockComponent {
         });
     }
     static componentType = "graph";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -501,7 +501,7 @@ export default class Graph extends BlockComponent {
 
     // A child in error (an unknown tag, a component in error) is left out
     // of what the graph draws and shown below it, and the rest of the graph
-    // is drawn, rather than the graph becoming the error itself (DIAG-5).
+    // is drawn, rather than the graph becoming the error itself (DIAGNOSTICS-2.5).
     static leavesOutChildErrors = true;
 
     static returnChildGroups() {
@@ -557,7 +557,7 @@ export default class Graph extends BlockComponent {
 
         // Its own children in error, which it renders below its board, and
         // those the points and graphs in it left out, which it shows there
-        // too (DIAG-5). A graph inside a graph shows neither: the outermost
+        // too (DIAGNOSTICS-2.5). A graph inside a graph shows neither: the outermost
         // graph does.
         stateVariableDefinitions.childErrorsLeftOut =
             returnChildErrorsLeftOutDefinition();
@@ -1823,7 +1823,7 @@ export default class Graph extends BlockComponent {
 
         // Not a property (D45 decision 4): its type, a text or a list of
         // numbers, would follow its value, and every property's type is
-        // decided from the DoenetML (TYPE). Public again if someone asks.
+        // decided from the DoenetML (TYPES-1.1). Public again if someone asks.
         stateVariableDefinitions.grid = {
             forRenderer: true,
             stateVariablesDeterminingDependencies: [
@@ -1895,7 +1895,7 @@ export default class Graph extends BlockComponent {
                 // about. One that can change, such as a `<mathInput>` the
                 // reader has not filled in yet or has filled in badly, is not
                 // the author's to fix. So it is an info, there while the
-                // value is unusable and gone when it is not (DIAG-2, B33).
+                // value is unusable and gone when it is not (DIAGNOSTICS-2.2, B33).
                 const gridDecided = dependencyValues.gridDecidedByDoenetML;
 
                 // A child the attribute could not hold (`grid="$aPoint"`) is

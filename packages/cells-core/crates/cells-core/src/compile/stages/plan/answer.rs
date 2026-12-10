@@ -39,7 +39,7 @@ impl<'a> Planning<'a> {
             name_scope: scope,
             ..
         } = *self.rd.own_row(t, e);
-        // An extend of an answer would be the same answer again (REF-7);
+        // An extend of an answer would be the same answer again (REFERENCES-1.9);
         // planned from its own children it was a second answer graded on
         // its own, with no diagnostic. Refused until it is the same one.
         if d.attr_peek(el, "extend").is_some() {

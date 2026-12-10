@@ -857,7 +857,7 @@ export function returnScoredSectionStateVariableDefinition() {
             } else {
                 // Whether the section's not aggregating is written in the
                 // DoenetML, so an ignored `weight` is a warning, or comes
-                // from values that can change, so it is an info (DIAG-2).
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2).
                 dependencies.aggregateScoresDecidedByDoenetML = {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["aggregateScores", "sectionWideCheckWork"],

@@ -670,9 +670,9 @@ describe("Sort tag tests @group4", async () => {
 
     it(
         "texts, numbers and maths together are an error at load",
-        { tags: [...principle("COLL-4"), "internal"] },
+        { tags: [...principle("LISTS-2.5"), "internal"] },
         async () => {
-            // A `<sort>` takes items of one type (COLL-4, D41): this used to sort
+            // A `<sort>` takes items of one type (LISTS-2.5, D41): this used to sort
             // them all as text.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

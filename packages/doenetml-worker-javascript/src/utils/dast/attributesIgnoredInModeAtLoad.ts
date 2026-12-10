@@ -2,7 +2,7 @@
  * An attribute a tag has that does nothing as written, because the tag's
  * mode doesn't read it (`mean` on `<sampleRandomNumbers type="uniform">`,
  * `from` on a gaussian one), is a warning at the attribute saying why
- * (`doenet-w0217`, D76, DIAG-1), not silence. It is decided when the
+ * (`doenet-w0217`, D76, DIAGNOSTICS-2.1), not silence. It is decided when the
  * document loads, from what is written: the attribute declares the modes
  * that read it (`appliesOnlyWhen` in its definition), and the mode is the
  * attribute that picks it, written as a literal, or its default when not

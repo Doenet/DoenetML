@@ -2,8 +2,8 @@
 
 Status: proposed 2026-12-09. From the sweep-7 triage of the repeats,
 lists, selects and samplers parity files. Adds attributes and readings
-the current core has, under the upstream principles COMP-2, COLL-1 and
-SEL; no new principle.
+the current core has, under the upstream principles LISTS-1.1, LISTS-1.3 and
+CHOICES-1.2; no new principle.
 
 ## Context
 
@@ -20,9 +20,9 @@ small, clear causes:
   originals are unless the collect writes `hide`, and `maxNumber` caps how
   many it gathers.
 - A hidden item of a list or a collect was still in its text, where the
-  current core leaves it out (COMP-2: a hidden component shows nothing).
+  current core leaves it out (LISTS-1.1: a hidden component shows nothing).
 - `<count>$r</count>` of a repeat or a collect counted it as one, where
-  COLL-1 has a repeat be "many things", which a count counts.
+  LISTS-1.3 has a repeat be "many things", which a count counts.
 - `<argMin>`, `<argMax>`, `<indexOf>` and `<searchSorted>` refused texts
   and had no `type`, where the current core reads bare text as `<sort>`
   does and compares texts as text and booleans false before true.
@@ -38,8 +38,8 @@ small, clear causes:
    with a diagnostic. Where none of what it finds lies in a repeat, the
    graph's stand-ins are cut to it too; where some do, every iteration's
    are kept, and each build cuts its own (`ComponentType::gathered`).
-3. **A hidden item is left out of a list's text** (COMP-2, ADR 0071).
-4. **A count of a repeat or a collect counts its items** (COLL-1): each
+3. **A hidden item is left out of a list's text** (LISTS-1.1, ADR 0071).
+4. **A count of a repeat or a collect counts its items** (LISTS-1.3): each
    such operand of `<count>` adds its `count` prop
    (`PlanCtx::items_count`), the rest one each.
 5. **Index operators compare by type.** They take `type`, and read bare
@@ -60,5 +60,5 @@ small, clear causes:
 - Not done, and reported with the sweep: a copy or extend of a repeat or
   `<repeatForSequence>`, a repeat inside a copied container, a collect of
   containers (`componentType="p"`), and a sampler or selection whose
-  `numToSelect` comes from another selection (upstream COMP-8 allows it,
+  `numToSelect` comes from another selection (upstream CHOICES-1.1 allows it,
   departing from ADR 0009).

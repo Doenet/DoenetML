@@ -9,12 +9,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A tag made from a collection keeps the collection's kind (COLL-1, D64),
+ * A tag made from a collection keeps the collection's kind (LISTS-1.3, D64),
  * a tag that makes its own content is made only from its own kind (D48
  * decision 2), and what an index into a `<conditionalContent>` or an
- * iteration holds is type-checked at load (REF-5, D36). Each is decided when
- * the document loads, so it is the same live and after a reload (DIAG-6,
- * DIAG-7).
+ * iteration holds is type-checked at load (REFERENCES-2.2, D36). Each is decided when
+ * the document loads, so it is the same live and after a reload (DIAGNOSTICS-2.6,
+ * DIAGNOSTICS-1.1).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -139,7 +139,12 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
         for (const how of ["extend", "copy", "copyWithState"]) {
             it(
                 `a group made with ${how} from ${label}`,
-                { tags: [...principle("DIAG-5", "DIAG-6"), "internal"] },
+                {
+                    tags: [
+                        ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-2.6"),
+                        "internal",
+                    ],
+                },
                 async () => {
                     const d = await load(
                         `${source}<p name="before">before</p><group name="g" ${how}="$r"/><p name="after">after</p>`,
@@ -151,7 +156,7 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
                         d.diagnostics().filter((x) => x.startsWith("doenet-e")),
                     ).eqls(expected);
                     expect(await d.typeOf("g")).eq("_error");
-                    // the rest of the document renders (DIAG-5)
+                    // the rest of the document renders (DIAGNOSTICS-2.5)
                     expect(await d.text("after")).eq("after");
 
                     await d.reload();
@@ -195,8 +200,8 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
     );
 
     it(
-        "is reported at load in a case that is not true yet (DIAG-7)",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/>${repeat}<conditionalContent><case condition="$b"><group name="g" extend="$r"/></case></conditionalContent>`,
@@ -297,7 +302,12 @@ describe("A <group> made from one component that isn't a composite is an error a
         for (const how of ["extend", "copy", "copyWithState"]) {
             it(
                 `a group made with ${how} from ${label}`,
-                { tags: [...principle("DIAG-5", "DIAG-6"), "internal"] },
+                {
+                    tags: [
+                        ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-2.6"),
+                        "internal",
+                    ],
+                },
                 async () => {
                     const d = await load(
                         `${source}<p name="before">before</p><group name="g" ${how}="$m"/><p name="after">after</p>`,
@@ -309,7 +319,7 @@ describe("A <group> made from one component that isn't a composite is an error a
                         d.diagnostics().filter((x) => x.startsWith("doenet-e")),
                     ).eqls(expected);
                     expect(await d.typeOf("g")).eq("_error");
-                    // the rest of the document renders (DIAG-5)
+                    // the rest of the document renders (DIAGNOSTICS-2.5)
                     expect(await d.text("after")).eq("after");
 
                     await d.reload();
@@ -426,8 +436,13 @@ describe("A <group> made from one component that isn't a composite is an error a
     );
 
     it(
-        "is reported at load in a case that is not true yet (DIAG-7)",
-        { tags: [...principle("DIAG-6", "DIAG-7"), "internal"] },
+        "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.6", "DIAGNOSTICS-1.1"),
+                "internal",
+            ],
+        },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/><math name="m">x</math><conditionalContent><case condition="$b"><group name="g" extend="$m"/></case></conditionalContent>`,
@@ -677,8 +692,13 @@ describe("A <group> made from a property or an entry of a list is an error at lo
     );
 
     it(
-        "is reported at load in a case that is not true yet (DIAG-7)",
-        { tags: [...principle("DIAG-6", "DIAG-7"), "internal"] },
+        "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.6", "DIAGNOSTICS-1.1"),
+                "internal",
+            ],
+        },
         async () => {
             const doenetML = `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="m">x</math><group name="g" extend="$m.value"/></case></conditionalContent>`;
             const d = await load(doenetML);
@@ -784,8 +804,8 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
     });
 
     it(
-        "is reported at load in a case that is not true yet (DIAG-7)",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/><number name="n">2</number><conditionalContent><case condition="$b"><repeat name="e" extend="$n"/></case></conditionalContent>`,
@@ -875,7 +895,7 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
     }
 });
 
-describe("An index into what a conditionalContent shows is type-checked at load (REF-5, D72, D74) @group4", () => {
+describe("An index into what a conditionalContent shows is type-checked at load (REFERENCES-2.2, D72, D74) @group4", () => {
     // An index after a `<conditionalContent>` reaches into what its shown case
     // holds, as after a `<group>` of one (D72), typed at load from what the
     // cases hold (D74).
@@ -884,7 +904,16 @@ describe("An index into what a conditionalContent shows is type-checked at load 
 
     it(
         "a boolean from an entry of the math a case holds",
-        { tags: [...principle("REF-5", "DIAG-6", "DIAG-7"), "internal"] },
+        {
+            tags: [
+                ...principle(
+                    "REFERENCES-2.2",
+                    "DIAGNOSTICS-2.6",
+                    "DIAGNOSTICS-1.1",
+                ),
+                "internal",
+            ],
+        },
         async () => {
             const d = await load(
                 `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<boolean name="e" extend="$cc[1]"/>`,
@@ -1092,8 +1121,8 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
     );
 
     it(
-        "is reported at load in a case that is not true yet (DIAG-7)",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const d = await load(
                 `<booleanInput name="b"/>${list}<conditionalContent><case condition="$b"><repeat name="r" for="1" valueName="v">$x</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
@@ -1119,12 +1148,12 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
     );
 });
 
-describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 item 3) @group4", () => {
+describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part 1 item 3) @group4", () => {
     const P = `<point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/>`;
 
     it(
         "a scalar tag made from it is an error at load when it holds several",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         async () => {
             const d = await load(
                 `${P}<math name="a" extend="$P.xs"/><point name="b" extend="$poly.vertices"/><math name="c" extend="$Q.xs"/><math name="e" copy="$P.xs"/><p name="after">after</p>`,
@@ -1149,8 +1178,8 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
     );
 
     it(
-        "the forms its message suggests work (DIAG-3)",
-        { tags: [...principle("COLL-2"), "internal"] },
+        "the forms its message suggests work (DIAGNOSTICS-2.3)",
+        { tags: [...principle("LISTS-2.3"), "internal"] },
         async () => {
             // `<math>$P.xs</math>`, a list in a math, would be `doenet-w0203`
             const d = await load(
@@ -1181,7 +1210,7 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
 
     it(
         "a point's `y` and `z` add to the coordinates `xs` writes, and its `coords` replace them",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         async () => {
             const d = await load(
                 `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><math name="f" extend="$P5.xs"/><math name="g" extend="$P6.xs"/><p name="n3">$P3.xs.numItems</p><p name="n5">$P5.xs.numItems</p><p name="n6">$P6.xs.numItems</p>`,
@@ -1219,7 +1248,7 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
 
     it(
         "its own property numItems counts its items",
-        { tags: [...principle("COLL-2"), "internal"] },
+        { tags: [...principle("LISTS-2.3"), "internal"] },
         async () => {
             const d = await load(
                 `${P}<p name="a">$P.xs.numItems</p><p name="b">$poly.vertices.numItems</p><math name="c">$P.xs.numItems + 1</math><integer name="d" extend="$P.xs.numItems"/><p name="e">$Q.xs.numItems</p>`,
@@ -1235,7 +1264,7 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
 
     it(
         "a property a list doesn't have names nothing, and one its items lack names nothing",
-        { tags: [...principle("COLL-2"), "internal"] },
+        { tags: [...principle("LISTS-2.3"), "internal"] },
         async () => {
             const d = await load(
                 `${P}<p name="a">$P.xs.text</p><p name="b">$poly.vertices.x</p><p name="c">$P.xs.numComponents</p><p name="d">$P.xs[2].numItems</p><p name="e">$poly.vertices[2].numItems</p><p name="f">$poly.vertices[2].x</p>`,

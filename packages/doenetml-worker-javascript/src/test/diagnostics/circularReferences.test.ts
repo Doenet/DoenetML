@@ -33,7 +33,7 @@ vi.mock("hyperformula");
  * `utils/dast/referenceCycles.ts`): an index into a composite or a list of
  * values (`$a[1]`) reads what it is made from, its attributes, so the
  * reference in the attribute is an error, `doenet-e0005`, where it is
- * written, and the rest of the document renders (D14, DIAG-4, DIAG-5).
+ * written, and the rest of the document renders (D14, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  *
  * The shapes are gathered here rather than spread over the component suites
  * because none of them is about the component: they all fail at the same step
@@ -114,7 +114,13 @@ describe("Circular reference tests @group2", async () => {
     for (const [description, doenetML, error] of selfReferentialAttributes) {
         it(
             `${description} is an error at load`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls([error]);
@@ -128,7 +134,7 @@ describe("Circular reference tests @group2", async () => {
     // Both ends are errors.
     it(
         "mutually referential excludes are each an error at load",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(`
     <selectFromSequence name="a" from="1" to="10" exclude="$b[1]"/>
@@ -159,7 +165,7 @@ describe("Circular reference tests @group2", async () => {
 /**
  * Where an error is reported, as `code line:column-column`, and what the
  * paragraph `p` beside the cycle shows: the rest of the document renders
- * (DIAG-5).
+ * (DIAGNOSTICS-2.5).
  */
 async function errorsAndRest(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -187,7 +193,7 @@ function errorsAt(core: any) {
  * found when the document loads, from the references the resolver resolved
  * (`utils/dast/referenceCycles.ts`): it is an error, `doenet-e0005`, at
  * where the reference is written, one at each reference on the cycle, and
- * the rest of the document renders (D14, NAME-7, DIAG-4, DIAG-5).
+ * the rest of the document renders (D14, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  *
  * So is a cycle through an input's `prefill` (#2473).
  *
@@ -199,7 +205,7 @@ function errorsAt(core: any) {
 describe("Circular references through children and extend @group2", async () => {
     it(
         "a text that contains a reference to itself",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<text name="t">$t</text>`,
@@ -211,7 +217,7 @@ describe("Circular references through children and extend @group2", async () => 
 
     it(
         "two texts that reference each other",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest, core } = await errorsAndRest(`
     <text name="t1">$t2</text>
@@ -233,7 +239,7 @@ describe("Circular references through children and extend @group2", async () => 
 
     it(
         "a number and a math that reference each other",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(`
     <number name="a">$m</number>
@@ -249,7 +255,7 @@ describe("Circular references through children and extend @group2", async () => 
 
     it(
         "two maths that extend each other",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(`
     <math extend="$b1" name="b2" />
@@ -262,7 +268,7 @@ describe("Circular references through children and extend @group2", async () => 
 
     it(
         "a mathInput prefilled with its own value",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<mathInput name="mi" prefill="$mi.value" />`,
@@ -337,14 +343,14 @@ describe("Circular references through children and extend @group2", async () => 
 /**
  * Reference cycles are decided when the document loads, from what is written
  * in every branch, so the same errors are there before and after a reader
- * changes which branch is shown (DIAG-7, D38). Doenet/DoenetML#2439 and the
+ * changes which branch is shown (DIAGNOSTICS-1.1, D38). Doenet/DoenetML#2439 and the
  * state-variable cycles of #2463.
  */
 describe("Reference cycles decided at load @group2", async () => {
     // B29
     it(
         "a math that indexes itself",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<math name="m">(1, $m[2])</math>`,
@@ -356,7 +362,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a math written with copyWithState of itself, or of a math reading it",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const self = await errorsAndRest(
                 `<math name="z" copyWithState="$z"/>`,
@@ -376,7 +382,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a math that extends itself",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest, core } = await errorsAndRest(
                 `<math name="z" extend="$z"/>`,
@@ -391,7 +397,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "two maths that read each other",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<math name="z1">$z2</math><math name="z2">$z1</math>`,
@@ -406,7 +412,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a reference to a component on a cycle reports nothing more",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<math name="z1">$z2</math><math name="z2">$z1</math><math name="w">$z1</math>`,
@@ -421,7 +427,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "each error names the type its reference is of, whatever the order written",
-        { tags: principle("NAME-7") },
+        { tags: principle("NAMES-1.7") },
         async () => {
             const { core } = await errorsAndRest(
                 `<math name="a" extend="$b"/><math name="b">$a</math>`,
@@ -451,7 +457,13 @@ describe("Reference cycles decided at load @group2", async () => {
     ]) {
         it(
             description,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls([error]);
@@ -468,7 +480,13 @@ describe("Reference cycles decided at load @group2", async () => {
     ] as const) {
         it(
             `a group written with ${form}, holding a reference to itself`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(
                     `<group name="s"><math>1</math></group><group name="g" ${form}="$s"><math>$g</math></group>`,
@@ -484,7 +502,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a group extend holding a reference to itself, in a case not shown yet",
-        { tags: principle("NAME-7", "DIAG-7") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
         async () => {
             const { errors, core, resolvePathToNodeIdx } = await errorsAndRest(
                 `<booleanInput name="b"/><group name="s"><math>1</math></group><conditionalContent><case condition="$b"><group name="g" extend="$s"><math>$g</math></group></case></conditionalContent>`,
@@ -503,7 +521,14 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a text holding a reference to itself inside an em, in a case not shown yet",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -522,7 +547,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a cycle in a setup is found",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<setup><math name="a">$b</math><math name="b">$a</math></setup>`,
@@ -539,7 +564,7 @@ describe("Reference cycles decided at load @group2", async () => {
     // is written in it, which is its own error, not a cycle.
     it(
         "children written in an extend of a repeat are an error, not a cycle",
-        { tags: principle("DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             const { core, rest } = await errorsAndRest(
                 `<repeat for="1 2" valueName="v" name="x"><text>$v</text></repeat><repeat extend="$x" name="x2"><text>$x2</text></repeat>`,
@@ -553,7 +578,7 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a module extend holding a reference to itself",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<module name="md"><math>1</math></module><module name="m2" extend="$md"><math>$m2</math></module>`,
@@ -572,7 +597,14 @@ describe("Reference cycles decided at load @group2", async () => {
     for (const withElse of [false, true]) {
         it(
             `two conditionalContents extending each other${withElse ? ", with an else" : ""}`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                ),
+            },
             async () => {
                 const otherwise = (value: number) =>
                     withElse ? `<else><math>${value}</math></else>` : "";
@@ -603,7 +635,14 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a cycle in a case not shown yet is reported at load",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(`<booleanInput name="b"/>
@@ -624,7 +663,14 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a cycle through a reference in a case not shown yet is reported at load",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(`<mathInput name="i" prefill="1"/>
@@ -648,7 +694,14 @@ describe("Reference cycles decided at load @group2", async () => {
 
     it(
         "a cycle in a repeat's template is reported once, at load",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(`<mathInput name="n" prefill="0"/>
@@ -740,12 +793,12 @@ describe("Reference cycles decided at load @group2", async () => {
  * only when it was reached; each is now decided when the document loads, an
  * error at each reference on the cycle, whether or not the branch holding it
  * is shown, while the rest renders, and nothing new appears when a reader
- * changes the case (D14, NAME-7, DIAG-4, DIAG-5, DIAG-7).
+ * changes the case (D14, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-1.1).
  */
 describe("Cycles through a property, an attribute, an index or a branch name, decided at load @group2", async () => {
     it(
         "a number or a text reading its own value",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const number = await errorsAndRest(
                 `<number name="n">$n.value</number>`,
@@ -760,7 +813,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a text reading its own value, in a case not shown yet",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -779,7 +839,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a number reading its own value in a case that turns true",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -843,7 +910,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             const doenetML = `<${tag} name="x">${contentOf[tag] ?? "a"} $x.${property}</${tag}>`;
             it(
                 `a property made from what is written: ${doenetML}`,
-                { tags: principle("NAME-7", "DIAG-5") },
+                { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
                 async () => {
                     const { errors, rest } = await errorsAndRest(doenetML);
                     expect(errors).toHaveLength(1);
@@ -885,7 +952,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             const doenetML = `<${tag} name="x" ${attribute}="${read}">${children}</${tag}>`;
             it(
                 `an input made from itself: ${doenetML}`,
-                { tags: principle("NAME-7", "DIAG-5") },
+                { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
                 async () => {
                     const { errors, rest } = await errorsAndRest(doenetML);
                     expect(errors).toHaveLength(1);
@@ -898,7 +965,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a mathInput prefilled with a math that reads it",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<mathInput name="mi" prefill="$x"/><math name="x">$mi.value+1</math>`,
@@ -913,7 +980,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a number whose index into a list reads the number",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             // the reference, and the reference in its index
             const { errors, rest } = await errorsAndRest(
@@ -929,7 +996,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a math, a text or a boolean whose index reads it",
-        { tags: principle("NAME-7", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
         async () => {
             // Before, these loaded with the error at the index's reference only,
             // a blank where the reference is and a warning that the index did not
@@ -972,7 +1039,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "the error at a reference in an index names the type of what it is of",
-        { tags: principle("NAME-7", "DIAG-3") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.3") },
         async () => {
             // not the `<integer>` the index is made, which is not written
             const { core } = await errorsAndRest(
@@ -1012,7 +1079,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     // Before, the document failed to load with an internal error.
     it(
         "an index into a math written with extend, in it",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<math name="m">1</math><math name="m2" extend="$m">$m2[1]</math>`,
@@ -1027,7 +1094,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a name every case declares, read by what one case's reads",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -1051,7 +1125,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a name every case declares, read through a property",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -1075,7 +1156,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     // loading (D39).
     it(
         "a name every option of a one-pick select declares, in every variant",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             for (const requestedVariantIndex of [1, 2, 3, 4]) {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1102,7 +1190,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     // names what its own case declares, not what the others do.
     it(
         "a name every case declares, read from within a case, from the other case's",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -1134,7 +1222,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a name every option of a one-pick select declares, read from within an option, from the other option's",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             for (const requestedVariantIndex of [1, 2]) {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1156,7 +1244,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a name every case declares, read from an attribute within a case, from the other case's",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             for (const value of [true, false]) {
                 const { errors, rest } = await errorsAndRest(
@@ -1179,7 +1267,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a name every case declares, read from within a case, from its own case's",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<conditionalContent name="cc"><case condition="false"><math name="x">$cc.x+1</math></case><else><math name="x">1</math></else></conditionalContent>`,
@@ -1191,7 +1279,14 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "a paragraph holding a reference to itself, in a case not shown yet",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        {
+            tags: principle(
+                "NAMES-1.7",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+                "DIAGNOSTICS-1.1",
+            ),
+        },
         async () => {
             const { errors, rest, core, resolvePathToNodeIdx } =
                 await errorsAndRest(
@@ -1217,7 +1312,13 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     ]) {
         it(
             `a ${tag} holding a reference to itself, in a case not shown yet`,
-            { tags: principle("NAME-7", "DIAG-5", "DIAG-7") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(
                     `<booleanInput name="b"/><conditionalContent condition="$b">${doenetML}</conditionalContent>`,
@@ -1231,7 +1332,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 
     it(
         "two paragraphs holding references to each other",
-        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<p name="q">a $r</p><p name="r">$q</p>`,
@@ -1253,7 +1354,13 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     ] as const) {
         it(
             `a math written with ${form} of the group it is in`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(
                     `<group name="g"><math name="a" ${form}="$g"/></group>`,
@@ -1340,7 +1447,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
 /**
  * The cycles #2473 left to be found when reached (Doenet/DoenetML#2515, and
  * #2521's collect), each now found at load: an error, `doenet-e0005`, at
- * each reference on the cycle, and the rest renders (NAME-7, DIAG-7). Each
+ * each reference on the cycle, and the rest renders (NAMES-1.7, DIAGNOSTICS-1.1). Each
  * stopped the document, or gave an error after load, before. The item of
  * #2515 each is of, `c` for its comment.
  */
@@ -1574,7 +1681,13 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
     for (const [item, description, doenetML, expected] of cycles) {
         it(
             `${item}: ${description} is an error at load`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(expected);
@@ -1604,7 +1717,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         // where a value is read (a label, a text, an m, a math, a number,
         // through a group), a point is read as its value, not copied with its
         // label, so an extend of a point in the point's label holds nothing
-        // of itself (VAL-10, Doenet/DoenetML#2643 item 1); it hung the worker
+        // of itself (VALUES-2.2, Doenet/DoenetML#2643 item 1); it hung the worker
         [
             "2643",
             "an extend of a point, as the point's label",
@@ -1912,7 +2025,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             const doenetML = `<${tag} name="x" ${attribute}="$x">${attributeContent[tag] ?? ""}</${tag}>`;
             it(
                 `an attribute made from the tag: ${doenetML}`,
-                { tags: principle("NAME-7", "DIAG-5") },
+                { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
                 async () => {
                     const { errors, rest } = await errorsAndRest(doenetML);
                     expect(errors).toHaveLength(1);
@@ -1924,7 +2037,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
     }
 
     // In a case not shown yet, each is an error at load too, and showing the
-    // case reports nothing more (DIAG-7): before, the label stopped nothing
+    // case reports nothing more (DIAGNOSTICS-1.1): before, the label stopped nothing
     // but gave "Circular dependency detected" only once the case was shown.
     for (const [description, doenetML] of [
         [
@@ -1942,7 +2055,13 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
     ]) {
         it(
             `${description}, in a case not shown yet, is an error at load`,
-            { tags: principle("NAME-7", "DIAG-5", "DIAG-7") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                ),
+            },
             async () => {
                 const { core, resolvePathToNodeIdx, errors, rest } =
                     await errorsAndRest(
@@ -1973,8 +2092,8 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
 });
 
 /**
- * Doenet/DoenetML#2654 items 1–3, decided at load (D14, NAME-7, DIAG-5,
- * DIAG-7).
+ * Doenet/DoenetML#2654 items 1–3, decided at load (D14, NAMES-1.7, DIAGNOSTICS-2.5,
+ * DIAGNOSTICS-1.1).
  */
 describe("Cycles through what a container holds, through fixed, and a copy in its own label @group2", async () => {
     // A reference to a container whose content is its children copies them,
@@ -2048,7 +2167,13 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
         const doenetML = written.replace("GRAPH", graph);
         it(
             `a ${tag} holding an extend of a point whose label holds it is an error at load`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(at(doenetML, ["$b", "$q"]));
@@ -2075,7 +2200,13 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
                 );
             it(
                 `a ${tag} holding a point written with ${how} whose label holds the ${tag} is an error at load`,
-                { tags: principle("NAME-7", "DIAG-4", "DIAG-7") },
+                {
+                    tags: principle(
+                        "NAMES-1.7",
+                        "DIAGNOSTICS-2.4",
+                        "DIAGNOSTICS-1.1",
+                    ),
+                },
                 async () => {
                     const backstopWas = setLoadCycleBackstop(false);
                     try {
@@ -2131,7 +2262,14 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
     ]) {
         it(
             `a reference to a ${tag} written in it is an error at load`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                ),
+            },
             async () => {
                 const backstopWas = setLoadCycleBackstop(false);
                 try {
@@ -2193,7 +2331,13 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
     ] as [string, string, string[]][]) {
         it(
             `${description} is an error at load`,
-            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            {
+                tags: principle(
+                    "NAMES-1.7",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                ),
+            },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(at(doenetML, references));
@@ -2227,7 +2371,14 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
                 const doenetML = `${container}${tag}${close}<graph><${shape} name="a"${attributes}><label>$q</label></${shape}></graph>`;
                 it(
                     `a ${shape} written with ${how} in ${container} holding its target's label holding the container is an error at load`,
-                    { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+                    {
+                        tags: principle(
+                            "NAMES-1.7",
+                            "DIAGNOSTICS-2.4",
+                            "DIAGNOSTICS-2.5",
+                            "DIAGNOSTICS-1.1",
+                        ),
+                    },
                     async () => {
                         // Found by the load check, not by the run-time backstop
                         // nor by the check for a shadow of itself when the copy
@@ -2293,7 +2444,7 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
         ),
         // A point made with `copy` or `copyWithState` pastes the DoenetML of
         // what it copies, the reference to itself in its label included,
-        // which reads its value (VAL-10), as with `extend` (item 3). It
+        // which reads its value (VALUES-2.2), as with `extend` (item 3). It
         // stopped the document when it was made ("Found a duplicate
         // componentIdx"), so it was an error at load.
         [
@@ -3471,7 +3622,7 @@ describe("A copy of a component that references itself @group2", async () => {
             expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
                 "doenet-e0005",
             ]);
-            // A known violation of DIAG-7: a cycle through an index that a value
+            // A known violation of DIAGNOSTICS-1.1: a cycle through an index that a value
             // decides is found only after load (#2473), which the end-of-load
             // assertion reports.
             expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
@@ -3652,7 +3803,7 @@ describe("Composites whose replacements never settle @group2", async () => {
 describe("Composites that queue each other in turn @group2", async () => {
     it(
         "are both reported and stopped",
-        { tags: [...principle("NAME-7"), "internal"] },
+        { tags: [...principle("NAMES-1.7"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<mathInput name="mi" prefill="1"/>
@@ -3700,7 +3851,7 @@ describe("Composites that queue each other in turn @group2", async () => {
                 ["doenet-e0005", 3],
             ]);
             // A loop that only a bug in a composite makes is caught after load,
-            // which the end-of-load assertion reports (DIAG-7).
+            // which the end-of-load assertion reports (DIAGNOSTICS-1.1).
             expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
                 "doenet-e0005",
                 "doenet-e0005",
@@ -3712,7 +3863,12 @@ describe("Composites that queue each other in turn @group2", async () => {
 describe("A composite that queues itself on every pass @group2", async () => {
     it(
         "is reported as circular at its own position and stopped, and the document keeps working",
-        { tags: [...principle("NAME-7", "DIAG-4", "DIAG-5"), "internal"] },
+        {
+            tags: [
+                ...principle("NAMES-1.7", "DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                "internal",
+            ],
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<mathInput name="mi" prefill="1"/>
@@ -3765,7 +3921,7 @@ describe("A composite that queues itself on every pass @group2", async () => {
                     2,
                 ],
             ]);
-            // caught after load, which the end-of-load assertion reports (DIAG-7)
+            // caught after load, which the end-of-load assertion reports (DIAGNOSTICS-1.1)
             expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
                 "doenet-e0005",
             ]);
@@ -3844,14 +4000,14 @@ describe("Composites in a loop that none can be singled out of @group2", async (
 
 /**
  * Where a value is read (a `<label>`, a `<text>`, an `<m>`), a reference to
- * a point reads its value, as in a `<math>` (VAL-10), rather than copying the
+ * a point reads its value, as in a `<math>` (VALUES-2.2), rather than copying the
  * point, label and all. A reference in a point's label to an extend of the
  * point copied the label holding it, without end, and hung the worker
  * (Doenet/DoenetML#2643 item 1).
  */
 describe(
     "A point read where a value is read, in its own label through an extend @group2",
-    { tags: principle("VAL-10") },
+    { tags: principle("VALUES-2.2") },
     async () => {
         it("shows the point's coordinates, and follows them", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({

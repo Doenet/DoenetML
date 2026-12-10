@@ -159,8 +159,8 @@ describe("External References Tests @group1", async () => {
     });
 
     it(
-        "references to external content fail without parent name (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75", "internal"] },
+        "references to external content fail without parent name (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed", "internal"] },
         async () => {
             // A reference that names nothing whatever the document does makes
             // the tag the error at load, in its place (D75): `$p1`. One the
@@ -302,8 +302,8 @@ describe("External References Tests @group1", async () => {
     });
 
     it(
-        "External content cannot reference local names (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "External content cannot reference local names (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // A reference that names nothing whatever the document does makes
             // the tag the error at load, in its place (D75).

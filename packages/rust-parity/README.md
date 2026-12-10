@@ -15,7 +15,7 @@ writes `out/parity-dashboard.html`, a self-contained page showing:
   each failure classified by what it ran into first (a missing state variable,
   action, core API, test option, or a wrong value).
 - by principle and tier: for each principle of `docs/principles/`, how many of
-  the tests tagged with it (`principle("ID")`, see the worker's
+  the tests tagged with it (`principle("VALUES-1.2")`, see the worker's
   `src/test/principles/registry.ts`) hold on the Rust core, by tier, with the
   untagged tests as "unclassified" and the `internal` ones counted apart.
 

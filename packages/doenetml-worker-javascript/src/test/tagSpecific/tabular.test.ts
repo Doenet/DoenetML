@@ -694,7 +694,7 @@ describe("Tabular tag tests @group3", async () => {
 
     it(
         "a <column> with cells in a tabular warns, and its cells are not rendered",
-        { tags: [...principle("DIAG-4"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.4"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<tabular name="t">

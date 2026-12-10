@@ -11,8 +11,8 @@ stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a
 sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
-`claude/wizardly-cray-9tas6j`: TYPE and TYPE-1 to TYPE-5 (D45), REF-5
-(D26, D36, D64, D69), COMP-11, COLL-4, D46, D47, D54, D55, D58, D68 and
+`claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5 (D45), REFERENCES-2.2
+(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, D54, D55, D58, D68 and
 D75.
 
 ## Context
@@ -48,7 +48,7 @@ home, and the representation is beneath it.
 A **type** is what a component, a prop, an entry or a reference *is*, in
 words an author would use: "a text", "a point", "a list of maths". It is
 decided from the DoenetML alone, before any value exists, and is the
-same in every variant and every state (TYPE, TYPE-4).
+same in every variant and every state (TYPES-1.1, TYPES-2.4).
 
 Anything finer the core knows about a value is a **refinement** (§9):
 
@@ -71,7 +71,7 @@ the cell to decide what the value is.
   `<collect>` of points, a repeat's iterations).
 - **A tuple**: a fixed number of entries with a type for each position.
   An answer with a `<mathInput>` and a `<textInput>` has responses that
-  are "a math and a text" (TYPE-2). A tuple whose positions all agree is
+  are "a math and a text" (TYPES-2.2). A tuple whose positions all agree is
   a list of that type and is typed as one.
 
 Three things are not types:
@@ -111,7 +111,7 @@ are a list of maths.
 A composite the DoenetML guarantees holds one component stands in as it
 (§5).
 
-**converts to** is REF-5's pairs: math, number and text among each
+**converts to** is REFERENCES-2.2's pairs: math, number and text among each
 other, and text from a boolean; point, vector and coords among each
 other; math from a point, vector or coords, and each of those from a
 math; a list from the matching scalar. A boolean and a number, and a
@@ -134,15 +134,15 @@ it wants, in one of four forms:
   its target's type (D54), an award's content its answer's, which the
   answer's input decides (D55);
 - **one type across its items**: a `<sort>`, `<shuffle>` or `<tally>`
-  wants every item to be one type (COLL-4), by *is a*;
-- **named by a literal attribute**: `type="text"` (TYPE-5).
+  wants every item to be one type (LISTS-2.5), by *is a*;
+- **named by a literal attribute**: `type="text"` (TYPES-2.5).
 
 One judgment is applied at every place, `fit(have, want)`, with four
 answers: the same (by *is a*), a stand-in, a conversion, or a mismatch.
 What a mismatch does is the place's kind, not the pair's:
 
 - **A tag that cannot be made** (`<boolean extend="$n"/>`) is an error:
-  nothing can be put there (REF-5, `doenet-e0065`, `e0062`, `e0063`).
+  nothing can be put there (REFERENCES-2.2, `doenet-e0065`, `e0062`, `e0063`).
 - **A value arriving where another type is wanted** (`<boolean>$n</boolean>`,
   `hide="$n"`, `<math>$b+1</math>`) is the missing value in its place,
   with a warning: the place is still made (D47, D75 decision 5,
@@ -162,7 +162,7 @@ iteration are typed from what is written in them.
   though each converts to the other, since the conversion would depend
   on the branch shown.
 - A name after a composite (`$s.go`) is typed the same way, over every
-  component of that name (COMP-11).
+  component of that name (CHOICES-1.5).
 - One that may hold any number of components of one type is a list of
   it.
 
@@ -249,7 +249,7 @@ no document reaches it, never an author's diagnostic.
 
 Every type diagnostic comes from the typing stage, names the tags the
 author wrote, and says which relation was missing and the form that
-works (DIAG-3, ADR 0064 §5): "a number is not a boolean: write
+works (DIAGNOSTICS-2.3, ADR 0064 §5): "a number is not a boolean: write
 `$n != 0`". The codes are the principles'.
 
 ## Departures from the principles
@@ -257,14 +257,14 @@ works (DIAG-3, ADR 0064 §5): "a number is not a boolean: write
 Three decisions here differ from the principles as written, and should
 be carried back to them:
 
-1. **A number is a math** (§3). REF-5 counts an `<integer>` case and a
+1. **A number is a math** (§3). REFERENCES-2.2 counts an `<integer>` case and a
    `<number>` case as one type "for a `<number>` … but not for an
    `<integer>` or a `<math>`"; here `<math extend="$cc"/>` of them is
    allowed, since both are maths.
-2. **An index into a tuple is a literal** (§6). TYPE-2 types a changing
+2. **An index into a tuple is a literal** (§6). TYPES-2.2 types a changing
    index when every entry it can reach shares a type; here it is
    refused.
-3. **Only *is a* joins branches** (§5). REF-5's "two types that could
+3. **Only *is a* joins branches** (§5). REFERENCES-2.2's "two types that could
    each become T" becomes "two types".
 
 ## Considered options
@@ -331,7 +331,7 @@ The three questions this section held were decided by the user
   `Place::Inputs` (the one type the inputs written in an element share,
   through composites, D84 item 8). An answer's content is the same as
   its inputs and an award's the same as its owner's; a literal `type`
-  ends a chain (TYPE-5), and an attribute that wants a component has its
+  ends a chain (TYPES-2.5), and an attribute that wants a component has its
   referent's type (an `<updateValue>`'s `target`). One pass follows each
   chain once (`order`); a cycle is `cells-type-cycle`, naming the chain.
   A chain that ends at types of no one type (an answer's inputs a
@@ -342,7 +342,7 @@ The three questions this section held were decided by the user
   answer, and an answer with no content of its own is no such place
   (2026-12-09, D55: what a `<when>` reads is not part of the type), so
   an answer's inputs may be of several types where its whens read them
-  (values-and-attributes.md's `$mi = x and $ti = hi`). A place with nothing to take a type from (an answer with
+  (types.md's `$mi = x and $ti = hi`). A place with nothing to take a type from (an answer with
   no input written, which makes its own) is no such chain, and keeps its
   default.
   `answer_inputs_kind` reads the graph. No declared relation can form a
@@ -403,9 +403,9 @@ Each step leaves the tests passing.
    every type's declarations as JSON: §7 named `cells-docgen` for it,
    which is the generator of synthetic documents, not an exporter.
 2. `fit` (§3, §4) as a function over the declarations, tested against
-   REF-5's table and ADR 0064's probe table, called by nothing.
+   REFERENCES-2.2's table and ADR 0064's probe table, called by nothing.
    **Done** (2026-11-25), but for a line's equation (step 1): `fit` and
-   `is_a` (`components/types.rs`), tested against REF-5's pairs and ADR
+   `is_a` (`components/types.rs`), tested against REFERENCES-2.2's pairs and ADR
    0064 §3's table, and against today's flags: every extend
    `extends_as` allows fits, reading the prop `extend_reads` names, and
    every input `input_from_value` refuses to make from a value is a
@@ -492,7 +492,7 @@ Each step leaves the tests passing.
    written so a literal keeps its spelling, the other clauses planned as
    any condition (2026-12-09). A `<textInput>` beside other inputs in an
    answer whose awards are all `<when>`s has a response as they do, its
-   submitted copy a text (values-and-attributes.md's `<when>$mi = x and
+   submitted copy a text (types.md's `<when>$mi = x and
    $ti = hi</when>`); an award with content there is still refused. Open: an answer's responses as a tuple, and §6's
    literal index into one, since no `submittedResponses` exists yet.
 7. The seal's assertion (§9), and D75's errors from refinements.
@@ -517,7 +517,7 @@ Each step leaves the tests passing.
    extend judges and names it by its tag, a `<math>` extending one takes
    it as it is bound (ADR 0023), and it answers a math's `value` and
    `expr` as its entries (`written_prop`), so `$m.value[2]` is an entry.
-   REF-5's point, vector and math conversions are built by reading one
+   REFERENCES-2.2's point, vector and math conversions are built by reading one
    prop (`Conversion::built_prop`: coordinates, displacement), written
    back where a drag asks; a text of a point is its tuple. Open, the
    representation half (ADR 0064 §1 and §2): `settled_type` still holds

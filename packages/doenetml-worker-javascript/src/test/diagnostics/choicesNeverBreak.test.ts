@@ -202,12 +202,12 @@ describe("A requested variant's choices are taken as given @group4", async () =>
 
 /**
  * A selection that some variant's values keep from being made is an error at
- * load, in every variant, naming the value (D39, SEL-5): the DoenetML can't
+ * load, in every variant, naming the value (D39, CHOICES-2.5): the DoenetML can't
  * show that every choice can be made. When the DoenetML alone decides it, it
  * is the select's own error, in every variant. A failure a value decides
  * that the load-time check doesn't cover (a variant name with no option
  * among options a random index copies) is still a missing selection with an
- * info (D38, DIAG-7).
+ * info (D38, DIAGNOSTICS-1.1).
  */
 describe("A selection that a value decides can't be made @group4", async () => {
     const variantIndices = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -256,8 +256,8 @@ describe("A selection that a value decides can't be made @group4", async () => {
 
     for (const { tag, doenetML, code, variable } of valueCases) {
         it(
-            `${tag}: an error at load in every variant (SEL-5)`,
-            { tags: [...principle("SEL-5"), "internal"] },
+            `${tag}: an error at load in every variant (CHOICES-2.5)`,
+            { tags: [...principle("CHOICES-2.5"), "internal"] },
             async () => {
                 for (const requestedVariantIndex of variantIndices) {
                     const { errors, infos, texts } = await load({
@@ -278,7 +278,7 @@ describe("A selection that a value decides can't be made @group4", async () => {
     // A `<select>` whose options a random index copies (`$g[$k]`): `k` is 1
     // or 2, and with 2 the copied option is for no variant name, so `a` would
     // have none. Which variants the options are for can't be shown, so it is
-    // an error at load in every variant (SEL-5), never a missing selection
+    // an error at load in every variant (CHOICES-2.5), never a missing selection
     // with an info (as it was, #2468) and never an error in some variants.
     const noOptionForVariant = (p: string) =>
         `<variantControl numVariants="2" variantNames="a b"/>
@@ -291,7 +291,7 @@ ${p}`;
 
     it(
         "a <select> whose options a value decides, with options for variants, is an error at load in every variant, and a reference to it is that error",
-        { tags: [...principle("SEL-5"), "internal"] },
+        { tags: [...principle("CHOICES-2.5"), "internal"] },
         async () => {
             const doenetML = noOptionForVariant(
                 `<p name="p">A ${selectWithNoOption} B</p><p name="q">C $s D</p>`,
@@ -356,7 +356,7 @@ ${p}`;
 
     // Each failure of a `<selectFromSequence>` found after its range is
     // counted: an error at load when a value from the variant decides it
-    // (SEL-5), the select's own error when the DoenetML does
+    // (CHOICES-2.5), the select's own error when the DoenetML does
     const sequenceCases: {
         code: string;
         written: string;
@@ -387,7 +387,7 @@ ${p}`;
     for (const { code, written, fromValue } of sequenceCases) {
         it(
             `<selectFromSequence> ${code}: an error at load from a value, its own error when written`,
-            { tags: [...principle("SEL-5"), "internal"] },
+            { tags: [...principle("CHOICES-2.5"), "internal"] },
             async () => {
                 const valued = await load({ doenetML: fromValue });
                 expect(valued.errors).eqls(
@@ -413,7 +413,7 @@ ${p}`;
     for (const { tag, doenetML, code } of literalCases) {
         it(
             `${tag} written so it can't select is an error in every variant`,
-            { tags: [...principle("DIAG-7"), "internal"] },
+            { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
             async () => {
                 for (const requestedVariantIndex of [1, 2, 3]) {
                     const { errors, infos } = await load({
@@ -434,7 +434,7 @@ ${p}`;
  * from a `<selectFromSequence>` or `<selectPrimeNumbers>`, `[]` from a
  * `<select>`. That variant is passed back to it on a reload and to a `copy`
  * of it. Neither breaks the document. One that a value from the variant
- * keeps from selecting is an error at load (`load`, SEL-5), in place of the
+ * keeps from selecting is an error at load (`load`, CHOICES-2.5), in place of the
  * select, and so is a copy of it, reported once.
  */
 describe("A selection that couldn't be made, given back @group4", async () => {
@@ -531,15 +531,15 @@ describe("A selection that couldn't be made, given back @group4", async () => {
 
 /**
  * Errors decided by the DoenetML aren't hidden, or made to appear, by a value
- * or the variant (D38, DIAG-7).
+ * or the variant (D38, DIAGNOSTICS-1.1).
  */
 describe("Errors the DoenetML decides, beside ones a value decides @group4", async () => {
     it(
         "a variant name with no option is an error in every variant, whatever numToSelect a value gives",
-        { tags: principle("SEL-5", "DIAG-7") },
+        { tags: principle("CHOICES-2.5", "DIAGNOSTICS-1.1") },
         async () => {
             // `n` is 1 or 2. With 2, the count for `a` doesn't match, which
-            // makes the select an error at load in every variant (SEL-5), so
+            // makes the select an error at load in every variant (CHOICES-2.5), so
             // `b` having no option is never left to show in some variants only.
             const doenetML = `<variantControl numVariants="2" variantNames="a b"/>
 <selectFromSequence name="n" from="1" to="2"/>
@@ -569,8 +569,8 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
     );
 
     it(
-        "coprime values that random draws rarely find are found in every variant (SEL-4)",
-        { tags: [...principle("SEL-4"), "internal"] },
+        "coprime values that random draws rarely find are found in every variant (CHOICES-2.4)",
+        { tags: [...principle("CHOICES-2.4"), "internal"] },
         async () => {
             // 1 and the even numbers to 2002: a coprime pair must include 1,
             // which 200 random draws miss in some variants, so those variants
@@ -621,7 +621,7 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
 
     it(
         "values with no common factor, but no coprime pair, are an error in every variant",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             // 6, 10 and 15 have no common factor, but each two of them have one
             const doenetML = `<selectFromSequence name="s" numToSelect="2" from="6" to="15" exclude="7 8 9 11 12 13 14" coprime/>`;
@@ -638,7 +638,7 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
 
     it(
         "coprime values that all share a factor are an error in every variant",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const doenetML = `<selectFromSequence name="s" numToSelect="2" from="2" to="4" exclude="3" coprime/>`;
             for (const requestedVariantIndex of [1, 2, 3]) {
@@ -653,7 +653,7 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
 
     it(
         "selectForVariants doesn't take a reference, so it can't make the count a value",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             const doenetML = `<variantControl numVariants="2" variantNames="a b"/>
 <select name="v">a b</select>
@@ -685,12 +685,12 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
  */
 describe("What a selection is made from is fixed with it @group4", async () => {
     // A numToSelect or a range can't change once the document loads: one
-    // from an input is an error at load (D39, SEL-1). A value that changes
+    // from an input is an error at load (D39, CHOICES-2.1). A value that changes
     // after a selection is made, a repeat's value in an iteration that was
     // removed and made again, is in `selectionParameters.test.ts`.
     it(
         "a numToSelect or a range from an input is an error at load",
-        { tags: [...principle("SEL-1"), "internal"] },
+        { tags: [...principle("CHOICES-2.1"), "internal"] },
         async () => {
             for (const doenetML of [
                 `<mathInput name="mi" prefill="1"/><select name="s" numToSelect="$mi">a b c d</select>`,
@@ -797,7 +797,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
                 });
                 if (tag.includes("too many")) {
                     // a count no variant can select is an error at load,
-                    // whatever choices are given (SEL-5)
+                    // whatever choices are given (CHOICES-2.5)
                     expect(replayed.errors).eqls(["doenet-e0073"]);
                     continue;
                 }
@@ -850,7 +850,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
         "a selection whose weights come from an input is an error at load",
         { tags: ["internal"] },
         async () => {
-            // an option's weight can't come from an input (D39, SEL-1)
+            // an option's weight can't come from an input (D39, CHOICES-2.1)
             const doenetML = `<mathInput name="w" prefill="1"/><select name="s"><option selectWeight="$w">a</option><option selectWeight="1-$w">b</option></select>`;
             const { errors } = await load({ doenetML });
             expect(errors).eqls(["doenet-e0070"]);
@@ -893,13 +893,13 @@ describe("Requested choices come before a fresh selection @group4", async () => 
 });
 
 /**
- * A reference decides a selection as what it names does (D39 SEL-1, D38,
- * DIAG-7): a reference to a component that cannot change, such as a
+ * A reference decides a selection as what it names does (D39 CHOICES-2.1, D38,
+ * DIAGNOSTICS-1.1): a reference to a component that cannot change, such as a
  * `<number>` written as a literal, is decided by the DoenetML, so a
  * selection it makes impossible is an error when the document loads, in
- * every variant. One to an input is an error at load (SEL-1), and one to
+ * every variant. One to an input is an error at load (CHOICES-2.1), and one to
  * another random choice that can make it impossible is too, naming the
- * value (SEL-5).
+ * value (CHOICES-2.5).
  */
 describe("A reference to what cannot change decides a selection @group4", async () => {
     const cases: {
@@ -933,7 +933,12 @@ describe("A reference to what cannot change decides a selection @group4", async 
     for (const { tag, select, variable, code } of cases) {
         it(
             `${tag} from a reference to a literal is an error at load, in every variant`,
-            { tags: [...principle("SEL-1", "DIAG-7"), "internal"] },
+            {
+                tags: [
+                    ...principle("CHOICES-2.1", "DIAGNOSTICS-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 for (const requestedVariantIndex of [1, 2, 3]) {
                     const { errors, infos } = await load({
@@ -949,7 +954,7 @@ describe("A reference to what cannot change decides a selection @group4", async 
 
         it(
             `${tag} through a chain of references to literals is an error`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors } = await load({
                     doenetML: `<number name="m">4</number><number name="n">$m</number>${select("$n")}`,
@@ -960,8 +965,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from an input is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from an input is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<mathInput name="n" prefill="4"/>${select("$n")}`,
@@ -973,8 +978,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from a literal an input is bound to is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from a literal an input is bound to is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<number name="n">4</number><mathInput bindValueTo="$n"/>${select("$n")}`,
@@ -987,7 +992,7 @@ describe("A reference to what cannot change decides a selection @group4", async 
 
         it(
             `${tag} from a literal in an iteration of a repeat is an error`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors } = await load({
                     doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number></repeat>${select("$r[1].n")}`,
@@ -998,8 +1003,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from a literal an input in an iteration of a repeat is bound to is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from a literal an input in an iteration of a repeat is bound to is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<repeat name="r" for="1" valueName="v"><number name="n">4</number><mathInput bindValueTo="$n"/></repeat>${select("$r[1].n")}`,
@@ -1011,8 +1016,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from a literal a spreadsheet's cell references is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from a literal a spreadsheet's cell references is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<number name="n">4</number><spreadsheet><cell>$n</cell></spreadsheet>${select("$n")}`,
@@ -1024,8 +1029,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from a literal an input holds as its child is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from a literal an input holds as its child is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 for (const input of [
                     `<mathInput>$n</mathInput>`,
@@ -1043,7 +1048,7 @@ describe("A reference to what cannot change decides a selection @group4", async 
 
         it(
             `${tag} from a literal a fixed input holds as its child is an error`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors } = await load({
                     doenetML: `<number name="n">4</number><mathInput fixed>$n</mathInput>${select("$n")}`,
@@ -1055,7 +1060,7 @@ describe("A reference to what cannot change decides a selection @group4", async 
 
         it(
             `${tag} from a literal a fixed cell of a spreadsheet references is an error`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 for (const spreadsheet of [
                     `<spreadsheet><cell fixed>$n</cell></spreadsheet>`,
@@ -1072,7 +1077,7 @@ describe("A reference to what cannot change decides a selection @group4", async 
 
         it(
             `${tag} from a literal in a fixed point in a group in a graph is an error`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors } = await load({
                     doenetML: `<number name="n">4</number><graph><group><point fixed>($n,1)</point></group></graph>${select("$n")}`,
@@ -1083,8 +1088,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from a literal in a point in a group a reader drags is an error at load, a reader can change it (SEL-1)`,
-            { tags: [...principle("SEL-1"), "internal"] },
+            `${tag} from a literal in a point in a group a reader drags is an error at load, a reader can change it (CHOICES-2.1)`,
+            { tags: [...principle("CHOICES-2.1"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<number name="n">4</number><graph><group><point>($n,1)</point></group></graph>${select("$n")}`,
@@ -1096,8 +1101,8 @@ describe("A reference to what cannot change decides a selection @group4", async 
         );
 
         it(
-            `${tag} from another random choice is an error at load (SEL-5)`,
-            { tags: [...principle("SEL-5"), "internal"] },
+            `${tag} from another random choice is an error at load (CHOICES-2.5)`,
+            { tags: [...principle("CHOICES-2.5"), "internal"] },
             async () => {
                 const { errors, infos } = await load({
                     doenetML: `<selectFromSequence name="n" from="4" to="5"/>${select("$n")}`,

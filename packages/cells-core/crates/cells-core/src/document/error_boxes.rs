@@ -1,4 +1,4 @@
-//! Where each error shows as a box in the rendered document (DIAG-8):
+//! Where each error shows as a box in the rendered document (DIAGNOSTICS-1.2):
 //! every error does, so an author can't miss it. An element that could
 //! not be built already stands as an `_error` component where it was
 //! written; this places the box of every other error, decided from the
@@ -19,7 +19,7 @@ use crate::diagnostics::Kind;
 #[serde(rename_all = "lowercase")]
 pub enum BoxPlace {
     /// Instead of the component: a reference that names nothing, in
-    /// prose (D75, DIAG-5).
+    /// prose (D75, DIAGNOSTICS-2.5).
     Instead,
     /// Before the component, which is shown as it is: content that isn't
     /// shown now (a `<setup>`, a hidden component, a case not chosen),
@@ -44,7 +44,7 @@ pub struct ErrorBox {
 
 impl Document {
     /// Where the box of every error that no shown `_error` component
-    /// already stands for goes (DIAG-8), in the diagnostics' order: at the
+    /// already stands for goes (DIAGNOSTICS-1.2), in the diagnostics' order: at the
     /// nearest component the load made for its cause or an element around
     /// it, moved out to the nearest place the document shows. An error
     /// about the whole document (no node) has no box.

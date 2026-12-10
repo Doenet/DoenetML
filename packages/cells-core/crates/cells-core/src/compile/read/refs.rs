@@ -375,7 +375,7 @@ impl<'a> SourceReader<'a> {
         match self.plan_ref_naming(ar, t, scope, m) {
             // A reference that names nothing is an error where it is
             // written (D75), and missing: the element it is in still
-            // builds, the blank in its place (DIAG-5, VAL-5; ADR 0046).
+            // builds, the blank in its place (DIAGNOSTICS-2.5, VALUES-1.2; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
                 ar.error_at(m, &e);
                 Ok(ar.push_ref(RefPlan {
@@ -1153,7 +1153,7 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[2]` of a list of components (D46 part 2): its item
                 // at that place, a list of components in it flattened
-                // (COLL-4); a literal index only.
+                // (LISTS-2.5); a literal index only.
                 if prop.is_none() && ek.plays(Role::ItemList) {
                     let index = self.plan_index(ar, t, scope, expr, display)?;
                     let items = self.list_items(cur_t, e);

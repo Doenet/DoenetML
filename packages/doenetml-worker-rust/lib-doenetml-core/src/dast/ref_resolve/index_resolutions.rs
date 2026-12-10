@@ -29,7 +29,7 @@ pub const CHILDREN_ARE_IMPLICIT_INDEX_RESOLUTIONS: [&str; 2] =
 
 /// The attribute the worker puts on the `<setup>` a repeat adds to each iteration for its
 /// `valueName` and `indexName`, after the iteration's content. That setup is not the author's
-/// content (NAME-3), so an index never reaches it (see [`NodeResolverData::iteration_aliases`]):
+/// content (NAMES-1.4), so an index never reaches it (see [`NodeResolverData::iteration_aliases`]):
 /// an index past the iteration's content (or a copy's) names nothing, as an index past the end
 /// of a list does, rather than reaching the setup and, through it, the aliases (`$r[1][4].v`).
 ///
@@ -44,7 +44,7 @@ pub const REFERENCE_ELEMENT: &str = "_copy";
 /// The attribute of a [`REFERENCE_ELEMENT`] written as a tag, giving the tag.
 pub const CREATE_COMPONENT_OF_TYPE_ATTRIBUTE: &str = "_createComponentOfType";
 
-/// What an index after a node selects among (D27, NAME-2).
+/// What an index after a node selects among (D27, NAMES-1.3).
 ///
 /// An index selects among the instances a component produces: the entries of a list,
 /// the iterations of a repeat, the picks of a select. It never selects among the

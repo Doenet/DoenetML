@@ -63,7 +63,7 @@ export function createInputStringFromChildren({
     // are lists, is `groupCompositeRanges`, shared with the renderers and with
     // the `text` state variable.
     // A list is its entries in a math whatever its `asList`, which says
-    // only how it is shown (D82, COMP-2): `(<sequence asList="false"/>)` is
+    // only how it is shown (D82, LISTS-1.1): `(<sequence asList="false"/>)` is
     // a tuple of the items, not their product. Displayed LaTeX (`<m>`,
     // `createDisplayedMathString`) is a display, so there `asList` still
     // says how the list is shown.

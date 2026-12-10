@@ -10,9 +10,9 @@ vi.mock("hyperformula");
 /**
  * An attribute a component does not have, written on it with `copy`,
  * `copyWithState` or `extend`, is the error `doenet-e0004`, as written on the
- * component without one (D76, DIAG-1; it was the warning `doenet-w0187`
+ * component without one (D76, DIAGNOSTICS-2.1; it was the warning `doenet-w0187`
  * before #2675). It is marked at the attribute, and the rest of the tag is
- * made as written (DIAG-5): the component is still shown, as what it copies.
+ * made as written (DIAGNOSTICS-2.5): the component is still shown, as what it copies.
  * It is the same for every kind of component, a list included.
  */
 async function shownAndReported(doenetML: string) {
@@ -29,7 +29,13 @@ async function shownAndReported(doenetML: string) {
 describe("An attribute a copy or extend does not have @group4", async () => {
     it(
         "is an error at the attribute, the same for every kind of component",
-        { tags: principle("DIAG-1", "DIAG-4", "DIAG-5") },
+        {
+            tags: principle(
+                "DIAGNOSTICS-2.1",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+            ),
+        },
         async () => {
             const cases: {
                 doenetML: string;
@@ -148,7 +154,7 @@ describe("An attribute a copy or extend does not have @group4", async () => {
 
     it(
         "on a component without copy or extend, it is still an error",
-        { tags: principle("DIAG-1") },
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { errors, warnings } = await shownAndReported(
                 `<math name="a" blink="true">x</math><p name="p">$a</p>`,
@@ -161,7 +167,13 @@ describe("An attribute a copy or extend does not have @group4", async () => {
 
     it(
         "is an error on a module, plainly, copied or extended, unless its <moduleAttributes> declare it",
-        { tags: principle("DIAG-1", "DIAG-4", "DIAG-5") },
+        {
+            tags: principle(
+                "DIAGNOSTICS-2.1",
+                "DIAGNOSTICS-2.4",
+                "DIAGNOSTICS-2.5",
+            ),
+        },
         async () => {
             const source = `<module name="mo"><moduleAttributes><text name="t">a</text></moduleAttributes><text>$t</text></module>`;
             for (const [doenetML, text] of [
@@ -194,7 +206,7 @@ describe("An attribute a copy or extend does not have @group4", async () => {
                         'Invalid attribute "blink" for a component of type `<module>`.',
                     ],
                 ]);
-                // marked at the attribute (DIAG-4, D76 decision 5)
+                // marked at the attribute (DIAGNOSTICS-2.4, D76 decision 5)
                 const { start, end } = shown.errors[0].position!;
                 expect(
                     doenetML.substring(start.offset!, end.offset!),
@@ -216,11 +228,16 @@ describe("An attribute a copy or extend does not have @group4", async () => {
 describe("An attribute a copy or extend of nothing does not have @group4", async () => {
     // The reference can never name anything (D75): an error at the
     // reference. The tag is made missing, as before, and shown as the error
-    // in a paragraph (DIAG-5); an attribute it doesn't have is an error of
+    // in a paragraph (DIAGNOSTICS-2.5); an attribute it doesn't have is an error of
     // its own, a second cause (D76).
     it(
-        "is an error, the same for every kind of component, beside the error of the reference (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        "is an error, the same for every kind of component, beside the error of the reference (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             for (const [doenetML, componentType] of [
                 [
@@ -266,8 +283,8 @@ describe("An attribute a copy or extend of nothing does not have @group4", async
     );
 
     it(
-        "an attribute of the reference itself is not an error (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "an attribute of the reference itself is not an error (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { text, errors, warnings } = await shownAndReported(
                 `<math name="a" extend="$nothing" asList hide="false"/><p name="p">$a</p>`,

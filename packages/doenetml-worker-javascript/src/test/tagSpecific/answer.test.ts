@@ -4334,7 +4334,7 @@ Enter any letter:
                     submitted: stateValues.submittedResponses.map((x: any) =>
                         x instanceof me.class ? x.tree : x,
                     ),
-                    // decided at load (TYPE-2)
+                    // decided at load (TYPES-2.2)
                     types: await responseTypes(core, a2),
                 };
             }
@@ -4518,7 +4518,7 @@ Enter any letter:
             { tags: ["internal"] },
             async () => {
                 // What each reference names is known only as the document runs,
-                // so the response's type isn't decided (TYPE-3): a reference to
+                // so the response's type isn't decided (TYPES-2.3): a reference to
                 // the answer's responses would be an error at load.
                 const runTimeDefinitions = `
             <mathInput name="i" prefill="1" />
@@ -4580,7 +4580,7 @@ Enter any letter:
                 // A path the document resolves when it loads (`$g.gp.x`) is
                 // typed then; one through an extend (`$g2.gp.x`), or the math a
                 // `<select>` picks, is known only as the document runs, so the
-                // response's type isn't decided (TYPE-3).
+                // response's type isn't decided (TYPES-2.3).
                 const math = (submitted: any, decided: boolean) => ({
                     atLoad: {
                         credit: 1,
@@ -4836,12 +4836,12 @@ Enter any letter:
     });
 
     // A mix in an award's condition is a blank, and a condition made from a
-    // blank is missing, so it equals no response, "false" included (VAL-5,
+    // blank is missing, so it equals no response, "false" included (VALUES-1.2,
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
     it(
-        "a boolean answer whose award holds a type mix compares a blank in its place (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "a boolean answer whose award holds a type mix compares a blank in its place (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4898,14 +4898,14 @@ Enter any letter:
     );
 
     // A credit is a `<number convertBoolean>`, so a blank one counts as 0
-    // (VAL-5, #2656): before, a blank counted as true, full credit. A
+    // (VALUES-1.2, #2656): before, a blank counted as true, full credit. A
     // boolean is never blank, so `not $l[2]` is true, full credit (D88).
     // The blank is an index past the end of a list, which names nothing now
     // (`$nothing`, which names nothing whatever the document does, is the
     // error in its place, D75).
     it(
-        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -9938,8 +9938,8 @@ What is the derivative of <function name="f">x^2</function>?
     );
 
     it(
-        "exposes the resolved correctness settings, not the raw attribute values (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "exposes the resolved correctness settings, not the raw attribute values (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // Each attribute writes a `…Preliminary` variable so the resolved
             // definition can tell an unspecified attribute from a specified one
@@ -10758,12 +10758,17 @@ What is the derivative of <function name="f">x^2</function>?
     });
 
     it(
-        "invalid forAnswer ignored (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        "invalid forAnswer ignored (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             // A `forAnswer` naming nothing is the error at load, at the
             // reference (D75); the input is made, with a blank in its place,
-            // so it is for no answer (D76 decision 5, DIAG-5).
+            // so it is for no answer (D76 decision 5, DIAGNOSTICS-2.5).
             {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `<mathInput name="mi1" forAnswer="$ansDoesNotExist" /><p name="p">rest</p>`,
@@ -11721,7 +11726,7 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         const coreAfter = core;
         /**
          * The types of the submitted responses of `name`, before the reload
-         * and after it: those the DoenetML decides (TYPE-2, TYPE-4).
+         * and after it: those the DoenetML decides (TYPES-2.2, TYPES-2.4).
          */
         async function typesOf(name: string) {
             const idx = await resolvePathToNodeIdx(name);

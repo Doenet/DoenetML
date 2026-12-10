@@ -1,7 +1,7 @@
 /**
  * The errors of an `extend` that would change what its source makes (D32,
  * `extendChangesContentErrors` in `Copy.js`), decided when the document
- * loads, from the DoenetML alone (DIAG-7, D38, #2463).
+ * loads, from the DoenetML alone (DIAGNOSTICS-1.1, D38, #2463).
  *
  * They read only what the author wrote: the tag the extend is written as,
  * the attributes and children written on it, and the tag it extends. So they
@@ -451,7 +451,7 @@ export function checkExtendErrorsAtLoad({
     /**
      * The error for children written inside `copy`, an extend written as
      * the tag `writtenType`, when that tag makes a value or an object (D71,
-     * REF-7): a value or an object is what it holds, so an extend of it,
+     * REFERENCES-1.9): a value or an object is what it holds, so an extend of it,
      * which is the same component again, can't be given more. A container
      * (content, D46: `<section>`, `<p>`, `<graph>`, …) presents what it
      * holds, and may (`isContent`); so may a `<group>` or a `<module>`, and
@@ -481,7 +481,7 @@ export function checkExtendErrorsAtLoad({
         }
         // An input written in it is its own error already (`doenet-e0100`,
         // `inputsWrittenWhereNotShownAtLoad`): one cause, one diagnostic
-        // (DIAG-4), and a form suggested without it, where it would be the
+        // (DIAGNOSTICS-2.4), and a form suggested without it, where it would be the
         // same error.
         const inputErrors = allChildren.filter(
             (child): child is SerializedComponent =>

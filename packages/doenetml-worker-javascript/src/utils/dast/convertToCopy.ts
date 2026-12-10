@@ -28,7 +28,7 @@ import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtL
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
  * and, for `copyWithState`, `_copyWithState`, so the copy carries its
  * source's reader state and random choices (D33). A `copy` carries neither:
- * it is the source's DoenetML pasted (CPY-1).
+ * it is the source's DoenetML pasted (COPIES-1.1).
  */
 function unlinkedCopyAttributes(
     extending: Parameters<typeof isCopySource>[0],
@@ -48,9 +48,9 @@ function unlinkedCopyAttributes(
 /**
  * Report each attribute written on a tag with `copy`, `copyWithState` or
  * `extend` that the tag does not have, and drop it. It is the error
- * `doenet-e0004`, as on a tag written without one (D76, DIAG-1): it can do
+ * `doenet-e0004`, as on a tag written without one (D76, DIAGNOSTICS-2.1): it can do
  * nothing as written. It is marked at the attribute, and the rest of the tag
- * is made as written (DIAG-5): the component is still shown, as what it
+ * is made as written (DIAGNOSTICS-2.5): the component is still shown, as what it
  * copies. It is decided here, from the tag the author wrote, so that it is
  * the same for every kind of component: one made from its replacement
  * (`convertUnresolvedAttributesForComponentType`, which would otherwise drop
@@ -339,7 +339,7 @@ export function convertRefsToCopies({
                 // alone: left as written, without what it is made from, it
                 // becomes an `_error` there. Made into a copy,
                 // the error was thrown when the copy made its replacement,
-                // and stopped the whole document (DIAG-5).
+                // and stopped the whole document (DIAGNOSTICS-2.5).
                 newComponent.attributes = outerAttributes;
                 delete newComponent.extending;
                 newComponents.push(newComponent);

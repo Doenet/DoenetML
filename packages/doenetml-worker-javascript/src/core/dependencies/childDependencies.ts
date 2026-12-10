@@ -83,7 +83,7 @@ export class ChildDependency extends Dependency {
         // as a wrapper holding several components (`wrapperOfSeveral` of
         // `compositeReplacementRange`, `isWrapperOfSeveral`): a `<group>`, as
         // written or made for an iteration, a pick or a case, holding
-        // several, which a `<shuffle>` moves as one item (COLL-4).
+        // several, which a `<shuffle>` moves as one item (LISTS-2.5).
         // A bare reference to a group (`$g`) stands for it, and is marked.
         this.markWrappersOfSeveral = this.definition.markWrappersOfSeveral;
     }

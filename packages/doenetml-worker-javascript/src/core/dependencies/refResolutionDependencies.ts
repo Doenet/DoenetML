@@ -461,7 +461,7 @@ export class RefResolutionDependency extends Dependency {
     /**
      * Whether an index of the reference on `composite`, as written, can
      * change (`$r[$k]` with `k` an input), so an index that names nothing
-     * is an info rather than a warning (DIAG-2).
+     * is an info rather than a warning (DIAGNOSTICS-2.2).
      */
     indexFromValue(composite: any): boolean {
         const originalPath = this.refResolutionOf(composite)?.originalPath;
@@ -477,9 +477,9 @@ export class RefResolutionDependency extends Dependency {
      * repeat whose number of iterations can change (`$s[$i]` in
      * `<repeatForSequence to="$mi" indexName="i">`). Within an iteration
      * `i` is fixed, but whether the iteration is there follows the value,
-     * so what the index names in it is value-driven too (DIAG-2): an info
+     * so what the index names in it is value-driven too (DIAGNOSTICS-2.2): an info
      * that goes with the iteration, as a reload without it shows none
-     * (DIAG-6).
+     * (DIAGNOSTICS-2.6).
      */
     indexFromIterationThatCanGo(path: any, ctx: any): boolean {
         const components = this.dependencyHandler._components;
@@ -524,11 +524,11 @@ export class RefResolutionDependency extends Dependency {
      * now (`doenet-w0104` at info level), as a condition of `composite`
      * that lasts while it does: the reference is resolved again when the
      * index changes, which withdraws it ({@link withdrawIndexNamesNothing})
-     * or reports it again (B33, DIAG-2).
+     * or reports it again (B33, DIAGNOSTICS-2.2).
      */
     reportIndexNamesNothing(composite: any, reference: string) {
         if (inErrorAtLoad(composite)) {
-            // a tag in error at load reports that error alone (DIAG-5)
+            // a tag in error at load reports that error alone (DIAGNOSTICS-2.5)
             return;
         }
         this.dependencyHandler.core.diagnosticsManager.setConditionDiagnostics(
@@ -552,8 +552,8 @@ export class RefResolutionDependency extends Dependency {
      * (`decidedByDoenetML`); otherwise, as an info, as the condition of
      * `composite` that {@link reportIndexNamesNothing} reports, which the
      * reference decides again when what it goes through changes, so it
-     * lasts while the reference names nothing (DIAG-2, B33). A reload, which
-     * resolves the reference once, then reports the same (DIAG-6, #2506).
+     * lasts while the reference names nothing (DIAGNOSTICS-2.2, B33). A reload, which
+     * resolves the reference once, then reports the same (DIAGNOSTICS-2.6, #2506).
      */
     reportNamesNothing(
         composite: any,
@@ -561,7 +561,7 @@ export class RefResolutionDependency extends Dependency {
         decidedByDoenetML: boolean,
     ) {
         if (inErrorAtLoad(composite)) {
-            // a tag in error at load reports that error alone (DIAG-5)
+            // a tag in error at load reports that error alone (DIAGNOSTICS-2.5)
             return;
         }
         if (decidedByDoenetML) {
@@ -696,7 +696,7 @@ export class RefResolutionDependency extends Dependency {
         // learns their names only once it expands -- in a copy of a copy, a
         // `_copy` inside what that one made, too. Wait for them, as for a copy
         // made with `_createComponentIdx` above, so that `$c.h` finds the
-        // copy's `h` wherever it is written (NAME-2).
+        // copy's `h` wherever it is written (NAMES-1.3).
         if (!(await this.waitForListCopies(nodeIdx, composite))) {
             return {
                 success: false,
@@ -905,7 +905,7 @@ export class RefResolutionDependency extends Dependency {
 
         if (refResolution === undefined) {
             // A component in error is reported where it is, and a reference
-            // into it reports nothing more (DIAG-5): `$r[1].hidden` of a
+            // into it reports nothing more (DIAGNOSTICS-2.5): `$r[1].hidden` of a
             // `<repeat>` in `doenet-e0005`.
             const inError =
                 this.dependencyHandler._components[nodeIdx]?.componentType ===
@@ -937,7 +937,7 @@ export class RefResolutionDependency extends Dependency {
                 this.indexFromValue(composite)
             ) {
                 // `$r[$k]` while `k` is blank or 0: an info while the index
-                // names nothing (DIAG-2)
+                // names nothing (DIAGNOSTICS-2.2)
                 this.reportIndexNamesNothing(
                     composite,
                     getReferenceAsWritten(),
@@ -973,7 +973,7 @@ export class RefResolutionDependency extends Dependency {
         if (refResolution.childIndex) {
             // An index after a `<group>` holding several components, or none,
             // or only text, does not select one of its children (D27,
-            // NAME-2): the reference names nothing, and is a blank (D37). The
+            // NAMES-1.3): the reference names nothing, and is a blank (D37). The
             // resolver stops at the group, giving the child the index would
             // have selected, which the warning names.
             this.addDependenciesOnCompositesInPath(
@@ -1053,7 +1053,7 @@ export class RefResolutionDependency extends Dependency {
         // A value reference (`_ref`) a reference made in place of a value,
         // reached with an index left over, as an index after a group holding
         // only `$m` passes to what `$m` made (`$g[2]` of `<group
-        // name="g">$m</group>`, NAME-2): the index goes to the value it
+        // name="g">$m</group>`, NAMES-1.3): the index goes to the value it
         // reads, as for `$m[2]`.
         const valueReference =
             refResolution.unresolvedPath?.[0]?.name === ""
@@ -1137,7 +1137,7 @@ export class RefResolutionDependency extends Dependency {
         // passes through what it shows (D72), which the resolver keeps in
         // place once it is withheld (a case no longer shown): the index
         // names nothing then, as while no case is shown, and is reported so
-        // (DIAG-2, DIAG-6).
+        // (DIAGNOSTICS-2.2, DIAGNOSTICS-2.6).
         const withheldShown = this.withheldShownOnPath(refResolution);
         if (withheldShown) {
             this.reportIndexPastComposite(
@@ -1153,7 +1153,7 @@ export class RefResolutionDependency extends Dependency {
             // a replacement its composite now withholds (an iteration past
             // a repeat's count after it shrank, the content of a case no
             // longer shown) names nothing as one past the end does, and is
-            // reported as that (#2520 items 2 and 3, DIAG-6): the resolver
+            // reported as that (#2520 items 2 and 3, DIAGNOSTICS-2.6): the resolver
             // keeps withheld replacements' places.
             const lastPart =
                 refResolution.originalPath?.[
@@ -1191,7 +1191,7 @@ export class RefResolutionDependency extends Dependency {
             // now withholds (`$r[1].x` once the repeat has no iterations)
             // names nothing as one past the end does, as when nothing
             // follows the index (above), and as a reload reports it
-            // (#2548 item 7, DIAG-6).
+            // (#2548 item 7, DIAGNOSTICS-2.6).
             const originalPath = refResolution.originalPath ?? [];
             const indexedPart =
                 originalPath[
@@ -1364,7 +1364,7 @@ export class RefResolutionDependency extends Dependency {
      * past the instances it made (`doenet-w0181`), or past what a group
      * holding one reference made, or after a `<conditionalContent>` while
      * it shows no case (`doenet-w0104`), at the level of what decides it
-     * (DIAG-2).
+     * (DIAGNOSTICS-2.2).
      * `unresolvedPath` is what is left of the reference, starting with the
      * index.
      */
@@ -1388,7 +1388,7 @@ export class RefResolutionDependency extends Dependency {
             // A `<sort>` or `<shuffle>` whose items are not of one type
             // shows its error in place of them: an index into it is a
             // reference to a component in error, which reports nothing
-            // more (DIAG-5), not the one `_error` it shows as an item.
+            // more (DIAGNOSTICS-2.5), not the one `_error` it shows as an item.
             return;
         }
         const instanceKind = instanceKindOf(indexedComponent.componentType);
@@ -1403,7 +1403,7 @@ export class RefResolutionDependency extends Dependency {
         } else if (instanceKind) {
             // Past what the author wrote (`for="1 2"`) a warning; past
             // what a value gives (an index from an input, a repeat in a
-            // case shown by one) an info while it lasts (DIAG-2, #2506)
+            // case shown by one) an info while it lasts (DIAGNOSTICS-2.2, #2506)
             const ctx = changeContext(this.dependencyHandler.core);
             this.reportNamesNothing(
                 composite,
@@ -1436,8 +1436,8 @@ export class RefResolutionDependency extends Dependency {
             // A `<conditionalContent>` stands for what it shows (D72): an
             // index after it reaches into the shown case, and names nothing
             // only while no case is shown, which a value can decide (an
-            // input in a condition): then an info while it lasts (DIAG-2),
-            // so a reload agrees (DIAG-6).
+            // input in a condition): then an info while it lasts (DIAGNOSTICS-2.2),
+            // so a reload agrees (DIAGNOSTICS-2.6).
             this.reportNamesNothing(
                 composite,
                 codedDiagnostic({
@@ -1454,13 +1454,13 @@ export class RefResolutionDependency extends Dependency {
             );
         } else if (!referenced && this.indexFromValue(composite)) {
             // past the end of what a composite made, by an index from a
-            // value: an info while it lasts (DIAG-2)
+            // value: an info while it lasts (DIAGNOSTICS-2.2)
             this.reportIndexNamesNothing(composite, reference);
         } else if (!referenced) {
             // Past what a group holding one reference made: decided by
             // the DoenetML unless what that reference names can change
             // (`$cc.x`, a list in each case, held by an iteration or an
-            // extend of one), when it is an info while it lasts (DIAG-2,
+            // extend of one), when it is an info while it lasts (DIAGNOSTICS-2.2,
             // #2520 item 5)
             const ctx = changeContext(this.dependencyHandler.core);
             const held = holderReference(newRefComponent);
@@ -1554,7 +1554,7 @@ export class RefResolutionDependency extends Dependency {
      * or a one-pick `<select>` that made no pick), report what the index
      * after that reports (`$cc[1]`, D73; `$s[1]`): `w0104`, or for the
      * select `w0181`, an info while what the reference names can change
-     * (DIAG-2), and, for a tag, nothing here, as the tag says so itself
+     * (DIAGNOSTICS-2.2), and, for a tag, nothing here, as the tag says so itself
      * (`doenet-i0054`). Returns whether it reported (or left it to the tag).
      */
     reportHolderShowsNothing(composite: any, childIndex: any): boolean {
@@ -1624,7 +1624,7 @@ export class RefResolutionDependency extends Dependency {
      * Warn that the reference names nothing because an index came after a
      * `<group>` holding several components or none (`childIndex` of the
      * resolution), or one that is text, which takes no index (`w0100`): such
-     * a group does not pass the index on to one component (NAME-2), and an
+     * a group does not pass the index on to one component (NAMES-1.3), and an
      * index never selects a child of a container (D27). The
      * warning quotes the reference up to that index, says how many components
      * the group holds (`count`), and shows the form to write instead, which
@@ -1699,14 +1699,14 @@ export class RefResolutionDependency extends Dependency {
 
         // How the group is written decides it, a warning, unless the
         // reference can come to reach a group written otherwise, as one in
-        // a case shown by an input, an info while it lasts (DIAG-2, #2506)
+        // a case shown by an input, an info while it lasts (DIAGNOSTICS-2.2, #2506)
         const container =
             this.dependencyHandler._components[childIndex.containerIdx];
         // After a `<select>` or `<conditionalContent>` whose every option or
         // case holds several, it was reported at load (`doenet-w0191`); when
         // only some do, which is picked or shown now is a value: an info
         // (`severalAtLoad`, `checkCollectionItems` in `typeChangeAtLoad.ts`,
-        // DIAG-7)
+        // DIAGNOSTICS-1.1)
         const severalAtLoad = composite.doenetAttributes?.severalAtLoad;
         if (severalAtLoad === "every") {
             return;

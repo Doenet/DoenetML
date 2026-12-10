@@ -35,7 +35,7 @@ async function load(doenetML: string, requestedVariantIndex = 1) {
 
 /**
  * A random choice's parameters come from the DoenetML, the variant and the
- * choice's position, never from what a reader can change (D39, SEL-1): one
+ * choice's position, never from what a reader can change (D39, CHOICES-2.1): one
  * that reaches what a reader can change is an error at load, at the
  * parameter, in every variant.
  */
@@ -542,7 +542,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
     ];
 
     for (const c of cases) {
-        it(c.tag, { tags: principle("SEL-1") }, async () => {
+        it(c.tag, { tags: principle("CHOICES-2.1") }, async () => {
             for (const requestedVariantIndex of [1, 2]) {
                 const { errors } = await load(
                     c.doenetML,
@@ -567,7 +567,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "the message for a sampler says it draws again, not that a reader changes it",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // a sampler with literal parameters is an error too, though no
             // reader changes it
@@ -582,7 +582,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "the message names the parameter, the reference and what can change",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             const { errors } = await load(
                 `<mathInput name="n" prefill="2"/><select numToSelect="$n">u v w</select>`,
@@ -595,7 +595,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "the choice chooses nothing, and a reference to it shows the error too, reported once",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             const { errors, stateVariables, resolvePathToNodeIdx } = await load(
                 `<mathInput name="n" prefill="2"/><p name="p">A <select name="s" numToSelect="$n">u v w</select> B</p><p name="q">$s</p>`,
@@ -611,7 +611,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a choice that extends or copies a choice in error is the same error, reported once",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             for (const tag of [
                 "selectFromSequence",
@@ -630,7 +630,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a property after a list reads no entry's anchor, so is not a parameter a reader changes (D59)",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // `$ml.anchor` was every entry's anchor, one of them the anchor of
             // a math a reader drags (`e0070`); a property after a list is the
@@ -653,10 +653,10 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a property of a choice in error reports nothing more",
-        { tags: principle("DIAG-4", "DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             // the `_error` in the choice's place has no `value`, but its error
-            // is reported already, at the parameter (DIAG-4, DIAG-5). (After a
+            // is reported already, at the parameter (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). (After a
             // select that picks several, only its own properties are read:
             // `$s.value` names nothing whether or not it is in error, D59.)
             for (const doenetML of [
@@ -686,7 +686,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a selectFromSequence extending a sampler or another kind of choice is an error, and the document loads",
-        { tags: principle("REF-5") },
+        { tags: principle("REFERENCES-2.2") },
         async () => {
             for (const source of [
                 `<selectRandomNumbers name="r"/>`,
@@ -697,7 +697,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
                 const { errors, p } = await load(
                     `<p name="p">${source} <selectFromSequence name="t" extend="$r"/> B</p>`,
                 );
-                // an extend of another type (REF-5)
+                // an extend of another type (REFERENCES-2.2)
                 expect(errors.map((e) => e.code)).eqls(["doenet-e0071"]);
                 // the source is shown, and the rest of the document
                 expect(p).toMatch(/^\d.* B$/);
@@ -716,7 +716,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a choice in a case that isn't shown is reported at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             const { errors } = await load(`<mathInput name="n" prefill="2"/>
 <booleanInput name="show"/>
@@ -729,7 +729,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "a choice in an option not picked is reported at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             for (const requestedVariantIndex of [1, 2, 3, 4]) {
                 const { errors } = await load(
@@ -747,7 +747,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 
     it(
         "an error once, with the other errors of the document, after the input changes",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             const { core, errors, resolvePathToNodeIdx } = await load(
                 `<mathInput name="n" prefill="2"/><p name="p"><select name="s" numToSelect="$n">u v w</select></p>`,
@@ -766,13 +766,13 @@ describe("A choice's parameter a reader can change is an error at load @group4",
 });
 
 /**
- * What SEL-1 allows a parameter to read: literals, content that can't
+ * What CHOICES-2.1 allows a parameter to read: literals, content that can't
  * change, other random choices, a repeat's `indexName` (whatever decides the
  * count), and its `valueName` when what it iterates over is allowed.
  */
 describe(
     "What a choice's parameter may read @group4",
-    { tags: principle("SEL-1") },
+    { tags: principle("CHOICES-2.1") },
     () => {
         const allowed: { tag: string; doenetML: string }[] = [
             {
@@ -989,9 +989,9 @@ describe(
 
         it(
             "a section's number, or a fixed graph's axis, is allowed, though not in a form a parameter that decides whether a selection can be made can take",
-            { tags: principle("SEL-6") },
+            { tags: principle("CHOICES-2.6") },
             async () => {
-                // SEL-1 allows them; SEL-6 doesn't analyse them (`doenet-e0074`)
+                // CHOICES-2.1 allows them; CHOICES-2.6 doesn't analyse them (`doenet-e0074`)
                 for (const doenetML of [
                     `<section name="sec"><mathInput/></section>
 <selectFromSequence name="s" to="$sec.sectionNumber"/>`,
@@ -1007,13 +1007,13 @@ describe(
 );
 
 /**
- * A choice made later is the one its position gives (SEL-3): iteration
+ * A choice made later is the one its position gives (CHOICES-2.3): iteration
  * *k*'s choice depends only on the variant and *k*, not on when or in what
  * order the iterations were made, nor on a reload.
  */
 describe(
     "An iteration's choice is the one its position gives @group4",
-    { tags: principle("SEL-3") },
+    { tags: principle("CHOICES-2.3") },
     () => {
         const templates: { tag: string; doenetML: string }[] = [
             {

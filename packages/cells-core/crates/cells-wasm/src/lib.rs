@@ -929,7 +929,7 @@ impl Core {
         serde_json::to_string(self.doc.diagnostics()).unwrap()
     }
 
-    /// Where each error's box shows in the rendered document (DIAG-8), as a
+    /// Where each error's box shows in the rendered document (DIAGNOSTICS-1.2), as a
     /// JSON array of `{diagnostic, at, place}`: the error by its index in
     /// `diagnostics_json`, the component, and `instead`, `before` or
     /// `after` it. An error an `_error` component shows has none.

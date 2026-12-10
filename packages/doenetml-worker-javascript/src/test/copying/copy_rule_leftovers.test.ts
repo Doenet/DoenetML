@@ -13,11 +13,11 @@ vi.mock("hyperformula");
 /**
  * The leftovers of #2705 (#2707, PR 80 of #2509): the tags whose copies add
  * children (`holdsItems`, D78 decision 2, the lists too, D71 item 8), a
- * child a copy doesn't take (DIAG-1), a name among the entries a list copy
+ * child a copy doesn't take (DIAGNOSTICS-2.1), a name among the entries a list copy
  * has from its source, an entry of
  * a list copy reading an earlier one (D79), a composite written in a value
- * tag (D69), a `NaN` written back to a text (INT-1), and an angle made from
- * a text holding LaTeX (D78 decision 3, VAL-5).
+ * tag (D69), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
+ * a text holding LaTeX (D78 decision 3, VALUES-1.2).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -132,7 +132,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
             expect(
                 copyChildrenReplaceContent("point", componentInfoObjects),
             ).eq(true);
-            // built on a list's code, but no collection (COLL-1, COMP-4)
+            // built on a list's code, but no collection (LISTS-1.3, LISTS-2.2)
             for (const componentType of [
                 "matrixRow",
                 "matrixColumn",
@@ -220,7 +220,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
 
     it(
         "a matrix's <row> or <column>, and a curve's <controlVectors>, built on a list's code but no collection, replace them, as before",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         async () => {
             const d = await load(`
 <matrix name="M"><row name="r">1 2</row><row>3 4</row></matrix>
@@ -245,10 +245,10 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
                     row.map((m: any) => m.tree),
                 );
             // a row is a 1×n matrix, a column an n×1 (D27), not a collection
-            // (COLL-1), so the written entries replace the source's
+            // (LISTS-1.3), so the written entries replace the source's
             expect(await matrix("M2")).eqls([[5]]);
             expect(await matrix("N2")).eqls([[5]]);
-            // the control vectors of one point (COLL-1), so the written vector
+            // the control vectors of one point (LISTS-1.3), so the written vector
             // replaces the source's, and the curve is the one written with it
             expect(
                 (await d.stateValue("cv2", "vectors")).map((v: any) =>
@@ -306,8 +306,8 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
 });
 
 describe(
-    "A child a copy doesn't take is left out (D78 decision 2, DIAG-1, #2707 item 2) @group4",
-    { tags: principle("DIAG-1") },
+    "A child a copy doesn't take is left out (D78 decision 2, DIAGNOSTICS-2.1, #2707 item 2) @group4",
+    { tags: principle("DIAGNOSTICS-2.1") },
     () => {
         it(
             "a <point> or a <circle> on a copy of a <number>",
@@ -442,7 +442,7 @@ describe(
             { tags: ["internal"] },
             async () => {
                 // a reference to a graphical component reads its value where a
-                // value is read (VAL-10), as `<text>$P</text>` alone does; it was
+                // value is read (VALUES-2.2), as `<text>$P</text>` alone does; it was
                 // left out with `w0107`, keeping the source's
                 const d = await load(`
 <point name="P">(8,9)</point>
@@ -1082,8 +1082,8 @@ describe("A composite written in a value tag is judged as a stand-in (D69, #2707
 });
 
 describe(
-    "A NaN written back to a text is refused (INT-1, #2707 item 6) @group4",
-    { tags: principle("INT-1") },
+    "A NaN written back to a text is refused (INTERACTION-1.1, #2707 item 6) @group4",
+    { tags: principle("INTERACTION-1.1") },
     () => {
         it(
             "through an entry of a <numberList> made from a text input",
@@ -1123,10 +1123,10 @@ describe(
     },
 );
 
-describe("An angle (D78 decision 3, VAL-5, #2707 item 7) @group4", () => {
+describe("An angle (D78 decision 3, VALUES-1.2, #2707 item 7) @group4", () => {
     it(
         "made from a text holding LaTeX without isLatex is what a math made from it is, missing with an info",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const d = await load(String.raw`
 <text name="t">\frac{\pi}{2}</text>

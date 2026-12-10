@@ -591,7 +591,7 @@ describe("List operator results as children @group4", async () => {
 
     it(
         "a property of a result, or of every result, reads as that of a math or a number",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -647,7 +647,7 @@ describe("List operator results as children @group4", async () => {
                 // a list's value and text are not properties of its own (D59);
                 // they were each entry's read together
                 pOld: "＿ ＿",
-                // a collection's own setting (COLL-2); each result is fixed
+                // a collection's own setting (LISTS-2.3); each result is fixed
                 pAllFixed: "false",
                 pEachFixed: "true true",
                 pAllDigits: "3, 3, 3",

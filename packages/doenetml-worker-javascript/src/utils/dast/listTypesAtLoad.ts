@@ -1,6 +1,6 @@
 /**
  * The entry type of each `<list>`, decided from the DoenetML when the
- * document loads (D46 part 1 item 2, TYPE, D45), before the sugar, which
+ * document loads (D46 part 1 item 2, TYPES-1.1, D45), before the sugar, which
  * splits a list's text by its type:
  *
  * 1. a literal `type`, matched exactly (D63.4), naming (D83,
@@ -9,7 +9,7 @@
  *    type says how the entries are read and held: integer, number and math
  *    are one type (D44), so a `<number>` in a math list, or a `<math>` in a
  *    number list (holding its numerical value), is no error. An object tag
- *    admits that tag and the tags built on it, by the tag written (TYPE-1):
+ *    admits that tag and the tags built on it, by the tag written (TYPES-2.1):
  *    a list of `polygon`s takes a `<triangle>`, a list of `triangle`s no
  *    `<polygon>`. `content` admits any content (D46 part 2);
  * 2. else the components in it (`<list><point/>…</list>`, `<list>$P
@@ -28,8 +28,8 @@
  *    and such entries waits for the lists it reads, and takes their type.
  *
  * A reference in a list to a `<slider>` or `<choiceInput>` is read with
- * the type of its value (`$s` a `<number>`, REF-1a), decided here as the
- * pass after the sugar decides it (`propertyTypesAtLoad.ts`, TYPE-1), once
+ * the type of its value (`$s` a `<number>`, REFERENCES-1.3), decided here as the
+ * pass after the sugar decides it (`propertyTypesAtLoad.ts`, TYPES-2.1), once
  * the lists it holds are decided. An input written in a list is not a
  * value but an error, made so before this pass
  * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), which gives the
@@ -42,7 +42,7 @@
  * list's type instead (D46 part 1 item 16's amendment, #2735), also
  * through other such lists, waiting for it as above: `<list>$a $b <list
  * name="l2"/></list>` of texts makes `l2` a list of texts, to append to.
- * Not through a reference (`$l2`, TYPE-1), where `doenet-e0076` suggests
+ * Not through a reference (`$l2`, TYPES-2.1), where `doenet-e0076` suggests
  * writing `type` on it, nor in other surroundings (an operator, a
  * `<sort>`, an attribute).
  * (The pass may not yet read an input whose value the sugar decides: a
@@ -60,7 +60,7 @@
  * typed list it is made.
  *
  * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
- * items of more than one type (COLL-4), or, with `type` written, an item of
+ * items of more than one type (LISTS-2.5), or, with `type` written, an item of
  * another type.
  *
  * An attribute that the list of the decided type doesn't take (D76), such
@@ -94,7 +94,7 @@
  * runs of letters that math reads as products (`red, green`), suggesting
  * `type="text"`; `doenet-i0063` when they are tuples and the list is in a
  * `<graph>`, where a list of maths draws nothing, suggesting
- * `type="point"`. Where a list sits never changes its type (TYPE-1).
+ * `type="point"`. Where a list sits never changes its type (TYPES-2.1).
  */
 import type { SerializedComponent } from "./types";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -155,7 +155,7 @@ export function decideListTypesAtLoad({
         typeRepeatValues: true,
     });
     const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
-    // what each item is (COLL-4, D46), as every pass reads it
+    // what each item is (LISTS-2.5, D46), as every pass reads it
     const description = collectionDescriber({
         componentInfoObjects,
         referents,
@@ -176,7 +176,7 @@ export function decideListTypesAtLoad({
         item: Item;
         /**
          * whether it admits `item`: an object, by the tag written, that tag
-         * and the tags built on it (never by value, TYPE-1); content, any
+         * and the tags built on it (never by value, TYPES-2.1); content, any
          * content (D46 part 2)
          */
         admits: (item: Item) => boolean;
@@ -245,9 +245,9 @@ export function decideListTypesAtLoad({
     /**
      * Decide the value type of `component`, a `<slider>` or a
      * `<choiceInput>` (or a tag made with `extend` or `copy` of one), as
-     * the pass after the sugar does (`propertyTypesAtLoad.ts`, TYPE-1), so
+     * the pass after the sugar does (`propertyTypesAtLoad.ts`, TYPES-2.1), so
      * that a reference to it in a list (`$s`) reads its value's type
-     * (REF-1a). (One written in a list is an error, `doenet-e0100`.) Marked
+     * (REFERENCES-1.3). (One written in a list is an error, `doenet-e0100`.) Marked
      * on it until the lists are decided. Left unmarked when what is written
      * doesn't decide it (a choice holding a reference whose type isn't
      * known yet).
@@ -524,9 +524,9 @@ export function decideListTypesAtLoad({
      * `<conditionalContent>` or `<select>`, are of different types, so that
      * a reference to the name is the error `doenet-e0094`, as the
      * every-branch rule of `typeChangeAtLoad.ts` decides it: a collection
-     * (COLL-1, the description's `isCollection`) whose items are all of one
+     * (LISTS-1.3, the description's `isCollection`) whose items are all of one
      * type is "a collection of T" (the D74 amendment), and anything else is
-     * its tag. A wrapper stands for what it holds (COLL-3, D72, the
+     * its tag. A wrapper stands for what it holds (LISTS-2.4, D72, the
      * description's `standsFor`): a `<group>` of one component is that
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that
@@ -623,9 +623,9 @@ export function decideListTypesAtLoad({
 
     /**
      * Whether `child` is a reference to the value of a `<repeat>` whose
-     * `for` is an error of its own (`doenet-e0081`, COLL-5), or to a name
+     * `for` is an error of its own (`doenet-e0081`, REPEATS-2.1), or to a name
      * after it (`$d.P`): the value has no type, for that error, which is
-     * reported at the repeat (DIAG-4).
+     * reported at the repeat (DIAGNOSTICS-2.4).
      */
     function readsRepeatValueInError(child: SerializedComponent) {
         if (child.componentType !== "_copy" || !child.extending) {
@@ -783,7 +783,7 @@ export function decideListTypesAtLoad({
      * (`<list>red, green, blue</list>` is `r·e·d, …`), suggest
      * `type="text"` (`doenet-i0062`); pieces that are all tuples, in a
      * `<graph>`, where a list of maths draws nothing, suggest `type="point"`
-     * (`doenet-i0063`). Where the list sits never changes its type (TYPE-1).
+     * (`doenet-i0063`). Where the list sits never changes its type (TYPES-2.1).
      */
     function hintsForMathText(list: SerializedComponent) {
         const children = list.children ?? [];
@@ -1104,7 +1104,7 @@ export function decideListTypesAtLoad({
      * collection of objects or content (`<list><atom/><list/></list>`), so
      * that it is an empty one too. With `mayWait`, `waits` the list to
      * wait for while it is being decided. `undefined` when it takes none:
-     * not written in such a list (only through a reference, TYPE-1, or in
+     * not written in such a list (only through a reference, TYPES-2.1, or in
      * an operator, a `<sort>`, an attribute), every list in the chain so (a
      * list of maths, as before), or that list an error.
      */
@@ -1158,7 +1158,7 @@ export function decideListTypesAtLoad({
      * Whether `item`, of the items `childItems` of a list, is a reference to
      * a whole `<list>` written elsewhere with no `type` and nothing in it
      * (`$l2`), which is a list of maths: a list holding it doesn't type it
-     * (TYPE-1), so `doenet-e0076` suggests writing `type` on it (#2735).
+     * (TYPES-2.1), so `doenet-e0076` suggests writing `type` on it (#2735).
      * Returns the fluent arguments, `wrap` `type`, to suggest the type of
      * `other`, the item of another type; else `undefined`.
      */
@@ -1515,7 +1515,7 @@ export function decideListTypesAtLoad({
                     // extend="$l"/>` of a list in error), so shows them: a
                     // tag made from it reports nothing more of it as the
                     // document runs, though it is read as a list of maths
-                    // (DIAG-4, `Copy.js`).
+                    // (DIAGNOSTICS-2.4, `Copy.js`).
                     list.doenetAttributes = {
                         ...list.doenetAttributes,
                         holdsOnlyErrors: true,

@@ -1230,7 +1230,7 @@ function valueEntryShadowing() {
  * (`__valuePath_1_2_1`, which `$m[1][2][1]` reads), if it does not have it
  * yet. It holds what the
  * indices select (`selectValueEntry`), and nothing where they name nothing,
- * so a reference to it is missing (VAL-5). A write through it is a write of
+ * so a reference to it is missing (VALUES-1.2). A write through it is a write of
  * what it selects, gathered with the others of the same update in
  * {@link VALUE_PATH_WRITES}.
  *

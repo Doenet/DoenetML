@@ -677,8 +677,8 @@ export function returnStandardAnswerStateVariableDefinition() {
             }
 
             // Each component is named by its `stateId`, the id saved state
-            // is keyed by (SAVE-3), not by its index, which can differ each
-            // time it is made (SAVE-5): an answer made again from saved
+            // is keyed by (SAVING-2.3), not by its index, which can differ each
+            // time it is made (the Tier 3 note in saving.md): an answer made again from saved
             // state, after a reload or when its case is shown again, has
             // the same hash when what it depends on is unchanged (#2325).
             // Where it was built is left out too, as it says nothing of the
@@ -778,7 +778,7 @@ export function returnStandardAnswerStateVariableDefinition() {
             if (dependencyValues.withheld) {
                 // Withheld from what is shown (a case not shown, an
                 // iteration a repeat dropped), the answer keeps its state
-                // (SAVE-4): what it reads there, such as a reference to
+                // (SAVING-1.1): what it reads there, such as a reference to
                 // what is withheld with it, is not a change to its
                 // responses, and being read from outside does not change it
                 // (#2152, #2174). Once shown, it is compared again.

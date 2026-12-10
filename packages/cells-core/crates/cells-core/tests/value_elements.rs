@@ -1,4 +1,4 @@
-//! An element written where a value is read (ADR 0113, COMP-1 and VAL-3
+//! An element written where a value is read (ADR 0113, PLACEMENT-1.1 and VALUES-1.1
 //! of the principles): it is its value written there, as a reference to
 //! it would be. It follows the element's value, takes a write as a
 //! reference does, and is not drawn on its own.
@@ -19,7 +19,7 @@ fn warned(doc: &Document, code: &str) -> bool {
 }
 
 /// Inside math, a `<number>`, an operator: its value there; `hide` does
-/// not pass into a value position (VAL-10).
+/// not pass into a value position (VALUES-2.2).
 #[test]
 fn an_element_inside_math_is_its_value() {
     let doc = load(

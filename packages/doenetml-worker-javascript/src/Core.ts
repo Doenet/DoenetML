@@ -68,7 +68,7 @@ type UnmatchedChildren = {
     /**
      * Where the first child it names is written, to mark it at when the
      * parent is the `<document>`, which is written nowhere or around
-     * everything (DIAG-4).
+     * everything (DIAGNOSTICS-2.4).
      */
     child?: { position?: any; sourceDoc?: number };
 };
@@ -89,7 +89,7 @@ export interface CoreOptions {
     allDoenetMLs: string[];
     preliminaryDiagnostics?: any;
     /**
-     * What happens to an error reported after load (DIAG-7,
+     * What happens to an error reported after load (DIAGNOSTICS-1.1,
      * `ErrorsAfterLoad`). Left out, `"assert"` in tests and `"warn"` in a
      * browser (`defaultErrorsAfterLoad`).
      */
@@ -537,7 +537,7 @@ export default class Core {
                 }),
             // Whether the component at `componentIdx` is withheld from what
             // is shown (a case not shown, an iteration a repeat no longer
-            // has), for an action not to act on it (SAVE-4, #2152). An index
+            // has), for an action not to act on it (SAVING-1.1, #2152). An index
             // with no component, as one reserved for a list entry, is not.
             componentIsWithheld: async (componentIdx: number) =>
                 Boolean(
@@ -553,7 +553,7 @@ export default class Core {
             // copy to find the `<conditionalContent>` a save held it was
             // made through (`heldSourceInCase` in `Copy.js`).
             // What can change as a reader works, for a component to decide
-            // the level of a diagnostic it reports (DIAG-2,
+            // the level of a diagnostic it reports (DIAGNOSTICS-2.2,
             // `utils/decidedByDoenetML.ts`). Good only while the components
             // stay as they are.
             changeContext: () => changeContext(this),
@@ -883,14 +883,14 @@ export default class Core {
                     // `input` is `doenet-e0094`, is not expanded, so a
                     // reference in its attributes is left a `_copy`, which
                     // nothing matches. Its error is reported at its cause:
-                    // one cause, one diagnostic (DIAG-4). A reference to
+                    // one cause, one diagnostic (DIAGNOSTICS-2.4). A reference to
                     // what wouldn't fit there either (`grid="$P"` of a
                     // point) has a cause of its own, and is reported.
                     continue;
                 }
                 // at the parent, or, for the `<document>` (written nowhere,
                 // or written around everything), at the first child it
-                // names (DIAG-4)
+                // names (DIAGNOSTICS-2.4)
                 const where =
                     parent.position && parent.componentType !== "document"
                         ? parent
@@ -907,7 +907,7 @@ export default class Core {
             }
         }
 
-        // The document has loaded: every error is decided by now (DIAG-7).
+        // The document has loaded: every error is decided by now (DIAGNOSTICS-1.1).
         this.diagnosticsManager.markLoaded();
 
         let diagnostics: any = undefined;
@@ -1381,7 +1381,7 @@ export default class Core {
      * this was last run (`inputsToCommit`), other than the input being edited
      * (`componentBeingEdited`): its `immediateValue` becomes its `value`, as
      * when the reader enters it (its `updateValue` action), so an input that
-     * isn't focused never shows an edit that wasn't entered (D50, SAVE-1).
+     * isn't focused never shows an edit that wasn't entered (D50, SAVING-2.1).
      * Such an input was made from saved state (at load, or in a case shown
      * again), carried by a `copyWithState` of an input with an edit not
      * entered, or withheld while the reader edited it; or it is extended by

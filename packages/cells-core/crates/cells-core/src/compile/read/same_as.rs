@@ -5,7 +5,7 @@
 //! place whose want is [`Want::SameAs`] is a node with an edge to the
 //! place it takes its type from: on the same element, its owner
 //! ([`Place::Owner`]), or the inputs written in it ([`Place::Inputs`]).
-//! A literal `type` on the element names the type instead (TYPE-5), a
+//! A literal `type` on the element names the type instead (TYPES-2.5), a
 //! place that wants a type has it, and an attribute that wants a
 //! component has its referent's. The graph is resolved in one pass, a
 //! node once, in dependency order; a cycle is an error naming the chain.
@@ -211,7 +211,7 @@ fn order<N: Copy + Eq + std::hash::Hash>(
 fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
     let el = rd.outlined(t).elems[e.index()].clone();
     let ty = el.component_type;
-    // A literal `type` names the type the element's values are (TYPE-5).
+    // A literal `type` names the type the element's values are (TYPES-2.5).
     let written = el.node != NodeId::NONE;
     if written
         && place == Place::Children

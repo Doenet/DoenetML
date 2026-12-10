@@ -208,7 +208,7 @@ export default class AnimateFromSequence extends BaseComponent {
         stateVariableDefinitions.value = {
             description: "The currently selected value of the animation.",
             public: true,
-            // of its `type`, decided when the document loads (TYPE-1,
+            // of its `type`, decided when the document loads (TYPES-2.1,
             // `propertyTypesAtLoad.ts`); `letters` is a text
             shadowingInstructions: {},
             returnDependencies: () => ({
@@ -454,7 +454,7 @@ export default class AnimateFromSequence extends BaseComponent {
                         componentIdx: stateValues.targetComponent.componentIdx,
                     };
                     // a composite or a wrapper, through which the target
-                    // reaches its component(s) (COLL-2, COLL-3)
+                    // reaches its component(s) (LISTS-2.3, LISTS-2.4)
                     const fromReplacements = compositeTargetsDependency({
                         targetComponent: stateValues.targetComponent,
                         unresolvedPath: stateValues.unresolvedPath,
@@ -491,7 +491,7 @@ export default class AnimateFromSequence extends BaseComponent {
                     // whose condition comes from an input), an info, and
                     // from the DoenetML when they cannot (`condition="false"`,
                     // an empty `<mathList>` written as a literal), a warning
-                    // (DIAG-2).
+                    // (DIAGNOSTICS-2.2).
                     diagnostics.push(
                         codedDiagnostic({
                             type: levelFromSource(

@@ -6,13 +6,13 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
 /**
  * `<mathInput list>`: a math input whose value is a list of maths (D81 item
  * 3, #2709 item 2). `list` is a literal attribute, so whether an input is one
- * is decided when the document loads (TYPE-1): a `<mathInput list>` is made
+ * is decided when the document loads (TYPES-2.1): a `<mathInput list>` is made
  * this class (`utils/dast/listInputsAtLoad.ts`), marked as written as
  * `<mathInput>` (`doenetAttributes.writtenAs`), so messages name
  * `<mathInput>`.
  *
  * The reader types the items separated by commas (`1, 2, 3`), in one field,
- * as in any `<mathInput>`. Its value (REF-1a) is the list of the items
+ * as in any `<mathInput>`. Its value (REFERENCES-1.3) is the list of the items
  * (`items`), a `<list type="math">`: `$mi` is that list, `$mi[2]` an item
  * and `$mi.numItems` how many there are. A blank input is a list of none.
  * It binds to a list: `<mathInput list>$l</mathInput>` shows the items of
@@ -33,7 +33,7 @@ export default class MathListInput extends MathInput {
     // a list entered is its value
     static acceptsList = true;
 
-    // a bare reference is the list of the items (REF-1a), and an index
+    // a bare reference is the list of the items (REFERENCES-1.3), and an index
     // picks one (D27)
     static variableForImplicitProp = "items";
     static variableForIndexAsProp = "items";
@@ -55,7 +55,7 @@ export default class MathListInput extends MathInput {
         // one whose entries come from elsewhere takes the same number, written to each
         // entry through where it comes from; a `<sequence>`, `<collect>` or
         // fixed list takes none. A list that refuses makes the input snap
-        // back (INT-1). (A list of one item never takes the whole list as
+        // back (INTERACTION-1.1). (A list of one item never takes the whole list as
         // its item, a math holding several values, D81.)
         const value = stateVariableDefinitions.value;
         const valueDependencies = value.returnDependencies;
@@ -95,7 +95,7 @@ export default class MathListInput extends MathInput {
             // Bound to a math that is one value (`bindValueTo="$m"` of
             // `<math name="m">1</math>`), several items would make it hold
             // a list, which a math can't (D81): the input snaps back
-            // (INT-1), as `<updateValue target="$m">` given several values
+            // (INTERACTION-1.1), as `<updateValue target="$m">` given several values
             // can't apply (D85). Its own content takes any count.
             if (
                 !listContent &&

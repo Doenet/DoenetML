@@ -883,7 +883,7 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
                 // what the graph gives now, gone when it no longer gives it
                 // (B33), each about the graph's own attributes a warning when
                 // they are written in the DoenetML and an info when they come
-                // from values that can change (DIAG-2)
+                // from values that can change (DIAGNOSTICS-2.2)
                 conditionDiagnostics: withLevelsFromSource(diagnostics, {
                     "doenet-w0062": decided("boundsDecidedByDoenetML"),
                     "doenet-w0063": decided("widthDecidedByDoenetML"),
@@ -899,7 +899,7 @@ function returnGraphPrefigureXMLStateVariableDefinition() {
 /**
  * Whether the graph's attributes that the diagnostics about its bounds,
  * size, grid and axis scales come from are written in the DoenetML
- * (`decidedByDoenetML`), for the level of each (DIAG-2).
+ * (`decidedByDoenetML`), for the level of each (DIAGNOSTICS-2.2).
  */
 function graphAttributesDecidedDependencies() {
     const bounds = ["xMin", "xMax", "yMin", "yMax", "identicalAxisScales"];

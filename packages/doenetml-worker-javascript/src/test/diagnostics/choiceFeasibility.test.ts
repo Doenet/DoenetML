@@ -44,11 +44,11 @@ async function errorsInVariants(doenetML: string, variants = [1, 2, 3, 4]) {
 }
 
 /**
- * Every choice that can appear can be made as written (D39, SEL-5): proven
+ * Every choice that can appear can be made as written (D39, CHOICES-2.5): proven
  * at load over every value its parameters can take, or an error in every
  * variant that names the value that fails.
  */
-describe("Feasibility is proven at load (SEL-5) @group4", () => {
+describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
     const cases: {
         tag: string;
         proven: string;
@@ -107,14 +107,14 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
     ];
 
     for (const { tag, proven, fails, message } of cases) {
-        it(`${tag}: proven`, { tags: principle("SEL-5") }, async () => {
+        it(`${tag}: proven`, { tags: principle("CHOICES-2.5") }, async () => {
             for (const errors of await errorsInVariants(proven)) {
                 expect(errors).eqls([]);
             }
         });
         it(
             `${tag}: an error in every variant, naming the value`,
-            { tags: principle("SEL-5") },
+            { tags: principle("CHOICES-2.5") },
             async () => {
                 for (const errors of await errorsInVariants(fails)) {
                     expect(errors).eqls([`doenet-e0073: ${message}`]);
@@ -125,7 +125,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "values that depend on each other are taken together, never as if independent",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `to` is always 2 more than `from`, so 3 values, whatever `a` is
             const { errors } = await load(
@@ -142,7 +142,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "an entry of a choice of several",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<selectFromSequence name="a" to="3" numToSelect="2"/><selectFromSequence to="$a[1]" numToSelect="$a[2]"/>`,
@@ -155,7 +155,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "entries of a choice without replacement are different values",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `$a[1]` and `$a[2]` are never equal, so `d` is at least 1
             const distinct = await load(
@@ -174,7 +174,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "an entry a choice may not select is nothing",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `b` selects one value when `a` is 1, so `$b[2]` is then nothing
             const fewer = await load(
@@ -212,7 +212,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a math sequence leaves out a value as it decides, with `equals`",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // the sequence's 102nd value is -10 + 101 * 0.1, which `equals` 0.1:
             // left out when `a` is 1
@@ -227,7 +227,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a value the check can't read is not shown as one",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<select name="a"><option><number>1</number><number>2</number></option><option><number>3</number></option></select><selectFromSequence to="$a" numToSelect="2"/>`,
@@ -240,7 +240,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "options for variants must match numToSelect even when it is 0",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<variantControl numVariants="2" variantNames="a b"/><selectFromSequence name="n" from="0" to="1"/><select numToSelect="$n"><option selectForVariants="a">u</option><option selectForVariants="b">v</option></select>`,
@@ -253,7 +253,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "an exclude of a choice of several leaves out only values the choice has",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `b` is never 1, 2, 3 or 4, so nothing is left out
             const outside = await load(
@@ -272,7 +272,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "an exclude that may not be a value of the choice is not said to leave one out",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // the same value excluded twice leaves out one
             const twice = await load(
@@ -292,7 +292,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a math sequence with a length has that many values, whatever they are",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `a`'s values are maths (x, x + 1, x + 2), which the check doesn't
             // know; `s` has `length` values whatever they are
@@ -340,7 +340,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a math sequence of numbers is bounded as a number sequence is",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // in a repeat with no end to its iterations: `from` and `to` that are
             // numbers in every iteration
@@ -376,7 +376,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "an exclusion leaves out every value when the step is 0",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // the bounds counted one exclusion as one value left out
             const repeat = (attributes: string) =>
@@ -430,7 +430,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a value a choice isn't known to take is not named as one that fails",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `a`'s `to` is 3 (`valueOnNaN`), which the check can't compute, so
             // it doesn't know what `a` can be: it can't show the selection,
@@ -448,7 +448,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a letters choice's value in another letters choice's from or to",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<selectFromSequence name="a" type="letters" from="a" to="c"/><selectFromSequence type="letters" from="a" to="$a" numToSelect="2"/>`,
@@ -480,7 +480,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a letter is named as a letter",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<selectFromSequence name="a" to="c" type="letters"/><selectFromSequence type="letters" from="a" to="c" exclude="$a" numToSelect="3"/>`,
@@ -494,7 +494,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
     // a time limit: going through each value took near a minute
     it(
         "long ranges are checked without going through their values",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // 20000 combinations of values, each with a range of 40001 values,
             // gone through one by one: the bounds don't prove it, as `$b/$b`
@@ -514,7 +514,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
     // document doesn't make, so the time is the check's.
     it(
         "many choices that exclude the ones before are each checked quickly",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             let choices = `<selectFromSequence name="c0" to="100"/>`;
             for (let k = 1; k < 300; k++) {
@@ -540,7 +540,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a selection reading an extend in error is not an error of its own",
-        { tags: principle("SEL-5", "DIAG-5") },
+        { tags: principle("CHOICES-2.5", "DIAGNOSTICS-2.5") },
         async () => {
             // `b` is an `_error` (`doenet-e0056`), which `$b` reads as blank
             const { codes } = await load(
@@ -552,7 +552,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "with replacement, one value is enough",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<selectFromSequence name="a" to="5"/><selectFromSequence to="$a" numToSelect="4" withReplacement/>`,
@@ -563,7 +563,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a boolean parameter that reads a choice is what it reads, for each value",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<select name="b"><option><boolean>true</boolean></option><option><boolean>false</boolean></option></select><selectFromSequence name="a" to="3"/><select numToSelect="$a" withReplacement="$b">u</select>`,
@@ -576,7 +576,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a boolean parameter that references a literal <boolean> is its value",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<boolean name="b">true</boolean><selectFromSequence name="a" to="3"/><select numToSelect="$a" withReplacement="$b">u</select>`,
@@ -593,7 +593,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a boolean parameter reads a <boolean> through a chain, and a module attribute",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `c` is `b`, which is true: the document always selects
             const chain = await load(
@@ -628,7 +628,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a boolean parameter reading a number is a blank, not the number's error",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `x` has no value when `a` is 1. A number is not true or false (D47
             // decision 4, #2582): `withReplacement="$x"` is a blank, with
@@ -647,7 +647,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a boolean written as an expression with no reference is its value",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const { errors } = await load(
                 `<selectFromSequence name="a" to="3"/><select numToSelect="$a" withReplacement="1>0">u</select>`,
@@ -658,7 +658,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a <selectRandomNumbers> ranges over what it can draw",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             const discrete = await load(
                 `<selectRandomNumbers name="r" type="discreteUniform" from="3" to="5"/><selectFromSequence to="$r" numToSelect="3"/>`,
@@ -677,7 +677,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice in error is reported in place of the choice, and the rest renders",
-        { tags: principle("SEL-5", "DIAG-5") },
+        { tags: principle("CHOICES-2.5", "DIAGNOSTICS-2.5") },
         async () => {
             const { core, resolvePathToNodeIdx, codes } = await load(
                 `<selectFromSequence name="a" from="1" to="10"/><p name="p">A <selectFromSequence name="s" to="$a" numToSelect="3"/> B</p>`,
@@ -699,7 +699,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice in error adds no variants",
-        { tags: [...principle("SEL-5"), "internal"] },
+        { tags: [...principle("CHOICES-2.5"), "internal"] },
         async () => {
             for (const [doenetML, numVariants] of [
                 [`<selectFromSequence name="a" from="1" to="10"/>`, 10],
@@ -724,7 +724,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a copy or an extend of a choice in error is the same error, reported once",
-        { tags: principle("SEL-5", "DIAG-5") },
+        { tags: principle("CHOICES-2.5", "DIAGNOSTICS-2.5") },
         async () => {
             for (const reference of [
                 `<selectFromSequence copy="$s"/>`,
@@ -740,7 +740,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice that reads a choice in error is the same error, reported once",
-        { tags: principle("SEL-5", "DIAG-5") },
+        { tags: principle("CHOICES-2.5", "DIAGNOSTICS-2.5") },
         async () => {
             const { codes } = await load(
                 `<selectFromSequence name="a" from="1" to="10"/><selectFromSequence name="s" to="$a" numToSelect="3"/><selectFromSequence to="$s[1]" numToSelect="2"/>`,
@@ -751,7 +751,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice that reads a choice whose parameter can't be analysed is the same error, reported once",
-        { tags: principle("SEL-6", "DIAG-5") },
+        { tags: principle("CHOICES-2.6", "DIAGNOSTICS-2.5") },
         async () => {
             const { codes } = await load(
                 `<function name="f">x^2</function><selectFromSequence name="s" to="$$f(3)"/><selectFromSequence to="$s" numToSelect="2"/>`,
@@ -762,7 +762,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice whose parameters read no value from the variant is left to the choice",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // its own error, the same in every variant
             for (const errors of await errorsInVariants(
@@ -776,17 +776,26 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
     );
 
     it(
-        "a reference that names nothing is an error of its own, and an attribute written empty is the choice's failure (DIAG-1, DIAG-4, DIAG-7)",
-        { tags: [...principle("DIAG-1", "DIAG-4", "DIAG-7"), "changed:D75"] },
+        "a reference that names nothing is an error of its own, and an attribute written empty is the choice's failure (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-1.1",
+                ),
+                "changed",
+            ],
+        },
         async () => {
             // `$nothing` names nothing in every variant: an error at load
             // (`doenet-e0104`, D75), at the reference, with a blank in its
             // place, so the choice is made and judged with the blank, as with
-            // the attribute written empty (D76 decision 5, DIAG-5). Written
+            // the attribute written empty (D76 decision 5, DIAGNOSTICS-2.5). Written
             // empty (`to=""`), what the choice can select is decided by the
             // DoenetML, so a failure is the choice's own error, not an info.
             // (Two errors for one cause, as on main with the warning: found,
-            // not fixed, DIAG-4.)
+            // not fixed, DIAGNOSTICS-2.4.)
             const length0 =
                 "doenet-e0036: Cannot select 1 values from a sequence of length 0.";
             const primes0 =
@@ -877,7 +886,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
             // Through a `<number>` holding the reference, the number is the
             // error, and the choice reading it fails as well, as it does on
             // main for a number holding `<bogus/>` (a second error for one
-            // cause, DIAG-4: found, not fixed)
+            // cause, DIAGNOSTICS-2.4: found, not fixed)
             {
                 const { errors } = await load(
                     `<number name="k">$nothing</number><selectFromSequence from="1" to="$k"/>`,
@@ -933,8 +942,13 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
     );
 
     it(
-        "a reference that names nothing, beside one that reads the variant, is an error of its own in every variant (DIAG-1, DIAG-7)",
-        { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+        "a reference that names nothing, beside one that reads the variant, is an error of its own in every variant (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+                "changed",
+            ],
+        },
         async () => {
             const a = `<selectFromSequence name="a" from="1" to="3"/>`;
             for (const [doenetML, message] of [
@@ -961,7 +975,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
             ] as const) {
                 // the reference is the error, at the reference, and the choice,
                 // judged with a blank in its place, is its own error, the same
-                // in every variant (DIAG-7)
+                // in every variant (DIAGNOSTICS-1.1)
                 for (const errors of await errorsInVariants(doenetML, [1, 2])) {
                     expect(errors, doenetML).eqls([
                         namesNothing("$nothing"),
@@ -994,10 +1008,10 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a selection's failure is an error, never a missing selection with an info",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // A selection's parameters are decided by the DoenetML or proven at
-            // load over every value, and never change (SEL-1, SEL-5): one that
+            // load over every value, and never change (CHOICES-2.1, CHOICES-2.5): one that
             // can't select as written is an error in every variant, wherever its
             // parameters come from. A `numToSelect` that isn't a number selects
             // nothing as written, so it is such a failure, as the check finds
@@ -1148,7 +1162,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "text that doesn't parse, or loses a reference in parsing, is a blank in each value the reference reads",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // `$a+` parses as the one symbol `math0+`, in which the reference's
             // value is lost, and `($a` doesn't parse: in every variant the
@@ -1208,7 +1222,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 
     it(
         "a choice in a case not shown is checked too",
-        { tags: principle("SEL-8") },
+        { tags: principle("CHOICES-2.8") },
         async () => {
             const { codes } = await load(
                 `<booleanInput name="b"/><selectFromSequence name="a" from="1" to="10"/><conditionalContent condition="$b"><selectFromSequence to="$a" numToSelect="3"/></conditionalContent>`,
@@ -1221,11 +1235,11 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
 /**
  * An iteration index ranges over every iteration that can exist: 1 to the
  * count, or 1, 2, 3, … with no end when the count comes from an input
- * (SEL-5, SEL-2).
+ * (CHOICES-2.5, CHOICES-2.2).
  */
 describe(
-    "An iteration index ranges over every iteration (SEL-5) @group4",
-    { tags: principle("SEL-5") },
+    "An iteration index ranges over every iteration (CHOICES-2.5) @group4",
+    { tags: principle("CHOICES-2.5") },
     () => {
         it("a literal count", async () => {
             expect(
@@ -1248,7 +1262,7 @@ describe(
 
         it(
             "a count from an input, with no end",
-            { tags: principle("SEL-2") },
+            { tags: principle("CHOICES-2.2") },
             async () => {
                 expect(
                     (
@@ -1850,7 +1864,7 @@ describe(
 
         it(
             "iterations a reader makes later give no error when every one can select",
-            { tags: principle("SEL-2") },
+            { tags: principle("CHOICES-2.2") },
             async () => {
                 const { core, resolvePathToNodeIdx, codes } = await load(
                     `<mathInput name="n" prefill="0"/><repeatForSequence to="$n" indexName="i"><selectFromSequence to="$i+1" numToSelect="2"/></repeatForSequence>`,
@@ -1908,13 +1922,13 @@ describe(
 );
 
 /**
- * A parameter is in an analysable form (SEL-6): literals, references SEL-1
+ * A parameter is in an analysable form (CHOICES-2.6): literals, references CHOICES-2.1
  * allows, a `<number>` of these, and `+ − × /`, `min`, `max`, `abs`,
  * `floor`, `ceil`, `round` of them. Anything else is an error at load.
  */
 describe(
-    "A parameter is in an analysable form (SEL-6) @group4",
-    { tags: principle("SEL-6") },
+    "A parameter is in an analysable form (CHOICES-2.6) @group4",
+    { tags: principle("CHOICES-2.6") },
     () => {
         it("a <number> or <integer> whose content is in these forms", async () => {
             expect(
@@ -1978,7 +1992,7 @@ describe(
                 ).codes,
             ).eqls(["doenet-e0073"]);
             // one computed from another choice's value is no form a parameter
-            // takes (SEL-6): a boolean parameter reads a reference alone
+            // takes (CHOICES-2.6): a boolean parameter reads a reference alone
             expect(
                 (
                     await load(
@@ -2048,7 +2062,7 @@ describe(
             ).eqls([]);
         });
 
-        it("a <boolean>, a <text> or an attribute that changes a value is no form a parameter takes (SEL-6)", async () => {
+        it("a <boolean>, a <text> or an attribute that changes a value is no form a parameter takes (CHOICES-2.6)", async () => {
             // Each was read by imitating how the document computes it, which
             // differed from the document in places: now a parameter holds only
             // arithmetic of the values it reads, computed by the same function
@@ -2303,11 +2317,11 @@ describe(
 
 /**
  * Choices depending on each other are checked in order, with no cycle
- * (SEL-7): ranges flow forward.
+ * (CHOICES-2.7): ranges flow forward.
  */
 describe(
-    "Choices depending on each other (SEL-7) @group4",
-    { tags: principle("SEL-7") },
+    "Choices depending on each other (CHOICES-2.7) @group4",
+    { tags: principle("CHOICES-2.7") },
     () => {
         it("a range flows forward through a chain", async () => {
             const { errors } = await load(

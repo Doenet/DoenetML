@@ -589,10 +589,10 @@ describe("Samplers and sequences as list components @group4", async () => {
 
     it(
         "an index after a group or an iteration holding one list passes to the list",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             // A `<group>` whose whole content is one component stands for it
-            // (NAME-2): a list written there, one in a group in it, or a
+            // (NAMES-1.3): a list written there, one in a group in it, or a
             // reference to one, as an iteration whose whole content is a list,
             // or a reference to one, does. Past the end of a list is silent.
             const { core, resolvePathToNodeIdx } = await createTestCore({

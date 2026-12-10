@@ -19,9 +19,9 @@ vi.mock("hyperformula");
 // author is warned.
 //
 // Each test is tagged with the principles it checks (`principle(…)`, from
-// `src/test/principles/`): ANS-5 for the weight a section carries, DIAG-2 for
-// a diagnostic's level, DIAG-4 where a test checks the diagnostic's line, and
-// NAME-7 for the cycle. `internal` marks the test that reads
+// `src/test/principles/`): ANSWERS-1.5 for the weight a section carries, DIAGNOSTICS-2.2 for
+// a diagnostic's level, DIAGNOSTICS-2.4 where a test checks the diagnostic's line, and
+// NAMES-1.7 for the cycle. `internal` marks the test that reads
 // `scoredDescendants`, which is not a public property.
 describe("Section weight tags @group4", async () => {
     async function weightsAndWarnings(doenetML: string, names: string[]) {
@@ -44,7 +44,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "reports the weight a section carries",
-        { tags: principle("ANS-5") },
+        { tags: principle("ANSWERS-1.5") },
         async () => {
             const doenetML = `
   <problem name="weighted" weight="3"><answer>x</answer></problem>
@@ -87,7 +87,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "warns about a weight on a container that does not aggregate",
-        { tags: principle("ANS-5", "DIAG-4") },
+        { tags: principle("ANSWERS-1.5", "DIAGNOSTICS-2.4") },
         async () => {
             const doenetML = `
   <section name="s" weight="3"><answer>x</answer></section>
@@ -115,7 +115,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "weighs a section by the weight it reports",
-        { tags: [...principle("ANS-5"), "internal"] },
+        { tags: [...principle("ANSWERS-1.5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -163,7 +163,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "a cascade's steps do not aggregate, so a weight on one needs aggregateScores",
-        { tags: principle("ANS-5", "DIAG-4") },
+        { tags: principle("ANSWERS-1.5", "DIAGNOSTICS-2.4") },
         async () => {
             // A cascade makes its steps track their progress, not aggregate their
             // scores, so a weight on a step is ignored, and warned about, like
@@ -193,11 +193,11 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "the diagnostic follows aggregateScores as it changes, as an info",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // Whether the section aggregates comes from an input, a value that
             // can change, so an ignored weight is an info, not a warning
-            // (DIAG-2).
+            // (DIAGNOSTICS-2.2).
             const doenetML = `
   <booleanInput name="agg" />
   <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
@@ -253,10 +253,10 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "an aggregateScores that references what cannot change gives a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // A reference to a value written in the DoenetML is decided by the
-            // DoenetML, so the ignored weight is still a warning (DIAG-2).
+            // DoenetML, so the ignored weight is still a warning (DIAGNOSTICS-2.2).
             const doenetML = `
   <boolean name="agg">false</boolean>
   <section name="s" weight="3" aggregateScores="$agg"><answer>x</answer></section>
@@ -278,7 +278,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "the weight follows answers as they appear",
-        { tags: principle("ANS-5") },
+        { tags: principle("ANSWERS-1.5") },
         async () => {
             const doenetML = `
   <booleanInput name="show" />
@@ -313,7 +313,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "a reference to the weight reads the weight carried",
-        { tags: principle("ANS-5") },
+        { tags: principle("ANSWERS-1.5") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -341,7 +341,7 @@ describe("Section weight tags @group4", async () => {
 
     it(
         "an answer weighted by its own section's weight is circular",
-        { tags: principle("NAME-7") },
+        { tags: principle("NAMES-1.7") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `

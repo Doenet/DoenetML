@@ -17,7 +17,7 @@
  * "autocomplete promises a member the runtime can't resolve" class of bug
  * that issue #1179 closed.
  *
- * Element names are matched exactly (NAME-0, D51): `<SELECT>` is no component
+ * Element names are matched exactly (NAMES-1.1, D51): `<SELECT>` is no component
  * (`doenet-e0002`). The count attribute is found without case, as for one
  * release the parser still applies one written in another case under the
  * component's spelling (`<select NumToSelect="2">` as `numToSelect`, with

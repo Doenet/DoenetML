@@ -260,7 +260,7 @@ describe("Intersection tag tests @group1", async () => {
 
     it(
         "diagnostic generated dynamically by calculateReplacementChanges goes away with its condition",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -295,7 +295,7 @@ describe("Intersection tag tests @group1", async () => {
             });
 
             // The third item is there because of a value that can change, so
-            // it is an info (DIAG-2)
+            // it is an info (DIAGNOSTICS-2.2)
             let relevant = tooManyItems();
             expect(relevant.length).eq(1);
             expect(relevant[0].type).eq("info");
@@ -324,7 +324,7 @@ describe("Intersection tag tests @group1", async () => {
 
     it(
         "more than two items from a repeat whose length is from an input is an info, from a written length a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -351,7 +351,7 @@ describe("Intersection tag tests @group1", async () => {
                     .sort();
             }
 
-            // the written length of 3 is a mistake: a warning (DIAG-2)
+            // the written length of 3 is a mistake: a warning (DIAGNOSTICS-2.2)
             expect(tooManyItems()).eqls(["warning"]);
 
             // the length from an input can change: an info while it lasts

@@ -724,7 +724,7 @@ function indexAliasCompletionItems(
         autoCompleter.sourceObj.getParentElementName(containerNode),
     );
     const arrayName = unresolvedPathParts[0];
-    // Property names are matched exactly (NAME-0, D51), as the core
+    // Property names are matched exactly (NAMES-1.1, D51), as the core
     // resolves them: `$v.HEAD` names nothing (`doenet-e0106`).
     const arrayProp = helpSchema?.properties?.find((p) => p.name === arrayName);
     if (!arrayProp) return null;

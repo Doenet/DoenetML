@@ -36,12 +36,12 @@ async function load(doenetML: string) {
 /**
  * D76 decision 5 (#2738 item 1): an attribute the tag doesn't have is the
  * error `doenet-e0004` at the attribute, and the tag is made as if it
- * weren't written, in every form, written plainly too (DIAG-4, DIAG-5).
+ * weren't written, in every form, written plainly too (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  */
 describe("An attribute the tag doesn't have, written plainly @group4", () => {
     it(
         "is an error at the attribute, and the tag is made without it",
-        { tags: principle("DIAG-4", "DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5") },
         async () => {
             const doenetML = `<math name="m" foo="1">x</math>
 <p name="p" bar>$m</p>
@@ -76,7 +76,7 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
 
     it(
         "on a module, plainly, copied or extended, is at the attribute (#2738 item 3)",
-        { tags: principle("DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const source = `<module name="mod"><moduleAttributes><text name="t">a</text></moduleAttributes><p>$t</p></module>`;
             for (const doenetML of [
@@ -97,7 +97,7 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
 
     it(
         "a module attribute named like the module's own is marked at that child",
-        { tags: principle("DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             // `doenet-w0075` is marked inside the `<moduleAttributes>`' tag, so
             // it keeps its place as the `e0004` does; before, it was moved to
@@ -113,13 +113,13 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
 });
 
 /**
- * DIAG-5 (#2738 item 2): a child in error inside a `<graph>` or a `<point>`
+ * DIAGNOSTICS-2.5 (#2738 item 2): a child in error inside a `<graph>` or a `<point>`
  * is left out of what it draws, with its error reported where it is written;
  * the rest of the graph is drawn, and the point keeps its value.
  */
 describe(
     "A child in error in a graph or a point @group4",
-    { tags: principle("DIAG-5") },
+    { tags: principle("DIAGNOSTICS-2.5") },
     () => {
         it(
             "is left out of the graph, which draws the rest",
@@ -246,12 +246,12 @@ describe(
 );
 
 /**
- * DIAG-4 (#2738 item 4): a top-level tag no parent uses is marked at the
+ * DIAGNOSTICS-2.4 (#2738 item 4): a top-level tag no parent uses is marked at the
  * tag, as the `<document>` it is an invalid child of is written nowhere.
  */
 describe(
     "An invalid child of the document @group4",
-    { tags: principle("DIAG-4") },
+    { tags: principle("DIAGNOSTICS-2.4") },
     () => {
         it("is marked at the child", async () => {
             const doenetML = `<p>a</p>

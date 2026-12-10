@@ -13,11 +13,11 @@ vi.mock("hyperformula");
 
 /**
  * Every property's type is decided from the DoenetML when the document
- * loads (TYPE, D45, #2568):
+ * loads (TYPES-1.1, D45, #2568):
  *
  * - a property its component declares a type for has that type, so a tag
  *   made from it (`<point extend="$n.value"/>`), or from what holds it, is
- *   checked at load (TYPE-1, REF-5);
+ *   checked at load (TYPES-2.1, REFERENCES-2.2);
  * - the few whose type their component does not declare are typed from
  *   what is written: a `<choiceInput>`'s values, a `<slider>`'s, a
  *   `<tally>`'s categories, an `<animateFromSequence>`'s value;
@@ -28,7 +28,7 @@ vi.mock("hyperformula");
  * - `$g.grid` is not a property (D45 decision 4).
  *
  * Each error is reported when the document loads, also where the tag is in
- * a case not shown (DIAG-7).
+ * a case not shown (DIAGNOSTICS-1.1).
  */
 describe("Every property's type is decided at load (D45) @group4", () => {
     /** Load `doenetML`, with its errors and warnings as `code: message`. */
@@ -66,7 +66,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a property its component declares a type for is checked at load, also in a case not shown",
-        { tags: principle("TYPE-1", "REF-5", "DIAG-7") },
+        { tags: principle("TYPES-2.1", "REFERENCES-2.2", "DIAGNOSTICS-1.1") },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -96,7 +96,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a choiceInput's values are maths when every choice holds one math, else texts",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -120,7 +120,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "the choices a repeat makes are typed by its value, before there are any (#2594 item 8)",
-        { tags: principle("TYPE-1", "DIAG-7") },
+        { tags: principle("TYPES-2.1", "DIAGNOSTICS-1.1") },
         async () => {
             const d = await load(`
 <textList name="tl"/>
@@ -131,7 +131,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <p name="p2"><point extend="$maths"/></p>
 `);
             // A text choice is possible, so the point is an error at load, not
-            // once the repeat makes one (DIAG-7).
+            // once the repeat makes one (DIAGNOSTICS-1.1).
             expect(d.errors).eqls([e0065("point", "$texts", "text")]);
             // A math choice gives no value yet: missing, with an info.
             expect(d.infos).eqls([
@@ -142,7 +142,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a copy of a choiceInput is typed by the choices it copies and those written in it",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const d = await load(`
 <choiceInput name="ci"><choice><math>(1,2)</math></choice></choiceInput>
@@ -171,7 +171,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a choiceInput is typed by the choices it holds, as it reads them",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const d = await load(`
 <choice name="c">dog</choice>
@@ -197,7 +197,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a choiceInput whose choices hold a lorem is a text, as a lorem makes only texts or paragraphs",
-        { tags: [...principle("TYPE-1"), "internal"] },
+        { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             const d = await load(`
 <choiceInput name="ci" preselectChoice="1">
@@ -222,7 +222,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a choiceInput of maths whose choice's LaTeX doesn't parse has a blank math for it",
-        { tags: [...principle("TYPE-1"), "internal"] },
+        { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             const d = await load(`
 <choiceInput name="ci" preselectChoice="1"><choice><m>\\frac{</m></choice><choice><math>x</math></choice></choiceInput>
@@ -241,7 +241,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a slider's value is of its type, also before it is shown",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const d = await load(`
 <booleanInput name="b"/>
@@ -266,7 +266,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "an animateFromSequence of letters has a text value",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const d = await load(`
 <animateFromSequence name="an" type="letters" from="a" to="e"/>
@@ -280,7 +280,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a tally's categories are of its values' type: numbers, else maths, else texts",
-        { tags: [...principle("TYPE-1"), "internal"] },
+        { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             const d = await load(`
 <mathList name="ml"/>
@@ -375,7 +375,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 
     it(
         "a reference to a slider or a choiceInput is a value of its type in a sort, a shuffle and a repeat's for",
-        { tags: principle("TYPE-1", "COLL-4", "COLL-5") },
+        { tags: principle("TYPES-2.1", "LISTS-2.5", "REPEATS-2.1") },
         async () => {
             const d = await load(`
 <choiceInput name="c1" preselectChoice="1"><choice>10</choice></choiceInput>

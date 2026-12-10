@@ -117,7 +117,7 @@ fn overrides_on_an_extend_across_a_scope_take_the_referents_values() {
 }
 
 // Children written inside a container extend are appended after the
-// referent's (REF-4), and a `<label>` child is a component of its element,
+// referent's (REFERENCES-1.6), and a `<label>` child is a component of its element,
 // which a reference presents through its referent (ADR 0024).
 
 #[test]
@@ -178,9 +178,9 @@ fn a_label_child_is_kept_and_a_reference_knows_its_referent() {
     assert_eq!(doc.children(mi).count(), 1);
 }
 
-// A bare reference to an input is its value (REF-1a, ADR 0025), and an
+// A bare reference to an input is its value (REFERENCES-1.3, ADR 0025), and an
 // extend across related types is the referent's value as the element's
-// type; any other pair is refused (REF-5, D26).
+// type; any other pair is refused (REFERENCES-2.2, D26).
 
 fn child_types(doc: &cells_core::Document, path: &str) -> Vec<&'static str> {
     let c = doc.resolve_path(path).unwrap();

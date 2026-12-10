@@ -201,7 +201,7 @@ impl<'c> Stamp<'c> {
                     }
                     Step::Item(Collection::ListPoints | Collection::Items, ip) => {
                         // A list of components' items: a copied list of
-                        // components among its children its items (COLL-4).
+                        // components among its children its items (LISTS-2.5).
                         let mut kids = Vec::new();
                         let mut todo = self.children(c);
                         todo.reverse();

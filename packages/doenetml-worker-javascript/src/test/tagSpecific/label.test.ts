@@ -936,12 +936,12 @@ describe("Label tag tests @group2", async () => {
     });
 
     // `$m1` is the label itself, so it has its style and anchor. `$m1.value`
-    // is a new label made from its text (decided in #2537, CTX-11, VAL-1: a
+    // is a new label made from its text (decided in #2537, INHERITANCE-1.9, PROPERTIES-1.1: a
     // property is a new value), so it has its own: see "the value of a label
     // is its text, with math kept".
     it(
         "label copied by plain macro, but not value, reflects style and anchor position",
-        { tags: principle("CTX-11", "VAL-1") },
+        { tags: principle("INHERITANCE-1.9", "PROPERTIES-1.1") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2393,7 +2393,7 @@ describe("Label tag tests @group2", async () => {
                 ).eq(await resolvePathToNodeIdx("ti4"));
 
                 // `$g` is `<group extend="$g"/>`: the label it holds keeps its
-                // `for` as the extend's does (REF-1), and only a reference that
+                // `for` as the extend's does (REFERENCES-1.2), and only a reference that
                 // names the label itself drops it
                 const pgLabel = stateVariables[
                     await resolvePathToNodeIdx("pg")
@@ -2705,11 +2705,11 @@ describe("Label tag tests @group2", async () => {
 
         // A write lands on the one child that supplies the label, through
         // markup, so the markup is kept (#2537 item 5). Several children
-        // refuse it, as a `<text>` with several children does (INT-3,
-        // VAL-11: no one child supplies the value).
+        // refuse it, as a `<text>` with several children does (INTERACTION-1.3,
+        // ATTRIBUTES-2.4: no one child supplies the value).
         it(
             "setting a label held in markup through updateValue",
-            { tags: [...principle("INT-2"), "internal"] },
+            { tags: [...principle("INTERACTION-1.2"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`
@@ -2814,13 +2814,18 @@ describe("Label tag tests @group2", async () => {
             },
         );
 
-        // `$l.value` is the label's text (#2537 item 1, CTX-11, VAL-1: a
+        // `$l.value` is the label's text (#2537 item 1, INHERITANCE-1.9, PROPERTIES-1.1: a
         // property is a new value). Math stays math: in a `<p>` it is a new
         // label whose value holds the math as LaTeX, so it is rendered; other
         // markup (`<em>`) is dropped. In a `<text>`, it is the text form.
         it(
             "the value of a label is its text, with math kept",
-            { tags: [...principle("CTX-11", "VAL-1"), "internal"] },
+            {
+                tags: [
+                    ...principle("INHERITANCE-1.9", "PROPERTIES-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`

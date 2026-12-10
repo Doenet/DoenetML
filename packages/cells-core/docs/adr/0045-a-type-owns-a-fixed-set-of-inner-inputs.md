@@ -166,7 +166,7 @@ by its entry (ADR 0017).
      in the current core.
    - Not done: a prefill or default entry by reference, a value bound by
      a child (`<matrixInput>$m</matrixInput>`), `extend` of a matrix input
-     (a repeat, REF-7), `valueChanged`, the display and parsing attributes
+     (a repeat, REFERENCES-1.9), `valueChanged`, the display and parsing attributes
      (`displayDigits`, `splitSymbols`, `parseScientificNotation`,
      `minComponentWidth`), `focused`, and an uncommitted value: typing
      commits, so `immediateValue` is `value`.
@@ -179,12 +179,12 @@ by its entry (ADR 0017).
    fraction (`Post::Fraction`), as is an unbound one's quotient, the blank
    while both boxes are. A numeric value shows over 1, and typing into it
    is dropped (a number cell holds no expression). Not done: a `<math>`
-   child (math inside math, COMP-1), `forAnswer` and
+   child (math inside math, PLACEMENT-1.1), `forAnswer` and
    `colorInputsSeparately`. A matrix input bound to math text now resizes
    it (ADR 0018's Migration, 2026-12-01); what it drops when it shrinks
    is lost, where the current core's boxes keep it.
 6. *2026-12-09 (sweep 7, ADR 0113):* a `<fractionInput>`'s `<math>` child
    (and any input's element child that is a value) binds it, as a
-   reference child does, where step 5 left it refused (COMP-1): the box
+   reference child does, where step 5 left it refused (PLACEMENT-1.1): the box
    typed into writes through it. A written input is still never a value
    (D46 part 2 item 1).

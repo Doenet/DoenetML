@@ -7,7 +7,7 @@
 "doenet-vscode-extension": patch
 ---
 
-More points, vectors and numbers that hold a reference that names nothing are missing (`＿`), as their content is (D40, D49, VAL-5).
+More points, vectors and numbers that hold a reference that names nothing are missing (`＿`), as their content is (D40, D49, VALUES-1.2).
 
 - **A `<point>` or `<vector>` holding a reference to a list entry past the end or blank, or to a missing point**, such as `<point>$ml[3]</point>` of a two-entry `<mathList name="ml">`, `<point>$mb[2]</point>` of `<mathList name="mb">1 $nothing</mathList>`, or `<point>$Q</point>` of `<point name="Q">$nothing</point>`, is missing: shown as `＿`, not drawn in a graph, and never equal to anything. Before, it was drawn as a point with blank coordinates. So is a point holding such a reference beside other content, such as the `through` point of `<ray through="(1,2) $nothing"/>`, which makes the ray missing. A blank in one coordinate still takes part in it: `<point>($nothing, 2)</point>` and `<point coords="($nothing, 2)"/>` are `(＿, 2)`.
 - **A point is missing only when a coordinate it uses is missing.** Its value takes each coordinate from `x`, `y` or `z` first, then from `coords`, then from its content, so `<point x="3" y="4">$nothing</point>` is the point `(3, 4)`; before, it was missing. `<point x="3">$nothing</point>` is still missing, since its `y` comes from the content.

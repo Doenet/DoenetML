@@ -1802,9 +1802,13 @@ describe("Line tag tests @group3", async () => {
     });
 
     it(
-        "lines with bad equations (DIAG-1, DIAG-5)",
+        "lines with bad equations (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
-            tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"],
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
         },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1844,9 +1848,9 @@ describe("Line tag tests @group3", async () => {
             ).eq("\uff3f");
 
             // `$invalid1` names nothing, decided by the DoenetML: the error at
-            // the reference (D75, DIAG-1). The line, which can't show it, is
+            // the reference (D75, DIAGNOSTICS-2.1). The line, which can't show it, is
             // made with a blank, as before, and the graph shows the error
-            // below its board (DIAG-5).
+            // below its board (DIAGNOSTICS-2.5).
             expect(
                 stateVariables[await resolvePathToNodeIdx("l2")].stateValues
                     .equation.tree,
@@ -1927,7 +1931,7 @@ describe("Line tag tests @group3", async () => {
 
             // `$invalid2` names nothing, decided by the DoenetML: the error at
             // the reference (D75), a blank in its place in the attribute, so
-            // the line is made with a blank equation (D76 decision 5, DIAG-5)
+            // the line is made with a blank equation (D76 decision 5, DIAGNOSTICS-2.5)
             expect(
                 stateVariables[await resolvePathToNodeIdx("l5")].stateValues
                     .equation.tree,

@@ -1,5 +1,5 @@
 /**
- * The run-time backstop for cycles at load (D57, D14, NAME-7, #2623 item 1).
+ * The run-time backstop for cycles at load (D57, D14, NAMES-1.7, #2623 item 1).
  *
  * The load-time cycle checks (`breakReferenceCycles`, with the section
  * numbering edges of `sectionNumberingAtLoad.ts`) predict what the run time
@@ -27,7 +27,7 @@
  * 3. else the first authored component in document order but the document.
  *
  * The rebuild's cycle check (`breakReferenceCycles`) refines the choice
- * where the author wrote the cycle (DIAG-4), as a reference written in an
+ * where the author wrote the cycle (DIAGNOSTICS-2.4), as a reference written in an
  * attribute is compiled into an expression after the check, so the run
  * time's cycle names the component it is in, not it:
  * - rule 1 also counts a reference to the number of a section on the cycle

@@ -1,7 +1,7 @@
 import { ComponentInfoObjects } from "../componentInfoObjects";
 
 /**
- * Names are matched exactly, as written (NAME-0, D51): a tag, an attribute
+ * Names are matched exactly, as written (NAMES-1.1, D51): a tag, an attribute
  * and a property. This file holds what the places that report a name in
  * another case share, to suggest the name it differs from only in case.
  *
@@ -69,7 +69,7 @@ export function suggestionArgs(suggestion: string | undefined): {
  * The property of one of `componentTypes` that `propName` names in another
  * case, as it should be written, to suggest when `propName` names nothing
  * (D51): a public property or alias in its own case (`X` → `x`), or an array
- * entry in the index form (NAME-2), as entries are reached by index
+ * entry in the index form (NAMES-1.3), as entries are reached by index
  * (`X1` → `xs[1]`, `Vertex2` → `vertices[2]`, `VertexX2_1` →
  * `vertices[2][1]`). An entry whose index form can't be written is suggested
  * by its name in its own case, as is every entry with `entriesByIndex`

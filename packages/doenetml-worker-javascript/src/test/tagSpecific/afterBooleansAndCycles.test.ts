@@ -41,8 +41,8 @@ async function shown(
 }
 describe("A reference resolved again when what it names is made anew @group4", async () => {
     it(
-        "takes its trigger away with it (COMP-6)",
-        { tags: [...principle("COMP-6"), "internal"] },
+        "takes its trigger away with it (REPEATS-1.2)",
+        { tags: [...principle("REPEATS-1.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<booleanInput name="bi"/>
@@ -86,8 +86,8 @@ describe("A reference resolved again when what it names is made anew @group4", a
  */
 describe("An index after a pick that may hold nothing @group4", async () => {
     it(
-        "is an info in the variants picking an empty option (DIAG-2)",
-        { tags: principle("DIAG-2", "DIAG-7") },
+        "is an info in the variants picking an empty option (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1") },
         async () => {
             for (const option of [`<group/>`, ``]) {
                 const doenetML = `<select name="s"><option>${option}</option><option><math>(1,2)</math></option></select>
@@ -116,8 +116,8 @@ describe("An index after a pick that may hold nothing @group4", async () => {
     );
 
     it(
-        "is an info through a select nested in an option (DIAG-2)",
-        { tags: principle("DIAG-2", "DIAG-7") },
+        "is an info through a select nested in an option (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1") },
         async () => {
             const doenetML = `<select name="s"><option><select><option><group/></option><option><math>(1,2)</math></option></select></option><option><math>(3,4)</math></option></select>
 <p name="p">$s[1][1]</p><p name="p1">$s[1]</p>`;
@@ -143,8 +143,8 @@ describe("An index after a pick that may hold nothing @group4", async () => {
     );
 
     it(
-        "is a warning when every option holds nothing (DIAG-2)",
-        { tags: principle("DIAG-2") },
+        "is a warning when every option holds nothing (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             for (const doenetML of [
                 `<select name="s"><option><group/></option><option><group/></option></select>
@@ -171,14 +171,14 @@ describe("An index after a pick that may hold nothing @group4", async () => {
  * An index into a pick of a `<group>` made from a reference (`$g`,
  * `<group extend="$g"/>`, `<group copy="$g"/>`) holding several is an error
  * at load (`doenet-e0095`, D74). A name given inside `g` is the copy's own
- * (NAME-3), so `$s.P` would not find it: the advice is to name the group in
+ * (NAMES-1.4), so `$s.P` would not find it: the advice is to name the group in
  * each option and write both names, `$s.h.P`, which works.
  */
 describe("An index into a pick of a group made from a reference @group4", async () => {
     const setup = `<setup><group name="g"><math name="P">1</math><math>2</math></group></setup>`;
     it(
-        "advises naming the group in each option (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "advises naming the group in each option (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             for (const written of [
                 `$g`,
@@ -211,8 +211,8 @@ describe("An index into a pick of a group made from a reference @group4", async 
     );
 
     it(
-        "advises naming the group for a property after the pick, too (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "advises naming the group for a property after the pick, too (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             const points = `<setup><group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group></setup>`;
             for (const written of [`$g`, `<group extend="$g"/>`]) {
@@ -242,8 +242,8 @@ describe("An index into a pick of a group made from a reference @group4", async 
     );
 
     it(
-        "keeps the advice to name a component written in place (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "keeps the advice to name a component written in place (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             const { core } = await shown(
                 `<select name="s"><option><group><math>1</math><math>2</math></group></option><option><math>4</math></option></select>
@@ -266,8 +266,8 @@ describe("An index into a pick of a group made from a reference @group4", async 
  */
 describe("A number made from a boolean @group4", async () => {
     it(
-        "shows a blank, not NaN (VAL-5)",
-        { tags: [...principle("VAL-5"), "internal"] },
+        "shows a blank, not NaN (VALUES-1.2)",
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx, texts } = await shown(
                 `<number name="n1"><boolean>true</boolean></number>
@@ -294,8 +294,8 @@ describe("A number made from a boolean @group4", async () => {
  */
 describe("Membership counted as a number @group4", async () => {
     it(
-        "counts elementof and notelementof as 1 or 0 (VAL-3)",
-        { tags: principle("VAL-3") },
+        "counts elementof and notelementof as 1 or 0 (VALUES-1.1)",
+        { tags: principle("VALUES-1.1") },
         async () => {
             const { texts } = await shown(
                 `<boolean name="b">true</boolean><number name="k">3</number>
@@ -312,7 +312,7 @@ describe("Membership counted as a number @group4", async () => {
 
 /**
  * A warning about a number or a math where true or false is wanted names
- * what the author wrote (DIAG-3): a math is called a math, and an operator
+ * what the author wrote (DIAGNOSTICS-2.3): a math is called a math, and an operator
  * is spelled as the author spelled it (`!=`, `not`, `<=`), not as the
  * symbol math-expressions writes for it (`≠`, `¬`, `≤`), unless the author
  * wrote the symbol.
@@ -327,8 +327,8 @@ describe("A warning about a boolean and a number names what is written @group4",
     }
 
     it(
-        "calls a math a math (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "calls a math a math (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             expect(await messages(`<boolean>$m</boolean>`)).eqls([
                 "`$m` is a math, not true or false, so it is a blank here. To test it, write a comparison such as `$m != 0`.",
@@ -347,8 +347,8 @@ describe("A warning about a boolean and a number names what is written @group4",
     );
 
     it(
-        "spells an operator as written (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "spells an operator as written (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             for (const [written, quoted] of [
                 [`not $b0`, `(not $b0)`],
@@ -446,7 +446,7 @@ async function cyclesAtLoadAndRest(doenetML: string, written: string[]) {
  * a `<conditionalContent>`, is a copy of `q` inside `q`: a cycle. It is
  * found when the document loads, from the DoenetML alone, an error at
  * each reference on it, also in a case not shown, and the rest renders
- * (NAME-7, DIAG-7). `$q.text`, a value, holds no copy, and is no cycle.
+ * (NAMES-1.7, DIAGNOSTICS-1.1). `$q.text`, a value, holds no copy, and is no cycle.
  */
 describe("A container referenced in the label of a point it holds @group2", async () => {
     const pointInP = `<p name="q"><point name="a">(1,2)<label>$q</label></point></p>`;
@@ -456,8 +456,8 @@ describe("A container referenced in the label of a point it holds @group2", asyn
         `<figure><caption name="q"><point name="a">(1,2)<label>$q</label></point></caption></figure>`,
     ]) {
         it(
-            `is a cycle at load: ${doenetML} (NAME-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle at load: ${doenetML} (NAMES-1.7)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(cyclesAt(doenetML, ["$q"]));
@@ -468,8 +468,8 @@ describe("A container referenced in the label of a point it holds @group2", asyn
 
     const extendInGroup = `<p name="q"><group><point name="b" extend="$a"/></group></p><graph><point name="a">(1,2)<label>$q</label></point></graph>`;
     it(
-        "is a cycle at load through a group holding an extend of the point (NAME-7)",
-        { tags: principle("NAME-7", "DIAG-7") },
+        "is a cycle at load through a group holding an extend of the point (NAMES-1.7)",
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
         async () => {
             const { errors, rest } = await errorsAndRest(extendInGroup);
             expect(errors).eqls(
@@ -487,8 +487,8 @@ describe("A container referenced in the label of a point it holds @group2", asyn
         `<p name="q"><group><point name="b" extend="$a"/></group></p>`,
     ]) {
         it(
-            `is a cycle at load in a case not shown: ${inCase} (DIAG-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle at load in a case not shown: ${inCase} (DIAGNOSTICS-1.1)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 const graph = inCase.includes("$a")
                     ? `<graph><point name="a">(1,2)<label>$q</label></point></graph>`
@@ -518,8 +518,8 @@ describe("A container referenced in the label of a point it holds @group2", asyn
     }
 
     it(
-        "is a cycle with the reference in a text in the label, but not through .text (NAME-7)",
-        { tags: principle("NAME-7") },
+        "is a cycle with the reference in a text in the label, but not through .text (NAMES-1.7)",
+        { tags: principle("NAMES-1.7") },
         async () => {
             const inText = `<p name="q">B: <point name="b" extend="$a"/></p><graph><point name="a">(1,2)<label><text>$q</text></label></point></graph>`;
             const { errors } = await errorsAndRest(inText);
@@ -542,7 +542,7 @@ describe("A container referenced in the label of a point it holds @group2", asyn
  * the `<p>` (`doenet-w0107`), and an `<em>`'s text is that of what it
  * holds, labels aside. So `$t` of such a tag, in the label of a point `q`
  * holds, is no cycle, though the copy of `q` holds that label. A copy
- * written in that label, also in a `<text>`, is one (NAME-7, DIAG-5).
+ * written in that label, also in a `<text>`, is one (NAMES-1.7, DIAGNOSTICS-2.5).
  */
 describe("A copy of a container read as a value in the label of a point it holds @group2", async () => {
     const pointInP = `<p name="q">Q<point name="a">(1,2)<label>$t</label></point></p>`;
@@ -552,8 +552,8 @@ describe("A copy of a container read as a value in the label of a point it holds
         `<math name="t">$q</math>`,
     ]) {
         it(
-            `is no cycle: ${reader} (NAME-7, DIAG-5)`,
-            { tags: principle("NAME-7", "DIAG-5") },
+            `is no cycle: ${reader} (NAMES-1.7, DIAGNOSTICS-2.5)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
             async () => {
                 const { core, errors, rest } = await errorsAndRest(
                     `${pointInP}${reader}`,
@@ -570,8 +570,8 @@ describe("A copy of a container read as a value in the label of a point it holds
     }
 
     it(
-        "is no cycle through an <em>, whose text it reads (NAME-7, DIAG-5)",
-        { tags: principle("NAME-7", "DIAG-5") },
+        "is no cycle through an <em>, whose text it reads (NAMES-1.7, DIAGNOSTICS-2.5)",
+        { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
         async () => {
             const { core, resolvePathToNodeIdx, errors } = await errorsAndRest(
                 `<em name="q">Q<point name="a">(1,2)<label>$t</label></point></em><text name="t">$q</text>`,
@@ -591,8 +591,8 @@ describe("A copy of a container read as a value in the label of a point it holds
     for (const inLabel of [`<text>$q</text>`, `<math>$q</math>`]) {
         const doenetML = `<p name="q">Q<point name="a">(1,2)<label>${inLabel}</label></point></p>`;
         it(
-            `is a cycle with ${inLabel} in that label (NAME-7)`,
-            { tags: principle("NAME-7") },
+            `is a cycle with ${inLabel} in that label (NAMES-1.7)`,
+            { tags: principle("NAMES-1.7") },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(cyclesAt(doenetML, ["$q"]));
@@ -608,7 +608,7 @@ describe("A copy of a container read as a value in the label of a point it holds
  * what is written in it), a tag that is itself a reference, and a name the
  * options of a `<select>` declare. A copy of a container in the label of a
  * point it holds, made so, holds itself: it ran away when the document
- * ran, so it is found at load (NAME-7, DIAG-7). A reference to a group in
+ * ran, so it is found at load (NAMES-1.7, DIAGNOSTICS-1.1). A reference to a group in
  * the label of a point that group holds reads the point's value, and is
  * no cycle (review).
  */
@@ -648,8 +648,8 @@ describe("A copy of a container made by what a copy copies, in the label of a po
         ],
     ] as [string, string, string[]][]) {
         it(
-            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 // found by the load check: the copies run away when the
                 // document runs
@@ -664,8 +664,8 @@ describe("A copy of a container made by what a copy copies, in the label of a po
     }
 
     it(
-        "is no cycle: a group referenced in the label of a point it holds (NAME-7)",
-        { tags: principle("NAME-7") },
+        "is no cycle: a group referenced in the label of a point it holds (NAMES-1.7)",
+        { tags: principle("NAMES-1.7") },
         async () => {
             const { errors, rest } = await errorsAndRest(
                 `<p name="q">Q<group name="g"><point name="a">(1,2)<label>$g</label></point></group></p>`,
@@ -684,7 +684,7 @@ describe("A copy of a container made by what a copy copies, in the label of a po
  * `q` is of, in a `<text>` written in `q`, or in the label of a point a
  * reference in `<em name="q">` is of; nor is `$q.text` in that label. The
  * copies are still found: `$q` in that label is a cycle, and so is `$t` in
- * a `<text>` in an `<em name="q">`, whose text `t` reads (NAME-7, DIAG-5).
+ * a `<text>` in an `<em name="q">`, whose text `t` reads (NAMES-1.7, DIAGNOSTICS-2.5).
  */
 describe("A value read of a tag holding a copy of a point @group2", async () => {
     const graph = (inLabel: string) =>
@@ -727,8 +727,8 @@ describe("A value read of a tag holding a copy of a point @group2", async () => 
         ],
     ] as [string, string, Record<string, string>][]) {
         it(
-            `is no cycle: ${what} (NAME-7, DIAG-5)`,
-            { tags: principle("NAME-7", "DIAG-5") },
+            `is no cycle: ${what} (NAMES-1.7, DIAGNOSTICS-2.5)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-2.5") },
             async () => {
                 const { core, resolvePathToNodeIdx, errors, rest } =
                     await errorsAndRest(doenetML);
@@ -761,8 +761,8 @@ describe("A value read of a tag holding a copy of a point @group2", async () => 
         ],
     ] as [string, string, string[]][]) {
         it(
-            `is a cycle: ${what} (NAME-7, DIAG-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle: ${what} (NAMES-1.7, DIAGNOSTICS-1.1)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls(cyclesAt(doenetML, references));
@@ -796,8 +796,8 @@ describe("Children written on an extend in an option or a template @group2", asy
         ],
     ]) {
         it(
-            `are no cycle in ${where} (NAME-7)`,
-            { tags: principle("NAME-7") },
+            `are no cycle in ${where} (NAMES-1.7)`,
+            { tags: principle("NAMES-1.7") },
             async () => {
                 const { texts, diagnostics } = await shown(doenetML, ["p"]);
                 expect(diagnostics).eqls([]);
@@ -812,7 +812,7 @@ describe("Children written on an extend in an option or a template @group2", asy
  * what a `<repeat>` or a `<collect>` makes copies an item made from what is
  * written in it. A copy of a container so made in the label of a point it
  * holds holds itself: the run time overflowed its stack, threw, or ran
- * away, so it is found at load (NAME-7, DIAG-7). A `<collect>` made a list
+ * away, so it is found at load (NAMES-1.7, DIAGNOSTICS-1.1). A `<collect>` made a list
  * of points reads no label of a point it collects, but an extend of a point
  * collected there is made with that label (review 4).
  */
@@ -901,8 +901,8 @@ describe("A copy of a container made by a collect or an index, in the label of a
         ],
     ] as [string, string, string[]][]) {
         it(
-            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 const { errors, rest } = await cyclesAtLoadAndRest(
                     doenetML,
@@ -941,8 +941,8 @@ describe("A copy of a container made by a collect or an index, in the label of a
         ],
     ]) {
         it(
-            `is no cycle: ${what} (NAME-7)`,
-            { tags: principle("NAME-7") },
+            `is no cycle: ${what} (NAMES-1.7)`,
+            { tags: principle("NAMES-1.7") },
             async () => {
                 const { errors, rest } = await errorsAndRest(doenetML);
                 expect(errors).eqls([]);
@@ -965,47 +965,47 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
         [
             "a sort of points holding an extend of the point, which the label reads as values",
             `${graph("$s")}${sortOfExtend}`,
-            ["NAME-7", "VAL-3"],
+            ["NAMES-1.7", "VALUES-1.1"],
         ],
         [
             "an extend of that sort",
             `${graph("$s2")}${sortOfExtend}<sort name="s2" extend="$s"/>`,
-            ["NAME-7", "VAL-3"],
+            ["NAMES-1.7", "VALUES-1.1"],
         ],
         [
             "a sort holding an index into a repeat holding an extend of the point",
             `${graph("$s")}<repeat name="r" for="1"><point extend="$a"/></repeat><sort name="s" sortByProp="x">$r[1]<point>(0,0)</point></sort>`,
-            ["NAME-7", "VAL-3"],
+            ["NAMES-1.7", "VALUES-1.1"],
         ],
         [
             "a collect of points, not a list, holding an extend of the point",
             `${graph("$c")}<graph name="h"><point extend="$a"/></graph><collect name="c" from="$h" componentType="point" styleNumber="2"/>`,
-            ["NAME-7", "VAL-3"],
+            ["NAMES-1.7", "VALUES-1.1"],
         ],
         [
             "a list of texts sorted, holding $q",
             `${pointInP("$s")}<sort name="s"><text>$q</text><text>b</text></sort>`,
-            ["NAME-7", "VAL-3"],
+            ["NAMES-1.7", "VALUES-1.1"],
         ],
         [
             "a sort in error (`doenet-e0080`) holding $q",
             `${pointInP("$s")}<sort name="s"><p>$q</p><p>b</p></sort>`,
-            ["NAME-7", "COLL-4"],
+            ["NAMES-1.7", "LISTS-2.5"],
         ],
         [
             "a collect from a sort in error holding $q",
             `${pointInP("$c")}<sort name="w"><p>$q</p><p>b</p></sort><collect name="c" from="$w" componentType="p"/>`,
-            ["NAME-7", "COLL-4"],
+            ["NAMES-1.7", "LISTS-2.5"],
         ],
         [
             "an extend of a module setting a module attribute (`doenet-e0060`)",
             `${pointInP("$m2")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module extend="$m" t="y" name="m2"/>`,
-            ["NAME-7"],
+            ["NAMES-1.7"],
         ],
         [
             "an extend of an extend of a module setting a module attribute (`doenet-e0060`)",
             `${pointInP("$m3")}<module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes><p>$q $t</p></module><module name="m2" extend="$m"/><module name="m3" extend="$m2" t="y"/>`,
-            ["NAME-7"],
+            ["NAMES-1.7"],
         ],
     ] as [string, string, Parameters<typeof principle>][]) {
         it(
@@ -1048,8 +1048,8 @@ describe("What a sort, a shuffle, a collect or a module makes, in the label of a
         ],
     ] as [string, string, string[]][]) {
         it(
-            `is a cycle at load through ${how} (NAME-7, DIAG-7)`,
-            { tags: principle("NAME-7", "DIAG-7") },
+            `is a cycle at load through ${how} (NAMES-1.7, DIAGNOSTICS-1.1)`,
+            { tags: principle("NAMES-1.7", "DIAGNOSTICS-1.1") },
             async () => {
                 const { errors, rest } = await cyclesAtLoadAndRest(
                     doenetML,

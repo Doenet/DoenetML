@@ -17,7 +17,7 @@ fn load_unchecked(src: &str) -> cells_core::Result<Document> {
 }
 
 /// The document loads with the check off, and with it on reports a cycle
-/// on the component it names, which is boxed (DIAG-5).
+/// on the component it names, which is boxed (DIAGNOSTICS-2.5).
 fn rejected(src: &str, naming: &str) {
     load_unchecked(src).unwrap_or_else(|e| panic!("loads without the check: {e}"));
     let doc = load(src).unwrap_or_else(|e| panic!("a cycle boxes, not fails: {e}"));

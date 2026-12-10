@@ -152,10 +152,10 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
     });
 
     it(
-        "angles written as text are a list, split by VAL-12",
-        { tags: [...principle("VAL-12"), "internal"] },
+        "angles written as text are a list, split by LISTS-1.6",
+        { tags: [...principle("LISTS-1.6"), "internal"] },
         async () => {
-            // the text is a list of angles (VAL-12, angles decided on review of
+            // the text is a list of angles (LISTS-1.6, angles decided on review of
             // #2733): by commas if there is one outside brackets, else by
             // spaces, so `$a $b` and `pi/4 3pi/4` are two angles, and a single
             // angle is written without spaces (`3pi/4`, `45deg`,
@@ -347,11 +347,11 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
 
     it(
         "a list among other angles gives its items as angles",
-        { tags: [...principle("VAL-12"), "internal"] },
+        { tags: [...principle("LISTS-1.6"), "internal"] },
         async () => {
             // a list used in `<constrainToAngles>` gives its items, beside the
             // other angles written there (decided 2026-12-01), the text split
-            // as a list (VAL-12): `$a $b $l` is a, b and the items; a list
+            // as a list (LISTS-1.6): `$a $b $l` is a, b and the items; a list
             // that is an operand within an entry (`$l + 1` between commas, or
             // `$l $m` between commas, their product) is still the mismatch
             // (D81)
@@ -365,7 +365,7 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
                 ["mathThenList", "$a $l", [pi / 3, 0, pi], []],
                 ["sequenceThenText", "$s, pi/4", [1, 2, pi / 4], []],
                 ["listThenSpaced", "$l, 3 pi / 4", [0, pi, (3 * pi) / 4], []],
-                // two maths next to each other are two angles (VAL-12)
+                // two maths next to each other are two angles (LISTS-1.6)
                 ["twoMaths", "$a $b", [pi / 3, pi / 2], []],
                 ["twoMathsAndList", "$a $b $l", [pi / 3, pi / 2, 0, pi], []],
                 ["listThenTextBySpaces", "$l pi/4", [0, pi, pi / 4], []],

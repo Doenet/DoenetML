@@ -65,7 +65,7 @@ impl<'c> Stamp<'c> {
     /// The node a reference inside math lowered to numbers names, and the
     /// reference's label: one cell, else a failure (the missing value
     /// stands in). A text is the number it writes, read in the tick
-    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as a build reads it:
+    /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as a build reads it:
     /// the read carries the reference's label.
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
@@ -315,7 +315,7 @@ impl<'c> Stamp<'c> {
             };
             for (target, label) in targets {
                 // A text is the expression it writes, parsed in the tick
-                // (REF-5, ADR 0064 §3), as a build binds it: the parse
+                // (REFERENCES-2.2, ADR 0064 §3), as a build binds it: the parse
                 // reads the text through the reference's label.
                 if self.value_type(target) == PortType::Text {
                     let parsed = self.op(t, OpSpec::Sym(SymKind::TextAsMath), vec![target]);

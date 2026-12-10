@@ -14,7 +14,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An edit doesn't change an object's dimension (INT-1, D85 item 6,
+ * An edit doesn't change an object's dimension (INTERACTION-1.1, D85 item 6,
  * Doenet/DoenetML#2734): typing into an input bound to a point, vector or
  * other graphical object a value with more or fewer coordinates than it has
  * snaps back, rather than keeping the first coordinates. An `<updateValue>`
@@ -149,7 +149,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     ]) {
         it(
             `a bound mathInput, ${description}: the point or vector snaps back, the math changes`,
-            { tags: principle("INT-1") },
+            { tags: principle("INTERACTION-1.1") },
             async () => {
                 const loaded = await load(doenetML);
                 for (const name of ["it", "iP", "iPm", "iPxy", "iV"]) {
@@ -162,7 +162,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 expect(await loaded.text("t")).eq(typedText);
 
                 // a point or vector keeps its value, its source too, and the
-                // input shows it again (INT-1)
+                // input shows it again (INTERACTION-1.1)
                 for (const name of ["P", "Pm", "m", "Pxy", "V"]) {
                     expect(await loaded.text(name), name).eq(before);
                 }
@@ -189,7 +189,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a point following m still changes dimension when m is typed into",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const loaded = await load(`
     <math name="m">(1,2)</math>
@@ -219,7 +219,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a line's points, a polygon's vertices, a pointList's items and a vector's head snap back",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const loaded = await load(`
     <graph>
@@ -278,7 +278,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "an updateValue giving another dimension is refused, with a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const loaded = await load(`
     <math name="t">(1,2)</math>
@@ -346,7 +346,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             // `$Pm` takes its coordinates from `m`, a `<math>` a reader can
             // write to (an action writes to it through `$Pm`), which counts as a
             // value whose dimension can change, though only `$Pm`, which keeps
-            // its dimension, writes to it: an info (DIAG-2)
+            // its dimension, writes to it: an info (DIAGNOSTICS-2.2)
             expect(loaded.diagnostics()).eqls([
                 { type: "warning", code: "doenet-w0223" },
                 { type: "info", code: "doenet-w0223" },
@@ -377,14 +377,14 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     );
 
     // The level of a refusal follows where the two dimensions come from
-    // (DIAG-2), not whether the point's value can change: a warning when
+    // (DIAGNOSTICS-2.2), not whether the point's value can change: a warning when
     // the DoenetML decides both the object's dimension and the new value's,
     // though a reader drags `P`, `V` and `Q` (no edit changes a point's or
     // vector's dimension); an info when either depends on a value, an input
     // the object's coordinates come from or one `newValue` reads.
     it(
         "a refused write of another dimension is a warning when the DoenetML decides both dimensions",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const loaded = await load(`
     <graph>
@@ -429,7 +429,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // offending entry is decided by the DoenetML, and it names that entry,
     // though an earlier one depends on a value; it is an info, naming the
     // first offending entry, only when every one depends on a value
-    // (DIAG-2).
+    // (DIAGNOSTICS-2.2).
     for (const [list, newValue, level, entry] of [
         ["$Pmi $P", "(1,2,3) (5,6,7)", "warning", 2],
         ["$Pmi $Pc", "(1,2,3) (5,6,7)", "warning", 2],
@@ -441,9 +441,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         ["$P $Pc", "$nvl", "info", 1],
     ] as const) {
         it(
-            `a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue} (DIAG-2)`,
+            `a refused whole-list write names the entry the DoenetML decides: ${list}, newValue ${newValue} (DIAGNOSTICS-2.2)`,
             {
-                tags: principle("DIAG-2"),
+                tags: principle("DIAGNOSTICS-2.2"),
             },
             async () => {
                 const loaded = await load(`
@@ -590,7 +590,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a matrixInput bound to a vector keeps its size; bound to a math it changes",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const loaded = await load(`
     <vector name="V">(1,2)</vector>
@@ -627,7 +627,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "an edit is refused after a reload too, and one of the same dimension is kept",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             let loaded = await load(table("(1,2)"));
             await loaded.type("iP", "(4,5)");
@@ -867,7 +867,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // source (D85 item 3), which keeps its dimension (D85 item 6): a
     // whole-list write giving one of them another dimension snaps back
     // whole, with `doenet-w0223` naming the entry. Its level is the one a
-    // write to that entry's source alone gives (DIAG-2): a warning for a
+    // write to that entry's source alone gives (DIAGNOSTICS-2.2): a warning for a
     // point written with a literal, reached by a reference or not (`$P` here
     // as for `target="$P"`), and an info for one whose coordinates come from
     // an input (`$Pmi`), so whose dimension can change.
@@ -901,7 +901,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     ] as const) {
         it(
             `a whole-list write to a ${tag} from elsewhere keeps each entry's dimension: ${list}`,
-            { tags: principle("DIAG-2") },
+            { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 const loaded = await load(`
     <point name="P">(1,2)</point>
@@ -1175,7 +1175,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     });
 
     // So does its head: an `<updateValue>` giving it another dimension is
-    // refused saying why (DIAG-1, D85 item 6), as one of the item or its
+    // refused saying why (DIAGNOSTICS-2.1, D85 item 6), as one of the item or its
     // tail is, and vector arithmetic is the coordinates it evaluates to.
     it("the head of an item of a vectorList keeps the item's dimension", async () => {
         const loaded = await load(`

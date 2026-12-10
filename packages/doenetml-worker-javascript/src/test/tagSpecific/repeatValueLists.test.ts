@@ -127,8 +127,8 @@ describe("Repeats whose template is one value @group4", () => {
     );
 
     it(
-        "an index past the end of the list read (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "an index past the end of the list read (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             await compare({
                 doenetML: `

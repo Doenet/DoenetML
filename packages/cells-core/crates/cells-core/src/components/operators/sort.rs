@@ -8,7 +8,7 @@
 //! a shuffled entry lands on the operand it shows.
 //!
 //! A `<sort>`'s or `<shuffle>`'s operands have one type, decided at load
-//! (COLL-4): numbers and maths (one type, D44), texts, booleans, or points
+//! (LISTS-2.5): numbers and maths (one type, D44), texts, booleans, or points
 //! and vectors. A mix is `doenet-e0076` (`one_type`). Bare text is split at
 //! spaces and read as `type` says (`number`, `math`, `text`, `boolean`),
 //! else as the type of the components beside it, else as numbers when
@@ -174,7 +174,7 @@ fn component_operands(
     for piece in children {
         match piece {
             ListPiece::Element(p) => written.push(*p),
-            // A list of components given by reference: its items (COLL-4).
+            // A list of components given by reference: its items (LISTS-2.5).
             ListPiece::Reference(p) => match ctx.item_refs(*p) {
                 Some(items) => written.extend(items),
                 None => written.push(*p),
@@ -397,7 +397,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
     Ok(wiring)
 }
 
-/// The type a `<sort>` or `<shuffle>` compares by, for COLL-4: a number
+/// The type a `<sort>` or `<shuffle>` compares by, for LISTS-2.5: a number
 /// and a math are one (D44), a point and a vector one (a vector is read
 /// by its displacement).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -429,7 +429,7 @@ impl ItemType {
     }
 }
 
-/// COLL-4: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
+/// LISTS-2.5: the operands of a `<sort>` or `<shuffle>` of type `ty` have one
 /// type, decided at load, else `doenet-e0076`. A piece of bare text is
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two

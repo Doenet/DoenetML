@@ -155,7 +155,7 @@ fn a_list_input_writes_a_list_as_a_whole() {
 }
 
 /// A `<shuffle>` of components (D46 part 2), written in it or given by
-/// reference as a list of them (COLL-4), shows each once, in the order it
+/// reference as a list of them (LISTS-2.5), shows each once, in the order it
 /// drew at load. A sort of components is in `sort.spec.rs`.
 #[test]
 fn a_shuffle_of_components_shows_each_once() {

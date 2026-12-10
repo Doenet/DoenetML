@@ -133,7 +133,7 @@ export default class Vector extends GraphicalComponent {
         };
         // Set by sugar, not by authors: the attribute the content was put in
         // (`displacement` or `xs`), so a message names the content as
-        // written (DIAG-3), and whether its number of coordinates is decided
+        // written (DIAGNOSTICS-2.3), and whether its number of coordinates is decided
         // only by its value (`<vector x="3">$ml[$i]</vector>`), so whether
         // `x`, `y` and `z` override it entirely is decided as it changes
         // (D49 decision 3, `doenet-w0202`)
@@ -761,7 +761,7 @@ export default class Vector extends GraphicalComponent {
                 desiredStateVariableValues,
                 stateValues,
             }) {
-                // a value held, not shadowed, keeps its dimension (INT-1,
+                // a value held, not shadowed, keeps its dimension (INTERACTION-1.1,
                 // D85 item 6)
                 const current = await stateValues.displacementShadow;
                 const desired = coordinatesValueOf(
@@ -1078,7 +1078,7 @@ export default class Vector extends GraphicalComponent {
                     // what the content gives is judged as its value is (D49
                     // decision 3, `contentDiagnosticsFromValue`): an info
                     // when it can change, a warning when the DoenetML
-                    // decides it (DIAG-2)
+                    // decides it (DIAGNOSTICS-2.2)
                     contentSizeFromValue: {
                         dependencyType: "stateVariable",
                         variableName: "contentSizeFromValue",
@@ -1451,7 +1451,7 @@ export default class Vector extends GraphicalComponent {
         // `notCoordinatesKind`), so its coordinate is blank and the vector
         // reports `doenet-i0053`: no `doenet-w0008` (this vector's) or
         // `doenet-w0006` (a ray whose `direction` it is) for the count it
-        // gives, one cause giving one diagnostic (DIAG-4, #2778)
+        // gives, one cause giving one diagnostic (DIAGNOSTICS-2.4, #2778)
         stateVariableDefinitions.coordsAreNotCoordinates = {
             returnDependencies: () => ({
                 displacementAttr: {
@@ -1509,7 +1509,7 @@ export default class Vector extends GraphicalComponent {
                 // whether the displacement, head and tail are written in the
                 // DoenetML, so dimensions that don't match are a warning, or
                 // come from values that can change, so they are an info
-                // (DIAG-2); a label is none of them
+                // (DIAGNOSTICS-2.2); a label is none of them
                 decidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: [
@@ -1555,7 +1555,7 @@ export default class Vector extends GraphicalComponent {
                 // a `head`, `tail` or `displacement` that isn't coordinates
                 // (an array, `[1,2]`) already reports `doenet-i0053`, which
                 // explains the count it gives: one cause, one diagnostic
-                // (DIAG-4, #2778)
+                // (DIAGNOSTICS-2.4, #2778)
                 headAttr: {
                     dependencyType: "attributeComponent",
                     attributeName: "head",
@@ -1571,7 +1571,7 @@ export default class Vector extends GraphicalComponent {
                     variableName: "coordsAreNotCoordinates",
                 },
                 // a copy, linked or not (`copy="$v"`), of a vector whose
-                // pieces disagree: the source reports it (DIAG-4,
+                // pieces disagree: the source reports it (DIAGNOSTICS-2.4,
                 // `copyOfMismatch`)
                 shadowSource: {
                     dependencyType: "shadowSource",
@@ -1603,7 +1603,7 @@ export default class Vector extends GraphicalComponent {
 
                 // `doenet-w0008`: two of what gives the vector its value
                 // have different numbers of coordinates. It names each as
-                // written (DIAG-3), and says what to write: with `x` alone
+                // written (DIAGNOSTICS-2.3), and says what to write: with `x` alone
                 // beside a `head` of two, `y` (#2737)
                 const mismatch = (first, firstCount, second, secondCount) => {
                     // `x`; `x` and `z`; `x`, `y` and `z`
@@ -2156,7 +2156,7 @@ export default class Vector extends GraphicalComponent {
                                 .simplify();
                         // a source that isn't coordinates (an array,
                         // `<vector>$arr</vector>` of `[5,6]`) gives a blank
-                        // coordinate, which takes no write (INT-1, #2778)
+                        // coordinate, which takes no write (INTERACTION-1.1, #2778)
                         const numSourceCoords = numCoordinatesOf(sourceValue);
                         if (isNotCoordinates(sourceValue)) {
                             for (let arrayKey in desiredDisplacement) {
@@ -2216,7 +2216,7 @@ export default class Vector extends GraphicalComponent {
                         // a math adapted to this vector that isn't
                         // coordinates (`$m` of `[3,4]` in a
                         // `<vectorList>`) is blank in the list, and takes
-                        // no write (INT-1, #2778)
+                        // no write (INTERACTION-1.1, #2778)
                         const shadow =
                             globalDependencyValues.displacementShadow;
                         if (
@@ -3158,7 +3158,7 @@ export default class Vector extends GraphicalComponent {
                         desiredStateVariableValues.displacementCoords,
                     ),
                 };
-                // An edit can't change the vector's dimension (INT-1, D85
+                // An edit can't change the vector's dimension (INTERACTION-1.1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones.
                 if (

@@ -430,7 +430,7 @@ describe("list tag tests @group3", async () => {
     it("a list made from what a branch shows takes the type of what the branches hold", async () => {
         // each branch's `x` is a collection of one type of item (the D74
         // amendment); a one-pick `<select>` or a `<group>` of one in a branch
-        // is not a collection (D72, COLL-3), so it would be `doenet-e0094`,
+        // is not a collection (D72, LISTS-2.4), so it would be `doenet-e0094`,
         // in this form as in `<list>$cc.x</list>`
         // (`collectionDescriptionAtLoad.test.ts`)
         const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
@@ -788,12 +788,12 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p9")).eq("＿");
     });
 
-    // D81 for what else is many things (COLL-1): a sequence, a collect, a
+    // D81 for what else is many things (LISTS-1.3): a sequence, a collect, a
     // sort, a shuffle, a repeat and a chooser of several are lists, so their
-    // items are the arguments. A group is a wrapper (COLL-3), one argument.
+    // items are the arguments. A group is a wrapper (LISTS-2.4), one argument.
     it(
         "a sequence, a collect, a sort, a shuffle, a repeat or a select of several given to a function call gives its items",
-        { tags: principle("COLL-1", "COLL-3") },
+        { tags: principle("LISTS-1.3", "LISTS-2.4") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+10y</function>
@@ -823,12 +823,12 @@ describe("list tag tests @group3", async () => {
         },
     );
 
-    // R4 (DIAG-7, D75.3): the load check reads the counts the DoenetML
+    // R4 (DIAGNOSTICS-1.1, D75.3): the load check reads the counts the DoenetML
     // decides, so an entry reading another after a nested list, a sequence,
     // a repeat or a reference to a list is not a false `e0005`.
     it(
         "an entry after a child whose count is written reads the entry it names, not itself",
-        { tags: principle("DIAG-7") },
+        { tags: principle("DIAGNOSTICS-1.1") },
         async () => {
             for (const [tag, inner] of [
                 ["list", "math"],

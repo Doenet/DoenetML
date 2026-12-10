@@ -827,7 +827,7 @@ spec! {
     // D55: what a `<when>` reads is not part of the answer's type, so its
     // inputs may be of several types where every award is a `<when>`; a
     // text among them compares as a text (D68 decision 3), joined with
-    // `and` and `or` (values-and-attributes.md's example).
+    // `and` and `or` (types.md's example).
     case "inputs of several types, each read by a when, grade" {
         doenet r#"<answer name="a"><mathInput name="m"/><booleanInput name="b"/>
                     <award><when>$m=1</when></award><award credit="0.5"><when>$b</when></award></answer>

@@ -917,7 +917,7 @@ describe("Group tag tests @group2", async () => {
 
     it(
         "index into a group holding a reference to a group that mixes components and references",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -942,7 +942,7 @@ describe("Group tag tests @group2", async () => {
             }
 
             // `h` holds one reference, to a group holding four components, which
-            // the reference stands for (NAME-2), so an index after `h` names
+            // the reference stands for (NAMES-1.3), so an index after `h` names
             // nothing (D27), with a warning that says so, however many items the
             // sequence makes.
             await check("＿ ＿ ＿ ＿ ＿ ＿");

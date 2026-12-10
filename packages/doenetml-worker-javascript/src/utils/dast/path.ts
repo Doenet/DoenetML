@@ -112,7 +112,7 @@ function compareIndexComponents(
     if (extending1 || extending2) {
         // A reference that names nothing (`nodeIdx` -1, the placeholder every
         // unresolvable reference is given) is a blank, and a blank equals
-        // nothing, another blank included (VAL-5, D37; #1853).
+        // nothing, another blank included (VALUES-1.2, D37; #1853).
         if (
             !extending1 ||
             !extending2 ||

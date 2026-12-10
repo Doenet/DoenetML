@@ -15,7 +15,7 @@ polygon, a polyline), as `fixed` does; on any other type it has nothing
 to hold. A graph's `fixAxes` stays its own.
 
 We chose this because it is what DoenetML promises its authors
-(`inherited-attributes.md`, CTX-5 and CTX-1, both Tier 1): an attribute on
+(`docs/principles/inheritance.md`, INHERITANCE-1.5 and INHERITANCE-1.1, both Tier 1): an attribute on
 a container applies to what is inside it, and an item inside opts out
 with its own. The cells core had applied `fixed` only to the element
 that wrote it, so `<graph fixed>` drew draggable points

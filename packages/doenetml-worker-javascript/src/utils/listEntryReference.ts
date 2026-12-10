@@ -413,7 +413,7 @@ export function listEntryPropertyPath({
         }
         // An entry whose value has no entries (a number, a text) names
         // nothing at a second index, and is reported as `$n[1]` is, and as
-        // `$l[2][1]` of a `<mathList>` holding a scalar is (D27, NAME-2,
+        // `$l[2][1]` of a `<mathList>` holding a scalar is (D27, NAMES-1.3,
         // #2478): the list's array of values is given an index too many
         // (`arrayEntryNamesFromPropIndex`). It used to be resolved as it
         // is, which named nothing silently.
@@ -542,7 +542,7 @@ export function listEntryPropertyPath({
         // `matrix[1]`, `matrixEntry1_2` for `matrix[1][2]`); further indices
         // are left on the path, an index too many for the entry's array
         // (`arrayEntryNamesFromPropIndex`), so `$l[2].xs[1][1]` names
-        // nothing and is reported as `$P.xs[1][1]` is (D27, NAME-2, #2478),
+        // nothing and is reported as `$P.xs[1][1]` is (D27, NAMES-1.3, #2478),
         // where it was resolved as it is.
         const numRead =
             entryArrayOf(listClass, second.name, componentInfoObjects)
@@ -762,7 +762,7 @@ function isArrayProperty(
  * Whether a value made as a component of type `componentType` has entries an
  * index selects (D80, by D27's rule for that value): a `<math>` or a type
  * that is one (entry i of a tuple or vector, row i of a matrix), or a list
- * (entry i of the list). Decided by the type, never the value (TYPE-3).
+ * (entry i of the list). Decided by the type, never the value (TYPES-2.3).
  */
 export function typeHasEntries(
     componentType: string | undefined,

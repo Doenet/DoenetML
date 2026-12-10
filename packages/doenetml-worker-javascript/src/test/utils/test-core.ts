@@ -60,7 +60,7 @@ type CreateTestCoreOptions = {
     externalDoenetMLs?: Record<string, string>;
     initialState?: string;
     /**
-     * What happens to an error reported after load (DIAG-7). `"assert"`,
+     * What happens to an error reported after load (DIAGNOSTICS-1.1). `"assert"`,
      * the default in tests, fails the test unless it takes the errors
      * (`takeErrorsReportedAfterLoad`); `"warn"` is what production does.
      */

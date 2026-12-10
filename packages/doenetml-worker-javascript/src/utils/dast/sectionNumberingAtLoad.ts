@@ -1,6 +1,6 @@
 /**
  * What a section's number waits for, decided at load from the DoenetML
- * (#2614 item 2, DIAG-5, NAME-7).
+ * (#2614 item 2, DIAGNOSTICS-2.5, NAMES-1.7).
  *
  * A section is numbered among the sections before it (`sequenceNumbering.js`).
  * A composite before it that has not expanded may make more, so the number

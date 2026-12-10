@@ -192,7 +192,7 @@ spec! {
         expect { "first.value" = 1, "second.value" = 3, "s.numItems" = 2 }
     }
 
-    // COLL-4: a list of components given so, its items.
+    // LISTS-2.5: a list of components given so, its items.
     case "components given by reference, and a list of them, sort as written ones do" {
         doenet r#"<graph><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
                     <sort name="s" sortByProp="slope">$steep $flat</sort>

@@ -8,7 +8,7 @@ DoenetML proves names nothing (no referent, an ambiguous name, a property
 or index the referent lacks, a literal index below 1 or past an end the
 DoenetML fixes) is an **error** at the reference, not a warning. It still
 boxes nothing: the element it is in builds, holding the missing value
-(DIAG-5), and its box is shown where the document places it (DIAG-8). A
+(DIAGNOSTICS-2.5), and its box is shown where the document places it (DIAGNOSTICS-1.2). A
 reference that may name something as the document runs stays as it was.
 The author's own math that doesn't parse is a warning, and the value the
 blank.
@@ -20,7 +20,7 @@ the element it is in builds as usual, holding the missing value where the
 reference stood. The missing value is a cell value of its own, told apart
 from the NaN of a computation that has no value, and it shows as the blank
 `＿`. A value computed from it is missing, as the DoenetML principles say
-(VAL-5, D37, D40).
+(VALUES-1.2, D37, D40).
 
 ## Context
 
@@ -35,10 +35,10 @@ to nothing, an index past the end, read a shared NaN cell, so it showed as
 The principles take the other side on both counts, and the maintainers
 chose the principles:
 
-- **VAL-5 (Tier 1).** A reference to one thing that isn't there is missing,
+- **VALUES-1.2 (Tier 1).** A reference to one thing that isn't there is missing,
   and shows as `＿`. It never equals anything. Only an empty collection
   shows nothing.
-- **NAME-1 (Tier 1), D37.** An ambiguous or unknown name is a warning and a
+- **NAMES-1.2 (Tier 1), D37.** An ambiguous or unknown name is a warning and a
   blank, not an error: components do not disappear because a reference
   in them is wrong.
 - **D40.** `NaN` is kept for a computation on present inputs that has no

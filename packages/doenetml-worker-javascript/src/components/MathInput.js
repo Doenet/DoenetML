@@ -181,7 +181,7 @@ export default class MathInput extends Input {
             createComponentOfType: "math",
             description: "Two-way binding target for the input's value.",
         };
-        // Literal, decided when the document loads (TYPE-1): a
+        // Literal, decided when the document loads (TYPES-2.1): a
         // `<mathInput list>` is made a `MathListInput`
         // (`utils/dast/listInputsAtLoad.ts`). A reference there is
         // `doenet-e0090`.
@@ -347,7 +347,7 @@ export default class MathInput extends Input {
                 },
                 // whether the names are written in the DoenetML, so an
                 // invalid one is a warning, or come from values that can
-                // change, so it is an info (DIAG-2)
+                // change, so it is an info (DIAGNOSTICS-2.2)
                 functionNamesDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: [

@@ -5763,7 +5763,7 @@ describe("Vector Tag Tests @group4", function () {
 
     it(
         "change vector by binding to values",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5845,7 +5845,7 @@ describe("Vector Tag Tests @group4", function () {
 
             // cannot change dimension through displacement, tail or head, of
             // the vector or a copy: the edit snaps back, rather than keeping
-            // the first coordinates (INT-1, D85 item 6)
+            // the first coordinates (INTERACTION-1.1, D85 item 6)
             for (const [name, latex] of [
                 ["mivd", "(9,8,7)"],
                 ["mivt", "(-5,-6,-7)"],

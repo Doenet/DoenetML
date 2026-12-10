@@ -5,7 +5,7 @@ import { attributeNameCaseCorrections } from "@doenet/parser/attribute-name-case
  * declares (`declared`, the `name`s of its children) each attribute written
  * on a `<module>` (`written`) sets.
  *
- * Names are matched exactly (NAME-0, D51): `<module copy="$m" a="5"/>` sets
+ * Names are matched exactly (NAMES-1.1, D51): `<module copy="$m" a="5"/>` sets
  * a declared `a`. For one release, as for every other attribute, one written
  * in another case (`A="5"`) still sets it, by the rule the parser and the
  * core apply to a component's own attributes

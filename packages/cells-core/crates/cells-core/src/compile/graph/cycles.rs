@@ -37,7 +37,7 @@ pub(crate) struct CycleFindings {
 
 /// The cycle and count checks over `g`, the template graph of `c`. A
 /// cycle fails on the node of the component it names, which the compile
-/// boxes so the rest of the document renders (DIAG-5, D14); one with no
+/// boxes so the rest of the document renders (DIAGNOSTICS-2.5, D14); one with no
 /// component the author wrote fails with no node.
 pub(crate) fn check_cycles(
     g: &TemplateGraph,

@@ -282,7 +282,7 @@ export default class ValueListComponent extends BaseComponent {
     // A reference to the whole list reads these of the list itself
     // (`$l.styleNumber` is the style of the list as a whole).
     // A list is a collection: its count (`numItems`) and the settings every
-    // component has are its own, not each entry's (COLL-2).
+    // component has are its own, not each entry's (LISTS-2.3).
     static listOwnProperties = [
         "styleNumber",
         ...COLLECTION_OWN_SETTINGS,
@@ -522,7 +522,7 @@ export default class ValueListComponent extends BaseComponent {
         };
 
         // The number of entries, which an index selects among: a property
-        // of every collection (COLL-2, D41 decision 2).
+        // of every collection (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numEntries",
             count: (numEntries) => numEntries ?? 0,
@@ -1020,7 +1020,7 @@ export default class ValueListComponent extends BaseComponent {
                         componentType: "setup",
                     },
                     // a list that is an item of another list is shown as
-                    // that list's entries, which report it (DIAG-4).
+                    // that list's entries, which report it (DIAGNOSTICS-2.4).
                     // `_valueList` is abstract, not a registered type, so
                     // the parent's class is checked against this one.
                     parent: {
@@ -1041,7 +1041,7 @@ export default class ValueListComponent extends BaseComponent {
                     // `TAGS_OF_LIST_FORMS` in `utils/copy.js` maps it);
                     // `none` for a list a property makes
                     // (`$ci.choiceTexts`), whose tag the author did not
-                    // write (DIAG-3)
+                    // write (DIAGNOSTICS-2.3)
                     const component =
                         dependencyValues.writtenAs ??
                         (dependencyValues.shadowInfo?.propVariable
@@ -1668,7 +1668,7 @@ const matrixPartPropertiesByName = new Map();
  * matrix), as a `<math>` gives it of its `matrix`: `row` `i` (from 1), as a
  * 1 × n matrix; `column` `j`, as an n × 1 matrix; or `matrixEntry` `i, j`.
  * Past the matrix's rows or columns it names nothing, so a reference to it
- * is missing (VAL-5), as `$m.matrix[3]` of a 1 × 1 `<math>` is.
+ * is missing (VALUES-1.2), as `$m.matrix[3]` of a 1 × 1 `<math>` is.
  */
 function entryMatrixPartProperty(part, indices) {
     const key = `${part}${indices.join("_")}`;
@@ -1720,7 +1720,7 @@ const valueEntryPropertiesByIndex = new Map();
  * (`selectValueEntry`): an entry of a tuple, a row of a matrix as a 1×n
  * matrix, and so on while there are entries. Past the end, or in a scalar,
  * which has no entries, it names nothing: the entry has no value there, so
- * a reference to it is missing (VAL-5), as `$m[3]` of `<math>(1,2)</math>`
+ * a reference to it is missing (VALUES-1.2), as `$m[3]` of `<math>(1,2)</math>`
  * is, and in a scalar it is reported (`indexIntoScalar`), as `$m[1]` of
  * `<math>5</math>` is. A write through it is a write of what it selects
  * (`entryCoordinateWrites`, `withValueEntry`), and where it names nothing,

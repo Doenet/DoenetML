@@ -1,6 +1,6 @@
 /**
  * When an `extend` or `copy` may be written as a different tag than the
- * component it is of (D26, REF-5): `<T extend="$x"/>` or `<T copy="$x"/>`,
+ * component it is of (D26, REFERENCES-2.2): `<T extend="$x"/>` or `<T copy="$x"/>`,
  * where `T` is not x's type, asks for a T made from x. This module is the one
  * table that decides when that is allowed. `Copy.js` applies it
  * (`typeChangeStatus`), before a replacement that is not a `T` is made one by
@@ -19,7 +19,7 @@
  * - a point, vector or coords from a math whose value is a tuple;
  * - a value type from an input, as the input's value is: `<math
  *   extend="$mi"/>` of a `<mathInput>`, and anything its value can be made
- *   into (an input is its value, REF-1a, D69 decision 3);
+ *   into (an input is its value, REFERENCES-1.3, D69 decision 3);
  * - an angle as the math of its measure, and from a value that is one
  *   (`VALUED_AS`, D66 decision 17, D69 decision 3): a math, missing while
  *   its value is a tuple, a vector or another value that is no measure
@@ -322,7 +322,7 @@ export function typeChangeRule({
                 return { allowed: false, kind: "mix", mix };
             }
             if (written.type === "number" && source.type === "text") {
-                // a text that isn't a number makes a missing number (VAL-5)
+                // a text that isn't a number makes a missing number (VALUES-1.2)
                 return { allowed: true, valueCheck: "number" };
             }
             if (
@@ -557,7 +557,7 @@ export function valueAllowsTypeChange(
  * Whether `value`, the value of a text, reads as math (`textToMath`, in its
  * notation, `isLatex`) only as a blank: `\frac{\pi}{2}` without `isLatex`,
  * which `<math extend="$t"/>` makes a blank, as an angle made from it is
- * (D78 decision 3), missing with an info that says why (VAL-5).
+ * (D78 decision 3), missing with an info that says why (VALUES-1.2).
  */
 export function textReadsAsBlank(value, { isLatex = false } = {}) {
     return (

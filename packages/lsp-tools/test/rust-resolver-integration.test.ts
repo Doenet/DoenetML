@@ -477,7 +477,7 @@ describe.skipIf(!wasmAvailable)(
             // Unindexed access should not inject repeat-derived names because
             // `<Repeat>` is not the canonical `repeat` component type. Nor
             // does it take an index as a repeat does (tag names are matched
-            // exactly, NAME-0, D51, in the LSP as in the resolver), so its
+            // exactly, NAMES-1.1, D51, in the LSP as in the resolver), so its
             // named descendant is reached without one, as the resolver
             // resolves `$rep.m`.
             {
@@ -760,7 +760,7 @@ describe.skipIf(!wasmAvailable)(
             ).toContain("isResponse");
         });
 
-        it("compares a wrapper of one as what it stands for (COLL-3)", async () => {
+        it("compares a wrapper of one as what it stands for (LISTS-2.4)", async () => {
             const cc = (a: string, b: string) =>
                 `<conditionalContent name="cc"><case condition="true">${a}</case><else>${b}</else></conditionalContent>`;
             const math = `<math name="x">2</math>`;
@@ -1070,7 +1070,7 @@ describe.skipIf(!wasmAvailable)(
             expect(result!.visibleDescendantNames).toEqual(["m"]);
 
             // A `<group>` of one math beside a group of two declares `g`
-            // as a math and a container (`doenet-e0094` for `$g`, COLL-3),
+            // as a math and a container (`doenet-e0094` for `$g`, LISTS-2.4),
             // so `$g.` resolves to nothing here, though `$g.m` would work.
             const ofOne = source.replace(`<text name="u">u</text>`, "");
             expect((await memberNames(ofOne, ["g", ""]))!.node).toBeNull();

@@ -12,12 +12,12 @@ fn text(doc: &Document, name: &str) -> String {
     doc.rendered_text(doc.resolve_path(name).unwrap())
 }
 
-/// COMP-1 and VAL-3 (ADR 0113): an element written inside math is its
+/// PLACEMENT-1.1 and VALUES-1.1 (ADR 0113): an element written inside math is its
 /// value written there, as a reference to it would be; `hide` does not
-/// pass into a value position (VAL-10). A composite has no value of its
+/// pass into a value position (VALUES-2.2). A composite has no value of its
 /// own, and is still refused rather than dropped.
 #[test]
-fn comp_1_an_element_inside_math_is_its_value() {
+fn placement_1_1_an_element_inside_math_is_its_value() {
     let doc = load(
         r#"<math name="m">x<math>y</math></math>
            <math name="h"><number hide>5</number>+x</math>
@@ -40,10 +40,10 @@ fn comp_1_an_element_inside_math_is_its_value() {
     assert_eq!(v(&doc, "P", "x"), 1.0);
 }
 
-/// COMP-5: an iteration's value and index cannot share a name; the load
+/// REPEATS-1.1: an iteration's value and index cannot share a name; the load
 /// says so instead of failing.
 #[test]
-fn comp_5_value_name_and_index_name_must_differ() {
+fn repeats_1_1_value_name_and_index_name_must_differ() {
     let (code, message) = load_error(
         r#"<repeatForSequence from="1" to="2" valueName="v" indexName="v">$v</repeatForSequence>"#,
     );
@@ -51,11 +51,11 @@ fn comp_5_value_name_and_index_name_must_differ() {
     assert!(message.contains("valueName"), "{message}");
 }
 
-/// REF-7: an extend is the same component again. An extend of a repeat or
+/// REFERENCES-1.9: an extend is the same component again. An extend of a repeat or
 /// of an answer is not built that way yet, so it is refused, not built
 /// empty or as a second answer.
 #[test]
-fn ref_7_extends_of_a_repeat_or_an_answer_are_refused() {
+fn references_1_9_extends_of_a_repeat_or_an_answer_are_refused() {
     let (code, _) = load_error(
         r#"<repeatForSequence name="r" from="1" to="3" valueName="v"><number>$v</number></repeatForSequence>
            <repeatForSequence name="b" extend="$r"/>"#,
@@ -73,10 +73,10 @@ fn ref_7_extends_of_a_repeat_or_an_answer_are_refused() {
     }
 }
 
-/// REF-5: a boolean extends only a boolean value; of a number or a text it
+/// REFERENCES-2.2: a boolean extends only a boolean value; of a number or a text it
 /// is refused, where it read the cell as a boolean.
 #[test]
-fn ref_5_a_boolean_extends_only_a_boolean() {
+fn references_2_2_a_boolean_extends_only_a_boolean() {
     for src in [
         r#"<number name="n">3</number><boolean name="b" extend="$n"/>"#,
         r#"<text name="s">true</text><boolean name="b" extend="$s"/>"#,
@@ -91,11 +91,11 @@ fn ref_5_a_boolean_extends_only_a_boolean() {
     assert_eq!(text(&doc, "p"), "true");
 }
 
-/// REF-3, REF-6: an attribute written on an extend of a math replaces the
+/// REFERENCES-1.5, REFERENCES-1.8: an attribute written on an extend of a math replaces the
 /// referent's and inherits the rest, its expression among them, planned
 /// where the referent sits.
 #[test]
-fn ref_3_an_attribute_on_a_math_extend_keeps_the_referents_expression() {
+fn references_1_5_an_attribute_on_a_math_extend_keeps_the_referents_expression() {
     let doc = load(
         r#"<section name="A"><number name="n">1</number><math name="m">x+$n</math></section>
            <section name="T"><number name="n">2</number>
@@ -107,10 +107,10 @@ fn ref_3_an_attribute_on_a_math_extend_keeps_the_referents_expression() {
     assert_eq!(text(&doc, "T.p"), "x + 1");
 }
 
-/// REF-10: settings that control how content is read apply to an
+/// REFERENCES-2.4: settings that control how content is read apply to an
 /// extend's reading of the referent's text.
 #[test]
-fn ref_10_a_math_extend_reads_the_referents_text_with_its_own_settings() {
+fn references_2_4_a_math_extend_reads_the_referents_text_with_its_own_settings() {
     let doc = load(
         r#"<math name="m" simplify>x+x</math><math name="e" extend="$m" simplify="none"/>
            <p name="p">$m; $e</p>"#,
@@ -119,10 +119,10 @@ fn ref_10_a_math_extend_reads_the_referents_text_with_its_own_settings() {
     assert_eq!(text(&doc, "p"), "2 x; x + x");
 }
 
-/// CTX-1, CTX-7: a fixed extend of a math follows its referent and takes
+/// INHERITANCE-1.1, INHERITANCE-1.6: a fixed extend of a math follows its referent and takes
 /// no write.
 #[test]
-fn ctx_1_a_fixed_math_extend_follows_its_referent() {
+fn inheritance_1_1_a_fixed_math_extend_follows_its_referent() {
     let mut doc = load(
         r#"<numberInput name="n" value="1"/>
            <math name="m">$n+1</math>
@@ -137,10 +137,10 @@ fn ctx_1_a_fixed_math_extend_follows_its_referent() {
     assert_eq!(v(&doc, "n", "value"), 4.0);
 }
 
-/// VAL-7, TYPE-5: an attribute read as written takes no reference; one
+/// ATTRIBUTES-1.2, TYPES-2.5: an attribute read as written takes no reference; one
 /// written with a reference is refused, where it was read as absent.
 #[test]
-fn val_7_a_literal_only_attribute_refuses_a_reference() {
+fn attributes_1_2_a_literal_only_attribute_refuses_a_reference() {
     for src in [
         r#"<booleanInput name="b"/><math simplify="$b">x+x</math>"#,
         r#"<text name="t">hi</text><textInput prefill="$t"/>"#,
@@ -152,10 +152,10 @@ fn val_7_a_literal_only_attribute_refuses_a_reference() {
     }
 }
 
-/// VAL-8: a flag given as an expression is not read as a bare (true)
+/// ATTRIBUTES-1.3: a flag given as an expression is not read as a bare (true)
 /// attribute; it is refused until the core recomputes one.
 #[test]
-fn val_8_a_flag_written_as_an_expression_is_refused() {
+fn attributes_1_3_a_flag_written_as_an_expression_is_refused() {
     let (code, message) = load_error(
         r#"<numberInput name="a" value="3"/><graph><point name="P" hide="$a - 3">(1,2)</point></graph>"#,
     );
@@ -170,9 +170,9 @@ fn val_8_a_flag_written_as_an_expression_is_refused() {
     assert_eq!(v(&doc, "P", "hide"), 1.0);
 }
 
-/// NAME-0: a keyword in an attribute's value can be written in any case.
+/// NAMES-1.1: a keyword in an attribute's value can be written in any case.
 #[test]
-fn name_0_a_keyword_value_is_matched_in_any_case() {
+fn names_1_1_a_keyword_value_is_matched_in_any_case() {
     let doc =
         load(r#"<booleanInput name="b" prefill="TRUE"/><booleanInput name="c" prefill="False"/>"#)
             .unwrap();
@@ -180,10 +180,10 @@ fn name_0_a_keyword_value_is_matched_in_any_case() {
     assert_eq!(v(&doc, "c", "value"), 0.0);
 }
 
-/// INT-2: what a reader writes into one math stays there. Two equal
+/// INTERACTION-1.2: what a reader writes into one math stays there. Two equal
 /// literal maths are two values, not one shared cell.
 #[test]
-fn int_2_equal_literal_maths_are_written_apart() {
+fn interaction_1_2_equal_literal_maths_are_written_apart() {
     let mut doc = load(
         r#"<math name="a">1</math><math name="b">1</math>
            <mathInput name="ia" bindValueTo="$a"/><mathInput name="ib" bindValueTo="$b"/>
@@ -197,11 +197,11 @@ fn int_2_equal_literal_maths_are_written_apart() {
     );
 }
 
-/// DIAG-5, D76 item 5: an error does not stop the rest of the document. An
+/// DIAGNOSTICS-2.5, D76 item 5: an error does not stop the rest of the document. An
 /// attribute nothing reads is an error, and the tag, here the root, is
 /// made without it.
 #[test]
-fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
+fn diagnostics_2_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
     let doc = load(r#"<document foo="1"><p name="p">hi</p></document>"#).unwrap();
     assert_eq!(text(&doc, "p"), "hi");
     let d = doc
@@ -212,10 +212,10 @@ fn diag_5_an_unread_attribute_on_the_document_is_an_error_and_ignored() {
     assert_eq!(d.kind, DiagnosticKind::Error);
 }
 
-/// DIAG-5, NAME-7 (D14): a cycle is an error on a component it runs
+/// DIAGNOSTICS-2.5, NAMES-1.7 (D14): a cycle is an error on a component it runs
 /// through, which is boxed; the rest of the document renders.
 #[test]
-fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
+fn diagnostics_2_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     let doc = load(
         r#"<number name="a">$b</number><number name="b">$a</number>
            <p name="p">still here</p>"#,
@@ -231,12 +231,12 @@ fn diag_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     assert!(cycle.node.is_some(), "located where the author wrote it");
 }
 
-/// VAL-5, D75: a reference that names nothing (an unknown name, an
+/// VALUES-1.2, D75: a reference that names nothing (an unknown name, an
 /// ambiguous one, a property the type does not have) is an error at the
 /// reference, and the element it is in still builds, holding the missing
-/// value (DIAG-5).
+/// value (DIAGNOSTICS-2.5).
 #[test]
-fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
+fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     let doc = load(
         r#"<section><number name="n">1</number></section><section><number name="n">2</number></section>
            <graph><point name="P" x="$typo" y="2"/></graph>
@@ -266,12 +266,12 @@ fn val_5_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     assert_eq!(v(&doc, "P", "y"), 2.0);
 }
 
-/// VAL-5, D40: missing is not NaN. A number made from a missing value is
+/// VALUES-1.2, D40: missing is not NaN. A number made from a missing value is
 /// missing; a math holds the blank; a comparison with one is false, and
 /// a boolean is never blank (D88 item 3); NaN stays for a computation that
 /// has no value.
 #[test]
-fn val_5_missing_propagates_and_is_not_nan() {
+fn values_1_2_missing_propagates_and_is_not_nan() {
     use cells_core::program::is_missing;
     let doc = load(
         r#"<list type="number" name="l">1 2</list><list type="boolean" name="bl">true</list>
@@ -292,10 +292,10 @@ fn val_5_missing_propagates_and_is_not_nan() {
     assert_eq!(text(&doc, "texts"), "＿ NaN");
 }
 
-/// VAL-5: a missing value never equals anything, so an award comparing
+/// VALUES-1.2: a missing value never equals anything, so an award comparing
 /// one earns no credit.
 #[test]
-fn val_5_a_missing_value_earns_no_credit() {
+fn values_1_2_a_missing_value_earns_no_credit() {
     let mut doc = load(
         r#"<list type="number" name="l">1</list>
            <answer name="a"><award><when>$l[5] = $l[5]</when></award></answer>"#,
@@ -305,11 +305,11 @@ fn val_5_a_missing_value_earns_no_credit() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
 }
 
-/// VAL-5, D40: a math holds the blank, a lowered one too (ADR 0005): its
+/// VALUES-1.2, D40: a math holds the blank, a lowered one too (ADR 0005): its
 /// expression is made, in the order written, while its value is missing,
 /// and goes when the value comes back.
 #[test]
-fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
+fn values_1_2_a_lowered_math_shows_the_blank_in_its_expression() {
     let mut doc = load(
         r#"<list type="number" name="l">1 2</list><numberInput name="k" value="7"/>
            <p name="a"><math>$l[5]+1</math></p>
@@ -334,31 +334,31 @@ fn val_5_a_lowered_math_shows_the_blank_in_its_expression() {
     assert_eq!(text(&doc, "c"), "1");
 }
 
-/// TYPE, VAL-3: a text read where a number is wanted never reads its
+/// TYPES-1.1, VALUES-1.1: a text read where a number is wanted never reads its
 /// string id as the number: it is the number the text writes, or missing
-/// (`ref_5_a_number_reads_a_text_as_math_does`).
+/// (`references_2_2_a_number_reads_a_text_as_math_does`).
 #[test]
-fn type_a_text_is_never_read_as_its_string_id() {
+fn types_1_1_a_text_is_never_read_as_its_string_id() {
     let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
     assert!(missing(&doc, "n", "value"));
     let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
-/// D36, TYPE: a tuple with a free symbol is a math, not a point whose
+/// D36, TYPES-1.1: a tuple with a free symbol is a math, not a point whose
 /// coordinate is a NaN.
 #[test]
-fn type_a_tuple_with_a_symbol_is_a_math() {
+fn types_1_1_a_tuple_with_a_symbol_is_a_math() {
     let doc = load(r#"<math name="m">(x, 1)</math><math name="m3">(x, 1, 2)</math>"#).unwrap();
     assert_eq!(text(&doc, "m"), "(x, 1)");
     assert_eq!(text(&doc, "m3"), "(x, 1, 2)");
 }
 
-/// DIAG-1, VAL-3: a reference to a point compared in a condition is
+/// DIAGNOSTICS-2.1, VALUES-1.1: a reference to a point compared in a condition is
 /// checked at load like any reference inside math, and compares its
 /// coordinates, a tuple in the expression (ADR 0089).
 #[test]
-fn diag_1_a_point_in_a_condition_compares_its_coordinates() {
+fn diagnostics_2_1_a_point_in_a_condition_compares_its_coordinates() {
     let mut doc =
         load(r#"<point name="P">(1,2)</point><boolean name="b">$P = (1,2)</boolean>"#).unwrap();
     assert!(doc.diagnostics().is_empty());
@@ -390,7 +390,7 @@ fn warned(doc: &Document, code: &str) -> usize {
     doc.diagnostics().iter().filter(|d| d.code == code).count()
 }
 
-/// Whether `name.prop` holds the missing value (VAL-5, ADR 0046).
+/// Whether `name.prop` holds the missing value (VALUES-1.2, ADR 0046).
 fn missing(doc: &Document, name: &str, prop: &str) -> bool {
     cells_core::program::is_missing(v(doc, name, prop))
 }
@@ -438,10 +438,10 @@ fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
     assert_eq!(v(&doc, "nb", "value"), 0.0);
 }
 
-/// REF-5, D68 decision 4: a text shows a number, a boolean, a math or a
+/// REFERENCES-2.2, D68 decision 4: a text shows a number, a boolean, a math or a
 /// point as its text: never the string a number's cell would be read as.
 #[test]
-fn ref_5_a_text_shows_a_value_of_another_type() {
+fn references_2_2_a_text_shows_a_value_of_another_type() {
     let doc = load(
         r#"<number name="n">3.5</number><boolean name="b">true</boolean>
            <math name="m">x+1</math><math name="m3">3</math><math name="tu">(1,2)</math>
@@ -462,14 +462,14 @@ fn ref_5_a_text_shows_a_value_of_another_type() {
     }
 }
 
-/// REF-5, D47, D68: a list's entry of another type than its entries is
+/// REFERENCES-2.2, D47, D68: a list's entry of another type than its entries is
 /// converted where the principles allow (a text list shows a number, a
 /// boolean or a math), a type mix where a boolean meets a number or a
 /// number or a text meets a boolean, and refused where a text would be
 /// read as a number, as `<number>$t</number>` is: never a string id read
 /// as a number, or a number as a string id.
 #[test]
-fn ref_5_d47_d68_a_list_entry_of_another_type() {
+fn references_2_2_d47_d68_a_list_entry_of_another_type() {
     let doc = load(
         r#"<number name="n">3</number><boolean name="b">true</boolean><math name="m">x</math>
            <text name="t">true</text>
@@ -551,12 +551,12 @@ fn d81_a_comma_in_a_math_is_an_error() {
     assert!(doc.parse_math("(1, 2)").is_ok());
 }
 
-/// REF-5, ADR 0064 §3: a math reads a text as the expression it writes,
+/// REFERENCES-2.2, ADR 0064 §3: a math reads a text as the expression it writes,
 /// in every form (inside math text, made from a text, a math list's
 /// entry), and as the text changes; a text that is no math is the blank.
 /// Math lowered to numbers reads it as the number it writes.
 #[test]
-fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
+fn references_2_2_a_math_reads_a_text_as_the_expression_it_writes() {
     let mut doc = load(
         r#"<text name="t">x^2</text><text name="sum">2+3</text><text name="bad">)(</text>
            <p name="inside"><math>$t + 1</math></p>
@@ -585,12 +585,12 @@ fn ref_5_a_math_reads_a_text_as_the_expression_it_writes() {
     assert_eq!(text(&doc, "typed"), "2 (b + c)");
 }
 
-/// REF-5, D66 decision 6, D69: a number reads a text as the number it
+/// REFERENCES-2.2, D66 decision 6, D69: a number reads a text as the number it
 /// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
 /// literal such as `1e3`), and a text that is no number as the missing
 /// value; in every form, and as the text changes.
 #[test]
-fn ref_5_a_number_reads_a_text_as_math_does() {
+fn references_2_2_a_number_reads_a_text_as_math_does() {
     let mut doc = load(
         r#"<text name="seven">7</text><text name="half">1/2</text><text name="pi">pi</text>
            <text name="hello">hello</text><text name="lit">1e3</text><text name="blank"></text>
@@ -640,12 +640,12 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
     assert_eq!(warned(&doc, "doenet-w0203"), 2);
 }
 
-/// COLL-4: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
+/// LISTS-2.5: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
 /// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
 /// text beside components is read as their type; with `type` written, the
 /// pieces have that type and count.
 #[test]
-fn coll_4_a_sort_or_shuffle_takes_one_type() {
+fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     for (src, kinds) in [
         (
             r#"<sort><text>b</text><number>1</number></sort>"#,
@@ -700,11 +700,11 @@ fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     assert_eq!(v(&doc, "eq", "value"), 1.0);
 }
 
-/// REF-5, D26: an input is not the value it holds, so one made from a value
+/// REFERENCES-2.2, D26: an input is not the value it holds, so one made from a value
 /// is refused, suggesting `bindValueTo` or `prefill`. A value made from an
-/// input is its value (REF-1a).
+/// input is its value (REFERENCES-1.3).
 #[test]
-fn ref_5_an_input_is_not_made_from_a_value() {
+fn references_2_2_an_input_is_not_made_from_a_value() {
     for src in [
         r#"<math name="m">3</math><mathInput name="mi" extend="$m"/>"#,
         r#"<number name="n">3</number><mathInput name="mi" extend="$n"/>"#,
@@ -723,7 +723,7 @@ fn ref_5_an_input_is_not_made_from_a_value() {
 
 /// ADR 0076 §4: a tag over an extend wants its own type. A referent that
 /// *is a* one, or stands in as one, is read as it; one no chain connects
-/// is refused at load, saying the form that works (DIAG-3).
+/// is refused at load, saying the form that works (DIAGNOSTICS-2.3).
 #[test]
 fn adr_0076_a_tag_over_an_extend_wants_its_type() {
     // A sum is a math, an `and` a boolean, an integer a number.
@@ -909,16 +909,16 @@ fn adr_0064_a_math_written_as_a_tuple_is_a_math() {
     .unwrap();
     assert_eq!(text(&doc, "e"), "(1, 2)");
     assert_eq!(text(&doc, "e3"), "(1, 2, 3)");
-    // A text of it is the math shown (REF-5), as of any math.
+    // A text of it is the math shown (REFERENCES-2.2), as of any math.
     let doc = load(r#"<math name="m">(1,2)</math><text name="t" extend="$m"/>"#).unwrap();
     assert_eq!(text(&doc, "t"), "(1, 2)");
 }
 
-/// REF-5, ADR 0076 step 8 in part: a point, a vector and a math convert
+/// REFERENCES-2.2, ADR 0076 step 8 in part: a point, a vector and a math convert
 /// among each other, entries to entries, and back: a drag of a point
 /// made of a vector moves the vector.
 #[test]
-fn ref_5_points_vectors_and_maths_convert_entries_to_entries() {
+fn references_2_2_points_vectors_and_maths_convert_entries_to_entries() {
     let mut doc = load(
         r#"<graph>
              <point name="P">(1,2)</point><vector name="vP" extend="$P"/>
@@ -1004,7 +1004,7 @@ fn a_reference_child_of_a_maths_value_shows_the_math() {
     assert_eq!(text(&doc, "c"), "(1, 2, 3)");
 }
 
-/// ADR 0064 §3, REF-5, D69: the conversion table. A text is made from a
+/// ADR 0064 §3, REFERENCES-2.2, D69: the conversion table. A text is made from a
 /// math, a number or a boolean, the value shown (a boolean as the word);
 /// an angle from a math, a number or a text, its measure, and from
 /// nothing else; a line is made into a math, its equation, and nothing
@@ -1054,14 +1054,14 @@ fn adr_0064_the_conversion_table() {
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
 }
 
-/// DIAG-8: every error shows as a box. A reference that names nothing is
+/// DIAGNOSTICS-1.2: every error shows as a box. A reference that names nothing is
 /// replaced by its box; a tag with an attribute in error is followed by
 /// one, as is a `<math>` that can't show it inside and the graph around
 /// an object; content not shown (a `<setup>`, a hidden text, a case not
 /// chosen) has it before its place; a box an `_error` stands for is not
 /// repeated.
 #[test]
-fn diag_8_every_error_shows_as_a_box() {
+fn diagnostics_1_2_every_error_shows_as_a_box() {
     use cells_core::BoxPlace::{After, Before, Instead};
     use cells_core::components::ComponentType as T;
     let cases: &[(&str, cells_core::BoxPlace, T)] = &[

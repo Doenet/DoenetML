@@ -1013,7 +1013,7 @@ function pointProps(r: Reads, c: number, inGraph: boolean) {
     const x = r.num(c, "x");
     const y = r.num(c, "y");
     // A missing coordinate is NaN in a graph, which the renderer does not
-    // draw, and the blank in text (VAL-5, ADR 0046).
+    // draw, and the blank in text (VALUES-1.2, ADR 0046).
     if (!inGraph) return { coordsLatex: pointLatex(r, c) };
     // Whether a drag may move it (ADR 0070), a 0/1 cell: sent when it may
     // not (0), the renderer's default being that it may. A list's row has
@@ -2239,7 +2239,7 @@ export const TRANSPARENT = new Set([
 ]);
 
 /** Component types that show what they produce as a list, items
- * separated by commas, unless `asList="false"` (COMP-2 of the
+ * separated by commas, unless `asList="false"` (LISTS-1.1 of the
  * principles); a `group` is a list only with `asList`. */
 export const LIST_LIKE = new Set([
     "repeat",
@@ -2284,7 +2284,7 @@ export const LIST_LIKE = new Set([
 export const PER_SCOPE = new Set(["repeat", "repeatForSequence", "select"]);
 
 /** Component types that cannot sit in a list: one of them among a list's
- * items turns the commas off (COMP-2). */
+ * items turns the commas off (LISTS-1.1). */
 export const BLOCKS = new Set([
     "p",
     "section",

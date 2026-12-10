@@ -15,7 +15,7 @@ export default class Figure extends BlockComponent {
         });
     }
     static componentType = "figure";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

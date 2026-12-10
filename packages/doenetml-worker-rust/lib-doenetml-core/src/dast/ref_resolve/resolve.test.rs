@@ -1011,9 +1011,9 @@ fn references_can_span_three_source_documents() {
 
 #[test]
 fn a_name_after_a_repeat_or_a_select_of_several_is_left_unresolved() {
-    // `$r.P` is never the `P` the template declares (NAME-3): the path stops at the
+    // `$r.P` is never the `P` the template declares (NAMES-1.4): the path stops at the
     // collection with the name left unresolved, and the worker reports that it names
-    // nothing, as a name after a collection is the collection's own (D59, COLL-2). An index
+    // nothing, as a name after a collection is the collection's own (D59, LISTS-2.3). An index
     // first (`$r[1].P`) is not affected.
     for (dast, tag) in [
         (

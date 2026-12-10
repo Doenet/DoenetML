@@ -1568,7 +1568,7 @@ describe("MatchesPattern tag tests @group3", async () => {
 
     it(
         "changing parameters at runtime recomputes the match",
-        { tags: [...principle("DIAG-2"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1603,7 +1603,7 @@ describe("MatchesPattern tag tests @group3", async () => {
             });
 
             // The parameters come from an input, so a parameter the pattern
-            // lacks is an info, there while it lasts (DIAG-2, B33).
+            // lacks is an info, there while it lasts (DIAGNOSTICS-2.2, B33).
             expect(getDiagnosticsByType(core).warnings.length).eq(0);
             let infos = getDiagnosticsByType(core).infos;
             expect(infos.length).eq(1);
@@ -1642,7 +1642,7 @@ describe("MatchesPattern tag tests @group3", async () => {
 
     it(
         "changing the pattern at runtime recomputes the match",
-        { tags: [...principle("DIAG-2"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1675,7 +1675,7 @@ describe("MatchesPattern tag tests @group3", async () => {
             });
 
             // A pattern from an input that no longer mentions `a` gives an info
-            // (DIAG-2); going back clears it, and the way for a match again.
+            // (DIAGNOSTICS-2.2); going back clears it, and the way for a match again.
             await updateMathInputValue({
                 latex: "bx+b",
                 componentIdx: await resolvePathToNodeIdx("pat"),

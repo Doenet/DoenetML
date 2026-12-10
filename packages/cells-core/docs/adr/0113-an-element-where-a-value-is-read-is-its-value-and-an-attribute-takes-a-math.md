@@ -1,8 +1,8 @@
 # An element where a value is read is its value, and an attribute takes a math
 
-Status: proposed 2026-12-09. Supersedes the COMP-1 holds in ADR 0041
+Status: proposed 2026-12-09. Supersedes the PLACEMENT-1.1 holds in ADR 0041
 (decision 9's departures), ADR 0045 (step 5's `<math>` child) and ADR 0053
-(the `<text>` amendment's "COMP-1 otherwise stays on hold"). Lifts the
+(the `<text>` amendment's "PLACEMENT-1.1 otherwise stays on hold"). Lifts the
 `cells-bad-attribute-value ... (math expressions are out of scope)` refusal.
 Builds on ADR 0043 (math over numbers), ADR 0053 (the `<text>` carve-out),
 ADR 0076 (typing) and ADR 0087 (holds).
@@ -11,18 +11,18 @@ ADR 0076 (typing) and ADR 0087 (holds).
 
 Two user decisions of sweep 7:
 
-- **COMP-1 is no longer on hold.** An element written inside math, a
+- **PLACEMENT-1.1 is no longer on hold.** An element written inside math, a
   `<number>`, a `<boolean>`, a `<when>`, an operator, an award or a point's
   coordinates was refused ("a `<math>` inside math", "a `<text>` in a math
   answer"), except in a `<text>` (ADR 0053's amendment) and as a list's
   entry (ADR 0041 decision 9). The user chose the upstream principles:
-  VAL-3 (a reference where a value is read acts as that value written
-  there), VAL-10 (`<math><number hide>5</number>+1</math>` is `5 + 1`),
-  COMP-1 (a composite disappears inside a typed container) and D47 items
+  VALUES-1.1 (a reference where a value is read acts as that value written
+  there), VALUES-2.2 (`<math><number hide>5</number>+1</math>` is `5 + 1`),
+  PLACEMENT-1.1 (a composite disappears inside a typed container) and D47 items
   4 and 5 (`<math><boolean>true</boolean>+1</math>` is `<math>$b+1</math>`,
   a blank with `w0203`).
-- **An attribute that takes a number or a boolean takes a math** (VAL-6 to
-  VAL-8). `xMin="$a+1"`, `hide="!$h"`, `credit="$$f($x)"`,
+- **An attribute that takes a number or a boolean takes a math** (ATTRIBUTES-1.1 to
+  ATTRIBUTES-1.3). `xMin="$a+1"`, `hide="!$h"`, `credit="$$f($x)"`,
   `fixLocation="$r[1]=1"` and `<point xs="2$n+1 1">` were refused as
   `cells-bad-attribute-value`. An invalid literal (`numToSelect="x"`,
   `credit=""`) stays an error (sweep 5).
@@ -62,18 +62,18 @@ Decided refusals that stay: no element-wise operation on lists (a
    container's child list (the build's `child_entries`, the template
    graph's `children`), with its parent kept, so the bridge and the
    rendered text see only the container. `hide` on it does not pass into
-   the value (VAL-10): `<number hide>5</number>+x` is `5 + x`.
+   the value (VALUES-2.2): `<number hide>5</number>+x` is `5 + x`.
 3. **Kept refusals.**
    - A composite (`<group>`, a repeat, a choice, `<setup>`, `<module>`, a
      `<collect>`) has no value of its own, so it stays "a `<group>` inside
-     math". Upstream COMP-1 shows a composite's content in place; a bare
+     math". Upstream PLACEMENT-1.1 shows a composite's content in place; a bare
      reference to a composite stays refused here (sweep 5), and so does the
      element. See open questions.
    - A list written in a condition (`<boolean><list>1 2</list> = ...`, a
      `<mathList>` in a `<when>`) is refused, "a condition does not compare
      lists entry by entry", and so is `<hasSameFactoring>` in a `<when>`
      (`refuse_when_elements`).
-   - **A written input is never its value** (D46 part 2 item 1, REF-1a):
+   - **A written input is never its value** (D46 part 2 item 1, REFERENCES-1.3):
      `<math><mathInput/>+1</math>` is refused, saying to write the input
      outside with a name and its reference here (`ComponentType::is_input`).
    - An element inside index brackets.
@@ -81,8 +81,8 @@ Decided refusals that stay: no element-wise operation on lists (a
    number or one reference as before; an expression over references or
    elements is read as math and recomputed from them
    (`plan_math`, `plan_from_expr`), so it takes a write as a `<math>` does
-   (INT-3: `xMin="$a+1"` written −10 sets `a` to −11); plain text is a
-   number as math reads it (`2+2` is 4, VAL-6), and a number in scientific
+   (INTERACTION-1.3: `xMin="$a+1"` written −10 sets `a` to −11); plain text is a
+   number as math reads it (`2+2` is 4, ATTRIBUTES-1.1), and a number in scientific
    notation (`-1e308`) is that number, as the current core's number
    attributes read it. Text that is no number (`x`, `abc`, blank) stays
    `cells-bad-attribute-value`, now worded "cannot be '…': it takes a number
@@ -117,14 +117,14 @@ Decided refusals that stay: no element-wise operation on lists (a
   296 failing tests, 97 pass. Many more now load and
   stop on a later gap (an unsupported attribute, a retired list tag).
 - Tested by `tests/value_elements.rs`, `tests/attribute_expressions.rs`,
-  `tests/principles.rs` (`comp_1_an_element_inside_math_is_its_value`),
+  `tests/principles.rs` (`placement_1_1_an_element_inside_math_is_its_value`),
   `tests/boolean.rs`, `tests/named_gaps_content.rs`, the `answer`,
   `text` and `fraction_input` specs, and the record's unit test
   (`an_element_no_group_takes_is_content`).
 
 ## Open questions
 
-- **A composite inside a typed container.** Upstream COMP-1 shows its
+- **A composite inside a typed container.** Upstream PLACEMENT-1.1 shows its
   content in place (`<math><group>x</group>+1</math>`); here it stays
   refused, as a bare reference to one does (sweep 5). 10 tests wait on
   this: 6 of `compositesInTypedContainers.test.ts`, 2 of

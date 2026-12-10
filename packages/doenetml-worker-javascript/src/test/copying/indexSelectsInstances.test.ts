@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * and never among the children of a container.
  *
  * - A `<group>`, an iteration, a pick or what a `<conditionalContent>` shows
- *   whose whole content is one component stands for it (NAME-2), and passes
+ *   whose whole content is one component stands for it (NAMES-1.3), and passes
  *   the next index to it, which decides what the index means: nested repeats
  *   take one index per level, a list or a math tuple gives its entry, and a
  *   number (`doenet-w0100`) or a `<p>` (`doenet-w0180`) names nothing. A
@@ -31,9 +31,9 @@ vi.mock("hyperformula");
  *   several picks. Where an option or case holds several components, it is
  *   an error at load (D74, `doenet-e0095`).
  * - The diagnostics name what the author wrote.
- * - An extend of an iteration or a pick indexes as it does (REF-7, #2438).
+ * - An extend of an iteration or a pick indexes as it does (REFERENCES-1.9, #2438).
  * - An index never reaches the `<setup>` a repeat adds to an iteration for
- *   its `valueName` (NAME-3, #2438).
+ *   its `valueName` (NAMES-1.4, #2438).
  */
 
 async function shownAndReported(doenetML: string) {
@@ -286,7 +286,7 @@ describe("An index selects instances, not children @group4", async () => {
         // and an index after a pick that is a reference to a group holding
         // two is an error. The option is read through the group it names,
         // so that is decided from the DoenetML when the document loads, the
-        // same in every variant (DIAG-7), as for a `<group>` written in the
+        // same in every variant (DIAGNOSTICS-1.1), as for a `<group>` written in the
         // option. An index after a one-pick select reaches into what the
         // pick holds (D72), which must be one component (D74,
         // `doenet-e0095`), shown in the reference's place. It was the warning
@@ -541,12 +541,12 @@ describe("An index selects instances, not children @group4", async () => {
 
     it(
         "names nothing past an iteration's content, without reaching the setup the repeat adds",
-        { tags: principle("NAME-3") },
+        { tags: principle("NAMES-1.4") },
         async () => {
             // An index after the content of an iteration used to reach the
             // `<setup>` that holds `valueName`, which showed nothing, and `.v`
             // after it reached the value. That setup is not the author's content
-            // (NAME-3), so it is not named as the child the index would select,
+            // (NAMES-1.4), so it is not named as the child the index would select,
             // and the index names nothing, as one after any `<group>` holding two
             // components does.
             const { text, warnings, errors, infos } = await shownAndReported(`
@@ -635,7 +635,7 @@ describe("An index selects instances, not children @group4", async () => {
         // `g` is made an empty group while `r` has no iteration 1. When the
         // iteration appears, an index passes through `g` to the one repeat
         // or list that is its content, as it does through `$r[1]`, the same
-        // as after a reload (SAVE-1).
+        // as after a reload (SAVING-2.1).
         for (const content of [
             `<repeatForSequence length="3" valueName="w"><math>$v $w</math></repeatForSequence>`,
             `<mathList>$v 2$v 3$v</mathList>`,
@@ -1158,10 +1158,10 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 
     it(
         "still selects the items of a shuffle or a sort",
-        { tags: principle("COLL-2", "COLL-3") },
+        { tags: principle("LISTS-2.3", "LISTS-2.4") },
         async () => {
             // A group of one component in a sort stands for that component
-            // (COLL-4), so its items are the components, and an index after one
+            // (LISTS-2.5), so its items are the components, and an index after one
             // is an index into that component (`doenet-w0100` for a math). (A
             // sort of a group of several is an error, and a shuffle moves one as
             // a unit.)
@@ -1222,8 +1222,8 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 });
 
 describe(
-    "One component stands for its holder (NAME-2, D27 revised again) @group4",
-    { tags: principle("NAME-2", "COLL-3") },
+    "One component stands for its holder (NAMES-1.3, D27 revised again) @group4",
+    { tags: principle("NAMES-1.3", "LISTS-2.4") },
     async () => {
         /** The text of `p`, and the code and reference of each warning. */
         async function textAndWarnings(doenetML: string) {
@@ -1657,11 +1657,11 @@ describe(
  * `<conditionalContent>` declare. When the case changes, the copy that
  * makes the math is made again, after the index was resolved in the same
  * update; the index is resolved again once the math is made anew, so it
- * follows the case, as the math does and as a reload shows (DIAG-6).
+ * follows the case, as the math does and as a reload shows (DIAGNOSTICS-2.6).
  */
 describe(
     "An index into an extend of an iteration, as the case changes @group4",
-    { tags: principle("NAME-2", "SAVE-1") },
+    { tags: principle("NAMES-1.3", "SAVING-2.1") },
     async () => {
         it("follows the case each time it changes", async () => {
             const doenetML = `<booleanInput name="bi"/>

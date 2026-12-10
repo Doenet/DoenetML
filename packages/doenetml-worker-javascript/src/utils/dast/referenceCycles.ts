@@ -1,9 +1,9 @@
 /**
- * Reference cycles decided at load, from the DoenetML alone (D14, NAME-7,
- * DIAG-7). A reference whose value depends, through what is written, on the
+ * Reference cycles decided at load, from the DoenetML alone (D14, NAMES-1.7,
+ * DIAGNOSTICS-1.1). A reference whose value depends, through what is written, on the
  * reference itself is a circular dependency: the reference is an error
  * (`doenet-e0005`) at where it is written, and the rest of the document
- * renders (DIAG-5). The cycle is found from the references the resolver
+ * renders (DIAGNOSTICS-2.5). The cycle is found from the references the resolver
  * resolved, over everything written, so over every case of a
  * `<conditionalContent>`, every option of a `<select>` and every template of
  * a `<repeat>`, whether shown now or not: the same errors whatever the
@@ -78,7 +78,7 @@
  *   - for a whole `$` reference to a `<sort>`, a `<shuffle>` or a
  *     `<collect>` that is a composite, where a value is read (a `<label>`,
  *     a `<text>`), a copy of each item it makes but a graphical one, which
- *     is read as its value, label and all left out (VAL-3,
+ *     is read as its value, label and all left out (VALUES-1.1,
  *     `copiesOfItems`); none of a `<sort>` or `<shuffle>` made a list of
  *     values (`decideListForms`), which holds values, or of one in error
  *     (`doenet-e0076`, `doenet-e0080`), and none for an `extend` of a
@@ -93,7 +93,7 @@
  *     to the copies made in its `<label>`, and in those of what it extends.
  *     Where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
  *     through a `<group>`), one with a math or text value is read as that
- *     value, not copied (VAL-10, Doenet/DoenetML#2643 item 1), so
+ *     value, not copied (VALUES-2.2, Doenet/DoenetML#2643 item 1), so
  *     `<label>$b</label>` in `a` reads b's value, as `<label>$P</label>` in
  *     `P` reads P's (#1384).
  *
@@ -1452,7 +1452,7 @@ export function breakReferenceCycles({
      * index names, which is made from it. Every one, not the first: in
      * branches (a case and the `<else>` each naming `m`) which one the item
      * holds is decided when the document runs, and a cycle through any
-     * branch is reported, whichever branch is written first (NAME-7).
+     * branch is reported, whichever branch is written first (NAMES-1.7).
      */
     function namedIn(root: SerializedComponent, name: string) {
         const lower = name.toLowerCase();
@@ -1511,7 +1511,7 @@ export function breakReferenceCycles({
      * An index into a list is one entry of it whether or not it is written
      * as a number (`$o[$i]`), and a reference to a property is counted by
      * the type of one value the property holds, which the load decides
-     * (TYPE-3, D45, `propertyTypeReader`): `$P.x` is one entry, and
+     * (TYPES-2.3, D45, `propertyTypeReader`): `$P.x` is one entry, and
      * `$P.xs`, which holds several, is `"any"`.
      */
     function entryCountOf(child: SerializedComponent) {
@@ -1558,7 +1558,7 @@ export function breakReferenceCycles({
 
     /**
      * How many entries `child`, a child of a list of values, gives when the
-     * DoenetML decides it, whatever the values (DIAG-7, D79 item 1), with
+     * DoenetML decides it, whatever the values (DIAGNOSTICS-1.1, D79 item 1), with
      * the components that decide where the entries after it are
      * (`placement`: the index of a reference written with one not given as
      * a number, `$o[$l[2]]`, which the list reads to find the entries after
@@ -1905,7 +1905,7 @@ export function breakReferenceCycles({
      * not known (`<sequence length="$n"/>`) is an edge for every entry: it
      * decides where the entries after it are, may hold the entry, and the
      * list's size, which every entry is read through, reads it. After it, a
-     * child is the entry only for some counts, so is no edge (D75.3, DIAG-7:
+     * child is the entry only for some counts, so is no edge (D75.3, DIAGNOSTICS-1.1:
      * a false `e0005` is worse than a missed one). Such a cycle, when the
      * document loads, is found by the load's backstop (D57); a `<textList>`
      * that reads every child when it runs (Doenet/DoenetML#2699 item 7) is
@@ -2032,7 +2032,7 @@ export function breakReferenceCycles({
      * where a value is read (a `<label>`, a `<text>`, an `<m>`, a `<math>`,
      * through a `<group>`: `getSelfReferentialFallbackPropName`) of a
      * graphical component with a math or text value, which is read as that
-     * value (`valueInPlaceOfCopy` in `Copy.js`, VAL-10), and not inside what
+     * value (`valueInPlaceOfCopy` in `Copy.js`, VALUES-2.2), and not inside what
      * it names: `<label>$P</label>` in the label of `P` reads P's value
      * (#1384).
      */
@@ -2370,7 +2370,7 @@ export function breakReferenceCycles({
      * components the composite made itself (`Sort.js`, `Collect.js`), and
      * where a value is read (a `<label>`, a `<text>`) a graphical one is
      * read as its value, label and all left out (`valueInPlaceOfCopy` in
-     * `Copy.js`, VAL-3): `$s` in the label of `a`, of `<sort name="s"
+     * `Copy.js`, VALUES-1.1): `$s` in the label of `a`, of `<sort name="s"
      * sortByProp="x"><point extend="$a"/></sort>`, shows the points'
      * coordinates, and is no cycle when the document runs (review 6). Not a
      * `<group>`, a `<select>`, a `<repeat>` or a `<module>`, whose copy, in
@@ -2401,7 +2401,7 @@ export function breakReferenceCycles({
      * Whether a graphical component of type `itemType` that `copy` copies
      * is read as its value where `copy` is written (a `<label>`, a `<text>`,
      * an `<m>`, through a `<group>`), not copied, label and all
-     * (`valueInPlaceOfCopy` in `Copy.js`, VAL-3).
+     * (`valueInPlaceOfCopy` in `Copy.js`, VALUES-1.1).
      */
     function readsAsValue(copy: SerializedComponent, itemType: string) {
         if (!inherits(itemType, "_graphical")) {
@@ -3843,7 +3843,7 @@ export function breakReferenceCycles({
     // Else the node blamed, or, if it is no
     // reference, the first reference written in it, to it or to another node
     // on the cycle, which is where the author wrote the cycle (`$P.x` in
-    // `<point name="P">($P.x+1, 2)</point>`, DIAG-4). The first written in
+    // `<point name="P">($P.x+1, 2)</point>`, DIAGNOSTICS-2.4). The first written in
     // the most other nodes on the cycle is chosen: with that point in a
     // `<repeatForSequence>` blamed, after a `<p>$P.y</p>`, `$P.y` is to the
     // point but not on the cycle, and making it the error would leave the
@@ -3911,7 +3911,7 @@ export function breakReferenceCycles({
             branchNamed !== undefined
                 ? nodeFor(branchNamed)
                 : targetOf(component);
-        // a typed list made from a `<list>` is named as written (DIAG-2)
+        // a typed list made from a `<list>` is named as written (DIAGNOSTICS-2.2)
         const named = target
             ? target.componentType === "_copy"
                 ? typeOf(target)

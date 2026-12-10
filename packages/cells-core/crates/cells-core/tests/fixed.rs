@@ -195,7 +195,7 @@ fn a_literal_fixed_point_follows_the_point_it_references() {
 }
 
 // `fixed` and `fixLocation` are inherited from the nearest element around
-// that gives them (ADR 0022; CTX-5 of the principles): a container's
+// that gives them (ADR 0022; INHERITANCE-1.5 of the principles): a container's
 // content is fixed with the container unless it says otherwise.
 
 #[test]

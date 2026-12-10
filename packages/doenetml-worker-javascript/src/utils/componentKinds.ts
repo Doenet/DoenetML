@@ -1,5 +1,5 @@
 /**
- * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (COLL-4, D46
+ * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (LISTS-2.5, D46
  * part 2): every component an author writes is of one of three kinds.
  *
  * - **A value** stands for a value: `<math>`, `<number>`, `<integer>`,
@@ -70,7 +70,7 @@ function baseValueType(
  * `undefined` for a tag not known, or for an input whose value's type isn't
  * known at load. The type of a `<slider>`'s or `<choiceInput>`'s value is
  * not its tag's but its own, decided from the DoenetML when it loads
- * (`propertyTypes`, its `doenetAttributes.propertyTypes`, TYPE, D45).
+ * (`propertyTypes`, its `doenetAttributes.propertyTypes`, TYPES-1.1, D45).
  */
 export function kindOfComponentType(
     componentType: string,

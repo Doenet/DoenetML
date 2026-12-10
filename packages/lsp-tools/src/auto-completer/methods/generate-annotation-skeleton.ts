@@ -6,7 +6,7 @@ const CURSOR_MARKER = "__ANNOTATION_SKELETON_CURSOR__";
 
 /**
  * The graphical components an annotation skeleton covers, as their tags are
- * written: tag names are matched exactly (NAME-0, D51), so a `<Point>`, which
+ * written: tag names are matched exactly (NAMES-1.1, D51), so a `<Point>`, which
  * is no component (`doenet-e0002`), gets no annotation. Each is reported
  * (`GraphicalComponent.type`) lower-cased, the key the templates below use.
  */

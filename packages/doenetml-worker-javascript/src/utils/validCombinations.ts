@@ -1,5 +1,5 @@
 /**
- * A choice never fails by chance (SEL-4, D39): when a valid choice exists,
+ * A choice never fails by chance (CHOICES-2.4, D39): when a valid choice exists,
  * one is found.
  *
  * A select whose combinations are constrained (`excludeCombinations`, or
@@ -135,7 +135,7 @@ export function drawValidCombination(
 
 /**
  * The coprime combinations of positive integers, found without looking at
- * every combination (SEL-4): a `<selectFromSequence coprime>` whose valid
+ * every combination (CHOICES-2.4): a `<selectFromSequence coprime>` whose valid
  * combinations are rare (1 and the even numbers, three at a time) has far
  * too many combinations to go through, but they can be counted.
  *

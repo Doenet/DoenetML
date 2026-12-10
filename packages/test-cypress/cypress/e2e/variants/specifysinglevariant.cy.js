@@ -50,7 +50,7 @@ describe(
       item is a select of texts in every option, so it names a text (#2450).
       A one-pick select stands for what it picks, so a select of numbers here
       would be a number in one option and a text in the others, an error
-      (#2745 item 3, COLL-1, D74) -->
+      (#2745 item 3, LISTS-1.3, D74) -->
       <option><p name="par">Chosen letter: <select name="item"><option><selectFromSequence type="letters" to="g" /></option></select></p></option>
       <option><p name="par">Variable: <select type="text" name="item">u v w x z y</select></p></option>
     </select>

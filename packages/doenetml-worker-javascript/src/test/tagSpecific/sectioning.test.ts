@@ -3260,13 +3260,13 @@ describe("Sectioning tag tests @group3", async () => {
     // genuine cycle. Not waiting would number the section before the
     // sections the composite makes, and the count would run away. It stopped
     // the document; it is `doenet-e0005` at the reference, and the rest
-    // renders (#2614 item 2, NAME-7, D14). A cycle through what a composite
+    // renders (#2614 item 2, NAMES-1.7, D14). A cycle through what a composite
     // counts is found at load; one through a `condition`, which can only
     // flip a case, is left to the run time, and the load backstop blames the
     // reference when it throws (D61 decision 1, D57).
     it(
         "a composite before a section that reads the section's number and may make a section: an error at the reference",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             for (const [doenetML, reference] of [
                 [
@@ -4034,13 +4034,13 @@ describe("Sectioning tag tests @group3", async () => {
     // A `<conditionalContent>`'s `condition` attribute, a `<case
     // condition>` and a `<boolean>` reading a section's number after
     // sections in a group agree: at load, after a section is added before
-    // it, and after a reload (#2623 item 2, DIAG-6, SAVE-1). #2618's review
+    // it, and after a reload (#2623 item 2, DIAGNOSTICS-2.6, SAVING-2.1). #2618's review
     // read "one" while `s` was 3, from the text of the `<p>` the case holds,
     // which is made, and withheld, whatever the condition: it was never
     // shown.
     it(
         "a condition reading a section's number agrees with the number",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
             const doenetML = `
     <booleanInput name="bi"/>

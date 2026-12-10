@@ -105,7 +105,7 @@ spec! {
         expect { "c.numItems" = 1 }
     }
 
-    // COLL-4, D83.
+    // LISTS-2.5, D83.
     case "a list of components takes references, nesting and an index that changes" {
         doenet r#"<graph>
                     <circle name="c1" center="(0,0)" radius="1"/><circle name="c2" center="(2,0)" radius="3"/>

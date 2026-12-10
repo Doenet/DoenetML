@@ -10,7 +10,7 @@ vi.mock("hyperformula");
  * One description of a collection at load (`utils/dast/collectionsAtLoad.ts`,
  * #2712 item 2): every pass reads a collection's items the same way, the
  * passes that run before the sugar (the type of a `<list>`, D46 part 1) as
- * those after it (the type of a `<sort>`'s items, COLL-4).
+ * those after it (the type of a `<sort>`'s items, LISTS-2.5).
  */
 describe("one description of a collection at load @group4", () => {
     async function load(doenetML: string) {
@@ -98,8 +98,8 @@ describe("one description of a collection at load @group4", () => {
     });
 
     it(
-        "an index into a sort is one of its items in a sort too (COLL-4)",
-        { tags: principle("COLL-4") },
+        "an index into a sort is one of its items in a sort too (LISTS-2.5)",
+        { tags: principle("LISTS-2.5") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -111,7 +111,7 @@ describe("one description of a collection at load @group4", () => {
             );
             expect(errors.map((d: any) => d.code)).toEqual(["doenet-e0076"]);
             // any of the items may be picked, so the message names a math,
-            // not the `3` written first (DIAG-3), and doesn't ask for a `type`
+            // not the `3` written first (DIAGNOSTICS-2.3), and doesn't ask for a `type`
             // on this `<sort>`, which holds no text to read
             expect(errors[0].message).toContain("a `<math>` and a `<text>`");
             expect(errors[0].message).not.toContain("`3`");
@@ -120,8 +120,8 @@ describe("one description of a collection at load @group4", () => {
     );
 
     it(
-        "an index in a repeat's for is one of the items (COLL-5)",
-        { tags: principle("COLL-5") },
+        "an index in a repeat's for is one of the items (REPEATS-2.1)",
+        { tags: principle("REPEATS-2.1") },
         async () => {
             // the value is a boolean, as for the whole `$sh`, not a blank math
             const typed = await load(`
@@ -145,16 +145,16 @@ ${repeat}`);
     );
 
     it(
-        "a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, COLL-1, COLL-3)",
-        { tags: principle("COLL-1", "COLL-3") },
+        "a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, LISTS-1.3, LISTS-2.4)",
+        { tags: principle("LISTS-1.3", "LISTS-2.4") },
         async () => {
             // a `<group>`, a `<conditionalContent>` and a one-pick `<select>`
-            // are not collections (COLL-3, D72): they stand for what they hold.
+            // are not collections (LISTS-2.4, D72): they stand for what they hold.
             // Holding one component that is not a collection of those items,
             // in one case beside a collection in another, the name's type
             // differs with the case shown, so `doenet-e0094`, in the tag form
             // (`<list extend="$cc.x"/>`) as in the bare form
-            // (`<list>$cc.x</list>`, REF-1). The tag form took the two for
+            // (`<list>$cc.x</list>`, REFERENCES-1.2). The tag form took the two for
             // collections of the same items, with no message
             const doenetMLOf = (
                 first: string,
@@ -226,8 +226,8 @@ ${list}
     );
 
     it(
-        "a wrapper of one in a branch is compared as what it stands for, by the every-branch rule (COLL-3, D72, D74 amendment)",
-        { tags: principle("COLL-3") },
+        "a wrapper of one in a branch is compared as what it stands for, by the every-branch rule (LISTS-2.4, D72, D74 amendment)",
+        { tags: principle("LISTS-2.4") },
         async () => {
             // a `<group>` of one component (not counting blank text, a comment
             // or a `<setup>`) stands for that component, and a one-shown-thing
@@ -339,9 +339,9 @@ ${uses}`;
             // read through in every branch, not only to make names alike: a
             // group of one math is a math beside a group of two (a container),
             // as a `<math>` is, and a one-pick select of a point is a point
-            // beside a select of several points (a collection, COLL-1), as a
-            // `<point>` is (D74 item 1, COLL-3), in both orders, bare and in
-            // the tag form (REF-1; a `<math>` made from it is `doenet-e0094`
+            // beside a select of several points (a collection, LISTS-1.3), as a
+            // `<point>` is (D74 item 1, LISTS-2.4), in both orders, bare and in
+            // the tag form (REFERENCES-1.2; a `<math>` made from it is `doenet-e0094`
             // too, #2781 decision 1: it was `doenet-e0064`). Bare, both pairs
             // loaded with no `e0094`, compared by their tags alone
             for (const [first, second, tag, tagCode] of [
@@ -376,7 +376,7 @@ ${uses}`;
                     }
                 }
             }
-            // Nested choosers (#2745 item 3, decided by COLL-1 and D74 item 1):
+            // Nested choosers (#2745 item 3, decided by LISTS-1.3 and D74 item 1):
             // a one-shown-thing stands for what it shows, so a one-pick select
             // of texts and one of numbers are a text and a number, which differ,
             // and one whose options hold a math and a text is a container,
@@ -448,7 +448,7 @@ ${uses}`;
                 expect(diagnostics).toEqual(["doenet-e0094"]);
             }
             // a conditional content whose case holds a group of two stands
-            // for that group, a container (COLL-1, COLL-3): alike with a
+            // for that group, a container (LISTS-1.3, LISTS-2.4): alike with a
             // group of two, as two groups are (`e0094` on `main`, by tag), and
             // not with a math
             for (const [second, codes] of [
@@ -510,8 +510,8 @@ ${uses}`;
     );
 
     it(
-        "a tag made from a chooser follows the one definition of a one-shown-thing (D72 item 5, COLL-1)",
-        { tags: principle("COLL-1") },
+        "a tag made from a chooser follows the one definition of a one-shown-thing (D72 item 5, LISTS-1.3)",
+        { tags: principle("LISTS-1.3") },
         async () => {
             // `numToSelect` written as anything but a literal `1` (`01`) is a
             // collection, so a `<math>` made from it is `doenet-e0064`, as a

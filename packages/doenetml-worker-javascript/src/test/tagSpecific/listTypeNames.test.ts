@@ -226,8 +226,8 @@ describe("the type a <list> names (D83) @group3", async () => {
     });
 
     it(
-        "the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)",
-        { tags: principle("TYPE-1") },
+        "the items of a list of a type written are of that type, read through a reference or written in another list (TYPES-2.1)",
+        { tags: principle("TYPES-2.1") },
         async () => {
             const { component, diagnostics } = await load(`
     <graph>
@@ -252,8 +252,8 @@ describe("the type a <list> names (D83) @group3", async () => {
     );
 
     it(
-        "a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPE-1)",
-        { tags: principle("TYPE-1") },
+        "a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPES-2.1)",
+        { tags: principle("TYPES-2.1") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <graph>

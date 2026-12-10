@@ -57,7 +57,7 @@ export class Ol extends BlockComponent {
         });
     }
     static componentType = "ol";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -272,7 +272,7 @@ export class Li extends BaseComponent {
         });
     }
     static componentType = "li";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

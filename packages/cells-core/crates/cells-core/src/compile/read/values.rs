@@ -83,7 +83,7 @@ impl<'a> SourceReader<'a> {
         ty.value_kind()
     }
 
-    /// A number attribute's value (VAL-6 to VAL-8, ADR 0113): a literal
+    /// A number attribute's value (ATTRIBUTES-1.1 to ATTRIBUTES-1.3, ADR 0113): a literal
     /// number or a single reference; an expression over references or
     /// elements, read as math and recomputed from them, which takes a
     /// write as a `<math>` does; plain text that is a number as math
@@ -164,7 +164,7 @@ impl<'a> SourceReader<'a> {
                     }
                 }
                 // An element is content no literal holds: not one value
-                // with the element dropped (COMP-1).
+                // with the element dropped (PLACEMENT-1.1).
                 NodeKind::Element if !self.is_presentation_child(n) => return Ok(None),
                 _ => {}
             }
@@ -242,7 +242,7 @@ impl<'a> SourceReader<'a> {
 
     /// A list of scalars ([`AttrKind::Scalars`](crate::components::AttrKind::Scalars)): items separated by spaces, as
     /// DoenetML writes a list, each a literal number, one reference, or an
-    /// expression of them (`xs="2$n+1 1"`, VAL-8, ADR 0113) recomputed
+    /// expression of them (`xs="2$n+1 1"`, ATTRIBUTES-1.3, ADR 0113) recomputed
     /// from its references. Spaces inside brackets, or around an operator
     /// between two operands (`$a - $b`), do not end an item; `-$b` after a
     /// space starts one. A comma, or text that is no math, is refused.
@@ -451,7 +451,7 @@ pub(crate) enum ValueKind {
 }
 
 /// A literal value: `true`, `false` (in any case, as every keyword in an
-/// attribute's value is; NAME-0, D51) or a number as math text reads one
+/// attribute's value is; NAMES-1.1, D51) or a number as math text reads one
 /// (`number_as_math`: `0.001` is a number; `1e-3` is math, `1·e − 3`).
 pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
     if text.eq_ignore_ascii_case("true") {

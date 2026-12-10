@@ -590,7 +590,7 @@ describe("list messages and arguments @group3", async () => {
 
         it(
             "a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (D81 item 5)",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
@@ -628,7 +628,7 @@ describe("list messages and arguments @group3", async () => {
                     texts.push(await textOf(name));
                 }
                 // a case holding several components without a written
-                // `<group>` is a wrapper of several too (COLL-3), so the same
+                // `<group>` is a wrapper of several too (LISTS-2.4), so the same
                 // (D81 item 5)
                 expect(texts).eqls([
                     "＿",
@@ -921,7 +921,7 @@ describe("list messages and arguments @group3", async () => {
 
         it(
             "stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const doenetML = `
     <function name="f2" variables="x y">x+y</function>
@@ -970,7 +970,7 @@ describe("list messages and arguments @group3", async () => {
                     });
                 }
                 // A case holding several components (a math and a list, or
-                // three maths) is a wrapper of several, a container (COLL-3),
+                // three maths) is a wrapper of several, a container (LISTS-2.4),
                 // so `$mix` given to a function is a type mix, a blank with
                 // `doenet-w0203`, whichever case shows (D81 item 5, #2731 item
                 // 20). #2717 had it spread them (18, then 6); that predates D81
@@ -1007,8 +1007,8 @@ describe("list messages and arguments @group3", async () => {
         );
 
         it(
-            "with no case shown gives none, and a one-pick select stands for its pick (COLL-3, DIAG-1)",
-            { tags: principle("COLL-3", "DIAG-1") },
+            "with no case shown gives none, and a one-pick select stands for its pick (LISTS-2.4, DIAGNOSTICS-2.1)",
+            { tags: principle("LISTS-2.4", "DIAGNOSTICS-2.1") },
             async () => {
                 const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
@@ -1038,7 +1038,7 @@ describe("list messages and arguments @group3", async () => {
                 expect(await textOf("p3")).eq("3");
                 expect(await textOf("p4")).eq("7");
                 expect(await textOf("p5")).eq("7");
-                // a `<group>` of one list stands for the list (COLL-3), which
+                // a `<group>` of one list stands for the list (LISTS-2.4), which
                 // spreads: two arguments to a function of one (#2794)
                 expect(await textOf("p6")).eq("＿");
                 // several components shown, in a case or a `<group>`, are a

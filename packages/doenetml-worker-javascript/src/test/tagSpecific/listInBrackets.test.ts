@@ -936,9 +936,9 @@ describe("A list in brackets @group3", async () => {
 
     it(
         "an interval written with more than two endpoints is a blank with a warning",
-        { tags: principle("VAL-5", "DIAG-4") },
+        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.4") },
         async () => {
-            // VAL-5: a blank the DoenetML decides has a diagnostic; it is
+            // VALUES-1.2: a blank the DoenetML decides has a diagnostic; it is
             // written, so a warning. A list in the brackets is its items.
             const doenetML = `
     <mathInput name="n" prefill="2" />
@@ -974,7 +974,7 @@ describe("A list in brackets @group3", async () => {
             }
             const message = (count: number) =>
                 `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. For a tuple or an array of the values, put them in brackets of one kind, as in \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
-            // once, at the math written, not at a copy of it (DIAG-4)
+            // once, at the math written, not at a copy of it (DIAGNOSTICS-2.4)
             const warningOf = (name: string, count: number) => {
                 const source = doenetML.match(
                     new RegExp(
@@ -1143,8 +1143,8 @@ describe("A list in brackets @group3", async () => {
     });
 
     it(
-        "an input bound to a math with a list in angle brackets types over the value it shows (INT-1)",
-        { tags: principle("INT-1") },
+        "an input bound to a math with a list in angle brackets types over the value it shows (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
@@ -1184,8 +1184,8 @@ describe("A list in brackets @group3", async () => {
     );
 
     it(
-        "an input bound to the math types over the value it shows (INT-1)",
-        { tags: principle("INT-1") },
+        "an input bound to the math types over the value it shows (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             // The math shows its value with the empty list taken out; typing
             // over it writes back as typing over `(＿, x)` did before.
@@ -1247,8 +1247,8 @@ describe("A list in brackets @group3", async () => {
     );
 
     it(
-        "text typed into the math stays as a list in it changes its count, and after a reload (INT-1)",
-        { tags: principle("INT-1") },
+        "text typed into the math stays as a list in it changes its count, and after a reload (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             // Typing over the text of the math writes the text; the list's items
             // are read again when its count changes, the text typed is kept.

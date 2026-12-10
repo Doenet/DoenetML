@@ -234,7 +234,7 @@ impl<'c> Builder<'c> {
 
     /// The slot a `$ref` inside symbolic math names, and whether it holds
     /// an expression (then the slot is the referent's math cell). A text
-    /// is the expression it writes, parsed in the tick (REF-5, ADR 0064
+    /// is the expression it writes, parsed in the tick (REFERENCES-2.2, ADR 0064
     /// §3), as the template graph binds it.
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
         let slot = self.one_ref(plan, scope)?;
@@ -250,7 +250,7 @@ impl<'c> Builder<'c> {
 
     /// The slot a `$ref` inside math lowered to numbers names: one cell. A
     /// text is the number it writes, read in the tick
-    /// (`SymKind::TextAsNumber`; REF-5, ADR 0064 §3), as the template graph
+    /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as the template graph
     /// reads it.
     fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;

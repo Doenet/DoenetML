@@ -210,7 +210,7 @@ export default class Award extends BaseComponent {
         // Set by the `<answer>` sugar, not by authors, on an `<award copy>`
         // in an answer with no response, so that the references its copied
         // children hold are potential responses, as those of the award
-        // written out are (ANS-2, CPY-1, `Answer.js`).
+        // written out are (ANSWERS-1.2, COPIES-1.1, `Answer.js`).
         attributes._referencesArePotentialResponses = {
             createPrimitiveOfType: "boolean",
             excludeFromSchema: true,
@@ -220,7 +220,7 @@ export default class Award extends BaseComponent {
         // `<answer>` this award belongs to, for an award that is not a child
         // of the answer as written (one held by a composite in the answer, or
         // an `<award copy>`), so that its plain text is read as the answer's
-        // type, as that of an award written in the answer is (ANS-4, D55;
+        // type, as that of an award written in the answer is (ANSWERS-1.3, D55;
         // #1874, #2657 item 5). The answer's sugar also sets it on the awards
         // of an `<answer copy>`, written or made, whose own attributes may
         // not carry the type (#2657 item 9).
@@ -1067,7 +1067,7 @@ function evaluateLogicDirectlyFromChildren({ dependencyValues, usedDefault }) {
  * An `<award copy>` holds its source's content as the source's sugar read it:
  * plain text wrapped in the type of the source's answer, or a math outside
  * one. A copy in an answer of another type reads that plain text as its own
- * answer's type instead, as the award written out there would (CPY-1, ANS-4;
+ * answer's type instead, as the award written out there would (COPIES-1.1, ANSWERS-1.3;
  * #2657 item 5). Only a wrapper the sugar made is changed, never a tag the
  * author wrote (which `doenet-w0205` reports).
  */
@@ -1095,7 +1095,7 @@ function addResponsesToDescendantsWithReference(components, reference) {
         // A reference that names nothing gets the placeholder resolution every
         // unresolvable reference shares. It is a blank, which equals nothing,
         // so it marks no reference as a response, not even another one that
-        // names nothing (VAL-5, D37; #1853).
+        // names nothing (VALUES-1.2, D37; #1853).
         return;
     }
     for (let component of components) {

@@ -8,7 +8,7 @@
  *   `$a.submittedResponses.mi`, `$a.submittedResponses.sec1.m` where `m`
  *   alone is ambiguous, `$a.submittedResponses.r[2].mi` for an input a
  *   `<repeat>` makes. The path is resolved here by the reference resolver,
- *   from the answer, to check it and to type the field (TYPE); a path that
+ *   from the answer, to check it and to type the field (TYPES-1.1); a path that
  *   names nothing, names more than one component, or names a component that
  *   is not one of the answer's responses is an error at load
  *   (`doenet-e0101`, D75). Each field path the document writes after an
@@ -149,7 +149,7 @@ export function responseRecordAtLoad({
             : undefined;
     }
 
-    /** Make `copy` an error in its place, with `diagnostic` (DIAG-5). */
+    /** Make `copy` an error in its place, with `diagnostic` (DIAGNOSTICS-2.5). */
     function makeError(
         copy: SerializedComponent,
         diagnostic: DiagnosticRecord,

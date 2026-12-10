@@ -13,14 +13,14 @@ vi.mock("hyperformula");
 
 /**
  * A name or a property after a collection is the collection's own, never
- * each item's (D59, COLL-1, COLL-2; reverting D41 decision 1 for
+ * each item's (D59, LISTS-1.3, LISTS-2.3; reverting D41 decision 1 for
  * collections): `numItems`, `hide`, `fixed`, `disabled` and the properties
  * the tag declares. Anything else names nothing, with `doenet-w0200` at load
  * suggesting an index (`$r.P` → `$r[1].P`), decided by the tag as written,
  * never by how many items it holds. A `<conditionalContent>` and a select
- * that picks one stand for what they show (COMP-11), and a `<group>` holding
- * one collection stands for it (COLL-3). Each document is loaded with and
- * without list forms (COMP-4), and again after a reload (DIAG-6).
+ * that picks one stand for what they show (CHOICES-1.5), and a `<group>` holding
+ * one collection stands for it (LISTS-2.4). Each document is loaded with and
+ * without list forms (LISTS-2.2), and again after a reload (DIAGNOSTICS-2.6).
  */
 
 type Result = { texts: Record<string, string>; diagnostics: string[] };
@@ -165,10 +165,10 @@ describe("A name or a property after a collection names nothing (D59)", () => {
 
     it(
         "after a collect, even for a name it holds once",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             // Before: the collected `A` built as a composite, and a blank as a
-            // list form (COMP-4), with no diagnostic either way.
+            // list form (LISTS-2.2), with no diagnostic either way.
             const { texts, diagnostics } = await both(
                 `<p name="src"><point name="A">(1,2)</point><point>(3,4)</point></p>
 <collect name="c" from="$src" componentType="point"/>
@@ -184,8 +184,8 @@ describe("A name or a property after a collection names nothing (D59)", () => {
     );
 
     it(
-        "is decided by the tag as written, not by how many items it holds (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "is decided by the tag as written, not by how many items it holds (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { texts, diagnostics } = await both(
                 `<number name="n">1</number>
@@ -333,8 +333,8 @@ describe("A name or a property after a collection names nothing (D59)", () => {
     });
 
     it(
-        "after a group holding only a collection, at any depth, as after the collection (COLL-3)",
-        { tags: principle("COLL-2", "COLL-3") },
+        "after a group holding only a collection, at any depth, as after the collection (LISTS-2.4)",
+        { tags: principle("LISTS-2.3", "LISTS-2.4") },
         async () => {
             const { texts, diagnostics } = await both(
                 `<repeat name="r" for="1 2 3" valueName="v"><point name="P">($v,3)</point></repeat>
@@ -464,8 +464,8 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
 });
 
 describe(
-    "A collection followed by the every-branch rule (D59, COMP-11)",
-    { tags: principle("COMP-11") },
+    "A collection followed by the every-branch rule (D59, CHOICES-1.5)",
+    { tags: principle("CHOICES-1.5") },
     () => {
         it("through cases each holding a container holding a list, and a name of different tags in different cases", async () => {
             const repeat = `<repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat>`;
@@ -516,9 +516,9 @@ describe(
             // The value and index of an item are its own, though the item holds
             // only a list; `$cc.r.P` was a blank with no warning, and `$dd.s.x`
             // each pick's `x` (`1, 2`) while the first case is active. `$dd.s`
-            // is a select of several points (a collection, COLL-1) in one case
+            // is a select of several points (a collection, LISTS-1.3) in one case
             // and a one-pick select of a point, which stands for the point
-            // (COLL-1, COLL-3), in the other: its type changes with the case
+            // (LISTS-1.3, LISTS-2.4), in the other: its type changes with the case
             // shown, `doenet-e0094` (D74 item 1), as a select of several beside
             // a `<point>` is. It was `w0200`, as after the collection, from
             // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
@@ -596,8 +596,8 @@ describe("A list's text, LaTeX and value are its entries', not its own (D59)", (
 });
 
 describe(
-    "A one-shown-thing tag stands for what it shows (D59 rule 2, COMP-11)",
-    { tags: principle("COMP-11") },
+    "A one-shown-thing tag stands for what it shows (D59 rule 2, CHOICES-1.5)",
+    { tags: principle("CHOICES-1.5") },
     () => {
         it("a conditionalContent and a select that picks one", async () => {
             const { texts, diagnostics } = await both(
@@ -793,8 +793,8 @@ describe("Names after collections, round 2 (#2638)", () => {
     });
 
     it(
-        "reports nothing more of a reference into a component in error (item 4, DIAG-5)",
-        { tags: principle("DIAG-5") },
+        "reports nothing more of a reference into a component in error (item 4, DIAGNOSTICS-2.5)",
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             // Before: `w0180` "an index cannot select anything in this
             // `<_error>`" for `$s[1]`, `w0104` for `$r[1].hidden`, and `w0200`

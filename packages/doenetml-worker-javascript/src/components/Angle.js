@@ -339,7 +339,7 @@ export default class Angle extends GraphicalComponent {
                     },
                     // whether the points are written in the DoenetML, so one
                     // that is not a point is a warning, or come from values
-                    // that can change, so it is an info (DIAG-2)
+                    // that can change, so it is an info (DIAGNOSTICS-2.2)
                     throughDecidedByDoenetML: {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: ["through"],
@@ -830,7 +830,7 @@ export default class Angle extends GraphicalComponent {
             },
             // An edit reaches what gives the measure: the `radians` or
             // `degrees` written, or the value the angle is made from (an
-            // angle made from a math is that math, D69.3, INT-1). One
+            // angle made from a math is that math, D69.3, INTERACTION-1.1). One
             // measured from three points or two lines is not changed.
             inverseDefinition({
                 desiredStateVariableValues,

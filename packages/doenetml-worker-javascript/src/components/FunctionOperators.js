@@ -337,7 +337,7 @@ export class Derivative extends FunctionBaseOperator {
         // The warning that `variables` drops some of the function's
         // variables (`droppedVariablesDiagnostic`), decided where they are
         // written: a copy (`$d`, `extend`, `copy`, `$$d(1, 2)`'s function)
-        // reports nothing more unless its own tag writes them (DIAG-4).
+        // reports nothing more unless its own tag writes them (DIAGNOSTICS-2.4).
         stateVariableDefinitions.variablesDropInputs = {
             returnDependencies: () => ({
                 numInputsAttr: {
@@ -370,7 +370,7 @@ export class Derivative extends FunctionBaseOperator {
                     attributeName: "derivVariable",
                 },
                 // a copy, linked or not (`$d`, `copy="$d"`), shows its
-                // source's variables, which the source reports (DIAG-4),
+                // source's variables, which the source reports (DIAGNOSTICS-2.4),
                 // unless its tag writes its own
                 shadowSource: {
                     dependencyType: "shadowSource",
@@ -378,11 +378,11 @@ export class Derivative extends FunctionBaseOperator {
                 unlinkedCopySource: {
                     dependencyType: "unlinkedCopySource",
                 },
-                // the tag as written, to quote the attribute (DIAG-3)
+                // the tag as written, to quote the attribute (DIAGNOSTICS-2.3)
                 doenetML: {
                     dependencyType: "doenetML",
                 },
-                // whether the DoenetML decides both counts (DIAG-2), asked
+                // whether the DoenetML decides both counts (DIAGNOSTICS-2.2), asked
                 // of their dimension, as a drag changes a function's
                 // values, not how many inputs it has
                 countsDecidedByDoenetML: {
@@ -875,7 +875,7 @@ export class Derivative extends FunctionBaseOperator {
 
 /**
  * The warning that `variables` (or `variable`) on a `<derivative>` of a
- * function drops some of the function's variables (`doenet-w0251`, DIAG-1):
+ * function drops some of the function's variables (`doenet-w0251`, DIAGNOSTICS-2.1):
  * written there, it sets the derivative's variables, replacing the
  * function's, so `variable="a"` of `f(a, b)` makes a function of `a` alone,
  * and `$$d(1, 2)` a blank. It suggests `derivVariable`, which differentiates
@@ -886,7 +886,7 @@ export class Derivative extends FunctionBaseOperator {
  * one), not a formula written in the derivative, and only when the
  * derivative has fewer variables than the function: renaming or reordering
  * them (`variables="q"` of `f(x)`) gives nothing. A warning when the DoenetML
- * decides both counts, an info when a value decides either (DIAG-2).
+ * decides both counts, an info when a value decides either (DIAGNOSTICS-2.2).
  */
 function droppedVariablesDiagnostic(dependencyValues) {
     const functionChild = dependencyValues.functionChild?.[0];
@@ -925,7 +925,7 @@ function droppedVariablesDiagnostic(dependencyValues) {
     );
     // A variable that is a blank (`variables="$mi"` of an empty or
     // invalid entry) is not given yet, and is not named in a message
-    // (DIAG-3, VAL-5); the count is not the one meant, as `<evaluate>`
+    // (DIAGNOSTICS-2.3, VALUES-1.2); the count is not the one meant, as `<evaluate>`
     // leaves its argument count then.
     if (
         written.length === 0 ||
@@ -987,7 +987,7 @@ function writesVariables(doenetML) {
 
 /**
  * The attribute `name` as written in the opening tag of `doenetML`
- * (`variable="$v"`), so the message quotes what the author wrote (DIAG-3),
+ * (`variable="$v"`), so the message quotes what the author wrote (DIAGNOSTICS-2.3),
  * else `name="value"`.
  */
 function attributeAsWritten(doenetML, name, value) {

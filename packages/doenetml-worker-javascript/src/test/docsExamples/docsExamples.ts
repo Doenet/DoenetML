@@ -207,7 +207,7 @@ export async function loadDocsExample(example: DocsExample) {
                     `${e.code ?? "(no code)"} at line ${e.position?.start?.line ?? "?"} of the example: ${e.message}`,
             );
     } catch (e) {
-        // An example that shows an error must still load (DIAG-5).
+        // An example that shows an error must still load (DIAGNOSTICS-2.5).
         throw Error(
             `The docs example at ${name} (\`${example.lang}\`) does not load: ${e instanceof Error ? e.message : String(e)}`,
             { cause: e },

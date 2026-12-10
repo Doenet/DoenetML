@@ -22,7 +22,7 @@ type VariableFunction = (...args: any[]) => any;
  * An input with no number, such as a tuple (`$$f2((x, y))`, one argument,
  * D81 item 5), can't be compiled. It gives `NaN` at every sample, as the
  * function has no value there, rather than throwing while the document
- * loads (DIAG-5).
+ * loads (DIAGNOSTICS-2.5).
  */
 export function numericInputFunction(input: any): (args: any) => any {
     try {

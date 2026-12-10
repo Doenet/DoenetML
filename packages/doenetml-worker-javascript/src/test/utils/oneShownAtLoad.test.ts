@@ -10,8 +10,8 @@ import type { SerializedComponent } from "../../utils/dast/types";
 /**
  * The one definition of a one-shown-thing at load (`oneShownAtLoad.ts`, D72
  * item 5): a `<conditionalContent>`, a chooser or sampler that picks one,
- * also written with `copy` or `extend` (COLL-1), and a wrapper of one
- * (COLL-3).
+ * also written with `copy` or `extend` (LISTS-1.3), and a wrapper of one
+ * (LISTS-2.4).
  */
 describe("one definition of a one-shown-thing at load", () => {
     const componentInfoObjects = createComponentInfoObjects();
@@ -77,7 +77,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a conditionalContent, also with copy or extend",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const cc = tag("conditionalContent", [tag("case", [tag("math")])]);
             expect(shown(cc)).toBe(true);
@@ -87,7 +87,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a select with no numToSelect or a literal 1; another literal or a reference is a collection",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             expect(shown(tag("select", [option(), option()]))).toBe(true);
             expect(
@@ -115,7 +115,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "the other choosers and samplers pick one by default",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             for (const chooser of [
                 "selectFromSequence",
@@ -148,7 +148,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a copy of a chooser picks as its own count says, else as its source, through a chain of copies",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const one = tag("select", [option(), option()]);
             const two = tag("select", [option(), option()], {
@@ -181,7 +181,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a wrapper of one: a group whose written content is one component",
-        { tags: [...principle("COLL-3"), "internal"] },
+        { tags: [...principle("LISTS-2.4"), "internal"] },
         () => {
             const one = tag("group", [" ", tag("mathList", ["1 2"]), "\n"]);
             const several = tag("group", [
