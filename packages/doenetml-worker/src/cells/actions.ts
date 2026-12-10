@@ -736,7 +736,34 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
                   }
                 : { kind: "none" },
     },
+    // structure viewer group
+    // A paginator's page, turned by the core's `setPage` (`number` the
+    // page, from 1), on the paginator or through its controls.
+    paginator: { setPage: setPage },
+    paginatorControls: { setPage: setPage },
+    // An animation turned on and off, and stepped by its renderer's clock
+    // (ADR 0116).
+    animateFromSequence: coreActs([
+        "startAnimation",
+        "stopAnimation",
+        "toggleAnimation",
+        "advanceAnimation",
+    ]),
 };
+
+/** A paginator's `setPage`, the page `number` asks for. */
+function setPage(
+    _t: CellsTable,
+    c: number,
+    { number }: Record<string, any>,
+): Effect {
+    return {
+        kind: "act",
+        component: c,
+        action: "setPage",
+        args: [Number(number)],
+    };
+}
 
 // A container's button submitting every answer it holds (ADR 0097): the
 // core's action of that name.

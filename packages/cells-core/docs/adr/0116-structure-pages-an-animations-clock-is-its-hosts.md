@@ -46,6 +46,15 @@ tick settles, never later. Nothing in a tick may wait.
 
 ## Consequences
 
+- The host is the renderer (December 2026). The bridge answers calls and
+  cannot send updates unasked (ADR 0020), so a clock in the worker would
+  need a channel the renderer interface does not have. The component is
+  therefore rendered, though it draws nothing: its contract sends
+  `animationOn` and `animationInterval` (outputs only of a rendered
+  component, ADR 0019), and the prototype's renderer sends
+  `advanceAnimation` every `animationInterval` ms while it is on, setting
+  the next timer once the step is answered. An animation whose element is
+  not on the page (on a paginator's page not shown) does not run.
 - An animation runs only where a host drives it: a document loaded with
   `animationOn` shows its first value until the host's first call.
 - Departure: the current core starts an animation whenever `animationOn`

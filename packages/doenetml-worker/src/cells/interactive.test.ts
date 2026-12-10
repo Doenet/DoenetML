@@ -178,6 +178,15 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { order: [], indents: [] },
         ],
     },
+    // structure viewer group
+    paginator: { setPage: [{ number: 2 }] },
+    paginatorControls: { setPage: [{ number: 1 }] },
+    animateFromSequence: {
+        startAnimation: [{}],
+        advanceAnimation: [{}],
+        toggleAnimation: [{}, {}],
+        stopAnimation: [{}],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -264,6 +273,11 @@ const DOC = `
   <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
 </pretzel>
 <parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
+<paginatorControls name="pc" paginator="$pgn"/>
+<paginator name="pgn"><p>page one</p><p>page two</p></paginator>
+<number name="anim">1</number>
+<animateFromSequence name="afs" target="$anim" from="1" to="5"/>
+<module name="mod"><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -396,6 +410,12 @@ const EXPECTED_READS = [
     "parsons.layout",
     "block.solutionRow",
     "block.solutionIndent",
+    // structure viewer group
+    "paginator.currentPage",
+    "paginatorControls.numPages",
+    "paginatorControls.disabled",
+    "animateFromSequence.animationOn",
+    "animateFromSequence.animationInterval",
 ];
 
 beforeAll(async () => {

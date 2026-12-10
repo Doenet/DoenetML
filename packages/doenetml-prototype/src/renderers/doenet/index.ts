@@ -71,3 +71,6 @@ export * from "./code-editor";
 export * from "./pretzel";
 // parsons viewer group
 export * from "./parsons";
+// structure viewer group
+export * from "./paginator";
+export * from "./animate-from-sequence";
