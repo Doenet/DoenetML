@@ -31,7 +31,7 @@ function percent(size: number) {
 }
 
 describe("the tabular <colgroup>", () => {
-    it("is left out entirely when the tabular has no <col> children", () => {
+    it("is left out entirely when the tabular has no <column> children", () => {
         expect(render({ columnSpecs: [] })).not.toContain("<colgroup");
     });
 

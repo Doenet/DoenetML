@@ -9,6 +9,11 @@ import {
     returnHalignValidValues,
     returnValignValidValues,
 } from "../utils/tabularAttributes";
+import { placeColumns } from "../utils/table";
+import { codedDiagnostic } from "../utils/diagnostics";
+
+/** The settings a `<column>` gives a column of a `<tabular>`. */
+const COLUMN_SETTINGS = ["width", "hAlign", "topBorder", "endBorder"];
 
 export default class Tabular extends BlockComponent {
     constructor(args) {
@@ -131,10 +136,12 @@ export default class Tabular extends BlockComponent {
         return [
             // PreTeXt writes the `<col>` elements ahead of the rows, and so
             // does HTML with its `<colgroup>`, so the column group comes first
-            // here as well.
+            // here as well. A `<column>` can be written anywhere among the
+            // rows, though: where it lands depends only on its `colNum` and
+            // the `<column>`s before it (`placeColumns`), not on the rows.
             {
                 group: "columns",
-                componentTypes: ["col"],
+                componentTypes: ["column"],
             },
             {
                 group: "rows",
@@ -153,18 +160,24 @@ export default class Tabular extends BlockComponent {
             }),
         );
 
-        // The settings authored on the `<col>` children, in order, with no
-        // padding: one entry per `<col>` and `null` for every attribute the
-        // author left off. This is what a `<cell>` consults when it falls back
-        // to its column, so it deliberately does not depend on the rows —
-        // `columnSpecs`, below, is the padded version and would drag the row
-        // children into every cell's alignment computation.
+        // The settings authored on the `<column>` children, indexed by the
+        // column each lands at (`placeColumns`: its `colNum`, or one past the
+        // previous `<column>`). It runs only through the last column a
+        // `<column>` lands at, and a column before that which no `<column>`
+        // lands at is `null`. Two `<column>`s that land at
+        // the same column are merged setting by setting, the later non-null
+        // value winning, and a setting the author left off is `null`.
+        // This is what a `<cell>` consults when it falls back to its column,
+        // so it deliberately does not depend on the rows — `columnSpecs`,
+        // below, is the padded version and would drag the row children into
+        // every cell's alignment computation.
         stateVariableDefinitions.columnAttributes = {
             returnDependencies: () => ({
                 columnChildren: {
                     dependencyType: "child",
                     childGroups: ["columns"],
                     variableNames: [
+                        "colNum",
                         "width",
                         "hAlign",
                         "topBorder",
@@ -173,15 +186,30 @@ export default class Tabular extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
+                const { columnChildren } = dependencyValues;
+                const colIndices = placeColumns(columnChildren);
+                const columnAttributes = [];
+                for (const [i, column] of columnChildren.entries()) {
+                    const colIndex = colIndices[i];
+                    if (colIndex === null) {
+                        continue;
+                    }
+                    const previous = columnAttributes[colIndex];
+                    const merged = {};
+                    for (const setting of COLUMN_SETTINGS) {
+                        merged[setting] =
+                            column.stateValues[setting] ??
+                            previous?.[setting] ??
+                            null;
+                    }
+                    columnAttributes[colIndex] = merged;
+                }
+                // A hole would not survive serialization as one; spell it.
                 return {
                     setValue: {
-                        columnAttributes: dependencyValues.columnChildren.map(
-                            (column) => ({
-                                width: column.stateValues.width ?? null,
-                                hAlign: column.stateValues.hAlign ?? null,
-                                topBorder: column.stateValues.topBorder ?? null,
-                                endBorder: column.stateValues.endBorder ?? null,
-                            }),
+                        columnAttributes: Array.from(
+                            columnAttributes,
+                            (entry) => entry ?? null,
                         ),
                     },
                 };
@@ -190,7 +218,7 @@ export default class Tabular extends BlockComponent {
 
         stateVariableDefinitions.numColumns = {
             description:
-                "Number of columns in the tabular layout: the number of col components, or the furthest any single row reaches counting each cell's colSpan, whichever is larger.",
+                "Number of columns in the tabular layout: the furthest column any column component lands at, or the furthest any single row reaches counting each cell's colSpan, whichever is larger.",
             public: true,
             shadowingInstructions: {
                 createComponentOfType: "integer",
@@ -242,23 +270,81 @@ export default class Tabular extends BlockComponent {
             definition({ dependencyValues }) {
                 const { columnAttributes, numColumns } = dependencyValues;
                 if (columnAttributes.length === 0) {
-                    // No `<col>` children: stay out of the renderer's way
+                    // No `<column>` lands anywhere: stay out of the renderer's way
                     // entirely rather than emitting a row of empty specs.
                     return { setValue: { columnSpecs: [] } };
                 }
                 const columnSpecs = [];
                 for (let i = 0; i < numColumns; i++) {
                     columnSpecs.push(
-                        columnAttributes[i] ?? {
-                            width: null,
-                            hAlign: null,
-                            topBorder: null,
-                            endBorder: null,
-                        },
+                        columnAttributes[i] ??
+                            Object.fromEntries(
+                                COLUMN_SETTINGS.map((setting) => [
+                                    setting,
+                                    null,
+                                ]),
+                            ),
                     );
                 }
                 return { setValue: { columnSpecs } };
             },
+        };
+
+        // A `<tabular>` renders its rows, not its `<column>`s: a `<column>`
+        // contributes settings, which reach the renderer through
+        // `columnSpecs`. A `<tabular>` is built row by row, so the cells of a
+        // `<column>` are ignored, with a warning. The warning is a condition
+        // diagnostic, so it goes away once the column has no cells, as when
+        // they come from a `<conditionalContent>` that stops showing them.
+        stateVariableDefinitions.childIndicesToRender = {
+            returnDependencies: () => ({
+                allChildren: {
+                    dependencyType: "child",
+                    includeAllChildren: true,
+                },
+                columnChildren: {
+                    dependencyType: "child",
+                    childGroups: ["columns"],
+                    variableNames: ["prescribedCellsWithRowNum"],
+                },
+            }),
+            definition({ dependencyValues }) {
+                const columnIndices = new Set(
+                    dependencyValues.columnChildren.map(
+                        (column) => column.componentIdx,
+                    ),
+                );
+                const childIndicesToRender = [];
+                for (const [
+                    ind,
+                    child,
+                ] of dependencyValues.allChildren.entries()) {
+                    if (!columnIndices.has(child?.componentIdx)) {
+                        childIndicesToRender.push(ind);
+                    }
+                }
+
+                const conditionDiagnostics = [];
+                for (const column of dependencyValues.columnChildren) {
+                    if (
+                        column.stateValues.prescribedCellsWithRowNum.length > 0
+                    ) {
+                        conditionDiagnostics.push(
+                            codedDiagnostic({
+                                type: "warning",
+                                code: "doenet-w0266",
+                                position: column.position || undefined,
+                            }),
+                        );
+                    }
+                }
+
+                return {
+                    setValue: { childIndicesToRender },
+                    conditionDiagnostics,
+                };
+            },
+            markStale: () => ({ updateRenderedChildren: true }),
         };
 
         // stateVariableDefinitions.numRows = {

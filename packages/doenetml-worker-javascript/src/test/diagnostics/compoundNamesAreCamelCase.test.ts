@@ -120,8 +120,8 @@ const RENAMED_ATTRIBUTES: {
     {
         newName: "hAlign",
         oldName: "halign",
-        componentType: "col",
-        doenetML: `<tabular><col name="co" hAlign="end"/><row><cell>a</cell></row></tabular><p name="p">$co.hAlign</p>`,
+        componentType: "column",
+        doenetML: `<tabular><column name="co" hAlign="end"/><row><cell>a</cell></row></tabular><p name="p">$co.hAlign</p>`,
         text: "end",
     },
     {

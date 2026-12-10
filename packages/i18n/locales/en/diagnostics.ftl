@@ -3693,3 +3693,6 @@ parsons-empty-block = A `<block>` has no content, so a student sees an empty blo
 # $text is the shared content of the two blocks, which is never translated.
 parsons-duplicate-blocks =
     Two blocks have the same content ({ $text }), so a student cannot tell them apart and an answer that looks correct may be marked incorrect. Make them different, or put them next to each other inside an `<anyOrder>`.
+
+tabular-column-cells-ignored =
+    The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.

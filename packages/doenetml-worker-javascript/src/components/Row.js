@@ -265,8 +265,8 @@ export default class Row extends BaseComponent {
         // the author wrote `hAlign` on this `<row>`. `hAlign` above cannot
         // answer this, because it has already folded in the `<tabular>`'s
         // value, and a cell has to tell the two apart — PreTeXt resolves a
-        // cell's alignment as cell, then row, then col, then tabular, so a
-        // `<col hAlign>` outranks a `<tabular hAlign>` but not a `<row
+        // cell's alignment as cell, then row, then column, then tabular, so a
+        // `<column hAlign>` outranks a `<tabular hAlign>` but not a `<row
         // hAlign>`.
         stateVariableDefinitions.authoredHalign = {
             returnDependencies: () => ({
@@ -294,7 +294,7 @@ export default class Row extends BaseComponent {
 
         // Where each cell of the row starts, counting the `colSpan` of the
         // cells before it, and how far the row reaches in total. A `<cell>`
-        // reads its own entry out of this to find the `<col>` that applies to
+        // reads its own entry out of this to find the `<column>` that applies to
         // it; the `<tabular>` takes the maximum of `numColumns` over its rows
         // to know how many columns the table has.
         stateVariableDefinitions.cellColumnIndices = {

@@ -160,7 +160,7 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
         component: PretextComponent.Spreadsheet,
     },
     // `<tabular>`/`<row>`/`<cell>` keep their names in PreTeXt, but not their
-    // attribute spellings, and a `<col>` has to be written from the
+    // attribute spellings, and a PreTeXt `<col>` has to be written from the
     // `<tabular>`'s `columnSpecs` — so they cannot ride the pass-through
     // fallback.
     tabular: {

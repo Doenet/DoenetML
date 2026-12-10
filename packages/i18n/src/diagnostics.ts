@@ -340,6 +340,7 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0263": "parsons-single-solution-block",
     "doenet-w0264": "parsons-empty-block",
     "doenet-w0265": "parsons-duplicate-blocks",
+    "doenet-w0266": "tabular-column-cells-ignored",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

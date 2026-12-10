@@ -7,7 +7,7 @@ import { getBlockMarginWithOptionalTopSuppression } from "./utils/nonInlineMedia
 import { useRecordVisibilityChanges } from "../../utils/visibility";
 import { tabularColumnEdgeProperties } from "./utils/tabularCellPadding";
 
-/** One entry of `<tabular>`'s `columnSpecs`, i.e. one `<col>`'s settings. */
+/** One entry of `<tabular>`'s `columnSpecs`, i.e. one column's `<column>` settings. */
 interface ColumnSpec {
     /** A `componentSize`: `{ size, isAbsolute }`, or `null` if unset. */
     width: any;
@@ -96,13 +96,13 @@ export default React.memo(function Tabular(props: UseDoenetRendererProps) {
     // We intentionally leave that visual quirk unchanged for now to avoid adding
     // table-specific list-item layout rules without a stronger product need.
 
-    // `<col>` settings are delivered on the `<tabular>` rather than as
+    // `<column>` settings are delivered on the `<tabular>` rather than as
     // rendered children, because HTML wants them in a `<colgroup>` ahead of
     // the rows and the worker has already padded them out to one entry per
     // column. Only `width` and `topBorder` are drawn here. A column's
-    // `hAlign` cannot be: `text-align` is not one of the few properties a
-    // `<col>` passes on to its cells. Its `endBorder` could be — a border on
-    // a `<col>` is drawn, and in the collapsing border model it even beats a
+    // `hAlign` cannot be: `text-align` is not one of the few properties an
+    // HTML `<col>` passes on to its cells. Its `endBorder` could be — a border
+    // on an HTML `<col>` is drawn, and in the collapsing border model it even beats a
     // cell that asks for no border at all — but that is exactly why it is
     // not: a `<cell endBorder="none">` has to be able to leave a gap in its
     // column's rule. The worker inherits both settings into the cells
