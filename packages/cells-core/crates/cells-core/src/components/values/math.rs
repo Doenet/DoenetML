@@ -21,6 +21,11 @@ component! {
         /// them, which outlining settles as itself whatever its text
         /// (`<coords extend="$P.coords"/>`, `<coords>(1, 2)</coords>`).
         "coords" => MathKind::Coords => .settle(Settle::FromMathText(coords_settled)),
+        // inputs-ode group
+        /// `<rightHandSide>`: a `<math>` that is an equation of the
+        /// `<odeSystem>` it sits in (ADR 0114).
+        "rightHandSide" => MathKind::Math => .roles(&[crate::components::Role::RightHandSide])
+            .settle(Settle::FromMathText(right_hand_side_settled)),
     }
     flags: [copyable],
     text: Math(expr, value),
@@ -110,6 +115,12 @@ pub(crate) enum MathKind {
     Math,
     /// A `<coords>`: `createVectors` always on.
     Coords,
+}
+
+// inputs-ode group
+/// A right-hand side is one whatever its text.
+fn right_hand_side_settled(_: &[Token]) -> ComponentType {
+    ComponentType::RightHandSide
 }
 
 /// A coords is a coords whatever its text.

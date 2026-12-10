@@ -448,6 +448,12 @@ impl ComponentType {
             SlopeField | VectorField => object(),
             // What an answer records beside its inputs (ADR 0098).
             ConsiderAsResponses => object(),
+            // inputs-ode group
+            // An ODE system holds its solutions (ADR 0114); a right-hand
+            // side is a math.
+            OdeSystem => object(),
+            RightHandSide => value(&[Math]),
+            CodeEditor => input("value", Text),
 
             // Lists (ADR 0041).
             NumberList

@@ -1,0 +1,232 @@
+//! `<odeSystem>` and its `<rightHandSide>`s: a system of first-order
+//! ODEs and its numerical solution (ADR 0114).
+
+use crate::compile::api::*;
+use crate::components::Role;
+use crate::components::define::*;
+use crate::components::values::curve::{self, Variable};
+use crate::components::values::math;
+use crate::error::{Error, Result};
+use crate::program::{Post, SymKind};
+
+component! {
+    /// `<odeSystem initialConditions="1"><rightHandSide>a x</rightHandSide>
+    /// </odeSystem>`: dx/dt = a x, x(0) = 1, as the current core's
+    /// `ODESystem.js` holds it. Each `<rightHandSide>` child is one
+    /// equation, for the variable `variables` names in its place (else `x`,
+    /// `y`, `z`, or `x_1`, ... for more than three), in the independent
+    /// variable `independentVariable` (`t`) from
+    /// `initialIndependentVariableValue` (0) on, starting at its entry of
+    /// `initialConditions` (0 without one). Its `numericalSolutions` are a
+    /// math each, a marker the engine evaluates lazily (ADR 0114): the
+    /// same Dormand-Prince integrator as the current core's, in chunks of
+    /// `chunkSize` (10) at `tolerance` (1e-6) with at most `maxIterations`
+    /// (1000) steps each, the solution ending where a chunk stops early.
+    /// A `<function extend="$ode.numericalSolution">`, an `<evaluate>` and
+    /// `$$(ode.numericalSolution)(2)` read one. Before `t0`, at a time no
+    /// number, and everywhere but `t0` when the variables are not
+    /// distinct symbols other than the independent variable, the value is
+    /// missing. `latex` writes the system (and, unless
+    /// `hideInitialCondition`, its initial conditions) as the current
+    /// core's does, each value rounded as its display attributes say. The
+    /// numbered names of the right-hand sides and initial conditions
+    /// (`rhs2`, `initialCondition2`) are not supported: `rhss[2]` and
+    /// `initialConditions[2]` are; nor is the equation `number` attribute.
+    tags: ["odeSystem"],
+    flags: [copyable],
+    default_prop: latex,
+    props {
+        numDimensions: by_planner,
+        independentVariable: by_planner,
+        initialIndependentVariableValue: by_planner,
+        chunkSize: by_planner,
+        tolerance: by_planner,
+        maxIterations: by_planner,
+        hideInitialCondition: by_planner,
+        // The first of each sequence, as the current core's singular names.
+        numericalSolution: by_planner,
+        rhs: by_planner,
+        initialCondition: by_planner,
+        // The system written out, as display math reads it.
+        latex: by_planner { rendered },
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+    }
+    list {
+        names: [numericalSolutions],
+        item: numericalSolution,
+        values: math of Math,
+        sequences: [rhss, initialConditions, variables],
+    }
+    alternate_names {
+        rightHandSide: rhs,
+        rightHandSides: rhss,
+    }
+    attributes {
+        independentVariable: Entries,
+        variables: Entries,
+        initialConditions: Entries,
+        initialIndependentVariableValue: Scalar,
+        chunkSize: Scalar,
+        tolerance: Scalar,
+        maxIterations: Scalar,
+        hideInitialCondition: Content,
+    }
+    planner: Plan(plan),
+}
+
+/// The most equations: the operators read each input's kind in two bits
+/// of a `u128`.
+const MAX_EQUATIONS: usize = (64 - crate::program::ODE_FIXED) / 3;
+
+/// Its equations from its `<rightHandSide>` children, its variables, its
+/// initial conditions, and one `SymKind::OdeSolution` per equation and
+/// one `SymKind::OdeLatex` over them all.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let at = Props::PORTS;
+    let children = ctx.children_playing(Role::RightHandSide);
+    let n = children.len();
+    if n > MAX_EQUATIONS {
+        return Err(Error::Unsupported(format!(
+            "an <odeSystem> of more than {MAX_EQUATIONS} equations"
+        )));
+    }
+    let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
+
+    // Its independent variable: the one written, else `t`.
+    let written_ind = curve::variables_of(
+        ctx,
+        "independentVariable",
+        attrs.independentVariable.clone(),
+    )?;
+    let ind_name = match written_ind.first() {
+        Some(Some(v)) => v.name.clone(),
+        Some(None) => None,
+        None => Some("t".to_string()),
+    };
+    let ind = match written_ind.into_iter().next() {
+        Some(Some(v)) => v.wire,
+        Some(None) => Wire::absent(),
+        None => Wire::from(ctx.symbol("t")),
+    };
+    let ind = wiring.hidden_wire(ind);
+
+    let written = curve::variables_of(ctx, "variables", attrs.variables.clone())?;
+    let vars: Vec<Variable> = curve::n_variables(ctx, written, n);
+    // Warned when the source decides them (DIAG-2): a variable that is
+    // the independent variable, two the same.
+    let names: Vec<&str> = vars.iter().filter_map(|v| v.name.as_deref()).collect();
+    if ind_name.as_deref().is_some_and(|ind| names.contains(&ind)) {
+        ctx.warn(
+            "doenet-w0045",
+            "Variables of `<odeSystem>` must be different than independent variable",
+        );
+    }
+    if (1..names.len()).any(|i| names[..i].contains(&names[i])) {
+        ctx.warn(
+            "doenet-w0046",
+            "Can't define ODE RHS functions with duplicate dependent variable names",
+        );
+    }
+    let vars: Vec<Port> = vars
+        .into_iter()
+        .map(|v| wiring.hidden_wire(v.wire))
+        .collect();
+
+    // Each right-hand side as a math cell, a number one too.
+    let rhss: Vec<Port> = children
+        .iter()
+        .map(|&child| {
+            let expr = ctx.inner_expr(child, math::Props::PORTS.value);
+            wiring.hidden(expr)
+        })
+        .collect();
+
+    // Its initial conditions, 0 where none is written.
+    let mut ics = Vec::new();
+    for entry in ctx.list_entries(attrs.initialConditions, n as f64)? {
+        if let Some(id) = ctx.entry_math(&entry) {
+            ics.push(wiring.hidden(Source::sym_expr(id, Post::None)));
+        }
+    }
+    ics.truncate(n);
+    while ics.len() < n {
+        ics.push(wiring.hidden_wire(Wire::constant(0.0)));
+    }
+
+    let scalar = |source: Option<Source>, default: f64| match source {
+        Some(s) => Wire::from(s),
+        None => Wire::constant(default),
+    };
+    let fixed = [
+        scalar(attrs.initialIndependentVariableValue, 0.0),
+        scalar(attrs.chunkSize, 10.0),
+        scalar(attrs.tolerance, 1e-6),
+        scalar(attrs.maxIterations, 1000.0),
+    ]
+    .map(|w| wiring.hidden_wire(w));
+    let hide = match attrs.hideInitialCondition {
+        // Written bare: on.
+        Some(v) if matches!(v.value, ChildValue::Blank) || v.nodes.is_empty() => {
+            Wire::constant(1.0)
+        }
+        v => crate::components::inputs::trigger_when(ctx, v, &mut wiring)?,
+    };
+    let hide = wiring.hidden_wire(hide);
+
+    let mut inputs = vec![ind];
+    inputs.extend(fixed);
+    inputs.extend([
+        hide,
+        at.displayDigits,
+        at.displayDecimals,
+        at.displaySmallAsZero,
+        at.padZeros,
+    ]);
+    inputs.extend(&vars);
+    inputs.extend(&rhss);
+    inputs.extend(&ics);
+    let n8 = n as u8;
+    let solutions: Vec<Port> = (0..n)
+        .map(|k| {
+            wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::OdeSolution {
+                    n: n8,
+                    k: k as u8,
+                    kinds: 0,
+                }),
+                inputs.clone(),
+            ))
+        })
+        .collect();
+    let latex = Source::computed(OpSpec::Sym(SymKind::OdeLatex { n: n8, kinds: 0 }), inputs);
+
+    let own = |ports: &[Port]| ports.iter().map(|&p| Wire::own(p)).collect::<Vec<_>>();
+    let first = |ports: &[Port]| ports.first().map_or_else(Wire::absent, |&p| Wire::own(p));
+    wiring.set_entries(own(&solutions));
+    wiring.set_sequence("rhss", own(&rhss));
+    wiring.set_sequence("initialConditions", own(&ics));
+    wiring.set_sequence("variables", own(&vars));
+    wiring.set_planned(Planned {
+        numDimensions: Wire::constant(n as f64),
+        independentVariable: Wire::own(ind),
+        initialIndependentVariableValue: Wire::own(fixed[0]),
+        chunkSize: Wire::own(fixed[1]),
+        tolerance: Wire::own(fixed[2]),
+        maxIterations: Wire::own(fixed[3]),
+        hideInitialCondition: Wire::own(hide),
+        numericalSolution: first(&solutions),
+        rhs: first(&rhss),
+        initialCondition: first(&ics),
+        latex: latex.into(),
+    });
+    Ok(wiring)
+}
+
+#[cfg(test)]
+#[path = "ode_system.spec.rs"]
+mod spec;

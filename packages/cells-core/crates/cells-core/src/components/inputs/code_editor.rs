@@ -1,0 +1,132 @@
+//! `<codeEditor>`: an editor of DoenetML (or any) text, with an edit in
+//! progress its `immediateValue` until it is committed (ADR 0114).
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::ActionView;
+use crate::error::Result;
+use crate::program::VecOp;
+use crate::tick::Request;
+
+component! {
+    /// `<codeEditor prefill="..."/>`, or with its content the text it
+    /// starts with: `value` is an essential text cell holding `prefill`,
+    /// else its children written back as DoenetML, the indentation they
+    /// share removed (`CodeEditor.js`'s `prefillFromChildren`; its
+    /// children are not components), unless `bindValueTo` binds it to
+    /// another text. `immediateValue` is the edit in progress: what
+    /// `updateImmediateValue` last wrote while `value` is still the value
+    /// it was written over, else `value` (a change of `value`, its own
+    /// or its bound one's, drops an edit made before it, as the current
+    /// core's `immediateValue` follows `value`). `updateValue` commits the
+    /// edit. `valueChanged` and `immediateValueChanged` say whether each
+    /// action ran (ADR 0094). The editor's layout and its viewer's
+    /// (`width`, `height`, `viewerRatio`, `showResults`, `showFormatter`,
+    /// `readOnly`, `renderedName`, `staticName`) are presentation a
+    /// renderer reads; the core runs no DoenetML it holds.
+    tags: ["codeEditor"],
+    flags: [copyable],
+    text: Text(value),
+    extend_value: Scalar(value),
+    default_prop: value,
+    props {
+        value: by_planner { text, interactive, rendered },
+        immediateValue: by_planner { text, rendered },
+        // The edit in progress and the value it was written over (a
+        // string id), which `updateImmediateValue` writes.
+        immediateEdit: by_planner { text, written_by_action },
+        immediateBase: by_planner { written_by_action },
+        valueChanged: by_planner { interactive },
+        immediateValueChanged: by_planner { interactive },
+        // Where the results panel sits, and which tab opens first, as the
+        // current core reads them (lower-cased, the first when invalid).
+        resultsLocation: choice(&["bottom", "start", "end"]) { rendered },
+        initialOpenTab: choice(&[
+            "first", "none", "errors", "warnings", "info", "accessibility", "responses", "help",
+        ]) { rendered },
+    }
+    presentation {
+        width, height, viewerRatio, showResults, showFormatter, readOnly, renderedName, staticName
+    }
+    attributes {
+        prefill: Text,
+        bindValueTo: Ref,
+    }
+    actions {
+        updateImmediateValue: update_immediate_value,
+        updateValue: update_value,
+    }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// `value` aliases what `bindValueTo` names, else an essential cell of
+/// its `prefill` or its children's DoenetML; `immediateValue` chooses the
+/// edit while `immediateBase` is `value`.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let at = Props::PORTS;
+    let value: Wire = match attrs.bindValueTo {
+        Some(p) => Source::reference(p).into(),
+        None => {
+            let text = attrs.prefill.unwrap_or_else(|| ctx.children_source());
+            Wire::given_text(GivenId::Children(0), ctx.intern(&text))
+        }
+    };
+    let mut wiring = ElemWiring::of(ComponentType::CodeEditor);
+    let empty = ctx.intern("");
+    // 2 (the edit) while it was written over the current value, else 1.
+    let current = wiring.hidden(Source::computed(
+        OpSpec::Eq,
+        vec![at.immediateBase, at.value],
+    ));
+    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
+    wiring.set_planned(Planned {
+        value,
+        immediateValue: Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![pick, at.value, at.immediateEdit],
+        )
+        .into(),
+        immediateEdit: Wire::given_text(GivenId::Param(param::IMMEDIATE_EDIT), empty),
+        // No string id: no edit yet.
+        immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+        immediateValueChanged: Wire::param(param::IMMEDIATE_VALUE_CHANGED, 0.0),
+    });
+    Ok(wiring)
+}
+
+/// `updateImmediateValue(text)`: the edit, a string id the renderer
+/// interned (`Document::intern`), written over the current value.
+fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    let Some(&text) = args.first() else {
+        return Vec::new();
+    };
+    vec![
+        view.request(at.immediateEdit, text),
+        view.request(at.immediateBase, view.value(at.value)),
+        view.request(at.immediateValueChanged, 1.0),
+    ]
+}
+
+/// `updateValue`: the edit committed, `value` set to `immediateValue`.
+fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    let edit = view.value(at.immediateValue);
+    if edit.to_bits() == view.value(at.value).to_bits() {
+        return Vec::new();
+    }
+    vec![
+        view.request(at.value, edit),
+        view.request(at.valueChanged, 1.0),
+        view.request(at.immediateValueChanged, 1.0),
+    ]
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "code_editor.spec.rs"]
+mod spec;

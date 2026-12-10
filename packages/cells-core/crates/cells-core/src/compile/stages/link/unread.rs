@@ -126,6 +126,11 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                     },
                 ));
             }
+            // inputs-ode group
+            // A code editor's content is another document's text (ADR 0114).
+            if ComponentType::from_tag(tag) == Some(ComponentType::CodeEditor) {
+                continue;
+            }
         }
         stack.extend(dast.children(n).iter().rev().copied());
     }

@@ -16,7 +16,7 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx, ODE_FIXED,
     OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
     SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
@@ -773,6 +773,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
+        SymKind::OdeSolution { n, k, kinds } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let inputs = crate::sym::ode::Inputs {
+                n: n as usize,
+                kinds,
+                vals: &vals,
+            };
+            out[0] = inputs.solution(engine, k as usize);
+        }
+        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -1095,6 +1105,19 @@ fn run_text(
                 0.0
             } else {
                 1.0
+            };
+        }
+        SymKind::OdeLatex { n, kinds } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let latex = crate::sym::ode::Inputs {
+                n: n as usize,
+                kinds,
+                vals: &vals,
+            }
+            .latex(engine);
+            out[0] = match texts.as_deref_mut() {
+                Some(t) => t.intern(&latex),
+                None => f64::NAN,
             };
         }
         _ => unreachable!("not a text operation"),

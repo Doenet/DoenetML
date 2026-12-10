@@ -1066,25 +1066,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// hold (a port each, a math cell): a math cell, never lowered; the
     /// blank while both are (`Post::Fraction`).
     pub(crate) fn inner_quotient(&mut self, num: (Inner, Port), den: (Inner, Port)) -> Source {
-        let mut leaf = |(inner, port): (Inner, Port)| {
-            let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
-            let plan = RefPlan {
-                hops: 0,
-                steps: vec![Step::Elem(inner.0)],
-                prop: Some(RefProp::of(
-                    ty,
-                    crate::components::PropSel::At(crate::components::PropAt::Position(
-                        port.index(),
-                    )),
-                )),
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
-                node: NodeId::NONE,
-            };
-            let r = self.p.ar.push_ref(plan);
-            (r, self.p.ar.arena.push(Expr::Cell(r)))
-        };
-        let ((ra, a), (rb, b)) = (leaf(num), leaf(den));
+        let ((ra, a), (rb, b)) = (self.inner_leaf(num), self.inner_leaf(den));
         let id = self.p.ar.arena.push(Expr::Div(a, b));
         // The engine's text, each leaf written `cellN<plan>`, which it
         // parses when the element expands.
@@ -1092,6 +1074,71 @@ impl<'a> PlanCtx<'_, 'a> {
         let text = format!("( {} ) / ( {} )", name(ra), name(rb));
         self.p.ar.sym_text.insert(id, SymText::Spelled(text));
         Source::sym_expr(id, crate::program::Post::Fraction)
+    }
+
+    /// The element's children written back as DoenetML, as the current
+    /// core's `doenetML` dependency gives them (a `<codeEditor>`'s, ADR
+    /// 0114): blank lines at either end left out, the indentation every
+    /// line shares removed, ending in a newline; "" when there are none.
+    pub(crate) fn children_source(&self) -> String {
+        let dast = self.p.rd.dast;
+        let node = self.elem().node;
+        if node == NodeId::NONE {
+            return String::new();
+        }
+        let text = dast.source(dast.children(node));
+        let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+        let Some(first) = lines.iter().position(|l| !l.is_empty()) else {
+            return String::new();
+        };
+        let last = lines.iter().rposition(|l| !l.is_empty()).unwrap_or(first);
+        let lines = &lines[first..=last];
+        // The first line may start where its tag did: the others decide.
+        let indent = lines[1..]
+            .iter()
+            .filter(|l| !l.is_empty())
+            .map(|l| l.len() - l.trim_start().len())
+            .min()
+            .unwrap_or(0);
+        let mut out: Vec<&str> = lines
+            .iter()
+            .map(|l| l.get(indent..).unwrap_or_else(|| l.trim_start()))
+            .collect();
+        out[0] = lines[0].trim_start();
+        out.join("\n") + "\n"
+    }
+
+    /// A leaf of math reading port `port` of child `inner`: its reference
+    /// and its expression.
+    fn inner_leaf(&mut self, (inner, port): (Inner, Port)) -> (RefId, ExprId) {
+        let ty = self.p.rd.owned_row(self.t, self.e, inner.0).component_type;
+        let plan = RefPlan {
+            hops: 0,
+            steps: vec![Step::Elem(inner.0)],
+            prop: Some(RefProp::of(
+                ty,
+                crate::components::PropSel::At(crate::components::PropAt::Position(port.index())),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled(format!("(owned <{}>)", ty.tag()).into()),
+            node: NodeId::NONE,
+        };
+        let r = self.p.ar.push_ref(plan);
+        (r, self.p.ar.arena.push(Expr::Cell(r)))
+    }
+
+    /// The expression child `inner`'s port `port` holds as a math cell,
+    /// never lowered: a number it holds is a math cell of that number (an
+    /// `<odeSystem>`'s right-hand sides, ADR 0114).
+    pub(crate) fn inner_expr(&mut self, inner: Inner, port: Port) -> Source {
+        let (r, leaf) = self.inner_leaf((inner, port));
+        let id = self.p.ar.arena.push(Expr::Written(vec![leaf]));
+        let name = crate::sym::engine::leaf_name(r.get(), false);
+        self.p
+            .ar
+            .sym_text
+            .insert(id, SymText::Spelled(format!("({name})")));
+        Source::sym_expr(id, crate::program::Post::None)
     }
 
     /// A math cell of the expression `spell` writes over the element's own

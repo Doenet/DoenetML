@@ -485,6 +485,60 @@ impl Dast {
         out
     }
 
+    // inputs-ode group
+    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content, ADR
+    /// 0114): elements with their attributes, text with `&` and `<`
+    /// escaped, references as written. The tree keeps no source, so this
+    /// is a spelling of it, not the text the author typed: an element with
+    /// no children is written `<tag/>`, an attribute's value in double
+    /// quotes, a comment not at all.
+    pub(crate) fn source(&self, nodes: &[NodeId]) -> String {
+        let mut out = String::new();
+        self.write_source(nodes, &mut out);
+        out
+    }
+
+    fn write_source(&self, nodes: &[NodeId], out: &mut String) {
+        let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;");
+        for &n in nodes {
+            match self.kind(n) {
+                NodeKind::Text => out.push_str(&escape(self.str(n))),
+                NodeKind::Macro => {
+                    out.push('$');
+                    out.push_str(&self.macro_written(n));
+                }
+                NodeKind::Element => {
+                    let tag = self.str(n);
+                    out.push('<');
+                    out.push_str(tag);
+                    for a in self.attrs(n) {
+                        out.push(' ');
+                        out.push_str(self.attr_name(a));
+                        let value = self.attr_children(a);
+                        if !value.is_empty() {
+                            let mut v = String::new();
+                            self.write_source(value, &mut v);
+                            out.push_str("=\"");
+                            out.push_str(&v.replace('"', "&quot;"));
+                            out.push('"');
+                        }
+                    }
+                    let children = self.children(n);
+                    if children.is_empty() {
+                        out.push_str("/>");
+                    } else {
+                        out.push('>');
+                        self.write_source(children, out);
+                        out.push_str("</");
+                        out.push_str(tag);
+                        out.push('>');
+                    }
+                }
+                NodeKind::Other => {}
+            }
+        }
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()

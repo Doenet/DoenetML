@@ -518,6 +518,10 @@ pub enum Role {
     /// The values an answer records as responses beside its inputs (a
     /// `<considerAsResponses>`, ADR 0098).
     ConsiderAsResponses,
+    // inputs-ode group
+    /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0114):
+    /// the system reads each one's expression.
+    RightHandSide,
 }
 
 impl Role {
@@ -546,6 +550,8 @@ impl Role {
         Role::ItemList,
         Role::Group,
         Role::ConsiderAsResponses,
+        // inputs-ode group
+        Role::RightHandSide,
     ];
 }
 

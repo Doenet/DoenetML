@@ -437,6 +437,15 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // inputs-ode group
+    /// `<odeSystem>`: a system of first-order ODEs and its numerical
+    /// solution (ADR 0114).
+    OdeSystem => values::ode_system::DEFINITION,
+    /// `<rightHandSide>`: a math that is an equation of an `<odeSystem>`.
+    RightHandSide => values::math::TAGS["rightHandSide"],
+    /// `<codeEditor>`: an editor of text, its edit in progress its
+    /// `immediateValue` until committed (ADR 0114).
+    CodeEditor => inputs::code_editor::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
