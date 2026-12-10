@@ -532,6 +532,10 @@ pub enum Role {
     /// The components that are a module's attributes (a
     /// `<moduleAttributes>`, ADR 0117).
     ModuleAttributes,
+    // inputs-ode group
+    /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0118):
+    /// the system reads each one's expression.
+    RightHandSide,
 }
 
 impl Role {
@@ -566,6 +570,8 @@ impl Role {
         Role::FeedbackDefinition,
         Role::Module,
         Role::ModuleAttributes,
+        // inputs-ode group
+        Role::RightHandSide,
     ];
 }
 
@@ -1323,6 +1329,9 @@ pub struct Flags {
     /// no lint rule and no unread-attribute check reads inside it (a
     /// `<displayDoenetML>`).
     pub shows_source: bool,
+    /// Its content is another document's source, read as text and never
+    /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
+    pub source_content: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

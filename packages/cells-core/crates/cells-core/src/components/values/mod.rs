@@ -41,6 +41,8 @@ pub mod when;
 pub(crate) mod display_doenetml;
 // structure-pages group
 pub(crate) mod feedback_definition;
+// inputs-ode group
+pub(crate) mod ode_system;
 
 // The specs of the value lists, defined below by `value_list!`, sit
 // beside this file.
@@ -594,6 +596,27 @@ pub(crate) mod evaluate {
                     },
                 )
             }
+            // inputs-ode group
+            // A math prop (`$ode.numericalSolution`, ADR 0118): itself,
+            // an expression in `x`.
+            _ if ctx.with_prop(p, "expr").is_err() && ctx.ref_kind(p) == Some(ValueKind::Math) => {
+                let expr_port = wiring.hidden(Source::reference(p));
+                let x = wiring.hidden(ctx.symbol("x"));
+                (
+                    "",
+                    Of {
+                        expr: expr_port,
+                        eval_expr: expr_port,
+                        variable: x,
+                        variables: x,
+                        domain: None,
+                        domains: None,
+                        symbolic: None,
+                        post: None,
+                        kind: (!attrs.forceNumeric).then_some(expr_port),
+                    },
+                )
+            }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
                 let x = wiring.hidden(ctx.symbol("x"));
@@ -613,7 +636,10 @@ pub(crate) mod evaluate {
                 )
             }
         };
-        let function = Wire::from(Source::reference(ctx.with_prop(p, expr)?));
+        let function = match expr {
+            "" => Wire::from(Source::reference(p)),
+            expr => Wire::from(Source::reference(ctx.with_prop(p, expr)?)),
+        };
         let whole = |wiring: &mut ElemWiring| curve::whole_line().map(|w| wiring.hidden_wire(w));
         let numeric = |wiring: &mut ElemWiring| {
             let number = wiring.hidden(Source::computed(

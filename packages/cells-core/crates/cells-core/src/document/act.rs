@@ -16,9 +16,11 @@ use super::{Built, Child, CompIdx, Document};
 use crate::build::ScopeId;
 use crate::components::{ActionDecl, AttrKind, Event};
 use crate::dast::NodeId;
+use crate::index::CellIdx;
 use crate::limits::MAX_FOLLOW_UPS;
 use crate::tick::invert::PointRequest;
 use crate::tick::{Request, TickOutcome};
+use math_expressions::Expr;
 
 /// A component as it is known across a rebuild, which numbers the
 /// components anew: its element and the scope it was made in, and for one
@@ -41,7 +43,24 @@ pub struct ActionView<'d> {
     /// Every action carried out in this call, its own and those it called,
     /// with what each is to a component waiting on it.
     fired: &'d RefCell<Vec<(CompIdx, Event)>>,
+    /// The expressions the actions in this call ask for, each for a math
+    /// cell (ADR 0118): stored in the engine when the call is done, each
+    /// then a request for its handle.
+    math: &'d RefCell<Vec<(CellIdx, Expr)>>,
 }
+
+/// What an action call collects: the actions carried out, and the
+/// expressions asked for.
+type Collected = (
+    RefCell<Vec<(CompIdx, Event)>>,
+    RefCell<Vec<(CellIdx, Expr)>>,
+);
+
+/// Where an action call collects them.
+type Sinks<'a> = (
+    &'a RefCell<Vec<(CompIdx, Event)>>,
+    &'a RefCell<Vec<(CellIdx, Expr)>>,
+);
 
 impl ActionView<'_> {
     /// The current value of prop `prop` (a position in the type's table).
@@ -59,6 +78,29 @@ impl ActionView<'_> {
     pub fn holds_math(&self, prop: usize) -> bool {
         let cell = self.doc.comp_cells(self.comp)[prop];
         self.doc.value_types[cell.index()] == crate::program::ValueType::Math
+    }
+
+    /// The expression math prop `prop` holds: none when it holds none (a
+    /// number, NaN).
+    pub(crate) fn math(&self, prop: usize) -> Option<&Expr> {
+        let cell = self.doc.comp_cells(self.comp)[prop];
+        let v = self.doc.cells[cell.index()];
+        (self.holds_math(prop) && !v.is_nan())
+            .then(|| self.doc.math.engine.expr(crate::sym::Handle::from_value(v)))
+    }
+
+    /// A request for expression `e` on math prop `prop` of the component,
+    /// which must be one an action may write, as [`Self::request`]'s: the
+    /// expression is stored when the action is done (ADR 0118).
+    pub(crate) fn request_math(&self, prop: usize, e: Expr) {
+        let cells = self.doc.comp_cells(self.comp);
+        debug_assert!(
+            self.doc
+                .component_type(self.comp)
+                .is_input_prop(cells.len(), prop),
+            "an action requests only what an action or a renderer may write"
+        );
+        self.math.borrow_mut().push((cells[prop], e));
     }
 
     /// A request for `value` on prop `prop` of the component, which must be
@@ -210,7 +252,7 @@ impl ActionView<'_> {
     /// when its type lists no such action.
     pub fn act(&self, comp: CompIdx, name: &str) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, &[], self.depth + 1, self.fired)
+            .run_action(comp, name, &[], self.depth + 1, (self.fired, self.math))
             .unwrap_or_default()
     }
 
@@ -262,10 +304,11 @@ impl Document {
         if comp.index() >= self.n_components() {
             return TickOutcome::default();
         }
-        let fired = RefCell::new(Vec::new());
-        let Some(requests) = self.run_action(comp, name, args, 0, &fired) else {
+        let (fired, math): Collected = Default::default();
+        let Some(requests) = self.run_action(comp, name, args, 0, (&fired, &math)) else {
             return TickOutcome::default();
         };
+        let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
         // Read before the tick, which may rebuild and number the
         // components anew.
@@ -317,10 +360,11 @@ impl Document {
                 continue;
             };
             let before = self.conditions();
-            let acted = RefCell::new(Vec::new());
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, &acted) else {
+            let (acted, math): Collected = Default::default();
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, (&acted, &math)) else {
                 continue;
             };
+            let requests = self.with_math(requests, math);
             let acted = self.keyed(&acted.into_inner());
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
@@ -451,7 +495,7 @@ impl Document {
         name: &str,
         args: &[f64],
         depth: u32,
-        fired: &RefCell<Vec<(CompIdx, Event)>>,
+        (fired, math): Sinks<'_>,
     ) -> Option<Vec<Request>> {
         if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
             return None;
@@ -463,8 +507,26 @@ impl Document {
             comp,
             depth,
             fired,
+            math,
         };
         Some((action.run)(&view, args))
+    }
+
+    /// `requests` and a request for each expression in `math`, stored in
+    /// the engine.
+    fn with_math(
+        &mut self,
+        mut requests: Vec<Request>,
+        math: RefCell<Vec<(CellIdx, Expr)>>,
+    ) -> Vec<Request> {
+        for (cell, e) in math.into_inner() {
+            let h = self.math.engine.store(e);
+            requests.push(Request {
+                cell,
+                value: h.to_value(),
+            });
+        }
+        requests
     }
 }
 

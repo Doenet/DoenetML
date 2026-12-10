@@ -126,6 +126,11 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                     },
                 ));
             }
+            // Content that is another document's source (a code editor's,
+            // ADR 0118) is not this document's to check.
+            if ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.source_content) {
+                continue;
+            }
         }
         // Source shown as text is never made: nothing reads its
         // attributes (ADR 0114).

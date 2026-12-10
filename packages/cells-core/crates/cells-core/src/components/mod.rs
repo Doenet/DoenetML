@@ -513,6 +513,18 @@ component_types! {
     Module => containers::module::DEFINITION,
     /// `<moduleAttributes>`: a module's attributes, each its default.
     ModuleAttributes => containers::module::ATTRIBUTES,
+    // inputs-ode group
+    /// `<odeSystem>`: a system of first-order ODEs and its numerical
+    /// solution (ADR 0118).
+    OdeSystem => values::ode_system::DEFINITION,
+    /// `<rightHandSide>`: a math that is an equation of an `<odeSystem>`.
+    RightHandSide => values::math::TAGS["rightHandSide"],
+    /// `<codeEditor>`: an editor of text, its edit in progress its
+    /// `immediateValue` until committed (ADR 0118).
+    CodeEditor => inputs::code_editor::DEFINITION,
+    /// `<subsetOfRealsInput>`: a number line on which a subset of the
+    /// reals is marked (ADR 0118).
+    SubsetOfRealsInput => inputs::subset_of_reals_input::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1771,8 +1783,11 @@ mod tests {
         // added `children_through`, a parsons's blocks read through its
         // `<anyOrder>`s, and `has_content`, a block warning when it is
         // empty; the structure-pages group added `child_count`, how
-        // many components the children are (a paginator's pages).
-        const PLAN_CTX_METHODS: usize = 69;
+        // many components the children are (a paginator's pages); the inputs-ode group (ADR 0118) added
+        // `inner_expr`, a child's prop as a math cell (an ODE's right-hand
+        // side), and `children_source`, the children written back as
+        // DoenetML (a code editor's prefill).
+        const PLAN_CTX_METHODS: usize = 71;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

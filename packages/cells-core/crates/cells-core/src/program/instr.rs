@@ -551,7 +551,42 @@ pub enum SymKind {
     /// makes; missing past the last. A `<split>`'s item, which reads its
     /// owner's ports alone.
     SplitPiece,
+    // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
+    // independent variable (a math cell holding a symbol), its initial
+    // value, `chunkSize`, `tolerance`, `maxIterations`,
+    // `hideInitialCondition`, `displayDigits`, `displayDecimals`,
+    // `displaySmallAsZero`, `padZeros` ([`ODE_FIXED`] cells), then `n`
+    // variables (math cells holding symbols), `n` right-hand sides'
+    // expressions (math cells, NaN where a right-hand side is a number),
+    // `n` their values, and `n` initial conditions (numbers or math
+    // cells, evaluated).
+    /// Component `k` (from 0) of the system's numerical solution: a math
+    /// cell holding a marker ([`crate::sym::ode`]) the engine evaluates
+    /// numerically, integrating the system lazily as the current core's
+    /// `numericalSolutions` does.
+    OdeSolution {
+        /// How many equations.
+        n: u8,
+        /// Which component.
+        k: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    /// The system's LaTeX (a string id), as the current core's `latex`
+    /// writes it: `\frac{dx}{dt} &=  f\notag`, a line per equation, then,
+    /// unless `hideInitialCondition`, `x(t0) &= x0\notag` per variable,
+    /// each number rounded as the display settings ask.
+    OdeLatex {
+        /// How many equations.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
 }
+
+/// How many inputs an ODE system's operators read before its equations'
+/// ([`SymKind::OdeSolution`], [`SymKind::OdeLatex`]).
+pub const ODE_FIXED: usize = 10;
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
@@ -938,6 +973,7 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
+                | SymKind::OdeLatex { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
@@ -945,7 +981,11 @@ impl SymKind {
     /// ([`SymKind::typed`]): one that reads text, and a tuple, whose
     /// inputs may be numbers or math cells.
     pub fn reads_kinds(self) -> bool {
-        self.reads_text() || matches!(self, SymKind::Tuple { .. } | SymKind::ListOf { .. })
+        self.reads_text()
+            || matches!(
+                self,
+                SymKind::Tuple { .. } | SymKind::ListOf { .. } | SymKind::OdeSolution { .. }
+            )
     }
 
     /// Whether it reads text inputs: a join, an order, a text equality.
@@ -975,6 +1015,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
+                | SymKind::OdeLatex { .. }
         )
     }
 
@@ -1019,6 +1060,15 @@ impl SymKind {
                 kinds: crate::program::texts::kinds_of(types),
                 sep,
             },
+            SymKind::OdeSolution { n, k, .. } => SymKind::OdeSolution {
+                n,
+                k,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::OdeLatex { n, .. } => SymKind::OdeLatex {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
+            },
             k => k,
         }
     }
@@ -1061,6 +1111,7 @@ impl SymKind {
                 | SymKind::Eigen
                 // Its first output, the matches.
                 | SymKind::MatchPattern { .. }
+                | SymKind::OdeSolution { .. }
         ) || matches!(self, SymKind::Chem { f } if f.makes_math())
     }
 }
@@ -1242,6 +1293,9 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
+                ODE_FIXED + 3 * *n as usize
+            }
             _ => unreachable!(),
         }
     }
@@ -1543,6 +1597,12 @@ mod arity {
                 last: true,
                 uniform: false,
             }),
+            OpSpec::Sym(SymKind::OdeSolution {
+                n: 1,
+                k: 0,
+                kinds: 0,
+            }),
+            OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
         ]);
         ops
     }
@@ -1686,12 +1746,14 @@ mod arity {
                     SymKind::SameFactoring { .. } => 83,
                     SymKind::SplitCount { .. } => 84,
                     SymKind::SplitPiece => 85,
+                    SymKind::OdeSolution { .. } => 86,
+                    SymKind::OdeLatex { .. } => 87,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 114;
+    const N_TAGS: usize = 116;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

@@ -459,6 +459,13 @@ impl ComponentType {
             Series => ListOf(Number),
             // Its pieces, each a text, as a repeat's items are typed.
             Split => ByElement,
+            // inputs-ode group
+            // An ODE system holds its solutions (ADR 0118); a right-hand
+            // side is a math.
+            OdeSystem => object(),
+            RightHandSide => value(&[Math]),
+            CodeEditor => input("value", Text),
+            SubsetOfRealsInput => input("subsetValue", SubsetOfReals),
 
             // Lists (ADR 0041).
             NumberList

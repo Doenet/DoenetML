@@ -27,6 +27,8 @@ pub struct Engine {
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
+    /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
+    odes: super::ode::Cache,
 }
 
 impl Default for Engine {
@@ -45,6 +47,7 @@ impl Clone for Engine {
             hasher: self.hasher.clone(),
             parser: parser(),
             eq: self.eq.clone(),
+            odes: self.odes.clone(),
         }
     }
 }
@@ -65,6 +68,7 @@ impl Engine {
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
+            odes: super::ode::Cache::default(),
         }
     }
 
@@ -873,6 +877,15 @@ impl Engine {
     /// gives made a vector, as the current core gives a function's
     /// several outputs.
     pub fn substitute_all(&mut self, h: Handle, names: &[String], with: &[Handle]) -> Handle {
+        // An ODE system's solution has no formula: at a number, its value.
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            let x = match with {
+                [x] if !self.is_blank(*x) => self.evaluate(*x, None),
+                _ => f64::NAN,
+            };
+            let y = self.ode_value(h, x);
+            return self.num(y);
+        }
         let subs: HashMap<String, Expr> = names
             .iter()
             .zip(with)
@@ -890,6 +903,13 @@ impl Engine {
     /// when `h` is a tuple or vector, each entry evaluated; NaN where it
     /// has no real value.
     pub fn evaluate_all(&mut self, h: Handle, names: &[String], values: &[f64]) -> Handle {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            let y = match values {
+                [x] => self.ode_value(h, *x),
+                _ => f64::NAN,
+            };
+            return self.num(y);
+        }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
         let at = |e: &Expr| {
             if has_blank(e) {
@@ -1114,9 +1134,52 @@ impl Engine {
         self.push(me::set_small_zero(&e, threshold))
     }
 
+    /// The value at `t` of the ODE system's solution `h` is a marker of
+    /// (ADR 0118); NaN when `h` is none.
+    fn ode_value(&mut self, h: Handle, t: f64) -> f64 {
+        match super::ode::of(&self.exprs[h.index()]) {
+            Some((k, system)) => {
+                let system = system.clone();
+                self.odes.value(k, &system, t)
+            }
+            None => f64::NAN,
+        }
+    }
+
+    /// The marker of component `k` of an ODE system (ADR 0118), from its
+    /// parts as [`super::ode::marker`] takes them, the right-hand sides
+    /// each a handle (a math cell's) or a number.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ode_marker(
+        &mut self,
+        k: usize,
+        [t0, chunk, tol, max_iter]: [f64; 4],
+        ind: Option<String>,
+        vars: &[Option<String>],
+        rhs: &[Result<Handle, f64>],
+        x0: &[f64],
+    ) -> Handle {
+        let rhs = rhs
+            .iter()
+            .map(|r| match r {
+                Ok(h) => me::subscripts_to_strings(&self.exprs[h.index()]),
+                Err(v) => number(*v),
+            })
+            .collect();
+        let e = super::ode::marker(k, t0, chunk, tol, max_iter, ind, vars, rhs, x0);
+        self.push(e)
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
-    /// gives NaN.
+    /// gives NaN. An ODE system's solution (ADR 0118) is its value at
+    /// `var`'s.
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            return match var {
+                Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
+                _ => f64::NAN,
+            };
+        }
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
         // (D40, ADR 0046).
@@ -1137,6 +1200,12 @@ impl Engine {
 
     /// Evaluate at many values of one variable (a curve's samples).
     pub fn evaluate_many(&mut self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            for (o, &x) in out.iter_mut().zip(xs) {
+                *o = self.ode_value(h, x);
+            }
+            return;
+        }
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
         self.real_where_nan(h, var, xs, out);

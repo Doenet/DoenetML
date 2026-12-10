@@ -12,6 +12,7 @@ pub(crate) mod extract;
 pub(crate) mod extrema;
 pub(crate) mod interpolate;
 pub(crate) mod linear;
+pub(crate) mod ode;
 pub(crate) mod parse_opts;
 pub(crate) mod piecewise;
 pub(crate) mod subset;
