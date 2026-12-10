@@ -3,6 +3,7 @@ import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -152,7 +153,7 @@ describe("constrainToAngles and attractToAngles @group4", async () => {
 
     it(
         "angles written as text are a list, split by VAL-12",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-12"), "internal"] },
         async () => {
             // the text is a list of angles (VAL-12, angles decided on review of
             // #2733): by commas if there is one outside brackets, else by
@@ -346,7 +347,7 @@ ${cases.map(([name, inner]) => `  <point name="P${name}" x="1" y="3"><${tag} nam
 
     it(
         "a list among other angles gives its items as angles",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-12"), "internal"] },
         async () => {
             // a list used in `<constrainToAngles>` gives its items, beside the
             // other angles written there (decided 2026-12-01), the text split

@@ -10,6 +10,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { renderedText } from "../utils/rendered-commas";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -612,21 +613,25 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
     });
 
-    it("a mix of numbers and maths is sorted as before", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a mix of numbers and maths is sorted as before",
+        { tags: principle("COLL-4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1"><sort><number>3</number><math>2.5</math><number displayDigits="1">1.23</number></sort></p>
     <p name="p2"><sort><text>b</text><number>3</number></sort></p>
     `,
-        });
+            });
 
-        // A text and a number are two types, an error at load (COLL-4); they
-        // used to be sorted as text (`3, b`).
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p1: "1, 2.5, 3",
-            p2: "",
-        });
-    });
+            // A text and a number are two types, an error at load (COLL-4); they
+            // used to be sorted as text (`3, b`).
+            await expectTexts(core, resolvePathToNodeIdx, {
+                p1: "1, 2.5, 3",
+                p2: "",
+            });
+        },
+    );
 
     it("shuffle values of each type under a fixed variant", async () => {
         const doenetML = `

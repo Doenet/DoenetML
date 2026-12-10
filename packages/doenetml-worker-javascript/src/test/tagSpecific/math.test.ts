@@ -12,6 +12,7 @@ import {
     updateValue,
 } from "../utils/actions";
 import { test_in_graph } from "../utils/in-graph";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -3654,8 +3655,11 @@ describe("Math tag tests @group3", async () => {
         return { tree, mismatches };
     }
 
-    it("aslist inside math, sequence", async () => {
-        const { tree, mismatches } = await listsInMath(`
+    it(
+        "aslist inside math, sequence",
+        { tags: principle("COMP-2") },
+        async () => {
+            const { tree, mismatches } = await listsInMath(`
   <sequence name="seq" to="4" />
 
   <math name="list" simplify>$seq</math>
@@ -3670,34 +3674,38 @@ describe("Math tag tests @group3", async () => {
   <math name="functionNoList" simplify>sum(<sequence extend="$seq" asList="false" />)</math>
   `);
 
-        expect(await tree("list")).eq("＿");
-        expect(await tree("nolist")).eq("＿");
-        expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
-        // in brackets, the items as separate entries whatever `asList`,
-        // which says only how a list is shown (D82, COMP-2): a tuple
-        expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
-        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
-        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
-        // beside an operator, the mismatch (a comma would make the math
-        // several values, `doenet-e0098`)
-        expect(await tree("appendToList")).eqls([
-            "+",
-            "＿",
-            ["apply", "sin", "x"],
-        ]);
-        expect(await tree("appendNoList")).eqls([
-            "+",
-            "＿",
-            ["apply", "sin", "x"],
-        ]);
-        expect(await tree("functionOfList")).eq(10);
-        // as a function's arguments too, whatever `asList` (D82, COMP-2)
-        expect(await tree("functionNoList")).eq(10);
-        expect(mismatches).eq(6);
-    });
+            expect(await tree("list")).eq("＿");
+            expect(await tree("nolist")).eq("＿");
+            expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
+            // in brackets, the items as separate entries whatever `asList`,
+            // which says only how a list is shown (D82, COMP-2): a tuple
+            expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
+            expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+            expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+            // beside an operator, the mismatch (a comma would make the math
+            // several values, `doenet-e0098`)
+            expect(await tree("appendToList")).eqls([
+                "+",
+                "＿",
+                ["apply", "sin", "x"],
+            ]);
+            expect(await tree("appendNoList")).eqls([
+                "+",
+                "＿",
+                ["apply", "sin", "x"],
+            ]);
+            expect(await tree("functionOfList")).eq(10);
+            // as a function's arguments too, whatever `asList` (D82, COMP-2)
+            expect(await tree("functionNoList")).eq(10);
+            expect(mismatches).eq(6);
+        },
+    );
 
-    it("aslist inside math, repeat", async () => {
-        const { tree, mismatches } = await listsInMath(`
+    it(
+        "aslist inside math, repeat",
+        { tags: principle("COMP-2") },
+        async () => {
+            const { tree, mismatches } = await listsInMath(`
   <repeat name="repeat" valueName="v" for="1 2 3">
 
       <number>$v^2</number>
@@ -3714,26 +3722,27 @@ describe("Math tag tests @group3", async () => {
   <math name="doubleNoList" simplify>2<repeat extend="$repeat" asList="false" /></math>
   `);
 
-        expect(await tree("list")).eq("＿");
-        expect(await tree("nolist")).eq("＿");
-        expect(await tree("tuple")).eqls([
-            "tuple",
-            "x",
-            ["*", 4, "x"],
-            ["*", 9, "x"],
-        ]);
-        // its iterations are separate entries whatever `asList` (D82,
-        // COMP-2)
-        expect(await tree("nolist2")).eqls([
-            "tuple",
-            "x",
-            ["*", 4, "x"],
-            ["*", 9, "x"],
-        ]);
-        expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
-        expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
-        expect(mismatches).eq(4);
-    });
+            expect(await tree("list")).eq("＿");
+            expect(await tree("nolist")).eq("＿");
+            expect(await tree("tuple")).eqls([
+                "tuple",
+                "x",
+                ["*", 4, "x"],
+                ["*", 9, "x"],
+            ]);
+            // its iterations are separate entries whatever `asList` (D82,
+            // COMP-2)
+            expect(await tree("nolist2")).eqls([
+                "tuple",
+                "x",
+                ["*", 4, "x"],
+                ["*", 9, "x"],
+            ]);
+            expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
+            expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
+            expect(mismatches).eq(4);
+        },
+    );
 
     it("math inherits unordered of children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -6566,11 +6566,14 @@ describe("Extend and references tests @group2", async () => {
         },
     );
 
-    it("handle extending or copying with invalid component type", async () => {
-        // A tag that is not a component type is the same error written with
-        // `extend` or `copy` as written alone (NAME-0, D51).
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "handle extending or copying with invalid component type",
+        { tags: principle("NAME-0") },
+        async () => {
+            // A tag that is not a component type is the same error written with
+            // `extend` or `copy` as written alone (NAME-0, D51).
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <graph>
             <shortDescription>A graph</shortDescription>
             <point name="p" >(3,4)</point>
@@ -6580,45 +6583,49 @@ describe("Extend and references tests @group2", async () => {
             <invalidName extend="$p" name="p2" /><anotherInvalidName copy="$p" name="p3" />
         </graph>
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.warnings.length).eq(0);
-        expect(diagnosticsByType.errors.length).eq(2);
+            expect(diagnosticsByType.warnings.length).eq(0);
+            expect(diagnosticsByType.errors.length).eq(2);
 
-        expect(diagnosticsByType.errors[0].code).eq("doenet-e0002");
-        expect(diagnosticsByType.errors[0].message).eq(
-            "Invalid component type: `<invalidName>`",
-        );
-        expect(diagnosticsByType.errors[0].position.start.line).eq(8);
-        expect(diagnosticsByType.errors[0].position.start.column).eq(13);
-        expect(diagnosticsByType.errors[0].position.end.line).eq(8);
-        expect(diagnosticsByType.errors[0].position.end.column).eq(50);
+            expect(diagnosticsByType.errors[0].code).eq("doenet-e0002");
+            expect(diagnosticsByType.errors[0].message).eq(
+                "Invalid component type: `<invalidName>`",
+            );
+            expect(diagnosticsByType.errors[0].position.start.line).eq(8);
+            expect(diagnosticsByType.errors[0].position.start.column).eq(13);
+            expect(diagnosticsByType.errors[0].position.end.line).eq(8);
+            expect(diagnosticsByType.errors[0].position.end.column).eq(50);
 
-        expect(diagnosticsByType.errors[1].code).eq("doenet-e0002");
-        expect(diagnosticsByType.errors[1].message).eq(
-            "Invalid component type: `<anotherInvalidName>`",
-        );
-        expect(diagnosticsByType.errors[1].position.start.line).eq(8);
-        expect(diagnosticsByType.errors[1].position.start.column).eq(50);
-        expect(diagnosticsByType.errors[1].position.end.line).eq(8);
-        expect(diagnosticsByType.errors[1].position.end.column).eq(92);
+            expect(diagnosticsByType.errors[1].code).eq("doenet-e0002");
+            expect(diagnosticsByType.errors[1].message).eq(
+                "Invalid component type: `<anotherInvalidName>`",
+            );
+            expect(diagnosticsByType.errors[1].position.start.line).eq(8);
+            expect(diagnosticsByType.errors[1].position.start.column).eq(50);
+            expect(diagnosticsByType.errors[1].position.end.line).eq(8);
+            expect(diagnosticsByType.errors[1].position.end.column).eq(92);
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.xs.map(
-                (v) => v.tree,
-            ),
-        ).eqls([3, 4]);
-        // each is an error in place of the tag
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].componentType,
-        ).eq("_error");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p3")].componentType,
-        ).eq("_error");
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([3, 4]);
+            // each is an error in place of the tag
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].componentType,
+            ).eq("_error");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p3")].componentType,
+            ).eq("_error");
+        },
+    );
 
     it(
         "reference inside composite adds to index resolution but not names",

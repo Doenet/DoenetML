@@ -10,6 +10,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -2924,29 +2925,32 @@ describe("RepeatForSequence tag tests @group3", async () => {
         expect(getDiagnosticsByType(core).warnings).eqls([]);
     });
 
-    it("reference to an iteration still reports when the nested reference resolves nowhere", async () => {
-        // The counterpart of the two cases above: falling back to the origins up the
-        // `shadows` chain must not swallow a reference that has no referent anywhere.
-        //
-        // With the `<mathInput>` left blank, `$n` is not an index the resolver can use,
-        // so `$g[$n]` has no referent — not from inside the iteration where it was
-        // written, and not from the copy `$r[3]` lifts into the `<div>`. Every candidate
-        // origin therefore throws, and the diagnostic that follows the candidate loop is
-        // still raised: once (identical diagnostics are deduplicated by source position),
-        // reported against `$g[$n]` as the author wrote it rather than against `$r[3]`.
-        //
-        // The reference has to fail on an *index* to reach that loop at all: a name the
-        // Rust resolver cannot find is reported when the document is flattened, long
-        // before this dependency re-resolves anything. An index the resolver simply
-        // leaves unresolved (`$g[1]` against an empty group, say) does not reach it
-        // either — the resolution succeeds and the missing replacement is reported
-        // further down, at a site this change does not touch.
-        //
-        // The reference is bare: written as a tag (`<number extend="$g[$n]"/>`),
-        // an index that names nothing is an info the copy reports while it
-        // lasts, not this warning (D36).
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to an iteration still reports when the nested reference resolves nowhere",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // The counterpart of the two cases above: falling back to the origins up the
+            // `shadows` chain must not swallow a reference that has no referent anywhere.
+            //
+            // With the `<mathInput>` left blank, `$n` is not an index the resolver can use,
+            // so `$g[$n]` has no referent — not from inside the iteration where it was
+            // written, and not from the copy `$r[3]` lifts into the `<div>`. Every candidate
+            // origin therefore throws, and the diagnostic that follows the candidate loop is
+            // still raised: once (identical diagnostics are deduplicated by source position),
+            // reported against `$g[$n]` as the author wrote it rather than against `$r[3]`.
+            //
+            // The reference has to fail on an *index* to reach that loop at all: a name the
+            // Rust resolver cannot find is reported when the document is flattened, long
+            // before this dependency re-resolves anything. An index the resolver simply
+            // leaves unresolved (`$g[1]` against an empty group, say) does not reach it
+            // either — the resolution succeeds and the missing replacement is reported
+            // further down, at a site this change does not touch.
+            //
+            // The reference is bare: written as a tag (`<number extend="$g[$n]"/>`),
+            // an index that names nothing is an info the copy reports while it
+            // lasts, not this warning (D36).
+            let { core } = await createTestCore({
+                doenetML: `
     <mathInput name="n" />
     <group name="g"><number>7</number></group>
 
@@ -2956,16 +2960,17 @@ describe("RepeatForSequence tag tests @group3", async () => {
 
     <div name="d">$r[3]</div>
     `,
-        });
+            });
 
-        // An info rather than a warning: the index comes from a value that
-        // can change (DIAG-2)
-        const { warnings, infos } = getDiagnosticsByType(core);
-        expect(warnings).eqls([]);
-        const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
-        expect(indexInfos.length).eq(1);
-        expect(indexInfos[0].args).eqls({ reference: "$g[$n]" });
-    });
+            // An info rather than a warning: the index comes from a value that
+            // can change (DIAG-2)
+            const { warnings, infos } = getDiagnosticsByType(core);
+            expect(warnings).eqls([]);
+            const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
+            expect(indexInfos.length).eq(1);
+            expect(indexInfos[0].args).eqls({ reference: "$g[$n]" });
+        },
+    );
 
     it("reference to an iteration keeps the nested referent when the index changes", async () => {
         // The cases above resolve once, while the document is being built. Changing the

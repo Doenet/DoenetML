@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { submitAnswer, updateBooleanInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -117,9 +118,12 @@ describe("A reference to a hidden component @group3", async () => {
         });
     });
 
-    it("a reference to part or a property of a hidden component is shown", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to part or a property of a hidden component is shown",
+        { tags: principle("VAL-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <select name="sel" hide>
   <option><text name="t1">a</text><text name="t2">b</text></option>
 </select>
@@ -131,13 +135,16 @@ describe("A reference to a hidden component @group3", async () => {
 <p name="p1">[$sel.t1] [$sel.t2] [$rep[1]] [$rep[2].v] [$nl[1]] [$srt[1]]</p>
 <p name="p2">[$grp.P] [$P.x] [$nl.numItems]</p>
 `,
-        });
+            });
 
-        expect(await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"])).eqls({
-            p1: "[a] [b] [r1] [2] [1] [1]",
-            p2: "[(1, 2)] [1] [2]",
-        });
-    });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p1", "p2"]),
+            ).eqls({
+                p1: "[a] [b] [r1] [2] [1] [1]",
+                p2: "[(1, 2)] [1] [2]",
+            });
+        },
+    );
 
     // A name can resolve to what a reference made rather than to the
     // reference itself: `x2` of `<group name="x2" extend="$selh"/>` is the
@@ -184,30 +191,34 @@ describe("A reference to a hidden component @group3", async () => {
     // A bare reference to an input or an answer is its value (REF-1a), a
     // property, and is shown (VAL-1, D29 rule 4); an `extend` of the input
     // is the input again, and is hidden with it (D65, #2750 item 8).
-    it("a bare reference to a hidden input or answer is shown, and an extend of the input is hidden", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a bare reference to a hidden input or answer is shown, and an extend of the input is hidden",
+        { tags: principle("REF-1a", "VAL-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <mathInput name="mi" hide prefill="x+1" />
 <answer name="a" hide><mathInput name="ai" prefill="y" /><award>y</award></answer>
 <p name="p">[$mi] [$a] [<mathInput extend="$mi" name="mi2" />]</p>
 `,
-        });
+            });
 
-        const stateValues = async (name: string) =>
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx(name)
-            ].stateValues;
+            const stateValues = async (name: string) =>
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues;
 
-        // blank until a response is submitted
-        expect((await stateValues("p")).text).eq("[x + 1] [＿] []");
-        expect((await stateValues("mi2")).hidden).eq(true);
+            // blank until a response is submitted
+            expect((await stateValues("p")).text).eq("[x + 1] [＿] []");
+            expect((await stateValues("mi2")).hidden).eq(true);
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        expect((await stateValues("p")).text).eq("[x + 1] [y] []");
-    });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            expect((await stateValues("p")).text).eq("[x + 1] [y] []");
+        },
+    );
 
     it("a reference follows its source's hide as it changes", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

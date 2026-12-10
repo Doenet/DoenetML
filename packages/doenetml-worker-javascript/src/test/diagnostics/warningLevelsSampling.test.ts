@@ -66,112 +66,136 @@ async function setup(doenetML: string) {
 }
 
 describe("Warning levels by the source of the condition: sampling, collect, targets, graphs", () => {
-    it("w0126: a gaussian with a negative standard deviation", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0126: a gaussian with a negative standard deviation",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 <mathInput name="sd" prefill="-1"/>
 <sampleRandomNumbers type="gaussian" standardDeviation="$sd"/>
 `);
-        expect(diagnostics("doenet-w0126")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0126")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("sd", "2");
-        expect(diagnostics("doenet-w0126")).eqls([
-            { type: "warning", line: 2 },
-        ]);
+            await setMath("sd", "2");
+            expect(diagnostics("doenet-w0126")).eqls([
+                { type: "warning", line: 2 },
+            ]);
 
-        await setMath("sd", "-3");
-        expect(diagnostics("doenet-w0126")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
-    });
+            await setMath("sd", "-3");
+            expect(diagnostics("doenet-w0126")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
+        },
+    );
 
-    it("w0131: a poisson with a negative mean", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0131: a poisson with a negative mean",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <sampleRandomNumbers type="poisson" mean="-2"/>
 <mathInput name="m" prefill="-2"/>
 <sampleRandomNumbers type="poisson" mean="$m"/>
 `);
-        expect(diagnostics("doenet-w0131")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0131")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("m", "3");
-        expect(diagnostics("doenet-w0131")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("m", "3");
+            expect(diagnostics("doenet-w0131")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0129: a binomial with a probability above 1, by type from an input", async () => {
-        const { diagnostics, setMath, setText } = await setup(`
+    it(
+        "w0129: a binomial with a probability above 1, by type from an input",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath, setText } = await setup(`
 <sampleRandomNumbers type="binomial" numTrials="3" probability="2"/>
 <mathInput name="p" prefill="2"/>
 <sampleRandomNumbers type="binomial" numTrials="3" probability="$p"/>
 <textInput name="t" prefill="binomial"/>
 <sampleRandomNumbers type="$t" numTrials="3" probability="2"/>
 `);
-        expect(diagnostics("doenet-w0129")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-            { type: "info", line: 6 },
-        ]);
+            expect(diagnostics("doenet-w0129")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+                { type: "info", line: 6 },
+            ]);
 
-        await setMath("p", "0.5");
-        await setText("t", "uniform");
-        expect(diagnostics("doenet-w0129")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("p", "0.5");
+            await setText("t", "uniform");
+            expect(diagnostics("doenet-w0129")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0135: a multivariate hypergeometric drawing more than there are", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0135: a multivariate hypergeometric drawing more than there are",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="2 3" numDraws="9"/>
 <mathInput name="n" prefill="9"/>
 <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="2 3" numDraws="$n"/>
 `);
-        expect(diagnostics("doenet-w0135")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0135")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("n", "4");
-        expect(diagnostics("doenet-w0135")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("n", "4");
+            expect(diagnostics("doenet-w0135")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0126: a selectRandomNumbers that can't select is an error, from another random choice too", async () => {
-        // A selection that can't be made as written is an error, wherever
-        // its parameters come from (D39). (One from an input is an error
-        // for that, D39, SEL-1.) A sampler's stays a warning or an info.
-        const { diagnostics } = await setup(`
+    it(
+        "w0126: a selectRandomNumbers that can't select is an error, from another random choice too",
+        { tags: principle("SEL-5") },
+        async () => {
+            // A selection that can't be made as written is an error, wherever
+            // its parameters come from (D39). (One from an input is an error
+            // for that, D39, SEL-1.) A sampler's stays a warning or an info.
+            const { diagnostics } = await setup(`
 <selectRandomNumbers type="gaussian" standardDeviation="-1"/>
 <selectFromSequence name="sd" from="-1" to="-1"/>
 <selectRandomNumbers type="gaussian" standardDeviation="$sd"/>
 <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
 `);
-        expect(diagnostics("doenet-w0126")).eqls([
-            { type: "error", line: 2 },
-            { type: "error", line: 4 },
-            { type: "warning", line: 5 },
-        ]);
-    });
+            expect(diagnostics("doenet-w0126")).eqls([
+                { type: "error", line: 2 },
+                { type: "error", line: 4 },
+                { type: "warning", line: 5 },
+            ]);
+        },
+    );
 
-    it("w0051: coprime for letters", async () => {
-        const { diagnostics } = await setup(`
+    it(
+        "w0051: coprime for letters",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics } = await setup(`
 <selectFromSequence type="letters" from="a" to="e" coprime/>
 <select name="c"><option><boolean>true</boolean></option></select>
 <selectFromSequence type="letters" from="a" to="e" coprime="$c"/>
 `);
-        expect(diagnostics("doenet-w0051")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
-    });
+            expect(diagnostics("doenet-w0051")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
+        },
+    );
 
     it(
         "w0072: a collect whose source is in a case that is not active (DIAG-2, DIAG-5)",
@@ -215,10 +239,13 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         },
     );
 
-    it("w0072: a case that can't become active, whatever is written to it", async () => {
-        // A reader can drag what is in a graph, and an updateValue writes
-        // to its target, but neither makes the case active.
-        const { diagnostics } = await setup(`
+    it(
+        "w0072: a case that can't become active, whatever is written to it",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // A reader can drag what is in a graph, and an updateValue writes
+            // to its target, but neither makes the case active.
+            const { diagnostics } = await setup(`
 <graph><conditionalContent name="cc">
   <case condition="false"><point name="S">(1,2)</point></case>
 </conditionalContent></graph>
@@ -231,30 +258,35 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 <select name="s"><option><math name="S">1</math></option><option><math>2</math></option></select>
 <p><collect componentType="math" from="$s.S"/></p>
 `);
-        expect(diagnostics("doenet-w0072")).eqls([
-            { type: "warning", line: 5 },
-            { type: "warning", line: 10 },
-            { type: "info", line: 12 },
-        ]);
-    });
+            expect(diagnostics("doenet-w0072")).eqls([
+                { type: "warning", line: 5 },
+                { type: "warning", line: 10 },
+                { type: "info", line: 12 },
+            ]);
+        },
+    );
 
-    it("w0073: a component type to collect that is not one", async () => {
-        const { diagnostics, setText } = await setup(`
+    it(
+        "w0073: a component type to collect that is not one",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setText } = await setup(`
 <p name="p"><math>x</math></p>
 <collect componentType="banana" from="$p"/>
 <textInput name="t" prefill="banana"/>
 <collect componentType="$t" from="$p"/>
 `);
-        expect(diagnostics("doenet-w0073")).eqls([
-            { type: "warning", line: 3 },
-            { type: "info", line: 5 },
-        ]);
+            expect(diagnostics("doenet-w0073")).eqls([
+                { type: "warning", line: 3 },
+                { type: "info", line: 5 },
+            ]);
 
-        await setText("t", "math");
-        expect(diagnostics("doenet-w0073")).eqls([
-            { type: "warning", line: 3 },
-        ]);
-    });
+            await setText("t", "math");
+            expect(diagnostics("doenet-w0073")).eqls([
+                { type: "warning", line: 3 },
+            ]);
+        },
+    );
 
     it(
         "w0043: an action whose target has nothing in it now (DIAG-2, DIAG-5)",
@@ -292,15 +324,18 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         },
     );
 
-    it("w0043: a target that holds nothing, and cannot come to, is a warning", async () => {
-        // An action's target is written to by the action, so whether it
-        // can change says nothing here: what can change is which
-        // replacements or entries it gives. An index past an entry's
-        // coordinates is read through one entry (`$ml2[1].xs[5]`): a
-        // property after a list is the list's own (D59). An empty list
-        // (`$ml`, line 8) is a target, the list itself, set as a whole
-        // (D85), so it is not reported.
-        const { diagnostics, refresh } = await setup(`
+    it(
+        "w0043: a target that holds nothing, and cannot come to, is a warning",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // An action's target is written to by the action, so whether it
+            // can change says nothing here: what can change is which
+            // replacements or entries it gives. An index past an entry's
+            // coordinates is read through one entry (`$ml2[1].xs[5]`): a
+            // property after a list is the list's own (D59). An empty list
+            // (`$ml`, line 8) is a target, the list itself, set as a whole
+            // (D85), so it is not reported.
+            const { diagnostics, refresh } = await setup(`
 <conditionalContent name="cc">
   <case condition="false"><math>1</math></case>
 </conditionalContent>
@@ -322,25 +357,29 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 <mathList name="ml3">$mi 2</mathList>
 <updateValue target="$ml3[1].xs[5]" newValue="2"/>
 `);
-        await refresh();
-        expect(diagnostics("doenet-w0043")).eqls([
-            { type: "warning", line: 5 },
-            { type: "warning", line: 6 },
-            { type: "warning", line: 10 },
-            { type: "info", line: 13 },
-            { type: "warning", line: 15 },
-            { type: "warning", line: 17 },
-            { type: "info", line: 19 },
-            { type: "info", line: 21 },
-        ]);
-    });
+            await refresh();
+            expect(diagnostics("doenet-w0043")).eqls([
+                { type: "warning", line: 5 },
+                { type: "warning", line: 6 },
+                { type: "warning", line: 10 },
+                { type: "info", line: 13 },
+                { type: "warning", line: 15 },
+                { type: "warning", line: 17 },
+                { type: "info", line: 19 },
+                { type: "info", line: 21 },
+            ]);
+        },
+    );
 
-    it("w0044: a target with no value to change is a warning, or an info when the case shown decides it", async () => {
-        // A shown case holding one component stands for it (COLL-3): the
-        // `<math>` has a value, and the `<p>` of the `<else>` has none,
-        // which the input deciding the case decides (DIAG-2). A `<p>`
-        // written as the target has none by its type.
-        const { diagnostics, refresh, setBoolean } = await setup(`
+    it(
+        "w0044: a target with no value to change is a warning, or an info when the case shown decides it",
+        { tags: principle("DIAG-2", "COLL-3") },
+        async () => {
+            // A shown case holding one component stands for it (COLL-3): the
+            // `<math>` has a value, and the `<p>` of the `<else>` has none,
+            // which the input deciding the case decides (DIAG-2). A `<p>`
+            // written as the target has none by its type.
+            const { diagnostics, refresh, setBoolean } = await setup(`
 <p name="p">hi</p>
 <updateValue target="$p" newValue="1"/>
 <booleanInput name="b" prefill="true"/>
@@ -350,94 +389,115 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 </conditionalContent>
 <updateValue target="$cc" newValue="2"/>
 `);
-        await refresh();
-        expect(diagnostics("doenet-w0044")).eqls([
-            { type: "warning", line: 3 },
-        ]);
+            await refresh();
+            expect(diagnostics("doenet-w0044")).eqls([
+                { type: "warning", line: 3 },
+            ]);
 
-        await setBoolean("b", false);
-        expect(diagnostics("doenet-w0044")).eqls([
-            { type: "warning", line: 3 },
-            { type: "info", line: 9 },
-        ]);
-    });
+            await setBoolean("b", false);
+            expect(diagnostics("doenet-w0044")).eqls([
+                { type: "warning", line: 3 },
+                { type: "info", line: 9 },
+            ]);
+        },
+    );
 
-    it("w0044: a group holding one component with no value is a warning", async () => {
-        const { diagnostics, refresh } = await setup(`
+    it(
+        "w0044: a group holding one component with no value is a warning",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, refresh } = await setup(`
 <group name="g"><p>hi</p></group>
 <updateValue target="$g" newValue="1"/>
 `);
-        await refresh();
-        expect(diagnostics("doenet-w0044")).eqls([
-            { type: "warning", line: 3 },
-        ]);
-    });
+            await refresh();
+            expect(diagnostics("doenet-w0044")).eqls([
+                { type: "warning", line: 3 },
+            ]);
+        },
+    );
 
-    it("w0062: a PreFigure graph with bounds that are not numbers", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0062: a PreFigure graph with bounds that are not numbers",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" xMin="x"/>
 <mathInput name="a"/>
 <graph renderer="prefigure" xMin="$a"/>
 `);
-        expect(diagnostics("doenet-w0062")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0062")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("a", "-5");
-        expect(diagnostics("doenet-w0062")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("a", "-5");
+            expect(diagnostics("doenet-w0062")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0119: a grid that cannot be used", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0119: a grid that cannot be used",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <graph grid="1 -2"/>
 <mathInput name="gx" prefill="-2"/>
 <graph grid="1 $gx"/>
 `);
-        expect(diagnostics("doenet-w0119")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0119")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("gx", "2");
-        expect(diagnostics("doenet-w0119")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("gx", "2");
+            expect(diagnostics("doenet-w0119")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0064: a PreFigure graph with an aspect ratio that is not positive", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0064: a PreFigure graph with an aspect ratio that is not positive",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" aspectRatio="-1"/>
 <mathInput name="a" prefill="-1"/>
 <graph renderer="prefigure" aspectRatio="$a"/>
 `);
-        expect(diagnostics("doenet-w0064")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0064")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("a", "2");
-        expect(diagnostics("doenet-w0064")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("a", "2");
+            expect(diagnostics("doenet-w0064")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 
-    it("w0118: a PreFigure grid too fine for the axes", async () => {
-        const { diagnostics, setMath } = await setup(`
+    it(
+        "w0118: a PreFigure grid too fine for the axes",
+        { tags: principle("DIAG-2") },
+        async () => {
+            const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" grid="0.000001 1"/>
 <mathInput name="a" prefill="0.000001"/>
 <graph renderer="prefigure" grid="$a 1"/>
 `);
-        expect(diagnostics("doenet-w0118")).eqls([
-            { type: "warning", line: 2 },
-            { type: "info", line: 4 },
-        ]);
+            expect(diagnostics("doenet-w0118")).eqls([
+                { type: "warning", line: 2 },
+                { type: "info", line: 4 },
+            ]);
 
-        await setMath("a", "1");
-        expect(diagnostics("doenet-w0118")).eqls([
-            { type: "warning", line: 2 },
-        ]);
-    });
+            await setMath("a", "1");
+            expect(diagnostics("doenet-w0118")).eqls([
+                { type: "warning", line: 2 },
+            ]);
+        },
+    );
 });

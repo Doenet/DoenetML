@@ -23,6 +23,7 @@ import {
     componentOrListEntry,
     entriesOrReplacements,
 } from "../utils/list-entries";
+import { principle } from "../principles/principle";
 const { mean, variance } = me.math as {
     mean: MeanType;
     variance: VarianceType;
@@ -2186,37 +2187,41 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it("a selected distribution's parameter from an input is an error at load", async () => {
-        // A selected distribution used to freeze the parameters its values
-        // came from when an input changed them. What a selection draws from
-        // can't come from an input now (D39, SEL-1), so each of these is an
-        // error at load, and nothing is selected. A sampler still follows
-        // its parameters (the "sampled" tests here).
-        for (const doenetML of [
-            `<mathInput name="ni" prefill="10" />
+    it(
+        "a selected distribution's parameter from an input is an error at load",
+        { tags: principle("SEL-1") },
+        async () => {
+            // A selected distribution used to freeze the parameters its values
+            // came from when an input changed them. What a selection draws from
+            // can't come from an input now (D39, SEL-1), so each of these is an
+            // error at load, and nothing is selected. A sampler still follows
+            // its parameters (the "sampled" tests here).
+            for (const doenetML of [
+                `<mathInput name="ni" prefill="10" />
     <selectRandomNumbers name="s" type="normalMixture" numToSelect="4"
         means="0 $ni" standardDeviations="0 $ni" weights="1 $ni" />`,
-            `<mathInput name="m" prefill="10" />
+                `<mathInput name="m" prefill="10" />
     <selectRandomNumbers name="s" type="gaussian" mean="$m" numToSelect="4" />`,
-            `<mathInput name="m" prefill="10" />
+                `<mathInput name="m" prefill="10" />
     <selectRandomNumbers name="s" type="poisson" mean="$m" numToSelect="4" />`,
-            `<mathInput name="sd" prefill="2" />
+                `<mathInput name="sd" prefill="2" />
     <selectRandomNumbers name="s" type="gaussian" standardDeviation="$sd" numToSelect="4" />`,
-            `<mathInput name="e" prefill="3" />
+                `<mathInput name="e" prefill="3" />
     <selectRandomNumbers name="s" type="discreteUniform" from="1" to="5" exclude="$e" numToSelect="6" />`,
-            `<mathInput name="m" prefill="1" />
+                `<mathInput name="m" prefill="1" />
     <mathInput name="sd" prefill="0.5" />
     <selectRandomNumbers name="s" type="logNormal" logMean="$m" logStandardDeviation="$sd" numToSelect="4" />`,
-            `<mathInput name="n" prefill="10" />
+                `<mathInput name="n" prefill="10" />
     <selectRandomNumbers name="s" type="binomial" numTrials="$n" probability="0.5" numToSelect="4" />`,
-        ]) {
-            const { core } = await createTestCore({ doenetML });
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => e.code),
-                doenetML,
-            ).eqls(["doenet-e0070"]);
-        }
-    });
+            ]) {
+                const { core } = await createTestCore({ doenetML });
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0070"]);
+            }
+        },
+    );
 
     it("a sampled log-normal's parameters follow a reference", async () => {
         // `<sampleRandomNumbers>` freezes nothing, so it follows the reference
@@ -3420,11 +3425,14 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         ).eq(roundedResults2.join(""));
     });
 
-    it("numToSelect and the range from an input are an error at load", async () => {
-        // What a selection chooses from can't come from an input (D39,
-        // SEL-1): an error at load in every variant, and nothing is selected.
-        const { core } = await createTestCore({
-            doenetML: `
+    it(
+        "numToSelect and the range from an input are an error at load",
+        { tags: principle("SEL-1") },
+        async () => {
+            // What a selection chooses from can't come from an input (D39,
+            // SEL-1): an error at load in every variant, and nothing is selected.
+            const { core } = await createTestCore({
+                doenetML: `
     <mathInput prefill="20" name="numToSelect"/>
     <mathInput prefill="10" name="maxNum"/>
     <p>
@@ -3437,12 +3445,13 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
     <selectRandomNumbers type="discreteUniform" name="sample2" to="$maxNum2" numToSelect="$numToSelect2" />
     </p>
     `,
-        });
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0070",
-            "doenet-e0070",
-        ]);
-    });
+            });
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0070",
+                "doenet-e0070",
+            ]);
+        },
+    );
 
     it(
         "sampled number does change dynamically",

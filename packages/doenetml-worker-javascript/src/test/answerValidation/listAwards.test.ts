@@ -482,7 +482,7 @@ describe("List awards @group2", async () => {
     // and no credit until the author writes the `<list>` the error suggests.
     it(
         "a math with a comma in an award, or one it reads, is doenet-e0098, and the answer gets a plain input",
-        { tags: ["internal"] },
+        { tags: [...principle("TYPE-1"), "internal"] },
         async () => {
             for (const doenetML of [
                 "<answer><award><math>1,2</math></award></answer>",
@@ -512,7 +512,7 @@ describe("List awards @group2", async () => {
     // math, so it gets a plain `<mathInput>`, also for a bare reference.
     it(
         "a reference to a math in error is missing: no credit, and a plain input",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-5"), "internal"] },
         async () => {
             for (const doenetML of [
                 "<math name='m'>1,2</math><answer>$m</answer>",

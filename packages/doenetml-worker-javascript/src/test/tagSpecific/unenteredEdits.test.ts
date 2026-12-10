@@ -10,6 +10,7 @@ import {
     updateBooleanInputValue,
 } from "../utils/actions";
 import { ENTERED_BY_CORE } from "../../utils/input";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -120,7 +121,7 @@ type Harness = Awaited<ReturnType<typeof setup>>;
 describe("An input that isn't focused shows no edit not entered @group2", () => {
     it(
         "a copyWithState made by a drag enters the edit it carries",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -144,7 +145,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a copyWithState shown as the reader types enters the edit it carries, but not the input typed into",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <textInput name="ti" prefill="a"/>
@@ -179,7 +180,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
     for (const withElse of [false, true]) {
         it(
             `an input in a case a drag hides enters its edit when shown again${withElse ? ", with an else" : ""}`,
-            { tags: ["internal"] },
+            { tags: [...principle("SAVE-1"), "internal"] },
             async () => {
                 // A drag hides the case while the reader is editing the input in
                 // it, which the input's blur may or may not enter.
@@ -279,7 +280,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a reload enters the edit of every input, not only the last edited",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -297,7 +298,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a reload enters the edit of a code editor and of a fraction input's part",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <codeEditor name="ce" prefill="a"/>
@@ -394,7 +395,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
     for (const { kind, input, edit, before, after, response } of kinds) {
         it(
             `a ${kind} disabled while it holds an edit enters it, with the event a blur records`,
-            { tags: ["internal"] },
+            { tags: [...principle("SAVE-1"), "internal"] },
             async () => {
                 const h = await setup(`
     ${input}
@@ -458,7 +459,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "an input made disabled at a reload enters the edit it was saved with",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -503,7 +504,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "under readOnly, a reload enters the edit with no event",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -527,7 +528,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "under readOnly, a disabled input's edit is entered with no event",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const h = await setup(`<mathInput name="mi" prefill="1"/>`);
             await h.editMath("mi", "4");

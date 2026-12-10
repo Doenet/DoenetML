@@ -13,6 +13,7 @@ import { test_in_graph } from "../utils/in-graph";
 import { latexToText } from "../../utils/math";
 import me from "math-expressions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -938,9 +939,12 @@ describe("Label tag tests @group2", async () => {
     // is a new label made from its text (decided in #2537, CTX-11, VAL-1: a
     // property is a new value), so it has its own: see "the value of a label
     // is its text, with math kept".
-    it("label copied by plain macro, but not value, reflects style and anchor position", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "label copied by plain macro, but not value, reflects style and anchor position",
+        { tags: principle("CTX-11", "VAL-1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
             <setup>
                 <styleDefinition styleNumber="2" textColor="green" />
                 <styleDefinition styleNumber="3" textColor="red" />
@@ -978,276 +982,290 @@ describe("Label tag tests @group2", async () => {
             <p name="p2"><label extend="$m1.value" name="m1d"/> <label extend="$m2.value" name="m2d" /></p>
         
             `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value,
-        ).eq("one: \\(x^2\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1a")].stateValues.value,
-        ).eq("one: \\(x^2\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1b")].stateValues.value,
-        ).eq("one: \\(x^2\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1c")].stateValues.value,
-        ).eq("one: \\(x^2\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1d")].stateValues.value,
-        ).eq("one: \\(x^2\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value,
+            ).eq("one: \\(x^2\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
+                    .value,
+            ).eq("one: \\(x^2\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
+                    .value,
+            ).eq("one: \\(x^2\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
+                    .value,
+            ).eq("one: \\(x^2\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
+                    .value,
+            ).eq("one: \\(x^2\\)");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value,
-        ).eq("two: \\(x^3\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues.value,
-        ).eq("two: \\(x^3\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2b")].stateValues.value,
-        ).eq("two: \\(x^3\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2c")].stateValues.value,
-        ).eq("two: \\(x^3\\)");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2d")].stateValues.value,
-        ).eq("two: \\(x^3\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value,
+            ).eq("two: \\(x^3\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .value,
+            ).eq("two: \\(x^3\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
+                    .value,
+            ).eq("two: \\(x^3\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
+                    .value,
+            ).eq("two: \\(x^3\\)");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
+                    .value,
+            ).eq("two: \\(x^3\\)");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
-                .styleNumber,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
-                .styleNumber,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
-                .styleNumber,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
-                .styleNumber,
-        ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1a")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1c")].stateValues
+                    .styleNumber,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1d")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2b")].stateValues
+                    .styleNumber,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2c")].stateValues
+                    .styleNumber,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2d")].stateValues
+                    .styleNumber,
+            ).eq(1);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(3,4)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(3,4)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move first labels
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m1"),
-            x: -2,
-            y: 3,
-            core,
-        });
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m2"),
-            x: 4,
-            y: -5,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move first labels
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m1"),
+                x: -2,
+                y: 3,
+                core,
+            });
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m2"),
+                x: 4,
+                y: -5,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-2,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(4,-5)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-2,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(4,-5)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move second labels
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m1a"),
-            x: 7,
-            y: 1,
-            core,
-        });
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m2a"),
-            x: -8,
-            y: 2,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move second labels
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m1a"),
+                x: 7,
+                y: 1,
+                core,
+            });
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m2a"),
+                x: -8,
+                y: 2,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(0,0)");
 
-        // move third labels
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m1b"),
-            x: -6,
-            y: 3,
-            core,
-        });
-        await moveLabel({
-            componentIdx: await resolvePathToNodeIdx("m2b"),
-            x: -5,
-            y: -4,
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // move third labels
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m1b"),
+                x: -6,
+                y: 3,
+                core,
+            });
+            await moveLabel({
+                componentIdx: await resolvePathToNodeIdx("m2b"),
+                x: -5,
+                y: -4,
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2coords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(7,1)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2acoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-8,2)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m1bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-6,3)");
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("m2bcoords")]
-                    .stateValues.latex,
-            ),
-        ).eq("(-5,-4)");
-    });
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2coords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(7,1)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2acoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-8,2)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m1bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-6,3)");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("m2bcoords")]
+                        .stateValues.latex,
+                ),
+            ).eq("(-5,-4)");
+        },
+    );
 
     it(
         "label point with child, part math",
@@ -2691,7 +2709,7 @@ describe("Label tag tests @group2", async () => {
         // VAL-11: no one child supplies the value).
         it(
             "setting a label held in markup through updateValue",
-            { tags: ["internal"] },
+            { tags: [...principle("INT-2"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`
@@ -2802,7 +2820,7 @@ describe("Label tag tests @group2", async () => {
         // markup (`<em>`) is dropped. In a `<text>`, it is the text form.
         it(
             "the value of a label is its text, with math kept",
-            { tags: ["internal"] },
+            { tags: [...principle("CTX-11", "VAL-1"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`

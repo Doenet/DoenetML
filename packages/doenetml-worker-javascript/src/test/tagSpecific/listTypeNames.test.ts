@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -224,8 +225,11 @@ describe("the type a <list> names (D83) @group3", async () => {
         );
     });
 
-    it("the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "the items of a list of a type written are of that type, read through a reference or written in another list (TYPE-1)",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { component, diagnostics } = await load(`
     <graph>
       <list name="l" type="polygon"><triangle /></list>
       <list name="r" type="triangle">$l</list>
@@ -233,21 +237,25 @@ describe("the type a <list> names (D83) @group3", async () => {
       <list name="ok" type="polygon">$l <list type="triangle"><triangle /></list></list>
     </graph>
     `);
-        expect((await component("l")).componentType).eq("list");
-        expect((await component("r")).componentType).eq("_error");
-        expect((await component("w")).componentType).eq("_error");
-        expect((await component("ok")).componentType).eq("list");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0076",
-            "doenet-e0076",
-        ]);
-        expect(diagnostics.errors[0].message).eq(
-            '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
-        );
-    });
+            expect((await component("l")).componentType).eq("list");
+            expect((await component("r")).componentType).eq("_error");
+            expect((await component("w")).componentType).eq("_error");
+            expect((await component("ok")).componentType).eq("list");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0076",
+                "doenet-e0076",
+            ]);
+            expect(diagnostics.errors[0].message).eq(
+                '`<list>` takes items of one type, but it has `type="triangle"` and a `<polygon>`. Give each type a `<list>` of its own.',
+            );
+        },
+    );
 
-    it("a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPE-1)", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "a repeat over a list of polygons reads each item's own properties, and a sort by a property polygons lack is w0198 (TYPE-1)",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <graph>
       <list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)" /><polygon vertices="(0,0) (2,0) (2,2) (0,2)" /></list>
       <list name="rs" type="polygon"><rectangle width="4" /><rectangle width="2" /></list>
@@ -256,14 +264,15 @@ describe("the type a <list> names (D83) @group3", async () => {
     <p name="pw"><repeat for="$rs" valueName="v"><number>$v.width</number></repeat></p>
     <sort name="s" sortByProp="width">$rs</sort>
     `);
-        expect(await textOf("p")).eq("3, 4");
-        expect(await textOf("pw")).eq("4, 2");
-        // its items are polygons, which have no `width` (an item added
-        // later may be any polygon)
-        expect(codes(diagnostics.errors)).eqls([]);
-        expect(codes(diagnostics.warnings)).eqls(["doenet-w0198"]);
-        expect(diagnostics.warnings[0].message).contain("`<polygon>`");
-    });
+            expect(await textOf("p")).eq("3, 4");
+            expect(await textOf("pw")).eq("4, 2");
+            // its items are polygons, which have no `width` (an item added
+            // later may be any polygon)
+            expect(codes(diagnostics.errors)).eqls([]);
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0198"]);
+            expect(diagnostics.warnings[0].message).contain("`<polygon>`");
+        },
+    );
 
     it("type=content takes a <p> and a section, shown one after another", async () => {
         const { component, textOf, diagnostics } = await load(`

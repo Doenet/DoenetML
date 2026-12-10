@@ -197,119 +197,142 @@ describe("An entry reading another entry of its own list @group4", async () => {
  * (Doenet/DoenetML#2684).
  */
 describe("An array property after an index into a list @group4", async () => {
-    it("is the entry's, as of the entry written alone (#2684)", async () => {
-        const properties = [
-            "list",
-            "list[2]",
-            "list[3]",
-            "list[0]",
-            "list[2][1]",
-            "vector",
-            "vector[2]",
-            "x",
-            "numListItems",
-        ];
-        for (const property of properties) {
-            const entry = await textsOf(
-                `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList><p name="a">$g[2].${property}</p>`,
-                ["a"],
-            );
-            const alone = await textsOf(
-                `<math name="w">(3,4)</math><p name="a">$w.${property}</p>`,
-                ["a"],
-            );
-            expect(await entry.texts(), property).eqls(await alone.texts());
-            expect(entry.warnings, property).eqls(alone.warnings);
-        }
-    });
+    it(
+        "is the entry's, as of the entry written alone (#2684)",
+        { tags: principle("COLL-2") },
+        async () => {
+            const properties = [
+                "list",
+                "list[2]",
+                "list[3]",
+                "list[0]",
+                "list[2][1]",
+                "vector",
+                "vector[2]",
+                "x",
+                "numListItems",
+            ];
+            for (const property of properties) {
+                const entry = await textsOf(
+                    `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList><p name="a">$g[2].${property}</p>`,
+                    ["a"],
+                );
+                const alone = await textsOf(
+                    `<math name="w">(3,4)</math><p name="a">$w.${property}</p>`,
+                    ["a"],
+                );
+                expect(await entry.texts(), property).eqls(await alone.texts());
+                expect(entry.warnings, property).eqls(alone.warnings);
+            }
+        },
+    );
 
-    it("the items of an entry, read as a list, as numbers and summed", async () => {
-        const { texts, errors, warnings } = await textsOf(
-            `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
+    it(
+        "the items of an entry, read as a list, as numbers and summed",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { texts, errors, warnings } = await textsOf(
+                `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
 <p name="a">$g[2].list</p>
 <p name="b">$g[2].list[2]</p>
 <numberList name="cl">$g[1].list $g[2].list</numberList><p name="c">$cl</p>
 <p name="d"><sum>$g[1].list[1] $g[2].list[1]</sum></p>
 <p name="e">$cl.numItems</p>`,
-            ["a", "b", "c", "d", "e"],
-        );
-        expect(errors).eqls([]);
-        expect(warnings).eqls([]);
-        expect(await texts()).eqls({
-            a: "3, 4",
-            b: "4",
-            c: "1, 2, 3, 4",
-            d: "4",
-            e: "4",
-        });
-    });
+                ["a", "b", "c", "d", "e"],
+            );
+            expect(errors).eqls([]);
+            expect(warnings).eqls([]);
+            expect(await texts()).eqls({
+                a: "3, 4",
+                b: "4",
+                c: "1, 2, 3, 4",
+                d: "4",
+                e: "4",
+            });
+        },
+    );
 
-    it("an item of an entry, read as a list, is written back to the entry", async () => {
-        const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
-            `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
+    it(
+        "an item of an entry, read as a list, is written back to the entry",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
+                `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
 <mathInput name="mi" bindValueTo="$g[2].list[1]"/>
 <p name="p">$g</p>`,
-            ["p"],
-        );
-        expect(errors).eqls([]);
-        await updateMathInputValue({
-            latex: "9",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await texts()).eqls({ p: "(1, 2), (9, 4)" });
-    });
+                ["p"],
+            );
+            expect(errors).eqls([]);
+            await updateMathInputValue({
+                latex: "9",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await texts()).eqls({ p: "(1, 2), (9, 4)" });
+        },
+    );
 
-    it("an attribute made from the items of an entry", async () => {
-        // as `numInCategories` of the sampler in the activity #2684 was found in
-        const { core, resolvePathToNodeIdx, errors } = await textsOf(
-            `<mathList name="g"><math>(2,3,4)</math></mathList>
+    it(
+        "an attribute made from the items of an entry",
+        { tags: principle("COLL-2") },
+        async () => {
+            // as `numInCategories` of the sampler in the activity #2684 was found in
+            const { core, resolvePathToNodeIdx, errors } = await textsOf(
+                `<mathList name="g"><math>(2,3,4)</math></mathList>
 <sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="5"/>`,
-            [],
-        );
-        expect(errors).eqls([]);
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sampler =
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues;
-        expect(sampler.numInCategories).eqls([2, 3, 4]);
-        const sampled = sampler.sampledValues as number[];
-        expect(sampled).toHaveLength(3);
-        expect(sampled.reduce((a, b) => a + b, 0)).eq(5);
-    });
+                [],
+            );
+            expect(errors).eqls([]);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sampler =
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues;
+            expect(sampler.numInCategories).eqls([2, 3, 4]);
+            const sampled = sampler.sampledValues as number[];
+            expect(sampled).toHaveLength(3);
+            expect(sampled.reduce((a, b) => a + b, 0)).eq(5);
+        },
+    );
 
-    it("a row, a column or an entry of the entry read as a matrix, as of the entry written alone (#2699)", async () => {
-        const properties = [
-            "matrix[1]",
-            "matrix[2]",
-            "matrix[3]",
-            "matrix[2][1]",
-            "matrix[1][3]",
-            "columns[2]",
-            "rows[1]",
-        ];
-        for (const value of [
-            "3",
-            "(3,4)",
-            "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}",
-        ]) {
-            for (const property of properties) {
-                const entry = await textsOf(
-                    `<mathList name="g"><math>1</math><math format="latex">${value}</math></mathList><p name="a">$g[2].${property}</p>`,
-                    ["a"],
-                );
-                const alone = await textsOf(
-                    `<math name="w" format="latex">${value}</math><p name="a">$w.${property}</p>`,
-                    ["a"],
-                );
-                expect(await entry.texts(), `${value} ${property}`).eqls(
-                    await alone.texts(),
-                );
-                expect(entry.warnings, `${value} ${property}`).eqls(
-                    alone.warnings,
-                );
+    it(
+        "a row, a column or an entry of the entry read as a matrix, as of the entry written alone (#2699)",
+        { tags: principle("COLL-2") },
+        async () => {
+            const properties = [
+                "matrix[1]",
+                "matrix[2]",
+                "matrix[3]",
+                "matrix[2][1]",
+                "matrix[1][3]",
+                "columns[2]",
+                "rows[1]",
+            ];
+            for (const value of [
+                "3",
+                "(3,4)",
+                "\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}",
+            ]) {
+                for (const property of properties) {
+                    const entry = await textsOf(
+                        `<mathList name="g"><math>1</math><math format="latex">${value}</math></mathList><p name="a">$g[2].${property}</p>`,
+                        ["a"],
+                    );
+                    const alone = await textsOf(
+                        `<math name="w" format="latex">${value}</math><p name="a">$w.${property}</p>`,
+                        ["a"],
+                    );
+                    expect(await entry.texts(), `${value} ${property}`).eqls(
+                        await alone.texts(),
+                    );
+                    expect(entry.warnings, `${value} ${property}`).eqls(
+                        alone.warnings,
+                    );
+                }
             }
-        }
-    });
+        },
+    );
 
     it("a row or an entry of the entry read as a matrix is read only", async () => {
         // unlike the same property of a `<math>` written alone, which an
