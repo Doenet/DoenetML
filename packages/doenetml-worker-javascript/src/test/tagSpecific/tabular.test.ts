@@ -587,6 +587,39 @@ describe("Tabular tag tests @group3", async () => {
         ]);
     });
 
+    it("a <column> past column 1000 places nothing", async () => {
+        // Like `colSpan`, which `<row>` clamps to 1000, a stray `colNum`
+        // cannot make the table claim millions of columns. Column 1000 itself
+        // is placed; the `<column>` after one placed too far out is placed one
+        // further out still, so not at all, unless it has its own `colNum`.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+<tabular name="huge">
+  <column colNum="2000000" hAlign="end" />
+  <column hAlign="center" />
+  <row><cell>A</cell><cell>B</cell></row>
+</tabular>
+<tabular name="edge">
+  <column colNum="1000" hAlign="end" />
+  <column hAlign="center" />
+  <column colNum="1001" hAlign="center" />
+  <column colNum="1" hAlign="start" />
+  <row><cell>A</cell></row>
+</tabular>
+`,
+        });
+
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const huge = stateVariables[await resolvePathToNodeIdx("huge")];
+        expect(huge.stateValues.numColumns).eq(2);
+        expect(huge.stateValues.columnSpecs).eqls([]);
+
+        const edge = stateVariables[await resolvePathToNodeIdx("edge")];
+        expect(edge.stateValues.numColumns).eq(1000);
+        expect(edge.stateValues.columnSpecs[0].hAlign).eq("start");
+        expect(edge.stateValues.columnSpecs[999].hAlign).eq("end");
+    });
+
     it(
         "a <column> with cells in a tabular warns, and its cells are not rendered",
         { tags: principle("DIAG-4") },

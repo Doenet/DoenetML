@@ -1,4 +1,5 @@
 import { lettersToNumber } from "@doenet/utils";
+import { MAX_COLSPAN } from "./tabularAttributes";
 
 // Convert letter string or number index starting with 1)
 // to number index starting with 0
@@ -35,6 +36,11 @@ export function normalizeIndex(numberOrLetter) {
  * number) gives `null`, and the `<column>` after it is still placed one past
  * it, as its cells would be.
  *
+ * So does a `<column>` that would land past column `MAX_COLSPAN` (1000), so a
+ * stray `colNum="2000000"` cannot make the table claim two million columns
+ * (the guard `<row>` applies to `colSpan`). The `<column>` after it lands one
+ * further out, so it is not placed either, unless it has its own `colNum`.
+ *
  * Each entry of `columnChildren` needs `stateValues.colNum`.
  */
 export function placeColumns(columnChildren) {
@@ -47,7 +53,11 @@ export function placeColumns(columnChildren) {
         }
         nextColIndex = colIndex + 1;
         colIndices.push(
-            Number.isInteger(colIndex) && colIndex >= 0 ? colIndex : null,
+            Number.isInteger(colIndex) &&
+                colIndex >= 0 &&
+                colIndex < MAX_COLSPAN
+                ? colIndex
+                : null,
         );
     }
     return colIndices;

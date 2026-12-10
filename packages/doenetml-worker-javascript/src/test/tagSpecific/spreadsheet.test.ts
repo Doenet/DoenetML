@@ -2568,6 +2568,25 @@ describe("Spreadsheet tag tests @group1", async () => {
         expect(stateVariables[ssIdx].stateValues.numColumns).eq(6);
     });
 
+    it("a <column> past column 1000 sets no width and adds no columns", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <spreadsheet name="ss" minNumColumns="2">
+    <column colNum="2000000" width="40%" />
+    <column width="20%" />
+    <column colNum="1" width="10%" />
+  </spreadsheet>
+  `,
+        });
+
+        const ssIdx = await resolvePathToNodeIdx("ss");
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+            { size: 10, isAbsolute: false },
+        ]);
+        expect(stateVariables[ssIdx].stateValues.numColumns).eq(2);
+    });
+
     it("a column given a width exists even while it is empty", async () => {
         // The situation that prompted column widths: a label column and an
         // empty column for students to type in, which must still be drawn at
