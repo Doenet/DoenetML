@@ -437,6 +437,11 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // structure-pages group
+    /// `<paginator>`: a block showing one of its children at a time.
+    Paginator => containers::paginator::DEFINITION,
+    /// `<paginatorControls>`: the buttons that turn a paginator's pages.
+    PaginatorControls => containers::paginator::CONTROLS,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1690,7 +1695,9 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // structure-pages group: `child_count`, how many components the
+        // children are (a paginator's pages).
+        const PLAN_CTX_METHODS: usize = 66;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

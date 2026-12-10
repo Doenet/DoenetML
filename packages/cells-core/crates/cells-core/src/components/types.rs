@@ -568,7 +568,10 @@ impl ComponentType {
             | Cascade
             | CascadeMessage
             | Image
-            | Video => TypeDecl::Named(Typing::of(Content)),
+            | Video
+            // structure-pages group
+            | Paginator
+            | PaginatorControls => TypeDecl::Named(Typing::of(Content)),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

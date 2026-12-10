@@ -791,6 +791,14 @@ impl ComponentType {
                 ("probability", Is(Number)),
             ],
 
+            // structure-pages group
+            Paginator => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
+            PaginatorControls => &[
+                ("numPages", Is(Integer)),
+                ("currentPage", Is(Integer)),
+                ("disabled", Is(Boolean)),
+            ],
+
             #[cfg(test)]
             TestValue => &[("value", Is(Number)), ("double", Is(Number))],
             #[cfg(test)]

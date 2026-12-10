@@ -205,6 +205,14 @@ impl ActionView<'_> {
             .unwrap_or_default()
     }
 
+    /// The requests `comp`'s action `name` makes with `args` (a
+    /// paginator's page): none when its type lists no such action.
+    pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
+        self.doc
+            .run_action(comp, name, args, self.depth + 1, self.fired)
+            .unwrap_or_default()
+    }
+
     /// The literal text of an attribute of the component's element (an
     /// `actionName`); none for a copy, or one holding a reference.
     pub fn attr_text(&self, name: &str) -> Option<String> {

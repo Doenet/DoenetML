@@ -21,9 +21,12 @@ component! {
         // Read by the core when a tick settles (ADR 0042).
         triggerWhen: by_planner { read_by_action },
         hide: by_planner { rendered },
+        // The number it passes its target's action (a paginator's page).
+        number: by_planner { read_by_action },
     }
     attributes {
         target: Component,
+        number: Scalar,
         actionName: Text,
         triggerWhen: Content,
         triggerWith: After(Act),
@@ -95,16 +98,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0))
         },
+        number: Wire::attr(attr::number, attrs.number).unwrap_or(Wire::absent()),
     });
     Ok(wiring)
 }
 
 /// `trigger` (and the current core's `callAction`): the requests of the
-/// target's action `actionName`; none without a target, or one whose type
-/// lists no such action.
+/// target's action `actionName`, passed its `number` when it has one;
+/// none without a target, or one whose type lists no such action.
 fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
+    let number = view.value(Props::AT.number);
+    let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
     match (view.target(), view.attr_text("actionName")) {
-        (Some(target), Some(name)) => view.act(target, name.trim()),
+        (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
         _ => Vec::new(),
     }
 }

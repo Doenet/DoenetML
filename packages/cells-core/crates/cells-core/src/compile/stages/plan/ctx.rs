@@ -1033,6 +1033,28 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.list_items(self.t, self.e).len()
     }
 
+    /// How many components the element's children are, its element and
+    /// `$ref` children (a paginator's pages): None when one of them is
+    /// structure (a group, a repeat, a choice), whose count is not the
+    /// compile's.
+    pub(crate) fn child_count(&self) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, self.e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                    n += 1;
+                }
+                _ => n += 1,
+            }
+        }
+        Some(n)
+    }
+
     // The inputs the element owns (ADR 0045).
 
     /// The `k`-th input the element owns, as its type declares them

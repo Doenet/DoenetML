@@ -44,6 +44,8 @@ pub(crate) mod cascade;
 pub mod graph;
 pub(crate) mod label;
 pub(crate) mod style;
+// structure-pages group
+pub(crate) mod paginator;
 
 pub use section::SECTION_TAGS;
 
