@@ -2414,7 +2414,7 @@ describe("Sequence tag tests @group1", async () => {
         ).eq("1, 2, 3, 4, 5, 6, 7, 8, 9, 10");
     });
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><sequence name="s1" from="10.12345" length="3" step="0.03257" displayDigits="10" /></p>

@@ -550,7 +550,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         },
     );
 
-    it("asList", async () => {
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectFromSequence name="s" from="175" to="205" numToSelect="5" /></p>
@@ -1047,41 +1047,50 @@ describe("SelectFromSequence tag tests @group4", async () => {
         });
     });
 
-    it("selectFromSequence with hide will hide replacements", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "selectFromSequence with hide will hide replacements",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <p name="p1"><selectFromSequence type="letters" name="c" from="a" to="e" />, <selectFromSequence type="letters" name="d" from="a" to="e" hide /></p>
       <p name="p2">$c, <text extend="$d" hide="false" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let c = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "c[1]",
-            )
-        ).stateValues.value;
-        let d = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "d[1]",
-            )
-        ).stateValues.value;
-        expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
-        expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let c = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.value;
+            let d = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "d[1]",
+                )
+            ).stateValues.value;
+            expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
+            expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`${c}, `);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, ${d}`);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`${c}, ${d}`);
+        },
+    );
 
     it(
         "select multiple numbers with excludeCombinations, handles round-off error",
@@ -1355,9 +1364,12 @@ describe("SelectFromSequence tag tests @group4", async () => {
 
     // A reference to a hidden select is hidden with it (D9, D66 decision 1,
     // #246), so the second paragraph shows what the first does.
-    it("selectFromSequence hides dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "selectFromSequence hides dynamically",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <booleanInput name='h1' prefill="false" >
       <label>Hide first select</label>
@@ -1368,78 +1380,91 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <p name="p1"><selectFromSequence name="c" hide="$h1" type="letters" from="a" to="e"/>, <selectFromSequence name="d" hide="$h2" type="letters" from="a" to="e"/></p>
     <p name="p2">$c, $d</p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let c = await (
-            await componentOrListEntry(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let c = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.value;
+            let d = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "d[1]",
+                )
+            ).stateValues.value;
+            expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
+            expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "c[1]",
-            )
-        ).stateValues.value;
-        let d = await (
-            await componentOrListEntry(
+            });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h2"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "d[1]",
-            )
-        ).stateValues.value;
-        expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
-        expect(["a", "b", "c", "d", "e"].includes(d)).eq(true);
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`${c}, `);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, `);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`, ${d}`);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`, ${d}`);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h1"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h2"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h1"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`, ${d}`);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`, ${d}`);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+        },
+    );
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h1"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h2"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`${c}, `);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, `);
-    });
-
-    it("selectFromSequence defaults to fixed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "selectFromSequence defaults to fixed",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name='f1' prefill="false" >
       <label>Fix first select</label>
     </booleanInput>
@@ -1467,372 +1492,397 @@ describe("SelectFromSequence tag tests @group4", async () => {
       <textInput name="c4">$c2</textInput>
     </p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let a = (
-            await componentOrListEntry(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let a = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "a[1]",
+                )
+            ).stateValues.value;
+            let b = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "b[1]",
+                )
+            ).stateValues.value;
+            let c = (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.value;
+            expect(["a", "b", "c", "d", "e"].includes(a)).eq(true);
+            expect(["a", "b", "c", "d", "e"].includes(b)).eq(true);
+            expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
+
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .value,
+            ).eq(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq(b);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .value,
+            ).eq(c);
+
+            // The selected value is fixed unless `fixed` says otherwise. `$a[1]` of a
+            // one-value selectFromSequence names nothing and `$a.fixed` is the
+            // selectFromSequence's own (D72), so the test reads the value's `fixed`.
+            // A `<text extend="$a"/>` made from it, the form left for the value,
+            // takes that `fixed` (D7), as the entry `$a[1]` was.
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(false);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .fixed,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .fixed,
+            ).eq(true);
+
+            await updateTextInputValue({
+                text: "f",
+                componentIdx: await resolvePathToNodeIdx("a3"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "a[1]",
-            )
-        ).stateValues.value;
-        let b = (
-            await componentOrListEntry(
+            });
+            await updateTextInputValue({
+                text: "g",
+                componentIdx: await resolvePathToNodeIdx("b3"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "b[1]",
-            )
-        ).stateValues.value;
-        let c = (
-            await componentOrListEntry(
+            });
+            await updateTextInputValue({
+                text: "h",
+                componentIdx: await resolvePathToNodeIdx("c3"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "c[1]",
-            )
-        ).stateValues.value;
-        expect(["a", "b", "c", "d", "e"].includes(a)).eq(true);
-        expect(["a", "b", "c", "d", "e"].includes(b)).eq(true);
-        expect(["a", "b", "c", "d", "e"].includes(c)).eq(true);
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value,
-        ).eq(a);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq(b);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
-        ).eq(c);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.value,
+            ).eq(a);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.value,
+            ).eq("g");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.value,
+            ).eq(c);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .value,
+            ).eq(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq("g");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .value,
+            ).eq(c);
 
-        // The selected value is fixed unless `fixed` says otherwise. `$a[1]` of a
-        // one-value selectFromSequence names nothing and `$a.fixed` is the
-        // selectFromSequence's own (D72), so the test reads the value's `fixed`.
-        // A `<text extend="$a"/>` made from it, the form left for the value,
-        // takes that `fixed` (D7), as the entry `$a[1]` was.
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(false);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
-        ).eq(true);
+            await updateTextInputValue({
+                text: "i",
+                componentIdx: await resolvePathToNodeIdx("a4"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "j",
+                componentIdx: await resolvePathToNodeIdx("b4"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "k",
+                componentIdx: await resolvePathToNodeIdx("c4"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        await updateTextInputValue({
-            text: "f",
-            componentIdx: await resolvePathToNodeIdx("a3"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "g",
-            componentIdx: await resolvePathToNodeIdx("b3"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "h",
-            componentIdx: await resolvePathToNodeIdx("c3"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.value,
+            ).eq(a);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.value,
+            ).eq("j");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.value,
+            ).eq(c);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .value,
+            ).eq(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq("j");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .value,
+            ).eq(c);
 
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.value,
-        ).eq(a);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.value,
-        ).eq("g");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.value,
-        ).eq(c);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value,
-        ).eq(a);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq("g");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
-        ).eq(c);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("f1"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("f2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        await updateTextInputValue({
-            text: "i",
-            componentIdx: await resolvePathToNodeIdx("a4"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "j",
-            componentIdx: await resolvePathToNodeIdx("b4"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "k",
-            componentIdx: await resolvePathToNodeIdx("c4"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.fixed,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .fixed,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .fixed,
+            ).eq(false);
 
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.value,
-        ).eq(a);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.value,
-        ).eq("j");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.value,
-        ).eq(c);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value,
-        ).eq(a);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq("j");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
-        ).eq(c);
+            await updateTextInputValue({
+                text: "l",
+                componentIdx: await resolvePathToNodeIdx("a3"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "m",
+                componentIdx: await resolvePathToNodeIdx("b3"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "n",
+                componentIdx: await resolvePathToNodeIdx("c3"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("f1"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("f2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.value,
+            ).eq(a);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.value,
+            ).eq("j");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.value,
+            ).eq("n");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .value,
+            ).eq(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq("j");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .value,
+            ).eq("n");
 
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.fixed,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.fixed,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.fixed,
-        ).eq(false);
+            await updateTextInputValue({
+                text: "o",
+                componentIdx: await resolvePathToNodeIdx("a4"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "p",
+                componentIdx: await resolvePathToNodeIdx("b4"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "q",
+                componentIdx: await resolvePathToNodeIdx("c4"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        await updateTextInputValue({
-            text: "l",
-            componentIdx: await resolvePathToNodeIdx("a3"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "m",
-            componentIdx: await resolvePathToNodeIdx("b3"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "n",
-            componentIdx: await resolvePathToNodeIdx("c3"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.value,
-        ).eq(a);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.value,
-        ).eq("j");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.value,
-        ).eq("n");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value,
-        ).eq(a);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq("j");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
-        ).eq("n");
-
-        await updateTextInputValue({
-            text: "o",
-            componentIdx: await resolvePathToNodeIdx("a4"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "p",
-            componentIdx: await resolvePathToNodeIdx("b4"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "q",
-            componentIdx: await resolvePathToNodeIdx("c4"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "a[1]",
-                )
-            ).stateValues.value,
-        ).eq(a);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "b[1]",
-                )
-            ).stateValues.value,
-        ).eq("j");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "c[1]",
-                )
-            ).stateValues.value,
-        ).eq("q");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a2")].stateValues.value,
-        ).eq(a);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b2")].stateValues.value,
-        ).eq("j");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c2")].stateValues.value,
-        ).eq("q");
-    });
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "a[1]",
+                    )
+                ).stateValues.value,
+            ).eq(a);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "b[1]",
+                    )
+                ).stateValues.value,
+            ).eq("j");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "c[1]",
+                    )
+                ).stateValues.value,
+            ).eq("q");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a2")].stateValues
+                    .value,
+            ).eq(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b2")].stateValues
+                    .value,
+            ).eq("j");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c2")].stateValues
+                    .value,
+            ).eq("q");
+        },
+    );
 
     it(
         "numToSelect from selectFromSequence",
@@ -1976,7 +2026,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         },
     );
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><selectFromSequence name="n1" from="10" to="20" step="0.000001" displayDigits="10" /></p>
@@ -2103,9 +2153,12 @@ describe("SelectFromSequence tag tests @group4", async () => {
         expect(diagnosticsByType.errors[0].position.end.column).eq(66);
     });
 
-    it("check bugfix for non-constant exclude and unique variants", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "check bugfix for non-constant exclude and unique variants",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <variantControl uniqueVariants />
     <p>Number to exclude: <number name="exclude">2</number></p>
     <p><selectFromSequence name="n" from="1" to="3" exclude="$exclude" /></p>
@@ -2113,76 +2166,89 @@ describe("SelectFromSequence tag tests @group4", async () => {
     <p><number name="na">$n</number></p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let n = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "n[1]",
-            )
-        ).stateValues.value;
-
-        expect(
-            (
+            let n = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "n[1]",
                 )
-            ).stateValues.value,
-        ).eq(n);
+            ).stateValues.value;
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("na")].stateValues.value,
-        ).eq(n);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            ).eq(n);
 
-        expect(n === 1 || n === 3).eq(true);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("na")].stateValues
+                    .value,
+            ).eq(n);
 
-    it("check bugfix for non-constant exclude and defaulting to unique variants", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            expect(n === 1 || n === 3).eq(true);
+        },
+    );
+
+    it(
+        "check bugfix for non-constant exclude and defaulting to unique variants",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>Number to exclude: <number name="exclude">2</number></p>
     <p><selectFromSequence name="n" from="1" to="3" exclude="$exclude" /></p>
 
     <p><number name="na">$n</number></p>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let n = (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "n[1]",
-            )
-        ).stateValues.value;
-
-        expect(
-            (
+            let n = (
                 await componentOrListEntry(
                     core,
                     stateVariables,
                     resolvePathToNodeIdx,
                     "n[1]",
                 )
-            ).stateValues.value,
-        ).eq(n);
+            ).stateValues.value;
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("na")].stateValues.value,
-        ).eq(n);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "n[1]",
+                    )
+                ).stateValues.value,
+            ).eq(n);
 
-        expect(n === 1 || n === 3).eq(true);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("na")].stateValues
+                    .value,
+            ).eq(n);
+
+            expect(n === 1 || n === 3).eq(true);
+        },
+    );
 
     it(
         "select two coprime numbers from 1 to 4",

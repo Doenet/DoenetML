@@ -1099,7 +1099,7 @@ describe(
         }
 
         for (const { tag, doenetML } of templates) {
-            it(tag, async () => {
+            it(tag, { tags: ["internal"] }, async () => {
                 for (const requestedVariantIndex of [1, 2]) {
                     // 1 → 5
                     const direct = await createTestCore({

@@ -838,9 +838,12 @@ describe("odeSystem Tag Tests @group4", async () => {
         await check_ode_latex({ doenetML, varNames });
     });
 
-    it("copy rightHandSide, initial conditions", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy rightHandSide, initial conditions",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <odeSystem name="ode" initialConditions="c 3">
   <rightHandSide>a*x*y+z</rightHandSide>
   <rightHandSide>x/y</rightHandSide>
@@ -868,53 +871,57 @@ describe("odeSystem Tag Tests @group4", async () => {
     <rightHandSide>$ode.rhs1</rightHandSide>
   </odeSystem>
 `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let rhs1tree = ["+", ["*", "a", "x", "y"], "z"];
-        let rhs2tree = ["/", "x", "y"];
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let rhs1tree = ["+", ["*", "a", "x", "y"], "z"];
+            let rhs2tree = ["/", "x", "y"];
 
-        async function expectValue(origName: string, desiredValue: any) {
+            async function expectValue(origName: string, desiredValue: any) {
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            origName,
+                        )
+                    ).stateValues.value.tree,
+                ).eqls(desiredValue);
+            }
+
+            await expectValue("rhs1a", rhs1tree);
+            await expectValue("rhs2a", rhs2tree);
+            await expectValue("rhs1b", rhs1tree);
+            await expectValue("rhssa[1]", rhs1tree);
+            await expectValue("rhssa[2]", rhs2tree);
+
+            await expectValue("rhs1c", rhs1tree);
+            await expectValue("rhs2b", rhs2tree);
+            await expectValue("rhs1d", rhs1tree);
+            await expectValue("rhssb[1]", rhs1tree);
+            await expectValue("rhssb[2]", rhs2tree);
+
+            await expectValue("ic1a", "c");
+            await expectValue("ic2a", 3);
+            await expectValue("ic1b", "c");
+            await expectValue("icsa[1]", "c");
+            await expectValue("icsa[2]", 3);
+
+            let swapLatex = "";
+            swapLatex += "\\frac{dx}{dt} &=  \\frac{x}{y}\\notag\\\\";
+            swapLatex += "\\frac{dy}{dt} &=  a x y + z\\notag\\\\";
+            swapLatex += "x(0) &= c\\notag\\\\";
+            swapLatex += "y(0) &= 3\\notag";
             expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        origName,
-                    )
-                ).stateValues.value.tree,
-            ).eqls(desiredValue);
-        }
-
-        await expectValue("rhs1a", rhs1tree);
-        await expectValue("rhs2a", rhs2tree);
-        await expectValue("rhs1b", rhs1tree);
-        await expectValue("rhssa[1]", rhs1tree);
-        await expectValue("rhssa[2]", rhs2tree);
-
-        await expectValue("rhs1c", rhs1tree);
-        await expectValue("rhs2b", rhs2tree);
-        await expectValue("rhs1d", rhs1tree);
-        await expectValue("rhssb[1]", rhs1tree);
-        await expectValue("rhssb[2]", rhs2tree);
-
-        await expectValue("ic1a", "c");
-        await expectValue("ic2a", 3);
-        await expectValue("ic1b", "c");
-        await expectValue("icsa[1]", "c");
-        await expectValue("icsa[2]", 3);
-
-        let swapLatex = "";
-        swapLatex += "\\frac{dx}{dt} &=  \\frac{x}{y}\\notag\\\\";
-        swapLatex += "\\frac{dy}{dt} &=  a x y + z\\notag\\\\";
-        swapLatex += "x(0) &= c\\notag\\\\";
-        swapLatex += "y(0) &= 3\\notag";
-        expect(
-            stateVariables[await resolvePathToNodeIdx("odeswap")].stateValues
-                .latex,
-        ).eqls(swapLatex);
-    });
+                stateVariables[await resolvePathToNodeIdx("odeswap")]
+                    .stateValues.latex,
+            ).eqls(swapLatex);
+        },
+    );
 
     it("warnings", async () => {
         let { core } = await createTestCore({

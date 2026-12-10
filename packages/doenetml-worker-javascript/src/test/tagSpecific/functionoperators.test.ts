@@ -3625,9 +3625,12 @@ describe("Function Operator tag tests @group1", async () => {
         },
     );
 
-    it("extrema of derivative", { timeout: 200000 }, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extrema of derivative",
+        { tags: ["internal"], timeout: 200000 },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><m>c_1 =</m> <mathInput name="c_1" prefill="1" /></p>
     <p><m>c_2 =</m> <mathInput name="c_2" prefill="1" /></p>
     <p><m>c_3 =</m> <mathInput name="c_3" prefill="3" /></p>
@@ -3667,333 +3670,352 @@ describe("Function Operator tag tests @group1", async () => {
     <p>Maxima of f': <mathList displayDecimals="5" name="max2" extend="$fp2.maxima" /></p> 
 
     `,
-        });
+            });
 
-        function fp(
-            x: number,
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            return (
-                (c1 * x ** 4) / 4 -
-                (c1 * (c2 + c3 + c4) * x ** 3) / 3 +
-                (c1 * (c2 * c3 + c2 * c4 + c3 * c4) * x ** 2) / 2 -
-                c1 * c2 * c3 * c4 * x +
-                c5
-            );
-        }
-
-        function fpMinima(
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            let extrema = [c2, c3, c4].sort((a, b) => a - b);
-            let minima: number[][] = [];
-            if (c1 > 0) {
-                minima.push([extrema[0], fp(extrema[0], c1, c2, c3, c4, c5)]);
-                minima.push([extrema[2], fp(extrema[2], c1, c2, c3, c4, c5)]);
-            } else {
-                minima.push([extrema[1], fp(extrema[1], c1, c2, c3, c4, c5)]);
+            function fp(
+                x: number,
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                return (
+                    (c1 * x ** 4) / 4 -
+                    (c1 * (c2 + c3 + c4) * x ** 3) / 3 +
+                    (c1 * (c2 * c3 + c2 * c4 + c3 * c4) * x ** 2) / 2 -
+                    c1 * c2 * c3 * c4 * x +
+                    c5
+                );
             }
-            return minima;
-        }
 
-        function fpMaxima(
-            c1: number,
-            c2: number,
-            c3: number,
-            c4: number,
-            c5: number,
-        ) {
-            let extrema = [c2, c3, c4].sort((a, b) => a - b);
-            let maxima: number[][] = [];
-            if (c1 > 0) {
-                maxima.push([extrema[1], fp(extrema[1], c1, c2, c3, c4, c5)]);
-            } else {
-                maxima.push([extrema[0], fp(extrema[0], c1, c2, c3, c4, c5)]);
-                maxima.push([extrema[2], fp(extrema[2], c1, c2, c3, c4, c5)]);
+            function fpMinima(
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                let extrema = [c2, c3, c4].sort((a, b) => a - b);
+                let minima: number[][] = [];
+                if (c1 > 0) {
+                    minima.push([
+                        extrema[0],
+                        fp(extrema[0], c1, c2, c3, c4, c5),
+                    ]);
+                    minima.push([
+                        extrema[2],
+                        fp(extrema[2], c1, c2, c3, c4, c5),
+                    ]);
+                } else {
+                    minima.push([
+                        extrema[1],
+                        fp(extrema[1], c1, c2, c3, c4, c5),
+                    ]);
+                }
+                return minima;
             }
-            return maxima;
-        }
 
-        async function verifyExtrema(c1, c2, c3, c4, c5) {
-            let minima = fpMinima(c1, c2, c3, c4, c5);
-            let nMinima = minima.length;
-            let maxima = fpMaxima(c1, c2, c3, c4, c5);
-            let nMaxima = maxima.length;
+            function fpMaxima(
+                c1: number,
+                c2: number,
+                c3: number,
+                c4: number,
+                c5: number,
+            ) {
+                let extrema = [c2, c3, c4].sort((a, b) => a - b);
+                let maxima: number[][] = [];
+                if (c1 > 0) {
+                    maxima.push([
+                        extrema[1],
+                        fp(extrema[1], c1, c2, c3, c4, c5),
+                    ]);
+                } else {
+                    maxima.push([
+                        extrema[0],
+                        fp(extrema[0], c1, c2, c3, c4, c5),
+                    ]);
+                    maxima.push([
+                        extrema[2],
+                        fp(extrema[2], c1, c2, c3, c4, c5),
+                    ]);
+                }
+                return maxima;
+            }
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function verifyExtrema(c1, c2, c3, c4, c5) {
+                let minima = fpMinima(c1, c2, c3, c4, c5);
+                let nMinima = minima.length;
+                let maxima = fpMaxima(c1, c2, c3, c4, c5);
+                let nMaxima = maxima.length;
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMinima")]
-                    .stateValues.value,
-            ).eq(nMinima);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMinima2")]
-                    .stateValues.value,
-            ).eq(nMinima);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min2[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
-            if (nMinima === 2) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMinima")]
+                        .stateValues.value,
+                ).eq(nMinima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMinima2")]
+                        .stateValues.value,
+                ).eq(nMinima);
+
                 expect(
                     (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "min[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "min2[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${minima[0][0]}, ${round(minima[0][1], 5)})`);
+                if (nMinima === 2) {
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "min[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "min2[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
+                } else {
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "min[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
-                expect(
-                    (
+                        ),
+                    ).eq(undefined);
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "min2[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${minima[1][0]}, ${round(minima[1][1], 5)})`);
-            } else {
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min[2]",
-                    ),
-                ).eq(undefined);
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "min2[2]",
-                    ),
-                ).eq(undefined);
-            }
+                        ),
+                    ).eq(undefined);
+                }
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMaxima")]
-                    .stateValues.value,
-            ).eq(nMaxima);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nMaxima2")]
-                    .stateValues.value,
-            ).eq(nMaxima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMaxima")]
+                        .stateValues.value,
+                ).eq(nMaxima);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nMaxima2")]
+                        .stateValues.value,
+                ).eq(nMaxima);
 
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
-            expect(
-                (
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max2[1]",
-                    )
-                ).stateValues.text,
-            ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
-            if (nMaxima === 2) {
                 expect(
                     (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "max[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
+                expect(
+                    (
+                        await componentOrListEntry(
+                            core,
+                            stateVariables,
+                            resolvePathToNodeIdx,
+                            "max2[1]",
+                        )
+                    ).stateValues.text,
+                ).eq(`(${maxima[0][0]}, ${round(maxima[0][1], 5)})`);
+                if (nMaxima === 2) {
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "max[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
+                    expect(
+                        (
+                            await componentOrListEntry(
+                                core,
+                                stateVariables,
+                                resolvePathToNodeIdx,
+                                "max2[2]",
+                            )
+                        ).stateValues.text,
+                    ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
+                } else {
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "max[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
-                expect(
-                    (
+                        ),
+                    ).eq(undefined);
+                    expect(
                         await componentOrListEntry(
                             core,
                             stateVariables,
                             resolvePathToNodeIdx,
                             "max2[2]",
-                        )
-                    ).stateValues.text,
-                ).eq(`(${maxima[1][0]}, ${round(maxima[1][1], 5)})`);
-            } else {
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max[2]",
-                    ),
-                ).eq(undefined);
-                expect(
-                    await componentOrListEntry(
-                        core,
-                        stateVariables,
-                        resolvePathToNodeIdx,
-                        "max2[2]",
-                    ),
-                ).eq(undefined);
+                        ),
+                    ).eq(undefined);
+                }
             }
-        }
 
-        let c1 = 1,
-            c2 = 1,
-            c3 = 3,
-            c4 = 4,
-            c5 = 5,
-            c6 = 1,
-            v = "x";
+            let c1 = 1,
+                c2 = 1,
+                c3 = 3,
+                c4 = 4,
+                c5 = 5,
+                c6 = 1,
+                v = "x";
 
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c1 = 3;
-        await updateMathInputValue({
-            latex: c1.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_1"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c1 = 3;
+            await updateMathInputValue({
+                latex: c1.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_1"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c2 = -5;
-        await updateMathInputValue({
-            latex: c2.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_2"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c2 = -5;
+            await updateMathInputValue({
+                latex: c2.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_2"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c3 = 1;
-        await updateMathInputValue({
-            latex: c3.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_3"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c3 = 1;
+            await updateMathInputValue({
+                latex: c3.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_3"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c4 = -6;
-        await updateMathInputValue({
-            latex: c4.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_4"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c4 = -6;
+            await updateMathInputValue({
+                latex: c4.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_4"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c5 = 3;
-        await updateMathInputValue({
-            latex: c5.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_5"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c5 = 3;
+            await updateMathInputValue({
+                latex: c5.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_5"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c6 = 2;
-        await updateMathInputValue({
-            latex: c6.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_6"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c6 = 2;
+            await updateMathInputValue({
+                latex: c6.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_6"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        v = "y";
-        await updateMathInputValue({
-            latex: v,
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            v = "y";
+            await updateMathInputValue({
+                latex: v,
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c1 = 2;
-        await updateMathInputValue({
-            latex: c1.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_1"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c1 = 2;
+            await updateMathInputValue({
+                latex: c1.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_1"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c2 = 4;
-        await updateMathInputValue({
-            latex: c2.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_2"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c2 = 4;
+            await updateMathInputValue({
+                latex: c2.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_2"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c3 = -8;
-        await updateMathInputValue({
-            latex: c3.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_3"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c3 = -8;
+            await updateMathInputValue({
+                latex: c3.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_3"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c4 = 9;
-        await updateMathInputValue({
-            latex: c4.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_4"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c4 = 9;
+            await updateMathInputValue({
+                latex: c4.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_4"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c5 = -2;
-        await updateMathInputValue({
-            latex: c5.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_5"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c5 = -2;
+            await updateMathInputValue({
+                latex: c5.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_5"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        c6 = 6;
-        await updateMathInputValue({
-            latex: c6.toString(),
-            componentIdx: await resolvePathToNodeIdx("c_6"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
+            c6 = 6;
+            await updateMathInputValue({
+                latex: c6.toString(),
+                componentIdx: await resolvePathToNodeIdx("c_6"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
 
-        v = "q";
-        await updateMathInputValue({
-            latex: v,
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
-        await verifyExtrema(c1, c2, c3, c4, c5);
-    });
+            v = "q";
+            await updateMathInputValue({
+                latex: v,
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
+            await verifyExtrema(c1, c2, c3, c4, c5);
+        },
+    );
 
     it(
         "extrema of derivative of interpolated function",

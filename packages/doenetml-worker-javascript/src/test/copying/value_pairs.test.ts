@@ -949,15 +949,19 @@ describe(
                 "textList",
             ],
         ]) {
-            it(what, { tags: principle("DIAG-6") }, async () => {
-                const d = await load(doenetML);
-                const expected = [
-                    `doenet-e0065: A \`<${written}>\` can't be made from \`$s\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`$s\`.`,
-                ];
-                expect(d.diagnostics()).eqls(expected);
-                await d.reload();
-                expect(d.diagnostics()).eqls(expected);
-            });
+            it(
+                what,
+                { tags: [...principle("DIAG-6"), "internal"] },
+                async () => {
+                    const d = await load(doenetML);
+                    const expected = [
+                        `doenet-e0065: A \`<${written}>\` can't be made from \`$s\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`$s\`.`,
+                    ];
+                    expect(d.diagnostics()).eqls(expected);
+                    await d.reload();
+                    expect(d.diagnostics()).eqls(expected);
+                },
+            );
         }
 
         it(

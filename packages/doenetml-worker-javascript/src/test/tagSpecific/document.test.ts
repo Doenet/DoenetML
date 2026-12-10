@@ -1008,7 +1008,7 @@ describe("Document tag tests @group4", async () => {
         }
 
         for (const { label, doenetML, expected } of cases) {
-            it(label, async () => {
+            it(label, { tags: ["internal"] }, async () => {
                 const implicit = await summarize(
                     doenetML.replaceAll(" W>", ">"),
                 );

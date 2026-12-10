@@ -434,7 +434,7 @@ describe("e0064 says what a group may hold (#2676 item 7; DIAG-2) @group4", () =
         ],
     ];
     for (const [label, content, holds] of counts) {
-        it(label, async () => {
+        it(label, { tags: ["internal"] }, async () => {
             const d = await load(
                 `<group name="g">${content}</group><math name="e" extend="$g"/>`,
             );

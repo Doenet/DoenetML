@@ -711,31 +711,43 @@ async function checkParabolaValues({
 }
 
 describe("Parabola Tag Tests @group2", async () => {
-    it("parabola with no parameters gives y=x^2", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene(
-            `<parabola name="p1" />`,
-        );
+    it(
+        "parabola with no parameters gives y=x^2",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene(
+                `<parabola name="p1" />`,
+            );
 
-        await runTests({ core, resolvePathToNodeIdx });
-    });
+            await runTests({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("parabola through no points gives y=x^2", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene(
-            `<parabola through="" name="p1" />`,
-        );
+    it(
+        "parabola through no points gives y=x^2",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene(
+                `<parabola through="" name="p1" />`,
+            );
 
-        await runTests({ core, resolvePathToNodeIdx });
-    });
+            await runTests({ core, resolvePathToNodeIdx });
+        },
+    );
 
-    it("parabola through one point uses it as vertex", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene(`
+    it(
+        "parabola through one point uses it as vertex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene(`
             <point name="P1">(1,2)</point>
             <parabola through="$P1" name="p1" />`);
 
-        await runTests({ core, resolvePathToNodeIdx, points: [[1, 2]] });
-    });
+            await runTests({ core, resolvePathToNodeIdx, points: [[1, 2]] });
+        },
+    );
 
-    it("parabola through two points", async () => {
+    it("parabola through two points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene(`
             <point name="P1">(1,2)</point>
             <point name="P2">(3,4)</point>
@@ -751,7 +763,7 @@ describe("Parabola Tag Tests @group2", async () => {
         });
     });
 
-    it("parabola through three points", async () => {
+    it("parabola through three points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene(`
             <point name="P1">(1,2)</point>
             <point name="P2">(3,4)</point>
@@ -769,31 +781,35 @@ describe("Parabola Tag Tests @group2", async () => {
         });
     });
 
-    it("warning with parabola through four points", async () => {
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "warning with parabola through four points",
+        { tags: ["internal"] },
+        async () => {
+            let { core } = await createTestCore({
+                doenetML: `
     <graph><shortDescription>A graph with warnings</shortDescription>
     <parabola through="(1,2) (3,4) (5,6) (7,8)" />
     </graph>
 
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(1);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            `Haven't implemented parabola through more than 3 points`,
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(51);
-    });
+            expect(diagnosticsByType.warnings[0].message).contain(
+                `Haven't implemented parabola through more than 3 points`,
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(51);
+        },
+    );
 
-    it("parabola with prescribed vertex", async () => {
+    it("parabola with prescribed vertex", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene(`
             <point name="P1">(1,2)</point>
             <parabola vertex="$P1" name="p1" />`);
@@ -801,45 +817,53 @@ describe("Parabola Tag Tests @group2", async () => {
         await runTests({ core, resolvePathToNodeIdx, vertex: [1, 2] });
     });
 
-    it("parabola with prescribed vertex and through point", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene(`
+    it(
+        "parabola with prescribed vertex and through point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene(`
             <point name="P1">(1,2)</point>
             <point name="P2">(3,4)</point>
             <parabola vertex="$P1" through="$P2" name="p1" />`);
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            points: [[3, 4]],
-            vertex: [1, 2],
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                points: [[3, 4]],
+                vertex: [1, 2],
+            });
+        },
+    );
 
-    it("warning with parabola with vertex and two points", async () => {
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "warning with parabola with vertex and two points",
+        { tags: ["internal"] },
+        async () => {
+            let { core } = await createTestCore({
+                doenetML: `
     <graph><shortDescription>A graph with warnings</shortDescription>
     <parabola vertex="(1,2)" through="(3,4) (5,6)" />
     </graph>
 
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(diagnosticsByType.warnings.length).eq(1);
+            expect(diagnosticsByType.errors.length).eq(0);
+            expect(diagnosticsByType.warnings.length).eq(1);
 
-        expect(diagnosticsByType.warnings[0].message).contain(
-            `Haven't implemented parabola with vertex through more than 1 point`,
-        );
-        expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
-        expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
-        expect(diagnosticsByType.warnings[0].position.end.column).eq(54);
-    });
+            expect(diagnosticsByType.warnings[0].message).contain(
+                `Haven't implemented parabola with vertex through more than 1 point`,
+            );
+            expect(diagnosticsByType.warnings[0].position.start.line).eq(3);
+            expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
+            expect(diagnosticsByType.warnings[0].position.end.line).eq(3);
+            expect(diagnosticsByType.warnings[0].position.end.column).eq(54);
+        },
+    );
 
-    it("constrain to parabola", async () => {
+    it("constrain to parabola", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -915,9 +939,12 @@ describe("Parabola Tag Tests @group2", async () => {
         await check_items(1.11, 10);
     });
 
-    it("constrain to parabola opening downward", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constrain to parabola opening downward",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <parabola through="(1,-2) (2,-3) (0,-3)" name="p" />
     <point x="0" y="0" name="A">
@@ -930,70 +957,74 @@ describe("Parabola Tag Tests @group2", async () => {
     </graph>
     <graph extend="$g2" name="g3" />
     `,
-        });
+            });
 
-        let f_p = (x) => -((x - 1) ** 2 + 2);
+            let f_p = (x) => -((x - 1) ** 2 + 2);
 
-        async function check_items(xMin: number, xMax: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const [x1, x2] = stateVariables[
-                await resolvePathToNodeIdx("A")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x12, x22] = stateVariables[
-                await resolvePathToNodeIdx("A2")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x13, x23] = stateVariables[
-                await resolvePathToNodeIdx("g3.A2")
-            ].stateValues.xs.map((v) => v.tree);
-            expect(x1).greaterThan(xMin).lessThan(xMax);
-            expect(x2).closeTo(f_p(x1), 1e-14);
-            expect(x12).eq(x1);
-            expect(x13).eq(x1);
-            expect(x22).eq(x2);
-            expect(x23).eq(x2);
-        }
+            async function check_items(xMin: number, xMax: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const [x1, x2] = stateVariables[
+                    await resolvePathToNodeIdx("A")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x12, x22] = stateVariables[
+                    await resolvePathToNodeIdx("A2")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x13, x23] = stateVariables[
+                    await resolvePathToNodeIdx("g3.A2")
+                ].stateValues.xs.map((v) => v.tree);
+                expect(x1).greaterThan(xMin).lessThan(xMax);
+                expect(x2).closeTo(f_p(x1), 1e-14);
+                expect(x12).eq(x1);
+                expect(x13).eq(x1);
+                expect(x22).eq(x2);
+                expect(x23).eq(x2);
+            }
 
-        await check_items(0, 1);
+            await check_items(0, 1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: 2,
-            core,
-        });
-        await check_items(0, 9);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: 2,
+                core,
+            });
+            await check_items(0, 9);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A2"),
-            x: -9,
-            y: -4,
-            core,
-        });
-        await check_items(-9, 0);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A2"),
+                x: -9,
+                y: -4,
+                core,
+            });
+            await check_items(-9, 0);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g3.A2"),
-            x: 0.9,
-            y: -9,
-            core,
-        });
-        await check_items(-10, 0.9);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g3.A2"),
+                x: 0.9,
+                y: -9,
+                core,
+            });
+            await check_items(-10, 0.9);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g3.A2"),
-            x: 1.1,
-            y: -9,
-            core,
-        });
-        await check_items(1.11, 10);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g3.A2"),
+                x: 1.1,
+                y: -9,
+                core,
+            });
+            await check_items(1.11, 10);
+        },
+    );
 
-    it("constrain to parabola that is a line", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constrain to parabola that is a line",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
     <parabola through="(1,2) (3,3) (5, 4)" name="p" />
     <point x="0" y="0" name="A">
@@ -1006,62 +1037,66 @@ describe("Parabola Tag Tests @group2", async () => {
     </graph>
     <graph extend="$g2" name="g3" />
     `,
-        });
+            });
 
-        let f_p = (x) => 0.5 * x + 1.5;
+            let f_p = (x) => 0.5 * x + 1.5;
 
-        async function check_items(x: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const [x1, x2] = stateVariables[
-                await resolvePathToNodeIdx("A")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x12, x22] = stateVariables[
-                await resolvePathToNodeIdx("A2")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x13, x23] = stateVariables[
-                await resolvePathToNodeIdx("g3.A2")
-            ].stateValues.xs.map((v) => v.tree);
-            expect(x1).closeTo(x, 1e-14);
-            expect(x2).closeTo(f_p(x1), 1e-14);
-            expect(x12).eq(x1);
-            expect(x13).eq(x1);
-            expect(x22).eq(x2);
-            expect(x23).eq(x2);
-        }
+            async function check_items(x: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const [x1, x2] = stateVariables[
+                    await resolvePathToNodeIdx("A")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x12, x22] = stateVariables[
+                    await resolvePathToNodeIdx("A2")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x13, x23] = stateVariables[
+                    await resolvePathToNodeIdx("g3.A2")
+                ].stateValues.xs.map((v) => v.tree);
+                expect(x1).closeTo(x, 1e-14);
+                expect(x2).closeTo(f_p(x1), 1e-14);
+                expect(x12).eq(x1);
+                expect(x13).eq(x1);
+                expect(x22).eq(x2);
+                expect(x23).eq(x2);
+            }
 
-        await check_items(1.5 / -2.5);
+            await check_items(1.5 / -2.5);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: -2,
-            core,
-        });
-        await check_items((1.5 - 2 * 9 + 2) / -2.5);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: -2,
+                core,
+            });
+            await check_items((1.5 - 2 * 9 + 2) / -2.5);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A2"),
-            x: -9,
-            y: 4,
-            core,
-        });
-        await check_items((1.5 + 2 * 9 - 4) / -2.5);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A2"),
+                x: -9,
+                y: 4,
+                core,
+            });
+            await check_items((1.5 + 2 * 9 - 4) / -2.5);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g3.A2"),
-            x: 0.9,
-            y: 9,
-            core,
-        });
-        await check_items((1.5 - 2 * 0.9 - 9) / -2.5);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g3.A2"),
+                x: 0.9,
+                y: 9,
+                core,
+            });
+            await check_items((1.5 - 2 * 0.9 - 9) / -2.5);
+        },
+    );
 
-    it("constrain to parabola opening downward, different axis scales", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constrain to parabola opening downward, different axis scales",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph yMin="-1000" yMax="1000">
     <parabola through="(1,-200) (2,-300) (0,-300)" name="p" />
     <point x="0" y="0" name="A">
@@ -1074,86 +1109,90 @@ describe("Parabola Tag Tests @group2", async () => {
     </graph>
     <graph extend="$g2" name="g3" yMin="-1000" yMax="1000" />
     `,
-        });
+            });
 
-        let f_p = (x) => -100 * ((x - 1) ** 2 + 2);
+            let f_p = (x) => -100 * ((x - 1) ** 2 + 2);
 
-        async function check_items(xMin: number, xMax: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const [x1, x2] = stateVariables[
-                await resolvePathToNodeIdx("A")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x12, x22] = stateVariables[
-                await resolvePathToNodeIdx("A2")
-            ].stateValues.xs.map((v) => v.tree);
-            const [x13, x23] = stateVariables[
-                await resolvePathToNodeIdx("g3.A2")
-            ].stateValues.xs.map((v) => v.tree);
-            expect(x1).greaterThan(xMin).lessThan(xMax);
-            expect(x2).closeTo(f_p(x1), 1e-12);
-            expect(x12).eq(x1);
-            expect(x13).eq(x1);
-            expect(x22).eq(x2);
-            expect(x23).eq(x2);
-        }
+            async function check_items(xMin: number, xMax: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const [x1, x2] = stateVariables[
+                    await resolvePathToNodeIdx("A")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x12, x22] = stateVariables[
+                    await resolvePathToNodeIdx("A2")
+                ].stateValues.xs.map((v) => v.tree);
+                const [x13, x23] = stateVariables[
+                    await resolvePathToNodeIdx("g3.A2")
+                ].stateValues.xs.map((v) => v.tree);
+                expect(x1).greaterThan(xMin).lessThan(xMax);
+                expect(x2).closeTo(f_p(x1), 1e-12);
+                expect(x12).eq(x1);
+                expect(x13).eq(x1);
+                expect(x22).eq(x2);
+                expect(x23).eq(x2);
+            }
 
-        await check_items(0, 1);
+            await check_items(0, 1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: 200,
-            core,
-        });
-        await check_items(0, 9);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: 200,
+                core,
+            });
+            await check_items(0, 9);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A2"),
-            x: -9,
-            y: -400,
-            core,
-        });
-        await check_items(-9, 0);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A2"),
+                x: -9,
+                y: -400,
+                core,
+            });
+            await check_items(-9, 0);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g3.A2"),
-            x: 0.9,
-            y: -900,
-            core,
-        });
-        await check_items(-10, 0.9);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g3.A2"),
+                x: 0.9,
+                y: -900,
+                core,
+            });
+            await check_items(-10, 0.9);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g3.A2"),
-            x: 1.1,
-            y: -900,
-            core,
-        });
-        await check_items(1.11, 10);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g3.A2"),
+                x: 1.1,
+                y: -900,
+                core,
+            });
+            await check_items(1.11, 10);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 9,
-            y: 0,
-            core,
-        });
-        await check_items(2, 10);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 9,
+                y: 0,
+                core,
+            });
+            await check_items(2, 10);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A2"),
-            x: -9,
-            y: 100,
-            core,
-        });
-        await check_items(-10, 0);
-    });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A2"),
+                x: -9,
+                y: 100,
+                core,
+            });
+            await check_items(-10, 0);
+        },
+    );
 
-    it("copy parabola and overwrite parameters", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy parabola and overwrite parameters",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g1">
     <parabola name="p0" />
     <parabola extend="$p0" vertex="(3,4)" name="p1" />
@@ -1165,105 +1204,139 @@ describe("Parabola Tag Tests @group2", async () => {
     <graph extend="$g1" name="g2" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues.b,
-        ).closeTo(0, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues.c,
-        ).closeTo(0, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues.b,
-        ).closeTo(0, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues.c,
-        ).closeTo(0, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues
+                    .b,
+            ).closeTo(0, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p0")].stateValues
+                    .c,
+            ).closeTo(0, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues
+                    .b,
+            ).closeTo(0, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p0")].stateValues
+                    .c,
+            ).closeTo(0, 1e-12);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues.b,
-        ).closeTo(-6, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues.c,
-        ).closeTo(13, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues.b,
-        ).closeTo(-6, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues.c,
-        ).closeTo(13, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues
+                    .b,
+            ).closeTo(-6, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p1")].stateValues
+                    .c,
+            ).closeTo(13, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues
+                    .b,
+            ).closeTo(-6, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p1")].stateValues
+                    .c,
+            ).closeTo(13, 1e-12);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues.a,
-        ).closeTo(-2, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues.b,
-        ).closeTo(12, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues.c,
-        ).closeTo(-14, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues.a,
-        ).closeTo(-2, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues.b,
-        ).closeTo(12, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues.c,
-        ).closeTo(-14, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues
+                    .a,
+            ).closeTo(-2, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues
+                    .b,
+            ).closeTo(12, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p2")].stateValues
+                    .c,
+            ).closeTo(-14, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues
+                    .a,
+            ).closeTo(-2, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues
+                    .b,
+            ).closeTo(12, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p2")].stateValues
+                    .c,
+            ).closeTo(-14, 1e-12);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues.b,
-        ).closeTo(10, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues.c,
-        ).closeTo(23, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues.a,
-        ).closeTo(1, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues.b,
-        ).closeTo(10, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues.c,
-        ).closeTo(23, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues
+                    .b,
+            ).closeTo(10, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p3")].stateValues
+                    .c,
+            ).closeTo(23, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues
+                    .a,
+            ).closeTo(1, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues
+                    .b,
+            ).closeTo(10, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p3")].stateValues
+                    .c,
+            ).closeTo(23, 1e-12);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues.a,
-        ).closeTo(-8, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues.b,
-        ).closeTo(-96, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues.c,
-        ).closeTo(-282, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues.a,
-        ).closeTo(-8, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues.b,
-        ).closeTo(-96, 1e-12);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues.c,
-        ).closeTo(-282, 1e-12);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues
+                    .a,
+            ).closeTo(-8, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues
+                    .b,
+            ).closeTo(-96, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p4")].stateValues
+                    .c,
+            ).closeTo(-282, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues
+                    .a,
+            ).closeTo(-8, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues
+                    .b,
+            ).closeTo(-96, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p4")].stateValues
+                    .c,
+            ).closeTo(-282, 1e-12);
+        },
+    );
 
     it(
         "copy propIndex of points, dot and array notation",

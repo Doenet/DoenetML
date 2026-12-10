@@ -167,42 +167,49 @@ describe("a composite reports its own failure rather than losing it @group4", ()
 <p name="after">after</p>
 <p name="vals"><repeatForSequence name="s" from="1" to="$n" valueName="v"><group><number>$v</number></group> </repeatForSequence></p>`;
 
-    it("reports a failure registering replacements while updating", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: growDoenetML,
-        });
-
-        failRegistrationFor = "repeatForSequence";
-        try {
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
+    it(
+        "reports a failure registering replacements while updating",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: growDoenetML,
             });
-        } finally {
-            failRegistrationFor = null;
-        }
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            failRegistrationFor = "repeatForSequence";
+            try {
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+            } finally {
+                failRegistrationFor = null;
+            }
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .text,
-        ).eq("after");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            getDiagnosticsByType(core).errors.filter((error) =>
-                error.message.includes(INJECTED),
-            ).length,
-        ).eq(1);
-        // A failure after load is a bug, which the end-of-load assertion
-        // reports (DIAG-7): in production it is a warning.
-        expect(
-            takeErrorsReportedAfterLoad().map((error) =>
-                error.message.includes(INJECTED),
-            ),
-        ).eqls([true]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .text,
+            ).eq("after");
+
+            expect(
+                getDiagnosticsByType(core).errors.filter((error) =>
+                    error.message.includes(INJECTED),
+                ).length,
+            ).eq(1);
+            // A failure after load is a bug, which the end-of-load assertion
+            // reports (DIAG-7): in production it is a warning.
+            expect(
+                takeErrorsReportedAfterLoad().map((error) =>
+                    error.message.includes(INJECTED),
+                ),
+            ).eqls([true]);
+        },
+    );
 
     it("control: the same update with nothing injected", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -234,51 +241,59 @@ describe("a composite reports its own failure rather than losing it @group4", ()
 <p name="after">after</p>
 <p name="vals"><repeatForSequence name="s" from="1" to="$n" valueName="v"><group><number>$v</number></group> </repeatForSequence></p>`;
 
-    it("reports a failure adjusting which replacements are withheld", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: shrinkDoenetML,
-        });
-
-        failWithholdAdjustment = true;
-        try {
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
+    it(
+        "reports a failure adjusting which replacements are withheld",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: shrinkDoenetML,
             });
-        } finally {
-            failWithholdAdjustment = false;
-        }
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            failWithholdAdjustment = true;
+            try {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+            } finally {
+                failWithholdAdjustment = false;
+            }
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .text,
-        ).eq("after");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // The guard is around the resolver registration alone, so the
-        // withholding either side of it still happens and the page shows what
-        // it should. What was lost is the index registration -- `$s[3]` would
-        // still resolve to a replacement that is no longer shown -- and that
-        // is what the diagnostic tells the author.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("vals")].stateValues.text,
-        ).eq("1, 2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .text,
+            ).eq("after");
 
-        expect(
-            getDiagnosticsByType(core).errors.filter((error) =>
-                error.message.includes(INJECTED),
-            ).length,
-        ).eq(1);
-        // A failure after load is a bug, which the end-of-load assertion
-        // reports (DIAG-7): in production it is a warning.
-        expect(
-            takeErrorsReportedAfterLoad().map((error) =>
-                error.message.includes(INJECTED),
-            ),
-        ).eqls([true]);
-    });
+            // The guard is around the resolver registration alone, so the
+            // withholding either side of it still happens and the page shows what
+            // it should. What was lost is the index registration -- `$s[3]` would
+            // still resolve to a replacement that is no longer shown -- and that
+            // is what the diagnostic tells the author.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("vals")].stateValues
+                    .text,
+            ).eq("1, 2");
+
+            expect(
+                getDiagnosticsByType(core).errors.filter((error) =>
+                    error.message.includes(INJECTED),
+                ).length,
+            ).eq(1);
+            // A failure after load is a bug, which the end-of-load assertion
+            // reports (DIAG-7): in production it is a warning.
+            expect(
+                takeErrorsReportedAfterLoad().map((error) =>
+                    error.message.includes(INJECTED),
+                ),
+            ).eqls([true]);
+        },
+    );
 
     // Extending a composite makes a second composite that shadows it, and a
     // change to the first one's replacements is copied to the second by
@@ -293,52 +308,61 @@ describe("a composite reports its own failure rather than losing it @group4", ()
 </conditionalContent></p>
 <p name="b"><conditionalContent extend="$cc" name="cc2" /></p>`;
 
-    it("reports a failure registering a shadow's replacements", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: shadowDoenetML,
-        });
-
-        failShadowRegistration = true;
-        try {
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
+    it(
+        "reports a failure registering a shadow's replacements",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: shadowDoenetML,
             });
-        } finally {
-            failShadowRegistration = false;
-        }
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            failShadowRegistration = true;
+            try {
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+            } finally {
+                failShadowRegistration = false;
+            }
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("after")].stateValues
-                .text,
-        ).eq("after");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // The composite that was updated is unaffected: only its shadow failed.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.text,
-        ).eq("mouse");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("after")].stateValues
+                    .text,
+            ).eq("after");
 
-        // The shadow shows the error in place of the text it would have copied.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("b")].stateValues.text,
-        ).eq("");
+            // The composite that was updated is unaffected: only its shadow failed.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .text,
+            ).eq("mouse");
 
-        expect(
-            getDiagnosticsByType(core).errors.filter((error) =>
-                error.message.includes(INJECTED),
-            ).length,
-        ).eq(1);
-        // A failure after load is a bug, which the end-of-load assertion
-        // reports (DIAG-7): in production it is a warning.
-        expect(
-            takeErrorsReportedAfterLoad().map((error) =>
-                error.message.includes(INJECTED),
-            ),
-        ).eqls([true]);
-    });
+            // The shadow shows the error in place of the text it would have copied.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("b")].stateValues
+                    .text,
+            ).eq("");
+
+            expect(
+                getDiagnosticsByType(core).errors.filter((error) =>
+                    error.message.includes(INJECTED),
+                ).length,
+            ).eq(1);
+            // A failure after load is a bug, which the end-of-load assertion
+            // reports (DIAG-7): in production it is a warning.
+            expect(
+                takeErrorsReportedAfterLoad().map((error) =>
+                    error.message.includes(INJECTED),
+                ),
+            ).eqls([true]);
+        },
+    );
 
     it("control: the same shadowed update with nothing injected", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

@@ -234,7 +234,7 @@ describe("Copies of a sampler @group4", () => {
                 },
             ];
             for (const { name, doenetML, check } of layouts) {
-                it(name, async () => {
+                it(name, { tags: ["internal"] }, async () => {
                     let { core, resolvePathToNodeIdx, scoreState } =
                         await createTestCore({ doenetML });
                     async function draws() {

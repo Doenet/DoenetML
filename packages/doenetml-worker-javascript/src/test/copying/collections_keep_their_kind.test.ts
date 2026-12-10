@@ -762,7 +762,7 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
         ],
     ];
     for (const [label, doenetML, tag, source] of ownContent) {
-        it(label, async () => {
+        it(label, { tags: ["internal"] }, async () => {
             const d = await load(doenetML);
             const expected = [
                 `doenet-e0071: A \`<${tag}>\` makes its content itself, so it can be made only from another \`<${tag}>\`, and \`${source}\` isn't one. To show it as it is, write \`${source}\`.`,
@@ -835,7 +835,7 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
         ],
     ];
     for (const [label, doenetML, tag, source] of values) {
-        it(label, async () => {
+        it(label, { tags: ["internal"] }, async () => {
             const d = await load(doenetML);
             const expected = [
                 `doenet-e0071: A \`<${tag}>\` makes its values from its own attributes, so it can be made only from another \`<${tag}>\`, and \`${source}\` isn't always one. To show it as it is, write \`${source}\`.`,

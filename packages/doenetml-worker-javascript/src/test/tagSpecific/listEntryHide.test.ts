@@ -180,7 +180,7 @@ describe("A hidden entry of a list @group4", async () => {
     ];
 
     for (const { list, setup, drawnAs, shown, value, graphical } of lists) {
-        it(list, async () => {
+        it(list, { tags: ["internal"] }, async () => {
             const holder = graphical ? "graph" : "p";
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

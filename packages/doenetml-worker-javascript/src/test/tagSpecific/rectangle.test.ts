@@ -501,24 +501,28 @@ async function checkRectangleValues(
 }
 
 describe("Rectangle tag tests @group3", async () => {
-    it("rectangle with no parameters (gives unit square)", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: "",
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with no parameters (gives unit square)",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: "",
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: 0,
-            v0y: 0,
-            v2x: 1,
-            v2y: 1,
-            cornerDependencyState: 1,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: 0,
+                v0y: 0,
+                v2x: 1,
+                v2y: 1,
+                cornerDependencyState: 1,
+            });
+        },
+    );
 
-    it("rectangle with only height", async () => {
+    it("rectangle with only height", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene({
             rectangleProperties: 'height="-3"',
             rectangleChildren: "",
@@ -535,24 +539,28 @@ describe("Rectangle tag tests @group3", async () => {
         });
     });
 
-    it("rectangle with only width and height", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'width="3" height="5"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with only width and height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'width="3" height="5"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: 0,
-            v0y: 0,
-            v2x: 3,
-            v2y: 5,
-            cornerDependencyState: 1,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: 0,
+                v0y: 0,
+                v2x: 3,
+                v2y: 5,
+                cornerDependencyState: 1,
+            });
+        },
+    );
 
-    it("rectangle with only center", async () => {
+    it("rectangle with only center", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene({
             rectangleProperties: 'center="(-1,5)"',
             rectangleChildren: "",
@@ -569,24 +577,28 @@ describe("Rectangle tag tests @group3", async () => {
         });
     });
 
-    it("rectangle with only center and width", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'width="-2" center="(-4,2)"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with only center and width",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'width="-2" center="(-4,2)"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: -3,
-            v0y: 1.5,
-            v2x: -5,
-            v2y: 2.5,
-            cornerDependencyState: 0,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: -3,
+                v0y: 1.5,
+                v2x: -5,
+                v2y: 2.5,
+                cornerDependencyState: 0,
+            });
+        },
+    );
 
-    it("rectangle with only 1 vertex", async () => {
+    it("rectangle with only 1 vertex", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene({
             rectangleProperties: 'vertices="(2,3)"',
             rectangleChildren: "",
@@ -603,75 +615,91 @@ describe("Rectangle tag tests @group3", async () => {
         });
     });
 
-    it("rectangle with only 1 vertex and height", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'height="6" vertices="(-3,4)"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with only 1 vertex and height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'height="6" vertices="(-3,4)"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: -3,
-            v0y: 4,
-            v2x: -2,
-            v2y: 10,
-            cornerDependencyState: 1,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: -3,
+                v0y: 4,
+                v2x: -2,
+                v2y: 10,
+                cornerDependencyState: 1,
+            });
+        },
+    );
 
-    it("rectangle with center, width and height", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'width="6" height="-3" center="(-3,-4)"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with center, width and height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'width="6" height="-3" center="(-3,-4)"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: -6,
-            v0y: -2.5,
-            v2x: 0,
-            v2y: -5.5,
-            cornerDependencyState: 0,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: -6,
+                v0y: -2.5,
+                v2x: 0,
+                v2y: -5.5,
+                cornerDependencyState: 0,
+            });
+        },
+    );
 
-    it("rectangle with vertex, width and height", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'width="7" height="4" vertices="(-1,2)"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with vertex, width and height",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'width="7" height="4" vertices="(-1,2)"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: -1,
-            v0y: 2,
-            v2x: 6,
-            v2y: 6,
-            cornerDependencyState: 1,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: -1,
+                v0y: 2,
+                v2x: 6,
+                v2y: 6,
+                cornerDependencyState: 1,
+            });
+        },
+    );
 
-    it("rectangle with 1 vertex and center", async () => {
-        let { core, resolvePathToNodeIdx } = await setupScene({
-            rectangleProperties: 'vertices="(-2,-4)" center="(1,-1)"',
-            rectangleChildren: "",
-        });
+    it(
+        "rectangle with 1 vertex and center",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await setupScene({
+                rectangleProperties: 'vertices="(-2,-4)" center="(1,-1)"',
+                rectangleChildren: "",
+            });
 
-        await runTests({
-            core,
-            resolvePathToNodeIdx,
-            v0x: -2,
-            v0y: -4,
-            v2x: 4,
-            v2y: 2,
-            cornerDependencyState: 2,
-        });
-    });
+            await runTests({
+                core,
+                resolvePathToNodeIdx,
+                v0x: -2,
+                v0y: -4,
+                v2x: 4,
+                v2y: 2,
+                cornerDependencyState: 2,
+            });
+        },
+    );
 
-    it("rectangle with 2 vertices", async () => {
+    it("rectangle with 2 vertices", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await setupScene({
             rectangleProperties: 'vertices="(-5,-9) (-1,-2)"',
             rectangleChildren: "",
@@ -688,9 +716,12 @@ describe("Rectangle tag tests @group3", async () => {
         });
     });
 
-    it("copy rectangle and overwrite attributes", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy rectangle and overwrite attributes",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <group name="g1" >
       <sideBySide widths="25% 25% 25% 25%" >
       <graph width="180" height="180">
@@ -712,325 +743,326 @@ describe("Rectangle tag tests @group3", async () => {
 
 
     `,
-        });
+            });
 
-        async function check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        }) {
-            await checkRectangleValues(
-                { rectangleNames: ["g1.r1", "g2.r1"] },
-                { v0x: v0x1, v0y: v0y1, v2x: v2x1, v2y: v2y1 },
+            async function check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            }) {
+                await checkRectangleValues(
+                    { rectangleNames: ["g1.r1", "g2.r1"] },
+                    { v0x: v0x1, v0y: v0y1, v2x: v2x1, v2y: v2y1 },
+                    core,
+                    resolvePathToNodeIdx,
+                );
+
+                await checkRectangleValues(
+                    { rectangleNames: ["g1.r2", "g2.r2"] },
+                    { v0x: v0x2, v0y: v0y2, v2x: v2x2, v2y: v2y2 },
+                    core,
+                    resolvePathToNodeIdx,
+                );
+
+                await checkRectangleValues(
+                    { rectangleNames: ["g1.r3", "g2.r3"] },
+                    { v0x: v0x2, v0y: v0y2, v2x: v2x3, v2y: v2y2 },
+                    core,
+                    resolvePathToNodeIdx,
+                );
+
+                await checkRectangleValues(
+                    { rectangleNames: ["g1.r4", "g2.r4"] },
+                    { v0x: v0x2, v0y: v0y2, v2x: v2x4, v2y: v2y4 },
+                    core,
+                    resolvePathToNodeIdx,
+                );
+            }
+
+            let v0x1 = 0,
+                v0y1 = 0,
+                v2x1 = 1,
+                v2y1 = 1,
+                v0x2 = 3,
+                v0y2 = 4,
+                v2x2 = 4,
+                v2y2 = 5,
+                v2x3 = 8,
+                v2x4 = 5,
+                v2y4 = 6;
+
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
+
+            // shift g1/r1
+            let dx = -2;
+            let dy = 4;
+
+            v0x1 += dx;
+            v0y1 += dy;
+            v2x1 += dx;
+            v2y1 += dy;
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.r1"),
+                pointCoords: { 0: [v0x1, v0y1], 2: [v2x1, v2y1] },
                 core,
-                resolvePathToNodeIdx,
-            );
+            });
 
-            await checkRectangleValues(
-                { rectangleNames: ["g1.r2", "g2.r2"] },
-                { v0x: v0x2, v0y: v0y2, v2x: v2x2, v2y: v2y2 },
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
+
+            // move vertex 0 of g2/r1
+            v0x1 = 1;
+            v0y1 = 8;
+
+            let width = v2x1 - v0x1;
+            let height = v2y1 - v0y1;
+
+            v2x2 = v0x2 + width;
+            v2y2 = v0y2 + height;
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.r1"),
+                pointCoords: { 0: [v0x1, v0y1] },
                 core,
-                resolvePathToNodeIdx,
-            );
+            });
 
-            await checkRectangleValues(
-                { rectangleNames: ["g1.r3", "g2.r3"] },
-                { v0x: v0x2, v0y: v0y2, v2x: v2x3, v2y: v2y2 },
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
+
+            // move vertex 1 of g1/r2
+            let center4x = (v2x4 + v0x2) / 2;
+            let center4y = (v2y4 + v0y2) / 2;
+
+            let width3 = v2x3 - v0x2;
+
+            v0x2 = -5;
+            v0y2 = -2;
+
+            width = v2x2 - v0x2;
+            height = v2y2 - v0y2;
+
+            v2x1 = v0x1 + width;
+            v2y1 = v0y1 + height;
+
+            v2x3 = v0x2 + width3;
+
+            v2x4 = 2 * center4x - v0x2;
+            v2y4 = 2 * center4y - v0y2;
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.r2"),
+                pointCoords: { 0: [v0x2, v0y2] },
                 core,
-                resolvePathToNodeIdx,
-            );
+            });
 
-            await checkRectangleValues(
-                { rectangleNames: ["g1.r4", "g2.r4"] },
-                { v0x: v0x2, v0y: v0y2, v2x: v2x4, v2y: v2y4 },
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
+
+            // move vertex 2 of g2/r2
+            center4y = (v2y4 + v0y2) / 2;
+
+            v2x2 = -3;
+            v0y2 = 3;
+
+            width = v2x2 - v0x2;
+            height = v2y2 - v0y2;
+
+            v2x1 = v0x1 + width;
+            v2y1 = v0y1 + height;
+
+            v2y4 = 2 * center4y - v0y2;
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.r2"),
+                pointCoords: { 1: [v2x2, v0y2] },
                 core,
-                resolvePathToNodeIdx,
-            );
-        }
+            });
 
-        let v0x1 = 0,
-            v0y1 = 0,
-            v2x1 = 1,
-            v2y1 = 1,
-            v0x2 = 3,
-            v0y2 = 4,
-            v2x2 = 4,
-            v2y2 = 5,
-            v2x3 = 8,
-            v2x4 = 5,
-            v2y4 = 6;
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
 
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
+            // move vertex 3 of g1/r3
+            v2x3 = -8;
+            v2y2 = -6;
 
-        // shift g1/r1
-        let dx = -2;
-        let dy = 4;
+            height = v2y2 - v0y2;
 
-        v0x1 += dx;
-        v0y1 += dy;
-        v2x1 += dx;
-        v2y1 += dy;
+            v2y1 = v0y1 + height;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.r1"),
-            pointCoords: { 0: [v0x1, v0y1], 2: [v2x1, v2y1] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.r3"),
+                pointCoords: { 2: [v2x3, v2y2] },
+                core,
+            });
 
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
 
-        // move vertex 0 of g2/r1
-        v0x1 = 1;
-        v0y1 = 8;
+            // move vertex 4 of g2/r3
+            center4x = (v2x4 + v0x2) / 2;
 
-        let width = v2x1 - v0x1;
-        let height = v2y1 - v0y1;
+            width = v2x2 - v0x2;
 
-        v2x2 = v0x2 + width;
-        v2y2 = v0y2 + height;
+            v0x2 = 7;
+            v2y2 = -5;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.r1"),
-            pointCoords: { 0: [v0x1, v0y1] },
-            core,
-        });
+            height = v2y2 - v0y2;
 
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
+            v2x2 = v0x2 + width;
 
-        // move vertex 1 of g1/r2
-        let center4x = (v2x4 + v0x2) / 2;
-        let center4y = (v2y4 + v0y2) / 2;
+            v2x1 = v0x1 + width;
+            v2y1 = v0y1 + height;
 
-        let width3 = v2x3 - v0x2;
+            v2x4 = 2 * center4x - v0x2;
 
-        v0x2 = -5;
-        v0y2 = -2;
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.r3"),
+                pointCoords: { 3: [v0x2, v2y2] },
+                core,
+            });
 
-        width = v2x2 - v0x2;
-        height = v2y2 - v0y2;
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
 
-        v2x1 = v0x1 + width;
-        v2y1 = v0y1 + height;
+            // move vertex 2 of g1/r4
+            height = v2y2 - v0y2;
 
-        v2x3 = v0x2 + width3;
+            v2x4 = -9;
+            v0y2 = 8;
 
-        v2x4 = 2 * center4x - v0x2;
-        v2y4 = 2 * center4y - v0y2;
+            v2y2 = v0y2 + height;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.r2"),
-            pointCoords: { 0: [v0x2, v0y2] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.r4"),
+                pointCoords: { 1: [v2x4, v0y2] },
+                core,
+            });
 
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
 
-        // move vertex 2 of g2/r2
-        center4y = (v2y4 + v0y2) / 2;
+            // move vertex 3 of g2/r4
+            v2x4 = 2;
+            v2y4 = -5;
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.r4"),
+                pointCoords: { 2: [v2x4, v2y4] },
+                core,
+            });
 
-        v2x2 = -3;
-        v0y2 = 3;
-
-        width = v2x2 - v0x2;
-        height = v2y2 - v0y2;
-
-        v2x1 = v0x1 + width;
-        v2y1 = v0y1 + height;
-
-        v2y4 = 2 * center4y - v0y2;
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.r2"),
-            pointCoords: { 1: [v2x2, v0y2] },
-            core,
-        });
-
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
-
-        // move vertex 3 of g1/r3
-        v2x3 = -8;
-        v2y2 = -6;
-
-        height = v2y2 - v0y2;
-
-        v2y1 = v0y1 + height;
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.r3"),
-            pointCoords: { 2: [v2x3, v2y2] },
-            core,
-        });
-
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
-
-        // move vertex 4 of g2/r3
-        center4x = (v2x4 + v0x2) / 2;
-
-        width = v2x2 - v0x2;
-
-        v0x2 = 7;
-        v2y2 = -5;
-
-        height = v2y2 - v0y2;
-
-        v2x2 = v0x2 + width;
-
-        v2x1 = v0x1 + width;
-        v2y1 = v0y1 + height;
-
-        v2x4 = 2 * center4x - v0x2;
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.r3"),
-            pointCoords: { 3: [v0x2, v2y2] },
-            core,
-        });
-
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
-
-        // move vertex 2 of g1/r4
-        height = v2y2 - v0y2;
-
-        v2x4 = -9;
-        v0y2 = 8;
-
-        v2y2 = v0y2 + height;
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.r4"),
-            pointCoords: { 1: [v2x4, v0y2] },
-            core,
-        });
-
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
-
-        // move vertex 3 of g2/r4
-        v2x4 = 2;
-        v2y4 = -5;
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.r4"),
-            pointCoords: { 2: [v2x4, v2y4] },
-            core,
-        });
-
-        await check_items({
-            v0x1,
-            v0y1,
-            v2x1,
-            v2y1,
-            v0x2,
-            v0y2,
-            v2x2,
-            v2y2,
-            v2x3,
-            v2x4,
-            v2y4,
-        });
-    });
+            await check_items({
+                v0x1,
+                v0y1,
+                v2x1,
+                v2y1,
+                v0x2,
+                v0y2,
+                v2x2,
+                v2y2,
+                v2x3,
+                v2x4,
+                v2y4,
+            });
+        },
+    );
 
     it(
         "copy propIndex of vertices, dot and array notation",
@@ -1267,7 +1299,7 @@ describe("Rectangle tag tests @group3", async () => {
         },
     );
 
-    it("draggable, vertices draggable", async () => {
+    it("draggable, vertices draggable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1430,9 +1462,12 @@ describe("Rectangle tag tests @group3", async () => {
         await check_items(v1, v3, draggable, verticesDraggable);
     });
 
-    it("single vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "single vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1440,48 +1475,55 @@ describe("Rectangle tag tests @group3", async () => {
     <rectangle vertices="$P" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([1, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([1, 5]);
 
-        // move rectangle
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords: [
-                [8, 9],
-                [9, 9],
-                [9, 10],
-                [8, 10],
-            ],
-            core,
-        });
+            // move rectangle
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords: [
+                    [8, 9],
+                    [9, 9],
+                    [9, 10],
+                    [8, 10],
+                ],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([9, 10]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([10, 11]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([9, 10]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([10, 11]);
+        },
+    );
 
-    it("two vertices, first vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two vertices, first vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1490,48 +1532,55 @@ describe("Rectangle tag tests @group3", async () => {
     <rectangle vertices="$P $Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([6, 5]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([6, 5]);
 
-        // move rectangle
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords: [
-                [-8, -9],
-                [-2, -9],
-                [-2, -8],
-                [-8, -8],
-            ],
-            core,
-        });
+            // move rectangle
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords: [
+                    [-8, -9],
+                    [-2, -9],
+                    [-2, -8],
+                    [-8, -8],
+                ],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([-9, -8]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([-3, -7]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([-9, -8]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([-3, -7]);
+        },
+    );
 
-    it("center and vertex, vertex constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, vertex constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)
          <constrainToGrid dx="3" dy="2" />
@@ -1540,48 +1589,55 @@ describe("Rectangle tag tests @group3", async () => {
     <rectangle vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([0, 4]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([12, 6]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([0, 4]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([12, 6]);
 
-        // move rectangle
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords: [
-                [-8, -9],
-                [4, -9],
-                [4, -7],
-                [-8, -7],
-            ],
-            core,
-        });
+            // move rectangle
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords: [
+                    [-8, -9],
+                    [4, -9],
+                    [4, -7],
+                    [-8, -7],
+                ],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([-9, -8]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([3, -6]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([-9, -8]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([3, -6]);
+        },
+    );
 
-    it("center and vertex, center constrained to grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "center and vertex, center constrained to grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">(1,3)</point>
     <point name="Q">(6,5)
@@ -1590,46 +1646,50 @@ describe("Rectangle tag tests @group3", async () => {
     <rectangle vertices="$P" center="$Q" name="p" />
   </graph>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([1, 3]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([11, 9]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([1, 3]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([11, 9]);
 
-        // move rectangle
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("p"),
-            pointCoords: [
-                [-9, -8],
-                [1, -8],
-                [1, -2],
-                [-9, -2],
-            ],
-            core,
-        });
+            // move rectangle
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("p"),
+                pointCoords: [
+                    [-9, -8],
+                    [1, -8],
+                    [1, -2],
+                    [-9, -2],
+                ],
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
-        ).eqls([-8, -7]);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("p")
-            ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
-        ).eqls([2, -1]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[0].map((v) => v.evaluate_to_constant()),
+            ).eqls([-8, -7]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("p")
+                ].stateValues.vertices[2].map((v) => v.evaluate_to_constant()),
+            ).eqls([2, -1]);
+        },
+    );
 
-    it("area and perimeter", async () => {
+    it("area and perimeter", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1673,7 +1733,7 @@ describe("Rectangle tag tests @group3", async () => {
         ).eq(perimeter);
     });
 
-    it("reference vertex coordinates", async () => {
+    it("reference vertex coordinates", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1721,65 +1781,77 @@ describe("Rectangle tag tests @group3", async () => {
         ).eq("Coordinates of vertex 4: -5, 2");
     });
 
-    it("symbolic vertices give a NaN width and height, not zero", async () => {
-        // The engine briefly reported an expression it cannot evaluate as
-        // `null`, where the JavaScript library reported `NaN`. `null` is `0`
-        // to every arithmetic operator, so `Math.abs(v0 - v2)` over two
-        // symbolic corners answered exactly 0 — a public state variable
-        // reporting a finite, wrong size for a rectangle that has no size at
-        // all.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "symbolic vertices give a NaN width and height, not zero",
+        { tags: ["internal"] },
+        async () => {
+            // The engine briefly reported an expression it cannot evaluate as
+            // `null`, where the JavaScript library reported `NaN`. `null` is `0`
+            // to every arithmetic operator, so `Math.abs(v0 - v2)` over two
+            // symbolic corners answered exactly 0 — a public state variable
+            // reporting a finite, wrong size for a rectangle that has no size at
+            // all.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><rectangle name="r" vertices="(a,b) (c,d)" /></graph>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const rect = stateVariables[await resolvePathToNodeIdx("r")];
-        expect(rect.stateValues.width).eqls(NaN);
-        expect(rect.stateValues.height).eqls(NaN);
-    });
-
-    it("a rectangle with no vertices specified keeps a moved vertex through a reload", async () => {
-        const doenetML = `
-  <graph>
-    <rectangle name="r" />
-  </graph>
-  `;
-
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("r"),
-            pointCoords: { 0: [1, 2], 1: [5, 2], 2: [5, 7], 3: [1, 7] },
-            core,
-        });
-
-        async function check() {
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
             const rect = stateVariables[await resolvePathToNodeIdx("r")];
-            expect(
-                rect.stateValues.vertices.map((v: any) =>
-                    v.map((x: any) => x.tree),
-                ),
-            ).eqls([
-                [1, 2],
-                [5, 2],
-                [5, 7],
-                [1, 7],
-            ]);
-        }
-        await check();
+            expect(rect.stateValues.width).eqls(NaN);
+            expect(rect.stateValues.height).eqls(NaN);
+        },
+    );
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        await check();
-    });
+    it(
+        "a rectangle with no vertices specified keeps a moved vertex through a reload",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
+  <graph>
+    <rectangle name="r" />
+  </graph>
+  `;
+
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("r"),
+                pointCoords: { 0: [1, 2], 1: [5, 2], 2: [5, 7], 3: [1, 7] },
+                core,
+            });
+
+            async function check() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const rect = stateVariables[await resolvePathToNodeIdx("r")];
+                expect(
+                    rect.stateValues.vertices.map((v: any) =>
+                        v.map((x: any) => x.tree),
+                    ),
+                ).eqls([
+                    [1, 2],
+                    [5, 2],
+                    [5, 7],
+                    [1, 7],
+                ]);
+            }
+            await check();
+
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            await check();
+        },
+    );
 });

@@ -3286,7 +3286,7 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it("asList", async () => {
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectRandomNumbers name="s" from="175" to="205" numToSelect="5" /></p>
@@ -4075,7 +4075,7 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it("rounding", async () => {
+    it("rounding", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p><selectRandomNumbers name="n1" from="10" to="20" displayDigits="10" /></p>
@@ -4799,7 +4799,7 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it(`resample random numbers`, async () => {
+    it(`resample random numbers`, { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
           <p><sampleRandomNumbers name="srn1" numSamples="2" from="1" to="10" />,

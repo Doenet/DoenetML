@@ -1721,7 +1721,7 @@ describe("Piecewise Function Tag Tests @group2", async () => {
 \\end{cases}`);
     });
 
-    it("latex is marked forRenderer", async () => {
+    it("latex is marked forRenderer", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <piecewiseFunction name="f">

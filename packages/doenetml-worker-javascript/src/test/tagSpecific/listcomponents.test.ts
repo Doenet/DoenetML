@@ -269,9 +269,12 @@ describe("List operator results as children @group4", async () => {
         });
     });
 
-    it("a reference to a hidden operator is hidden with it, and its entries collected on their own are shown", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference to a hidden operator is hidden with it, and its entries collected on their own are shown",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="show" />
     <section name="sec">
       <cumulativeSum name="cum" hide="not $show">1 2</cumulativeSum>
@@ -287,42 +290,43 @@ describe("List operator results as children @group4", async () => {
     <p name="pRefOfRef">$pRef</p>
     <p name="pGroupOfRef">$gRef</p>
     `,
-        });
-
-        // A reference to the operator, or to what holds such a reference,
-        // is hidden with it (D9, D66 decision 1). Its entries collected one
-        // by one take their own `hide`, not the operator's (D29 rule 4).
-        for (const [show, shown] of [
-            [false, ""],
-            [true, "1, 3"],
-        ] as const) {
-            if (show) {
-                await updateBooleanInputValue({
-                    boolean: true,
-                    componentIdx: await resolvePathToNodeIdx("show"),
-                    core,
-                });
-            }
-            await expectTexts(core, resolvePathToNodeIdx, {
-                pRef: shown,
-                pCollect: "1, 3",
-                pCollectList: shown,
-                pExtend: shown,
-                pGroup: "",
-                pHidden: "",
-                pGroupOfRef: shown,
             });
-            // The `text` of a copy of a `<p>` is blank on `main` too, so
-            // read what its renderers show.
-            expect(
-                renderedText(
-                    core,
-                    await core.returnAllStateVariables(false, true),
-                    await resolvePathToNodeIdx("pRefOfRef"),
-                ),
-            ).eq(shown);
-        }
-    });
+
+            // A reference to the operator, or to what holds such a reference,
+            // is hidden with it (D9, D66 decision 1). Its entries collected one
+            // by one take their own `hide`, not the operator's (D29 rule 4).
+            for (const [show, shown] of [
+                [false, ""],
+                [true, "1, 3"],
+            ] as const) {
+                if (show) {
+                    await updateBooleanInputValue({
+                        boolean: true,
+                        componentIdx: await resolvePathToNodeIdx("show"),
+                        core,
+                    });
+                }
+                await expectTexts(core, resolvePathToNodeIdx, {
+                    pRef: shown,
+                    pCollect: "1, 3",
+                    pCollectList: shown,
+                    pExtend: shown,
+                    pGroup: "",
+                    pHidden: "",
+                    pGroupOfRef: shown,
+                });
+                // The `text` of a copy of a `<p>` is blank on `main` too, so
+                // read what its renderers show.
+                expect(
+                    renderedText(
+                        core,
+                        await core.returnAllStateVariables(false, true),
+                        await resolvePathToNodeIdx("pRefOfRef"),
+                    ),
+                ).eq(shown);
+            }
+        },
+    );
 
     it(
         "each result is drawn by the renderer of its type",

@@ -12,7 +12,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/`.
 
 | Suite | Size | Character |
 |---|---|---|
-| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 2026; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,177 the `internal` tag (§2.2) |
+| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 2026; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,761 the `internal` tag (§2.2) |
 | `T/tagSpecific/` | 5,010 tests in 177 files | one file per tag; mixes behavior, math correctness and rendering |
 | `T/prefigure/` | 518 | PreFigure output, i.e. rendering |
 | `T/copying/` | 1,544 | references, extend and copy. Most of the principle-stating files live here |
@@ -188,9 +188,11 @@ it("a copy of an extend pastes what the extend names", { tags: principle("CPY-4"
   ("Tagging tests by principle"): a test is `internal` if it, or a helper in its file that it
   calls, reads `core.core` (other than its diagnostics and `saveImmediately`),
   `componentInfoObjects`, an entry's `activeChildren`, `replacements` or `sharedParameters`, or a
-  `stateValues` name that no component lists as a public property in the schema. The
+  `stateValues` name that no component lists as a public property in the schema, or if it calls a
+  shared test helper that reads them (`AGENTS.md` lists them: `withListEntriesAsComponents`,
+  `componentOrListEntry`, `censusOfCore` and others; not the action helpers). The
   `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks keep their `skipIf` and are tagged
-  `internal` too. 6,177 tests are `internal`, 3,235 of them the conformance matrix's, which reads
+  `internal` too. 6,761 tests are `internal`, 3,235 of them the conformance matrix's, which reads
   its cells' text through `core.core.components`.
 - The conformance matrix's rows carry the principles their comments name (`ROW_PRINCIPLES`);
   rows that name only decisions are untagged.

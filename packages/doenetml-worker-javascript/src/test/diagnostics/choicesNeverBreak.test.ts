@@ -121,7 +121,7 @@ describe("A requested variant's choices are taken as given @group4", async () =>
     ];
 
     for (const { tag, before, after, variable } of cases) {
-        it(tag, async () => {
+        it(tag, { tags: ["internal"] }, async () => {
             for (const requestedVariantIndex of [1, 2, 3]) {
                 const original = await load({
                     doenetML: before,
@@ -783,7 +783,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
     ];
 
     for (const { tag, before, after, variable } of cases) {
-        it(tag, async () => {
+        it(tag, { tags: ["internal"] }, async () => {
             for (const requestedVariantIndex of [1, 2, 3]) {
                 const original = await load({
                     doenetML: before,

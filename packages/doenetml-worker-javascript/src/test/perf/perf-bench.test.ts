@@ -273,6 +273,7 @@ function summaryMarkdown(results: FixtureResult[]): string {
 describe.runIf(Boolean(RESULT_PATH))("performance bench", () => {
     it(
         "measures the census and load time of each fixture",
+        { tags: ["internal"] },
         async () => {
             const fixtures = [...MICRO_DOCUMENTS, ...benchFixtures()].filter(
                 (f) => !ONLY || ONLY.test(f.name),

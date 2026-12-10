@@ -3429,51 +3429,63 @@ describe("A copy of a component that references itself @group2", async () => {
     // The same reference names the section, then another component, then
     // the section again: a change of source remakes the copy's counterpart
     // of the reference each time.
-    it("a copy of a group whose reference switches between the group and another component loads", async () => {
-        // An index after a `<group>` names nothing (D27), so `$n` selects
-        // among the iterations of a repeat: the first holds a text, the
-        // second the paragraph that holds the reference
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="n" prefill="1"/>
+    it(
+        "a copy of a group whose reference switches between the group and another component loads",
+        { tags: ["internal"] },
+        async () => {
+            // An index after a `<group>` names nothing (D27), so `$n` selects
+            // among the iterations of a repeat: the first holds a text, the
+            // second the paragraph that holds the reference
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="n" prefill="1"/>
 <group name="g"><repeatForSequence name="r" length="2" valueName="v"><conditionalContent><case condition="$v=1"><text>one</text></case><else><p name="q">hi [$r[$n]]</p></else></conditionalContent></repeatForSequence></group>
 <group name="g2" copy="$g"/>
 <p name="after">after</p>`,
-        });
-        const nIdx = await resolvePathToNodeIdx("n");
+            });
+            const nIdx = await resolvePathToNodeIdx("n");
 
-        async function texts() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const result: string[] = [];
-            for (const path of ["g.r[2].q", "g2.r[2].q", "after"]) {
-                result.push(
-                    stateVariables[await resolvePathToNodeIdx(path)].stateValues
-                        .text,
+            async function texts() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
+                const result: string[] = [];
+                for (const path of ["g.r[2].q", "g2.r[2].q", "after"]) {
+                    result.push(
+                        stateVariables[await resolvePathToNodeIdx(path)]
+                            .stateValues.text,
+                    );
+                }
+                return result;
             }
-            return result;
-        }
 
-        expect(await texts()).eqls(["hi [one]", "hi [one]", "after"]);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
+            expect(await texts()).eqls(["hi [one]", "hi [one]", "after"]);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
 
-        await updateMathInputValue({ latex: "2", componentIdx: nIdx, core });
-        expect(await texts()).eqls(["hi []", "hi []", "after"]);
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0005",
-        ]);
-        // A known violation of DIAG-7: a cycle through an index that a value
-        // decides is found only after load (#2473), which the end-of-load
-        // assertion reports.
-        expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
-            "doenet-e0005",
-        ]);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: nIdx,
+                core,
+            });
+            expect(await texts()).eqls(["hi []", "hi []", "after"]);
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0005",
+            ]);
+            // A known violation of DIAG-7: a cycle through an index that a value
+            // decides is found only after load (#2473), which the end-of-load
+            // assertion reports.
+            expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
+                "doenet-e0005",
+            ]);
 
-        await updateMathInputValue({ latex: "1", componentIdx: nIdx, core });
-        expect(await texts()).eqls(["hi [one]", "hi [one]", "after"]);
-    });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: nIdx,
+                core,
+            });
+            expect(await texts()).eqls(["hi [one]", "hi [one]", "after"]);
+        },
+    );
 
     // In a label, the reference falls back to the point's value, which is
     // not circular. The copy's label names the copy, so it follows the copy

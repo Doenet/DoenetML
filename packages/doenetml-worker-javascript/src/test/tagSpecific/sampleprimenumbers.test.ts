@@ -137,35 +137,43 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         }
     }
 
-    it("sample five prime numbers up to 20, only to specified", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="5" to="20"/>`;
-        const values = [2, 3, 5, 7, 11, 13, 17, 19];
-        const valid_values = Array(5).fill(values);
-        const componentName = "res";
+    it(
+        "sample five prime numbers up to 20, only to specified",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="5" to="20"/>`;
+            const values = [2, 3, 5, 7, 11, 13, 17, 19];
+            const valid_values = Array(5).fill(values);
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 5,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 5,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("sample five prime numbers between 50 and 100, only from specified", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="5" from="50"/>`;
-        const values = [53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
-        const valid_values = Array(5).fill(values);
-        const componentName = "res";
+    it(
+        "sample five prime numbers between 50 and 100, only from specified",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="5" from="50"/>`;
+            const values = [53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
+            const valid_values = Array(5).fill(values);
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 5,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 5,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
     it(
         "sample fifty prime numbers between 10,000 and 100,0000",
@@ -208,22 +216,26 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         },
     );
 
-    it("sample fifty prime numbers between 1900 and 2000, excluding 1931, 1979, and 1997", async () => {
-        const doenetML = `<samplePrimeNumbers name="res" numSamples="50" from="1900" to="2000" exclude="1931 1979 1997"/>`;
-        const values = [
-            1901, 1907, 1913, 1933, 1949, 1951, 1973, 1987, 1993, 1999,
-        ];
-        const valid_values = Array(50).fill(values);
-        const componentName = "res";
+    it(
+        "sample fifty prime numbers between 1900 and 2000, excluding 1931, 1979, and 1997",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<samplePrimeNumbers name="res" numSamples="50" from="1900" to="2000" exclude="1931 1979 1997"/>`;
+            const values = [
+                1901, 1907, 1913, 1933, 1949, 1951, 1973, 1987, 1993, 1999,
+            ];
+            const valid_values = Array(50).fill(values);
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_samples: 50,
-            num_variants_to_test: 1,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_samples: 50,
+                num_variants_to_test: 1,
+            });
+        },
+    );
 
     it(
         "sampled numbers do change dynamically",
@@ -622,7 +634,7 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         },
     );
 
-    it("asList", async () => {
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><samplePrimeNumbers name="s" from="175" to="205" numSamples="5" /></p>
@@ -778,7 +790,7 @@ describe("SamplePrimeNumbers tag tests @group4", async () => {
         },
     );
 
-    it(`resample prime numbers`, async () => {
+    it(`resample prime numbers`, { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
           <p><samplePrimeNumbers name="spn1" numSamples="2" to="1000" />,

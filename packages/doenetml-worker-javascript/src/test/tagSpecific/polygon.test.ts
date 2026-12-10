@@ -175,9 +175,12 @@ async function testPolygonCopiedTwice({
 }
 
 describe("Polygon tag tests @group2", async () => {
-    it("Polygon vertices and copied points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Polygon vertices and copied points",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,5)</point>
     <point>(-4,-1)</point>
@@ -190,58 +193,75 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 5],
-            [-4, -1],
-            [5, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 5],
+                [-4, -1],
+                [5, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move individual vertex
-        vertices[1] = [4, 7];
+            // move individual vertex
+            vertices[1] = [4, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: vertices[1] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: vertices[1] },
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move copied polygon up and to the right
-        let moveX = 3;
-        let moveY = 2;
+            // move copied polygon up and to the right
+            let moveX = 3;
+            let moveY = 2;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move double copied individual vertex
-        vertices[2] = [-9, -8];
+            // move double copied individual vertex
+            vertices[2] = [-9, -8];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: { 2: vertices[2] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: { 2: vertices[2] },
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("Polygon macro in vertices", async () => {
+    it("Polygon macro in vertices", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <math name="m">-1</math>
@@ -304,9 +324,12 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
     });
 
-    it("dynamic polygon with vertices from copied map, initially zero, copied", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "dynamic polygon with vertices from copied map, initially zero, copied",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="length" prefill="0" />
   <graph name="g1">
     <setup><sequence from="0" length="$length" name="s" /></setup>
@@ -320,64 +343,92 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices: number[][] = [];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            let vertices: number[][] = [];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices[0] = [0, 5 * Math.sin(0)];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices[0] = [0, 5 * Math.sin(0)];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices[1] = [1, 5 * Math.sin(1)];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices[1] = [1, 5 * Math.sin(1)];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices[2] = [2, 5 * Math.sin(2)];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices[2] = [2, 5 * Math.sin(2)];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices.splice(2, 1);
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices.splice(2, 1);
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "0",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices = [];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "0",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices = [];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        for (let i = 0; i < 5; i++) {
-            vertices.push([i, 5 * Math.sin(i)]);
-        }
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            for (let i = 0; i < 5; i++) {
+                vertices.push([i, 5 * Math.sin(i)]);
+            }
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // start over and begin with big increment
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // start over and begin with big increment
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
   <mathInput name="length" prefill="0" />
   <graph name="g1">
@@ -392,33 +443,49 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        }));
+            }));
 
-        vertices = [];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            vertices = [];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        for (let i = 0; i < 10; i++) {
-            vertices.push([i, 5 * Math.sin(i)]);
-        }
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            for (let i = 0; i < 10; i++) {
+                vertices.push([i, 5 * Math.sin(i)]);
+            }
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("length"),
-            core,
-        });
-        vertices = [[0, 5 * Math.sin(0)]];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("length"),
+                core,
+            });
+            vertices = [[0, 5 * Math.sin(0)]];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("polygon with initially undefined point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "polygon with initially undefined point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="mi" />
 
   <graph name="g1">
@@ -429,30 +496,42 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [1, 2],
-            [-1, 5],
-            ["\uff3f", 7],
-            [3, -5],
-            [-4, -3],
-        ];
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            let vertices = [
+                [1, 2],
+                [-1, 5],
+                ["\uff3f", 7],
+                [3, -5],
+                [-4, -3],
+            ];
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        await updateMathInputValue({
-            latex: "-2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "-2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
 
-        vertices[2][0] = -2;
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            vertices[2][0] = -2;
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it(`can't move polygon based on repeat`, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        `can't move polygon based on repeat`,
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <setup><sequence from="-5" to="5" name="s"/></setup>
     <repeat hide for="$s" name="mps" valueName="x">
@@ -465,74 +544,94 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices: number[][] = [];
-        for (let i = -5; i <= 5; i++) {
-            vertices.push([i, 5 * Math.sin(i)]);
-        }
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            let vertices: number[][] = [];
+            for (let i = -5; i <= 5; i++) {
+                vertices.push([i, 5 * Math.sin(i)]);
+            }
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can't move points
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1.mps[1]"),
-            x: 9,
-            y: -8,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1.mps[9]"),
-            x: -8,
-            y: 4,
-            core,
-        });
+            // can't move points
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1.mps[1]"),
+                x: 9,
+                y: -8,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1.mps[9]"),
+                x: -8,
+                y: 4,
+                core,
+            });
 
-        // can't move polygon1
-        let moveX = 3;
-        let moveY = 2;
+            // can't move polygon1
+            let moveX = 3;
+            let moveY = 2;
 
-        let vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
+            let vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: vertices2,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: vertices2,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can't move polygon2
-        moveX = -5;
-        moveY = 6;
+            // can't move polygon2
+            moveX = -5;
+            moveY = 6;
 
-        vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
+            vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices2,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices2,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can't move polygon3
-        moveX = 7;
-        moveY = -4;
+            // can't move polygon3
+            moveX = 7;
+            moveY = -4;
 
-        vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
+            vertices2 = vertices.map((v) => [v[0] + moveX, v[1] + moveY]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: vertices2,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: vertices2,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it(`create moveable polygon based on repeat`, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        `create moveable polygon based on repeat`,
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <setup><sequence from="-5" to="5" name="s"/></setup>
     <repeat hide name="mps" for="$s" valueName="x">
@@ -545,86 +644,107 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices: number[][] = [];
-        for (let i = -5; i <= 5; i++) {
-            vertices.push([i, 5 * Math.sin(i)]);
-        }
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            let vertices: number[][] = [];
+            for (let i = -5; i <= 5; i++) {
+                vertices.push([i, 5 * Math.sin(i)]);
+            }
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can move points
+            // can move points
 
-        vertices[0] = [9, -8];
-        vertices[8] = [-8, 4];
+            vertices[0] = [9, -8];
+            vertices[8] = [-8, 4];
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1.mps[1].P"),
-            x: vertices[0][0],
-            y: vertices[0][1],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1.mps[9].P"),
-            x: vertices[8][0],
-            y: vertices[8][1],
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1.mps[1].P"),
+                x: vertices[0][0],
+                y: vertices[0][1],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1.mps[9].P"),
+                x: vertices[8][0],
+                y: vertices[8][1],
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can move polygon1
-        let moveX = 3;
-        let moveY = 2;
+            // can move polygon1
+            let moveX = 3;
+            let moveY = 2;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // can move polygon2
-        moveX = -5;
-        moveY = 6;
+            // can move polygon2
+            moveX = -5;
+            moveY = 6;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        moveX = 7;
-        moveY = -4;
+            moveX = 7;
+            moveY = -4;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("copy vertices of polygon", async () => {
+    it("copy vertices of polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -744,9 +864,12 @@ describe("Polygon tag tests @group2", async () => {
         }
     });
 
-    it("new polygon from copied vertices of polygon", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "new polygon from copied vertices of polygon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
   <polygon vertices="(-9,6) (-3,7) (4,0) (8,5)" name="pg" />
   </graph>
@@ -755,72 +878,92 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [-9, 6],
-            [-3, 7],
-            [4, 0],
-            [8, 5],
-        ];
+            let vertices = [
+                [-9, 6],
+                [-3, 7],
+                [4, 0],
+                [8, 5],
+            ];
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move first polygon up and to the right
-        let moveX = 4;
-        let moveY = 2;
+            // move first polygon up and to the right
+            let moveX = 4;
+            let moveY = 2;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move copied polygon up and to the left
-        moveX = -7;
-        moveY = 3;
+            // move copied polygon up and to the left
+            moveX = -7;
+            moveY = 3;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move double copied polygon down and to the left
-        moveX = -1;
-        moveY = -4;
+            // move double copied polygon down and to the left
+            moveX = -1;
+            moveY = -4;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] += moveX;
-            vertices[i][1] += moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] += moveX;
+                vertices[i][1] += moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("new polygon as translated version of polygon", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "new polygon as translated version of polygon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput prefill="5" name="transx" />
     <mathInput prefill="7" name="transy" />
     <graph>
@@ -837,152 +980,163 @@ describe("Polygon tag tests @group2", async () => {
     <pointList extend="$_polygon2.vertices" name="ps" />
 
     `,
-        });
+            });
 
-        async function testPolygons({ vertices, transX, transY }) {
-            let vertices2 = vertices.map((v) => [v[0] + transX, v[1] + transY]);
+            async function testPolygons({ vertices, transX, transY }) {
+                let vertices2 = vertices.map((v) => [
+                    v[0] + transX,
+                    v[1] + transY,
+                ]);
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                    .stateValues.numVertices,
-            ).eqls(vertices.length);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                    .stateValues.numVertices,
-            ).eqls(vertices.length);
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_polygon1")]
+                        .stateValues.numVertices,
+                ).eqls(vertices.length);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_polygon2")]
+                        .stateValues.numVertices,
+                ).eqls(vertices.length);
 
-            for (let i in vertices) {
-                if (Number.isFinite(vertices[i][0])) {
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon1")
-                                ].stateValues.vertices[i][0],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices[i][0], 1e-12);
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon2")
-                                ].stateValues.vertices[i][0],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices2[i][0], 1e-12);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                            .stateValues.vertices[i][0].tree,
-                    ).eq(vertices[i][0]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                            .stateValues.vertices[i][0].tree,
-                    ).eq(vertices2[i][0]);
-                }
-                if (Number.isFinite(vertices[i][1])) {
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon1")
-                                ].stateValues.vertices[i][1],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices[i][1], 1e-12);
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon2")
-                                ].stateValues.vertices[i][1],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices2[i][1], 1e-12);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                            .stateValues.vertices[i][1].tree,
-                    ).eq(vertices[i][1]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                            .stateValues.vertices[i][1].tree,
-                    ).eq(vertices2[i][1]);
+                for (let i in vertices) {
+                    if (Number.isFinite(vertices[i][0])) {
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon1")
+                                    ].stateValues.vertices[i][0],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices[i][0], 1e-12);
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon2")
+                                    ].stateValues.vertices[i][0],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices2[i][0], 1e-12);
+                    } else {
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon1")
+                            ].stateValues.vertices[i][0].tree,
+                        ).eq(vertices[i][0]);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon2")
+                            ].stateValues.vertices[i][0].tree,
+                        ).eq(vertices2[i][0]);
+                    }
+                    if (Number.isFinite(vertices[i][1])) {
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon1")
+                                    ].stateValues.vertices[i][1],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices[i][1], 1e-12);
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon2")
+                                    ].stateValues.vertices[i][1],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices2[i][1], 1e-12);
+                    } else {
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon1")
+                            ].stateValues.vertices[i][1].tree,
+                        ).eq(vertices[i][1]);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon2")
+                            ].stateValues.vertices[i][1].tree,
+                        ).eq(vertices2[i][1]);
+                    }
                 }
             }
-        }
 
-        let vertices = [
-            [0, 0],
-            [3, -4],
-            [1, -6],
-            [-5, -6],
-        ];
-        let transX = 5;
-        let transY = 7;
+            let vertices = [
+                [0, 0],
+                [3, -4],
+                [1, -6],
+                [-5, -6],
+            ];
+            let transX = 5;
+            let transY = 7;
 
-        await testPolygons({ vertices, transX, transY });
+            await testPolygons({ vertices, transX, transY });
 
-        // move points on first polygon
-        vertices = [
-            [1, -1],
-            [-3, 2],
-            [-1, 7],
-            [6, 3],
-        ];
+            // move points on first polygon
+            vertices = [
+                [1, -1],
+                [-3, 2],
+                [-1, 7],
+                [6, 3],
+            ];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygons({ vertices, transX, transY });
+            await testPolygons({ vertices, transX, transY });
 
-        // move points on second polygon
-        let vertices2 = [
-            [-3, 4],
-            [1, 0],
-            [9, 6],
-            [2, -1],
-        ];
+            // move points on second polygon
+            let vertices2 = [
+                [-3, 4],
+                [1, 0],
+                [9, 6],
+                [2, -1],
+            ];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon2"),
-            pointCoords: vertices2,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon2"),
+                pointCoords: vertices2,
+                core,
+            });
 
-        vertices = vertices2.map((v) => [v[0] - transX, v[1] - transY]);
+            vertices = vertices2.map((v) => [v[0] - transX, v[1] - transY]);
 
-        await testPolygons({ vertices, transX, transY });
+            await testPolygons({ vertices, transX, transY });
 
-        // change translation
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("transx"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "10",
-            componentIdx: await resolvePathToNodeIdx("transy"),
-            core,
-        });
+            // change translation
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("transx"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "10",
+                componentIdx: await resolvePathToNodeIdx("transy"),
+                core,
+            });
 
-        transX = 2;
-        transY = 10;
+            transX = 2;
+            transY = 10;
 
-        await testPolygons({ vertices, transX, transY });
-    });
+            await testPolygons({ vertices, transX, transY });
+        },
+    );
 
-    it("parallelogram based on three points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "parallelogram based on three points",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <setup>
         <point name="v1Fixed" extend="$parallelogram.vertex1" fixed />
@@ -991,166 +1145,173 @@ describe("Polygon tag tests @group2", async () => {
       <polygon name="parallelogram" vertices="(1,2) (3,4) (-5,6) ($v1Fixed.x+$v3Fixed.x-$parallelogram.vertex2.x, $v1Fixed.y+$v3Fixed.y-$parallelogram.vertex2.y)" />
     </graph>
     `,
-        });
+            });
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [-5, 6];
-        let D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [-5, 6];
+            let D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move first vertex
-        A = [-4, -1];
-        D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
+            // move first vertex
+            A = [-4, -1];
+            D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("parallelogram"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("parallelogram"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        B = [8, 9];
-        D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
+            B = [8, 9];
+            D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("parallelogram"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("parallelogram"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move third vertex
-        C = [-3, 7];
-        D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
+            // move third vertex
+            C = [-3, 7];
+            D = [A[0] + C[0] - B[0], A[1] + C[1] - B[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("parallelogram"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("parallelogram"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move fourth vertex
-        D = [7, 0];
-        B = [A[0] + C[0] - D[0], A[1] + C[1] - D[1]];
+            // move fourth vertex
+            D = [7, 0];
+            B = [A[0] + C[0] - D[0], A[1] + C[1] - D[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("parallelogram"),
-            pointCoords: { 3: D },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("parallelogram"),
+                pointCoords: { 3: D },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("parallelogram")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("parallelogram")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
+        },
+    );
 
-    it("new polygon from copied vertices, some flipped", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "new polygon from copied vertices, some flipped",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <polygon vertices="(-9,6) (-3,7) (4,0) (8,5)" />
   </graph>
@@ -1158,137 +1319,145 @@ describe("Polygon tag tests @group2", async () => {
     <polygon vertices="$(_polygon1.vertex1) ($(_polygon1.vertex2[2]), $(_polygon1.vertex2[1])) $(_polygon1.vertex3) ($(_polygon1.vertex4[2]), $(_polygon1.vertex4[1]))" />
   </graph>
   `,
-        });
+            });
 
-        async function testPolygons({ vertices }) {
-            let vertices2 = [...vertices];
-            vertices2[1] = [vertices2[1][1], vertices2[1][0]];
-            vertices2[3] = [vertices2[3][1], vertices2[3][0]];
+            async function testPolygons({ vertices }) {
+                let vertices2 = [...vertices];
+                vertices2[1] = [vertices2[1][1], vertices2[1][0]];
+                vertices2[3] = [vertices2[3][1], vertices2[3][0]];
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                    .stateValues.numVertices,
-            ).eqls(vertices.length);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                    .stateValues.numVertices,
-            ).eqls(vertices.length);
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_polygon1")]
+                        .stateValues.numVertices,
+                ).eqls(vertices.length);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_polygon2")]
+                        .stateValues.numVertices,
+                ).eqls(vertices.length);
 
-            for (let i in vertices) {
-                if (Number.isFinite(vertices[i][0])) {
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon1")
-                                ].stateValues.vertices[i][0],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices[i][0], 1e-12);
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon2")
-                                ].stateValues.vertices[i][0],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices2[i][0], 1e-12);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                            .stateValues.vertices[i][0].tree,
-                    ).eq(vertices[i][0]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                            .stateValues.vertices[i][0].tree,
-                    ).eq(vertices2[i][0]);
-                }
-                if (Number.isFinite(vertices[i][1])) {
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon1")
-                                ].stateValues.vertices[i][1],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices[i][1], 1e-12);
-                    expect(
-                        me
-                            .fromAst(
-                                stateVariables[
-                                    await resolvePathToNodeIdx("_polygon2")
-                                ].stateValues.vertices[i][1],
-                            )
-                            .evaluate_to_constant(),
-                    ).closeTo(vertices2[i][1], 1e-12);
-                } else {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon1")]
-                            .stateValues.vertices[i][1].tree,
-                    ).eq(vertices[i][1]);
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("_polygon2")]
-                            .stateValues.vertices[i][1].tree,
-                    ).eq(vertices2[i][1]);
+                for (let i in vertices) {
+                    if (Number.isFinite(vertices[i][0])) {
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon1")
+                                    ].stateValues.vertices[i][0],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices[i][0], 1e-12);
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon2")
+                                    ].stateValues.vertices[i][0],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices2[i][0], 1e-12);
+                    } else {
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon1")
+                            ].stateValues.vertices[i][0].tree,
+                        ).eq(vertices[i][0]);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon2")
+                            ].stateValues.vertices[i][0].tree,
+                        ).eq(vertices2[i][0]);
+                    }
+                    if (Number.isFinite(vertices[i][1])) {
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon1")
+                                    ].stateValues.vertices[i][1],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices[i][1], 1e-12);
+                        expect(
+                            me
+                                .fromAst(
+                                    stateVariables[
+                                        await resolvePathToNodeIdx("_polygon2")
+                                    ].stateValues.vertices[i][1],
+                                )
+                                .evaluate_to_constant(),
+                        ).closeTo(vertices2[i][1], 1e-12);
+                    } else {
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon1")
+                            ].stateValues.vertices[i][1].tree,
+                        ).eq(vertices[i][1]);
+                        expect(
+                            stateVariables[
+                                await resolvePathToNodeIdx("_polygon2")
+                            ].stateValues.vertices[i][1].tree,
+                        ).eq(vertices2[i][1]);
+                    }
                 }
             }
-        }
 
-        let vertices = [
-            [-9, 6],
-            [-3, 7],
-            [4, 0],
-            [8, 5],
-        ];
+            let vertices = [
+                [-9, 6],
+                [-3, 7],
+                [4, 0],
+                [8, 5],
+            ];
 
-        await testPolygons({ vertices });
+            await testPolygons({ vertices });
 
-        // move first polygon vertices
-        vertices = [
-            [7, 2],
-            [1, -3],
-            [2, 9],
-            [-4, -3],
-        ];
+            // move first polygon vertices
+            vertices = [
+                [7, 2],
+                [1, -3],
+                [2, 9],
+                [-4, -3],
+            ];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: vertices,
+                core,
+            });
 
-        await testPolygons({ vertices });
+            await testPolygons({ vertices });
 
-        // move second polygon vertices
-        let vertices2 = [
-            [-1, 9],
-            [5, 7],
-            [-8, 1],
-            [-7, 6],
-        ];
+            // move second polygon vertices
+            let vertices2 = [
+                [-1, 9],
+                [5, 7],
+                [-8, 1],
+                [-7, 6],
+            ];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon2"),
-            pointCoords: vertices2,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon2"),
+                pointCoords: vertices2,
+                core,
+            });
 
-        vertices = [...vertices2];
-        vertices[1] = [vertices[1][1], vertices[1][0]];
-        vertices[3] = [vertices[3][1], vertices[3][0]];
+            vertices = [...vertices2];
+            vertices[1] = [vertices[1][1], vertices[1][0]];
+            vertices[3] = [vertices[3][1], vertices[3][0]];
 
-        await testPolygons({ vertices });
-    });
+            await testPolygons({ vertices });
+        },
+    );
 
-    it("four vertex polygon based on three points", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "four vertex polygon based on three points",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup>
     <point name="v2Fixed" extend="$_polygon1.vertex2" fixed />
     <point name="v3Fixed" extend="$_polygon1.vertex3" fixed />
@@ -1298,725 +1467,753 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
 
   `,
-        });
+            });
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [-5, 6];
-        let D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [-5, 6];
+            let D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move first vertex
-        A = [-4, -1];
-        D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
+            // move first vertex
+            A = [-4, -1];
+            D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move second vertex
-        B = [8, 9];
-        D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
+            // move second vertex
+            B = [8, 9];
+            D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move third vertex
-        C = [-3, 7];
-        D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
+            // move third vertex
+            C = [-3, 7];
+            D = [C[0] + B[0] - A[0], C[1] + B[1] - A[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
 
-        // move fourth vertex
-        D = [7, 0];
-        A = [C[0] + B[0] - D[0], C[1] + B[1] - D[1]];
+            // move fourth vertex
+            D = [7, 0];
+            A = [C[0] + B[0] - D[0], C[1] + B[1] - D[1]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 3: D },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 3: D },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(D);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(D);
+        },
+    );
 
     // TODO: regain functionality of internal copies and restore these skipped tests. See issue #479.
-    it.skip("fourth vertex depends on internal copy of first vertex", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "fourth vertex depends on internal copy of first vertex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup><point extend="$_polygon1.vertex1" name="v1" /></setup>
   <graph>
   <polygon vertices="(1,2) (3,4) (-5,6) $v1" />
   </graph>
   `,
-        });
+            });
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [-5, 6];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [-5, 6];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_polygon1")].stateValues
-                .numVertices,
-        ).eq(4);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_polygon1")]
+                    .stateValues.numVertices,
+            ).eq(4);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move first vertex
-        A = [-4, -1];
+            // move first vertex
+            A = [-4, -1];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move second vertex
-        B = [8, 9];
+            // move second vertex
+            B = [8, 9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move third vertex
-        C = [-3, 7];
+            // move third vertex
+            C = [-3, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fourth vertex
-        A = [7, 0];
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 3: A },
-            core,
-        });
+            // move fourth vertex
+            A = [7, 0];
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 3: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+        },
+    );
 
-    it.skip("first vertex depends on internal copy of fourth vertex", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "first vertex depends on internal copy of fourth vertex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup><point extend="$_polygon1.vertex4" name="v4" /></setup>
   <graph>
   <polygon vertices="$v4 (3,4) (-5,6) (1,2)" />
   </graph>
   
   `,
-        });
+            });
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [-5, 6];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [-5, 6];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_polygon1")].stateValues
-                .numVertices,
-        ).eq(4);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_polygon1")]
+                    .stateValues.numVertices,
+            ).eq(4);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move first vertex
-        A = [-4, -1];
+            // move first vertex
+            A = [-4, -1];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move second vertex
-        B = [8, 9];
+            // move second vertex
+            B = [8, 9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move third vertex
-        C = [-3, 7];
+            // move third vertex
+            C = [-3, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fourth vertex
-        A = [7, 0];
+            // move fourth vertex
+            A = [7, 0];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 3: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 3: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+        },
+    );
 
-    it.skip("first vertex depends fourth, formula for fifth", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "first vertex depends fourth, formula for fifth",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup><point extend="$_polygon1.vertex4" name="v4" /></setup>
   <graph>
   <polygon vertices="$v4 (3,4) (-5,6) (1,2) ($_polygon1.vertex1[1]+1,2)" />
   </graph>
   
   `,
-        });
+            });
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [-5, 6];
-        let D = [A[0] + 1, 2];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [-5, 6];
+            let D = [A[0] + 1, 2];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
 
-        // move first vertex
-        A = [-4, -1];
-        D[0] = A[0] + 1;
+            // move first vertex
+            A = [-4, -1];
+            D[0] = A[0] + 1;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
 
-        // move second vertex
-        B = [8, 9];
+            // move second vertex
+            B = [8, 9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
 
-        // move third vertex
-        C = [-3, 7];
+            // move third vertex
+            C = [-3, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
 
-        // move fourth vertex
-        A = [7, 0];
-        D[0] = A[0] + 1;
+            // move fourth vertex
+            A = [7, 0];
+            D[0] = A[0] + 1;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 3: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 3: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
 
-        // move fifth vertex
-        D = [-5, 9];
-        A[0] = D[0] - 1;
+            // move fifth vertex
+            D = [-5, 9];
+            A[0] = D[0] - 1;
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("_polygon1"),
-            pointCoords: { 4: D },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("_polygon1"),
+                pointCoords: { 4: D },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("_polygon1")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("_polygon1")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+        },
+    );
 
-    it.skip("first, fourth, seventh vertex depends on fourth, seventh, tenth", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it.skip(
+        "first, fourth, seventh vertex depends on fourth, seventh, tenth",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <setup>
     <point extend="$P.vertex4" name="v4" />
     <point extend="$P.vertex7" name="v7" />
@@ -2027,1376 +2224,1387 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   
   `,
-        });
+            });
 
-        let A = [-5, -1];
-        let B = [1, 2];
-        let C = [3, 4];
-        let D = [5, 7];
-        let E = [-5, 7];
-        let F = [3, 1];
-        let G = [5, 0];
+            let A = [-5, -1];
+            let B = [1, 2];
+            let C = [3, 4];
+            let D = [5, 7];
+            let E = [-5, 7];
+            let F = [3, 1];
+            let G = [5, 0];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move first vertex
-        A = [-4, -9];
+            // move first vertex
+            A = [-4, -9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 0: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 0: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move second vertex
-        B = [8, 9];
+            // move second vertex
+            B = [8, 9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move third vertex
-        C = [-3, 7];
+            // move third vertex
+            C = [-3, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fourth vertex
-        A = [7, 0];
+            // move fourth vertex
+            A = [7, 0];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 3: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 3: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fifth vertex
-        D = [-9, 1];
+            // move fifth vertex
+            D = [-9, 1];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 4: D },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 4: D },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move sixth vertex
-        E = [-3, 6];
+            // move sixth vertex
+            E = [-3, 6];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 5: E },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 5: E },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move seventh vertex
-        A = [2, -4];
+            // move seventh vertex
+            A = [2, -4];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 6: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 6: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move eighth vertex
-        F = [6, 7];
+            // move eighth vertex
+            F = [6, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 7: F },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 7: F },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move ninth vertex
-        G = [1, -8];
+            // move ninth vertex
+            G = [1, -8];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 8: G },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 8: G },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move tenth vertex
-        A = [-6, 10];
+            // move tenth vertex
+            A = [-6, 10];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 9: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 9: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
+        },
+    );
 
-    it("first, fourth, seventh vertex depends on shifted fourth, seventh, tenth", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "first, fourth, seventh vertex depends on shifted fourth, seventh, tenth",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
   <polygon name="P" vertices="($P.vertex4[1]+1,$P.vertex4[2]+1) (1,2) (3,4) ($P.vertex7[1]+1,$P.vertex7[2]+1) (5,7) (-5,7) ($P.vertex10[1]+1,$P.vertex10[2]+1) (3,1) (5,0) (-5,-1)" />
   </graph>
   
   `,
-        });
+            });
 
-        let A = [-5, -1];
-        let B = [1, 2];
-        let C = [3, 4];
-        let D = [5, 7];
-        let E = [-5, 7];
-        let F = [3, 1];
-        let G = [5, 0];
-        let A1 = [A[0] + 1, A[1] + 1];
-        let A2 = [A[0] + 2, A[1] + 2];
-        let A3 = [A[0] + 3, A[1] + 3];
+            let A = [-5, -1];
+            let B = [1, 2];
+            let C = [3, 4];
+            let D = [5, 7];
+            let E = [-5, 7];
+            let F = [3, 1];
+            let G = [5, 0];
+            let A1 = [A[0] + 1, A[1] + 1];
+            let A2 = [A[0] + 2, A[1] + 2];
+            let A3 = [A[0] + 3, A[1] + 3];
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move first vertex
-        A = [-4, -9];
-        A1 = [A[0] + 1, A[1] + 1];
-        A2 = [A[0] + 2, A[1] + 2];
-        A3 = [A[0] + 3, A[1] + 3];
+            // move first vertex
+            A = [-4, -9];
+            A1 = [A[0] + 1, A[1] + 1];
+            A2 = [A[0] + 2, A[1] + 2];
+            A3 = [A[0] + 3, A[1] + 3];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 0: A3 },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 0: A3 },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move second vertex
-        B = [8, 9];
+            // move second vertex
+            B = [8, 9];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 1: B },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 1: B },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move third vertex
-        C = [-3, 7];
+            // move third vertex
+            C = [-3, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 2: C },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 2: C },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fourth vertex
-        A = [7, 0];
-        A1 = [A[0] + 1, A[1] + 1];
-        A2 = [A[0] + 2, A[1] + 2];
-        A3 = [A[0] + 3, A[1] + 3];
+            // move fourth vertex
+            A = [7, 0];
+            A1 = [A[0] + 1, A[1] + 1];
+            A2 = [A[0] + 2, A[1] + 2];
+            A3 = [A[0] + 3, A[1] + 3];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 3: A2 },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 3: A2 },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move fifth vertex
-        D = [-9, 1];
+            // move fifth vertex
+            D = [-9, 1];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 4: D },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 4: D },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move sixth vertex
-        E = [-3, 6];
+            // move sixth vertex
+            E = [-3, 6];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 5: E },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 5: E },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move seventh vertex
-        A = [2, -4];
-        A1 = [A[0] + 1, A[1] + 1];
-        A2 = [A[0] + 2, A[1] + 2];
-        A3 = [A[0] + 3, A[1] + 3];
+            // move seventh vertex
+            A = [2, -4];
+            A1 = [A[0] + 1, A[1] + 1];
+            A2 = [A[0] + 2, A[1] + 2];
+            A3 = [A[0] + 3, A[1] + 3];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 6: A1 },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 6: A1 },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move eighth vertex
-        F = [6, 7];
+            // move eighth vertex
+            F = [6, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 7: F },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 7: F },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move ninth vertex
-        G = [1, -8];
+            // move ninth vertex
+            G = [1, -8];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 8: G },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 8: G },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
 
-        // move tenth vertex
-        A = [-6, 7];
-        A1 = [A[0] + 1, A[1] + 1];
-        A2 = [A[0] + 2, A[1] + 2];
-        A3 = [A[0] + 3, A[1] + 3];
+            // move tenth vertex
+            A = [-6, 7];
+            A1 = [A[0] + 1, A[1] + 1];
+            A2 = [A[0] + 2, A[1] + 2];
+            A3 = [A[0] + 3, A[1] + 3];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            pointCoords: { 9: A },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                pointCoords: { 9: A },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[0].map((x) => x.tree),
-        ).eqls(A3);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[1].map((x) => x.tree),
-        ).eqls(B);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[2].map((x) => x.tree),
-        ).eqls(C);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[3].map((x) => x.tree),
-        ).eqls(A2);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[4].map((x) => x.tree),
-        ).eqls(D);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[5].map((x) => x.tree),
-        ).eqls(E);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[6].map((x) => x.tree),
-        ).eqls(A1);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[7].map((x) => x.tree),
-        ).eqls(F);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[8].map((x) => x.tree),
-        ).eqls(G);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("P")
-            ].stateValues.vertices[9].map((x) => x.tree),
-        ).eqls(A);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[0].map((x) => x.tree),
+            ).eqls(A3);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[1].map((x) => x.tree),
+            ).eqls(B);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[2].map((x) => x.tree),
+            ).eqls(C);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[3].map((x) => x.tree),
+            ).eqls(A2);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[4].map((x) => x.tree),
+            ).eqls(D);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[5].map((x) => x.tree),
+            ).eqls(E);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[6].map((x) => x.tree),
+            ).eqls(A1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[7].map((x) => x.tree),
+            ).eqls(F);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[8].map((x) => x.tree),
+            ).eqls(G);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.vertices[9].map((x) => x.tree),
+            ).eqls(A);
+        },
+    );
 
-    it("attract to polygon", async () => {
+    it("attract to polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -3684,7 +3892,7 @@ describe("Polygon tag tests @group2", async () => {
         expect(py).closeTo(mseg2 * (px - x2) + y2, 1e-6);
     });
 
-    it("constrain to polygon", async () => {
+    it("constrain to polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -3977,9 +4185,12 @@ describe("Polygon tag tests @group2", async () => {
         expect(py).closeTo(mseg2 * (px - x2) + y2, 1e-6);
     });
 
-    it("constrain to polygon, different scales from graph", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constrain to polygon, different scales from graph",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph xMin="-110" xMax="110" yMin="-0.11" yMax="0.11">
     <polygon vertices="(-50,-0.02) (-40,0.07) (70,0.06) (10,-0.01)" name="p" />
     <point x="0" y="0.01" name="A">
@@ -3987,97 +4198,101 @@ describe("Polygon tag tests @group2", async () => {
     </point>
   </graph>
   `,
-        });
+            });
 
-        let x1 = -50,
-            x2 = -40,
-            x3 = 70,
-            x4 = 10;
-        let y1 = -0.02,
-            y2 = 0.07,
-            y3 = 0.06,
-            y4 = -0.01;
+            let x1 = -50,
+                x2 = -40,
+                x3 = 70,
+                x4 = 10;
+            let y1 = -0.02,
+                y2 = 0.07,
+                y3 = 0.06,
+                y4 = -0.01;
 
-        // point originally on segment 3
+            // point originally on segment 3
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        let mseg3 = (y4 - y3) / (x4 - x3);
+            let mseg3 = (y4 - y3) / (x4 - x3);
 
-        let px =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree;
-        let py =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[1]
-                .tree;
+            let px =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree;
+            let py =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[1].tree;
 
-        expect(py).closeTo(mseg3 * (px - x3) + y3, 1e-6);
+            expect(py).closeTo(mseg3 * (px - x3) + y3, 1e-6);
 
-        // move point near segment 1
+            // move point near segment 1
 
-        let mseg1 = (y2 - y1) / (x2 - x1);
+            let mseg1 = (y2 - y1) / (x2 - x1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`A`),
-            x: -20,
-            y: 0.02,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`A`),
+                x: -20,
+                y: 0.02,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        px =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[1]
-                .tree;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            px =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[1].tree;
 
-        expect(py).closeTo(mseg1 * (px - x1) + y1, 1e-6);
+            expect(py).closeTo(mseg1 * (px - x1) + y1, 1e-6);
 
-        // move point near segment 2
+            // move point near segment 2
 
-        let mseg2 = (y2 - y3) / (x2 - x3);
+            let mseg2 = (y2 - y3) / (x2 - x3);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`A`),
-            x: 0,
-            y: 0.04,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`A`),
+                x: 0,
+                y: 0.04,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        px =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[1]
-                .tree;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            px =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[1].tree;
 
-        expect(py).closeTo(mseg2 * (px - x2) + y2, 1e-6);
+            expect(py).closeTo(mseg2 * (px - x2) + y2, 1e-6);
 
-        // move point near segment 4
+            // move point near segment 4
 
-        let mseg4 = (y4 - y1) / (x4 - x1);
+            let mseg4 = (y4 - y1) / (x4 - x1);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`A`),
-            x: -10,
-            y: 0.02,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`A`),
+                x: -10,
+                y: 0.02,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        px =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("A")].stateValues.xs[1]
-                .tree;
+            stateVariables = await core.returnAllStateVariables(false, true);
+            px =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("A")].stateValues
+                    .xs[1].tree;
 
-        expect(py).closeTo(mseg4 * (px - x4) + y4, 1e-6);
-    });
+            expect(py).closeTo(mseg4 * (px - x4) + y4, 1e-6);
+        },
+    );
 
-    it("constrain to interior of polygon", async () => {
+    it("constrain to interior of polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4403,9 +4618,12 @@ describe("Polygon tag tests @group2", async () => {
         expect(py).closeTo(ysave, 1e-6);
     });
 
-    it("constrain to interior of non-simple polygon", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constrain to interior of non-simple polygon",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <polygon vertices="(2,0) (8,0) (8,8) (0,8) (0,4) (6,4) (6,2) (4,2) (4,6) (2,6)" filled name="pg" />
     <point x="7" y="6" name="P">
@@ -4413,80 +4631,84 @@ describe("Polygon tag tests @group2", async () => {
     </point>
   </graph>
   `,
-        });
+            });
 
-        // point originally in interior
+            // point originally in interior
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let px =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree;
-        let py =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree;
-        expect(px).closeTo(7, 1e-12);
-        expect(py).closeTo(6, 1e-12);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let px =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree;
+            let py =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree;
+            expect(px).closeTo(7, 1e-12);
+            expect(py).closeTo(6, 1e-12);
 
-        // move point above polygon
+            // move point above polygon
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`P`),
-            x: 3,
-            y: 10,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`P`),
+                x: 3,
+                y: 10,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        px =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree;
-        expect(px).closeTo(3, 1e-12);
-        expect(py).closeTo(8, 1e-12);
+            px =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree;
+            expect(px).closeTo(3, 1e-12);
+            expect(py).closeTo(8, 1e-12);
 
-        // move point inside doubly wound region
+            // move point inside doubly wound region
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`P`),
-            x: 3,
-            y: 5,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`P`),
+                x: 3,
+                y: 5,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        px =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree;
-        expect(px).closeTo(3, 1e-12);
-        expect(py).closeTo(5, 1e-12);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            px =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree;
+            expect(px).closeTo(3, 1e-12);
+            expect(py).closeTo(5, 1e-12);
 
-        // attempt to move point inside zero wound region
+            // attempt to move point inside zero wound region
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx(`P`),
-            x: 4.9,
-            y: 3,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx(`P`),
+                x: 4.9,
+                y: 3,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        px =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree;
-        py =
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree;
-        expect(px).closeTo(4, 1e-12);
-        expect(py).closeTo(3, 1e-12);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            px =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree;
+            py =
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree;
+            expect(px).closeTo(4, 1e-12);
+            expect(py).closeTo(3, 1e-12);
+        },
+    );
 
-    it("fixed polygon", async () => {
+    it("fixed polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -4738,7 +4960,7 @@ describe("Polygon tag tests @group2", async () => {
         },
     );
 
-    it("polygon from vector operations", async () => {
+    it("polygon from vector operations", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <math name="m" fixed>(-3,2)</math>
@@ -4814,9 +5036,12 @@ describe("Polygon tag tests @group2", async () => {
         ]);
     });
 
-    it("polygon from vector operations, create individual vectors", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "polygon from vector operations, create individual vectors",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="m" fixed>(-3,2)</math>
     <graph>
       <point name="P">(2,1)</point>
@@ -4828,72 +5053,76 @@ describe("Polygon tag tests @group2", async () => {
     </graph>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("polygon")
-            ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
-        ).eqls([
-            [7, -2],
-            [6, 3],
-            [-4, 5],
-        ]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("polygon")
+                ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
+            ).eqls([
+                [7, -2],
+                [6, 3],
+                [-4, 5],
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("polygon"),
-            pointCoords: { 0: [3, 5] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("polygon"),
+                pointCoords: { 0: [3, 5] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("polygon")
-            ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
-        ).eqls([
-            [3, 5],
-            [6, 3],
-            [-4, 5],
-        ]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("polygon")
+                ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
+            ).eqls([
+                [3, 5],
+                [6, 3],
+                [-4, 5],
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("polygon"),
-            pointCoords: { 1: [-9, -6] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("polygon"),
+                pointCoords: { 1: [-9, -6] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("polygon")
-            ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
-        ).eqls([
-            [3, 5],
-            [-9, -6],
-            [-9, 2],
-        ]);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("polygon")
+                ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
+            ).eqls([
+                [3, 5],
+                [-9, -6],
+                [-9, 2],
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("polygon"),
-            pointCoords: { 2: [-3, 1] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("polygon"),
+                pointCoords: { 2: [-3, 1] },
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[
-                await resolvePathToNodeIdx("polygon")
-            ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
-        ).eqls([
-            [3, 5],
-            [9, -9],
-            [-3, 1],
-        ]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("polygon")
+                ].stateValues.vertices.map((x) => x.map((y) => y.tree)),
+            ).eqls([
+                [3, 5],
+                [9, -9],
+                [-3, 1],
+            ]);
+        },
+    );
 
-    it("changing styles", async () => {
+    it("changing styles", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <text>a</text>
@@ -5059,7 +5288,7 @@ describe("Polygon tag tests @group2", async () => {
         ).eq("green reverse diagonal lines");
     });
 
-    it("draggable, vertices draggable", async () => {
+    it("draggable, vertices draggable", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -5400,7 +5629,7 @@ describe("Polygon tag tests @group2", async () => {
         ).eq(false);
     });
 
-    it("One vertex constrained to grid", async () => {
+    it("One vertex constrained to grid", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -5493,9 +5722,12 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
     });
 
-    it("Two vertices constrained to same grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Two vertices constrained to same grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,5)
         <constrainToGrid dx="3" dy="4" />
@@ -5512,85 +5744,105 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 4],
-            [-4, -1],
-            [6, 4],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 4],
+                [-4, -1],
+                [6, 4],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move individual vertex
+            // move individual vertex
 
-        vertices[1] = [4, 7];
+            vertices[1] = [4, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: vertices[1] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: vertices[1] },
+                core,
+            });
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move copied polygon up and to the right
+            // move copied polygon up and to the right
 
-        let moveX = 4;
-        let moveY = 3;
+            let moveX = 4;
+            let moveY = 3;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        // adjustment due to constraint
-        moveX = -1;
-        moveY = 1;
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            // adjustment due to constraint
+            moveX = -1;
+            moveY = 1;
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // try to move double copied polygon down and to the right
+            // try to move double copied polygon down and to the right
 
-        moveX = 1;
-        moveY = -7;
+            moveX = 1;
+            moveY = -7;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        // adjustment due to constraint
-        moveX = -1;
-        moveY = -1;
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            // adjustment due to constraint
+            moveX = -1;
+            moveY = -1;
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("Three vertices constrained to same grid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Three vertices constrained to same grid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,5)
         <constrainToGrid dx="3" dy="4" />
@@ -5609,88 +5861,108 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 4],
-            [-3, 0],
-            [6, 4],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 4],
+                [-3, 0],
+                [6, 4],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move individual vertex
+            // move individual vertex
 
-        vertices[1] = [4, 7];
+            vertices[1] = [4, 7];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: vertices[1] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: vertices[1] },
+                core,
+            });
 
-        // adjust for constraint
-        vertices[1] = [3, 8];
+            // adjust for constraint
+            vertices[1] = [3, 8];
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // move copied polygon up and to the right
+            // move copied polygon up and to the right
 
-        let moveX = 4;
-        let moveY = 3;
+            let moveX = 4;
+            let moveY = 3;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        // adjustment due to constraint
-        moveX = -1;
-        moveY = 1;
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            // adjustment due to constraint
+            moveX = -1;
+            moveY = 1;
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
 
-        // try to move double copied polygon down and to the right
+            // try to move double copied polygon down and to the right
 
-        moveX = 1;
-        moveY = -7;
+            moveX = 1;
+            moveY = -7;
 
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: vertices,
+                core,
+            });
 
-        // adjustment due to constraint
-        moveX = -1;
-        moveY = -1;
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-        }
+            // adjustment due to constraint
+            moveX = -1;
+            moveY = -1;
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+            }
 
-        await testPolygonCopiedTwice({ core, resolvePathToNodeIdx, vertices });
-    });
+            await testPolygonCopiedTwice({
+                core,
+                resolvePathToNodeIdx,
+                vertices,
+            });
+        },
+    );
 
-    it("Two vertices fixed, handle rounding error from third calculated vertex", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Two vertices fixed, handle rounding error from third calculated vertex",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point fixed>(1,2)</point>
     <point>(-1,-1)</point>
@@ -5703,48 +5975,57 @@ describe("Polygon tag tests @group2", async () => {
   <graph extend="$g2" name="g3" />
 
   `,
-        });
+            });
 
-        let vertices = [
-            [1, 2],
-            [-3, -3],
-            [5, 2],
-        ];
+            let vertices = [
+                [1, 2],
+                [-3, -3],
+                [5, 2],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // try to move polygon where calculated vertex can't be represented exactly
+            // try to move polygon where calculated vertex can't be represented exactly
 
-        // key point: (desiredVertex2X/3)*3 !== desiredVertex2X due to round off error
-        let desiredVertex2X = 0.38823529411764707;
-        let desiredVertex2Y = -2.7803926355698527;
+            // key point: (desiredVertex2X/3)*3 !== desiredVertex2X due to round off error
+            let desiredVertex2X = 0.38823529411764707;
+            let desiredVertex2Y = -2.7803926355698527;
 
-        let moveX = desiredVertex2X - vertices[1][0];
-        let moveY = desiredVertex2Y - vertices[1][1];
+            let moveX = desiredVertex2X - vertices[1][0];
+            let moveY = desiredVertex2Y - vertices[1][1];
 
-        let desiredVertices: number[][] = [];
+            let desiredVertices: number[][] = [];
 
-        for (let i = 0; i < vertices.length; i++) {
-            if (i === 1) {
-                desiredVertices.push([desiredVertex2X, desiredVertex2Y]);
-            } else {
-                desiredVertices.push([
-                    vertices[i][0] + moveX,
-                    vertices[i][1] + moveY,
-                ]);
+            for (let i = 0; i < vertices.length; i++) {
+                if (i === 1) {
+                    desiredVertices.push([desiredVertex2X, desiredVertex2Y]);
+                } else {
+                    desiredVertices.push([
+                        vertices[i][0] + moveX,
+                        vertices[i][1] + moveY,
+                    ]);
+                }
             }
-        }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: desiredVertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: desiredVertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("handle bad vertices", async () => {
+    it("handle bad vertices", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -5760,7 +6041,7 @@ describe("Polygon tag tests @group2", async () => {
         );
     });
 
-    it("area and perimeter", async () => {
+    it("area and perimeter", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -5847,7 +6128,7 @@ describe("Polygon tag tests @group2", async () => {
         ).eq(perimeter);
     });
 
-    it("Rigid polygon", async () => {
+    it("Rigid polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -5991,7 +6272,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Preserve similarity", async () => {
+    it("Preserve similarity", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -6137,9 +6418,12 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Preserve similarity and don't allow dilation equals rigid", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Preserve similarity and don't allow dilation equals rigid",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,7)</point>
     <point>(-4,-1)</point>
@@ -6153,71 +6437,87 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 7],
-            [-4, -1],
-            [8, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 7],
+                [-4, -1],
+                [8, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move individual vertex rotates
-        let centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
+            // move individual vertex rotates
+            let centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
+            );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
 
-        // rotate by 90 degrees counterclockwise around centroid
-        // (shrinking by 1/2, but that will be ignored)
-        let requested_vertex_1 = [
-            -0.5 * (vertices[1][1] - centroid[1]) + centroid[0],
-            0.5 * (vertices[1][0] - centroid[0]) + centroid[1],
-        ];
-        vertices = vertices.map((v) => [
-            -(v[1] - centroid[1]) + centroid[0],
-            v[0] - centroid[0] + centroid[1],
-        ]);
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: requested_vertex_1 },
-            core,
-        });
-
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-
-        // move copied polygon up and to the right choosminimum moved");
-        let moveX = 3;
-        let moveY = 2;
-
-        // add extra movement to requested vertices, which will be ignored
-        let requested_vertices: number[][] = [];
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-            requested_vertices.push([
-                vertices[i][0] + i,
-                vertices[i][1] + 2 * i,
+            // rotate by 90 degrees counterclockwise around centroid
+            // (shrinking by 1/2, but that will be ignored)
+            let requested_vertex_1 = [
+                -0.5 * (vertices[1][1] - centroid[1]) + centroid[0],
+                0.5 * (vertices[1][0] - centroid[0]) + centroid[1],
+            ];
+            vertices = vertices.map((v) => [
+                -(v[1] - centroid[1]) + centroid[0],
+                v[0] - centroid[0] + centroid[1],
             ]);
-        }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: requested_vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: requested_vertex_1 },
+                core,
+            });
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-    it("Rigid supersedes setting preserveSimilarity to false or allowDilation to true", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // move copied polygon up and to the right choosminimum moved");
+            let moveX = 3;
+            let moveY = 2;
+
+            // add extra movement to requested vertices, which will be ignored
+            let requested_vertices: number[][] = [];
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+                requested_vertices.push([
+                    vertices[i][0] + i,
+                    vertices[i][1] + 2 * i,
+                ]);
+            }
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: requested_vertices,
+                core,
+            });
+
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
+
+    it(
+        "Rigid supersedes setting preserveSimilarity to false or allowDilation to true",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,7)</point>
     <point>(-4,-1)</point>
@@ -6231,69 +6531,82 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 7],
-            [-4, -1],
-            [8, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 7],
+                [-4, -1],
+                [8, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move individual vertex rotates
-        let centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
+            // move individual vertex rotates
+            let centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
+            );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
 
-        // rotate by 90 degrees counterclockwise around centroid
-        // (shrinking by 1/2, but that will be ignored)
-        let requested_vertex_1 = [
-            -0.5 * (vertices[1][1] - centroid[1]) + centroid[0],
-            0.5 * (vertices[1][0] - centroid[0]) + centroid[1],
-        ];
-        vertices = vertices.map((v) => [
-            -(v[1] - centroid[1]) + centroid[0],
-            v[0] - centroid[0] + centroid[1],
-        ]);
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: requested_vertex_1 },
-            core,
-        });
-
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-
-        // move copied polygon up and to the right choosminimum moved");
-        let moveX = 3;
-        let moveY = 2;
-
-        // add extra movement to requested vertices, which will be ignored
-        let requested_vertices: number[][] = [];
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-            requested_vertices.push([
-                vertices[i][0] + i,
-                vertices[i][1] + 2 * i,
+            // rotate by 90 degrees counterclockwise around centroid
+            // (shrinking by 1/2, but that will be ignored)
+            let requested_vertex_1 = [
+                -0.5 * (vertices[1][1] - centroid[1]) + centroid[0],
+                0.5 * (vertices[1][0] - centroid[0]) + centroid[1],
+            ];
+            vertices = vertices.map((v) => [
+                -(v[1] - centroid[1]) + centroid[0],
+                v[0] - centroid[0] + centroid[1],
             ]);
-        }
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: requested_vertices,
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: requested_vertex_1 },
+                core,
+            });
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-    it("Don't allow rotation", async () => {
+            // move copied polygon up and to the right choosminimum moved");
+            let moveX = 3;
+            let moveY = 2;
+
+            // add extra movement to requested vertices, which will be ignored
+            let requested_vertices: number[][] = [];
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+                requested_vertices.push([
+                    vertices[i][0] + i,
+                    vertices[i][1] + 2 * i,
+                ]);
+            }
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: requested_vertices,
+                core,
+            });
+
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
+
+    it("Don't allow rotation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -6467,9 +6780,12 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Don't allow rotation, large minShrink", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Don't allow rotation, large minShrink",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,7)</point>
     <point>(-4,-1)</point>
@@ -6483,165 +6799,190 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 7],
-            [-4, -1],
-            [8, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 7],
+                [-4, -1],
+                [8, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move individual vertex only dilates
-        let centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
-
-        // shrink to half size by moving vertex so projects to half
-        // on the segment from centroid to original vertex
-        let midpoint = [
-            (centroid[0] + vertices[1][0]) / 2,
-            (centroid[1] + vertices[1][1]) / 2,
-        ];
-        let vector_to_v1 = [
-            vertices[1][0] - centroid[0],
-            vertices[1][1] - centroid[1],
-        ];
-        let rotate_vector = [-3 * vector_to_v1[1], 3 * vector_to_v1[0]];
-
-        let requested_vertex_1 = [
-            midpoint[0] + rotate_vector[0],
-            midpoint[1] + rotate_vector[1],
-        ];
-        vertices = vertices.map((v) => [
-            0.5 * (v[0] - centroid[0]) + centroid[0],
-            0.5 * (v[1] - centroid[1]) + centroid[1],
-        ]);
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            pointCoords: { 1: requested_vertex_1 },
-            core,
-        });
-
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-
-        // move copied polygon up and to the right chooses minimum moved
-        let moveX = 3;
-        let moveY = 2;
-
-        // add extra movement to requested vertices, which will be ignored
-        let requested_vertices: number[][] = [];
-        for (let i = 0; i < vertices.length; i++) {
-            vertices[i][0] = vertices[i][0] + moveX;
-            vertices[i][1] = vertices[i][1] + moveY;
-            requested_vertices.push([
-                vertices[i][0] + i,
-                vertices[i][1] + 2 * i,
-            ]);
-        }
-
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g2.pg"),
-            pointCoords: requested_vertices,
-            core,
-        });
-
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-
-        // move double copied individual vertex, attempting to rotation 90 degrees shrinks to minimum
-
-        centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
-
-        // attempt to rotate by 90 degrees around centroid
-        let requested_vertex_2 = [
-            2 * (vertices[2][1] - centroid[1]) + centroid[0],
-            -2 * (vertices[2][0] - centroid[0]) + centroid[1],
-        ];
-
-        // distance from vertex 2 and centroid becomes minShrink = 0.1
-        let shrink_factor =
-            2 /
-            Math.sqrt(
-                (vertices[2][1] - centroid[1]) ** 2 +
-                    (vertices[2][0] - centroid[0]) ** 2,
+            // move individual vertex only dilates
+            let centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
             );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
 
-        vertices = vertices.map((v) => [
-            shrink_factor * (v[0] - centroid[0]) + centroid[0],
-            shrink_factor * (v[1] - centroid[1]) + centroid[1],
-        ]);
+            // shrink to half size by moving vertex so projects to half
+            // on the segment from centroid to original vertex
+            let midpoint = [
+                (centroid[0] + vertices[1][0]) / 2,
+                (centroid[1] + vertices[1][1]) / 2,
+            ];
+            let vector_to_v1 = [
+                vertices[1][0] - centroid[0],
+                vertices[1][1] - centroid[1],
+            ];
+            let rotate_vector = [-3 * vector_to_v1[1], 3 * vector_to_v1[0]];
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("g3.pg"),
-            pointCoords: { 2: requested_vertex_2 },
-            core,
-        });
+            let requested_vertex_1 = [
+                midpoint[0] + rotate_vector[0],
+                midpoint[1] + rotate_vector[1],
+            ];
+            vertices = vertices.map((v) => [
+                0.5 * (v[0] - centroid[0]) + centroid[0],
+                0.5 * (v[1] - centroid[1]) + centroid[1],
+            ]);
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                pointCoords: { 1: requested_vertex_1 },
+                core,
+            });
 
-        // moving single copied vertex to dilate
-        centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // Make 10 times larger by moving vertex so projects to 10 times the length on
-        // on the segment from centroid to original vertex
-        let extended_point = [
-            10 * vertices[3][0] - 9 * centroid[0],
-            10 * vertices[3][1] - 9 * centroid[1],
-        ];
-        let vector_to_v3 = [
-            vertices[3][0] - centroid[0],
-            vertices[3][1] - centroid[1],
-        ];
-        rotate_vector = [0.5 * vector_to_v3[1], -0.5 * vector_to_v3[0]];
+            // move copied polygon up and to the right chooses minimum moved
+            let moveX = 3;
+            let moveY = 2;
 
-        let requested_vertex_3 = [
-            extended_point[0] + rotate_vector[0],
-            extended_point[1] + rotate_vector[1],
-        ];
-        vertices = vertices.map((v) => [
-            10 * (v[0] - centroid[0]) + centroid[0],
-            10 * (v[1] - centroid[1]) + centroid[1],
-        ]);
+            // add extra movement to requested vertices, which will be ignored
+            let requested_vertices: number[][] = [];
+            for (let i = 0; i < vertices.length; i++) {
+                vertices[i][0] = vertices[i][0] + moveX;
+                vertices[i][1] = vertices[i][1] + moveY;
+                requested_vertices.push([
+                    vertices[i][0] + i,
+                    vertices[i][1] + 2 * i,
+                ]);
+            }
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g2.vs[4]"),
-            x: requested_vertex_3[0],
-            y: requested_vertex_3[1],
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g2.pg"),
+                pointCoords: requested_vertices,
+                core,
+            });
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // moving defining vertex deforms polygon
-        vertices[0] = [4, 6];
+            // move double copied individual vertex, attempting to rotation 90 degrees shrinks to minimum
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("g1._point1"),
-            x: vertices[0][0],
-            y: vertices[0][1],
-            core,
-        });
+            centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
+            );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            // attempt to rotate by 90 degrees around centroid
+            let requested_vertex_2 = [
+                2 * (vertices[2][1] - centroid[1]) + centroid[0],
+                -2 * (vertices[2][0] - centroid[0]) + centroid[1],
+            ];
 
-    it("Don't allow translation", async () => {
+            // distance from vertex 2 and centroid becomes minShrink = 0.1
+            let shrink_factor =
+                2 /
+                Math.sqrt(
+                    (vertices[2][1] - centroid[1]) ** 2 +
+                        (vertices[2][0] - centroid[0]) ** 2,
+                );
+
+            vertices = vertices.map((v) => [
+                shrink_factor * (v[0] - centroid[0]) + centroid[0],
+                shrink_factor * (v[1] - centroid[1]) + centroid[1],
+            ]);
+
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("g3.pg"),
+                pointCoords: { 2: requested_vertex_2 },
+                core,
+            });
+
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+
+            // moving single copied vertex to dilate
+            centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
+            );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
+
+            // Make 10 times larger by moving vertex so projects to 10 times the length on
+            // on the segment from centroid to original vertex
+            let extended_point = [
+                10 * vertices[3][0] - 9 * centroid[0],
+                10 * vertices[3][1] - 9 * centroid[1],
+            ];
+            let vector_to_v3 = [
+                vertices[3][0] - centroid[0],
+                vertices[3][1] - centroid[1],
+            ];
+            rotate_vector = [0.5 * vector_to_v3[1], -0.5 * vector_to_v3[0]];
+
+            let requested_vertex_3 = [
+                extended_point[0] + rotate_vector[0],
+                extended_point[1] + rotate_vector[1],
+            ];
+            vertices = vertices.map((v) => [
+                10 * (v[0] - centroid[0]) + centroid[0],
+                10 * (v[1] - centroid[1]) + centroid[1],
+            ]);
+
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g2.vs[4]"),
+                x: requested_vertex_3[0],
+                y: requested_vertex_3[1],
+                core,
+            });
+
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+
+            // moving defining vertex deforms polygon
+            vertices[0] = [4, 6];
+
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("g1._point1"),
+                x: vertices[0][0],
+                y: vertices[0][1],
+                core,
+            });
+
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
+
+    it("Don't allow translation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -6785,7 +7126,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Only translation", async () => {
+    it("Only translation", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -6912,7 +7253,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Don't allow any transformations", async () => {
+    it("Don't allow any transformations", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -7046,7 +7387,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Rotate around vertex", async () => {
+    it("Rotate around vertex", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -7177,7 +7518,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Rotate around exterior point", async () => {
+    it("Rotate around exterior point", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -7318,7 +7659,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Reflect polygon", async () => {
+    it("Reflect polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -7379,7 +7720,7 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Reflect rigid polygon", async () => {
+    it("Reflect rigid polygon", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph name="g1">
@@ -7440,11 +7781,14 @@ describe("Polygon tag tests @group2", async () => {
         await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
     });
 
-    it("Reflect rigid polygon in sticky group", async () => {
-        // Note: note actually using sticky group, as have only one item in there,
-        // but making sure we are testing the code for sticky group constraints in reflection branch
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Reflect rigid polygon in sticky group",
+        { tags: ["internal"] },
+        async () => {
+            // Note: note actually using sticky group, as have only one item in there,
+            // but making sure we are testing the code for sticky group constraints in reflection branch
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,7)</point>
     <point>(-4,-1)</point>
@@ -7460,53 +7804,65 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 7],
-            [-4, -1],
-            [8, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 7],
+                [-4, -1],
+                [8, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        const centroid = vertices.reduce(
-            (a, c) => [a[0] + c[0], a[1] + c[1]],
-            [0, 0],
-        );
-        centroid[0] /= 4;
-        centroid[1] /= 4;
+            const centroid = vertices.reduce(
+                (a, c) => [a[0] + c[0], a[1] + c[1]],
+                [0, 0],
+            );
+            centroid[0] /= 4;
+            centroid[1] /= 4;
 
-        const reflectedVertices = vertices.map((vert) => [
-            2 * centroid[0] - vert[0],
-            vert[1],
-        ]);
+            const reflectedVertices = vertices.map((vert) => [
+                2 * centroid[0] - vert[0],
+                vert[1],
+            ]);
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            actionName: "reflectPolygon",
-            args: {},
-        });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                actionName: "reflectPolygon",
+                args: {},
+            });
 
-        await testPolygonCopiedTwice({
-            vertices: reflectedVertices,
-            core,
-            resolvePathToNodeIdx,
-        });
+            await testPolygonCopiedTwice({
+                vertices: reflectedVertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            actionName: "reflectPolygon",
-            args: {},
-        });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                actionName: "reflectPolygon",
+                args: {},
+            });
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("Cannot reflect polygon if allowReflections is false", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "Cannot reflect polygon if allowReflections is false",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g1">
     <point>(3,7)</point>
     <point>(-4,-1)</point>
@@ -7521,30 +7877,42 @@ describe("Polygon tag tests @group2", async () => {
   </graph>
   <graph extend="$g2" name="g3" />
   `,
-        });
+            });
 
-        let vertices = [
-            [3, 7],
-            [-4, -1],
-            [8, 2],
-            [-3, 4],
-        ];
+            let vertices = [
+                [3, 7],
+                [-4, -1],
+                [8, 2],
+                [-3, 4],
+            ];
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("g1.pg"),
-            actionName: "reflectPolygon",
-            args: {},
-        });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("g1.pg"),
+                actionName: "reflectPolygon",
+                args: {},
+            });
 
-        // reflection was not successful
+            // reflection was not successful
 
-        await testPolygonCopiedTwice({ vertices, core, resolvePathToNodeIdx });
-    });
+            await testPolygonCopiedTwice({
+                vertices,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("style description changes with theme", async () => {
-        const doenetML = `
+    it(
+        "style description changes with theme",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <setup>
         <styleDefinition styleNumber="1" lineColor="brown" lineColorDarkMode="yellow" fillColor="brown" fillColorDarkMode="yellow" />
         <styleDefinition styleNumber="2" lineColor="#540907" lineColorWord="dark red" lineColorDarkMode="#f0c6c5" lineColorWordDarkMode="light red" fillColor="#540907" fillColorWord="dark red" fillColorDarkMode="#f0c6c5" fillColorWordDarkMode="light red" />
@@ -7565,62 +7933,69 @@ describe("Polygon tag tests @group2", async () => {
     <p name="CFillDescription">C has a $C.fillStyleDescription fill.</p>
     `;
 
-        async function test_items(theme: "dark" | "light") {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                theme,
-            });
+            async function test_items(theme: "dark" | "light") {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    theme,
+                });
 
-            const AColor = theme === "dark" ? "yellow" : "brown";
-            const BShade = theme === "dark" ? "light" : "dark";
-            const CColor = theme === "dark" ? "white" : "black";
+                const AColor = theme === "dark" ? "yellow" : "brown";
+                const BShade = theme === "dark" ? "light" : "dark";
+                const CColor = theme === "dark" ? "white" : "black";
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ADescription")]
-                    .stateValues.text,
-            ).eq(`Polygon A is filled ${AColor} with thick border.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("BDescription")]
-                    .stateValues.text,
-            ).eq(`B is a filled ${BShade} red polygon.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("CDescription")]
-                    .stateValues.text,
-            ).eq(`C is a filled ${CColor} polygon with a thin border.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ABorderDescription")]
-                    .stateValues.text,
-            ).eq(`A has a thick ${AColor} border.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("BBorderDescription")]
-                    .stateValues.text,
-            ).eq(`B has a ${BShade} red border.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("CBorderDescription")]
-                    .stateValues.text,
-            ).eq(`C has a thin ${CColor} border.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("AFillDescription")]
-                    .stateValues.text,
-            ).eq(`A has a ${AColor} fill.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("BFillDescription")]
-                    .stateValues.text,
-            ).eq(`B has a ${BShade} red fill.`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("CFillDescription")]
-                    .stateValues.text,
-            ).eq(`C has a ${CColor} fill.`);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ADescription")]
+                        .stateValues.text,
+                ).eq(`Polygon A is filled ${AColor} with thick border.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("BDescription")]
+                        .stateValues.text,
+                ).eq(`B is a filled ${BShade} red polygon.`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("CDescription")]
+                        .stateValues.text,
+                ).eq(`C is a filled ${CColor} polygon with a thin border.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("ABorderDescription")
+                    ].stateValues.text,
+                ).eq(`A has a thick ${AColor} border.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("BBorderDescription")
+                    ].stateValues.text,
+                ).eq(`B has a ${BShade} red border.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("CBorderDescription")
+                    ].stateValues.text,
+                ).eq(`C has a thin ${CColor} border.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("AFillDescription")
+                    ].stateValues.text,
+                ).eq(`A has a ${AColor} fill.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("BFillDescription")
+                    ].stateValues.text,
+                ).eq(`B has a ${BShade} red fill.`);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("CFillDescription")
+                    ].stateValues.text,
+                ).eq(`C has a ${CColor} fill.`);
+            }
 
-        await test_items("light");
-        await test_items("dark");
-    });
+            await test_items("light");
+            await test_items("dark");
+        },
+    );
 
     it(
         "a symbolic vertex makes the centroid NaN, not a number",
@@ -7669,9 +8044,12 @@ describe("Polygon tag tests @group2", async () => {
      * The numeric case is the control: it is what keeps a test that always
      * saw an unconstrained point from passing.
      */
-    it("constraining to a polygon leaves a point with a non-numeric coordinate alone", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "constraining to a polygon leaves a point with a non-numeric coordinate alone",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" />
     <graph>
       <polygon name="pg" vertices="(0,0) (4,0) (4,4) (0,4)" />
@@ -7686,32 +8064,33 @@ describe("Polygon tag tests @group2", async () => {
       </point>
     </graph>
     `,
-        });
+            });
 
-        async function coordsOf(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[
-                await resolvePathToNodeIdx(name)
-            ].stateValues.xs.map((v: any) => v.tree);
-        }
+            async function coordsOf(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.xs.map((v: any) => v.tree);
+            }
 
-        // The control: a numeric point really is pulled onto the polygon.
-        expect(await coordsOf("numeric")).eqls([2, 4]);
-        // Neither of the others has a nearest point, so neither moves.
-        expect(await coordsOf("blank")).eqls(["\uff3f", 9]);
-        expect(await coordsOf("symbolic")).eqls(["a", 9]);
+            // The control: a numeric point really is pulled onto the polygon.
+            expect(await coordsOf("numeric")).eqls([2, 4]);
+            // Neither of the others has a nearest point, so neither moves.
+            expect(await coordsOf("blank")).eqls(["\uff3f", 9]);
+            expect(await coordsOf("symbolic")).eqls(["a", 9]);
 
-        // ...and the blank one is constrained as soon as it is a number.
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(await coordsOf("blank")).eqls([2, 4]);
-    });
+            // ...and the blank one is constrained as soon as it is a number.
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(await coordsOf("blank")).eqls([2, 4]);
+        },
+    );
 
     /**
      * Rotating a `rigid` polygon reads its unconstrained vertices as numbers so
@@ -7729,59 +8108,63 @@ describe("Polygon tag tests @group2", async () => {
      *
      * The all-numeric polygon is the control: it must still rotate.
      */
-    it("rotating a rigid polygon with a non-numeric vertex does not invent coordinates", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "rotating a rigid polygon with a non-numeric vertex does not invent coordinates",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <polygon name="pg" vertices="(1,2) (a,b) (3,4)" rigid rotateAround="vertex" rotationVertex="1" />
       <polygon name="pgNumeric" vertices="(1,2) (5,2) (3,4)" rigid rotateAround="vertex" rotationVertex="1" />
     </graph>
     `,
-        });
+            });
 
-        async function verticesOf(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[
-                await resolvePathToNodeIdx(name)
-            ].stateValues.vertices.map((v: any[]) => v.map((x) => x.tree));
-        }
+            async function verticesOf(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues.vertices.map((v: any[]) => v.map((x) => x.tree));
+            }
 
-        expect(await verticesOf("pg")).eqls([
-            [1, 2],
-            ["a", "b"],
-            [3, 4],
-        ]);
+            expect(await verticesOf("pg")).eqls([
+                [1, 2],
+                ["a", "b"],
+                [3, 4],
+            ]);
 
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pgNumeric"),
-            pointCoords: { 2: [7, 9] },
-            core,
-        });
-        await movePolygon({
-            componentIdx: await resolvePathToNodeIdx("pg"),
-            pointCoords: { 2: [7, 9] },
-            core,
-        });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pgNumeric"),
+                pointCoords: { 2: [7, 9] },
+                core,
+            });
+            await movePolygon({
+                componentIdx: await resolvePathToNodeIdx("pg"),
+                pointCoords: { 2: [7, 9] },
+                core,
+            });
 
-        // The control: an all-numeric rigid polygon really does rotate about
-        // vertex 1, which stays put.
-        const numericVertices = await verticesOf("pgNumeric");
-        expect(numericVertices[0]).eqls([1, 2]);
-        expect(
-            numericVertices.flat().every((x: number) => Number.isFinite(x)),
-        ).eq(true);
-        expect(numericVertices[2]).not.eqls([3, 4]);
+            // The control: an all-numeric rigid polygon really does rotate about
+            // vertex 1, which stays put.
+            const numericVertices = await verticesOf("pgNumeric");
+            expect(numericVertices[0]).eqls([1, 2]);
+            expect(
+                numericVertices.flat().every((x: number) => Number.isFinite(x)),
+            ).eq(true);
+            expect(numericVertices[2]).not.eqls([3, 4]);
 
-        // The symbolic one. The vertex that had no numeric value is the
-        // defect's target, so it is checked first: it must not have become a
-        // number. A rigid body with one undefined vertex has no defined
-        // rotation at all, so the other two are `NaN` with it.
-        const symbolicVertices = await verticesOf("pg");
-        expect(symbolicVertices[1]).eqls([NaN, NaN]);
-        expect(symbolicVertices[0]).eqls([NaN, NaN]);
-        expect(symbolicVertices[2]).eqls([NaN, NaN]);
-    });
+            // The symbolic one. The vertex that had no numeric value is the
+            // defect's target, so it is checked first: it must not have become a
+            // number. A rigid body with one undefined vertex has no defined
+            // rotation at all, so the other two are `NaN` with it.
+            const symbolicVertices = await verticesOf("pg");
+            expect(symbolicVertices[1]).eqls([NaN, NaN]);
+            expect(symbolicVertices[0]).eqls([NaN, NaN]);
+            expect(symbolicVertices[2]).eqls([NaN, NaN]);
+        },
+    );
 });

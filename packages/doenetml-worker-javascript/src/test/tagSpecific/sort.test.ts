@@ -784,7 +784,7 @@ describe("Sort tag tests @group4", async () => {
         ).eq(sorted_result.join(""));
     });
 
-    it("by name and index", async () => {
+    it("by name and index", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <sort name="xs">

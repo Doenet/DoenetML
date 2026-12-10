@@ -131,7 +131,7 @@ describe("Unique variant tests @group1", async () => {
         expect(sampledValues.slice(10, 15)).eqls(sampledValues.slice(0, 5));
     });
 
-    it("selectFromSequence with excludes", async () => {
+    it("selectFromSequence with excludes", { tags: ["internal"] }, async () => {
         let doenetML = `
         <selectFromSequence name="x" type="letters" from="c" to="m" step="2" exclude="g k" />
       `;
@@ -302,7 +302,7 @@ describe("Unique variant tests @group1", async () => {
         },
     );
 
-    it("select multiple", async () => {
+    it("select multiple", { tags: ["internal"] }, async () => {
         let valuesSingle = ["w", "x", "y", "z"];
         let valuesFound: string[] = [];
         let values: string[] = [];
@@ -421,7 +421,7 @@ describe("Unique variant tests @group1", async () => {
         }
     });
 
-    it("select multiple with replacement", async () => {
+    it("select multiple with replacement", { tags: ["internal"] }, async () => {
         let valuesSingle = ["x", "y", "z"];
         let valuesFound: string[] = [];
         let values: string[] = [];
@@ -533,7 +533,7 @@ describe("Unique variant tests @group1", async () => {
         }
     });
 
-    it("select multiple from sequence", async () => {
+    it("select multiple from sequence", { tags: ["internal"] }, async () => {
         let valuesSingle = ["w", "x", "y", "z"];
         let valuesFound: string[] = [];
         let values: string[] = [];
@@ -650,119 +650,129 @@ describe("Unique variant tests @group1", async () => {
         }
     });
 
-    it("select multiple from sequence with replacement", async () => {
-        let valuesSingle = ["x", "y", "z"];
-        let valuesFound: string[] = [];
-        let values: string[] = [];
-        for (let x of valuesSingle) {
-            for (let y of valuesSingle) {
-                for (let z of valuesSingle) {
-                    values.push([x, y, z].join(","));
+    it(
+        "select multiple from sequence with replacement",
+        { tags: ["internal"] },
+        async () => {
+            let valuesSingle = ["x", "y", "z"];
+            let valuesFound: string[] = [];
+            let values: string[] = [];
+            for (let x of valuesSingle) {
+                for (let y of valuesSingle) {
+                    for (let z of valuesSingle) {
+                        values.push([x, y, z].join(","));
+                    }
                 }
             }
-        }
 
-        let numVariants = values.length;
-        let xsFound: string[] = [],
-            ysFound: string[] = [],
-            zsFound: string[] = [];
+            let numVariants = values.length;
+            let xsFound: string[] = [],
+                ysFound: string[] = [],
+                zsFound: string[] = [];
 
-        let doenetML = `
+            let doenetML = `
         <selectFromSequence type="letters" name="xs" numToSelect="3" withReplacement from="x" to="z" />
       `;
 
-        // get all values in first variants
-        for (let ind = 1; ind <= numVariants; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
+            // get all values in first variants
+            for (let ind = 1; ind <= numVariants; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                let newX = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[1]",
+                    )
+                ).stateValues.value;
+                let newY = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[2]",
+                    )
+                ).stateValues.value;
+                let newZ = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[3]",
+                    )
+                ).stateValues.value;
+                let newValue = [newX, newY, newZ].join(",");
+                expect(values.includes(newValue)).eq(true);
+                expect(valuesFound.includes(newValue)).eq(false);
+                valuesFound.push(newValue);
+
+                xsFound.push(newX);
+                ysFound.push(newY);
+                zsFound.push(newZ);
+            }
+
+            // all individual options selected in first variants
+            expect([...new Set(xsFound.slice(0, 10))].sort()).eqls(
+                valuesSingle,
             );
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[1]",
-                )
-            ).stateValues.value;
-            let newY = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[2]",
-                )
-            ).stateValues.value;
-            let newZ = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[3]",
-                )
-            ).stateValues.value;
-            let newValue = [newX, newY, newZ].join(",");
-            expect(values.includes(newValue)).eq(true);
-            expect(valuesFound.includes(newValue)).eq(false);
-            valuesFound.push(newValue);
-
-            xsFound.push(newX);
-            ysFound.push(newY);
-            zsFound.push(newZ);
-        }
-
-        // all individual options selected in first variants
-        expect([...new Set(xsFound.slice(0, 10))].sort()).eqls(valuesSingle);
-        expect([...new Set(ysFound.slice(0, 10))].sort()).eqls(valuesSingle);
-        expect([...new Set(zsFound.slice(0, 10))].sort()).eqls(valuesSingle);
-
-        // values begin to repeat in next variants
-        for (let ind = numVariants + 1; ind <= numVariants + 25; ind += 5) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
-
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            expect([...new Set(ysFound.slice(0, 10))].sort()).eqls(
+                valuesSingle,
             );
-            let newX = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[1]",
-                )
-            ).stateValues.value;
-            let newY = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[2]",
-                )
-            ).stateValues.value;
-            let newZ = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "xs[3]",
-                )
-            ).stateValues.value;
-            let newValue = [newX, newY, newZ].join(",");
+            expect([...new Set(zsFound.slice(0, 10))].sort()).eqls(
+                valuesSingle,
+            );
 
-            expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
-        }
-    });
+            // values begin to repeat in next variants
+            for (let ind = numVariants + 1; ind <= numVariants + 25; ind += 5) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
 
-    it("limit variants", async () => {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                let newX = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[1]",
+                    )
+                ).stateValues.value;
+                let newY = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[2]",
+                    )
+                ).stateValues.value;
+                let newZ = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "xs[3]",
+                    )
+                ).stateValues.value;
+                let newValue = [newX, newY, newZ].join(",");
+
+                expect(newValue).eq(valuesFound[(ind - 1) % numVariants]);
+            }
+        },
+    );
+
+    it("limit variants", { tags: ["internal"] }, async () => {
         let valuesSingle = ["u", "v", "w", "x", "y", "z"];
         let valuesFound: string[] = [];
         let values: string[] = [];

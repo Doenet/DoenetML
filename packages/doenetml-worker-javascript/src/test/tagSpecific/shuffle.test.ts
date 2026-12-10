@@ -695,7 +695,7 @@ describe("Shuffle tag tests @group1", async () => {
         ).eq(orderedOptions.join(""));
     });
 
-    it("by name and index", async () => {
+    it("by name and index", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <shuffle name="xs">

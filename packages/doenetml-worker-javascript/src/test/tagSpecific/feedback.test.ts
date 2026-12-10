@@ -1809,9 +1809,12 @@ describe("Feedback tag tests @group1", async () => {
         ).eq(true);
     });
 
-    it("feedback based on booleans, updated with target", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "feedback based on booleans, updated with target",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="m1" />
   <mathInput name="m2" />
   <boolean name="got1">$m1 = x</boolean>
@@ -1838,371 +1841,375 @@ describe("Feedback tag tests @group1", async () => {
 
 
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            await componentOrListEntry(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "rs[1]",
+                ),
+            ).eq(undefined);
+            expect(
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "rs[2]",
+                ),
+            ).eq(undefined);
+
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "rs[1]",
-            ),
-        ).eq(undefined);
-        expect(
-            await componentOrListEntry(
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("m2"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "rs[2]",
-            ),
-        ).eq(undefined);
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(false);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(false);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("y");
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("m2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("m1"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("y");
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("y");
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("x");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("y");
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("m1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("y");
+            await updateMathInputValue({
+                latex: "",
+                componentIdx: await resolvePathToNodeIdx("m2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("x");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("y");
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("x");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("y");
-
-        await updateMathInputValue({
-            latex: "",
-            componentIdx: await resolvePathToNodeIdx("m2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("x");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("y");
-
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("ans")].stateValues
-                .creditAchieved,
-        ).eq(0);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback1b")].stateValues
-                .hidden,
-        ).eq(false);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("fback2b")].stateValues
-                .hidden,
-        ).eq(true);
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[1]",
-                )
-            ).stateValues.value.tree,
-        ).eq("x");
-        expect(
-            (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "rs[2]",
-                )
-            ).stateValues.value.tree,
-        ).eq("\uff3f");
-    });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1")].stateValues
+                    .hidden,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback1b")]
+                    .stateValues.hidden,
+            ).eq(false);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("fback2b")]
+                    .stateValues.hidden,
+            ).eq(true);
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[1]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("x");
+            expect(
+                (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "rs[2]",
+                    )
+                ).stateValues.value.tree,
+            ).eq("\uff3f");
+        },
+    );
 
     it("feedback based on fractionSatisfied/creditAchieved of award", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -3336,9 +3336,12 @@ describe("Math operator tests @group2", async () => {
         ).eq(true);
     });
 
-    it("convert set to list, initially unresolved", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "convert set to list, initially unresolved",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <p><math name="m">7</math>
       <selectFromSequence name='p' hide='true' exclude="$m $n" from="-10" to="10" />
       </p>
@@ -3353,34 +3356,38 @@ describe("Math operator tests @group2", async () => {
       <number extend="$num3" name="n3" />
       <number name="num3">1</number></p>
       `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let p = await (
-            await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "p[1]",
-            )
-        ).stateValues.value;
-        expect(
-            stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
-                .stateValues.value.tree,
-        ).eqls(["list", 7, 3, p]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("csl2")].stateValues.value
-                .tree,
-        ).eqls(["list", 7, 3, p]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
-                .stateValues.unordered,
-        ).eq(true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
-                .unordered,
-        ).eq(true);
-    });
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let p = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "p[1]",
+                )
+            ).stateValues.value;
+            expect(
+                stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
+                    .stateValues.value.tree,
+            ).eqls(["list", 7, 3, p]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
+                    .value.tree,
+            ).eqls(["list", 7, 3, p]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("convertSetToList1")]
+                    .stateValues.unordered,
+            ).eq(true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("csl2")].stateValues
+                    .unordered,
+            ).eq(true);
+        },
+    );
 
     it("floor and ceil", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

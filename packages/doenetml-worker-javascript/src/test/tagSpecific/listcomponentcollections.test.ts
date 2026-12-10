@@ -91,9 +91,12 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         }
     }
 
-    it("collect values of each type, read by each kind of parent", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collect values of each type, read by each kind of parent",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="x" />
     <section name="s">
       <math name="m1">$mi+1</math>
@@ -129,57 +132,61 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <math name="mCm1">$cm[1]^2</math>
     <p name="pNumValues">$cn.numComponents</p>
     `,
-        });
+            });
 
-        const expected = {
-            pm: "x + 1, 3.1416, (1, 2)",
-            pn: "3, 4.5",
-            pt: "apple, fig",
-            pb: "true, false",
-            pi: "(1, 2)",
-            // in brackets, a list is its items (D82); outside them a type
-            // mismatch (D81 item 5)
-            mathCm: "(x + 1, 3.14, (1, 2))",
-            mathCmPlus: "＿ + 1",
-            sumCn: "7.5",
-            countCt: "2",
-            textCt: "apple, fig",
-            nlCn: "3, 4.5, 7",
-            mlCm: "x + 1, 3.1416, (1, 2), z",
-            tlCt: "apple, fig, kiwi",
-            blCb: "true, false, true",
-            pCm2: "3.1416",
-            pCn2: "4.5",
-            pCt1: "apple",
-            pRef: "x + 1, 3.1416, (1, 2)",
-            mCm1: "(x + 1)²",
-        };
-        await expectTexts(core, resolvePathToNodeIdx, expected);
-        await expectRenderedText(core, resolvePathToNodeIdx, [
-            "pm",
-            "pn",
-            "pt",
-            "pb",
-            "pRef",
-        ]);
+            const expected = {
+                pm: "x + 1, 3.1416, (1, 2)",
+                pn: "3, 4.5",
+                pt: "apple, fig",
+                pb: "true, false",
+                pi: "(1, 2)",
+                // in brackets, a list is its items (D82); outside them a type
+                // mismatch (D81 item 5)
+                mathCm: "(x + 1, 3.14, (1, 2))",
+                mathCmPlus: "＿ + 1",
+                sumCn: "7.5",
+                countCt: "2",
+                textCt: "apple, fig",
+                nlCn: "3, 4.5, 7",
+                mlCm: "x + 1, 3.1416, (1, 2), z",
+                tlCt: "apple, fig, kiwi",
+                blCb: "true, false, true",
+                pCm2: "3.1416",
+                pCn2: "4.5",
+                pCt1: "apple",
+                pRef: "x + 1, 3.1416, (1, 2)",
+                mCm1: "(x + 1)²",
+            };
+            await expectTexts(core, resolvePathToNodeIdx, expected);
+            await expectRenderedText(core, resolvePathToNodeIdx, [
+                "pm",
+                "pn",
+                "pt",
+                "pb",
+                "pRef",
+            ]);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pm: "y + 1, 3.1416, (1, 2)",
-            mathCm: "(y + 1, 3.14, (1, 2))",
-            mlCm: "y + 1, 3.1416, (1, 2), z",
-            pRef: "y + 1, 3.1416, (1, 2)",
-            mCm1: "(y + 1)²",
-        });
-    });
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await expectTexts(core, resolvePathToNodeIdx, {
+                pm: "y + 1, 3.1416, (1, 2)",
+                mathCm: "(y + 1, 3.14, (1, 2))",
+                mlCm: "y + 1, 3.1416, (1, 2), z",
+                pRef: "y + 1, 3.1416, (1, 2)",
+                mCm1: "(y + 1)²",
+            });
+        },
+    );
 
-    it("collect follows the components it collects as they change", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "collect follows the components it collects as they change",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="2" />
     <group name="g">
       <number>10</number>
@@ -192,34 +199,35 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pIndex">$c[3]</p>
     <p name="pLast">$c[$c.numComponents]</p>
     `,
-        });
-
-        await expectTexts(core, resolvePathToNodeIdx, {
-            p: "10, 1, 2",
-            pSum: "13",
-            pCount: "3",
-            pIndex: "2",
-        });
-
-        for (const [n, p, sum, count, index] of [
-            ["4", "10, 1, 2, 3, 4, 100", "120", "6", "2"],
-            ["0", "10", "10", "1", "＿"],
-            ["3", "10, 1, 2, 3, 100", "116", "5", "2"],
-        ]) {
-            await updateMathInputValue({
-                latex: n,
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
             });
+
             await expectTexts(core, resolvePathToNodeIdx, {
-                p: p,
-                pSum: sum,
-                pCount: count,
-                pIndex: index,
+                p: "10, 1, 2",
+                pSum: "13",
+                pCount: "3",
+                pIndex: "2",
             });
-            await expectRenderedText(core, resolvePathToNodeIdx, ["p"]);
-        }
-    });
+
+            for (const [n, p, sum, count, index] of [
+                ["4", "10, 1, 2, 3, 4, 100", "120", "6", "2"],
+                ["0", "10", "10", "1", "＿"],
+                ["3", "10, 1, 2, 3, 100", "116", "5", "2"],
+            ]) {
+                await updateMathInputValue({
+                    latex: n,
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+                await expectTexts(core, resolvePathToNodeIdx, {
+                    p: p,
+                    pSum: sum,
+                    pCount: count,
+                    pIndex: index,
+                });
+                await expectRenderedText(core, resolvePathToNodeIdx, ["p"]);
+            }
+        },
+    );
 
     it("collect gathers the entries of lists among what it collects", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -508,7 +516,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         },
     );
 
-    it("sort values of each type", async () => {
+    it("sort values of each type", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="mi" prefill="5" />
@@ -637,8 +645,11 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         },
     );
 
-    it("shuffle values of each type under a fixed variant", async () => {
-        const doenetML = `
+    it(
+        "shuffle values of each type under a fixed variant",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <numberList name="nl">7 8</numberList>
     <p name="pn"><shuffle name="sn">1 2 3 4 5</shuffle></p>
     <p name="pt"><shuffle name="st">a b c d e</shuffle></p>
@@ -649,48 +660,63 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     <p name="pSum"><sum>$sn</sum></p>
     `;
 
-        const seen = new Set<string>();
-        for (const variantIndex of [1, 2, 3, 4]) {
-            const results: string[] = [];
-            for (let attempt = 0; attempt < 2; attempt++) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML,
-                    requestedVariantIndex: variantIndex,
-                });
-                const pn = (
-                    await stateValuesOf(core, resolvePathToNodeIdx, "pn")
-                ).text;
-                const pt = (
-                    await stateValuesOf(core, resolvePathToNodeIdx, "pt")
-                ).text;
-                const pm = (
-                    await stateValuesOf(core, resolvePathToNodeIdx, "pm")
-                ).text;
-                const pl = (
-                    await stateValuesOf(core, resolvePathToNodeIdx, "pl")
-                ).text;
-                expect(pn.split(", ").sort()).eqls(["1", "2", "3", "4", "5"]);
-                expect(pt.split(", ").sort()).eqls(["a", "b", "c", "d", "e"]);
-                expect(pm.split(", ").sort()).eqls(["x", "y", "z"]);
-                expect(pl.split(", ").sort()).eqls(["7", "8", "9"]);
-                await expectTexts(core, resolvePathToNodeIdx, {
-                    pIndex: `${pn.split(", ")[0]} ${pt.split(", ")[4]}`,
-                    pCopy: pn,
-                    pSum: "15",
-                });
-                await expectRenderedText(core, resolvePathToNodeIdx, [
-                    "pn",
-                    "pt",
-                    "pm",
-                    "pl",
-                ]);
-                results.push([pn, pt, pm, pl].join("|"));
+            const seen = new Set<string>();
+            for (const variantIndex of [1, 2, 3, 4]) {
+                const results: string[] = [];
+                for (let attempt = 0; attempt < 2; attempt++) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML,
+                            requestedVariantIndex: variantIndex,
+                        },
+                    );
+                    const pn = (
+                        await stateValuesOf(core, resolvePathToNodeIdx, "pn")
+                    ).text;
+                    const pt = (
+                        await stateValuesOf(core, resolvePathToNodeIdx, "pt")
+                    ).text;
+                    const pm = (
+                        await stateValuesOf(core, resolvePathToNodeIdx, "pm")
+                    ).text;
+                    const pl = (
+                        await stateValuesOf(core, resolvePathToNodeIdx, "pl")
+                    ).text;
+                    expect(pn.split(", ").sort()).eqls([
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                    ]);
+                    expect(pt.split(", ").sort()).eqls([
+                        "a",
+                        "b",
+                        "c",
+                        "d",
+                        "e",
+                    ]);
+                    expect(pm.split(", ").sort()).eqls(["x", "y", "z"]);
+                    expect(pl.split(", ").sort()).eqls(["7", "8", "9"]);
+                    await expectTexts(core, resolvePathToNodeIdx, {
+                        pIndex: `${pn.split(", ")[0]} ${pt.split(", ")[4]}`,
+                        pCopy: pn,
+                        pSum: "15",
+                    });
+                    await expectRenderedText(core, resolvePathToNodeIdx, [
+                        "pn",
+                        "pt",
+                        "pm",
+                        "pl",
+                    ]);
+                    results.push([pn, pt, pm, pl].join("|"));
+                }
+                expect(results[0]).eq(results[1]);
+                seen.add(results[0]);
             }
-            expect(results[0]).eq(results[1]);
-            seen.add(results[0]);
-        }
-        expect(seen.size).greaterThan(1);
-    });
+            expect(seen.size).greaterThan(1);
+        },
+    );
 
     it("a value written to a shuffled entry goes to its source", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

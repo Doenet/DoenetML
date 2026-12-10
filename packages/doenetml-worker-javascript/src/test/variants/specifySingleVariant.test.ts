@@ -1092,7 +1092,7 @@ describe("Specifying single variant tests @group1", async () => {
         }
     });
 
-    it("excluded sequence items", async () => {
+    it("excluded sequence items", { tags: ["internal"] }, async () => {
         let doenetML = `
         <variantControl numVariants="100"/>
         <selectFromSequence name="s1" from="1" to="2000000000" exclude="2000000000 3000000000 4000000000 5000000000 6000000000 8000000000 9000000000 1100000000 1200000000 1300000000 1400000000 1500000000 1600000000 1700000000 1900000000" />
@@ -1219,8 +1219,11 @@ describe("Specifying single variant tests @group1", async () => {
         }
     });
 
-    it("excluded combinations of sequence items", async () => {
-        let doenetML = `
+    it(
+        "excluded combinations of sequence items",
+        { tags: ["internal"] },
+        async () => {
+            let doenetML = `
         <variantControl numVariants="100"/>
         <selectFromSequence name="s1" from="1" to="20" exclude="2 3 4 5 6 8 9 11 12 13 14 15 16 17 19" excludeCombinations="(1 7) (1 10) (1 18) (7 10) (7 18) (7 20) (10 1) (10 7) (10 20) (18 1) (18 7) (18 20) (20 1) (20 10)" numToSelect="2" />
         <selectFromSequence name="s2" type="math" from="x" step="h" length="7" exclude="x+h x+2h x+3h x+5h" excludeCombinations="(x x+4h) (x+4h x+6h) (x+6h x)" numToSelect="2" />
@@ -1230,169 +1233,179 @@ describe("Specifying single variant tests @group1", async () => {
         <p>Enter $l1: <answer name="ans3"><textInput name="ti3"/><award><text>$s3[1]</text></award></answer></p>
         `;
 
-        // Test a bunch of variants
-        for (let ind = 1; ind <= 4; ind++) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                requestedVariantIndex: ind,
-            });
+            // Test a bunch of variants
+            for (let ind = 1; ind <= 4; ind++) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    requestedVariantIndex: ind,
+                });
 
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            let m = (
-                await componentOrListEntry(
+                let m = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "s1[1]",
+                    )
+                ).stateValues.value;
+
+                let x2 = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "s2[2]",
+                    )
+                ).stateValues.value;
+
+                let l1 = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        "s3[1]",
+                    )
+                ).stateValues.value;
+
+                await updateMathInputValue({
+                    latex: `${m}`,
+                    componentIdx: await resolvePathToNodeIdx("mi1"),
                     core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "s1[1]",
-                )
-            ).stateValues.value;
-
-            let x2 = (
-                await componentOrListEntry(
+                });
+                await updateMathInputValue({
+                    latex: `${me.fromAst(x2).toString()}`,
+                    componentIdx: await resolvePathToNodeIdx("mi2"),
                     core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "s2[2]",
-                )
-            ).stateValues.value;
-
-            let l1 = (
-                await componentOrListEntry(
+                });
+                await updateTextInputValue({
+                    text: `${l1}`,
+                    componentIdx: await resolvePathToNodeIdx("ti3"),
                     core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    "s3[1]",
-                )
-            ).stateValues.value;
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans1"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans2"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans3"),
+                    core,
+                });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans1")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans2")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans3")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
 
-            await updateMathInputValue({
-                latex: `${m}`,
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: `${me.fromAst(x2).toString()}`,
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            await updateTextInputValue({
-                text: `${l1}`,
-                componentIdx: await resolvePathToNodeIdx("ti3"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans1"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans2"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans3"),
-                core,
-            });
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans3")].stateValues
-                    .creditAchieved,
-            ).eq(1);
+                await updateMathInputValue({
+                    latex: `${m}X`,
+                    componentIdx: await resolvePathToNodeIdx("mi1"),
+                    core,
+                });
+                await updateMathInputValue({
+                    latex: `${me.fromAst(x2).toString()}X`,
+                    componentIdx: await resolvePathToNodeIdx("mi2"),
+                    core,
+                });
+                await updateTextInputValue({
+                    text: `${l1}X`,
+                    componentIdx: await resolvePathToNodeIdx("ti3"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans1"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans2"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans3"),
+                    core,
+                });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans1")]
+                        .stateValues.creditAchieved,
+                ).eq(0);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans2")]
+                        .stateValues.creditAchieved,
+                ).eq(0);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans3")]
+                        .stateValues.creditAchieved,
+                ).eq(0);
 
-            await updateMathInputValue({
-                latex: `${m}X`,
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: `${me.fromAst(x2).toString()}X`,
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            await updateTextInputValue({
-                text: `${l1}X`,
-                componentIdx: await resolvePathToNodeIdx("ti3"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans1"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans2"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans3"),
-                core,
-            });
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                    .creditAchieved,
-            ).eq(0);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                    .creditAchieved,
-            ).eq(0);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans3")].stateValues
-                    .creditAchieved,
-            ).eq(0);
-
-            await updateMathInputValue({
-                latex: `${m}`,
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: `${me.fromAst(x2).toString()}`,
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            await updateTextInputValue({
-                text: `${l1}`,
-                componentIdx: await resolvePathToNodeIdx("ti3"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans1"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans2"),
-                core,
-            });
-            await submitAnswer({
-                componentIdx: await resolvePathToNodeIdx("ans3"),
-                core,
-            });
-            stateVariables = await core.returnAllStateVariables(false, true);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans2")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("ans3")].stateValues
-                    .creditAchieved,
-            ).eq(1);
-        }
-    });
+                await updateMathInputValue({
+                    latex: `${m}`,
+                    componentIdx: await resolvePathToNodeIdx("mi1"),
+                    core,
+                });
+                await updateMathInputValue({
+                    latex: `${me.fromAst(x2).toString()}`,
+                    componentIdx: await resolvePathToNodeIdx("mi2"),
+                    core,
+                });
+                await updateTextInputValue({
+                    text: `${l1}`,
+                    componentIdx: await resolvePathToNodeIdx("ti3"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans1"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans2"),
+                    core,
+                });
+                await submitAnswer({
+                    componentIdx: await resolvePathToNodeIdx("ans3"),
+                    core,
+                });
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans1")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans2")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("ans3")]
+                        .stateValues.creditAchieved,
+                ).eq(1);
+            }
+        },
+    );
 
     it(
         "document inherits variants from single problem",

@@ -476,7 +476,7 @@ describe("Select tag tests @group2", async () => {
         },
     );
 
-    it("asList", async () => {
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><select name="s" numToSelect="5" type="number">175 176 177 178 179 180 181</select></p>
@@ -1780,7 +1780,7 @@ describe("Select tag tests @group2", async () => {
         expect(numZ).greaterThan(140);
     });
 
-    it("select weighted with replacement", async () => {
+    it("select weighted with replacement", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <select numToSelect="200" withReplacement name="sel">
@@ -1820,9 +1820,12 @@ describe("Select tag tests @group2", async () => {
         expect(numZ).greaterThan(150);
     });
 
-    it("select weighted without replacement", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "select weighted without replacement",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
         <setup><sequence length="200" name="s" /></setup>
         <repeat for="$s" name="repeat1">
           <select numToSelect="2">
@@ -1835,60 +1838,64 @@ describe("Select tag tests @group2", async () => {
           </select>
         </repeat>
         `,
-        });
+            });
 
-        let numX = 0,
-            numY = 0,
-            numZ = 0,
-            numUVW = 0;
+            let numX = 0,
+                numY = 0,
+                numZ = 0,
+                numUVW = 0;
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-
-        for (let ind = 0; ind < 200; ind++) {
-            let theText1 = await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                `repeat1[${ind + 1}][1][1]`,
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
 
-            let x = theText1.stateValues.value;
+            for (let ind = 0; ind < 200; ind++) {
+                let theText1 = await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    `repeat1[${ind + 1}][1][1]`,
+                );
 
-            if (x === "z") {
-                numZ++;
-            } else if (x === "y") {
-                numY++;
-            } else if (x === "x") {
-                numX++;
-            } else {
-                numUVW++;
+                let x = theText1.stateValues.value;
+
+                if (x === "z") {
+                    numZ++;
+                } else if (x === "y") {
+                    numY++;
+                } else if (x === "x") {
+                    numX++;
+                } else {
+                    numUVW++;
+                }
+                let theText2 = await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    `repeat1[${ind + 1}][2][1]`,
+                );
+
+                let y = theText2.stateValues.value;
+                if (y === "z") {
+                    numZ++;
+                } else if (y === "y") {
+                    numY++;
+                } else if (y === "x") {
+                    numX++;
+                } else {
+                    numUVW++;
+                }
             }
-            let theText2 = await componentOrListEntry(
-                core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                `repeat1[${ind + 1}][2][1]`,
-            );
 
-            let y = theText2.stateValues.value;
-            if (y === "z") {
-                numZ++;
-            } else if (y === "y") {
-                numY++;
-            } else if (y === "x") {
-                numX++;
-            } else {
-                numUVW++;
-            }
-        }
-
-        expect(numUVW).greaterThan(0);
-        expect(numUVW).lessThan(20);
-        expect(numX).greaterThan(150);
-        expect(numY).greaterThan(10);
-        expect(numY).lessThan(50);
-        expect(numZ).greaterThan(170);
-    });
+            expect(numUVW).greaterThan(0);
+            expect(numUVW).lessThan(20);
+            expect(numX).greaterThan(150);
+            expect(numY).greaterThan(10);
+            expect(numY).lessThan(50);
+            expect(numZ).greaterThan(170);
+        },
+    );
 
     it(
         "references to internal components",

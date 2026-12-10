@@ -1370,7 +1370,7 @@ describe("Fixed and fixLocation of references @group4", () => {
                 ["booleanList", "boolean", "true", "false"],
                 ["pointList", "point", "(1,2)", "(3,4)"],
             ]) {
-                it(list, async () => {
+                it(list, { tags: ["internal"] }, async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
                             doenetML: `

@@ -574,7 +574,7 @@ describe("Label tests @group3", async () => {
         }
     });
 
-    it("labelIsName converts case", async () => {
+    it("labelIsName converts case", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1068,23 +1068,35 @@ describe("Label tests @group3", async () => {
         await check_items({ lA, lC, lD, lF, lG, lI, lJ, lL, lM });
     }
 
-    it("label, labelIsName and copies, start with label", async () => {
-        const doenetMLForA = `<point name="A"><label>A</label></point>`;
+    it(
+        "label, labelIsName and copies, start with label",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A"><label>A</label></point>`;
 
-        await test_label_labelIsName_copies(doenetMLForA);
-    });
+            await test_label_labelIsName_copies(doenetMLForA);
+        },
+    );
 
-    it("label, labelIsName and copies, start with labelIsName", async () => {
-        const doenetMLForA = `<point name="A" labelIsName />`;
+    it(
+        "label, labelIsName and copies, start with labelIsName",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A" labelIsName />`;
 
-        await test_label_labelIsName_copies(doenetMLForA);
-    });
+            await test_label_labelIsName_copies(doenetMLForA);
+        },
+    );
 
-    it("label, labelIsName and copies, copy in labels", async () => {
-        const doenetMLForA = `<point name="A"><label extend="$Al" /></point>`;
+    it(
+        "label, labelIsName and copies, copy in labels",
+        { tags: ["internal"] },
+        async () => {
+            const doenetMLForA = `<point name="A"><label extend="$Al" /></point>`;
 
-        await test_label_labelIsName_copies(doenetMLForA, true);
-    });
+            await test_label_labelIsName_copies(doenetMLForA, true);
+        },
+    );
 
     it(
         "escape underscore and caret in labelForGraph except if math",
@@ -1178,7 +1190,7 @@ describe("Label tests @group3", async () => {
         },
     );
 
-    it("props do not shadow label", async () => {
+    it("props do not shadow label", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>

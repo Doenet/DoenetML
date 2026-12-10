@@ -142,105 +142,132 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         }
     }
 
-    it("no parameters, select single prime number from 2 to 100", async () => {
-        const doenetML = `<selectPrimeNumbers name="res"/>`;
-        const valid_values = [
-            [
-                2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59,
-                61, 67, 71, 73, 79, 83, 89, 97,
-            ],
-        ];
-        const componentName = "res";
+    it(
+        "no parameters, select single prime number from 2 to 100",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers name="res"/>`;
+            const valid_values = [
+                [
+                    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
+                    59, 61, 67, 71, 73, 79, 83, 89, 97,
+                ],
+            ];
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 1,
-            num_variants_to_test: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 1,
+                num_variants_to_test: 30,
+            });
+        },
+    );
 
-    it("select single prime number from 2 to 6", async () => {
-        const doenetML = `<selectPrimeNumbers name="res" to="6"/>`;
-        const valid_values = [[2, 3, 5]];
-        const componentName = "res";
+    it(
+        "select single prime number from 2 to 6",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers name="res" to="6"/>`;
+            const valid_values = [[2, 3, 5]];
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 1,
-            num_variants_to_test: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 1,
+                num_variants_to_test: 30,
+            });
+        },
+    );
 
-    it("select single prime number from 9 to 39", async () => {
-        const doenetML = `<selectPrimeNumbers name="res" from="9" to="39" />`;
-        const valid_values = [[11, 13, 17, 19, 23, 29, 31, 37]];
-        const componentName = "res";
+    it(
+        "select single prime number from 9 to 39",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers name="res" from="9" to="39" />`;
+            const valid_values = [[11, 13, 17, 19, 23, 29, 31, 37]];
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 1,
-            num_variants_to_test: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 1,
+                num_variants_to_test: 30,
+            });
+        },
+    );
 
-    it("select single prime number from 9 to 39, excluding 19", async () => {
-        const doenetML = `<selectPrimeNumbers name="res" from="9" to="39" exclude="19" />`;
-        const valid_values = [[11, 13, 17, 23, 29, 31, 37]];
-        const componentName = "res";
+    it(
+        "select single prime number from 9 to 39, excluding 19",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers name="res" from="9" to="39" exclude="19" />`;
+            const valid_values = [[11, 13, 17, 23, 29, 31, 37]];
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 1,
-            num_variants_to_test: 30,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 1,
+                num_variants_to_test: 30,
+            });
+        },
+    );
 
-    it("select two prime numbers from 1020 to 1050, excluding 1031 and 1049", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="1031 1049" />`;
-        const valid_values = [
-            [1021, 1033, 1039],
-            [1021, 1033, 1039],
-        ];
-        const componentName = "res";
+    it(
+        "select two prime numbers from 1020 to 1050, excluding 1031 and 1049",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="1031 1049" />`;
+            const valid_values = [
+                [1021, 1033, 1039],
+                [1021, 1033, 1039],
+            ];
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 2,
-            num_variants_to_test: 10,
-            must_be_distinct: true,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 2,
+                num_variants_to_test: 10,
+                must_be_distinct: true,
+            });
+        },
+    );
 
-    it("select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="1031 1049"  excludeCombinations="(1021 1033) (1033 1039) (1039 1021)"/>`;
-        const valid_combinations = [
-            [1021, 1039],
-            [1033, 1021],
-            [1039, 1033],
-        ];
-        const componentName = "res";
+    it(
+        "select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="1031 1049"  excludeCombinations="(1021 1033) (1033 1039) (1039 1021)"/>`;
+            const valid_combinations = [
+                [1021, 1039],
+                [1033, 1021],
+                [1039, 1033],
+            ];
+            const componentName = "res";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_to_select: 2,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_to_select: 2,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations, as copies", async () => {
-        const doenetML = `
+    it(
+        "select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations, as copies",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <numberList name="ec">1021 1033</numberList>
     <number name="e1">1033</number>
     <number name="e2">1039</number>
@@ -249,149 +276,170 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
     <numberList name="ec3">1033 1039</numberList>
     <mathList name="ec4">1039 1021</mathList>
     <selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="1031 1049"  excludeCombinations="$ec ($e1 1039) ($e2 $e3)"/>`;
-        const valid_combinations = [
-            [1021, 1039],
-            [1033, 1021],
-            [1039, 1033],
-        ];
-        const componentName = "res";
+            const valid_combinations = [
+                [1021, 1039],
+                [1033, 1021],
+                [1039, 1033],
+            ];
+            const componentName = "res";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_to_select: 2,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_to_select: 2,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations, exclude extras", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="19 1031 1036 1037 1038 1049 1050 1061" excludeCombinations="(1021 1033) (1033 1039) (1039 1021)"/>`;
-        const valid_combinations = [
-            [1021, 1039],
-            [1033, 1021],
-            [1039, 1033],
-        ];
-        const componentName = "res";
+    it(
+        "select two prime numbers from 1020 to 1050, excluding 1031 and 1049 and combinations, exclude extras",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="2" name="res" from="1020" to="1050" exclude="19 1031 1036 1037 1038 1049 1050 1061" excludeCombinations="(1021 1033) (1033 1039) (1039 1021)"/>`;
+            const valid_combinations = [
+                [1021, 1039],
+                [1033, 1021],
+                [1039, 1033],
+            ];
+            const componentName = "res";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_to_select: 2,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_to_select: 2,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select three prime numbers up to 5, exclude combinations with two 2s", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="3" withReplacement name="res" to="5" excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2)" />`;
-        const valid_combinations = [
-            [2, 3, 3],
-            [2, 3, 5],
-            [2, 5, 3],
-            [2, 5, 5],
-            [3, 2, 3],
-            [3, 2, 5],
-            [5, 2, 3],
-            [5, 2, 5],
-            [3, 3, 2],
-            [3, 5, 2],
-            [5, 3, 2],
-            [5, 5, 2],
-            [3, 3, 3],
-            [3, 3, 5],
-            [3, 5, 3],
-            [5, 3, 3],
-            [5, 5, 3],
-            [5, 3, 5],
-            [3, 5, 5],
-            [5, 5, 5],
-        ];
-        const componentName = "res";
+    it(
+        "select three prime numbers up to 5, exclude combinations with two 2s",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="3" withReplacement name="res" to="5" excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2)" />`;
+            const valid_combinations = [
+                [2, 3, 3],
+                [2, 3, 5],
+                [2, 5, 3],
+                [2, 5, 5],
+                [3, 2, 3],
+                [3, 2, 5],
+                [5, 2, 3],
+                [5, 2, 5],
+                [3, 3, 2],
+                [3, 5, 2],
+                [5, 3, 2],
+                [5, 5, 2],
+                [3, 3, 3],
+                [3, 3, 5],
+                [3, 5, 3],
+                [5, 3, 3],
+                [5, 5, 3],
+                [5, 3, 5],
+                [3, 5, 5],
+                [5, 5, 5],
+            ];
+            const componentName = "res";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_to_select: 3,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_to_select: 3,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select three prime numbers up to 5, exclude combinations with two 2s, duplicate excludes", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="3" withReplacement name="res" to="5" excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (5 2 2) (3 2 2) (2 2 2) (_ 2 2) (_ 2 2) (_ 2 2) (2 2 _) (2 _ 2) (2 2 _) (2 5 2) (2 3 2) (2 2 2)" />`;
-        const valid_combinations = [
-            [2, 3, 3],
-            [2, 3, 5],
-            [2, 5, 3],
-            [2, 5, 5],
-            [3, 2, 3],
-            [3, 2, 5],
-            [5, 2, 3],
-            [5, 2, 5],
-            [3, 3, 2],
-            [3, 5, 2],
-            [5, 3, 2],
-            [5, 5, 2],
-            [3, 3, 3],
-            [3, 3, 5],
-            [3, 5, 3],
-            [5, 3, 3],
-            [5, 5, 3],
-            [5, 3, 5],
-            [3, 5, 5],
-            [5, 5, 5],
-        ];
-        const componentName = "res";
+    it(
+        "select three prime numbers up to 5, exclude combinations with two 2s, duplicate excludes",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="3" withReplacement name="res" to="5" excludeCombinations="(2 2 _) (2 _ 2) (_ 2 2) (5 2 2) (3 2 2) (2 2 2) (_ 2 2) (_ 2 2) (_ 2 2) (2 2 _) (2 _ 2) (2 2 _) (2 5 2) (2 3 2) (2 2 2)" />`;
+            const valid_combinations = [
+                [2, 3, 3],
+                [2, 3, 5],
+                [2, 5, 3],
+                [2, 5, 5],
+                [3, 2, 3],
+                [3, 2, 5],
+                [5, 2, 3],
+                [5, 2, 5],
+                [3, 3, 2],
+                [3, 5, 2],
+                [5, 3, 2],
+                [5, 5, 2],
+                [3, 3, 3],
+                [3, 3, 5],
+                [3, 5, 3],
+                [5, 3, 3],
+                [5, 5, 3],
+                [5, 3, 5],
+                [3, 5, 5],
+                [5, 5, 5],
+            ];
+            const componentName = "res";
 
-        await test_combined_values({
-            doenetML,
-            valid_combinations,
-            componentName,
-            num_to_select: 3,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_combined_values({
+                doenetML,
+                valid_combinations,
+                componentName,
+                num_to_select: 3,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select four prime numbers from 3 to 11, exclude positions of each number", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="4" withReplacement name="res" from="3" to="11" excludeCombinations="(3 _ _ _) (_ 5 _ _) (_ _ 7 _) (_ _ _ 11)" />`;
-        const valid_values = [
-            [5, 7, 11],
-            [3, 7, 11],
-            [3, 5, 11],
-            [3, 5, 7],
-        ];
+    it(
+        "select four prime numbers from 3 to 11, exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="4" withReplacement name="res" from="3" to="11" excludeCombinations="(3 _ _ _) (_ 5 _ _) (_ _ 7 _) (_ _ _ 11)" />`;
+            const valid_values = [
+                [5, 7, 11],
+                [3, 7, 11],
+                [3, 5, 11],
+                [3, 5, 7],
+            ];
 
-        const componentName = "res";
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 4,
-            num_variants_to_test: 10,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 4,
+                num_variants_to_test: 10,
+            });
+        },
+    );
 
-    it("select three prime numbers up to 5, without replacement exclude positions of each number", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="3" name="res" to="5" excludeCombinations="(2 _ _) (_ 3 _) (_ _ 5)" />`;
-        const valid_values = [
-            [3, 5],
-            [2, 5],
-            [2, 3],
-        ];
+    it(
+        "select three prime numbers up to 5, without replacement exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="3" name="res" to="5" excludeCombinations="(2 _ _) (_ 3 _) (_ _ 5)" />`;
+            const valid_values = [
+                [3, 5],
+                [2, 5],
+                [2, 3],
+            ];
 
-        const componentName = "res";
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 3,
-            num_variants_to_test: 10,
-            must_be_distinct: true,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 3,
+                num_variants_to_test: 10,
+                must_be_distinct: true,
+            });
+        },
+    );
 
     it("select three prime numbers up to 5, without replacement, exclude any place for 2", async () => {
         let { core } = await createTestCore({
@@ -414,55 +462,66 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         expect(diagnosticsByType.errors[0].position.end.column).eq(107);
     });
 
-    it("select 10 prime numbers from the first 10, without replacement, exclude positions of each number", async () => {
-        // make sure that exclude combinations does not enumerate all combinations excluded
-        // to count them
-        const doenetML = `<selectPrimeNumbers numToSelect="10" name="res" to="30" excludeCombinations="(2 _ _ _ _ _ _ _ _ _) (_ 3 _ _ _ _ _ _ _ _) (_ _ 5 _ _ _ _ _ _ _) (_ _ _ 7 _ _ _ _ _ _) (_ _ _ _ 11 _ _ _ _ _) (_ _ _ _ _ 13 _ _ _ _) (_ _ _ _ _ _ 17 _ _ _) (_ _ _ _ _ _ _ 19 _ _) (_ _ _ _ _ _ _ _ 23 _) (_ _ _ _ _ _ _ _ _ 29)" />`;
+    it(
+        "select 10 prime numbers from the first 10, without replacement, exclude positions of each number",
+        { tags: ["internal"] },
+        async () => {
+            // make sure that exclude combinations does not enumerate all combinations excluded
+            // to count them
+            const doenetML = `<selectPrimeNumbers numToSelect="10" name="res" to="30" excludeCombinations="(2 _ _ _ _ _ _ _ _ _) (_ 3 _ _ _ _ _ _ _ _) (_ _ 5 _ _ _ _ _ _ _) (_ _ _ 7 _ _ _ _ _ _) (_ _ _ _ 11 _ _ _ _ _) (_ _ _ _ _ 13 _ _ _ _) (_ _ _ _ _ _ 17 _ _ _) (_ _ _ _ _ _ _ 19 _ _) (_ _ _ _ _ _ _ _ 23 _) (_ _ _ _ _ _ _ _ _ 29)" />`;
 
-        const allNumbers = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
-        const valid_values: number[][] = [];
+            const allNumbers = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29];
+            const valid_values: number[][] = [];
 
-        for (let j = 0; j < 10; j++) {
-            let validNs = [...allNumbers];
-            validNs.splice(j, 1);
-            valid_values.push(validNs);
-        }
+            for (let j = 0; j < 10; j++) {
+                let validNs = [...allNumbers];
+                validNs.splice(j, 1);
+                valid_values.push(validNs);
+            }
 
-        const componentName = "res";
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 10,
-            num_variants_to_test: 5,
-            must_be_distinct: true,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 10,
+                num_variants_to_test: 5,
+                must_be_distinct: true,
+            });
+        },
+    );
 
-    it("select five prime numbers with replacement from 1020 to 1050, excluding 1031 and 1049", async () => {
-        const doenetML = `<selectPrimeNumbers numToSelect="5" withReplacement name="res" from="1020" to="1050" exclude="1031 1049" />`;
-        const valid_values = [
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-        ];
+    it(
+        "select five prime numbers with replacement from 1020 to 1050, excluding 1031 and 1049",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<selectPrimeNumbers numToSelect="5" withReplacement name="res" from="1020" to="1050" exclude="1031 1049" />`;
+            const valid_values = [
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+            ];
 
-        const componentName = "res";
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 5,
-            num_variants_to_test: 5,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 5,
+                num_variants_to_test: 5,
+            });
+        },
+    );
 
-    it("select five (number initially unresolved) prime numbers with replacement from 1020 to 1050, excluding 1031 and 1049", async () => {
-        const doenetML = `
+    it(
+        "select five (number initially unresolved) prime numbers with replacement from 1020 to 1050, excluding 1031 and 1049",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `
     <selectPrimeNumbers numToSelect="$n" withReplacement name="res" from="1020" to="1050" exclude="1031 1049" />
     <number extend="$n3" name="n2" />
     <math extend="$num1" name="n" />
@@ -471,60 +530,68 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
     <number extend="$num3" name="n3" />
     <number name="num3">1</number>`;
 
-        const valid_values = [
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-            [1021, 1033, 1039, 1051],
-        ];
+            const valid_values = [
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+                [1021, 1033, 1039, 1051],
+            ];
 
-        const componentName = "res";
+            const componentName = "res";
 
-        await test_values_separately({
-            doenetML,
-            valid_values,
-            componentName,
-            num_to_select: 5,
-            num_variants_to_test: 5,
-        });
-    });
+            await test_values_separately({
+                doenetML,
+                valid_values,
+                componentName,
+                num_to_select: 5,
+                num_variants_to_test: 5,
+            });
+        },
+    );
 
-    it("select 100 large prime numbers, check that are prime", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "select 100 large prime numbers, check that are prime",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <selectPrimeNumbers numToSelect="100" name="sample" to="1000000" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        for (let ind = 0; ind < 100; ind++) {
-            let num = (
-                await componentOrListEntry(
-                    core,
-                    stateVariables,
-                    resolvePathToNodeIdx,
-                    `sample[${ind + 1}]`,
-                )
-            ).stateValues.value;
-
-            expect(Number.isInteger(num) && num >= 2 && num <= 1000000).eq(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
                 true,
             );
+            for (let ind = 0; ind < 100; ind++) {
+                let num = (
+                    await componentOrListEntry(
+                        core,
+                        stateVariables,
+                        resolvePathToNodeIdx,
+                        `sample[${ind + 1}]`,
+                    )
+                ).stateValues.value;
 
-            let isPrime = true;
-            let sqrtNum = Math.sqrt(num);
-            for (let i = 2; i <= sqrtNum; i++) {
-                if (num % i === 0) {
-                    isPrime = false;
-                    break;
+                expect(Number.isInteger(num) && num >= 2 && num <= 1000000).eq(
+                    true,
+                );
+
+                let isPrime = true;
+                let sqrtNum = Math.sqrt(num);
+                for (let i = 2; i <= sqrtNum; i++) {
+                    if (num % i === 0) {
+                        isPrime = false;
+                        break;
+                    }
                 }
+                expect(isPrime).eq(true);
             }
-            expect(isPrime).eq(true);
-        }
-    });
+        },
+    );
 
-    it("asList", async () => {
+    it("asList", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p1"><selectPrimeNumbers name="s" from="175" to="205" numToSelect="5" /></p>
@@ -1064,9 +1131,12 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
 
     // A reference to a hidden select is hidden with it (D9, D66 decision 1,
     // #246), so the second paragraph shows what the first does.
-    it("selectPrimeNumbers hides dynamically", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "selectPrimeNumbers hides dynamically",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 
     <booleanInput name='h1' prefill="false" >
       <label>Hide first select</label>
@@ -1077,74 +1147,84 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
     <p name="p1"><selectPrimeNumbers name="c" hide="$h1" to="10" />, <selectPrimeNumbers name="d" hide="$h2" to="10"/></p>
     <p name="p2">$c, $d</p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let c = await (
-            await componentOrListEntry(
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let c = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "c[1]",
+                )
+            ).stateValues.value;
+            let d = await (
+                await componentOrListEntry(
+                    core,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                    "d[1]",
+                )
+            ).stateValues.value;
+            expect([2, 3, 5, 7].includes(c)).eq(true);
+            expect([2, 3, 5, 7].includes(d)).eq(true);
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h1"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "c[1]",
-            )
-        ).stateValues.value;
-        let d = await (
-            await componentOrListEntry(
+            });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h2"),
                 core,
-                stateVariables,
-                resolvePathToNodeIdx,
-                "d[1]",
-            )
-        ).stateValues.value;
-        expect([2, 3, 5, 7].includes(c)).eq(true);
-        expect([2, 3, 5, 7].includes(d)).eq(true);
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`${c}, `);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, `);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`, ${d}`);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`, ${d}`);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h1"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h2"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h1"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`, ${d}`);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`, ${d}`);
-
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h1"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h2"),
-            core,
-        });
-
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
-        ).eq(`${c}, `);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq(`${c}, `);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq(`${c}, `);
+        },
+    );
 
     it(
         "numToSelect from selectFromSequence",

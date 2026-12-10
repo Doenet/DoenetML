@@ -165,7 +165,7 @@ describe("Children inside an extend of a value or an object are an error at load
         ],
     ];
     for (const [what, doenetML, message] of cases) {
-        it(what, { tags: principle("REF-7") }, async () => {
+        it(what, { tags: [...principle("REF-7"), "internal"] }, async () => {
             const d = await load(doenetML);
             expect(d.diagnostics()).eqls([message]);
             expect(await d.typeOf("x")).eq("_error");
