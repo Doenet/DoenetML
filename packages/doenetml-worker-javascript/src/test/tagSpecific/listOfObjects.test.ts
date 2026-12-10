@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -39,20 +40,24 @@ describe("list of objects or content tests @group3", async () => {
         return records.map((record) => record.code);
     }
 
-    it("a list of atoms is a collection: an index picks an item, numItems counts them", async () => {
-        const { component, textOf, diagnostics } = await load(`
+    it(
+        "a list of atoms is a collection: an index picks an item, numItems counts them",
+        { tags: principle("COLL-1", "COLL-2") },
+        async () => {
+            const { component, textOf, diagnostics } = await load(`
     <p name="p"><list name="l"><atom symbol="H"/><atom symbol="He"/><atom symbol="Li"/></list></p>
     <p name="p2">$l[2].name $l.numItems</p>
     <p name="p3">$l[3]</p>
     `);
-        expect((await component("l")).componentType).eq("list");
-        // objects are inline: commas between them
-        expect(await textOf("p")).eq("H, He, Li");
-        expect(await textOf("p2")).eq("Helium 3");
-        expect(await textOf("p3")).eq("Li");
-        expect(diagnostics.errors).eqls([]);
-        expect(diagnostics.warnings).eqls([]);
-    });
+            expect((await component("l")).componentType).eq("list");
+            // objects are inline: commas between them
+            expect(await textOf("p")).eq("H, He, Li");
+            expect(await textOf("p2")).eq("Helium 3");
+            expect(await textOf("p3")).eq("Li");
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
     it("commas and blanks between the items are only separators", async () => {
         const { textOf, component, diagnostics } = await load(`
@@ -64,20 +69,27 @@ describe("list of objects or content tests @group3", async () => {
         expect(diagnostics.errors).eqls([]);
     });
 
-    it("a list of other objects, each kept whole", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "a list of other objects, each kept whole",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { component, diagnostics } = await load(`
     <graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,2)"/></list></graph>
     <p name="p">$l.numItems</p>
     <p name="p2">$l[2].slope</p>
     `);
-        expect((await component("l")).componentType).eq("list");
-        expect((await component("p")).stateValues.text).eq("2");
-        expect((await component("p2")).stateValues.text).eq("1");
-        expect(diagnostics.errors).eqls([]);
-    });
+            expect((await component("l")).componentType).eq("list");
+            expect((await component("p")).stateValues.text).eq("2");
+            expect((await component("p2")).stateValues.text).eq("1");
+            expect(diagnostics.errors).eqls([]);
+        },
+    );
 
-    it("a list of content shows its items one after another", async () => {
-        const { component, textOf, diagnostics } = await load(`
+    it(
+        "a list of content shows its items one after another",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { component, textOf, diagnostics } = await load(`
     <section><list name="l"><p name="a">one</p><p>two</p></list></section>
     <p name="p">$l.numItems</p>
     <p name="p2">$l[2].text</p>
@@ -85,33 +97,41 @@ describe("list of objects or content tests @group3", async () => {
     <p name="p3">$g</p>
     <p name="p4">$g.numItems</p>
     `);
-        expect((await component("l")).stateValues.asList).eq(false);
-        expect(await textOf("p")).eq("2");
-        expect(await textOf("p2")).eq("two");
-        // a group of several is one item, content: no commas between
-        // groups
-        expect((await component("g")).stateValues.asList).eq(false);
-        expect(await textOf("p3")).eq("1234");
-        expect(await textOf("p4")).eq("2");
-        expect(diagnostics.errors).eqls([]);
-        expect(diagnostics.warnings).eqls([]);
-    });
+            expect((await component("l")).stateValues.asList).eq(false);
+            expect(await textOf("p")).eq("2");
+            expect(await textOf("p2")).eq("two");
+            // a group of several is one item, content: no commas between
+            // groups
+            expect((await component("g")).stateValues.asList).eq(false);
+            expect(await textOf("p3")).eq("1234");
+            expect(await textOf("p4")).eq("2");
+            expect(diagnostics.errors).eqls([]);
+            expect(diagnostics.warnings).eqls([]);
+        },
+    );
 
-    it("a list in it, and a reference to one, are flattened into its items", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "a list in it, and a reference to one, are flattened into its items",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="O"/></list></list></p>
     <p name="p2">$l.numItems $l[3].name</p>
     <list name="l2"><atom symbol="C"/></list>
     <p name="p3"><list name="l3">$l2 <atom symbol="N"/></list> $l3.numItems</p>
     `);
-        expect(await textOf("p")).eq("H, He, O");
-        expect(await textOf("p2")).eq("3 Oxygen");
-        expect(await textOf("p3")).eq("C, N 2");
-        expect(diagnostics.errors).eqls([]);
-    });
+            expect(await textOf("p")).eq("H, He, O");
+            expect(await textOf("p2")).eq("3 Oxygen");
+            expect(await textOf("p3")).eq("C, N 2");
+            expect(diagnostics.errors).eqls([]);
+        },
+    );
 
-    it("a sort or shuffle flattens it", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "a sort or shuffle flattens it",
+        { tags: principle("COLL-2", "COLL-4") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <list name="l"><atom symbol="H"/><atom symbol="C"/><atom symbol="He"/></list>
     <p name="p"><sort sortByProp="atomicNumber">$l</sort></p>
     <p name="p2"><shuffle name="sh">$l</shuffle> $sh.numItems</p>
@@ -119,11 +139,12 @@ describe("list of objects or content tests @group3", async () => {
     <sort name="so" sortByProp="text">$c</sort>
     <p name="p3">$so[1].text $so.numItems</p>
     `);
-        expect(await textOf("p")).eq("H, He, C");
-        expect((await textOf("p2")).endsWith(" 3")).eq(true);
-        expect(await textOf("p3")).eq("one 2");
-        expect(diagnostics.errors).eqls([]);
-    });
+            expect(await textOf("p")).eq("H, He, C");
+            expect((await textOf("p2")).endsWith(" 3")).eq(true);
+            expect(await textOf("p3")).eq("one 2");
+            expect(diagnostics.errors).eqls([]);
+        },
+    );
 
     it("an item picked by an index is of the list's type, in a list or an extend", async () => {
         const { component, textOf, diagnostics } = await load(`
@@ -271,17 +292,23 @@ describe("list of objects or content tests @group3", async () => {
         expect(diagnostics.errors).eqls([]);
     });
 
-    it("a property or a name after it is its own (COLL-2)", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "a property or a name after it is its own (COLL-2)",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l" hide><atom symbol="H" name="h"/><atom symbol="He"/></list>$l.hide</p>
     <p name="p2">$l.atomicNumber</p>
     `);
-        expect(await textOf("p")).eq("true");
-        // names nothing, an error after a `<list>` (D75, D-E of PR 69)
-        expect(await textOf("p2")).eq("＿");
-        expect(codes(diagnostics.errors)).eqls(["doenet-w0200"]);
-        expect(diagnostics.errors[0].message).contains("`$l[1].atomicNumber`");
-    });
+            expect(await textOf("p")).eq("true");
+            // names nothing, an error after a `<list>` (D75, D-E of PR 69)
+            expect(await textOf("p2")).eq("＿");
+            expect(codes(diagnostics.errors)).eqls(["doenet-w0200"]);
+            expect(diagnostics.errors[0].message).contains(
+                "`$l[1].atomicNumber`",
+            );
+        },
+    );
 
     it("objects beside values, content beside values, two objects and text beside objects are e0076", async () => {
         for (const content of [
@@ -348,24 +375,28 @@ describe("list of objects or content tests @group3", async () => {
         }
     });
 
-    it("a list of maths of tuples in a graph suggests type point", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "a list of maths of tuples in a graph suggests type point",
+        { tags: principle("TYPE-1") },
+        async () => {
+            const { component, diagnostics } = await load(`
     <graph><list name="l">(1,2) (3,4)</list></graph>
     `);
-        // where it sits never changes its type (TYPE-1)
-        expect((await component("l")).componentType).eq("mathList");
-        expect(codes(diagnostics.infos)).eqls(["doenet-i0063"]);
-        expect(diagnostics.infos[0].message).contains(`type="point"`);
+            // where it sits never changes its type (TYPE-1)
+            expect((await component("l")).componentType).eq("mathList");
+            expect(codes(diagnostics.infos)).eqls(["doenet-i0063"]);
+            expect(diagnostics.infos[0].message).contains(`type="point"`);
 
-        for (const doenetML of [
-            `<p><list>(1,2) (3,4)</list></p>`,
-            `<graph><list type="point">(1,2) (3,4)</list></graph>`,
-            `<graph><list>(1,2) 3</list></graph>`,
-        ]) {
-            const { diagnostics } = await load(doenetML);
-            expect(codes(diagnostics.infos), doenetML).eqls([]);
-        }
-    });
+            for (const doenetML of [
+                `<p><list>(1,2) (3,4)</list></p>`,
+                `<graph><list type="point">(1,2) (3,4)</list></graph>`,
+                `<graph><list>(1,2) 3</list></graph>`,
+            ]) {
+                const { diagnostics } = await load(doenetML);
+                expect(codes(diagnostics.infos), doenetML).eqls([]);
+            }
+        },
+    );
 
     it("a typed list of values is unchanged: commas between its entries", async () => {
         const { component, textOf } = await load(`

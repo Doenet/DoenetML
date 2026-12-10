@@ -7,6 +7,7 @@ import {
 } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     childrenAsPresented,
     componentOrListEntry,
@@ -669,7 +670,7 @@ describe("Sort tag tests @group4", async () => {
 
     it(
         "texts, numbers and maths together are an error at load",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-4"), "internal"] },
         async () => {
             // A `<sort>` takes items of one type (COLL-4, D41): this used to sort
             // them all as text.

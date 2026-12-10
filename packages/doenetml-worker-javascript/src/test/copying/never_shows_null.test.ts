@@ -38,7 +38,7 @@ function javascriptShown(value: any, path: string, seen = new Set<any>()) {
 describe("Never shows null (D40) @group3", () => {
     it(
         "shows no null, undefined or [object in a property of any component type, or what is drawn",
-        { tags: ["internal"], timeout: 1800000 },
+        { tags: [...principle("VAL-5"), "internal"], timeout: 1800000 },
         async () => {
             const { core: firstCore } = await createTestCore({
                 doenetML: "<p/>",

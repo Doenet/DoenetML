@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { updateMathInputValue, updateValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -310,8 +311,11 @@ describe("updateValue sets a list as a whole @group1", async () => {
         ]);
     });
 
-    it("an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list", async () => {
-        const { text, click, type, diagnostics, messages } = await load(`
+    it(
+        "an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list",
+        { tags: principle("INT-1") },
+        async () => {
+            const { text, click, type, diagnostics, messages } = await load(`
     <math name="a">1</math>
     <math name="b" fixed>2</math>
     <sequence name="s" from="5" to="5" />
@@ -339,41 +343,42 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="ppl">$pl</p>
     <p name="plc">$lc</p>
     `);
-        for (const name of ["ub", "us", "ulit", "upl"]) {
-            await click(name);
-        }
-        // nothing written, `$a` included
-        expect(await text("plb")).eq("1, 2");
-        expect(await text("pls")).eq("1, 5");
-        expect(await text("plit")).eq("1, 2");
-        expect(await text("ppl")).eq("(1, 2), (3, 4)");
-        expect(await text("a")).eq("1");
-        const entryFixed =
-            "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.";
-        expect(diagnostics()).eqls(
-            Array(4).fill({ type: "warning", code: "doenet-w0223" }),
-        );
-        expect(messages("doenet-w0223")).eqls([
-            `This \`<updateValue>\` can't set \`$lb\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$ls\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$lit\`: ${entryFixed}`,
-            `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
-        ]);
+            for (const name of ["ub", "us", "ulit", "upl"]) {
+                await click(name);
+            }
+            // nothing written, `$a` included
+            expect(await text("plb")).eq("1, 2");
+            expect(await text("pls")).eq("1, 5");
+            expect(await text("plit")).eq("1, 2");
+            expect(await text("ppl")).eq("(1, 2), (3, 4)");
+            expect(await text("a")).eq("1");
+            const entryFixed =
+                "some of its entries come from a component that is fixed or fixed in place (`fixLocation`), or from a `<sequence>`, and can't be written, so none of them are.";
+            expect(diagnostics()).eqls(
+                Array(4).fill({ type: "warning", code: "doenet-w0223" }),
+            );
+            expect(messages("doenet-w0223")).eqls([
+                `This \`<updateValue>\` can't set \`$lb\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$ls\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$lit\`: ${entryFixed}`,
+                `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
+            ]);
 
-        // the bound input snaps back, with no diagnostic (INT-1)
-        await type("mib", "11, 12");
-        expect(await text("plb")).eq("1, 2");
-        expect(await text("a")).eq("1");
-        expect(diagnostics().length).eq(4);
+            // the bound input snaps back, with no diagnostic (INT-1)
+            await type("mib", "11, 12");
+            expect(await text("plb")).eq("1, 2");
+            expect(await text("a")).eq("1");
+            expect(diagnostics().length).eq(4);
 
-        // a sequence written `fixed="false"` takes it, and a value's
-        // `fixLocation` keeps where it is drawn, not its value
-        await click("usw");
-        expect(await text("plsw")).eq("8, 9");
-        await click("ulc");
-        expect(await text("plc")).eq("6, 7");
-        expect(diagnostics().length).eq(4);
-    });
+            // a sequence written `fixed="false"` takes it, and a value's
+            // `fixLocation` keeps where it is drawn, not its value
+            await click("usw");
+            expect(await text("plsw")).eq("8, 9");
+            await click("ulc");
+            expect(await text("plc")).eq("6, 7");
+            expect(diagnostics().length).eq(4);
+        },
+    );
 
     it("a list showing a fixed list says so, not that it is fixed itself", async () => {
         const { click, messages } = await load(`
@@ -507,10 +512,13 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([]);
     });
 
-    it("an index past the end of what the target has now changes nothing, and says so", async () => {
-        // ACT-2a: never silent. An info, since a list a reader can set
-        // (here, as a whole) can come to have the entry (DIAG-2).
-        const { text, click, diagnostics } = await load(`
+    it(
+        "an index past the end of what the target has now changes nothing, and says so",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // ACT-2a: never silent. An info, since a list a reader can set
+            // (here, as a whole) can come to have the entry (DIAG-2).
+            const { text, click, diagnostics } = await load(`
     <numberList name="scores"/>
     <updateValue name="add" target="$scores" newValue="$scores 5" />
     <updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1" />
@@ -522,27 +530,31 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <p name="ptwo">$two</p>
     <p name="pP">$P</p>
     `);
-        await click("first");
-        expect(await text("p")).eq("");
-        await click("third");
-        expect(await text("ptwo")).eq("1, 2");
-        await click("pz");
-        expect(await text("pP")).eq("(1, 2)");
-        expect(diagnostics()).eqls(
-            Array(3).fill({ type: "info", code: "doenet-w0043" }),
-        );
+            await click("first");
+            expect(await text("p")).eq("");
+            await click("third");
+            expect(await text("ptwo")).eq("1, 2");
+            await click("pz");
+            expect(await text("pP")).eq("(1, 2)");
+            expect(diagnostics()).eqls(
+                Array(3).fill({ type: "info", code: "doenet-w0043" }),
+            );
 
-        // once the entry is there, it is set
-        await click("add");
-        await click("first");
-        expect(await text("p")).eq("6");
-        expect(diagnostics().length).eq(3);
-    });
+            // once the entry is there, it is set
+            await click("add");
+            await click("first");
+            expect(await text("p")).eq("6");
+            expect(diagnostics().length).eq(3);
+        },
+    );
 
-    it("a refusal for a fixed that comes from a value is an info", async () => {
-        // DIAG-2: `fixed="$bi"` is decided by the input, not the DoenetML;
-        // the same written `fixed` is a warning (above)
-        const { click, diagnostics } = await load(`
+    it(
+        "a refusal for a fixed that comes from a value is an info",
+        { tags: principle("DIAG-2") },
+        async () => {
+            // DIAG-2: `fixed="$bi"` is decided by the input, not the DoenetML;
+            // the same written `fixed` is a warning (above)
+            const { click, diagnostics } = await load(`
     <booleanInput name="bi" prefill="true" />
     <numberList name="l1" fixed="$bi">1 2</numberList>
     <math name="a">1</math>
@@ -570,21 +582,22 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)" />
     <updateValue name="uw4" target="$w4" newValue="5 6" />
     `);
-        for (const name of ["u1", "u2", "u3", "u4", "u5"]) {
-            await click(name);
-        }
-        // what refuses is written `fixed`, though something else nearby is
-        // fixed by a value: a list's own `fixed` decides over what it sits
-        // in, a list's `fixed` over its entries, and an entry fixed by a
-        // value that is false now (`d`) fixes nothing
-        for (const name of ["uw", "uw2", "uw3", "uw4"]) {
-            await click(name);
-        }
-        expect(diagnostics()).eqls([
-            ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
-            ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
-        ]);
-    });
+            for (const name of ["u1", "u2", "u3", "u4", "u5"]) {
+                await click(name);
+            }
+            // what refuses is written `fixed`, though something else nearby is
+            // fixed by a value: a list's own `fixed` decides over what it sits
+            // in, a list's `fixed` over its entries, and an entry fixed by a
+            // value that is false now (`d`) fixes nothing
+            for (const name of ["uw", "uw2", "uw3", "uw4"]) {
+                await click(name);
+            }
+            expect(diagnostics()).eqls([
+                ...Array(5).fill({ type: "info", code: "doenet-w0223" }),
+                ...Array(4).fill({ type: "warning", code: "doenet-w0223" }),
+            ]);
+        },
+    );
 
     it("a bound mathInput list follows the update", async () => {
         const { text, sv, click, type, diagnostics } = await load(`
@@ -615,18 +628,26 @@ describe("updateValue sets a list as a whole @group1", async () => {
         expect(diagnostics()).eqls([]);
     });
 
-    it("a property after the whole list is the list's own, not each entry's", async () => {
-        const { text, click, diagnostics } = await load(`
+    it(
+        "a property after the whole list is the list's own, not each entry's",
+        { tags: principle("COLL-2") },
+        async () => {
+            const { text, click, diagnostics } = await load(`
     <pointList name="pl">(1,2) (3,4)</pointList>
     <updateValue name="u" target="$pl.x" newValue="7" />
     <p name="p">$pl</p>
     `);
-        // names nothing, reported at load (D59, COLL-2)
-        expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0200" }]);
-        await click("u");
-        expect(await text("p")).eq("(1, 2), (3, 4)");
-        expect(diagnostics()).eqls([{ type: "warning", code: "doenet-w0200" }]);
-    });
+            // names nothing, reported at load (D59, COLL-2)
+            expect(diagnostics()).eqls([
+                { type: "warning", code: "doenet-w0200" },
+            ]);
+            await click("u");
+            expect(await text("p")).eq("(1, 2), (3, 4)");
+            expect(diagnostics()).eqls([
+                { type: "warning", code: "doenet-w0200" },
+            ]);
+        },
+    );
 
     it("a point list written as a whole keeps every coordinate, from a mathInput list too", async () => {
         const { text, type, diagnostics } = await load(`

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -136,26 +137,30 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
 
     for (const [label, source, tag] of collections) {
         for (const how of ["extend", "copy", "copyWithState"]) {
-            it(`a group made with ${how} from ${label}`, async () => {
-                const d = await load(
-                    `${source}<p name="before">before</p><group name="g" ${how}="$r"/><p name="after">after</p>`,
-                );
-                const expected = [
-                    `doenet-e0065: A \`<group>\` can't be made from \`$r\`, a \`<${tag}>\`: a \`<${tag}>\` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$r</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} ${how}="$r"/>\`.`,
-                ];
-                expect(
-                    d.diagnostics().filter((x) => x.startsWith("doenet-e")),
-                ).eqls(expected);
-                expect(await d.typeOf("g")).eq("_error");
-                // the rest of the document renders (DIAG-5)
-                expect(await d.text("after")).eq("after");
+            it(
+                `a group made with ${how} from ${label}`,
+                { tags: [...principle("DIAG-5", "DIAG-6"), "internal"] },
+                async () => {
+                    const d = await load(
+                        `${source}<p name="before">before</p><group name="g" ${how}="$r"/><p name="after">after</p>`,
+                    );
+                    const expected = [
+                        `doenet-e0065: A \`<group>\` can't be made from \`$r\`, a \`<${tag}>\`: a \`<${tag}>\` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$r</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} ${how}="$r"/>\`.`,
+                    ];
+                    expect(
+                        d.diagnostics().filter((x) => x.startsWith("doenet-e")),
+                    ).eqls(expected);
+                    expect(await d.typeOf("g")).eq("_error");
+                    // the rest of the document renders (DIAG-5)
+                    expect(await d.text("after")).eq("after");
 
-                await d.reload();
-                expect(
-                    d.diagnostics().filter((x) => x.startsWith("doenet-e")),
-                ).eqls(expected);
-                expect(await d.typeOf("g")).eq("_error");
-            });
+                    await d.reload();
+                    expect(
+                        d.diagnostics().filter((x) => x.startsWith("doenet-e")),
+                    ).eqls(expected);
+                    expect(await d.typeOf("g")).eq("_error");
+                },
+            );
         }
     }
 
@@ -181,15 +186,19 @@ describe("A <group> made from a collection is an error at load (D64, #2649) @gro
         }
     });
 
-    it("is reported at load in a case that is not true yet (DIAG-7)", async () => {
-        const d = await load(
-            `<booleanInput name="b"/>${repeat}<conditionalContent><case condition="$b"><group name="g" extend="$r"/></case></conditionalContent>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        expect(await d.typeOf("g")).eq("_error");
-    });
+    it(
+        "is reported at load in a case that is not true yet (DIAG-7)",
+        { tags: [...principle("DIAG-7"), "internal"] },
+        async () => {
+            const d = await load(
+                `<booleanInput name="b"/>${repeat}<conditionalContent><case condition="$b"><group name="g" extend="$r"/></case></conditionalContent>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            expect(await d.typeOf("g")).eq("_error");
+        },
+    );
 
     const allowed: [string, string][] = [
         [
@@ -270,26 +279,30 @@ describe("A <group> made from one component that isn't a composite is an error a
 
     for (const [label, source, tag] of components) {
         for (const how of ["extend", "copy", "copyWithState"]) {
-            it(`a group made with ${how} from ${label}`, async () => {
-                const d = await load(
-                    `${source}<p name="before">before</p><group name="g" ${how}="$m"/><p name="after">after</p>`,
-                );
-                const expected = [
-                    `doenet-e0065: A \`<group>\` can't be made from \`$m\`, a \`<${tag}>\`: a \`<${tag}>\` is one component, not a group, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$m</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} ${how}="$m"/>\`.`,
-                ];
-                expect(
-                    d.diagnostics().filter((x) => x.startsWith("doenet-e")),
-                ).eqls(expected);
-                expect(await d.typeOf("g")).eq("_error");
-                // the rest of the document renders (DIAG-5)
-                expect(await d.text("after")).eq("after");
+            it(
+                `a group made with ${how} from ${label}`,
+                { tags: [...principle("DIAG-5", "DIAG-6"), "internal"] },
+                async () => {
+                    const d = await load(
+                        `${source}<p name="before">before</p><group name="g" ${how}="$m"/><p name="after">after</p>`,
+                    );
+                    const expected = [
+                        `doenet-e0065: A \`<group>\` can't be made from \`$m\`, a \`<${tag}>\`: a \`<${tag}>\` is one component, not a group, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$m</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} ${how}="$m"/>\`.`,
+                    ];
+                    expect(
+                        d.diagnostics().filter((x) => x.startsWith("doenet-e")),
+                    ).eqls(expected);
+                    expect(await d.typeOf("g")).eq("_error");
+                    // the rest of the document renders (DIAG-5)
+                    expect(await d.text("after")).eq("after");
 
-                await d.reload();
-                expect(
-                    d.diagnostics().filter((x) => x.startsWith("doenet-e")),
-                ).eqls(expected);
-                expect(await d.typeOf("g")).eq("_error");
-            });
+                    await d.reload();
+                    expect(
+                        d.diagnostics().filter((x) => x.startsWith("doenet-e")),
+                    ).eqls(expected);
+                    expect(await d.typeOf("g")).eq("_error");
+                },
+            );
         }
     }
 
@@ -380,17 +393,21 @@ describe("A <group> made from one component that isn't a composite is an error a
         expect(await d.text("p")).eq("2 2");
     });
 
-    it("is reported at load in a case that is not true yet (DIAG-7)", async () => {
-        const d = await load(
-            `<booleanInput name="b"/><math name="m">x</math><conditionalContent><case condition="$b"><group name="g" extend="$m"/></case></conditionalContent>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        await d.reload();
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        expect(await d.typeOf("g")).eq("_error");
-    });
+    it(
+        "is reported at load in a case that is not true yet (DIAG-7)",
+        { tags: [...principle("DIAG-6", "DIAG-7"), "internal"] },
+        async () => {
+            const d = await load(
+                `<booleanInput name="b"/><math name="m">x</math><conditionalContent><case condition="$b"><group name="g" extend="$m"/></case></conditionalContent>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            await d.reload();
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            expect(await d.typeOf("g")).eq("_error");
+        },
+    );
 
     // Left as they were: another composite, a property, and a reference
     // that names nothing or an error, each reported by its own message if at
@@ -607,16 +624,20 @@ describe("A <group> made from a property or an entry of a list is an error at lo
         expect(await d.text("p4")).eq("(0, 0), (1, 0), (0, 1)");
     });
 
-    it("is reported at load in a case that is not true yet (DIAG-7)", async () => {
-        const doenetML = `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="m">x</math><group name="g" extend="$m.value"/></case></conditionalContent>`;
-        const d = await load(doenetML);
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        await d.reload();
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0065"]);
-        expect(await d.typeOf("g")).eq("_error");
-    });
+    it(
+        "is reported at load in a case that is not true yet (DIAG-7)",
+        { tags: [...principle("DIAG-6", "DIAG-7"), "internal"] },
+        async () => {
+            const doenetML = `<booleanInput name="b"/><conditionalContent><case condition="$b"><math name="m">x</math><group name="g" extend="$m.value"/></case></conditionalContent>`;
+            const d = await load(doenetML);
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            await d.reload();
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0065"]);
+            expect(await d.typeOf("g")).eq("_error");
+        },
+    );
 
     it("an index into a repeat, a select that picks one, and a name of a group, are unchanged", async () => {
         const d = await load(
@@ -702,14 +723,18 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
         ]);
     });
 
-    it("is reported at load in a case that is not true yet (DIAG-7)", async () => {
-        const d = await load(
-            `<booleanInput name="b"/><number name="n">2</number><conditionalContent><case condition="$b"><repeat name="e" extend="$n"/></case></conditionalContent>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0071"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0071"]);
-    });
+    it(
+        "is reported at load in a case that is not true yet (DIAG-7)",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const d = await load(
+                `<booleanInput name="b"/><number name="n">2</number><conditionalContent><case condition="$b"><repeat name="e" extend="$n"/></case></conditionalContent>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0071"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0071"]);
+        },
+    );
 
     const values: [string, string, string, string][] = [
         [
@@ -797,20 +822,24 @@ describe("An index into what a conditionalContent shows is type-checked at load 
     const cc = (a: string, b: string) =>
         `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
 
-    it("a boolean from an entry of the math a case holds", async () => {
-        const d = await load(
-            `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<boolean name="e" extend="$cc[1]"/>`,
-        );
-        const expected = [
-            "doenet-e0065: A `<boolean>` can't be made from `$cc[1]`, which gives a `<math>`: a number is not true or false. To test it, write a comparison such as `<boolean>$cc[1] != 0</boolean>`.",
-        ];
-        expect(d.diagnostics()).eqls(expected);
-        expect(await d.typeOf("e")).eq("_error");
-        await d.setBoolean("b", true);
-        expect(d.diagnostics()).eqls(expected);
-        await d.reload();
-        expect(d.diagnostics()).eqls(expected);
-    });
+    it(
+        "a boolean from an entry of the math a case holds",
+        { tags: [...principle("REF-5", "DIAG-6", "DIAG-7"), "internal"] },
+        async () => {
+            const d = await load(
+                `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<boolean name="e" extend="$cc[1]"/>`,
+            );
+            const expected = [
+                "doenet-e0065: A `<boolean>` can't be made from `$cc[1]`, which gives a `<math>`: a number is not true or false. To test it, write a comparison such as `<boolean>$cc[1] != 0</boolean>`.",
+            ];
+            expect(d.diagnostics()).eqls(expected);
+            expect(await d.typeOf("e")).eq("_error");
+            await d.setBoolean("b", true);
+            expect(d.diagnostics()).eqls(expected);
+            await d.reload();
+            expect(d.diagnostics()).eqls(expected);
+        },
+    );
 
     it("a math from an entry of the math a case holds", async () => {
         const d = await load(
@@ -962,14 +991,18 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
         ]);
     });
 
-    it("is reported at load in a case that is not true yet (DIAG-7)", async () => {
-        const d = await load(
-            `<booleanInput name="b"/>${list}<conditionalContent><case condition="$b"><repeat name="r" for="1" valueName="v">$x</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0064"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0064"]);
-    });
+    it(
+        "is reported at load in a case that is not true yet (DIAG-7)",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const d = await load(
+                `<booleanInput name="b"/>${list}<conditionalContent><case condition="$b"><repeat name="r" for="1" valueName="v">$x</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0064"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0064"]);
+        },
+    );
 
     it("a mathList from iterations holding a mathList is allowed", async () => {
         const d = await load(
@@ -985,41 +1018,49 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
 describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 item 3) @group4", () => {
     const P = `<point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/>`;
 
-    it("a scalar tag made from it is an error at load when it holds several", async () => {
-        const d = await load(
-            `${P}<math name="a" extend="$P.xs"/><point name="b" extend="$poly.vertices"/><math name="c" extend="$Q.xs"/><math name="e" copy="$P.xs"/><p name="after">after</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P.xs` holds 3. To use one of them, write `$P.xs[1]`. To keep them all, write `<list extend="$P.xs"/>`.',
-            'doenet-e0064: A `<point>` can be made from a `<list>` only when it holds one component, and `$poly.vertices` holds 2. To use one of them, write `$poly.vertices[1]`. To keep them all, write `<list extend="$poly.vertices"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P.xs` holds 3. To use one of them, write `$P.xs[1]`. To keep them all, write `<list extend="$P.xs"/>`.',
-        ]);
-        expect(await d.typeOf("a")).eq("_error");
-        expect(await d.typeOf("b")).eq("_error");
-        // one item is that item
-        expect(await d.text("c")).eq("5");
-        expect(await d.text("after")).eq("after");
-        await d.reload();
-        expect(d.errorCodes()).eqls([
-            "doenet-e0064",
-            "doenet-e0064",
-            "doenet-e0064",
-        ]);
-    });
+    it(
+        "a scalar tag made from it is an error at load when it holds several",
+        { tags: [...principle("COLL-1"), "internal"] },
+        async () => {
+            const d = await load(
+                `${P}<math name="a" extend="$P.xs"/><point name="b" extend="$poly.vertices"/><math name="c" extend="$Q.xs"/><math name="e" copy="$P.xs"/><p name="after">after</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P.xs` holds 3. To use one of them, write `$P.xs[1]`. To keep them all, write `<list extend="$P.xs"/>`.',
+                'doenet-e0064: A `<point>` can be made from a `<list>` only when it holds one component, and `$poly.vertices` holds 2. To use one of them, write `$poly.vertices[1]`. To keep them all, write `<list extend="$poly.vertices"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P.xs` holds 3. To use one of them, write `$P.xs[1]`. To keep them all, write `<list extend="$P.xs"/>`.',
+            ]);
+            expect(await d.typeOf("a")).eq("_error");
+            expect(await d.typeOf("b")).eq("_error");
+            // one item is that item
+            expect(await d.text("c")).eq("5");
+            expect(await d.text("after")).eq("after");
+            await d.reload();
+            expect(d.errorCodes()).eqls([
+                "doenet-e0064",
+                "doenet-e0064",
+                "doenet-e0064",
+            ]);
+        },
+    );
 
-    it("the forms its message suggests work (DIAG-3)", async () => {
-        // `<math>$P.xs</math>`, a list in a math, would be `doenet-w0203`
-        const d = await load(
-            `${P}<math name="a" extend="$P.xs[1]"/><list name="b" extend="$P.xs"/><point name="c" extend="$poly.vertices[1]"/><list name="e" extend="$poly.vertices"/><p name="bn">$b.numItems</p><p name="en">$e.numItems</p>`,
-        );
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("a")).eq("1");
-        expect((await d.stateValue("c", "xs")).map((x: any) => x.tree)).eqls([
-            0, 0,
-        ]);
-        expect(await d.text("bn")).eq("3");
-        expect(await d.text("en")).eq("2");
-    });
+    it(
+        "the forms its message suggests work (DIAG-3)",
+        { tags: principle("COLL-2") },
+        async () => {
+            // `<math>$P.xs</math>`, a list in a math, would be `doenet-w0203`
+            const d = await load(
+                `${P}<math name="a" extend="$P.xs[1]"/><list name="b" extend="$P.xs"/><point name="c" extend="$poly.vertices[1]"/><list name="e" extend="$poly.vertices"/><p name="bn">$b.numItems</p><p name="en">$e.numItems</p>`,
+            );
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("a")).eq("1");
+            expect(
+                (await d.stateValue("c", "xs")).map((x: any) => x.tree),
+            ).eqls([0, 0]);
+            expect(await d.text("bn")).eq("3");
+            expect(await d.text("en")).eq("2");
+        },
+    );
 
     it("one whose count another attribute decides is left to run time", async () => {
         // a function of one input has one interval of its domain
@@ -1030,23 +1071,27 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
         expect(await d.typeOf("i")).eq("interval");
     });
 
-    it("a point's `y` and `z` add to the coordinates `xs` writes, and its `coords` replace them", async () => {
-        const d = await load(
-            `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><math name="f" extend="$P5.xs"/><math name="g" extend="$P6.xs"/><p name="n3">$P3.xs.numItems</p><p name="n5">$P5.xs.numItems</p><p name="n6">$P6.xs.numItems</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P1.xs` holds 2. To use one of them, write `$P1.xs[1]`. To keep them all, write `<list extend="$P1.xs"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P2.xs` holds 3. To use one of them, write `$P2.xs[1]`. To keep them all, write `<list extend="$P2.xs"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P3.xs` holds 2. To use one of them, write `$P3.xs[1]`. To keep them all, write `<list extend="$P3.xs"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P4.xs` holds 2. To use one of them, write `$P4.xs[1]`. To keep them all, write `<list extend="$P4.xs"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P5.xs` holds 3. To use one of them, write `$P5.xs[1]`. To keep them all, write `<list extend="$P5.xs"/>`.',
-            'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P6.xs` holds 3. To use one of them, write `$P6.xs[1]`. To keep them all, write `<list extend="$P6.xs"/>`.',
-        ]);
-        // the counts the messages give are those the document runs with
-        expect(await d.text("n3")).eq("2");
-        expect(await d.text("n5")).eq("3");
-        expect(await d.text("n6")).eq("3");
-    });
+    it(
+        "a point's `y` and `z` add to the coordinates `xs` writes, and its `coords` replace them",
+        { tags: principle("COLL-1") },
+        async () => {
+            const d = await load(
+                `<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5" coords="(1,2)"/><point name="P4" xs="5 6" x="7"/><point name="P5" xs="1 2" coords="(1,2,3)"/><point name="P6" xs="1 2 3" coords="(1,2)" z="4"/><math name="a" extend="$P1.xs"/><math name="b" extend="$P2.xs"/><math name="c" extend="$P3.xs"/><math name="e" extend="$P4.xs"/><math name="f" extend="$P5.xs"/><math name="g" extend="$P6.xs"/><p name="n3">$P3.xs.numItems</p><p name="n5">$P5.xs.numItems</p><p name="n6">$P6.xs.numItems</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P1.xs` holds 2. To use one of them, write `$P1.xs[1]`. To keep them all, write `<list extend="$P1.xs"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P2.xs` holds 3. To use one of them, write `$P2.xs[1]`. To keep them all, write `<list extend="$P2.xs"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P3.xs` holds 2. To use one of them, write `$P3.xs[1]`. To keep them all, write `<list extend="$P3.xs"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P4.xs` holds 2. To use one of them, write `$P4.xs[1]`. To keep them all, write `<list extend="$P4.xs"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P5.xs` holds 3. To use one of them, write `$P5.xs[1]`. To keep them all, write `<list extend="$P5.xs"/>`.',
+                'doenet-e0064: A `<math>` can be made from a `<list>` only when it holds one component, and `$P6.xs` holds 3. To use one of them, write `$P6.xs[1]`. To keep them all, write `<list extend="$P6.xs"/>`.',
+            ]);
+            // the counts the messages give are those the document runs with
+            expect(await d.text("n3")).eq("2");
+            expect(await d.text("n5")).eq("3");
+            expect(await d.text("n6")).eq("3");
+        },
+    );
 
     it("a point's `coords` that aren't a tuple written out leave the count to run time", async () => {
         const d = await load(
@@ -1060,29 +1105,37 @@ describe("A property of several values is a list (COLL-1, COLL-2, D46 part 1 ite
         expect(await d.text("c")).eq("7");
     });
 
-    it("its own property numItems counts its items", async () => {
-        const d = await load(
-            `${P}<p name="a">$P.xs.numItems</p><p name="b">$poly.vertices.numItems</p><math name="c">$P.xs.numItems + 1</math><integer name="d" extend="$P.xs.numItems"/><p name="e">$Q.xs.numItems</p>`,
-        );
-        expect(d.diagnostics()).eqls([]);
-        expect(await d.text("a")).eq("3");
-        expect(await d.text("b")).eq("2");
-        expect(await d.text("c")).eq("3 + 1");
-        expect(await d.text("d")).eq("3");
-        expect(await d.text("e")).eq("1");
-    });
+    it(
+        "its own property numItems counts its items",
+        { tags: principle("COLL-2") },
+        async () => {
+            const d = await load(
+                `${P}<p name="a">$P.xs.numItems</p><p name="b">$poly.vertices.numItems</p><math name="c">$P.xs.numItems + 1</math><integer name="d" extend="$P.xs.numItems"/><p name="e">$Q.xs.numItems</p>`,
+            );
+            expect(d.diagnostics()).eqls([]);
+            expect(await d.text("a")).eq("3");
+            expect(await d.text("b")).eq("2");
+            expect(await d.text("c")).eq("3 + 1");
+            expect(await d.text("d")).eq("3");
+            expect(await d.text("e")).eq("1");
+        },
+    );
 
-    it("a property a list doesn't have names nothing, and one its items lack names nothing", async () => {
-        const d = await load(
-            `${P}<p name="a">$P.xs.text</p><p name="b">$poly.vertices.x</p><p name="c">$P.xs.numComponents</p><p name="d">$P.xs[2].numItems</p><p name="e">$poly.vertices[2].numItems</p><p name="f">$poly.vertices[2].x</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-w0200: `$P.xs.text` names nothing: a `<list>` has no property `text` of its own. For its text, write `<text>$P.xs</text>`.",
-            "doenet-w0200: `$poly.vertices.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$poly.vertices[1].x`.",
-            "doenet-w0200: `$P.xs.numComponents` names nothing: a `<list>` counts its items with `numItems`, not `numComponents`. Write `$P.xs.numItems`.",
-            "doenet-w0104: No referent found for reference: `$P.xs[2].numItems`",
-            "doenet-w0104: No referent found for reference: `$poly.vertices[2].numItems`",
-        ]);
-        expect(await d.text("f")).eq("1");
-    });
+    it(
+        "a property a list doesn't have names nothing, and one its items lack names nothing",
+        { tags: principle("COLL-2") },
+        async () => {
+            const d = await load(
+                `${P}<p name="a">$P.xs.text</p><p name="b">$poly.vertices.x</p><p name="c">$P.xs.numComponents</p><p name="d">$P.xs[2].numItems</p><p name="e">$poly.vertices[2].numItems</p><p name="f">$poly.vertices[2].x</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0200: `$P.xs.text` names nothing: a `<list>` has no property `text` of its own. For its text, write `<text>$P.xs</text>`.",
+                "doenet-w0200: `$poly.vertices.x` names nothing: a `<list>` has no property `x` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$poly.vertices[1].x`.",
+                "doenet-w0200: `$P.xs.numComponents` names nothing: a `<list>` counts its items with `numItems`, not `numComponents`. Write `$P.xs.numItems`.",
+                "doenet-w0104: No referent found for reference: `$P.xs[2].numItems`",
+                "doenet-w0104: No referent found for reference: `$poly.vertices[2].numItems`",
+            ]);
+            expect(await d.text("f")).eq("1");
+        },
+    );
 });

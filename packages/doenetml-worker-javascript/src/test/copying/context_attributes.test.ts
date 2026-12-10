@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     clickComponent,
     movePoint,
@@ -135,38 +136,50 @@ async function referenceGrid(attribute: string) {
 
 describe("Fixed and fixLocation of references @group4", () => {
     for (const attribute of ["fixed", "fixLocation"]) {
-        it(`every form of reference has the ${attribute} of its source or where it sits`, async () => {
-            const results = await referenceGrid(attribute);
-            for (const [settingName, , sourceFixed] of SOURCE_SETTINGS) {
-                for (const [containerName, , , containerFixes] of CONTAINERS) {
-                    REFERENCES.forEach(([tag, how, reference], i) => {
-                        const key = `${settingName} ${containerName} ${i}`;
-                        if (!(key in results)) {
-                            return;
-                        }
-                        // an unlinked copy has the source's attribute as
-                        // its own, which decides; of a prop, none
-                        const copyOfProp =
-                            how === "copy" && reference.includes(".");
-                        const expected =
-                            how !== "copy"
-                                ? sourceFixed || containerFixes
-                                : copyOfProp || settingName === "unset"
-                                  ? containerFixes
-                                  : sourceFixed;
-                        expect(
-                            results[key],
-                            `<${tag} ${how}="${reference}"/>, source ${settingName}, in ${containerName}`,
-                        ).eq(expected);
-                    });
+        it(
+            `every form of reference has the ${attribute} of its source or where it sits`,
+            { tags: principle("CTX-7", "CTX-9") },
+            async () => {
+                const results = await referenceGrid(attribute);
+                for (const [settingName, , sourceFixed] of SOURCE_SETTINGS) {
+                    for (const [
+                        containerName,
+                        ,
+                        ,
+                        containerFixes,
+                    ] of CONTAINERS) {
+                        REFERENCES.forEach(([tag, how, reference], i) => {
+                            const key = `${settingName} ${containerName} ${i}`;
+                            if (!(key in results)) {
+                                return;
+                            }
+                            // an unlinked copy has the source's attribute as
+                            // its own, which decides; of a prop, none
+                            const copyOfProp =
+                                how === "copy" && reference.includes(".");
+                            const expected =
+                                how !== "copy"
+                                    ? sourceFixed || containerFixes
+                                    : copyOfProp || settingName === "unset"
+                                      ? containerFixes
+                                      : sourceFixed;
+                            expect(
+                                results[key],
+                                `<${tag} ${how}="${reference}"/>, source ${settingName}, in ${containerName}`,
+                            ).eq(expected);
+                        });
+                    }
                 }
-            }
-        });
+            },
+        );
     }
 
-    it("a tag made as another type from a point fixed by its graph is fixed (CTX-7)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a tag made as another type from a point fixed by its graph is fixed (CTX-7)",
+        { tags: principle("CTX-7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph fixed><point name="P">(1,2)</point></graph>
     <vector extend="$P" name="v" />
     <math extend="$P" name="m" />
@@ -174,20 +187,27 @@ describe("Fixed and fixLocation of references @group4", () => {
     <text extend="$m" name="u" />
     <text copy="$u" name="w" />
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["v", "m", "t", "u", "w"]) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .fixed,
-                name,
-            ).eq(true);
-        }
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (const name of ["v", "m", "t", "u", "w"]) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .fixed,
+                    name,
+                ).eq(true);
+            }
+        },
+    );
 
-    it("a tag made as another type from a list entry is fixed as the entry's source is (CTX-7, #2239)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a tag made as another type from a list entry is fixed as the entry's source is (CTX-7, #2239)",
+        { tags: principle("CTX-7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="ml"><math fixed>a</math><math>b</math></mathList>
     <pointList name="pl"><point fixLocation>(1,2)</point><point>(3,4)</point></pointList>
     <group name="g"><math fixed>c</math><math>d</math></group>
@@ -201,30 +221,34 @@ describe("Fixed and fixLocation of references @group4", () => {
     <math extend="$pl[1]" name="p1" />
     <math extend="$pl[2]" name="p2" />
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const value = async (name: string, attribute: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues[
-                attribute
-            ];
-        for (const [name, fixed] of [
-            ["t1", true],
-            ["t2", false],
-            ["c1", true],
-            ["c2", false],
-        ] as const) {
-            expect(await value(name, "fixed"), name).eq(fixed);
-        }
-        for (const [name, fixLocation] of [
-            ["x1", true],
-            ["x2", false],
-            ["p1", true],
-            ["p2", false],
-        ] as const) {
-            expect(await value(name, "fixLocation"), name).eq(fixLocation);
-            expect(await value(name, "fixed"), name).eq(false);
-        }
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const value = async (name: string, attribute: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues[
+                    attribute
+                ];
+            for (const [name, fixed] of [
+                ["t1", true],
+                ["t2", false],
+                ["c1", true],
+                ["c2", false],
+            ] as const) {
+                expect(await value(name, "fixed"), name).eq(fixed);
+            }
+            for (const [name, fixLocation] of [
+                ["x1", true],
+                ["x2", false],
+                ["p1", true],
+                ["p2", false],
+            ] as const) {
+                expect(await value(name, "fixLocation"), name).eq(fixLocation);
+                expect(await value(name, "fixed"), name).eq(false);
+            }
+        },
+    );
 
     it("a reference's own attribute decides, as a component's does", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1328,17 +1352,21 @@ describe("Fixed and fixLocation of references @group4", () => {
     // `<sort>`, is an entry of it that is fixed, and fixed in place, as the
     // entry's source is (CTX-7, #2538), for every list type, and so is an
     // entry of a list holding that list in turn.
-    describe("a reference to one list entry among a list's children is fixed as the entry's source is (#2538)", () => {
-        for (const [list, tag, a, b] of [
-            ["mathList", "math", "1", "2"],
-            ["numberList", "number", "1", "2"],
-            ["textList", "text", "a", "b"],
-            ["booleanList", "boolean", "true", "false"],
-            ["pointList", "point", "(1,2)", "(3,4)"],
-        ]) {
-            it(list, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+    describe(
+        "a reference to one list entry among a list's children is fixed as the entry's source is (#2538)",
+        { tags: principle("CTX-7") },
+        () => {
+            for (const [list, tag, a, b] of [
+                ["mathList", "math", "1", "2"],
+                ["numberList", "number", "1", "2"],
+                ["textList", "text", "a", "b"],
+                ["booleanList", "boolean", "true", "false"],
+                ["pointList", "point", "(1,2)", "(3,4)"],
+            ]) {
+                it(list, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <${list} name="l"><${tag} fixed fixLocation>${a}</${tag}><${tag}>${b}</${tag}></${list}>
     <${list} name="l2">$l[1] $l[2]</${list}>
     <sort name="s">$l[1] $l[2]</sort>
@@ -1350,55 +1378,57 @@ describe("Fixed and fixLocation of references @group4", () => {
     <${tag} name="e1" extend="$l2[1]"/><${tag} name="e2" extend="$l2[2]"/>
     <${tag} name="e3" extend="$s[1]"/>
     `,
+                        },
+                    );
+                    const components = (core as any).core._components;
+                    // A `<booleanList>` sorts `false` first; the others keep
+                    // the order written.
+                    const sorted =
+                        list === "booleanList" ? [false, true] : [true, false];
+                    const expected: Record<string, boolean[]> = {
+                        l2: [true, false],
+                        s: sorted,
+                        l3: [true, false],
+                        l4: [true, false],
+                        s2: sorted,
+                        l5: [true, false],
+                        // an unlinked copy pastes the references
+                        l6: [true, false],
+                    };
+                    for (const [name, value] of Object.entries(expected)) {
+                        const sv =
+                            components[await resolvePathToNodeIdx(name)]
+                                .stateValues;
+                        expect(await sv.entryFixed, name).eqls(value);
+                        expect(await sv.entryFixLocation, name).eqls(value);
+                    }
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    for (const [name, value] of Object.entries({
+                        e1: true,
+                        e2: false,
+                        e3: sorted[0],
+                    })) {
+                        const sv =
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues;
+                        expect([sv.fixed, sv.fixLocation], name).eqls([
+                            value,
+                            value,
+                        ]);
+                    }
                 });
-                const components = (core as any).core._components;
-                // A `<booleanList>` sorts `false` first; the others keep
-                // the order written.
-                const sorted =
-                    list === "booleanList" ? [false, true] : [true, false];
-                const expected: Record<string, boolean[]> = {
-                    l2: [true, false],
-                    s: sorted,
-                    l3: [true, false],
-                    l4: [true, false],
-                    s2: sorted,
-                    l5: [true, false],
-                    // an unlinked copy pastes the references
-                    l6: [true, false],
-                };
-                for (const [name, value] of Object.entries(expected)) {
-                    const sv =
-                        components[await resolvePathToNodeIdx(name)]
-                            .stateValues;
-                    expect(await sv.entryFixed, name).eqls(value);
-                    expect(await sv.entryFixLocation, name).eqls(value);
-                }
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                for (const [name, value] of Object.entries({
-                    e1: true,
-                    e2: false,
-                    e3: sorted[0],
-                })) {
-                    const sv =
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues;
-                    expect([sv.fixed, sv.fixLocation], name).eqls([
-                        value,
-                        value,
-                    ]);
-                }
-            });
-        }
+            }
 
-        it(
-            "follows the source's fixed, and which entry is referenced, as they change",
-            { tags: ["internal"] },
-            async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            it(
+                "follows the source's fixed, and which entry is referenced, as they change",
+                { tags: ["internal"] },
+                async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <booleanInput name="b" prefill="true" />
     <mathInput name="i" prefill="1" />
     <mathList name="l"><math fixed="$b">1</math><math>2</math></mathList>
@@ -1406,66 +1436,67 @@ describe("Fixed and fixLocation of references @group4", () => {
     <sort name="s">$l2</sort>
     <mathList name="l3">$l[$i]</mathList>
     `,
-                });
-                const components = (core as any).core._components;
-                async function check(expected: Record<string, boolean[]>) {
-                    for (const [name, value] of Object.entries(expected)) {
-                        const sv =
-                            components[await resolvePathToNodeIdx(name)]
-                                .stateValues;
-                        expect(await sv.entryFixed, name).eqls(value);
+                        },
+                    );
+                    const components = (core as any).core._components;
+                    async function check(expected: Record<string, boolean[]>) {
+                        for (const [name, value] of Object.entries(expected)) {
+                            const sv =
+                                components[await resolvePathToNodeIdx(name)]
+                                    .stateValues;
+                            expect(await sv.entryFixed, name).eqls(value);
+                        }
                     }
-                }
-                await check({
-                    l2: [true, false],
-                    s: [true, false],
-                    l3: [true],
-                });
+                    await check({
+                        l2: [true, false],
+                        s: [true, false],
+                        l3: [true],
+                    });
 
-                await updateBooleanInputValue({
-                    boolean: false,
-                    componentIdx: await resolvePathToNodeIdx("b"),
-                    core,
-                });
-                await check({
-                    l2: [false, false],
-                    s: [false, false],
-                    l3: [false],
-                });
-
-                await updateBooleanInputValue({
-                    boolean: true,
-                    componentIdx: await resolvePathToNodeIdx("b"),
-                    core,
-                });
-                await check({
-                    l2: [true, false],
-                    s: [true, false],
-                    l3: [true],
-                });
-
-                for (const [latex, fixed] of [
-                    ["2", false],
-                    ["3", false],
-                    ["1", true],
-                ] as const) {
-                    await updateMathInputValue({
-                        latex,
-                        componentIdx: await resolvePathToNodeIdx("i"),
+                    await updateBooleanInputValue({
+                        boolean: false,
+                        componentIdx: await resolvePathToNodeIdx("b"),
                         core,
                     });
-                    expect(
-                        await components[await resolvePathToNodeIdx("l3")]
-                            .stateValues.entryFixed,
-                        latex,
-                    ).eqls([fixed]);
-                }
-            },
-        );
+                    await check({
+                        l2: [false, false],
+                        s: [false, false],
+                        l3: [false],
+                    });
 
-        it("a property, an entry of a sequence and an entry of a fixed list", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+                    await updateBooleanInputValue({
+                        boolean: true,
+                        componentIdx: await resolvePathToNodeIdx("b"),
+                        core,
+                    });
+                    await check({
+                        l2: [true, false],
+                        s: [true, false],
+                        l3: [true],
+                    });
+
+                    for (const [latex, fixed] of [
+                        ["2", false],
+                        ["3", false],
+                        ["1", true],
+                    ] as const) {
+                        await updateMathInputValue({
+                            latex,
+                            componentIdx: await resolvePathToNodeIdx("i"),
+                            core,
+                        });
+                        expect(
+                            await components[await resolvePathToNodeIdx("l3")]
+                                .stateValues.entryFixed,
+                            latex,
+                        ).eqls([fixed]);
+                    }
+                },
+            );
+
+            it("a property, an entry of a sequence and an entry of a fixed list", async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <point name="P" fixed>(1,2)</point>
     <point name="Q" fixLocation>(3,4)</point>
     <sequence name="seq" from="1" to="3"/>
@@ -1475,30 +1506,32 @@ describe("Fixed and fixLocation of references @group4", () => {
     <sort name="s">$nl</sort>
     <mathList name="m">x $ml</mathList>
     `,
+                });
+                const components = (core as any).core._components;
+                const expected: Record<string, [boolean[], boolean[]]> = {
+                    l: [
+                        [true, false, true, true, true],
+                        [false, true, false, false, false],
+                    ],
+                    s: [
+                        [true, true],
+                        [false, false],
+                    ],
+                    m: [
+                        [false, true, true],
+                        [false, false, false],
+                    ],
+                };
+                for (const [name, [fixed, fixLocation]] of Object.entries(
+                    expected,
+                )) {
+                    const sv =
+                        components[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    expect(await sv.entryFixed, name).eqls(fixed);
+                    expect(await sv.entryFixLocation, name).eqls(fixLocation);
+                }
             });
-            const components = (core as any).core._components;
-            const expected: Record<string, [boolean[], boolean[]]> = {
-                l: [
-                    [true, false, true, true, true],
-                    [false, true, false, false, false],
-                ],
-                s: [
-                    [true, true],
-                    [false, false],
-                ],
-                m: [
-                    [false, true, true],
-                    [false, false, false],
-                ],
-            };
-            for (const [name, [fixed, fixLocation]] of Object.entries(
-                expected,
-            )) {
-                const sv =
-                    components[await resolvePathToNodeIdx(name)].stateValues;
-                expect(await sv.entryFixed, name).eqls(fixed);
-                expect(await sv.entryFixLocation, name).eqls(fixLocation);
-            }
-        });
-    });
+        },
+    );
 });

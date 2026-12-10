@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { submitAnswer, updateMathInputValue } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -541,7 +542,7 @@ describe("Document tag tests @group4", async () => {
     // attribute (`doenet-e0003`), the first one written being kept.
     it(
         "an attribute a document doesn't have is an error at the attribute, and the document loads",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-4", "DIAG-5"), "internal"] },
         async () => {
             for (const [doenetML, code, marked] of [
                 [

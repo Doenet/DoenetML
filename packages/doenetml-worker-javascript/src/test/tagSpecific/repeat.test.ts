@@ -8,6 +8,7 @@ import {
     updateValue,
 } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -1965,16 +1966,19 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(true);
     });
 
-    it("repeat iterates over combination of list, group, sequence, components, and string", async () => {
-        // A group of one component stands for it; a group of several is one
-        // item, which is content, so beside numbers it is an error at load
-        // (COLL-5, #2567).
-        for (const [group, ok] of [
-            ["<numberList>3 4</numberList>", true],
-            ["<number>3</number><number>4</number>", false],
-        ] as const) {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it(
+        "repeat iterates over combination of list, group, sequence, components, and string",
+        { tags: principle("COLL-5") },
+        async () => {
+            // A group of one component stands for it; a group of several is one
+            // item, which is content, so beside numbers it is an error at load
+            // (COLL-5, #2567).
+            for (const [group, ok] of [
+                ["<numberList>3 4</numberList>", true],
+                ["<number>3</number><number>4</number>", false],
+            ] as const) {
+                let { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <setup>
         <mathList name="ml">1 2</mathList>
         <group name="g">${group}</group>
@@ -1986,27 +1990,29 @@ describe("Repeat tag tests @group1", async () => {
         <number name="number">$n^2</number>
     </repeat>
     `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            if (!ok) {
-                expect(
-                    getDiagnosticsByType(core).errors.map((e) => e.code),
-                ).eqls(["doenet-e0081"]);
-                continue;
+                if (!ok) {
+                    expect(
+                        getDiagnosticsByType(core).errors.map((e) => e.code),
+                    ).eqls(["doenet-e0081"]);
+                    continue;
+                }
+                for (let i = 1; i <= 9; i++) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`r[${i}].number`)
+                        ].stateValues.value,
+                    ).eq(i ** 2);
+                }
             }
-            for (let i = 1; i <= 9; i++) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`r[${i}].number`)]
-                        .stateValues.value,
-                ).eq(i ** 2);
-            }
-        }
-    });
+        },
+    );
 
     it("repeat over a for that mixes components and list references", async () => {
         // The items of `for` are numbered the way they are shown. (A group

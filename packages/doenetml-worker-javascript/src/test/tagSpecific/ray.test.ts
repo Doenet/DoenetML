@@ -3,6 +3,7 @@ import type { Expression, Tree } from "math-expressions";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     movePoint,
     moveRay,
@@ -3318,9 +3319,12 @@ describe("Ray Tag Tests @group1", function () {
         await check_items();
     });
 
-    it("change ray by binding to values", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change ray by binding to values",
+        { tags: principle("INT-1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <ray name="v" />
   <ray name="v2" extend="$v" />
 
@@ -3337,86 +3341,87 @@ describe("Ray Tag Tests @group1", function () {
   </p>
 
   `,
-        });
-
-        let t = [0, 0];
-        let h = [1, 0];
-        let d = [1, 0];
-
-        async function check_items() {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            check_ray_htd({
-                componentIdx: await resolvePathToNodeIdx("v"),
-                h,
-                t,
-                d,
-                stateVariables,
             });
-            check_ray_htd({
-                componentIdx: await resolvePathToNodeIdx("v2"),
-                h,
-                t,
-                d,
-                stateVariables,
-            });
-        }
-        await check_items();
 
-        // change through using alt ray
-        h = [6, 9];
-        d = [6, 9];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivh"),
-            latex: "\\langle 6,9 \\rangle",
-            core,
-        });
-        await check_items();
+            let t = [0, 0];
+            let h = [1, 0];
+            let d = [1, 0];
 
-        // change endpoint using alt ray, shifts entire ray
-        t = [-3, 7];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivt"),
-            latex: "\\langle -3,7 \\rangle",
-            core,
-        });
-        await check_items();
+            async function check_items() {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                check_ray_htd({
+                    componentIdx: await resolvePathToNodeIdx("v"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+                check_ray_htd({
+                    componentIdx: await resolvePathToNodeIdx("v2"),
+                    h,
+                    t,
+                    d,
+                    stateVariables,
+                });
+            }
+            await check_items();
 
-        // change direction using alt ray, through shifts accordingly
-        d = [-4, 1];
-        h[0] = t[0] + d[0];
-        h[1] = t[1] + d[1];
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("mivd"),
-            latex: "\\langle -4,1 \\rangle",
-            core,
-        });
-        await check_items();
-
-        // cannot change dimension through direction, endpoint or through,
-        // of the ray or a copy: the edit snaps back, rather than keeping
-        // the first coordinates (INT-1, D85 item 6)
-        for (const [name, latex] of [
-            ["mivd", "(9,8,7)"],
-            ["mivt", "(-5,-6,-7)"],
-            ["mivh", "(9,-9,7)"],
-            ["miv2h", "(0,1,2,3)"],
-            ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
-            // Note: =4 as third component is intentional
-            ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
-        ]) {
+            // change through using alt ray
+            h = [6, 9];
+            d = [6, 9];
             await updateMathInputValue({
-                componentIdx: await resolvePathToNodeIdx(name),
-                latex,
+                componentIdx: await resolvePathToNodeIdx("mivh"),
+                latex: "\\langle 6,9 \\rangle",
                 core,
             });
             await check_items();
-        }
-    });
+
+            // change endpoint using alt ray, shifts entire ray
+            t = [-3, 7];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivt"),
+                latex: "\\langle -3,7 \\rangle",
+                core,
+            });
+            await check_items();
+
+            // change direction using alt ray, through shifts accordingly
+            d = [-4, 1];
+            h[0] = t[0] + d[0];
+            h[1] = t[1] + d[1];
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("mivd"),
+                latex: "\\langle -4,1 \\rangle",
+                core,
+            });
+            await check_items();
+
+            // cannot change dimension through direction, endpoint or through,
+            // of the ray or a copy: the edit snaps back, rather than keeping
+            // the first coordinates (INT-1, D85 item 6)
+            for (const [name, latex] of [
+                ["mivd", "(9,8,7)"],
+                ["mivt", "(-5,-6,-7)"],
+                ["mivh", "(9,-9,7)"],
+                ["miv2h", "(0,1,2,3)"],
+                ["miv2t", "\\langle 2, 4, 6, 8 \\rangle"],
+                // Note: =4 as third component is intentional
+                ["miv2d", "\\langle -8, -6, =4, -2 \\rangle"],
+            ]) {
+                await updateMathInputValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    latex,
+                    core,
+                });
+                await check_items();
+            }
+        },
+    );
 
     it("ray with through and endpoint, endpoint constrained to grid", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -17,6 +17,7 @@ import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -111,24 +112,35 @@ describe("Circular reference tests @group2", async () => {
     ];
 
     for (const [description, doenetML, error] of selfReferentialAttributes) {
-        it(`${description} is an error at load`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([error]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is an error at load`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([error]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // Two components, each excluding a value the other has yet to produce:
     // the same cycle, drawn across a pair rather than closed on one component.
     // Both ends are errors.
-    it("mutually referential excludes are each an error at load", async () => {
-        const { errors, rest } = await errorsAndRest(`
+    it(
+        "mutually referential excludes are each an error at load",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(`
     <selectFromSequence name="a" from="1" to="10" exclude="$b[1]"/>
     <selectFromSequence name="b" from="1" to="10" exclude="$a[1]"/>
     `);
-        expect(errors).eqls(["doenet-e0005 2:60-65", "doenet-e0005 3:60-65"]);
-        expect(rest).eq("rest");
-    });
+            expect(errors).eqls([
+                "doenet-e0005 2:60-65",
+                "doenet-e0005 3:60-65",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
     // An attribute that only displays or styles what the composite makes is
     // not read when it is made, so a reference to it there is not a cycle.
@@ -185,54 +197,80 @@ function errorsAt(core: any) {
  * own must still be searched once the target gets them.
  */
 describe("Circular references through children and extend @group2", async () => {
-    it("a text that contains a reference to itself", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<text name="t">$t</text>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:16-18"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a text that contains a reference to itself",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<text name="t">$t</text>`,
+            );
+            expect(errors).eqls(["doenet-e0005 1:16-18"]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("two texts that reference each other", async () => {
-        const { errors, rest, core } = await errorsAndRest(`
+    it(
+        "two texts that reference each other",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest, core } = await errorsAndRest(`
     <text name="t1">$t2</text>
     <text name="t2">$t1</text>
     `);
-        expect(errors).eqls(["doenet-e0005 2:21-24", "doenet-e0005 3:21-24"]);
-        expect(
-            getDiagnosticsByType(core).errors.map((error) => error.message),
-        ).eqls([
-            "Circular dependency detected involving `<text>` component.",
-            "Circular dependency detected involving `<text>` component.",
-        ]);
-        expect(rest).eq("rest");
-    });
+            expect(errors).eqls([
+                "doenet-e0005 2:21-24",
+                "doenet-e0005 3:21-24",
+            ]);
+            expect(
+                getDiagnosticsByType(core).errors.map((error) => error.message),
+            ).eqls([
+                "Circular dependency detected involving `<text>` component.",
+                "Circular dependency detected involving `<text>` component.",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("a number and a math that reference each other", async () => {
-        const { errors, rest } = await errorsAndRest(`
+    it(
+        "a number and a math that reference each other",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(`
     <number name="a">$m</number>
     <math name="m">$a+1</math>
     `);
-        expect(errors).eqls(["doenet-e0005 2:22-24", "doenet-e0005 3:20-22"]);
-        expect(rest).eq("rest");
-    });
+            expect(errors).eqls([
+                "doenet-e0005 2:22-24",
+                "doenet-e0005 3:20-22",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("two maths that extend each other", async () => {
-        const { errors, rest } = await errorsAndRest(`
+    it(
+        "two maths that extend each other",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(`
     <math extend="$b1" name="b2" />
     <math extend="$b2" name="b1" />
     `);
-        expect(errors).eqls(["doenet-e0005 2:5-36", "doenet-e0005 3:5-36"]);
-        expect(rest).eq("rest");
-    });
+            expect(errors).eqls(["doenet-e0005 2:5-36", "doenet-e0005 3:5-36"]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("a mathInput prefilled with its own value", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<mathInput name="mi" prefill="$mi.value" />`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:31-40"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a mathInput prefilled with its own value",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<mathInput name="mi" prefill="$mi.value" />`,
+            );
+            expect(errors).eqls(["doenet-e0005 1:31-40"]);
+            expect(rest).eq("rest");
+        },
+    );
 
     it(
         "a long chain of references is not a cycle",
@@ -304,66 +342,98 @@ describe("Circular references through children and extend @group2", async () => 
  */
 describe("Reference cycles decided at load @group2", async () => {
     // B29
-    it("a math that indexes itself", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<math name="m">(1, $m[2])</math>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:20-25"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a math that indexes itself",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<math name="m">(1, $m[2])</math>`,
+            );
+            expect(errors).eqls(["doenet-e0005 1:20-25"]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("a math written with copyWithState of itself, or of a math reading it", async () => {
-        const self = await errorsAndRest(`<math name="z" copyWithState="$z"/>`);
-        expect(self.errors).eqls(["doenet-e0005 1:1-36"]);
-        expect(self.rest).eq("rest");
-        const pair = await errorsAndRest(
-            `<math name="a" copyWithState="$b"/><math name="b">$a</math>`,
-        );
-        expect(pair.errors).eqls([
-            "doenet-e0005 1:1-36",
-            "doenet-e0005 1:51-53",
-        ]);
-        expect(pair.rest).eq("rest");
-    });
+    it(
+        "a math written with copyWithState of itself, or of a math reading it",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const self = await errorsAndRest(
+                `<math name="z" copyWithState="$z"/>`,
+            );
+            expect(self.errors).eqls(["doenet-e0005 1:1-36"]);
+            expect(self.rest).eq("rest");
+            const pair = await errorsAndRest(
+                `<math name="a" copyWithState="$b"/><math name="b">$a</math>`,
+            );
+            expect(pair.errors).eqls([
+                "doenet-e0005 1:1-36",
+                "doenet-e0005 1:51-53",
+            ]);
+            expect(pair.rest).eq("rest");
+        },
+    );
 
-    it("a math that extends itself", async () => {
-        const { errors, rest, core } = await errorsAndRest(
-            `<math name="z" extend="$z"/>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:1-29"]);
-        expect(getDiagnosticsByType(core).errors[0].message).eq(
-            "Circular dependency detected involving `<math>` component.",
-        );
-        expect(rest).eq("rest");
-    });
+    it(
+        "a math that extends itself",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest, core } = await errorsAndRest(
+                `<math name="z" extend="$z"/>`,
+            );
+            expect(errors).eqls(["doenet-e0005 1:1-29"]);
+            expect(getDiagnosticsByType(core).errors[0].message).eq(
+                "Circular dependency detected involving `<math>` component.",
+            );
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("two maths that read each other", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<math name="z1">$z2</math><math name="z2">$z1</math>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:17-20", "doenet-e0005 1:43-46"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "two maths that read each other",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<math name="z1">$z2</math><math name="z2">$z1</math>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:17-20",
+                "doenet-e0005 1:43-46",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("a reference to a component on a cycle reports nothing more", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<math name="z1">$z2</math><math name="z2">$z1</math><math name="w">$z1</math>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:17-20", "doenet-e0005 1:43-46"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a reference to a component on a cycle reports nothing more",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<math name="z1">$z2</math><math name="z2">$z1</math><math name="w">$z1</math>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:17-20",
+                "doenet-e0005 1:43-46",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("each error names the type its reference is of, whatever the order written", async () => {
-        const { core } = await errorsAndRest(
-            `<math name="a" extend="$b"/><math name="b">$a</math>`,
-        );
-        expect(
-            getDiagnosticsByType(core).errors.map((error) => error.message),
-        ).eqls([
-            "Circular dependency detected involving `<math>` component.",
-            "Circular dependency detected involving `<math>` component.",
-        ]);
-    });
+    it(
+        "each error names the type its reference is of, whatever the order written",
+        { tags: principle("NAME-7") },
+        async () => {
+            const { core } = await errorsAndRest(
+                `<math name="a" extend="$b"/><math name="b">$a</math>`,
+            );
+            expect(
+                getDiagnosticsByType(core).errors.map((error) => error.message),
+            ).eqls([
+                "Circular dependency detected involving `<math>` component.",
+                "Circular dependency detected involving `<math>` component.",
+            ]);
+        },
+    );
 
     // A label that is content, not the label of what holds it, is part of
     // that value.
@@ -379,11 +449,15 @@ describe("Reference cycles decided at load @group2", async () => {
             "doenet-e0005 1:21-24",
         ],
     ]) {
-        it(description, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([error]);
-            expect(rest).eq("rest");
-        });
+        it(
+            description,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([error]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // What is written in a reference made as a composite is part of what it
@@ -392,88 +466,150 @@ describe("Reference cycles decided at load @group2", async () => {
         ["extend", 90],
         ["copy", 88],
     ] as const) {
-        it(`a group written with ${form}, holding a reference to itself`, async () => {
-            const { errors, rest } = await errorsAndRest(
-                `<group name="s"><math>1</math></group><group name="g" ${form}="$s"><math>$g</math></group>`,
-            );
-            expect(errors).eqls([
-                `doenet-e0005 1:39-${end}`,
-                `doenet-e0005 1:${end - 17}-${end - 15}`,
-            ]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `a group written with ${form}, holding a reference to itself`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(
+                    `<group name="s"><math>1</math></group><group name="g" ${form}="$s"><math>$g</math></group>`,
+                );
+                expect(errors).eqls([
+                    `doenet-e0005 1:39-${end}`,
+                    `doenet-e0005 1:${end - 17}-${end - 15}`,
+                ]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
-    it("a group extend holding a reference to itself, in a case not shown yet", async () => {
-        const { errors, core, resolvePathToNodeIdx } = await errorsAndRest(
-            `<booleanInput name="b"/><group name="s"><math>1</math></group><conditionalContent><case condition="$b"><group name="g" extend="$s"><math>$g</math></group></case></conditionalContent>`,
-        );
-        expect(errors).toHaveLength(2);
-        expect(errors.every((error) => error.startsWith("doenet-e0005"))).true;
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
-
-    it("a text holding a reference to itself inside an em, in a case not shown yet", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent><case condition="$b"><text name="t"><em>$t</em></text></case></conditionalContent>`,
+    it(
+        "a group extend holding a reference to itself, in a case not shown yet",
+        { tags: principle("NAME-7", "DIAG-7") },
+        async () => {
+            const { errors, core, resolvePathToNodeIdx } = await errorsAndRest(
+                `<booleanInput name="b"/><group name="s"><math>1</math></group><conditionalContent><case condition="$b"><group name="g" extend="$s"><math>$g</math></group></case></conditionalContent>`,
             );
-        expect(errors).eqls(["doenet-e0005 1:85-87"]);
-        expect(rest).eq("rest");
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
+            expect(errors).toHaveLength(2);
+            expect(errors.every((error) => error.startsWith("doenet-e0005")))
+                .true;
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(errors);
+        },
+    );
 
-    it("a cycle in a setup is found", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<setup><math name="a">$b</math><math name="b">$a</math></setup>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:23-25", "doenet-e0005 1:47-49"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a text holding a reference to itself inside an em, in a case not shown yet",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent><case condition="$b"><text name="t"><em>$t</em></text></case></conditionalContent>`,
+                );
+            expect(errors).eqls(["doenet-e0005 1:85-87"]);
+            expect(rest).eq("rest");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(errors);
+        },
+    );
+
+    it(
+        "a cycle in a setup is found",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<setup><math name="a">$b</math><math name="b">$a</math></setup>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:23-25",
+                "doenet-e0005 1:47-49",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
     // An extend of a composite that makes its content makes nothing of what
     // is written in it, which is its own error, not a cycle.
-    it("children written in an extend of a repeat are an error, not a cycle", async () => {
-        const { core, rest } = await errorsAndRest(
-            `<repeat for="1 2" valueName="v" name="x"><text>$v</text></repeat><repeat extend="$x" name="x2"><text>$x2</text></repeat>`,
-        );
-        expect(
-            getDiagnosticsByType(core).errors.map((error) => error.code),
-        ).eqls(["doenet-e0057"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "children written in an extend of a repeat are an error, not a cycle",
+        { tags: principle("DIAG-5") },
+        async () => {
+            const { core, rest } = await errorsAndRest(
+                `<repeat for="1 2" valueName="v" name="x"><text>$v</text></repeat><repeat extend="$x" name="x2"><text>$x2</text></repeat>`,
+            );
+            expect(
+                getDiagnosticsByType(core).errors.map((error) => error.code),
+            ).eqls(["doenet-e0057"]);
+            expect(rest).eq("rest");
+        },
+    );
 
-    it("a module extend holding a reference to itself", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<module name="md"><math>1</math></module><module name="m2" extend="$md"><math>$m2</math></module>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:42-98", "doenet-e0005 1:79-82"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a module extend holding a reference to itself",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<module name="md"><math>1</math></module><module name="m2" extend="$md"><math>$m2</math></module>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:42-98",
+                "doenet-e0005 1:79-82",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
     // B32: before, the extends gave nothing at load, and switching the case
     // on reported `doenet-e0005` at one of them, and, with an `<else>`, an
     // uncoded error.
     for (const withElse of [false, true]) {
-        it(`two conditionalContents extending each other${withElse ? ", with an else" : ""}`, async () => {
-            const otherwise = (value: number) =>
-                withElse ? `<else><math>${value}</math></else>` : "";
-            const { errors, rest, core, resolvePathToNodeIdx } =
-                await errorsAndRest(`<booleanInput name="b"/>
+        it(
+            `two conditionalContents extending each other${withElse ? ", with an else" : ""}`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+            async () => {
+                const otherwise = (value: number) =>
+                    withElse ? `<else><math>${value}</math></else>` : "";
+                const { errors, rest, core, resolvePathToNodeIdx } =
+                    await errorsAndRest(`<booleanInput name="b"/>
 <conditionalContent name="c1"><case condition="$b"><math extend="$c2"/></case>${otherwise(1)}</conditionalContent>
 <conditionalContent name="c2"><case condition="$b"><math extend="$c1"/></case>${otherwise(2)}</conditionalContent>
 `);
-            const atLoad = ["doenet-e0005 2:52-72", "doenet-e0005 3:52-72"];
+                const atLoad = ["doenet-e0005 2:52-72", "doenet-e0005 3:52-72"];
+                expect(errors).eqls(atLoad);
+                expect(rest).eq("rest");
+
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                expect(errorsAt(core)).eqls(atLoad);
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                expect(errorsAt(core)).eqls(atLoad);
+            },
+        );
+    }
+
+    it(
+        "a cycle in a case not shown yet is reported at load",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(`<booleanInput name="b"/>
+<conditionalContent><case condition="$b"><text name="t1">$t2</text><text name="t2">$t1</text></case></conditionalContent>
+`);
+            const atLoad = ["doenet-e0005 2:58-61", "doenet-e0005 2:84-87"];
             expect(errors).eqls(atLoad);
             expect(rest).eq("rest");
 
@@ -483,68 +619,53 @@ describe("Reference cycles decided at load @group2", async () => {
                 core,
             });
             expect(errorsAt(core)).eqls(atLoad);
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(errorsAt(core)).eqls(atLoad);
-        });
-    }
+        },
+    );
 
-    it("a cycle in a case not shown yet is reported at load", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(`<booleanInput name="b"/>
-<conditionalContent><case condition="$b"><text name="t1">$t2</text><text name="t2">$t1</text></case></conditionalContent>
-`);
-        const atLoad = ["doenet-e0005 2:58-61", "doenet-e0005 2:84-87"];
-        expect(errors).eqls(atLoad);
-        expect(rest).eq("rest");
-
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(atLoad);
-    });
-
-    it("a cycle through a reference in a case not shown yet is reported at load", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(`<mathInput name="i" prefill="1"/>
+    it(
+        "a cycle through a reference in a case not shown yet is reported at load",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(`<mathInput name="i" prefill="1"/>
 <number name="n">
   <conditionalContent condition="$i=1">1</conditionalContent>
   <conditionalContent condition="$i=2">$n+1</conditionalContent>
 </number>
 `);
-        const atLoad = ["doenet-e0005 4:40-42"];
-        expect(errors).eqls(atLoad);
-        expect(rest).eq("rest");
+            const atLoad = ["doenet-e0005 4:40-42"];
+            expect(errors).eqls(atLoad);
+            expect(rest).eq("rest");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(atLoad);
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(atLoad);
+        },
+    );
 
-    it("a cycle in a repeat's template is reported once, at load", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(`<mathInput name="n" prefill="0"/>
+    it(
+        "a cycle in a repeat's template is reported once, at load",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(`<mathInput name="n" prefill="0"/>
 <repeatForSequence length="$n"><math name="a">$b</math><math name="b">$a</math></repeatForSequence>
 `);
-        const atLoad = ["doenet-e0005 2:47-49", "doenet-e0005 2:71-73"];
-        expect(errors).eqls(atLoad);
-        expect(rest).eq("rest");
+            const atLoad = ["doenet-e0005 2:47-49", "doenet-e0005 2:71-73"];
+            expect(errors).eqls(atLoad);
+            expect(rest).eq("rest");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(atLoad);
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(atLoad);
+        },
+    );
 
     // The edges the load-time check does not draw, as they may read nothing
     // of what is written where the reference is.
@@ -622,46 +743,58 @@ describe("Reference cycles decided at load @group2", async () => {
  * changes the case (D14, NAME-7, DIAG-4, DIAG-5, DIAG-7).
  */
 describe("Cycles through a property, an attribute, an index or a branch name, decided at load @group2", async () => {
-    it("a number or a text reading its own value", async () => {
-        const number = await errorsAndRest(
-            `<number name="n">$n.value</number>`,
-        );
-        expect(number.errors).eqls(["doenet-e0005 1:18-26"]);
-        expect(number.rest).eq("rest");
-        const text = await errorsAndRest(`<text name="t">$t.value</text>`);
-        expect(text.errors).eqls(["doenet-e0005 1:16-24"]);
-        expect(text.rest).eq("rest");
-    });
-
-    it("a text reading its own value, in a case not shown yet", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent condition="$b"><text name="t">$t.value</text></conditionalContent>`,
+    it(
+        "a number or a text reading its own value",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const number = await errorsAndRest(
+                `<number name="n">$n.value</number>`,
             );
-        expect(errors).eqls(["doenet-e0005 1:75-83"]);
-        expect(rest).eq("rest");
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
+            expect(number.errors).eqls(["doenet-e0005 1:18-26"]);
+            expect(number.rest).eq("rest");
+            const text = await errorsAndRest(`<text name="t">$t.value</text>`);
+            expect(text.errors).eqls(["doenet-e0005 1:16-24"]);
+            expect(text.rest).eq("rest");
+        },
+    );
 
-    it("a number reading its own value in a case that turns true", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<mathInput name="i" prefill="1"/><number name="n"><conditionalContent condition="$i=1">1</conditionalContent><conditionalContent condition="$i=2">$n.value+1</conditionalContent></number>`,
-            );
-        expect(errors).eqls(["doenet-e0005 1:147-155"]);
-        expect(rest).eq("rest");
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
+    it(
+        "a text reading its own value, in a case not shown yet",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent condition="$b"><text name="t">$t.value</text></conditionalContent>`,
+                );
+            expect(errors).eqls(["doenet-e0005 1:75-83"]);
+            expect(rest).eq("rest");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(errors);
+        },
+    );
+
+    it(
+        "a number reading its own value in a case that turns true",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<mathInput name="i" prefill="1"/><number name="n"><conditionalContent condition="$i=1">1</conditionalContent><conditionalContent condition="$i=2">$n.value+1</conditionalContent></number>`,
+                );
+            expect(errors).eqls(["doenet-e0005 1:147-155"]);
+            expect(rest).eq("rest");
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            expect(errorsAt(core)).eqls(errors);
+        },
+    );
 
     // Every property listed as made from what is written in the tag
     // (`PROPERTIES_READ`), each found to be circular when the document ran.
@@ -708,12 +841,16 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
                 continue;
             }
             const doenetML = `<${tag} name="x">${contentOf[tag] ?? "a"} $x.${property}</${tag}>`;
-            it(`a property made from what is written: ${doenetML}`, async () => {
-                const { errors, rest } = await errorsAndRest(doenetML);
-                expect(errors).toHaveLength(1);
-                expect(errors[0]).toMatch(/^doenet-e0005 /);
-                expect(rest).eq("rest");
-            });
+            it(
+                `a property made from what is written: ${doenetML}`,
+                { tags: principle("NAME-7", "DIAG-5") },
+                async () => {
+                    const { errors, rest } = await errorsAndRest(doenetML);
+                    expect(errors).toHaveLength(1);
+                    expect(errors[0]).toMatch(/^doenet-e0005 /);
+                    expect(rest).eq("rest");
+                },
+            );
         }
     }
 
@@ -746,79 +883,109 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
             ...attributes.map((attribute) => [attribute, "$x"]),
         ]) {
             const doenetML = `<${tag} name="x" ${attribute}="${read}">${children}</${tag}>`;
-            it(`an input made from itself: ${doenetML}`, async () => {
-                const { errors, rest } = await errorsAndRest(doenetML);
-                expect(errors).toHaveLength(1);
-                expect(errors[0]).toMatch(/^doenet-e0005 /);
-                expect(rest).eq("rest");
-            });
+            it(
+                `an input made from itself: ${doenetML}`,
+                { tags: principle("NAME-7", "DIAG-5") },
+                async () => {
+                    const { errors, rest } = await errorsAndRest(doenetML);
+                    expect(errors).toHaveLength(1);
+                    expect(errors[0]).toMatch(/^doenet-e0005 /);
+                    expect(rest).eq("rest");
+                },
+            );
         }
     }
 
-    it("a mathInput prefilled with a math that reads it", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<mathInput name="mi" prefill="$x"/><math name="x">$mi.value+1</math>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:31-33", "doenet-e0005 1:51-60"]);
-        expect(rest).eq("rest");
-    });
-
-    it("a number whose index into a list reads the number", async () => {
-        // the reference, and the reference in its index
-        const { errors, rest } = await errorsAndRest(
-            `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:57-63", "doenet-e0005 1:60-62"]);
-        expect(rest).eq("rest");
-    });
-
-    it("a math, a text or a boolean whose index reads it", async () => {
-        // Before, these loaded with the error at the index's reference only,
-        // a blank where the reference is and a warning that the index did not
-        // work out to a number (`doenet-w0163`); now the reference is on the
-        // cycle too, and the tag holding it is the error.
-        for (const [doenetML, componentType] of [
-            [`<math name="m">(1,2)</math><math name="i">$m[$i]</math>`, "math"],
-            [
-                `<numberList name="l">1 2 3</numberList><text name="i">$l[$i]</text>`,
-                "text",
-            ],
-            [
-                `<numberList name="l">1 2 3</numberList><boolean name="i">$l[$i]</boolean>`,
-                "boolean",
-            ],
-        ]) {
-            const { errors, rest, core, resolvePathToNodeIdx } =
-                await errorsAndRest(doenetML);
-            expect(errors).toHaveLength(2);
-            expect(rest).eq("rest");
-            const diagnostics = getDiagnosticsByType(core);
-            expect(diagnostics.errors[1].message).eq(
-                `Circular dependency detected involving \`<${componentType}>\` component.`,
+    it(
+        "a mathInput prefilled with a math that reads it",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<mathInput name="mi" prefill="$x"/><math name="x">$mi.value+1</math>`,
             );
-            expect(diagnostics.warnings).toHaveLength(0);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            expect(errors).eqls([
+                "doenet-e0005 1:31-33",
+                "doenet-e0005 1:51-60",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
+
+    it(
+        "a number whose index into a list reads the number",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            // the reference, and the reference in its index
+            const { errors, rest } = await errorsAndRest(
+                `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:57-63",
+                "doenet-e0005 1:60-62",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
+
+    it(
+        "a math, a text or a boolean whose index reads it",
+        { tags: principle("NAME-7", "DIAG-5") },
+        async () => {
+            // Before, these loaded with the error at the index's reference only,
+            // a blank where the reference is and a warning that the index did not
+            // work out to a number (`doenet-w0163`); now the reference is on the
+            // cycle too, and the tag holding it is the error.
+            for (const [doenetML, componentType] of [
+                [
+                    `<math name="m">(1,2)</math><math name="i">$m[$i]</math>`,
+                    "math",
+                ],
+                [
+                    `<numberList name="l">1 2 3</numberList><text name="i">$l[$i]</text>`,
+                    "text",
+                ],
+                [
+                    `<numberList name="l">1 2 3</numberList><boolean name="i">$l[$i]</boolean>`,
+                    "boolean",
+                ],
+            ]) {
+                const { errors, rest, core, resolvePathToNodeIdx } =
+                    await errorsAndRest(doenetML);
+                expect(errors).toHaveLength(2);
+                expect(rest).eq("rest");
+                const diagnostics = getDiagnosticsByType(core);
+                expect(diagnostics.errors[1].message).eq(
+                    `Circular dependency detected involving \`<${componentType}>\` component.`,
+                );
+                expect(diagnostics.warnings).toHaveLength(0);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("i")]
+                        .componentType,
+                ).eq("_error");
+            }
+        },
+    );
+
+    it(
+        "the error at a reference in an index names the type of what it is of",
+        { tags: principle("NAME-7", "DIAG-3") },
+        async () => {
+            // not the `<integer>` the index is made, which is not written
+            const { core } = await errorsAndRest(
+                `<numberList name="l">1 2 3</numberList><number name="n">$l[$n]</number>`,
             );
             expect(
-                stateVariables[await resolvePathToNodeIdx("i")].componentType,
-            ).eq("_error");
-        }
-    });
-
-    it("the error at a reference in an index names the type of what it is of", async () => {
-        // not the `<integer>` the index is made, which is not written
-        const { core } = await errorsAndRest(
-            `<numberList name="l">1 2 3</numberList><number name="n">$l[$n]</number>`,
-        );
-        expect(
-            getDiagnosticsByType(core).errors.map((error) => error.message),
-        ).eqls([
-            "Circular dependency detected involving `<numberList>` component.",
-            "Circular dependency detected involving `<number>` component.",
-        ]);
-    });
+                getDiagnosticsByType(core).errors.map((error) => error.message),
+            ).eqls([
+                "Circular dependency detected involving `<numberList>` component.",
+                "Circular dependency detected involving `<number>` component.",
+            ]);
+        },
+    );
 
     // An index reads its entry and what decides where it is, so an entry
     // may read an earlier entry of its own list (D79, #2685).
@@ -843,155 +1010,203 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     });
 
     // Before, the document failed to load with an internal error.
-    it("an index into a math written with extend, in it", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<math name="m">1</math><math name="m2" extend="$m">$m2[1]</math>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:24-65", "doenet-e0005 1:52-58"]);
-        expect(rest).eq("rest");
-    });
-
-    it("a name every case declares, read by what one case's reads", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">$y</math></case><else><math name="x">1</math></else></conditionalContent><math name="y">$cc.x</math>`,
+    it(
+        "an index into a math written with extend, in it",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<math name="m">1</math><math name="m2" extend="$m">$m2[1]</math>`,
             );
-        expect(errors).eqls(["doenet-e0005 1:91-93", "doenet-e0005 1:179-184"]);
-        expect(rest).eq("rest");
-        for (const value of [true, false]) {
+            expect(errors).eqls([
+                "doenet-e0005 1:24-65",
+                "doenet-e0005 1:52-58",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
+
+    it(
+        "a name every case declares, read by what one case's reads",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">$y</math></case><else><math name="x">1</math></else></conditionalContent><math name="y">$cc.x</math>`,
+                );
+            expect(errors).eqls([
+                "doenet-e0005 1:91-93",
+                "doenet-e0005 1:179-184",
+            ]);
+            expect(rest).eq("rest");
+            for (const value of [true, false]) {
+                await updateBooleanInputValue({
+                    boolean: value,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                expect(errorsAt(core)).eqls(errors);
+            }
+        },
+    );
+
+    it(
+        "a name every case declares, read through a property",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent><case condition="$b"><text name="x">$y.value</text></case><else><text name="x">a</text></else></conditionalContent><text name="y">$x.value</text>`,
+                );
+            expect(errors).eqls([
+                "doenet-e0005 1:81-89",
+                "doenet-e0005 1:175-183",
+            ]);
+            expect(rest).eq("rest");
             await updateBooleanInputValue({
-                boolean: value,
+                boolean: true,
                 componentIdx: await resolvePathToNodeIdx("b"),
                 core,
             });
             expect(errorsAt(core)).eqls(errors);
-        }
-    });
-
-    it("a name every case declares, read through a property", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent><case condition="$b"><text name="x">$y.value</text></case><else><text name="x">a</text></else></conditionalContent><text name="y">$x.value</text>`,
-            );
-        expect(errors).eqls(["doenet-e0005 1:81-89", "doenet-e0005 1:175-183"]);
-        expect(rest).eq("rest");
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
+        },
+    );
 
     // Before, the variant that picked the first option did not finish
     // loading (D39).
-    it("a name every option of a one-pick select declares, in every variant", async () => {
-        for (const requestedVariantIndex of [1, 2, 3, 4]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<select name="s"><option><math name="x">$y</math></option><option><math name="x">1</math></option></select><math name="y">$x</math><p name="p">rest</p>`,
-                requestedVariantIndex,
-            });
-            expect(errorsAt(core)).eqls([
-                "doenet-e0005 1:41-43",
-                "doenet-e0005 1:123-125",
-            ]);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq("rest");
-        }
-    });
+    it(
+        "a name every option of a one-pick select declares, in every variant",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            for (const requestedVariantIndex of [1, 2, 3, 4]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<select name="s"><option><math name="x">$y</math></option><option><math name="x">1</math></option></select><math name="y">$x</math><p name="p">rest</p>`,
+                    requestedVariantIndex,
+                });
+                expect(errorsAt(core)).eqls([
+                    "doenet-e0005 1:41-43",
+                    "doenet-e0005 1:123-125",
+                ]);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq("rest");
+            }
+        },
+    );
 
     // A reference in a case is there only while that case is shown, so it
     // names what its own case declares, not what the others do.
-    it("a name every case declares, read from within a case, from the other case's", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">$cc.y</math><math name="y">1</math></case><else><math name="x">2</math><math name="y">$cc.x</math></else></conditionalContent><p name="out">$cc.x, $cc.y</p>`,
+    it(
+        "a name every case declares, read from within a case, from the other case's",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">$cc.y</math><math name="y">1</math></case><else><math name="x">2</math><math name="y">$cc.x</math></else></conditionalContent><p name="out">$cc.x, $cc.y</p>`,
+                );
+            expect(errors).eqls([]);
+            expect(rest).eq("rest");
+            for (const [value, shown] of [
+                [true, "1, 1"],
+                [false, "2, 2"],
+            ] as const) {
+                await updateBooleanInputValue({
+                    boolean: value,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("out")]
+                        .stateValues.text,
+                ).eq(shown);
+                expect(errorsAt(core)).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "a name every option of a one-pick select declares, read from within an option, from the other option's",
+        { tags: principle("DIAG-7") },
+        async () => {
+            for (const requestedVariantIndex of [1, 2]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<select name="s"><option><math name="x">$s.y</math><math name="y">1</math></option><option><math name="x">2</math><math name="y">$s.x</math></option></select><p name="out">$s.x, $s.y</p>`,
+                    requestedVariantIndex,
+                });
+                expect(errorsAt(core)).eqls([]);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("out")]
+                        .stateValues.text,
+                ).oneOf(["1, 1", "2, 2"]);
+            }
+        },
+    );
+
+    it(
+        "a name every case declares, read from an attribute within a case, from the other case's",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            for (const value of [true, false]) {
+                const { errors, rest } = await errorsAndRest(
+                    `<boolean name="b">${value}</boolean><conditionalContent name="cc"><case condition="$b"><p><mathInput name="x" prefill="$cc.y"/></p><mathInput name="y"/></case><else><mathInput name="x"/><mathInput name="y" prefill="$cc.x"/></else></conditionalContent>`,
+                );
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            }
+            // within one case, still a cycle
+            const { errors, rest } = await errorsAndRest(
+                `<conditionalContent name="cc"><case condition="false"><mathInput name="x" prefill="$cc.y"/><math name="y">$cc.x</math></case><else><mathInput name="x"/><math name="y">1</math></else></conditionalContent>`,
             );
-        expect(errors).eqls([]);
-        expect(rest).eq("rest");
-        for (const [value, shown] of [
-            [true, "1, 1"],
-            [false, "2, 2"],
-        ] as const) {
+            expect(errors).eqls([
+                "doenet-e0005 1:84-89",
+                "doenet-e0005 1:107-112",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
+
+    it(
+        "a name every case declares, read from within a case, from its own case's",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<conditionalContent name="cc"><case condition="false"><math name="x">$cc.x+1</math></case><else><math name="x">1</math></else></conditionalContent>`,
+            );
+            expect(errors).eqls(["doenet-e0005 1:70-75"]);
+            expect(rest).eq("rest");
+        },
+    );
+
+    it(
+        "a paragraph holding a reference to itself, in a case not shown yet",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+        async () => {
+            const { errors, rest, core, resolvePathToNodeIdx } =
+                await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent condition="$b"><p name="q">a $q</p></conditionalContent>`,
+                );
+            expect(errors).eqls(["doenet-e0005 1:74-76"]);
+            expect(rest).eq("rest");
             await updateBooleanInputValue({
-                boolean: value,
+                boolean: true,
                 componentIdx: await resolvePathToNodeIdx("b"),
                 core,
             });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("out")].stateValues
-                    .text,
-            ).eq(shown);
-            expect(errorsAt(core)).eqls([]);
-        }
-    });
-
-    it("a name every option of a one-pick select declares, read from within an option, from the other option's", async () => {
-        for (const requestedVariantIndex of [1, 2]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<select name="s"><option><math name="x">$s.y</math><math name="y">1</math></option><option><math name="x">2</math><math name="y">$s.x</math></option></select><p name="out">$s.x, $s.y</p>`,
-                requestedVariantIndex,
-            });
-            expect(errorsAt(core)).eqls([]);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("out")].stateValues
-                    .text,
-            ).oneOf(["1, 1", "2, 2"]);
-        }
-    });
-
-    it("a name every case declares, read from an attribute within a case, from the other case's", async () => {
-        for (const value of [true, false]) {
-            const { errors, rest } = await errorsAndRest(
-                `<boolean name="b">${value}</boolean><conditionalContent name="cc"><case condition="$b"><p><mathInput name="x" prefill="$cc.y"/></p><mathInput name="y"/></case><else><mathInput name="x"/><mathInput name="y" prefill="$cc.x"/></else></conditionalContent>`,
-            );
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        }
-        // within one case, still a cycle
-        const { errors, rest } = await errorsAndRest(
-            `<conditionalContent name="cc"><case condition="false"><mathInput name="x" prefill="$cc.y"/><math name="y">$cc.x</math></case><else><mathInput name="x"/><math name="y">1</math></else></conditionalContent>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:84-89", "doenet-e0005 1:107-112"]);
-        expect(rest).eq("rest");
-    });
-
-    it("a name every case declares, read from within a case, from its own case's", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<conditionalContent name="cc"><case condition="false"><math name="x">$cc.x+1</math></case><else><math name="x">1</math></else></conditionalContent>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:70-75"]);
-        expect(rest).eq("rest");
-    });
-
-    it("a paragraph holding a reference to itself, in a case not shown yet", async () => {
-        const { errors, rest, core, resolvePathToNodeIdx } =
-            await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent condition="$b"><p name="q">a $q</p></conditionalContent>`,
-            );
-        expect(errors).eqls(["doenet-e0005 1:74-76"]);
-        expect(rest).eq("rest");
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(errorsAt(core)).eqls(errors);
-    });
+            expect(errorsAt(core)).eqls(errors);
+        },
+    );
 
     // the same for the other tags whose content is their children
     for (const [tag, doenetML] of [
@@ -1000,23 +1215,34 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         ["section", `<section name="q"><p>a $q</p></section>`],
         ["title", `<section name="q"><title>a $q</title></section>`],
     ]) {
-        it(`a ${tag} holding a reference to itself, in a case not shown yet`, async () => {
-            const { errors, rest } = await errorsAndRest(
-                `<booleanInput name="b"/><conditionalContent condition="$b">${doenetML}</conditionalContent>`,
-            );
-            expect(errors).toHaveLength(1);
-            expect(errors[0]).toMatch(/^doenet-e0005 /);
-            expect(rest).eq("rest");
-        });
+        it(
+            `a ${tag} holding a reference to itself, in a case not shown yet`,
+            { tags: principle("NAME-7", "DIAG-5", "DIAG-7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(
+                    `<booleanInput name="b"/><conditionalContent condition="$b">${doenetML}</conditionalContent>`,
+                );
+                expect(errors).toHaveLength(1);
+                expect(errors[0]).toMatch(/^doenet-e0005 /);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
-    it("two paragraphs holding references to each other", async () => {
-        const { errors, rest } = await errorsAndRest(
-            `<p name="q">a $r</p><p name="r">$q</p>`,
-        );
-        expect(errors).eqls(["doenet-e0005 1:15-17", "doenet-e0005 1:33-35"]);
-        expect(rest).eq("rest");
-    });
+    it(
+        "two paragraphs holding references to each other",
+        { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                `<p name="q">a $r</p><p name="r">$q</p>`,
+            );
+            expect(errors).eqls([
+                "doenet-e0005 1:15-17",
+                "doenet-e0005 1:33-35",
+            ]);
+            expect(rest).eq("rest");
+        },
+    );
 
     // Before, the `copy` and `copyWithState` forms stopped the document; the
     // `extend` form was an error at load already.
@@ -1025,13 +1251,17 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         ["copyWithState", 52],
         ["extend", 45],
     ] as const) {
-        it(`a math written with ${form} of the group it is in`, async () => {
-            const { errors, rest } = await errorsAndRest(
-                `<group name="g"><math name="a" ${form}="$g"/></group>`,
-            );
-            expect(errors).eqls([`doenet-e0005 1:17-${end}`]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `a math written with ${form} of the group it is in`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(
+                    `<group name="g"><math name="a" ${form}="$g"/></group>`,
+                );
+                expect(errors).eqls([`doenet-e0005 1:17-${end}`]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // What these read is not what is written where the reference is.
@@ -1342,11 +1572,15 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         ],
     ];
     for (const [item, description, doenetML, expected] of cycles) {
-        it(`${item}: ${description} is an error at load`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls(expected);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${item}: ${description} is an error at load`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(expected);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // Valid DoenetML beside each: what these read is not the reference.
@@ -1676,12 +1910,16 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
     for (const [tag, { attributes }] of ATTRIBUTES_READ) {
         for (const attribute of attributes) {
             const doenetML = `<${tag} name="x" ${attribute}="$x">${attributeContent[tag] ?? ""}</${tag}>`;
-            it(`an attribute made from the tag: ${doenetML}`, async () => {
-                const { errors, rest } = await errorsAndRest(doenetML);
-                expect(errors).toHaveLength(1);
-                expect(errors[0]).toMatch(/^doenet-e0005 /);
-                expect(rest).eq("rest");
-            });
+            it(
+                `an attribute made from the tag: ${doenetML}`,
+                { tags: principle("NAME-7", "DIAG-5") },
+                async () => {
+                    const { errors, rest } = await errorsAndRest(doenetML);
+                    expect(errors).toHaveLength(1);
+                    expect(errors[0]).toMatch(/^doenet-e0005 /);
+                    expect(rest).eq("rest");
+                },
+            );
         }
     }
 
@@ -1702,31 +1940,35 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             `<repeat name="r" for="1 2" valueName="v"><math>$v+$r[1]</math></repeat>`,
         ],
     ]) {
-        it(`${description}, in a case not shown yet, is an error at load`, async () => {
-            const { core, resolvePathToNodeIdx, errors, rest } =
-                await errorsAndRest(
-                    `<booleanInput name="b"/><conditionalContent condition="$b">${doenetML}</conditionalContent>`,
+        it(
+            `${description}, in a case not shown yet, is an error at load`,
+            { tags: principle("NAME-7", "DIAG-5", "DIAG-7") },
+            async () => {
+                const { core, resolvePathToNodeIdx, errors, rest } =
+                    await errorsAndRest(
+                        `<booleanInput name="b"/><conditionalContent condition="$b">${doenetML}</conditionalContent>`,
+                    );
+                expect(errors.length).toBeGreaterThan(0);
+                expect(
+                    errors.every((error) => error.startsWith("doenet-e0005 ")),
+                ).eq(true);
+                expect(rest).eq("rest");
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                expect(errorsAt(core)).eqls(errors);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            expect(errors.length).toBeGreaterThan(0);
-            expect(
-                errors.every((error) => error.startsWith("doenet-e0005 ")),
-            ).eq(true);
-            expect(rest).eq("rest");
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(errorsAt(core)).eqls(errors);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq("rest");
-        });
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq("rest");
+            },
+        );
     }
 });
 
@@ -1804,11 +2046,15 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
     }
     for (const [tag, written] of containers) {
         const doenetML = written.replace("GRAPH", graph);
-        it(`a ${tag} holding an extend of a point whose label holds it is an error at load`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls(at(doenetML, ["$b", "$q"]));
-            expect(rest).eq("rest");
-        });
+        it(
+            `a ${tag} holding an extend of a point whose label holds it is an error at load`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(at(doenetML, ["$b", "$q"]));
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // The same containers, holding the point `b` itself (written with
@@ -1827,17 +2073,21 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
                     "GRAPH",
                     '<graph><point name="a"><label>$q</label></point></graph>',
                 );
-            it(`a ${tag} holding a point written with ${how} whose label holds the ${tag} is an error at load`, async () => {
-                const backstopWas = setLoadCycleBackstop(false);
-                try {
-                    const { core } = await createTestCore({
-                        doenetML: held,
-                    });
-                    expect(errorsAt(core)).eqls(at(held, [point, "$q"]));
-                } finally {
-                    setLoadCycleBackstop(backstopWas);
-                }
-            });
+            it(
+                `a ${tag} holding a point written with ${how} whose label holds the ${tag} is an error at load`,
+                { tags: principle("NAME-7", "DIAG-4", "DIAG-7") },
+                async () => {
+                    const backstopWas = setLoadCycleBackstop(false);
+                    try {
+                        const { core } = await createTestCore({
+                            doenetML: held,
+                        });
+                        expect(errorsAt(core)).eqls(at(held, [point, "$q"]));
+                    } finally {
+                        setLoadCycleBackstop(backstopWas);
+                    }
+                },
+            );
             const notACycle =
                 award +
                 written
@@ -1879,24 +2129,29 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
         ["ref", '<ref name="h" to="https://doenet.org">a $h</ref>'],
         ["graph", '<graph name="h"><text>$h</text></graph>'],
     ]) {
-        it(`a reference to a ${tag} written in it is an error at load`, async () => {
-            const backstopWas = setLoadCycleBackstop(false);
-            try {
-                const { core, errors, rest } = await errorsAndRest(doenetML);
-                expect(errors).eqls(at(doenetML, ["$h"]));
-                // The load check names the container; the check when the
-                // document runs, which caught a `<graph>`'s before it was
-                // listed, names no tag ("Circular dependency detected.").
-                expect(
-                    getDiagnosticsByType(core).errors.map((e) => e.message),
-                ).eqls([
-                    `Circular dependency detected involving \`<${tag}>\` component.`,
-                ]);
-                expect(rest).eq("rest");
-            } finally {
-                setLoadCycleBackstop(backstopWas);
-            }
-        });
+        it(
+            `a reference to a ${tag} written in it is an error at load`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+            async () => {
+                const backstopWas = setLoadCycleBackstop(false);
+                try {
+                    const { core, errors, rest } =
+                        await errorsAndRest(doenetML);
+                    expect(errors).eqls(at(doenetML, ["$h"]));
+                    // The load check names the container; the check when the
+                    // document runs, which caught a `<graph>`'s before it was
+                    // listed, names no tag ("Circular dependency detected.").
+                    expect(
+                        getDiagnosticsByType(core).errors.map((e) => e.message),
+                    ).eqls([
+                        `Circular dependency detected involving \`<${tag}>\` component.`,
+                    ]);
+                    expect(rest).eq("rest");
+                } finally {
+                    setLoadCycleBackstop(backstopWas);
+                }
+            },
+        );
     }
 
     // Whether a component is fixed, or its location is, reads its own
@@ -1936,11 +2191,15 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
             ["$P.fixLocation"],
         ],
     ] as [string, string, string[]][]) {
-        it(`${description} is an error at load`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls(at(doenetML, references));
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is an error at load`,
+            { tags: principle("NAME-7", "DIAG-4", "DIAG-5") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls(at(doenetML, references));
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // A tag written with `extend` or `copy` holds the label of what it is
@@ -1966,31 +2225,37 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
             for (const how of ["extend", "copy", "copyWithState"]) {
                 const tag = `<${shape} name="b" ${how}="$a"/>`;
                 const doenetML = `${container}${tag}${close}<graph><${shape} name="a"${attributes}><label>$q</label></${shape}></graph>`;
-                it(`a ${shape} written with ${how} in ${container} holding its target's label holding the container is an error at load`, async () => {
-                    // Found by the load check, not by the run-time backstop
-                    // nor by the check for a shadow of itself when the copy
-                    // is expanded, which names no component type and warns
-                    // of what the label then holds: each error names the
-                    // type of the component in error, and nothing warns.
-                    const backstopWas = setLoadCycleBackstop(false);
-                    try {
-                        const { core, errors, rest } =
-                            await errorsAndRest(doenetML);
-                        expect(errors).eqls(at(doenetML, [tag, "$q"]));
-                        expect(rest).eq("rest");
-                        expect(
-                            getDiagnosticsByType(core).errors.map(
-                                (error) => error.message,
-                            ),
-                        ).eqls([
-                            `Circular dependency detected involving \`<${shape}>\` component.`,
-                            `Circular dependency detected involving \`<${container.match(/<(\w+) name="q"/)![1]}>\` component.`,
-                        ]);
-                        expect(getDiagnosticsByType(core).warnings).eqls([]);
-                    } finally {
-                        setLoadCycleBackstop(backstopWas);
-                    }
-                });
+                it(
+                    `a ${shape} written with ${how} in ${container} holding its target's label holding the container is an error at load`,
+                    { tags: principle("NAME-7", "DIAG-4", "DIAG-5", "DIAG-7") },
+                    async () => {
+                        // Found by the load check, not by the run-time backstop
+                        // nor by the check for a shadow of itself when the copy
+                        // is expanded, which names no component type and warns
+                        // of what the label then holds: each error names the
+                        // type of the component in error, and nothing warns.
+                        const backstopWas = setLoadCycleBackstop(false);
+                        try {
+                            const { core, errors, rest } =
+                                await errorsAndRest(doenetML);
+                            expect(errors).eqls(at(doenetML, [tag, "$q"]));
+                            expect(rest).eq("rest");
+                            expect(
+                                getDiagnosticsByType(core).errors.map(
+                                    (error) => error.message,
+                                ),
+                            ).eqls([
+                                `Circular dependency detected involving \`<${shape}>\` component.`,
+                                `Circular dependency detected involving \`<${container.match(/<(\w+) name="q"/)![1]}>\` component.`,
+                            ]);
+                            expect(getDiagnosticsByType(core).warnings).eqls(
+                                [],
+                            );
+                        } finally {
+                            setLoadCycleBackstop(backstopWas);
+                        }
+                    },
+                );
             }
         }
     }
@@ -3373,65 +3638,69 @@ describe("Composites whose replacements never settle @group2", async () => {
 });
 
 describe("Composites that queue each other in turn @group2", async () => {
-    it("are both reported and stopped", { tags: ["internal"] }, async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi" prefill="1"/>
+    it(
+        "are both reported and stopped",
+        { tags: [...principle("NAME-7"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="mi" prefill="1"/>
 <conditionalContent name="a" condition="$mi > 1"><p>big</p></conditionalContent>
 <conditionalContent name="b" condition="$mi > 1"><p>big</p></conditionalContent>`,
-        });
-        const miIdx = await resolvePathToNodeIdx("mi");
-        const aIdx = await resolvePathToNodeIdx("a");
-        const bIdx = await resolvePathToNodeIdx("b");
-
-        const ConditionalContent = (
-            await import("../../components/ConditionalContent")
-        ).default;
-        const original = ConditionalContent.calculateReplacementChanges;
-        const spy = vi
-            .spyOn(ConditionalContent, "calculateReplacementChanges")
-            .mockImplementation(async function (this: any, args: any) {
-                // Each asks for the other to be updated.
-                core.core!.updateInfo.compositesToUpdateReplacements.add(
-                    args.component.componentIdx === aIdx ? bIdx : aIdx,
-                );
-                return original.call(this, args);
             });
-        try {
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: miIdx,
-                core,
-            });
-        } finally {
-            spy.mockRestore();
-        }
+            const miIdx = await resolvePathToNodeIdx("mi");
+            const aIdx = await resolvePathToNodeIdx("a");
+            const bIdx = await resolvePathToNodeIdx("b");
 
-        expect([
-            core.core!._components[aIdx].isInErrorState,
-            core.core!._components[bIdx].isInErrorState,
-        ]).eqls([true, true]);
-        expect(
-            getDiagnosticsByType(core).errors.map((e) => [
-                e.code,
-                e.position?.start.line,
-            ]),
-        ).eqls([
-            ["doenet-e0005", 2],
-            ["doenet-e0005", 3],
-        ]);
-        // A loop that only a bug in a composite makes is caught after load,
-        // which the end-of-load assertion reports (DIAG-7).
-        expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
-            "doenet-e0005",
-            "doenet-e0005",
-        ]);
-    });
+            const ConditionalContent = (
+                await import("../../components/ConditionalContent")
+            ).default;
+            const original = ConditionalContent.calculateReplacementChanges;
+            const spy = vi
+                .spyOn(ConditionalContent, "calculateReplacementChanges")
+                .mockImplementation(async function (this: any, args: any) {
+                    // Each asks for the other to be updated.
+                    core.core!.updateInfo.compositesToUpdateReplacements.add(
+                        args.component.componentIdx === aIdx ? bIdx : aIdx,
+                    );
+                    return original.call(this, args);
+                });
+            try {
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: miIdx,
+                    core,
+                });
+            } finally {
+                spy.mockRestore();
+            }
+
+            expect([
+                core.core!._components[aIdx].isInErrorState,
+                core.core!._components[bIdx].isInErrorState,
+            ]).eqls([true, true]);
+            expect(
+                getDiagnosticsByType(core).errors.map((e) => [
+                    e.code,
+                    e.position?.start.line,
+                ]),
+            ).eqls([
+                ["doenet-e0005", 2],
+                ["doenet-e0005", 3],
+            ]);
+            // A loop that only a bug in a composite makes is caught after load,
+            // which the end-of-load assertion reports (DIAG-7).
+            expect(takeErrorsReportedAfterLoad().map((e) => e.code)).eqls([
+                "doenet-e0005",
+                "doenet-e0005",
+            ]);
+        },
+    );
 });
 
 describe("A composite that queues itself on every pass @group2", async () => {
     it(
         "is reported as circular at its own position and stopped, and the document keeps working",
-        { tags: ["internal"] },
+        { tags: [...principle("NAME-7", "DIAG-4", "DIAG-5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<mathInput name="mi" prefill="1"/>
@@ -3568,98 +3837,102 @@ describe("Composites in a loop that none can be singled out of @group2", async (
  * point copied the label holding it, without end, and hung the worker
  * (Doenet/DoenetML#2643 item 1).
  */
-describe("A point read where a value is read, in its own label through an extend @group2", async () => {
-    it("shows the point's coordinates, and follows them", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<graph>
+describe(
+    "A point read where a value is read, in its own label through an extend @group2",
+    { tags: principle("VAL-10") },
+    async () => {
+        it("shows the point's coordinates, and follows them", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<graph>
 <point name="a">(1,2)<label>$b</label></point>
 <point name="b" extend="$a"/>
 <point name="c">(3,4)<label>at <text>$d</text></label></point>
 <point name="d" extend="$c"/>
 </graph>`,
+            });
+            async function labels() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return Promise.all(
+                    ["a", "b", "c", "d"].map(
+                        async (name) =>
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.label,
+                    ),
+                );
+            }
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            expect(await labels()).eqls([
+                "\\(\\left( 1, 2 \\right)\\)",
+                "\\(\\left( 1, 2 \\right)\\)",
+                "at (3, 4)",
+                "at (3, 4)",
+            ]);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("b"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("c"),
+                x: 7,
+                y: 8,
+                core,
+            });
+            expect(await labels()).eqls([
+                "\\(\\left( 5, 6 \\right)\\)",
+                "\\(\\left( 5, 6 \\right)\\)",
+                "at (7, 8)",
+                "at (7, 8)",
+            ]);
         });
-        async function labels() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return Promise.all(
-                ["a", "b", "c", "d"].map(
-                    async (name) =>
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.label,
-                ),
-            );
-        }
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        expect(await labels()).eqls([
-            "\\(\\left( 1, 2 \\right)\\)",
-            "\\(\\left( 1, 2 \\right)\\)",
-            "at (3, 4)",
-            "at (3, 4)",
-        ]);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("b"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("c"),
-            x: 7,
-            y: 8,
-            core,
-        });
-        expect(await labels()).eqls([
-            "\\(\\left( 5, 6 \\right)\\)",
-            "\\(\\left( 5, 6 \\right)\\)",
-            "at (7, 8)",
-            "at (7, 8)",
-        ]);
-    });
 
-    it("in a label, is hidden with the point; in a text, is not", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<booleanInput name="h"/>
+        it("in a label, is hidden with the point; in a text, is not", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<booleanInput name="h"/>
 <graph>
 <point name="P" hide="$h">(1,2)</point>
 <point name="Q"><label>a $P b</label></point>
 </graph>
 <text name="t">$P</text>`,
+            });
+            async function shown() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return [
+                    stateVariables[await resolvePathToNodeIdx("Q")].stateValues
+                        .label,
+                    stateVariables[await resolvePathToNodeIdx("t")].stateValues
+                        .text,
+                ];
+            }
+            expect(await shown()).eqls([
+                "a \\(\\left( 1, 2 \\right)\\) b",
+                "(1, 2)",
+            ]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await shown()).eqls(["a  b", "(1, 2)"]);
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            expect(await shown()).eqls([
+                "a \\(\\left( 1, 2 \\right)\\) b",
+                "(1, 2)",
+            ]);
         });
-        async function shown() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return [
-                stateVariables[await resolvePathToNodeIdx("Q")].stateValues
-                    .label,
-                stateVariables[await resolvePathToNodeIdx("t")].stateValues
-                    .text,
-            ];
-        }
-        expect(await shown()).eqls([
-            "a \\(\\left( 1, 2 \\right)\\) b",
-            "(1, 2)",
-        ]);
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await shown()).eqls(["a  b", "(1, 2)"]);
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        expect(await shown()).eqls([
-            "a \\(\\left( 1, 2 \\right)\\) b",
-            "(1, 2)",
-        ]);
-    });
-});
+    },
+);
 
 /**
  * An index into a list holding a list (a `<sequence>`, a reference to a
