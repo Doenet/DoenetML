@@ -33,6 +33,7 @@
         "test:group3": "npm run test:before && vitest -t '@group3'",
         "test:group4": "npm run test:before && vitest -t '^(?!.*@(?:group1|group2|group3|docsExamples))'",
         "test:docs-examples": "npm run test:before && vitest src/test/docsExamples/",
+        "trace:internal": "npm run test:before && rm -rf out/trace-internal && DOENET_TRACE_INTERNAL=out/trace-internal vitest run --exclude '**/*-bench.test.ts' --includeTaskLocation --reporter=dot; vite-node scripts/trace-internal-report.ts",
         "build": "wireit"
     },
     "wireit": {
