@@ -6,7 +6,7 @@
 //! JavaScript AST): `math-expressions-rs-wasm`'s `js_match.rs` at the
 //! revision the core pins, which the `math-expressions` crate does not
 //! export (`docs/math-expressions-requests.md`, request 4). It is copied
-//! below [`matches`] as it stands there, its default-mode entry, its tree
+//! below [`matches()`] as it stands there, its default-mode entry, its tree
 //! utilities and its tests left out.
 
 // Copied as the engine has it (request 4), its nesting kept.
@@ -38,7 +38,7 @@ pub struct PatternOpts {
     pub with_blanks: bool,
 }
 
-/// What [`matches`] found: none when the math does not match; else what
+/// What [`matches()`] found: none when the math does not match; else what
 /// each placeholder matched, in the order of the parameters (or of the
 /// pattern's blanks), the blank for one the pattern never binds.
 pub(crate) fn matches(
@@ -418,7 +418,7 @@ fn orient_relations(v: &Value) -> Value {
     Value::Array(out)
 }
 
-/// [`match_template`] with the JS `match` options honored rather than dropped.
+/// `match_template` with the JS `match` options honored rather than dropped.
 pub(crate) fn match_template_with_options(
     tree: &Value,
     pattern: &Value,
