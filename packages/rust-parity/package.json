@@ -32,7 +32,8 @@
                 "../doenetml-worker-rust/lib-doenetml-core/examples/**/*.rs",
                 "../doenetml-worker-rust/lib-rust-macros/src/**/*.rs",
                 "../doenetml-worker-javascript/src/test/**/*.test.ts",
-                "../doenetml-worker-javascript/src/test/principles/registry.ts"
+                "../doenetml-worker-javascript/src/test/principles/registry.ts",
+                "out/principles-javascript.json"
             ],
             "output": [
                 "out/parity-report.json",
