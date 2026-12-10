@@ -2,7 +2,7 @@
 //! children are, in its first variable, as the current core's
 //! `SolveEquations.js` searches them ([`crate::sym::solve`]).
 
-use super::extract_math::held_math;
+use super::math_operand::held;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::variables_of;
@@ -54,7 +54,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let max = Wire::attr(attr::maxVar, attrs.maxVar).unwrap_or_else(Wire::absent);
     let steps = Wire::attr(attr::numDiscretizationPoints, attrs.numDiscretizationPoints)
         .unwrap_or_else(|| Wire::constant(100.0));
-    let held = held_math(ctx, &mut wiring, &attrs.children)?;
+    let held = held(ctx, &mut wiring, &attrs.children)?;
     // No children: no equation, no solutions.
     let held = match held {
         Some(held) => held,

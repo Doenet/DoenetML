@@ -451,6 +451,7 @@ impl ComponentType {
             // math-operators group
             SolveEquations | EigenDecomposition => object(),
             ConvertSetToList => value(&[Math]),
+            HasSameFactoring | MatchesPattern => value(&[Boolean]),
 
             // Lists (ADR 0041).
             NumberList

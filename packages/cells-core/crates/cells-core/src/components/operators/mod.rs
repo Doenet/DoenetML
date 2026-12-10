@@ -48,6 +48,9 @@ pub(crate) mod tally;
 // math-operators group
 pub(crate) mod convert_set_to_list;
 pub(crate) mod eigen_decomposition;
+pub(crate) mod has_same_factoring;
+pub(crate) mod matches_pattern;
+mod math_operand;
 pub(crate) mod solve_equations;
 
 use crate::compile::api::{

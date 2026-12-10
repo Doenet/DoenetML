@@ -2,7 +2,7 @@
 //! square matrix, as the current core's `EigenDecomposition.js` finds
 //! them with math.js's `eigs` ([`crate::sym::eigen`]).
 
-use super::extract_math::held_math;
+use super::math_operand::held;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
@@ -33,7 +33,7 @@ component! {
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let held = match held_math(ctx, &mut wiring, &attrs.children)? {
+    let held = match held(ctx, &mut wiring, &attrs.children)? {
         Some(held) => held,
         None => wiring.hidden(Source::absent()),
     };

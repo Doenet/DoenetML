@@ -406,6 +406,12 @@ impl ComponentType {
                 ("eigenvectors", ListOf(Vector)),
                 ("numEigenvectors", Is(Integer)),
             ],
+            HasSameFactoring => &[("value", Is(Boolean))],
+            MatchesPattern => &[
+                ("value", Is(Boolean)),
+                ("patternMatches", ListOf(Math)),
+                ("numMatches", Is(Integer)),
+            ],
             ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
             Evaluate => &[
                 ("function", Is(Function)),

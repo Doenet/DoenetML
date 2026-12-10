@@ -1,7 +1,7 @@
 //! `<convertSetToList>`: a set's distinct entries as a list, as the
 //! current core's `ConvertSetToList` (`MathOperators.js`).
 
-use super::extract_math::held_math;
+use super::math_operand::held;
 use super::over_math;
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -31,7 +31,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let expr = match held_math(ctx, &mut wiring, &attrs.children)? {
+    let expr = match held(ctx, &mut wiring, &attrs.children)? {
         Some(held) => Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]),
         None => Wire::absent(),
     };

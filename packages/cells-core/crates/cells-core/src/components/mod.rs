@@ -444,6 +444,10 @@ component_types! {
     ConvertSetToList => operators::convert_set_to_list::DEFINITION,
     /// `<eigenDecomposition>`: a matrix's eigenvalues and eigenvectors.
     EigenDecomposition => operators::eigen_decomposition::DEFINITION,
+    /// `<hasSameFactoring>`: whether two maths are factored alike.
+    HasSameFactoring => operators::has_same_factoring::DEFINITION,
+    /// `<matchesPattern>`: whether a math matches a pattern.
+    MatchesPattern => operators::matches_pattern::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
