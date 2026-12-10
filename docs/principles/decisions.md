@@ -626,7 +626,7 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
   other property after a property is `＿` with `i0018`. The 20 assertions in
   `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
-  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**.
+  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**; leftovers #2852.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
@@ -3157,9 +3157,10 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
    boolean answer no longer credits "false"; `convertBoolean` counts every boolean (D67 decision
    1), with **`doenet-w0208`** for a comparison of a boolean with a number there (`$b = 1`, which
    works but reads better as `$b`); `$n = true` and `$b + 1 = 2` in a `<boolean>` are mixes; a
-   named boolean in a `<math>` keeps its value. Left (#2669): `true` split into letters in a
-   `<boolean>`'s logic (`(1 < 2) = true` is `false`), a group reached by reference not judged at
-   load, and booleans side by side. **Done by #2850:** `elementof` and `notelementof` count
+   named boolean in a `<math>` keeps its value. Left: `true` split into letters in a
+   `<boolean>`'s logic (`(1 < 2) = true` is `false`; #2669 item 10, PR 56), and, in #2854, a
+   group reached by reference not judged at load, booleans side by side (`$b $c` is a product, so
+   a mix with `w0203` by this decision) and `elementof` with a boolean operand. **Done by #2850:** `elementof` and `notelementof` count
    under `convertBoolean` (`in` is no relation: `i` times `n`), and `w0203` calls a math a math
    and spells an operator as written (`!=`, `not`, not `≠`, `¬`).
 
@@ -3617,7 +3618,7 @@ Each follows the recommendation in #2509, except where noted.
    scalar-tag wording was then refined by #2779 (`e0066` naming the branches for an item). Items 1–4
    **done by #2790** (closing #2781): a scalar tag of such a name is `e0094`; a number beside a math
    is one type, also for what a one-shown-thing shows (`<math extend="$cc"/>`); the setup row's
-   `w0107` says why. Item 5 **done by #2795** (INT-4, with shapes that keep their shape); leftovers #2800, done by #2829. Item 5: INT-4
+   `w0107` says why. Item 5 **done by #2795** (INT-4, with shapes that keep their shape); leftovers #2800, done by #2829 (leftovers #2832). Item 5: INT-4
    (amended): a drag whose writes disagree deforms the object; `rigid` keeps it whole.
    **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
    every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
@@ -3669,6 +3670,11 @@ Each follows the recommendation in #2509, except where noted.
     `categories` and a sampler's `mean`, `variance`, … stay as the collection's own properties
     (since D59 they can't collide with an item's).
 
+    **Applied (December 2026, #2833):** `<vector>`'s `xs` attribute had no property: `$v.xs` named
+    nothing, though `$P.xs` lists a point's coordinates. `$v.xs` is the displacement's entries as
+    a list, what the attribute sets and what `$v.x`, `$v.y` and `$v.z` read one at a time (the
+    head's are `$v.head.xs`, D19). A write through it goes to the displacement.
+
 Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).
 
@@ -3694,7 +3700,8 @@ each following the recommendation except where noted:
 7. **`<isNumber>` and `isnumber()` read the expression as written**, neither simplifying first
    (#1797).
 8. **Operator words in a `<boolean>` are keywords**, read without case (#1326; D51 decision 3):
-   `true AND true` is `true`.
+   `true AND true` is `true`. So are the tests `isblank()`, `isnumber()` and `isinteger()`
+   (decided December 2026): `isBlank($x)` is `isblank($x)`, as the tags `<isBlank>`, … suggest.
 9. **A one-value operator applies to each entry of a list and gives a list** (#1954; `<floor>`,
    `<abs>`, …), with lists of different lengths an error at load where known. A feature, after the
    type chain.
@@ -4041,7 +4048,7 @@ inside items and nested collections are compared; nested one-pick choosers are c
 they show (COLL-1; #2450's nested selects of texts and numbers are now `e0094`); a scalar tag of
 an item is `e0066` naming the branches; a select with no options indexed is the new error
 `doenet-e0103` (D75). Leftovers #2794, done by #2833 (an `extend` of a `<sort>` read through to
-its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag.
+its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag (#2851).
 **Decided (December 2026, #2745
 item 1):** when the every-branch rule needs a collection's item type and the load can't read
 it, it is a **warning at load**, at the reference, saying the item type can't be checked to be
@@ -4088,9 +4095,14 @@ such DoenetML. Chosen after community feedback, over keeping D37's warnings for 
    attribute. A tag that can't be made at all (`<math extend="$b"/>`, REF-5) is already an error.
 
 Revises D37 item 6 and the part of D37 that reverted #2447's errors for `w0104`/`w0105` on a tag.
-Implementation: #2674 (PR 66). **Done in part by #TBD:** a name with no referent, an ambiguous
+Implementation: #2674 (PR 66). **Done in part by #2855:** a name with no referent, an ambiguous
 name, a property the tag of its component doesn't have and a literal index below 1 (`e0104`–
-`e0106`); the other examples of item 1 remain warnings (#2674).
+`e0106`); the other examples of item 1 remain warnings (#2674). **Decided on review of #2855:**
+the tag holding a reference in error is made as before, with a blank in the reference's place, in
+its content and in an attribute; the error is shown in the reference's place, or after the outermost tag that can't
+show it (DIAG-5). What the rest of the tag then does (what credit `<award credit="$typo">`
+gives, whether `hide="$typo"` hides) is not specified: the error is loud and the author must fix
+it, so no test or principle depends on it. Leftovers #2857.
 
 ## D76. An invalid attribute is an error; an attribute ignored in deference to another is a warning (decided, November 2026)
 
@@ -4117,7 +4129,9 @@ written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>
    below the graph; decided
    December 2026, #2738 item 1): DIAG-4 puts an error at its cause, and DIAG-5 keeps what can be
    shown. `<math foo="1">x</math>` shows `x`, with `e0004` at `foo`. A module's undeclared
-   attribute too.
+   attribute too. **Amended (December 2026, on review of #2780; DIAG-8):** the error is also
+   shown: an error box follows the tag, so `<math foo="1">x</math>` shows `x` and then the box.
+   Every error shows as a box in the rendered document, so an author can't miss it (#2825).
 
 Implementation: **done by #2726** (PR 51b, closing #2675, #164): `w0187` retired, a module's
 undeclared attribute `e0004`, the new `doenet-w0217` for an attribute its mode doesn't read,
@@ -4245,16 +4259,30 @@ pinned that, and D59 carried it to list entries (`$pl[2].coords[1]`).
 1. **An index after any property selects the entries of the property's value**, by D27's rule
    for that value: entry i of a tuple or vector, row i of a matrix (`[i][j]` its entry), the
    entries of a list. So `$P.coords[1]` is `3`, `$v.displacement[1]` and `$v.head[2]` the
-   coordinates, `$m.vector[1]` the first entry, and `$pl[2].coords[1]` and `$l.coords[1]` follow
-   by D59.
+   coordinates, `$m.vector[1]` the first entry, and `$pl[2].coords[1]` of a `<pointList>` follows
+   (an index into the list, then a property of its entry). `$l.coords[1]` after a list itself is
+   not one: `coords` there is the list's own property, `w0200` by D59 (corrected on #2844).
 2. **A property whose value has no entries** (a scalar math, a number, a text, a boolean) still
    names nothing with `w0100`, as `$n.value[1]` does; an index past the entries names nothing
    as D27 says.
 3. **Writing** through such an index changes that entry of the property, through its inverse
    (ACT-2, INT), as `$P.xs[1]` does.
 
-Reverses B18's `$pl[2].coords[1]` and B27's `$l.coords[1]` (`w0100`). The converter (#2457) has
-nothing to rewrite: those references showed nothing. Implementation: #2702 (PR 78), done by #2844.
+4. **An index after an alias of an array's entry reads that entry's value** (decided December
+   2026 on #2844; supersedes #2518's alias sentence). `$P.x[2]` of `<point name="P">(a,b,c)</point>`
+   is not `b`: `x` is one coordinate, whose value has no entries, so it is `w0100` (an error with
+   D75, #2674), as `$P.x1[2]` is. `$ci.selectedValue[2]` of a choice holding `(7,8)` is `8`, and
+   `$ode.numericalSolution[2]` is `w0100` (write `$ode.numericalSolutions[2]`).
+5. **An answer's `currentResponse` names the one response**, as `submittedResponse` does (D84
+   item 3), so an index after it selects that response's entries, not a response by position.
+
+Reverses B18's and B27's list-entry case (`$pl[2].coords[1]`, `w0100`). The converter (#2457) has
+nothing to rewrite for items 1–3: those references showed nothing. Item 4 changes references that
+gave values (`$P.x[2]`, `$ode.numericalSolution[2]`); the converter rewrites an index after an
+alias of an array's entry to the same index on the array (`$P.x[2]` and `$P.x1[2]` → `$P.xs[2]`,
+`$ode.numericalSolution[2]` → `$ode.numericalSolutions[2]`, `$ci.selectedValue[2]` →
+`$ci.selectedValues[2]`), keeping what 0.7 documents meant. Implementation: #2702 (PR 78), done by #2844;
+leftovers #2853.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
@@ -4598,11 +4626,21 @@ yet" condition fail this way.
    (`<math>@</math>`, a reader typing `@`), an empty input or a response not yet given, a
    reference naming nothing, and a number, integer or text that is computed wholly from one
    (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
-   (`x + ＿`, `x ＿ y`, VAL-5), is shown as written, and equals nothing.
-2. **It equals nothing** (VAL-5), so a broken award never credits a broken response, and a
-   response holding it earns no credit unless `matchBlanks`.
+   (`x + ＿`, `x ＿ y`, VAL-5), is shown as written, and equals nothing. For a text, an empty input
+   or `<text/>` is the empty string, not `＿` (item 10).
+2. **It equals nothing** (VAL-5), so an `=` condition never credits a blank. **Amended (December
+   2026, on review of #2815): the answer guards the response, not the condition.** An award
+   credits exactly when its condition is true, the same value the condition shows anywhere else
+   (in a `<boolean>` on the page). **An answer with nothing entered earns no credit** unless
+   `matchBlanks`: every response wholly blank (empty inputs, or the response before the first
+   submission; an empty text counts, item 10). Its `credit="0"` awards still fire, so their
+   feedback shows. Nothing is followed through the condition's booleans: a partly blank response
+   (one of two inputs empty, `x + ＿`) earns credit only from a condition that is true of it
+   (`≠`, `not`), the author's own logic. Replaces the tracking #2815 first built (`readsBlank` on
+   every boolean, which gave `<when>$m = 2 or $m = $u</when>` 0 with `u` blank while the same
+   `<boolean>` shows `true`, and leaked, #2827).
 3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
-   is `false`; a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
+   is `false` (`=`, `<`, `>`, `≤`, `≥`; `≠` is `not =`, item 9); a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
    `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
    hold. A number or math computed from a blank still shows `＿` (#2460's display stays).
 4. **The cause is reported, not stored:** an author's own math that doesn't parse is a warning at
@@ -4631,10 +4669,38 @@ yet" condition fail this way.
    and earns credit only with `matchBlanks`. Through a `<number>` such a value is wholly `＿`
    (`<number>x + ＿</number>`), so there both apply. A test for "holds a blank anywhere"
    (`<hasBlank>`) waits until authors need it.
+9. **`≠` is `not =`** (decided December 2026, on review of #2815): a blank equals nothing, so it
+   is unequal to everything: `$mi != 1` is `true` for an empty `<mathInput>`, as `not ($mi = 1)`
+   is, and as it was before D88; `$t != $t` is `true` for a blank `t`. **Every negated relation is
+   the negation of its relation** (amended December 2026): `notin` is `not (in)`, `notsubset` is
+   `not (subset)`, so each is `true` with a blank operand. `<`, `>`, `≤`, `≥` with a blank operand
+   stay `false`. Credit is guarded by the answer, not by `≠` (item 2): an answer with nothing
+   entered earns no credit, so `<when>$mi != 1</when>` doesn't credit an empty submission.
+10. **An empty text is the empty string, not a blank** (decided December 2026, on review of
+    #2815). Math has no empty value (nothing written is no expression, so `＿`); text does. An
+    empty `<textInput>`, `<text/>`, `<text></text>` and `""` in logic are `""`: shown as nothing,
+    equal to themselves (`"" = ""`, `$ti = <text/>` are `true`; `$ti != hello` is `true`), and
+    concatenating as nothing. A text is `＿` only when it has no usable value: a reference that
+    names nothing, a type mix, a text made from a blank math, an answer's text response before the
+    first submission (item 6); it is shown `＿` and equals nothing. The rule an author sees: what
+    shows as nothing equals itself; what shows as `＿` equals nothing. **`<isBlank>` and
+    `valueOnBlank` treat an empty text as blank**, as authors mean "blank" for a form field:
+    `<isBlank>$ti</isBlank>` is `true` while the input is empty, and
+    `<text valueOnBlank="(no answer)">$ti</text>` shows `(no answer)`. (A submitted empty text
+    response is `""`, not `＿`; `<isBlank>` is true for it too.)
 
 **What it gives back:** D70's worry, a `false` from a comparison with something naming nothing
 matching a response, returns only for a reference whose value is blank at run time: D75 makes one
 proved to name nothing an error at load, and a blank response never earns credit.
+
+**Done by #2815** (closing #2782), with items 9–10 and the amended item 2: `<isBlank>`/`isblank()`,
+`valueOnBlank` on `<math>`, `<number>`, `<integer>`, `<text>`, a boolean never blank
+(`neverBlank`), negated relations (`≠`, `∉`, `⊄`, `⊅`) as negations, an empty text `""`, and the
+answer's `nothingEntered` guard; the D70 machinery is removed. An unselected `<choiceInput>` reads
+as `＿`. Leftovers: `∋`, `⊆`, `⊇` and their negations aren't evaluated, and a lone value is read
+as a set of one (`x ∈ x`, D89 amended) (#2830); a `<math>` that doesn't parse has no diagnostic
+yet (#2581). `<when>not 1</when>` (a number where logic is wanted,
+`w0203`) is `not ＿`, so `true`.
 
 Issues: #2782 (rewritten), #2581.
 
@@ -4684,3 +4750,141 @@ never merged as repeats unless `matchBlanks`. Membership and containment (`eleme
 `x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
 subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
 
+**Amended (December 2026, #2830):** item 1 holds for membership and containment too. A relation
+that needs a set on one side (`∈`, `∋`, `⊂`, `⊆`, `⊃`, `⊇`) and gets a lone value there is
+`false`, and its negation `true`: `x ∈ x`, `x ⊂ x` and `x ⊆ x` are `false`, as `x = {x}` is.
+Elements compare by item 1, so `1 ∈ {{1}, 2}` is `false` too (`{1}` isn't `1`). Implementation:
+#2830.
+
+
+## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
+
+**Why.** `<point>$V</point>` and `<vector>$P</vector>` already convert (by value: a vector's value is
+its displacement, a point's its coordinates), and `<pointList>` takes vectors, but `<vectorList>`
+refuses points (`w0107`, the points dropped: `<vectorList>$pl</vectorList>` is empty) and
+`<list type="point">`/`<list type="vector">` of the other kind is `e0076`, the whole list an error.
+Since December 2026 the six point- and vector-list forms behave alike (D85), so refusing a whole
+list of what one tag accepts would be the surprise.
+
+**Decided:**
+1. **Every point-list form takes vectors, and every vector-list form takes points, entry by
+   entry, as the single tag does**, in all six forms (`<pointList>`, `<vectorList>`, `<list
+   type="point">`, `<list type="vector">`, a `<list>` of `<point>` or of `<vector>` children), from
+   a child, a reference, an index (`$vl[1]`) or a whole list (`<vectorList>$pl</vectorList>`,
+   `<pointList>$vl</pointList>`, `<list type="vector">$pl</list>`, `extend` where REF-5 allows it).
+   A vector becomes the point at its **displacement** (not its head); a point becomes the vector
+   from the origin to it. A write goes back through the same conversion (a drag of such a point
+   writes the vector's displacement, as for `<point>$V</point>`).
+2. **A `<list>` without `type` holding both points and vectors stays `e0076`**: drawn as dots or as
+   arrows would be a guess. Its message suggests the one-attribute fix: "Write `type="point"` or
+   `type="vector"` to make one list of them, or give each type a `<list>` of its own."
+3. **Documented**: a point made from a vector is at its displacement. For one vector, the
+   `<point>` and `<pointList>` pages suggest `$V.head` for its tip. For a whole vector list there
+   is no short way to the heads until slices take properties (D59 item 4: `$vl[:].head`); until
+   then, a `<repeat>` over the list (`$v.head` per item). The `<pointList>` page says so.
+
+Implementation: #2824 (PR 121).
+
+## D91. The editor follows the principles: autocomplete, help, and what it shows as a document is edited (decided, December 2026; #2836)
+
+**Why.** Since #2752 an answer's responses are fields reached by name (D84), but autocomplete
+offers none after `$a.submittedResponses.`, and help on `$a.submittedResponses.x` says "Help for
+multi-part references like $a.b.c is not yet supported". Help on `<module copy="$m">` doesn't list
+the attributes `m` declares, though autocomplete offers them. A declared module attribute is
+flagged after every edit until the viewer updates (#2786). No principle said what the editor
+should offer, so none of this could be audited.
+
+**Decided:**
+1. **A new family, EDIT (`editor.md`, Tier 2):** autocomplete offers what the DoenetML accepts
+   there, no more and no less (EDIT-1); the editor reads the core's resolution (EDIT-2, as D45
+   item 2 already says for types); help covers everything autocomplete offers, at every depth
+   (EDIT-3); help on something with members lists them (EDIT-4); editor text follows the
+   author-facing words (EDIT-5); the editor follows the text, not the viewer's last update
+   (EDIT-6). Tier 2: they govern authoring, not what a document computes.
+2. **What the editor shows comes from three sources:** the parser, schema and Rust resolver; what
+   the core decides at load (in `convertNormalizedDast`, before any component is created); and
+   what depends on values. The first two follow each edit, if the load phase is fast enough to
+   repeat after each pause in typing (#2838 measures it first; otherwise the cells core). The
+   third comes from the viewer's last run until the cells core.
+3. **Text invalid only while being typed:** a diagnostic at the token being typed waits for a
+   pause; an unfinished tag doesn't take over the rest of the document, which keeps the last
+   parse without errors there. The viewer still shows every error as a box (DIAG-8).
+
+Issues: #2838 (the core's resolution in the language server, measured first), #2839 (an answer's
+response fields), #2840 (help for every chain, a module copy's tag), #2841 (a conformance test),
+#2842 (typing). Tracking: #2836. Related: #2786, #1555.
+
+**Decided December 2026:** a list has no property giving its item type. The type is literal and
+fixed at load (TYPE-5, D83), so no DoenetML acts on it; help on a list names it instead, written
+or inferred (EDIT-3, #2840).
+
+## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
+
+**Why.** Since `<list>` exists, "list" in DoenetML should mean one thing: a `<list>`, whose items
+have one type (D46). `asList` predates it and sounds like it makes one. What it decides is already
+display everywhere but one place: in brackets a list is its items whatever `asList` says (D82), and
+alone in a `<math>` a list is a blank with `w0203` either way (D81). The one place is a bug:
+`<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
+`(<group asList>…</group>)` the tuple `(x, t)`, where D46 item 7 says a `<group asList>` stays a
+wrapper, so they are `x·t` and `(x·t)`, as without `asList` (COMP-1).
+
+**Decided:**
+1. **`asList` is renamed `displayWithCommas`,** on every tag that has it (the list-like
+   composites, `<group>`, the value lists, the sectioning tags, `<split>`, `<intersection>`, the
+   prime-number samplers), with the same defaults (on, except `<group>`), and so is the property
+   that echoes it (D65 item 10). It decides commas in text, on screen and in `<m>` (COMP-2), never
+   a value. The name follows `displayDigits`, `displaySmallAsZero` and `displayWithAngleBrackets`.
+2. **No attribute changes a value in its place.** A `<group>`'s value is its content, with or
+   without commas (COMP-1). Items of one type used as a list are a `<list>`; named items of
+   different types that act as separate values are the open question of how `submittedResponses`
+   is modelled (D84), not an attribute on `<group>`.
+3. **Deprecation:** until the cells core, `asList` is read as `displayWithCommas` with the
+   deprecation warning `doenet-w0108` (the parser's attribute renames,
+   `packages/parser/src/dast-normalize/deprecations.ts`), and both written is `w0109`. The
+   converter (#2457) rewrites it to `displayWithCommas`, or a `<group asList>` sorted, shuffled or
+   indexed as a list to a `<list>` (D46 item 7). The cells core needs no shim of its own: if it
+   has a general path for renamed attributes, `asList` goes through it; if not, `asList` is an
+   attribute the tag doesn't have (`e0004`), as for other changes without a deprecation period.
+4. **The bug** (`asList` changing a group's value in a math and in brackets) is fixed beside
+   #2747 item 9, the same rule in reverse (`(<select numToSelect="2" asList="false">…)` is a
+   product where it is a tuple).
+
+5. **The `<asList>` tag is removed** (decided December 2026), with no shim. It predates the
+   attribute and is superseded by it: around one thing that is already a list it is redundant
+   (COMP-2), and `<group displayWithCommas>` joins separately named components. In 0.8 it is a tag
+   that doesn't exist (`e0002`), whose message points to `<group displayWithCommas>`; the converter
+   drops the wrapper around a single list or rewrites it to that group.
+
+Issues: #2845 (the rename and the shim), #2747 (the bug).
+
+## D93. Lists are one-dimensional for now, and the forms that would make a list of lists are errors (decided, December 2026)
+
+**Why.** `<list><group><list>a, b, c</list></group><group><list>d, e, f</list></group></list>`
+has 6 items: a group of one stands for its list (COLL-3), and a list in a list is flattened (D46
+item 1, COLL-4). `<list>$r</list>` of nested repeats flattens too, though `$r[3][2]` indexes them
+as two dimensions, which is surprising. Two-dimensional lists (#2846, needs discussion) would keep
+such forms whole: a `<group>` as one item, as an iteration is in a repeat. They are a fair amount
+of work, so not until someone needs them. Making the forms errors now means no document relies on
+their being flattened, so adding them later breaks nothing.
+
+**Decided:**
+1. **Lists are one-dimensional for now.** Two-dimensional data uses a repeat, or groups of several
+   named components (`$l[2].x`, D46 item 1).
+2. **An error at load** (a new code, at the item, shown as a box, DIAG-8; DIAG-7), where an item of
+   a `<list>` (or a typed list), a `<sort>` or a `<shuffle>` is, written or by reference:
+   - a `<group>` holding one list or other collection (`<group><list>…</list></group>`,
+     `<group>$l</group>`, `<group>$r</group>`, a `<select>` of several);
+   - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
+   - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
+     iterations each hold a repeat or a list, written or by reference, and likewise picks.
+
+   The message says lists of lists aren't supported yet, and how to join instead: write the list
+   without the `<group>`. For nested repeats there is no flattened form to suggest; one may be
+   added if authors ask.
+3. **Unchanged:** a list written directly in a list is joined (`<list>$a $b</list>`, `$l 4`); a
+   group of several is one item; a group of one value, object or content stands for it; a case of
+   a `<conditionalContent>` holding a list is that list.
+4. **The converter** (#2457) removes the `<group>` around a list or splitting text, so 0.7
+   documents keep their meaning; nested repeats in a list are left for the author, with the error.
+
+Issues: #2847 (the errors), #2846 (two-dimensional lists).

@@ -66,7 +66,12 @@ the value lists are separated by commas. That applies in text, on screen, and in
   (D82, decided December 2026; TYPE-1): in a math, `(<sequence asList="false"/>)` is the tuple of
   its items, as with commas, not their product; outside brackets a list is the same type mismatch
   either way (D81).
-- `<group>` and `<module>` are not lists unless `asList`.
+- `<group>` and `<module>` are never lists: `asList` puts commas between their items when shown,
+  and their value is their content either way (D46 item 7, COMP-1). **Known violation** (#2747):
+  `<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
+  in brackets the tuple `(x, t)`, where they are `x·t` and `(x·t)`.
+- **`asList` is to be renamed `displayWithCommas`** (D92), a display setting only; until the cells
+  core, `asList` is read as it with a deprecation warning.
 - **In `<m>`, `<me>` and `<md>` (an `<mrow>`), a list shows its items separated by commas**
   (decided December 2026): `<m>$l</m>` of `1 2 3` is `1, 2, 3`, of a number, text or sequence
   likewise, and `<m>($l)</m>` is `(1, 2, 3)`. An `<m>` shows LaTeX and computes nothing (D46),
@@ -139,7 +144,7 @@ was built" assertions.
 `src/test/conformance/` runs every source of several things (18, with 3, 2, 1 and 0 items, a
 reference to each and an index into each) against every behavior below, each cell asserting what
 the principles say. A gap still open is an `it.fails` group that names its principle; the fix
-that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells); gap 9, a sort or shuffle typed at load, by #2758 (14 cells). Gaps 4–6, 8 and 10 by #2787 (closing #2732), and `$P.xs[1].text` by #2834 (#2810). A list a property makes has a list's own properties, not its owner's: `$P.xs.hide` names nothing (`w0200`, suggesting `$P.hide`; decided December 2026, #2794 item 2, done by #2833). `$P.xs[1].text` is the entry's text, as `$v.xs[1].text` is of a vector's `xs` (D19, done by #2834). A name, ambiguous name or property proved to name nothing is an error (`e0104`–`e0106`, D75, done by #TBD, part of #2674). Open gaps: an index past the end, and the rest of #2674.
+that closes one removes it from `gapOf`. Gap 1, a list in a math, closed by #2733 (248 cells); gap 9, a sort or shuffle typed at load, by #2758 (14 cells). Gaps 4–6, 8 and 10 by #2787 (closing #2732), and `$P.xs[1].text` by #2834 (#2810). A list a property makes has a list's own properties, not its owner's: `$P.xs.hide` names nothing (`w0200`, suggesting `$P.hide`; decided December 2026, #2794 item 2, done by #2833). `$P.xs[1].text` is the entry's text, as `$v.xs[1].text` is of a vector's `xs` (D19, done by #2834). A name, ambiguous name or property proved to name nothing is an error (`e0104`–`e0106`, D75, done by #2855, part of #2674). Open gaps: an index past the end, and the rest of #2674.
 
 ### COLL-1: one thing or many things (Tier 1; D41)
 > **What an index, a name or a property after a tag reaches depends on what the tag is to you,
@@ -317,6 +322,12 @@ of a repeat holding the group and the list.
 - A wrapper is not flattened. A `<shuffle>` of wrappers shuffles them as units; a `<sort>` of
   wrappers with several components is an error, having nothing to compare. A wrapper with one
   component stands for it.
+- **Lists are one-dimensional, and the forms that would make a list of lists are errors at load**
+  (D93; two-dimensional lists may come later, #2846): as an item of a `<list>` (and the typed
+  lists), a `<sort>` or a `<shuffle>`, a `<group>` holding one list or other collection, a
+  `<group>` holding text the list would split into several entries, and a collection each of
+  whose items (an iteration, a pick) holds one collection, such as `<list>$r</list>` of nested
+  repeats. A list written directly in a list is joined, as before. Not done yet (#2847).
 - Items of more than one type (a number and a text; a math and a group of several) are an error
   at load. Integer, number and math count as one type (D44).
 - **Every list has a type, also when empty** (D46 part 1 item 16); a `<list>` with no `type` and

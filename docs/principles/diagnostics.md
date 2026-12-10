@@ -23,7 +23,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     depends on the branch shown (D74). There is nothing reasonable to show. The branch cases are
     errors since #2679 (`e0093`–`e0095`). A name with no referent, an ambiguous name, a property
     the tag of its component doesn't have and a literal index below 1 are errors, bare or on a
-    tag (`e0104`–`e0106`), **done by #TBD** (part of #2674): shown in place where the parent can
+    tag (`e0104`–`e0106`), **done by #2855** (part of #2674): shown in place where the parent can
     show an error, and otherwise after the outermost tag holding it that can't (a `<math>`, a
     list, an `<answer>`, a `<feedback>` or table cell holding the `<p>`), which is made with a
     blank in the reference's place. **Known violation** (#2674):
@@ -34,8 +34,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
   `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
   **In every form the error sits at the attribute, and the tag is made as if it weren't
   written** (decided December 2026, #2738 item 1; DIAG-4, DIAG-5): `<math foo="1">x</math>`
-  shows `x`. **Known violation** (#2738): written plainly, the whole tag is the error, marked at
-  the tag; done so far on a copy only.
+  shows `x`. **Done by #2780** (closing #2738) for a tag written plainly as well as for a copy.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or does nothing.
   The author should change it. Examples:
   - an attribute ignored in deference to another (overspecified: `w0007`, `w0202`; written
@@ -185,9 +184,19 @@ error is reported once, at its cause, also at run time when a case holding it be
 copy of a component holding an error shows it without reporting it again.
 
 ### DIAG-5: an error does not stop the rest of the document (Tier 2)
-The component in error shows nothing, or the error in its place. The rest of the document
+The component in error shows the error in its place, or beside it when what it can still show is
+shown (DIAG-8: every error shows as a box). The rest of the document
 renders. A reference to a component in error is missing (VAL-5): it shows a blank `＿`, and
 reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
+
+**Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
+`<feedback>` or table cell holding a `<p>`), the tag is made with a blank in the error's place, and
+the error is shown once, right after the outermost such tag, in the nearest tag that can show it,
+or below a `<graph>`. Content made in its parent's place (a case, an option, a repeat's template,
+a `<group>`) shows it where it is made, so a case not shown shows nothing until it is, though the
+error is reported at load (DIAG-7). Decided December 2026 on review of #2855, which does it for
+`e0104`–`e0106`. **Known violation** (#2857): other errors there (`<bogus/>`, `e0093`, `e0100`)
+still make the whole tag the error.
 
 **Known violations:**
 - **fixed by #2625** (D57): a state-variable cycle thrown while the document loads is rebuilt as
@@ -195,9 +204,10 @@ reports nothing more. The error is reported once, at its cause (DIAG-4, #2449).
   cycles at load. **Left:** a cycle after an update or first reached after load still stops the
   document (D14, NAME-7, for the cells core);
 - a loop where no composite can be singled out still stops the document (#2425);
-- an unknown tag (or any child in error) inside a `<graph>` or `<point>` makes the whole graph
-  or point the error, since neither can show a child's error, so nothing else in the graph is
-  drawn (#2738 item 2);
+- **fixed by #2780** (#2738 item 2): an unknown tag (or any child in error) inside a `<graph>` or
+  `<point>` made the whole graph or point the error; the graph is drawn and shows the error below
+  it. **Left (#2857):** a `<bogus/>` in a graph's `<annotations>` or `<legend>` still makes the
+  whole `<annotations>` or `<legend>` the error, dropping its other children;
 - **fixed by #2724:** `<constrainToAngles>` and `<attractToAngles>` stopped the document at load
   (never ported to the current core); they now work, with a `center` attribute for the old
   `<point>` child (#1957). `<collaborateGroups>`, `<collaborateGroupSetup>`, the inputs'
@@ -341,3 +351,27 @@ reaches it takes its error explicitly:
   attribute not in its tables, `$$f($n)`, an index into a `<repeat>` in its own template (#2515).
   Since #2625 (D57) each is `e0005` when the load reaches it;
 - exceptions during interaction (DIAG-5). B36's on reload was fixed by #2481.
+
+### DIAG-8: every error shows as a box in the rendered document (Tier 1)
+An error is meant to be obvious, so that an author fixes every error before the document is used.
+So **each error shows as an error box in the rendered document**, where the author wrote its
+cause, not only in the diagnostics list (decided December 2026, on review of #2780). DIAG-5 keeps
+what can still be shown; DIAG-8 adds that the error is shown too:
+- **A tag with an attribute in error** (`e0004` and other errors in an attribute's value) is made
+  without it (D76 item 5) **and** an error box follows the tag:
+  `<answer allowedErrorInNumber="0.00051">3/7</answer>` is a working answer with the box after it.
+- **A child in error** shows its box in place of the child (`<p>3/7<foo/></p>`); in a tag that
+  can't show a child's error inside it (a `<math>`, an `<answer>`'s sugar, a graphical object), the
+  box follows the tag, as #2780 does below a `<graph>`. One error is one box.
+- **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
+  option not selected) still shows a box: at the nearest place in the rendered document, which is
+  where the content would be (the `<setup>`'s own place, the hidden component's, the
+  `<conditionalContent>`'s). DIAG-7 decides such errors at load, so the box is there from the
+  start.
+- Warnings and infos stay in the diagnostics list only (DIAG-1: the document works as written).
+
+**Known violations** (#2825): an attribute in error shows no box (since #2780: the tag is made
+without it, and the error is only in the list), also on a graphical object in a `<graph>`; an
+unknown child of an `<answer>` makes the whole answer several error components (four for one
+`e0002`) and leaves its `<mathInput>`, and of a `<math>` two; an error in a case not shown makes no
+error component.

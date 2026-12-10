@@ -29,6 +29,7 @@ has to read the log.
 | [composites-and-lists.md](composites-and-lists.md) | `group`, `repeat`, `select`, `conditionalContent`, `collect`, `module`, value lists, commas |
 | [interaction-and-state.md](interaction-and-state.md) | inverse updates and `bindValueTo`, saved state and reload, actions, answers, variants |
 | [diagnostics.md](diagnostics.md) | what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
+| [editor.md](editor.md) | what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
 | [decisions.md](decisions.md) | the inconsistencies found, each with a proposed rule and the tests it would change, in priority order |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 

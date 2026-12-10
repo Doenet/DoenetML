@@ -122,7 +122,7 @@ instructions, a `rigid` `<rectangle>`), **done by #2829**: the first write wins 
 vector's and circle's points; a `<rectangle>` that is `rigid` or has `preserveSimilarity` stays
 upright, so a vertex drag translates it (`rigid`) or scales it about its center, and a drag ending
 otherwise is refused; a shape of one vertex is moved by its vertex; a disagreement through a math
-that reads a point is seen.
+that reads a point is seen. Leftovers #2832 (writes that disagree within one point).
 
 **A drag never leaves a value that isn't a number** (decided December 2026, #2809 item 7): when a
 point a whole object holds fixed isn't numerical (`<point fixed>(x,0)</point>` as a segment's
@@ -150,7 +150,7 @@ input. Today they behave differently (**[probe]**, D15):
 ADR 0003 says "project, then pass the projected value down" reproduces the current core. That
 is true only for a slider dragged directly.
 
-### INT-6: what blocks a change
+### INT-6: what blocks a change (Tier 1)
 Each of these refuses a different set of changes, while the component's value still follows its
 children and attributes:
 

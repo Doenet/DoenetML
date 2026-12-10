@@ -293,7 +293,7 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   `$f.minima`) give their members, possibly none. A bare `$g` shows what the group holds, but a
   property after a group of several names nothing (COLL-3, D41).
 
-Since D75 (**done by #TBD**), `$nothing` in the examples below, a name no component has, is an
+Since D75 (**done by #2855**), `$nothing` in the examples below, a name no component has, is an
 error at load (`e0104`); they hold for a reference that names nothing for now, such as an index
 past the end from a value (`$l[$i]`).
 
@@ -403,9 +403,11 @@ past the end from a value (`$l[$i]`).
     number `<sum>` or `<mean>` gives `＿`;
   - **a boolean is true or false, never blank** (D88, December 2026, reversing D70 back to D40's
     rule): a comparison with a blank operand is `false`, since a blank equals nothing
-    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`), and a blank operand of a boolean operator is
-    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). A blank
-    response still earns no credit (unless `matchBlanks`). `<isBlank>`/`isblank()` asks whether
+    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`); `≠` is `not =`, so `＿ != 1` is `true` (D88
+    item 9); an empty text is the empty string, not a blank, and equals itself (D88 item 10), and a blank operand of a boolean operator is
+    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). An answer
+    with nothing entered earns no credit (unless `matchBlanks`); otherwise an award credits
+    exactly when its condition is true (D88 item 2). `<isBlank>`/`isblank()` asks whether
     something is blank (#2782).
 
   **Done by #2543** (closing #2460): a `<number>` is missing while its value is a `NaN` and a child
