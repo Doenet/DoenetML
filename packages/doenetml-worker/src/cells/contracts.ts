@@ -1181,6 +1181,120 @@ function diagramRows(json: string): unknown {
     }
 }
 
+// inputs viewer group
+/** The number a math tree (as `expr_ast` writes it) stands for: a number,
+ * ±∞ (`{"$": "Inf"}`), a negation or a quotient of numbers; NaN for
+ * anything else. */
+function astNumber(tree: unknown): number {
+    if (typeof tree === "number") return tree;
+    if (tree !== null && typeof tree === "object" && "$" in tree) {
+        const special = (tree as { $: unknown }).$;
+        return special === "Inf"
+            ? Infinity
+            : special === "-Inf"
+              ? -Infinity
+              : NaN;
+    }
+    if (typeof tree === "string") {
+        const t = tree.trim().toLowerCase();
+        if (t === "∞" || t === "infinity") return Infinity;
+        return t === "" ? NaN : Number(t);
+    }
+    if (Array.isArray(tree)) {
+        const [op, ...args] = tree;
+        if (op === "-" && args.length === 1) return -astNumber(args[0]);
+        if (op === "/" && args.length === 2) {
+            return astNumber(args[0]) / astNumber(args[1]);
+        }
+    }
+    return NaN;
+}
+
+/** The entries of the list a math cell holds (one entry alone, as the
+ * core writes a one-entry list), as math trees; none for a blank or a NaN
+ * handle. */
+function mathEntries(r: Reads, c: number, name: string): unknown[] {
+    const cell = r.table.cell(c, name);
+    if (cell === undefined || Number.isNaN(r.cell(cell))) return [];
+    const json = r.table.core.expr_ast(cell);
+    if (!json) return [];
+    let tree: unknown;
+    try {
+        tree = JSON.parse(json);
+    } catch {
+        return [];
+    }
+    if (Array.isArray(tree) && tree[0] === "list") return tree.slice(1);
+    if (tree === BLANK || tree === "") return [];
+    return [tree];
+}
+
+/** A number line's points and the intervals between them, as the current
+ * core's `pointsDisplayed` and `intervalsDisplayed` (the cells core's
+ * `Line::shown`, which its actions index): the subset's points, each in
+ * it or not, with the additional points that end nothing, ascending, and
+ * the interval left of each and right of the last, each in the subset or
+ * not. */
+function numberLine(r: Reads, c: number) {
+    const values = mathEntries(r, c, "points").map(astNumber);
+    const closed = mathEntries(r, c, "pointsClosed");
+    const subsetPoints = values
+        .map((value, i) => ({ value, inSubset: closed[i] === true }))
+        .filter((p) => Number.isFinite(p.value));
+    const intervals = mathEntries(r, c, "intervals").flatMap((iv) => {
+        if (!Array.isArray(iv) || iv[0] !== "interval") return [];
+        const ends = iv[1];
+        if (!Array.isArray(ends) || ends.length < 3) return [];
+        return [[astNumber(ends[1]), astNumber(ends[2])] as [number, number]];
+    });
+    const additional = mathEntries(r, c, "additionalPoints")
+        .map(astNumber)
+        .filter((x) => Number.isFinite(x))
+        .sort((a, b) => a - b);
+
+    const pointsDisplayed: { value: number; inSubset: boolean }[] = [];
+    const intervalsDisplayed: {
+        left: number;
+        right: number;
+        inSubset: boolean;
+    }[] = [];
+    let intervalInd = 0;
+    let addInd = 0;
+    const nextAdd = (i: number) =>
+        i < additional.length ? additional[i] : Infinity;
+    let lastEnd = -Infinity;
+    for (const { value, inSubset: inPoint } of [
+        ...subsetPoints,
+        { value: Infinity, inSubset: false },
+    ]) {
+        const inSubset =
+            intervalInd < intervals.length && intervals[intervalInd][0] < value;
+        while (nextAdd(addInd) < value) {
+            const a = nextAdd(addInd);
+            if (a !== lastEnd) {
+                pointsDisplayed.push({ value: a, inSubset });
+                intervalsDisplayed.push({ left: lastEnd, right: a, inSubset });
+                lastEnd = a;
+            }
+            addInd++;
+        }
+        pointsDisplayed.push({ value, inSubset: inPoint });
+        intervalsDisplayed.push({ left: lastEnd, right: value, inSubset });
+        lastEnd = value;
+        if (inSubset) intervalInd++;
+    }
+    pointsDisplayed.pop();
+    return { pointsDisplayed, intervalsDisplayed };
+}
+
+/** A size attribute as CSS, as the current core's `sizeToCSS` writes one:
+ * a bare number in pixels; null when absent. */
+function sizeAttr(table: CellsTable, c: number, name: string): string | null {
+    const text = table.attr(c, name)?.trim();
+    if (!text) return null;
+    return /^\d+(\.\d+)?$/.test(text) ? `${text}px` : text;
+}
+
 export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
@@ -2053,6 +2167,38 @@ export const CONTRACTS: Record<string, Contract> = {
             selectedBoxIndex: r.num(c, "selectedBoxIndex"),
         }),
     },
+    // inputs viewer group
+    // A number line (`SubsetOfRealsInput.js`): the points and intervals it
+    // shows, which its actions index, worked out from the subset's parts
+    // as the core's actions work them out; its bounds; and whether its
+    // controls show (`fixed` or `disabled` as written: the core keeps no
+    // flag for either).
+    subsetOfRealsInput: {
+        props: (r, c) => ({
+            ...inputPresentation(r, c),
+            ...numberLine(r, c),
+            xMin: r.num(c, "xMin"),
+            xMax: r.num(c, "xMax"),
+            fixed: flag(r.table, c, "fixed") || flag(r.table, c, "disabled"),
+        }),
+        noChildren: true,
+    },
+    // A code editor (ADR 0118): the edit in progress, the committed value,
+    // and its layout as written. The core runs no DoenetML it holds, so
+    // the renderer shows no results of it.
+    codeEditor: {
+        props: (r, c) => ({
+            immediateValue: r.text(c, "immediateValue"),
+            value: r.text(c, "value"),
+            width: sizeAttr(r.table, c, "width") ?? "100%",
+            height: sizeAttr(r.table, c, "height") ?? "400px",
+            readOnly: flag(r.table, c, "readOnly"),
+            showResults: flag(r.table, c, "showResults"),
+            showFormatter: flag(r.table, c, "showFormatter"),
+            resultsLocation: r.text(c, "resultsLocation"),
+        }),
+        noChildren: true,
+    },
 };
 
 // A container's section-wide check work (ADR 0097), when it is under one
@@ -2405,6 +2551,9 @@ export const BLOCKS = new Set([
     "page",
     // markup-text group
     "givenAnswer",
+    // inputs viewer group
+    "subsetOfRealsInput",
+    "codeEditor",
 ]);
 
 /** Component types with no view of their own. */
