@@ -55,4 +55,15 @@ spec! {
         expect { "n.value" = 1 }
         diagnostics["cells-unsupported-attribute"]
     }
+
+    // markup-text group
+    case "values in deleted and inserted text" {
+        doenet r#"<p>
+                    <delete><numberInput name="k" value="2"><label>k</label></numberInput></delete>
+                    <insert><number name="d">2$k</number></insert>
+                  </p>"#;
+        expect { "d.value" = 4 }
+        request { "k.value" = 5 }
+        expect { "d.value" = 10 }
+    }
 }

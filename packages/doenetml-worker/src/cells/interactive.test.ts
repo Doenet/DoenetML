@@ -149,6 +149,8 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { submitAllAnswers: [{}] },
         ]),
     ),
+    // markup-text group
+    givenAnswer: { revealSolution: [{}], closeSolution: [{}] },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -226,6 +228,7 @@ const DOC = `
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
+<givenAnswer name="ga"><p>given</p></givenAnswer>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -273,6 +276,8 @@ const EXPECTED_REQUESTS = [
     "_matrixComponentInput.expr",
     "matrixInput.numRows",
     "matrixInput.numColumns",
+    // markup-text group
+    "givenAnswer.open",
 ];
 
 /** What the bridge must have read, as `type.prop`: one or more per
@@ -332,6 +337,8 @@ const EXPECTED_READS = [
     "triggerSet.hide",
     "_fractionInputComponent.expr",
     "_matrixComponentInput.expr",
+    // markup-text group
+    "givenAnswer.open",
 ];
 
 beforeAll(async () => {

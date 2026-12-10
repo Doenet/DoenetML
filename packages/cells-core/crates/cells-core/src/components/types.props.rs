@@ -253,6 +253,13 @@ impl ComponentType {
             | BlockQuote
             | Ol
             | Solution
+            // markup-text group
+            | Delete
+            | Insert
+            | GivenAnswer
+            | Description
+            | Annotations
+            | CellBlock
             | Introduction
             | Conclusion
             | Statement
@@ -363,6 +370,25 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
+            // markup-text group (ADR 0114).
+            Annotation => &[
+                ("speech", Is(Text)),
+                ("sonify", Is(Boolean)),
+                ("circular", Is(Boolean)),
+            ],
+            DisplayDoenetML => &[("value", Is(Text))],
+            Lorem => &[
+                ("minSentencesPerParagraph", Is(Number)),
+                ("maxSentencesPerParagraph", Is(Number)),
+                ("minWordsPerSentence", Is(Number)),
+                ("maxWordsPerSentence", Is(Number)),
+                ("generateParagraphs", Is(Number)),
+                ("generateSentences", Is(Number)),
+                ("generateWords", Is(Number)),
+                // 0 a word, 1 a sentence, 2 a paragraph.
+                ("unit", Code),
+                ("seed", Code),
+            ],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),

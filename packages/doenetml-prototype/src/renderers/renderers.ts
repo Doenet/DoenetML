@@ -38,6 +38,8 @@ import {
     BooleanInput,
     BlockQuote,
     AsList,
+    // markup-text group
+    Lorem,
     OrbitalDiagram,
     Button,
     Table,
@@ -366,6 +368,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     wrapFunctionPeriodic: { component: M },
     wrapNumberPeriodic: { component: M },
     xor: { component: Boolean },
+
+    // markup-text group
+    delete: passThroughWithRenamedTag("del"),
+    insert: passThroughWithRenamedTag("ins"),
+    lorem: { component: Lorem, passthroughChildren: true },
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },

@@ -31,6 +31,8 @@ pub(crate) struct PlanCtx<'c, 'a> {
 /// An `extend` referent of a `Plan` type planned with overrides: an
 /// element of the same template.
 struct Base {
+    /// Its node.
+    node: NodeId,
     /// Where its children are planned.
     scope: ElemId,
     /// Every node under it: what a planner reads from it rather than from
@@ -66,6 +68,7 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
                 }
             }
             Base {
+                node,
                 scope: name_scope,
                 subtree,
             }
@@ -1257,6 +1260,41 @@ impl PlanCtx<'_, '_> {
             }
         }
         Some(Some(text))
+    }
+
+    // markup-text group
+    /// The DoenetML of the element's children as written, trimmed as the
+    /// current core shows a `<displayDoenetML>`'s (ADR 0114): its own
+    /// children, else, when it writes none, those of the nearest `extend`
+    /// referent that does. A clone (a child of a container copy) shows its
+    /// original's.
+    pub(crate) fn children_doenetml(&self) -> String {
+        let d = self.p.rd.dast;
+        let mut row = self.elem();
+        while row.node == NodeId::NONE {
+            let original = row.extend.and_then(|p| match &self.p.ar.refs[p.index()] {
+                RefPlan { hops: 0, steps, .. } => match steps[..] {
+                    [Step::Elem(o)] => Some(o),
+                    _ => None,
+                },
+                _ => None,
+            });
+            let Some(o) = original else {
+                return String::new();
+            };
+            row = self.p.rd.referent_row(self.t, o);
+        }
+        let own = d.children(row.node);
+        let nodes = if own.is_empty() {
+            self.referents
+                .iter()
+                .map(|b| d.children(b.node))
+                .find(|c| !c.is_empty())
+                .unwrap_or(own)
+        } else {
+            own
+        };
+        self.p.rd.children_doenetml(nodes)
     }
 }
 

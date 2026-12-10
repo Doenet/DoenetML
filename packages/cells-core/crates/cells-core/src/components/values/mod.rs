@@ -36,6 +36,9 @@ pub(crate) mod sequence;
 pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
+// markup-text group
+/// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
+pub(crate) mod display_doenetml;
 
 // The specs of the value lists, defined below by `value_list!`, sit
 // beside this file.

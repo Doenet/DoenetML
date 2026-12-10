@@ -1,0 +1,122 @@
+//! The DoenetML of an element's children, written back from the source
+//! (`<displayDoenetML>`, ADR 0114): what the current core slices from the
+//! source as written, made here from the normalized DAST, which keeps no
+//! positions.
+
+use crate::compile::*;
+
+impl SourceReader<'_> {
+    /// The DoenetML of `nodes` as the current core's
+    /// `requestComponentDoenetML` shows an element's children: each
+    /// written back ([`Self::write_doenetml`]), a leading line break and a
+    /// trailing one (with the spaces after it) dropped, and the indent
+    /// every line after the first shares taken off every line.
+    pub(in crate::compile) fn children_doenetml(&self, nodes: &[NodeId]) -> String {
+        let mut text = String::new();
+        for &n in nodes {
+            self.write_doenetml(n, &mut text);
+        }
+        dedent(&text)
+    }
+
+    /// Node `n` written as DoenetML into `out`: text as it is, a reference
+    /// with its `$`, an element as a tag with its attributes in double
+    /// quotes (an attribute with no value bare), `<tag />` with no
+    /// children. What the normalizer changed (a sugar's expansion, a name
+    /// it made) is written as it left it; a comment it removed is gone.
+    fn write_doenetml(&self, n: NodeId, out: &mut String) {
+        let d = self.dast;
+        match d.kind(n) {
+            NodeKind::Text => out.push_str(d.str(n)),
+            NodeKind::Macro => {
+                out.push('$');
+                out.push_str(&d.macro_written(n));
+            }
+            NodeKind::Other => {}
+            // What the normalizer made that the author never wrote: a
+            // `<graph>`'s `_dynamicChildren`, a `<repeat>`'s `_repeatSetup`.
+            NodeKind::Element if d.str(n).starts_with('_') => {}
+            NodeKind::Element => {
+                out.push('<');
+                out.push_str(d.str(n));
+                for a in d.attrs(n) {
+                    out.push(' ');
+                    out.push_str(d.attr_name(a));
+                    let value = d.attr_children(a);
+                    if !value.is_empty() {
+                        out.push_str("=\"");
+                        for &c in value {
+                            self.write_doenetml(c, out);
+                        }
+                        out.push('"');
+                    }
+                }
+                let children = d.children(n);
+                if children.is_empty() {
+                    out.push_str(" />");
+                    return;
+                }
+                out.push('>');
+                for &c in children {
+                    self.write_doenetml(c, out);
+                }
+                out.push_str("</");
+                out.push_str(d.str(n));
+                out.push('>');
+            }
+        }
+    }
+}
+
+/// `text` as `requestComponentDoenetML` trims children's DoenetML: a
+/// leading line break dropped, a last line break and the spaces or tabs
+/// after it at the end dropped, then the fewest leading spaces of the
+/// lines after the first with more than one character that is not space
+/// (else of the first line) taken off every line, as far as each has them.
+fn dedent(text: &str) -> String {
+    let mut text = text.strip_prefix('\n').unwrap_or(text);
+    if let Some(k) = text.rfind('\n')
+        && text[k + 1..].chars().all(|c| c == ' ' || c == '\t')
+    {
+        text = &text[..k];
+    }
+    let lines: Vec<&str> = text.split('\n').collect();
+    // In characters, as JavaScript counts them.
+    let indent = |s: &str| s.chars().take_while(|c| c.is_whitespace()).count();
+    let mut min = lines[1..]
+        .iter()
+        .filter(|l| l.trim().chars().count() > 1)
+        .map(|l| indent(l))
+        .min();
+    if min.is_none() && lines[0].trim().chars().count() > 1 {
+        min = Some(indent(lines[0]));
+    }
+    match min {
+        Some(m) if m > 0 => lines
+            .iter()
+            .map(|l| {
+                let k = m.min(indent(l));
+                l.char_indices().nth(k).map_or("", |(b, _)| &l[b..])
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => lines.join("\n"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dedent;
+
+    #[test]
+    fn the_indent_the_lines_share_is_taken_off() {
+        assert_eq!(
+            dedent(
+                "\n          <p>A</p>\n\n          <graph>\n            <point />\n          </graph>\n        "
+            ),
+            "<p>A</p>\n\n<graph>\n  <point />\n</graph>"
+        );
+        assert_eq!(dedent("String with no space."), "String with no space.");
+        assert_eq!(dedent("$f"), "$f");
+    }
+}
