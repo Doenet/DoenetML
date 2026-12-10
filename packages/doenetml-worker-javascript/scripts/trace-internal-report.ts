@@ -19,6 +19,11 @@
  * every `.jsonl` file in it. It reads `DOENET_TRACE_INTERNAL` too, relative
  * to this package, for a directory other than `out/trace-internal`.
  *
+ * The trace takes the public property names from the generated
+ * `doenet-schema.json`. After adding a public state variable, run
+ * `npm run build:schema -w packages/static-assets` first, or a test that reads
+ * it is reported as reading private state.
+ *
  * Not every difference is a tag to change. Tagged `internal` without a traced
  * read is right for a test the trace cannot see: one that imports a module of
  * the JavaScript core and calls it directly, spies on a core's methods, runs
