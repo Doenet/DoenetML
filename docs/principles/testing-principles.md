@@ -12,7 +12,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/`.
 
 | Suite | Size | Character |
 |---|---|---|
-| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 10, 2026, before #2858 added about 11; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,761 the `internal` tag (§2.2) |
+| JS worker Vitest (`T/`) | 14,981 tests in 350 files (December 10, 2026, before #2858 added about 11; 4,985 in 233 when this was first written) | the parity oracle. 4,332 tests carry a principle tag and 6,916 the `internal` tag (§2.2, as of #2861) |
 | `T/tagSpecific/` | 5,010 tests in 177 files | one file per tag; mixes behavior, math correctness and rendering |
 | `T/prefigure/` | 518 | PreFigure output, i.e. rendering |
 | `T/copying/` | 1,544 | references, extend and copy. Most of the principle-stating files live here |
@@ -205,7 +205,13 @@ when it runs, as [`AGENTS.md`](../../AGENTS.md) ("Tagging tests by principle") s
   `T/diagnostics/errorsAfterLoad.test.ts`, which unit-tests `DiagnosticsManager`), a test that
   spies on a core's internals, the matrix, whose `beforeAll` reads its cells through
   `core.core.components`, and the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks.
-- Applied on December 10, 2026: TODO_COUNTS
+- Applied on December 10, 2026, counting the tests the suite runs: 6,750 were `internal`, 6,916
+  are. 276 tests that read private state gained the tag, the number the textual rule was known to
+  miss, and 230 gained it by hand: unit tests of JavaScript modules and tests that spy on the
+  core's internals. 340 lost it: they call a
+  helper whose text reads private state in a branch they never reach, or use a JavaScript helper
+  only to compute what they expect. A re-run finds no test whose tag disagrees with what it
+  reads.
 
 ### 2.3 Schema-driven sweeps
 `packages/static-assets/src/generated/doenet-schema.json` lists all 269 elements, with their
