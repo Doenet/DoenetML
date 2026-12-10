@@ -439,8 +439,7 @@ impl Program {
                 }
                 ConstrainTarget::Region { .. } => {
                     return Err(Error::Unsupported(
-                        "a point constrained to a region among other constraints or targets"
-                            .into(),
+                        "a point constrained to a region among other constraints or targets".into(),
                     ));
                 }
                 ConstrainTarget::ByElement(_) => {

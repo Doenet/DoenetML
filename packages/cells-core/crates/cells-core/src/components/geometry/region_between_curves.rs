@@ -263,10 +263,7 @@ pub(crate) fn ride_region(
         eval.extend(crate::components::values::curve::one_piece(
             wiring, f[0], f[1], domain,
         ));
-        values.push(wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::EvalFunction),
-            eval,
-        )));
+        values.push(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), eval)));
     }
     if x_axis {
         values.push(wiring.hidden_wire(Wire::constant(0.0)));

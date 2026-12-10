@@ -330,7 +330,7 @@ impl<'a> Planning<'a> {
                         own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name()))
                     }
                     GivenId::Children(_) => has_children,
-                    GivenId::Param(_) => false,
+                    GivenId::Param(_) | GivenId::ParamAt(..) => false,
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };

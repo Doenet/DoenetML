@@ -1,0 +1,444 @@
+//! `<cobwebPolyline>`: a cobweb diagram of the function its `function`
+//! names, as the current core's `CobwebPolyline.js`. Its vertices are a
+//! capped list (ADR 0041 decision 2) whose live length is `numPoints`:
+//! the first its initial point, each later one where the student placed
+//! it (its essential original vertex, starting at `defaultPoint` or the
+//! graph's center), attracted to where it belongs when within
+//! `attractThreshold` of it (an odd vertex to `(x, f(x))` under the one
+//! before, an even one to the diagonal `(y, y)` beside it), and always
+//! there with `lockToSolution`.
+
+use super::region_between_curves::function_props;
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::error::Result;
+use crate::program::{Reduction, SymKind, VecOp};
+
+component! {
+    /// `<cobwebPolyline function="$f" initialPoint="(1,0)" numPoints="5"/>`:
+    /// the cobweb of iterating `f` from the initial point, its vertices
+    /// draggable and attracted to where they belong.
+    tags: ["cobwebPolyline"],
+    flags: [copyable],
+    renders: InGraph,
+    props {
+        // How many vertices it shows: the live length.
+        numPoints: by_planner { rendered },
+        // Within what distance a vertex is attracted.
+        attractThreshold: by_planner,
+        // Whether every vertex is where it belongs whatever the drag.
+        lockToSolution: by_planner { boolean },
+        // How many iterations a full credit asks for.
+        numIterationsRequired: by_planner,
+        // The initial point, the first vertex.
+        initialPointX1: by_planner,
+        initialPointX2: by_planner,
+        // How many vertices after the first are graded, and are where
+        // they belong, and their fraction (0 with none).
+        numGradedVertices: by_planner,
+        numCorrectVertices: by_planner,
+        fractionCorrectVertices: by_planner,
+        // As above, at least `2 numIterationsRequired - 1` graded.
+        numGradedVerticesAdjusted: by_planner,
+        fractionCorrectVerticesAdjusted: by_planner,
+        // How many iterate values the vertices show: `ceil((n + 1) / 2)`.
+        numIterateValues: by_planner,
+        // Whether a vertex's drag may move it.
+        draggable: by_planner { rendered },
+        // 1 when the author hides it.
+        hide: by_planner { rendered },
+    }
+    combined_props {
+        initialPoint: [initialPointX1, initialPointX2],
+    }
+    list {
+        names: [vertices],
+        item: vertex,
+        capped: [x, y], live: numPoints,
+        // A vertex drag requests one; the renderer draws every one.
+        interactive: true,
+        rendered: true,
+        // Whether vertex `k + 1` is where it belongs, entry `k`; the
+        // iterate values, `x_0` the initial point's `x` and `x_k` vertex
+        // `2 k - 1`'s `y`: each the missing value past its length.
+        sequences: [correctVertices, iterateValues],
+    }
+    alternate_names {
+        numVertices: numPoints,
+    }
+    // Its style overrides (ADR 0084), over its style's.
+    presentation { lineStyle, lineWidth }
+    attributes {
+        function: Ref,
+        initialPoint: Point,
+        numPoints: Scalar,
+        attractThreshold: Scalar,
+        lockToSolution: Bool(false),
+        defaultPoint: Point,
+        numIterationsRequired: Scalar,
+        draggable: Flag(true),
+        hide: Flag(false),
+    }
+    params {
+        // The initial point's coordinates when no attribute gives it.
+        INITIAL,
+        // Vertex `k`'s coordinates as placed, `2 (k - 1) + j`.
+        ORIGINAL,
+    }
+    children: None,
+    planner: Plan(plan),
+}
+
+/// The most vertices a cobweb holds: an element has fewer than 256 ports
+/// (`Port`), and each vertex takes about a dozen (its two coordinates,
+/// where it was placed, whether it is correct, its iterate value, its
+/// row's `hide`, and what they are computed from). A `numPoints` that is
+/// no literal makes a cobweb of this many, its live length clamped to it.
+pub(crate) const MAX_VERTICES: usize = 18;
+
+/// The warning for a literal `numPoints` past [`MAX_VERTICES`].
+const TOO_MANY: &str = "cells-cobweb-too-many";
+
+/// The warning for a point attribute that is no point.
+const INVALID_POINT: (&str, &str) = (
+    "cells-cobweb-point",
+    "a cobweb's initialPoint or defaultPoint that is no point is taken as undefined",
+);
+
+/// A point attribute's coordinates, undefined with a warning when it is
+/// no point; None when not given.
+fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<GivenPoint>> {
+    Ok(match p {
+        Some(PointAttr::NotAPoint(crate::error::Error::BadMath { .. })) => {
+            let w = ctx.warn(INVALID_POINT.0, INVALID_POINT.1);
+            Some(GivenPoint::Tuple([
+                Source::undefined(w),
+                Source::undefined(w),
+            ]))
+        }
+        Some(p) => Some(p.point()?),
+        None => None,
+    })
+}
+
+/// Plans the vertices, each from the one before (see the module's
+/// documentation), and the grades the current core gives them.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    // Its cap: a literal `numPoints`'s, else the most it holds.
+    let cap = match &attrs.numPoints {
+        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v.is_finite() => {
+            let n = v.round().max(1.0) as usize;
+            if n > MAX_VERTICES {
+                ctx.warn(
+                    TOO_MANY,
+                    &format!(
+                        "a cobweb of {n} points is not supported: it shows the first {MAX_VERTICES}"
+                    ),
+                );
+            }
+            n.min(MAX_VERTICES)
+        }
+        Some(_) => MAX_VERTICES,
+        None => 1,
+    };
+    let initial = point_attr(ctx, attrs.initialPoint.clone())?;
+    let default_point = point_attr(ctx, attrs.defaultPoint.clone())?;
+    let mut wiring = ElemWiring::with_list(ComponentType::CobwebPolyline, cap);
+    let lock = attrs.lockToSolution;
+
+    // The live length: `numPoints` (1 by default) held in `[0, cap]`.
+    let given_n = wiring.hidden_wire(
+        Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
+    );
+    let at_least = wiring.hidden(Source::op(
+        OpSpec::Max,
+        vec![Arg::Own(given_n), Arg::Const(0.0)],
+    ));
+    let live = wiring.hidden(Source::op(
+        OpSpec::Min,
+        vec![Arg::Own(at_least), Arg::Const(cap as f64)],
+    ));
+    let threshold = wiring.hidden_wire(
+        Wire::attr(attr::attractThreshold, attrs.attractThreshold.clone())
+            .unwrap_or_else(|| Wire::constant(0.5)),
+    );
+
+    // The function as an evaluation reads it: its domain and one piece.
+    let f: Option<Vec<Port>> = match attrs.function {
+        Some(p) => {
+            let (props, _) = function_props(ctx, &mut wiring, p)?;
+            let [e, v, lo, hi, loc, hic] = props.map(|w| wiring.hidden_wire(w));
+            Some(crate::components::values::curve::one_piece(
+                &mut wiring,
+                e,
+                v,
+                [lo, hi, loc, hic],
+            ))
+        }
+        None => None,
+    };
+
+    // Where a vertex not yet placed starts: `defaultPoint`, else the
+    // graph's center, else the origin.
+    let start: [Port; 2] = match &default_point {
+        Some(p) => wiring.hidden_point(p),
+        None => {
+            let bounds: Option<Vec<Source>> = ["xmin", "xmax", "ymin", "ymax"]
+                .iter()
+                .map(|name| ctx.ancestor_prop(|ty| ty.graph_bounds().is_some(), name)?)
+                .collect();
+            match bounds {
+                Some(b) => {
+                    let b: Vec<Port> = b.into_iter().map(|s| wiring.hidden(s)).collect();
+                    let mut mid = |lo: Port, hi: Port| {
+                        let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![lo, hi]));
+                        wiring.hidden(Source::op(
+                            OpSpec::Mul,
+                            vec![Arg::Own(sum), Arg::Const(0.5)],
+                        ))
+                    };
+                    [mid(b[0], b[1]), mid(b[2], b[3])]
+                }
+                None => {
+                    let zero = wiring.hidden_wire(Wire::constant(0.0));
+                    [zero, zero]
+                }
+            }
+        }
+    };
+
+    // Vertex 0: the initial point, given or its own.
+    let items: Vec<[Port; 2]> = wiring.items().collect();
+    let mut points: Vec<[Wire; 2]> = Vec::with_capacity(cap);
+    points.push(match &initial {
+        // A math (`initialPoint="$x0"` of a math input): its entries, a
+        // scalar's `y` 0, as the current core's `x2` of a point of one
+        // coordinate.
+        Some(GivenPoint::Ref(r)) if ctx.ref_kind(*r) == Some(ValueKind::Math) => {
+            // An input's expression, which holds a tuple, where its value
+            // may be a number.
+            let has_expr = ctx
+                .reference_type(*r)?
+                .is_some_and(|t| t.prop_index("expr").is_some());
+            let expr = match ctx.ref_of_elem(*r) {
+                Some(e) if has_expr && ctx.ref_cells(*r).is_none() => {
+                    Some(ctx.with_prop(e, "expr")?)
+                }
+                _ => None,
+            };
+            match expr {
+                Some(r) => {
+                    let m = wiring.hidden(Source::reference(r));
+                    let [x, y] = [1.0, 2.0].map(|k| {
+                        let k = wiring.hidden_wire(Wire::constant(k));
+                        let e = wiring
+                            .hidden(Source::computed(OpSpec::Sym(SymKind::Entry), vec![m, k]));
+                        Source::value_of(e, e)
+                    });
+                    let y = wiring.hidden(y);
+                    [
+                        Wire::from(x),
+                        Wire::from(Source::op(
+                            OpSpec::BlankTo,
+                            vec![Arg::Own(y), Arg::Const(0.0)],
+                        )),
+                    ]
+                }
+                // Another math: its value, `y` 0.
+                None => {
+                    let m = wiring.hidden(Source::reference(*r));
+                    [Source::value_of(m, m).into(), Wire::constant(0.0)]
+                }
+            }
+        }
+        Some(p) => Wire::point(p, attr::initialPoint, 0),
+        None => {
+            std::array::from_fn(|j| Wire::given(GivenId::ParamAt(param::INITIAL, j as u32), 0.0))
+        }
+    });
+    let mut correct: Vec<Wire> = Vec::with_capacity(cap);
+    for (k, &[x, y]) in items.iter().enumerate().skip(1) {
+        let [px, py] = items[k - 1];
+        // Where vertex `k` belongs: under the one before on the graph, or
+        // beside it on the diagonal. A blank initial `x` is no number, as
+        // the current core reads it.
+        let (ax, ay) = if k % 2 == 1 {
+            let ax = if k == 1 {
+                wiring.hidden(Source::op(
+                    OpSpec::BlankTo,
+                    vec![Arg::Own(px), Arg::Const(f64::NAN)],
+                ))
+            } else {
+                px
+            };
+            let ay = match &f {
+                Some(f) => {
+                    let mut eval = vec![ax];
+                    eval.extend(f.iter().copied());
+                    wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), eval))
+                }
+                None => wiring.hidden_wire(Wire::absent()),
+            };
+            (ax, ay)
+        } else {
+            (py, py)
+        };
+        // Whether vertex `k` is shown, and so graded.
+        let shown = Source::op(OpSpec::Lt, vec![Arg::Const(k as f64), Arg::Own(live)]);
+        if lock {
+            // Always where it belongs; a drag is dropped, where the current
+            // core's writes the original vertex, which then shows nowhere.
+            points.push([
+                Wire::computed(OpSpec::Shown, vec![ax]),
+                Wire::computed(OpSpec::Shown, vec![ay]),
+            ]);
+            correct.push(shown.into());
+        } else {
+            // Where the student placed it, from where a new vertex starts;
+            // attracted when within the threshold of where it belongs.
+            let original: [Port; 2] = std::array::from_fn(|j| {
+                wiring.hidden_wire(Wire::seeded(
+                    GivenId::ParamAt(param::ORIGINAL, (2 * (k - 1) + j) as u32),
+                    Arg::Own(start[j]),
+                ))
+            });
+            let [vx, vy] = <[Wire; 2]>::try_from(ElemWiring::vector_from(
+                x,
+                VecOp::Attract,
+                vec![original[0], original[1], ax, ay, threshold],
+                &[],
+            ))
+            .ok()
+            .expect("a point");
+            points.push([vx, vy]);
+            // Correct when attracted, so where it belongs, and shown.
+            let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
+            let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            let shown = wiring.hidden(shown);
+            correct.push(Wire::from(Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::Product,
+                    n: 3,
+                },
+                vec![ex, ey, shown],
+            )));
+        }
+    }
+    wiring.set_list(points);
+    let v0 = items[0];
+
+    // Whether vertex `k + 1` is correct, entry `k`; 0 past the graded.
+    correct.push(Wire::constant(0.0));
+    wiring.set_sequence("correctVertices", correct);
+    let correct_ports = wiring.sequence_ports("correctVertices");
+    let mut count: Option<Port> = None;
+    for chunk in correct_ports[..cap - 1].chunks(crate::limits::MAX_VEC_IN) {
+        let sum = wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: Reduction::Sum,
+                n: chunk.len() as u8,
+            },
+            chunk.to_vec(),
+        ));
+        count = Some(match count {
+            None => sum,
+            Some(c) => wiring.hidden(Source::computed(OpSpec::Add, vec![c, sum])),
+        });
+    }
+    let count = count.unwrap_or_else(|| wiring.hidden_wire(Wire::constant(0.0)));
+    let graded = wiring.hidden(Source::op(
+        OpSpec::Sub,
+        vec![Arg::Own(live), Arg::Const(1.0)],
+    ));
+    let graded = wiring.hidden(Source::op(
+        OpSpec::Max,
+        vec![Arg::Own(graded), Arg::Const(0.0)],
+    ));
+    // `count / of`, 0 with none graded.
+    let fraction = |wiring: &mut ElemWiring, of: Port| {
+        let q = wiring.hidden(Source::computed(OpSpec::Div, vec![count, of]));
+        Wire::from(Source::op(
+            OpSpec::NanTo,
+            vec![Arg::Own(q), Arg::Const(0.0)],
+        ))
+    };
+    let fraction_correct = fraction(&mut wiring, graded);
+    let required = wiring.hidden_wire(
+        Wire::attr(
+            attr::numIterationsRequired,
+            attrs.numIterationsRequired.clone(),
+        )
+        .unwrap_or_else(|| Wire::constant(0.0)),
+    );
+    // `2 r - 1` vertices for `r > 0` iterations, else none.
+    let twice = wiring.hidden(Source::op(
+        OpSpec::Mul,
+        vec![Arg::Own(required), Arg::Const(2.0)],
+    ));
+    let less = wiring.hidden(Source::op(
+        OpSpec::Sub,
+        vec![Arg::Own(twice), Arg::Const(1.0)],
+    ));
+    let adjusted = wiring.hidden(Source::computed(OpSpec::Max, vec![graded, less]));
+    let fraction_adjusted = fraction(&mut wiring, adjusted);
+
+    // The iterate values: `x_0` the initial point's `x`, `x_i` vertex
+    // `2 i - 1`'s `y`, as many as `ceil((n + 1) / 2)`; past those, a
+    // hidden vertex's or the missing value.
+    let iterates: Vec<Wire> = (0..cap)
+        .map(|i| {
+            let at = if i == 0 {
+                Some(v0[0])
+            } else {
+                items.get(2 * i - 1).map(|v| v[1])
+            };
+            match at {
+                Some(v) => Wire::computed(OpSpec::Shown, vec![v]),
+                None => Wire::absent(),
+            }
+        })
+        .collect();
+    wiring.set_sequence("iterateValues", iterates);
+    let n1 = wiring.hidden(Source::op(
+        OpSpec::Add,
+        vec![Arg::Own(live), Arg::Const(1.0)],
+    ));
+    let halved = wiring.hidden(Source::op(OpSpec::Mul, vec![Arg::Own(n1), Arg::Const(0.5)]));
+    let n_iterates = Wire::computed(OpSpec::Ceil, vec![halved]);
+
+    // A row past the live length hides, and every row with the cobweb.
+    let author_hide = wiring.hidden_wire(Wire::scalar(
+        attrs.hide.clone(),
+        GivenId::Attr(attr::hide, 0),
+    ));
+    let not_hidden = wiring.hidden(Source::computed(OpSpec::Not, vec![author_hide]));
+    let rows = wiring.hidden(Source::computed(OpSpec::Mul, vec![live, not_hidden]));
+    wiring.set_hides(
+        (1..=cap)
+            .map(|k| Source::op(OpSpec::Lt, vec![Arg::Own(rows), Arg::Const(k as f64)]).into())
+            .collect(),
+    );
+    wiring.set_planned(Planned {
+        numPoints: Wire::own(live),
+        attractThreshold: Wire::own(threshold),
+        lockToSolution: Wire::constant(f64::from(lock)),
+        numIterationsRequired: Wire::own(required),
+        initialPointX1: Wire::own(v0[0]),
+        initialPointX2: Wire::own(v0[1]),
+        numGradedVertices: Wire::own(graded),
+        numCorrectVertices: Wire::own(count),
+        fractionCorrectVertices: fraction_correct,
+        numGradedVerticesAdjusted: Wire::own(adjusted),
+        fractionCorrectVerticesAdjusted: fraction_adjusted,
+        numIterateValues: n_iterates,
+        draggable: Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0)),
+        hide: Wire::own(author_hide),
+    });
+    Ok(wiring)
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "cobweb_polyline.spec.rs"]
+mod spec;

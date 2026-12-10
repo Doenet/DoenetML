@@ -1257,7 +1257,9 @@ macro_rules! component {
                 $(, interactive: $einteractive:literal)?
                 $(, rendered: $erendered:literal)? $(,)?)?
             $(capped: [$qx:ident, $qy:ident], live: $qlive:ident
-                $(, rendered: $qrendered:literal)? $(,)?)?
+                $(, interactive: $qinteractive:literal)?
+                $(, rendered: $qrendered:literal)?
+                $(, sequences: [$($qseq:ident),+ $(,)?])? $(,)?)?
             $(coords: [$lx:ident, $ly:ident] $(, alternate_name: $lalt:ident)?,
                 attribute: $lattr:ident $(, max: $lmax:expr)?
                 $(, interactive: $lcinteractive:literal)?
@@ -1375,11 +1377,12 @@ macro_rules! component {
                         $(entry_points [$ex, $ey] [$emax])?
                         $(capped [$qx, $qy])?
                     ),
-                    interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)?),
+                    interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)? $($($qinteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
                     sequences: &[
                         $($($(stringify!($lvseq),)+)?)?
                         $($($(stringify!($lcseq),)+)?)?
+                        $($($(stringify!($qseq),)+)?)?
                     ],
                     point_sequences: &[
                         $($($(stringify!($lcpseq),)+)?)?
