@@ -187,6 +187,13 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
         toggleAnimation: [{}, {}],
         stopAnimation: [{}],
     },
+    // graph-regions viewer group
+    cobwebPolyline: {
+        movePolyline: [
+            { pointCoords: { 1: [2, 1] } },
+            { pointCoords: { 0: [1, 0] } },
+        ],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -223,6 +230,13 @@ const DOC = `
   <equilibriumCurve name="ec" through="(0,1) (2,2)" switchable/>
   <piecewiseFunction name="pw"><function domain="[0,1]">x</function><function>0</function></piecewiseFunction>
   <curve name="pc">(t, t^2)</curve>
+  <regionBetweenCurves name="rbc" boundaryValues="0 2">$f $pw</regionBetweenCurves>
+  <regionBetweenCurveXAxis name="rbx" function="$f" boundaryValues="$n 3"/>
+  <regionHalfPlane name="rhp" boundaryValue="1"/>
+  <point name="inRegion" xs="1 9"><constrainTo>$rbc</constrainTo></point>
+  <point name="attracted" xs="7 3"><attractToConstraint><constraintUnion><constrainTo>$l</constrainTo><constrainToGrid/></constraintUnion></attractToConstraint></point>
+  <pegboard name="pegs" dx="2"/>
+  <cobwebPolyline name="cw" function="$f" initialPoint="(0.5,0)" numPoints="$n"/>
 </graph>
 <p><vector>(1, 2)</vector> <angle through="(1,0) (0,0) (0,1)"/></p>
 <graph name="g2"><point>(0,0)</point><point>(1,1)</point></graph>
@@ -329,6 +343,8 @@ const EXPECTED_REQUESTS = [
     "givenAnswer.open",
     // pretzel viewer group
     "_pretzelResponse.value",
+    // graph-regions viewer group
+    "cobwebPolyline.list[2]",
 ];
 
 /** What the bridge must have read, as `type.prop`: one or more per
@@ -416,6 +432,18 @@ const EXPECTED_READS = [
     "paginatorControls.disabled",
     "animateFromSequence.animationOn",
     "animateFromSequence.animationInterval",
+    // graph-regions viewer group
+    "regionBetweenCurves.samples1",
+    "regionBetweenCurves.samples2",
+    "regionBetweenCurves.flipFunctions",
+    "regionBetweenCurveXAxis.haveFunction",
+    "regionBetweenCurveXAxis.samples1",
+    "pegboard.dx",
+    "pegboard.yOffset",
+    "cobwebPolyline.list[0]",
+    "cobwebPolyline.samples",
+    "cobwebPolyline.variable",
+    "cobwebPolyline.draggable",
 ];
 
 beforeAll(async () => {

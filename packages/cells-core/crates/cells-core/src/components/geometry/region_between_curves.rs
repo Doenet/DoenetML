@@ -44,6 +44,13 @@ component! {
         domainMax2: by_planner { rendered },
         domainMinClosed2: by_planner { rendered },
         domainMaxClosed2: by_planner { rendered },
+        // Always 1: its functions' samples are there.
+        curve: by_planner { rendered },
+        // Each function's `SAMPLES` values over its interval, evenly
+        // spaced from its lower end to its upper: what a renderer shades
+        // between.
+        samples1: by_planner { rendered, sampled: curve },
+        samples2: by_planner { rendered, sampled: curve },
     }
     combined_props {
         boundaryValues: [boundaryValue1, boundaryValue2],
@@ -122,6 +129,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let have2 = wiring.hidden_wire(have2);
     let [g1, v1, lo1, hi1, loc1, hic1] = f1;
     let [g2, v2, lo2, hi2, loc2, hic2] = f2;
+    let at = Props::PORTS;
+    let interval = [at.boundaryValue1, at.boundaryValue2];
+    let samples1 = sample_function(
+        &mut wiring,
+        interval,
+        at.function1,
+        at.variable1,
+        [
+            at.domainMin1,
+            at.domainMax1,
+            at.domainMinClosed1,
+            at.domainMaxClosed1,
+        ],
+    );
+    let samples2 = sample_function(
+        &mut wiring,
+        interval,
+        at.function2,
+        at.variable2,
+        [
+            at.domainMin2,
+            at.domainMax2,
+            at.domainMinClosed2,
+            at.domainMaxClosed2,
+        ],
+    );
     wiring.set_planned(Planned {
         boundaryValue1: b1,
         boundaryValue2: b2,
@@ -139,8 +172,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domainMax2: hi2,
         domainMinClosed2: loc2,
         domainMaxClosed2: hic2,
+        curve: Wire::constant(1.0),
+        samples1,
+        samples2,
     });
     Ok(wiring)
+}
+
+/// A region's function sampled over its interval `[b1, b2]` (either way
+/// round): `SAMPLES` values evenly spaced from the lesser end to the
+/// greater, missing outside the function's domain, as a function's curve
+/// is sampled (ADR 0049). The function is the region's own props: its
+/// expression as an evaluation reads it, its variable and its domain.
+pub(crate) fn sample_function(
+    wiring: &mut ElemWiring,
+    [b1, b2]: [Port; 2],
+    expr: Port,
+    variable: Port,
+    domain: [Port; 4],
+) -> Wire {
+    let lo = wiring.hidden(Source::computed(OpSpec::Min, vec![b1, b2]));
+    let hi = wiring.hidden(Source::computed(OpSpec::Max, vec![b1, b2]));
+    let mut inputs = vec![lo, hi];
+    inputs.extend(crate::components::values::curve::one_piece(
+        wiring, expr, variable, domain,
+    ));
+    Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
 }
 
 /// A region's interval from its `boundaryValues`, `[0, 1]` when not given.

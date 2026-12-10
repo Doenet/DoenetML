@@ -74,3 +74,7 @@ export * from "./parsons";
 // structure viewer group
 export * from "./paginator";
 export * from "./animate-from-sequence";
+// graph-regions viewer group
+export * from "./graph-cobweb-polyline";
+export * from "./graph-pegboard";
+export * from "./graph-region";

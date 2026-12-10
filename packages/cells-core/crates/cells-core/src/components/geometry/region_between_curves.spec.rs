@@ -16,7 +16,10 @@ spec! {
                     <regionBetweenCurves name="s">$f1 $f2</regionBetweenCurves>
                   </graph>"#;
         expect { "r.boundaryValues" = (-3, 5), "r.haveFunctions" = 1, "r.flipFunctions" = 0,
-                 "s.boundaryValues" = (0, 1) }
+                 "s.boundaryValues" = (0, 1),
+                 // Its functions sampled from the lesser end on, for a
+                 // renderer to shade between.
+                 "r.samples1" = (-3.0f64).sin(), "r.samples2" = (-3.0f64).cos() }
     }
 
     case "a point constrained to it" {

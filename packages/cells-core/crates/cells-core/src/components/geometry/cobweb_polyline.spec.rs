@@ -108,7 +108,10 @@ spec! {
     case "without an initial point, the first vertex is its own" {
         doenet r#"<function name="f">x/2</function>
                   <graph><cobwebPolyline name="cw" function="$f" numPoints="3"/></graph>"#;
-        expect { "cw.vertex1" = (0, 0), "cw.vertex2" = (0, 0) }
+        expect { "cw.vertex1" = (0, 0), "cw.vertex2" = (0, 0),
+                 // Its function's curve, drawn with it, over the graph's
+                 // x-range.
+                 "cw.curve" = 1, "cw.xmin" = -10, "cw.xmax" = 10, "cw.samples" = -5 }
         request { "cw.vertex1" = (2, 0) }
         request { "cw.vertex2" = (2, 1) }
         request { "cw.vertex3" = (1, 1) }

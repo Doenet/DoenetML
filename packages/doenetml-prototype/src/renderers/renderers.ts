@@ -81,6 +81,10 @@ import {
     Paginator,
     PaginatorControls,
     AnimateFromSequence,
+    // graph-regions viewer group
+    CobwebPolylineInGraph,
+    PegboardInGraph,
+    RegionInGraph,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -401,6 +405,11 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     paginator: { component: Paginator, passthroughChildren: true },
     paginatorControls: { component: PaginatorControls },
     animateFromSequence: { component: AnimateFromSequence },
+    // graph-regions viewer group
+    cobwebPolyline: GraphOnly,
+    pegboard: GraphOnly,
+    regionBetweenCurves: GraphOnly,
+    regionBetweenCurveXAxis: GraphOnly,
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
@@ -518,4 +527,9 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     // Drawn as nothing wherever it is: its animation's clock.
     animateFromSequence: { component: AnimateFromSequence },
     paginatorControls: { component: inGraphControl(PaginatorControls) },
+    // graph-regions viewer group
+    cobwebPolyline: { component: CobwebPolylineInGraph },
+    pegboard: { component: PegboardInGraph },
+    regionBetweenCurves: { component: RegionInGraph },
+    regionBetweenCurveXAxis: { component: RegionInGraph },
 };

@@ -4,7 +4,11 @@
  * core action (`submit`, `trigger`, or one by name). The core never sees a
  * renderer action.
  */
-import { CONTROL_DIRECTIONS, vertexCells } from "./contracts";
+import {
+    CONTROL_DIRECTIONS,
+    cobwebVertexCells,
+    vertexCells,
+} from "./contracts";
 import { CellsTable } from "./table";
 
 export type Effect =
@@ -749,6 +753,18 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         "toggleAnimation",
         "advanceAnimation",
     ]),
+    // graph-regions viewer group
+    // A cobweb vertex's drag (the current core's `movePolyline`, which its
+    // `draggable` gates): the vertex asked for where it was dropped, which
+    // the core attracts to where it belongs.
+    cobwebPolyline: {
+        movePolyline: (t, c, { pointCoords }) =>
+            allows(t, c, "draggable")
+                ? movePoints(
+                      vertexMoves(cobwebVertexCells(t, c), pointCoords ?? {}),
+                  )
+                : { kind: "none" },
+    },
 };
 
 /** A paginator's `setPage`, the page `number` asks for. */
