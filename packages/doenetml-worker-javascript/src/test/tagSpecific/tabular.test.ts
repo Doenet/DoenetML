@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
+import { updateBooleanInputValue } from "../utils/actions";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -633,6 +634,38 @@ describe("Tabular tag tests @group3", async () => {
         });
         await core.returnAllStateVariables(false, true);
         expect(getDiagnosticsByType(core).warnings).eqls([]);
+    });
+
+    it("the warning about a <column>'s cells follows whether it has any", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<booleanInput name="b" />
+<tabular>
+  <column><conditionalContent condition="$b"><cell>X</cell></conditionalContent></column>
+  <row><cell>A</cell></row>
+</tabular>
+`,
+        });
+
+        async function warningCodes() {
+            await core.returnAllStateVariables(false, true);
+            return getDiagnosticsByType(core).warnings.map((w) => w.code);
+        }
+
+        expect(await warningCodes()).eqls([]);
+
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await warningCodes()).eqls(["doenet-w0266"]);
+
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await warningCodes()).eqls([]);
     });
 
     it("<col> is an unknown component", async () => {

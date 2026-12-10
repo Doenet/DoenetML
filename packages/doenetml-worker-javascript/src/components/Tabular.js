@@ -292,7 +292,9 @@ export default class Tabular extends BlockComponent {
         // A `<tabular>` renders its rows, not its `<column>`s: a `<column>`
         // contributes settings, which reach the renderer through
         // `columnSpecs`. A `<tabular>` is built row by row, so the cells of a
-        // `<column>` are ignored, with a warning.
+        // `<column>` are ignored, with a warning. The warning is a condition
+        // diagnostic, so it goes away once the column has no cells, as when
+        // they come from a `<conditionalContent>` that stops showing them.
         stateVariableDefinitions.childIndicesToRender = {
             returnDependencies: () => ({
                 allChildren: {
@@ -321,12 +323,12 @@ export default class Tabular extends BlockComponent {
                     }
                 }
 
-                const sendDiagnostics = [];
+                const conditionDiagnostics = [];
                 for (const column of dependencyValues.columnChildren) {
                     if (
                         column.stateValues.prescribedCellsWithRowNum.length > 0
                     ) {
-                        sendDiagnostics.push(
+                        conditionDiagnostics.push(
                             codedDiagnostic({
                                 type: "warning",
                                 code: "doenet-w0266",
@@ -338,7 +340,7 @@ export default class Tabular extends BlockComponent {
 
                 return {
                     setValue: { childIndicesToRender },
-                    sendDiagnostics,
+                    conditionDiagnostics,
                 };
             },
             markStale: () => ({ updateRenderedChildren: true }),
