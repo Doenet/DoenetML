@@ -1002,7 +1002,26 @@ matching-group-multiple-responses = A `<match>` has more than one `<response>`; 
 
 matching-nested-match = A `<match>` is inside another `<match>`. The premises and response in the inner one go together, apart from the outer one's.
 
-matching-all-premises-hidden = Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.
+# $component is the tag: matching, or cardSort (whose premises are cards).
+matching-all-premises-hidden =
+    { $component ->
+        [cardSort] Every `<card>` in the `<cardSort>` is hidden, so the reader has nothing to sort and can earn no credit.
+       *[other] Every `<premise>` in the `<matching>` is hidden, so the reader has nothing to match and can earn no credit.
+    }
+
+cardsort-no-cards = A `<cardSort>` has no `<card>` children, so there is nothing for the reader to sort.
+
+cardsort-no-piles = No `<pile>` in the `<cardSort>` has more than one shown `<card>`, so the only correct sorting puts every card in a pile of its own. Put the cards that belong together in a `<pile>`.
+
+cardsort-empty-pile = A `<pile>` has no `<card>`s in it, so it adds nothing to the answer key.
+
+cardsort-non-card-in-pile = A `<pile>` contains content that is not in a `<card>`. Only cards are sorted, so that content is not shown as part of the problem; put it inside a `<card>`. Cards that a `<repeat>`, `<group>` or reference inside the pile makes do belong to the pile.
+
+cardsort-nested-pile = A `<pile>` is inside another `<pile>`. Its cards make a pile of their own in the answer key, not part of the outer pile.
+
+cardsort-indistinguishable-cards = Two `<card>`s of the `<cardSort>` have the same text but belong in different piles. Students cannot tell these cards apart, so they may lose credit for a sorting they cannot see is wrong. Make each card distinct.
+
+cardsort-response-in-pile = A `<pile>` contains a `<response>`, which a `<cardSort>` does not use. A card sort has only `<card>`s; to match items to responses, use `<matching>`.
 
 ## Attribute values
 

@@ -38,6 +38,7 @@ export default {
     c: { title: "c" },
     callAction: { title: "callAction" },
     caption: { title: "caption" },
+    cardSort: { title: "cardSort" },
     cascade: { title: "cascade" },
     cascadeMessage: { title: "cascadeMessage" },
     case: { title: "case" },
