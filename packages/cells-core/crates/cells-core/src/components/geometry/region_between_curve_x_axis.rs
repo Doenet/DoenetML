@@ -3,7 +3,7 @@
 //! `RegionBetweenCurveXAxis.js`; planned, and held a point constrained to
 //! it, as `<regionBetweenCurves>` is (`region_between_curves.rs`).
 
-use super::region_between_curves::{boundary_values, function_props};
+use super::region_between_curves::{boundary_values, function_props, sample_function};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, ConstrainTarget};
@@ -26,6 +26,12 @@ component! {
         domainMax1: by_planner { rendered },
         domainMinClosed1: by_planner { rendered },
         domainMaxClosed1: by_planner { rendered },
+        // Always 1: its function's samples are there.
+        curve: by_planner { rendered },
+        // Its function's `SAMPLES` values over its interval, evenly spaced
+        // from its lower end to its upper: what a renderer shades down to
+        // the axis.
+        samples1: by_planner { rendered, sampled: curve },
     }
     combined_props {
         boundaryValues: [boundaryValue1, boundaryValue2],
@@ -55,6 +61,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ComponentType::RegionBetweenCurveXAxis);
     let [b1, b2] = boundary_values(attrs.boundaryValues, attr::boundaryValues)?;
+    let has_function = attrs.function.is_some();
     let (f, have) = match attrs.function {
         Some(p) => function_props(ctx, &mut wiring, p)?,
         None => (
@@ -70,6 +77,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
     };
     let [g, v, lo, hi, loc, hic] = f;
+    let at = Props::PORTS;
+    let samples1 = if has_function {
+        sample_function(
+            &mut wiring,
+            [at.boundaryValue1, at.boundaryValue2],
+            at.function1,
+            at.variable1,
+            [
+                at.domainMin1,
+                at.domainMax1,
+                at.domainMinClosed1,
+                at.domainMaxClosed1,
+            ],
+        )
+    } else {
+        Wire::absent()
+    };
     wiring.set_planned(Planned {
         boundaryValue1: b1,
         boundaryValue2: b2,
@@ -80,6 +104,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         domainMax1: hi,
         domainMinClosed1: loc,
         domainMaxClosed1: hic,
+        curve: Wire::constant(1.0),
+        samples1,
     });
     Ok(wiring)
 }

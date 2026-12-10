@@ -2797,3 +2797,181 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+// graph-regions viewer group
+describe("regions, a pegboard and a cobweb in a graph", () => {
+    async function open(source: string) {
+        const bridge = await load(source);
+        const root = bridge.flatDast();
+        const all = (name: string) => byName(root, name);
+        const props = (name: string, i = 0) => (all(name)[i].data as any).props;
+        const send = (
+            component: string,
+            actionName: string,
+            args: object,
+            i = 0,
+        ) =>
+            bridge.dispatch({
+                component,
+                actionName,
+                componentIdx: all(component)[i].data.id,
+                args,
+            }).payload as Record<number, ElementUpdate>;
+        const changed = (
+            payload: Record<number, ElementUpdate>,
+            name: string,
+            i = 0,
+        ) => payload[all(name)[i].data.id]?.changedState as Record<string, any>;
+        return { all, props, send, changed };
+    }
+
+    it("draws a region as its outline, along one function and back along the other", async () => {
+        const { all, props } = await open(`<graph>
+<function name="f">x</function>
+<function name="g">0</function>
+<mathInput name="b" prefill="2"/>
+<regionBetweenCurves boundaryValues="$b 0">$f $g</regionBetweenCurves>
+<regionBetweenCurves boundaryValues="0 2" flipFunctions>$f $g</regionBetweenCurves>
+<regionBetweenCurveXAxis function="$f" boundaryValues="1 3"/>
+<regionBetweenCurveXAxis/>
+</graph>
+<p><regionBetweenCurves>$f $g</regionBetweenCurves></p>`);
+        const outline = props("regionBetweenCurves").numericalOutline;
+        // Forward along f from the lesser end, back along g, closed.
+        expect(outline).toHaveLength(401);
+        expect(outline[0]).toEqual([0, 0]);
+        expect(outline[199]).toEqual([2, 2]);
+        expect(outline[200]).toEqual([2, 0]);
+        expect(outline[399]).toEqual([0, 0]);
+        expect(outline[400]).toEqual([0, 0]);
+        // Flipped: the functions of y.
+        const flipped = props("regionBetweenCurves", 1).numericalOutline;
+        expect(flipped[199]).toEqual([2, 2]);
+        expect(flipped[200]).toEqual([0, 2]);
+        // Down to the axis; nothing without a function.
+        const axis = props("regionBetweenCurveXAxis").numericalOutline;
+        expect(axis[0]).toEqual([1, 1]);
+        expect(axis[199]).toEqual([3, 3]);
+        expect(axis[200]).toEqual([3, 0]);
+        expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+            numericalOutline: [],
+        });
+        // Outside a graph it is drawn nowhere.
+        expect(all("regionBetweenCurves")).toHaveLength(3);
+        expect(props("regionBetweenCurves", 2)).toEqual({});
+    });
+
+    it("follows a region's interval and functions", async () => {
+        const bridge = await load(`<graph>
+<function name="f">x</function>
+<function name="g">0</function>
+<regionBetweenCurves boundaryValues="0 $n">$f $g</regionBetweenCurves>
+</graph>
+<numberInput name="n" value="2"/>`);
+        const root = bridge.flatDast();
+        const region = byName(root, "regionBetweenCurves")[0];
+        const input = byName(root, "numberInput")[0];
+        const { payload } = bridge.dispatch({
+            component: "numberInput",
+            actionName: "updateValue",
+            componentIdx: input.data.id,
+            args: { value: 4 },
+        });
+        const outline = (payload[region.data.id] as any).changedState
+            .numericalOutline;
+        expect(outline[199]).toEqual([4, 4]);
+    });
+
+    it("sends a pegboard's lattice", async () => {
+        const { props } = await open(`<graph>
+<pegboard dx="1" dy="2" xOffset="0.5"/>
+</graph>`);
+        expect(props("pegboard")).toEqual({
+            dx: 1,
+            dy: 2,
+            xOffset: 0.5,
+            yOffset: 0,
+        });
+    });
+
+    it("draws a cobweb with its function's curve, and drags a vertex to where it belongs", async () => {
+        const { props, send, changed } = await open(`<graph>
+<function name="f">x/2</function>
+<cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="$n"/>
+</graph>
+<graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" draggable="false"/></graph>
+<numberInput name="n" value="2"/>`);
+        const cobweb = props("cobwebPolyline");
+        expect(cobweb.numericalVertices).toEqual([
+            [2, 0],
+            [0, 0],
+        ]);
+        expect(cobweb.draggable).toBe(true);
+        expect(cobweb.vertexLabels).toEqual(["(x_0,0)", "(x_{0}, x_{1})"]);
+        expect(cobweb.numericalCurve).toHaveLength(200);
+        expect(cobweb.numericalCurve[0]).toEqual([-10, -5]);
+        // Dropped near where it belongs: attracted there.
+        let payload = send("cobwebPolyline", "movePolyline", {
+            pointCoords: { 1: [2.1, 1.2] },
+        });
+        expect(changed(payload, "cobwebPolyline").numericalVertices).toEqual([
+            [2, 0],
+            [2, 1],
+        ]);
+        // Far from it: where it was dropped.
+        payload = send("cobwebPolyline", "movePolyline", {
+            pointCoords: { 1: [4, 4] },
+        });
+        expect(changed(payload, "cobwebPolyline").numericalVertices).toEqual([
+            [2, 0],
+            [4, 4],
+        ]);
+        // One that may not be dragged stays.
+        expect(props("cobwebPolyline", 1).draggable).toBe(false);
+        payload = send(
+            "cobwebPolyline",
+            "movePolyline",
+            { pointCoords: { 1: [2, 1] } },
+            1,
+        );
+        expect(changed(payload, "cobwebPolyline", 1)).toBeUndefined();
+    });
+
+    it("drags a point attracted to a union of constraints, and one held in a region or a half-plane", async () => {
+        const { props, send, changed, all } = await open(`<graph>
+<line name="l">x=y</line>
+<point xs="7 3">
+  <attractToConstraint threshold="0.5">
+    <constraintUnion>
+      <constrainTo>$l</constrainTo>
+      <constrainToGrid dx="2" dy="2"/>
+    </constraintUnion>
+  </attractToConstraint>
+</point>
+<function name="f">4</function>
+<regionBetweenCurveXAxis name="r" function="$f" boundaryValues="1 3"/>
+<point xs="2 9"><constrainTo>$r</constrainTo></point>
+<regionHalfPlane name="h" boundaryValue="1"/>
+<point xs="0 5"><constrainTo>$h</constrainTo></point>
+</graph>`);
+        const coords = (p: any) => [
+            Number(p.x.math_object),
+            Number(p.y.math_object),
+        ];
+        expect(coords(props("point"))).toEqual([7, 3]);
+        // Near the grid point (0, -2): attracted to it.
+        let payload = send("point", "move", { x: 0.2, y: -1.8 });
+        expect(coords(changed(payload, "point"))).toEqual([0, -2]);
+        // Far from every member: where it was dropped.
+        payload = send("point", "move", { x: 5.1, y: 3.1 });
+        expect(coords(changed(payload, "point"))).toEqual([5.1, 3.1]);
+        // Held between the graph and the axis over the interval.
+        expect(coords(props("point", 1))).toEqual([2, 4]);
+        payload = send("point", "move", { x: 9, y: -3 }, 1);
+        expect(coords(changed(payload, "point", 1))).toEqual([3, 0]);
+        // Moved onto the half-plane's edge from outside; the half-plane
+        // itself is drawn nowhere.
+        expect(coords(props("point", 2))).toEqual([1, 5]);
+        expect(all("regionHalfPlane")).toHaveLength(0);
+    });
+});

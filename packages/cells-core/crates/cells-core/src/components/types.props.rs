@@ -1056,6 +1056,9 @@ impl ComponentType {
                 ("domainMax2", Is(Number)),
                 ("domainMinClosed2", Is(Boolean)),
                 ("domainMaxClosed2", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
+                ("samples2", Code),
             ],
             RegionBetweenCurveXAxis => &[
                 ("boundaryValue1", Is(Number)),
@@ -1068,6 +1071,8 @@ impl ComponentType {
                 ("domainMinClosed1", Is(Boolean)),
                 ("domainMaxClosed1", Is(Boolean)),
                 ("haveFunction", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
             ],
             RegionHalfPlane => &[
                 ("horizontal", Is(Boolean)),

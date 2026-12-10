@@ -1181,6 +1181,69 @@ function diagramRows(json: string): unknown {
     }
 }
 
+// graph-regions viewer group
+/** The outline of the region between a function's samples `lower` (or
+ * the axis, `upper` absent being 0) and `upper` over `[b1, b2]`, as the
+ * current core's renderer draws it: forward along the first function,
+ * back along the second, closed; each sample `SAMPLES` evenly from the
+ * lesser end to the greater (the core's `samples1`, `samples2`). A
+ * sample with no value (outside a function's domain) is left out.
+ * `flipped` draws `x = f(y)`. Empty when it has no functions or its
+ * interval is no interval. */
+function regionOutline(
+    r: Reads,
+    c: number,
+    have: boolean,
+    twoFunctions: boolean,
+    flipped: boolean,
+): [number, number][] {
+    const b1 = r.num(c, "boundaryValue1");
+    const b2 = r.num(c, "boundaryValue2");
+    if (!have || !Number.isFinite(b1) || !Number.isFinite(b2)) return [];
+    const n = r.table.core.n_samples();
+    const lo = Math.min(b1, b2);
+    const step = (Math.max(b1, b2) - lo) / (n - 1);
+    const along = (i: number) =>
+        i === n - 1 ? Math.max(b1, b2) : lo + step * i;
+    const first = r.run(c, "samples1", n);
+    const second = twoFunctions
+        ? r.run(c, "samples2", n)
+        : new Array<number>(n).fill(0);
+    const side = (values: number[]) =>
+        values.flatMap((v, i): [number, number][] =>
+            Number.isFinite(v) ? [[along(i), v]] : [],
+        );
+    const outline = [...side(first), ...side(second).reverse()];
+    if (outline.length === 0) return [];
+    outline.push(outline[0]);
+    return flipped ? outline.map(([a, b]) => [b, a]) : outline;
+}
+
+/** A cobweb's vertex cells, `[xCell, yCell]` each, every one it holds
+ * (its list's capacity; ADR 0041 decision 2). */
+export function cobwebVertexCells(
+    table: CellsTable,
+    c: number,
+): [number, number][] {
+    const cells = Array.from(table.core.prop_cells(c, "vertices"));
+    const out: [number, number][] = [];
+    for (let i = 0; i + 1 < cells.length; i += 2) {
+        out.push([cells[i], cells[i + 1]]);
+    }
+    return out;
+}
+
+/** The name a cobweb's vertex `i` is labeled with, after the current
+ * core's renderer: `(x_0, 0)` the initial point, then alternately on the
+ * graph `(x_k, x_{k+1})` and on the diagonal `(x_k, x_k)`. */
+export function cobwebVertexLabel(i: number, variable: string): string {
+    if (i === 0) return `(${variable}_0,0)`;
+    if (i % 2 === 1) {
+        return `(${variable}_{${(i - 1) / 2}}, ${variable}_{${(i + 1) / 2}})`;
+    }
+    return `(${variable}_{${i / 2}}, ${variable}_{${i / 2}})`;
+}
+
 export const CONTRACTS: Record<string, Contract> = {
     document: {},
     p: {},
@@ -2053,6 +2116,69 @@ export const CONTRACTS: Record<string, Contract> = {
             selectedBoxIndex: r.num(c, "selectedBoxIndex"),
         }),
     },
+    // graph-regions viewer group
+    // A region is drawn in a graph as its outline, shaded: the bridge
+    // walks its functions' samples, which the core takes over its
+    // interval.
+    regionBetweenCurves: inGraphOnly({
+        props: (r, c) => ({
+            numericalOutline: regionOutline(
+                r,
+                c,
+                r.bool(c, "haveFunctions"),
+                true,
+                r.bool(c, "flipFunctions"),
+            ),
+        }),
+        noChildren: true,
+    }),
+    regionBetweenCurveXAxis: inGraphOnly({
+        props: (r, c) => ({
+            numericalOutline: regionOutline(
+                r,
+                c,
+                r.bool(c, "haveFunction"),
+                false,
+                false,
+            ),
+        }),
+        noChildren: true,
+    }),
+    // Its lattice: the renderer places the pegs over what the graph shows.
+    pegboard: inGraphOnly({
+        props: (r, c) => ({
+            dx: r.num(c, "dx"),
+            dy: r.num(c, "dy"),
+            xOffset: r.num(c, "xOffset"),
+            yOffset: r.num(c, "yOffset"),
+        }),
+    }),
+    // Its shown vertices, whether a drag may move one, its function's
+    // curve through its samples (none without a function), and each
+    // vertex's label, from its function's variable.
+    cobwebPolyline: inGraphOnly({
+        props: (r, c) => {
+            const n = Math.max(0, r.num(c, "numPoints") || 0);
+            const vertices = cobwebVertexCells(r.table, c)
+                .slice(0, n)
+                .map(([x, y]) => [r.cell(x), r.cell(y)]);
+            const variableCell = r.table.cell(c, "variable");
+            const variable =
+                variableCell !== undefined &&
+                !Number.isNaN(r.cell(variableCell))
+                    ? r.table.core.expr_text(variableCell)
+                    : "x";
+            return {
+                numericalVertices: vertices,
+                draggable: r.bool(c, "draggable"),
+                numericalCurve: CURVE.props!(r, c, true).numericalVertices,
+                vertexLabels: vertices.map((_, i) =>
+                    cobwebVertexLabel(i, variable),
+                ),
+            };
+        },
+        noChildren: true,
+    }),
 };
 
 // A container's section-wide check work (ADR 0097), when it is under one
@@ -2438,4 +2564,8 @@ export const OMITTED = new Set([
     // nothing for either.
     "annotations",
     "annotation",
+    // graph-regions viewer group
+    // A half-plane a point may be constrained to, drawn nowhere, as in
+    // the current core (no renderer).
+    "regionHalfPlane",
 ]);

@@ -69,6 +69,10 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // graph-regions viewer group
+    CobwebPolylineInGraph,
+    PegboardInGraph,
+    RegionInGraph,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -374,6 +378,12 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
 
+    // graph-regions viewer group
+    cobwebPolyline: GraphOnly,
+    pegboard: GraphOnly,
+    regionBetweenCurves: GraphOnly,
+    regionBetweenCurveXAxis: GraphOnly,
+
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },
     article: { component: _Fragment, passthroughChildren: true },
@@ -486,4 +496,9 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     ...Object.fromEntries(
         VALUES_NOT_IN_A_GRAPH.map((name) => [name, OmitElementConverter]),
     ),
+    // graph-regions viewer group
+    cobwebPolyline: { component: CobwebPolylineInGraph },
+    pegboard: { component: PegboardInGraph },
+    regionBetweenCurves: { component: RegionInGraph },
+    regionBetweenCurveXAxis: { component: RegionInGraph },
 };

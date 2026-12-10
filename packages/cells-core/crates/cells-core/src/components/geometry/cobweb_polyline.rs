@@ -48,6 +48,16 @@ component! {
         draggable: by_planner { rendered },
         // 1 when the author hides it.
         hide: by_planner { rendered },
+        // Its function's variable, which a renderer names the iterates by
+        // (`x_1`).
+        variable: by_planner { rendered },
+        // Its function's curve, drawn with it: 1 when it has a function,
+        // and its samples over the graph's x-range cut to the function's
+        // domain, as a function's curve (ADR 0049).
+        curve: by_planner { rendered },
+        xmin: by_planner { rendered },
+        xmax: by_planner { rendered },
+        samples: by_planner { rendered, sampled: curve },
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],
@@ -165,17 +175,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .unwrap_or_else(|| Wire::constant(0.5)),
     );
 
-    // The function as an evaluation reads it: its domain and one piece.
+    // The function as an evaluation reads it: its domain and one piece;
+    // and its curve, sampled over the graph's x-range cut to its domain.
+    let mut function_curve = [
+        Wire::absent(),
+        Wire::constant(0.0),
+        Wire::absent(),
+        Wire::absent(),
+        Wire::absent(),
+    ];
     let f: Option<Vec<Port>> = match attrs.function {
         Some(p) => {
             let (props, _) = function_props(ctx, &mut wiring, p)?;
             let [e, v, lo, hi, loc, hic] = props.map(|w| wiring.hidden_wire(w));
-            Some(crate::components::values::curve::one_piece(
-                &mut wiring,
-                e,
-                v,
-                [lo, hi, loc, hic],
-            ))
+            let f =
+                crate::components::values::curve::one_piece(&mut wiring, e, v, [lo, hi, loc, hic]);
+            let [gxmin, gxmax] =
+                crate::components::values::curve::graph_range(ctx).map(|w| wiring.hidden_wire(w));
+            let range = wiring.hidden_vector(VecOp::DomainRange, vec![gxmin, gxmax, lo, hi]);
+            let mut inputs = vec![range[0], range[1]];
+            inputs.extend(f.iter().copied());
+            function_curve = [
+                Wire::own(v),
+                Wire::constant(1.0),
+                Wire::own(range[0]),
+                Wire::own(range[1]),
+                Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
+            ];
+            Some(f)
         }
         None => None,
     };
@@ -420,6 +447,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|k| Source::op(OpSpec::Lt, vec![Arg::Own(rows), Arg::Const(k as f64)]).into())
             .collect(),
     );
+    let [variable, curve, xmin, xmax, samples] = function_curve;
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
@@ -435,6 +463,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numIterateValues: n_iterates,
         draggable: Wire::scalar(attrs.draggable, GivenId::Attr(attr::draggable, 0)),
         hide: Wire::own(author_hide),
+        variable,
+        curve,
+        xmin,
+        xmax,
+        samples,
     });
     Ok(wiring)
 }

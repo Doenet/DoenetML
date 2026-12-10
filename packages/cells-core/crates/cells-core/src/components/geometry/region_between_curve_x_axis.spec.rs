@@ -15,7 +15,9 @@ spec! {
                     <regionBetweenCurveXAxis name="s"/>
                   </graph>"#;
         expect { "r.boundaryValues" = (1, 3), "r.haveFunction" = 1,
-                 "s.boundaryValues" = (0, 1), "s.haveFunction" = 0 }
+                 "s.boundaryValues" = (0, 1), "s.haveFunction" = 0,
+                 // Its function sampled from the lesser end on.
+                 "r.samples1" = 4 }
     }
 
     case "a point held in it, or left alone" {

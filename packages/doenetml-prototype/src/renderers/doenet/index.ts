@@ -64,3 +64,7 @@ export * from "./ul";
 export * from "./xref";
 // markup-text group
 export * from "./lorem";
+// graph-regions viewer group
+export * from "./graph-cobweb-polyline";
+export * from "./graph-pegboard";
+export * from "./graph-region";
