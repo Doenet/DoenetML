@@ -1360,4 +1360,62 @@ describe("A reference that is an error, in a tag that can't show an error @group
             expect((await sv("p3")).stateValues.text).eq("＿ + 1");
         },
     );
+
+    it(
+        "in a paragraph in a feedback, a cell, an answer: they are kept, the error after the outermost (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            // An error made at load is handed up past a paragraph, and the
+            // first tag above it that can't show it would be made the error
+            // (`ComponentBuilder`): a feedback shown whatever its condition,
+            // a whole answer or table lost.
+            const feedback = `<feedback name="fb" condition="false"><p name="p">a <math>$typo</math> b $typo2</p></feedback>`;
+            const one = await load(feedback);
+            expect(one.errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+                "doenet-e0104",
+            ]);
+            expect((await one.sv("fb")).componentType).eq("feedback");
+            expect((await one.sv("fb")).stateValues.hidden).eq(true);
+            expect(await one.childTypes("p")).eqls(["math", "_missing"]);
+            expect(await one.childTypes()).eqls([
+                "feedback",
+                "_error",
+                "_error",
+            ]);
+
+            const answer = `<answer name="a"><mathInput name="mi"/><award><math>x</math><feedback name="fb"><p>a $typo</p></feedback></award></answer>`;
+            const two = await load(answer);
+            expect(two.errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect((await two.sv("a")).componentType).eq("answer");
+            expect((await two.sv("fb")).componentType).eq("feedback");
+            expect(await two.childTypes()).eqls(["answer", "_error"]);
+
+            const table = `<tabular name="t"><row><cell><p>a $typo</p></cell></row></tabular>`;
+            const three = await load(table);
+            expect(three.errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect((await three.sv("t")).componentType).eq("tabular");
+            expect(await three.childTypes()).eqls(["tabular", "_error"]);
+        },
+    );
+
+    it(
+        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAG-5, DIAG-7)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="q">q</p><repeat name="r" for="1 2" valueName="v"><feedback><p>$v $typo</p></feedback></repeat>`;
+            const { errors, childTypes } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            // each iteration holds the `<setup>` of its `valueName`
+            expect(await childTypes()).eqls([
+                "p",
+                "feedback",
+                "_error",
+                "setup",
+                "feedback",
+                "_error",
+                "setup",
+            ]);
+        },
+    );
 });

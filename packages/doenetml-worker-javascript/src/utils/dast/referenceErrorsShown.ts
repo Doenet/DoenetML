@@ -44,7 +44,10 @@ type Step = {
  * `<line>`, an `<answer>` and its `<award>`, a `<point>`) is not made the
  * error: it is made with the blank, as before D75, and the error is shown
  * once, right after the outermost such tag, in the nearest tag that shows
- * it (`canDisplayChildErrors`: a `<p>`, a section, the document). In a
+ * it (`canDisplayChildErrors`: a `<p>`, a section, the document), and
+ * that no tag above would be made the error for (`stepMadeError`: a `<p>`
+ * in a `<feedback>` or a `<cell>` is not it; the feedback, the cell's
+ * table is the outermost tag that can't show it). In a
  * `<graph>`, it is given to the graph, which leaves it out of what it draws
  * and shows it below its board (`leavesOutChildErrors`, DIAG-5). In content
  * made in its parent's place (`CONTENT_MADE_ELSEWHERE`: a case, an option,
@@ -134,6 +137,53 @@ export function showReferenceErrorsAtLoad({
         return undefined;
     }
 
+    /**
+     * The step, from `i` up, whose holder the builder would make the error
+     * for an `_error` given to `steps[i].holder`: it hands an error made at
+     * load up through the tags that show it, and makes the first one that
+     * doesn't (or that holds it in an attribute) the error, unless a tag
+     * that makes its children later (`keepChildrenSerialized`: a case, a
+     * repeat, a copy) or leaves the error out (a graph) stops it first
+     * (`ComponentBuilder`). A `<feedback>`, a `<cell>`, a `<footnote>`
+     * holding a `<p>` would be lost so.
+     */
+    function stepMadeError(steps: Step[], i: number): number | undefined {
+        for (let k = i; k >= 0; k--) {
+            const holderClass = allClasses[steps[k].holder.componentType];
+            if (
+                holderClass?.keepChildrenSerialized ||
+                holderClass?.leavesOutChildErrors
+            ) {
+                return undefined;
+            }
+            if (!steps[k].asChild || !holderClass?.canDisplayChildErrors) {
+                return k;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * The step whose holder shows the error of what `steps` lead to
+     * (`stepShowing`), past any tag above it the builder would make the
+     * error for it (`stepMadeError`): then after that tag, as for any tag
+     * that can't show it.
+     */
+    function stepShowingKept(steps: Step[]): number | undefined {
+        let end = steps.length;
+        for (;;) {
+            const i = stepShowing(steps.slice(0, end));
+            if (i === undefined) {
+                return undefined;
+            }
+            const k = stepMadeError(steps, i);
+            if (k === undefined) {
+                return i;
+            }
+            end = k;
+        }
+    }
+
     /** The errors to add after each component, in order. */
     const after = new Map<SerializedComponent, SerializedComponent[]>();
     const holders = new Set<SerializedComponent>();
@@ -146,7 +196,7 @@ export function showReferenceErrorsAtLoad({
         errorIdx = blank.componentIdx,
     ) {
         const diagnostic = referenceErrors.get(errorIdx)!;
-        const i = stepShowing(steps);
+        const i = stepShowingKept(steps);
         if (i === undefined) {
             return;
         }
