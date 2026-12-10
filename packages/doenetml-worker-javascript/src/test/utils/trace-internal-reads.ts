@@ -9,7 +9,7 @@
  *   `packages/static-assets/src/generated/doenet-schema.json` lists as a
  *   property;
  * - an entry's `activeChildren`, `replacements` or `sharedParameters`;
- * - `core.core.<anything>`, other than `core.core.diagnostics` and
+ * - `core.core.<anything>`, read or written, other than `core.core.diagnostics` and
  *   `core.core.saveImmediately`, which stand for a public diagnostics list
  *   and a save (`componentInfoObjects` is read as `core.core.componentInfoObjects`);
  * - the errors reported after load, taken with `takeErrorsReportedAfterLoad`.
@@ -168,7 +168,13 @@ const tracedEntries = new WeakMap<object, object>();
 function traceStateValues(stateValues: object) {
     return new Proxy(stateValues, {
         get(target, key, receiver) {
-            if (typeof key === "string" && !publicPropertyNames.has(key)) {
+            // `then` is read by `await` on a helper that returns
+            // `stateValues`, not by the test.
+            if (
+                typeof key === "string" &&
+                key !== "then" &&
+                !publicPropertyNames.has(key)
+            ) {
                 traceInternalRead(`stateValues.${key}`);
             }
             return Reflect.get(target, key, receiver);
@@ -234,6 +240,20 @@ function traceInternals(internals: any) {
             }
             const value = Reflect.get(target, key, target);
             return typeof value === "function" ? value.bind(target) : value;
+        },
+        // A test that replaces a part of the internals (a callback, a flag)
+        // depends on them as much as one that reads them.
+        set(target, key, value) {
+            traceInternalRead(`core.core.${String(key)} (written)`);
+            return Reflect.set(target, key, value, target);
+        },
+        defineProperty(target, key, descriptor) {
+            traceInternalRead(`core.core.${String(key)} (written)`);
+            return Reflect.defineProperty(target, key, descriptor);
+        },
+        deleteProperty(target, key) {
+            traceInternalRead(`core.core.${String(key)} (written)`);
+            return Reflect.deleteProperty(target, key);
         },
     });
 }
