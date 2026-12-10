@@ -126,9 +126,9 @@ fn unread_attributes(dast: &Dast, boxed: &HashSet<NodeId>) -> Vec<(NodeId, Error
                     },
                 ));
             }
-            // inputs-ode group
-            // A code editor's content is another document's text (ADR 0114).
-            if ComponentType::from_tag(tag) == Some(ComponentType::CodeEditor) {
+            // Content that is another document's source (a code editor's,
+            // ADR 0114) is not this document's to check.
+            if ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.source_content) {
                 continue;
             }
         }

@@ -366,6 +366,7 @@ pub(super) const fn definition(
             derived_items: false,
             warns_when_dropped: false,
             joins_elements: false,
+            source_content: false,
         },
         renders: super::Renders::Always,
         sticky: None,
@@ -650,6 +651,12 @@ impl ComponentDef {
     /// ([`super::Flags::joins_elements`]).
     pub(super) const fn joins_elements(mut self) -> Self {
         self.flags.joins_elements = true;
+        self
+    }
+    /// Its content is another document's source
+    /// ([`super::Flags::source_content`]).
+    pub(super) const fn source_content(mut self) -> Self {
+        self.flags.source_content = true;
         self
     }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).

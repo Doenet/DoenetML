@@ -26,7 +26,8 @@ component! {
     /// `readOnly`, `renderedName`, `staticName`) are presentation a
     /// renderer reads; the core runs no DoenetML it holds.
     tags: ["codeEditor"],
-    flags: [copyable],
+    flags: [copyable, source_content],
+    reads_as: Text,
     text: Text(value),
     extend_value: Scalar(value),
     default_prop: value,

@@ -1,0 +1,106 @@
+//! `<subsetOfRealsInput>`: its prefill read in its variable, its
+//! bindings, and the number line's actions, as `SubsetOfRealsInput.js`
+//! carries them out.
+
+use crate::spec;
+
+spec! {
+    subset_of_reals_input;
+
+    case "blank, it is the empty set" {
+        doenet r#"<subsetOfRealsInput name="s"/>"#;
+        expect { "s.subsetValue" = "∅" }
+    }
+
+    case "a prefill read in its variable" {
+        doenet r#"<subsetOfRealsInput name="s" variable="t" prefill="t > 0"/>
+                  <subsetOfReals extend="$s" name="e"/>"#;
+        expect { "s.subsetValue" = "(0, ∞)", "e.expr" = "(0, ∞)" }
+    }
+
+    case "points added, toggled and deleted" {
+        doenet r#"<subsetOfRealsInput name="s"/>"#;
+        act("s", "addPoint", [2.2])
+        expect { "s.subsetValue" = "{2}" }
+        act("s", "addPoint", [-3])
+        expect { "s.subsetValue" = "{-3} ∪ {2}" }
+        act("s", "togglePoint", [1])
+        expect { "s.subsetValue" = "{-3}", "s.additionalPoints" = "2" }
+        act("s", "deletePoint", [1])
+        expect { "s.subsetValue" = "{-3}", "s.additionalPoints" = "" }
+    }
+
+    case "intervals toggled between shown points" {
+        doenet r#"<subsetOfRealsInput name="s"/>"#;
+        act("s", "addPoint", [1])
+        act("s", "addPoint", [4])
+        // The line: (-∞, 1), 1, (1, 4), 4, (4, ∞).
+        act("s", "toggleInterval", [1])
+        expect { "s.subsetValue" = "[1, 4]" }
+        act("s", "toggleInterval", [2])
+        expect { "s.subsetValue" = "[1, ∞)" }
+        act("s", "togglePoint", [0])
+        expect { "s.subsetValue" = "(1, ∞)" }
+        act("s", "toggleInterval", [0])
+        expect { "s.subsetValue" = "(-∞, 1) ∪ (1, ∞)" }
+    }
+
+    case "a point inside an interval is additional, and splits it when toggled" {
+        doenet r#"<subsetOfRealsInput name="s" prefill="(0, 5)"/>"#;
+        act("s", "addPoint", [2])
+        expect { "s.subsetValue" = "(0, 5)", "s.additionalPoints" = "2" }
+        act("s", "togglePoint", [1])
+        expect { "s.subsetValue" = "(0, 2) ∪ (2, 5)", "s.additionalPoints" = "" }
+        act("s", "movePoint", [0, -1.3])
+        expect { "s.subsetValue" = "(-1.5, 2) ∪ (2, 5)" }
+    }
+
+    case "cleared, and made the whole line" {
+        doenet r#"<subsetOfRealsInput name="s" prefill="[1,2] union {7}"/>"#;
+        act("s", "setToR")
+        expect { "s.subsetValue" = "R" }
+        act("s", "clear")
+        expect { "s.subsetValue" = "∅" }
+    }
+
+    case "bound to another input, it writes that input" {
+        doenet r#"<subsetOfRealsInput name="a" prefill="(0, 1)"/>
+                  <subsetOfRealsInput name="s" bindValueTo="$a"/>"#;
+        expect { "s.subsetValue" = "(0, 1)" }
+        act("s", "addPoint", [3])
+        expect { "a.subsetValue" = "(0, 1) ∪ {3}", "s.subsetValue" = "(0, 1) ∪ {3}" }
+        act("a", "setToR")
+        expect { "s.subsetValue" = "R" }
+    }
+
+    case "a math input bound to its subset edits it" {
+        doenet r#"<subsetOfRealsInput name="s"/>
+                  <subsetOfReals extend="$s" name="e"/>
+                  <mathInput name="mi" bindValueTo="$s.subsetValue"/>"#;
+        expect { "e.expr" = "∅" }
+        request { "mi.expr" = "{3}" }
+        expect { "s.subsetValue" = "{3}", "e.expr" = "{3}" }
+    }
+
+    case "a math input bound to it edits it too" {
+        doenet r#"<subsetOfRealsInput name="s"/>
+                  <mathInput name="mi" bindValueTo="$s"/>"#;
+        request { "mi.expr" = "(0,1)" }
+        expect { "s.subsetValue" = "(0, 1)" }
+    }
+
+    case "a LaTeX prefill, and a point held to the line and rounded to dx" {
+        doenet r#"<subsetOfRealsInput name="s" format="latex" prefill="[1,2)\cup\{5\}" xMin="-2" xMax="3" dx="0.25"/>"#;
+        expect { "s.subsetValue" = "[1, 2) ∪ {5}", "s.xMin" = -2, "s.dx" = 0.25 }
+        act("s", "addPoint", [-7])
+        expect { "s.subsetValue" = "{-2} ∪ [1, 2) ∪ {5}" }
+        act("s", "addPoint", [0.4])
+        expect { "s.subsetValue" = "{-2} ∪ {0.5} ∪ [1, 2) ∪ {5}" }
+    }
+
+    case "a label child" {
+        doenet r#"<subsetOfRealsInput name="i"><label>Draw it</label></subsetOfRealsInput>
+                  <text name="t">$i.label</text>"#;
+        expect { "t.value" = "Draw it" }
+    }
+}

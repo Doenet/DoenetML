@@ -1115,7 +1115,7 @@ fn run_text(
                 vals: &vals,
             }
             .latex(engine);
-            out[0] = match texts.as_deref_mut() {
+            out[0] = match texts {
                 Some(t) => t.intern(&latex),
                 None => f64::NAN,
             };

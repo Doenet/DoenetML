@@ -399,6 +399,18 @@ impl ComponentType {
                 ("resultsLocation", Is(Text)),
                 ("initialOpenTab", Is(Text)),
             ],
+            SubsetOfRealsInput => &[
+                ("subsetValue", Is(SubsetOfReals)),
+                ("subsetEntered", Is(Math)),
+                ("points", Is(Math)),
+                ("pointsClosed", Is(Math)),
+                ("intervals", Is(Math)),
+                ("isolatedPoints", Is(Math)),
+                ("additionalPoints", Is(Math)),
+                ("xMin", Is(Number)),
+                ("xMax", Is(Number)),
+                ("dx", Is(Number)),
+            ],
             OdeSystem => &[
                 ("independentVariable", Is(Math)),
                 ("initialIndependentVariableValue", Is(Number)),

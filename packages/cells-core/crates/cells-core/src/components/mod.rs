@@ -446,6 +446,9 @@ component_types! {
     /// `<codeEditor>`: an editor of text, its edit in progress its
     /// `immediateValue` until committed (ADR 0114).
     CodeEditor => inputs::code_editor::DEFINITION,
+    /// `<subsetOfRealsInput>`: a number line on which a subset of the
+    /// reals is marked (ADR 0114).
+    SubsetOfRealsInput => inputs::subset_of_reals_input::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1699,7 +1702,10 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // ADR 0114 added `inner_expr`, a child's prop as a math cell (an
+        // ODE's right-hand side), and `children_source`, the children
+        // written back as DoenetML (a code editor's prefill).
+        const PLAN_CTX_METHODS: usize = 67;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

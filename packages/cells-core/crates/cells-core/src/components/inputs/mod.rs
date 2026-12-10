@@ -13,6 +13,7 @@ pub(crate) mod trigger_set;
 pub mod update_value;
 // inputs-ode group
 pub(crate) mod code_editor;
+pub(crate) mod subset_of_reals_input;
 
 /// What presses a button besides a student (ADR 0042): its `triggerWhen`,
 /// read as a `<boolean>`'s content is (a literal, one reference, or a

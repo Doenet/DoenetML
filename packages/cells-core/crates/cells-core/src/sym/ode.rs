@@ -206,7 +206,7 @@ impl Cache {
             return f64::NAN;
         }
         let chunk = ((t - s.t0) / s.chunk).ceil() - 1.0;
-        if !(chunk >= 0.0) {
+        if chunk.is_nan() || chunk < 0.0 {
             // Not integrated backward, as the current core.
             return f64::NAN;
         }
@@ -365,9 +365,9 @@ impl Inputs<'_> {
                 Some(h) => engine.text(h),
                 None => crate::document::table::format_number(self.vals[1]),
             };
-            for d in 0..self.n {
+            for (d, ic) in ics.iter().enumerate().take(self.n) {
                 let var = latex_of(engine, self.var(d));
-                let ic = match ics[d] {
+                let ic = match *ic {
                     Ok(h) => engine.display_latex(h, &display),
                     Err(v) if v.is_nan() => String::new(),
                     Err(v) => display.number_latex(v),

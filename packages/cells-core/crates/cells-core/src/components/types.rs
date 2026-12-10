@@ -454,6 +454,7 @@ impl ComponentType {
             OdeSystem => object(),
             RightHandSide => value(&[Math]),
             CodeEditor => input("value", Text),
+            SubsetOfRealsInput => input("subsetValue", SubsetOfReals),
 
             // Lists (ADR 0041).
             NumberList

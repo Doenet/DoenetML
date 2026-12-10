@@ -1305,6 +1305,9 @@ pub struct Flags {
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
     pub joins_elements: bool,
+    /// Its content is another document's source, read as text and never
+    /// checked as this document's (a `<codeEditor>`'s, ADR 0114).
+    pub source_content: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator
