@@ -589,6 +589,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "marker",
         "markers",
         "match",
+        "matches",
         "math",
         "matrix",
         "maxima",

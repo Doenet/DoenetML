@@ -147,6 +147,14 @@ export class RendererInstructionBuilder {
      * (D40, `entriesMissing`).
      */
     listEntryDrawnMissing: Map<number, boolean>;
+    /**
+     * The random renderer ids given to unnamed components whose `_id_<index>`
+     * would give away the order they were written in (see `getRendererId`),
+     * by component index.
+     */
+    opaqueRendererIds: Map<number, string>;
+    /** The values of `opaqueRendererIds`, to keep each one unique. */
+    opaqueRendererIdsTaken: Set<string>;
 
     constructor({ core }: { core: Core }) {
         this.core = core;
@@ -166,6 +174,8 @@ export class RendererInstructionBuilder {
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
+        this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -183,6 +193,8 @@ export class RendererInstructionBuilder {
         this.listEntryNodesInResolver = new Set();
         this.listEntryIndexContent = new Map();
         this.listEntryDrawnMissing = new Map();
+        this.opaqueRendererIds = new Map();
+        this.opaqueRendererIdsTaken = new Set();
     }
 
     /**
@@ -1168,12 +1180,36 @@ export class RendererInstructionBuilder {
      * If a component was adapted from another component,
      * then the `renderedId` of the original component is used instead,
      * as that corresponds to the component that was authored.
+     *
+     * Component indices count up in the order the components were written,
+     * so an unnamed component's `_id_<index>` tells anyone reading the page
+     * which of two components came first. Where that order is the answer to
+     * a question (the premises and responses of a `<matching>`), the
+     * component class sets `hidesAuthoredOrder`, and an unnamed component
+     * of that class, or inside one, gets a random id instead, the same for as
+     * long as the document runs. A component the author named keeps its
+     * name. A root name with an index in it (`r:2:1`, the first item made
+     * by the second pass of `<repeat name="r">`) counts in the order written
+     * just as an index does, so there too the id is random.
      */
     getRendererId(component: any): string {
-        return (
-            this.core.rootNames?.[component.componentOrAdaptedIdx] ??
-            `_id_${component.componentOrAdaptedIdx.toString()}`
-        );
+        const idx = component.componentOrAdaptedIdx;
+        const rootName = this.core.rootNames?.[idx];
+        if (rootName != null && !/:\d/.test(rootName)) {
+            return rootName;
+        }
+        if (hidesAuthoredOrder(component)) {
+            let id = this.opaqueRendererIds.get(idx);
+            if (id === undefined) {
+                do {
+                    id = `_oid_${randomHex(12)}`;
+                } while (this.opaqueRendererIdsTaken.has(id));
+                this.opaqueRendererIds.set(idx, id);
+                this.opaqueRendererIdsTaken.add(id);
+            }
+            return id;
+        }
+        return rootName ?? `_id_${idx.toString()}`;
     }
 
     /**
@@ -1765,4 +1801,32 @@ function blankSuffix(rendererType: string | undefined): string {
     return rendererType === BLANK_RENDERER_TYPE
         ? `;${BLANK_RENDERER_TYPE}`
         : "";
+}
+
+/**
+ * Whether `component`, or one of its ancestors, is of a class whose
+ * components' authored order must not be readable from the page.
+ */
+function hidesAuthoredOrder(component: any): boolean {
+    if (component.constructor?.hidesAuthoredOrder) {
+        return true;
+    }
+    return (component.ancestors ?? []).some(
+        (ancestor: any) => ancestor.componentClass?.hidesAuthoredOrder,
+    );
+}
+
+/** `numChars` random lowercase hexadecimal digits. */
+function randomHex(numChars: number): string {
+    const bytes = new Uint8Array(Math.ceil(numChars / 2));
+    if (globalThis.crypto?.getRandomValues) {
+        globalThis.crypto.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < bytes.length; i++) {
+            bytes[i] = Math.floor(Math.random() * 256);
+        }
+    }
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
+        .join("")
+        .slice(0, numChars);
 }

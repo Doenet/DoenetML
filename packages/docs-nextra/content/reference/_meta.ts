@@ -146,6 +146,7 @@ export default {
     lsq: { title: "lsq" },
     m: { title: "m" },
     matchesPattern: { title: "matchesPattern" },
+    matching: { title: "matching" },
     math: { title: "math (Page 1)" },
     math2: { title: "math (Page 2)" },
     mathInput: { title: "mathInput" },
