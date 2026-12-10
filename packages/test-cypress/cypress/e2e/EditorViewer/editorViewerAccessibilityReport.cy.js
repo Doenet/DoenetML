@@ -124,7 +124,7 @@ describe(
         it("diagnosticsSummaryCallback reports warning", () => {
             postDoenetML(`
     <text name="t">hello</text>
-    $abc
+    <ray endpoint="(0,0)" direction="(1,1)" through="(2,3)" />
 `);
 
             cy.get("#t").should("contain.text", "hello");
