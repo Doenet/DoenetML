@@ -62,7 +62,7 @@ pub(crate) fn same_factoring(a: &Expr, b: &Expr, var: &str, opts: FactoringOpts)
         for f in factors.iter().filter(|f| num_variables(f) > 0) {
             let e = me::subscripts_to_strings(&try_from_js(f).ok()?);
             let d2 = me::simplify(&me::derivative(&me::derivative(&e, var), var));
-            if to_js(&d2) == Value::from(0) {
+            if to_js(&d2) == 0 {
                 linear += 1;
             } else if me::variables(&d2).is_empty() {
                 quadratic += 1;

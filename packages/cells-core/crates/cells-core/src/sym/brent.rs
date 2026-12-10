@@ -99,11 +99,7 @@ pub(crate) fn fminbr(f: &mut impl FnMut(f64) -> f64, x0: [f64; 2]) -> Option<Min
 /// [`fminbr`] to the tolerance `eps` in place of [`EPS`], as the current
 /// core's `fminbr` with its `eps_override` (a `<solveEquations>` searches
 /// an extremum to `1e-10`).
-pub(crate) fn fminbr_to(
-    f: &mut impl FnMut(f64) -> f64,
-    x0: [f64; 2],
-    eps: f64,
-) -> Option<Minimum> {
+pub(crate) fn fminbr_to(f: &mut impl FnMut(f64) -> f64, x0: [f64; 2], eps: f64) -> Option<Minimum> {
     minimize(f, x0, eps).and_then(|(m, settled)| settled.then_some(m))
 }
 

@@ -74,7 +74,9 @@ fn maths_of(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Exp
         if !text.trim().is_empty() {
             let id = ctx
                 .entry_math(&ListEntry::Text(0, std::mem::take(text)))
-                .ok_or_else(|| Error::Unsupported("text that is no math in a <hasSameFactoring>".into()))?;
+                .ok_or_else(|| {
+                    Error::Unsupported("text that is no math in a <hasSameFactoring>".into())
+                })?;
             out.push(id);
         }
         text.clear();

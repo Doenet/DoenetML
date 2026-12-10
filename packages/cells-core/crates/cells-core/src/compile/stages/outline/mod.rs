@@ -481,8 +481,8 @@ impl<'a> Outlining<'a> {
             .typed(typed);
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
-        let component_type = component_type
-            .substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
+        let component_type =
+            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));

@@ -395,15 +395,15 @@ impl ComponentType {
             ExtractMathOperator => &[("value", Is(Text))],
             // math-operators group
             SolveEquations => &[
-                ("solutions", ListOf(Math)),
+                ("solutions", Is(Math)),
                 ("numSolutions", Is(Integer)),
                 ("minVar", Is(Number)),
                 ("maxVar", Is(Number)),
                 ("numDiscretizationPoints", Is(Number)),
             ],
             EigenDecomposition => &[
-                ("eigenvalues", ListOf(Math)),
-                ("eigenvectors", ListOf(Vector)),
+                ("eigenvalues", Is(Math)),
+                ("eigenvectors", Is(Math)),
                 ("numEigenvectors", Is(Integer)),
             ],
             HasSameFactoring => &[("value", Is(Boolean))],
@@ -411,14 +411,14 @@ impl ComponentType {
             SubstituteText => &[("value", Is(Text))],
             MatchesPattern => &[
                 ("value", Is(Boolean)),
-                ("patternMatches", ListOf(Math)),
+                ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
             ],
             ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
-            Split => &[("original", Is(Text)), ("by", Is(Number)), ("numComponents", Is(Integer))],
+            Split => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
-                ("numComponents", Is(Integer)),
+                ("numbers", ListOf(Number)),
                 ("styleNumber", Is(Integer)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),

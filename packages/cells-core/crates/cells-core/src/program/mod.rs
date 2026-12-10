@@ -11,8 +11,8 @@ mod ops;
 mod range;
 pub(crate) mod refuse;
 mod scalar;
-pub mod texts;
 pub mod text_ops;
+pub mod texts;
 mod vector;
 
 pub use constrain::Target;
@@ -1207,7 +1207,7 @@ fn run_text(
                     .then(|| pieces.into_iter().nth(k as usize - 1))
                     .flatten()
             });
-            out[0] = match (piece, texts.as_deref_mut()) {
+            out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
             };

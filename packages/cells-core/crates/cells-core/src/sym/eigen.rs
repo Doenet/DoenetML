@@ -14,6 +14,9 @@
 //! (roots of the characteristic polynomial over the rationals), where the
 //! current core's are numeric, so they are not used.
 
+// Dense numeric linear algebra reads clearest indexed.
+#![allow(clippy::needless_range_loop)]
+
 use math_expressions as me;
 use me::Expr;
 use me::expr::SeqKind;
@@ -58,9 +61,9 @@ fn complex(z: C) -> Expr {
         }
     };
     match (z.re, z.im) {
-        (a, b) if b == 0.0 => number(a),
+        (a, 0.0) => number(a),
         (a, b) if a == 0.0 && b > 0.0 => im(b),
-        (a, b) if a == 0.0 => Expr::Neg(Box::new(im(-b))),
+        (0.0, b) => Expr::Neg(Box::new(im(-b))),
         (a, b) if b > 0.0 => Expr::Add(vec![number(a), im(b)]),
         (a, b) => Expr::Add(vec![number(a), Expr::Neg(Box::new(im(-b)))]),
     }
@@ -78,9 +81,7 @@ fn numbers(e: &Expr) -> Option<(usize, Vec<C>)> {
     let entries = m
         .entries()
         .iter()
-        .map(|x| {
-            me::evaluate_to_constant(x).filter(|z| z.re.is_finite() && z.im.is_finite())
-        })
+        .map(|x| me::evaluate_to_constant(x).filter(|z| z.re.is_finite() && z.im.is_finite()))
         .collect::<Option<Vec<C>>>()?;
     Some((m.rows() as usize, entries))
 }

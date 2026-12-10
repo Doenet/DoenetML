@@ -1,7 +1,8 @@
 //! `<series>`: one group of data, as the current core's `Series.js` holds
-//! it for the `<chart>` around it: its values, its style, and the five-number summary a box plot draws,
-//! the statistics `<summaryStatistics>` computes of the same column. The
-//! cells core has no `<chart>`, so nothing draws one.
+//! it for the `<chart>` around it: its values, its style, and the
+//! five-number summary a box plot draws, the statistics
+//! `<summaryStatistics>` computes of the same column. The cells core has
+//! no `<chart>`, so nothing draws one.
 
 use super::{PieceKind, operands};
 use crate::compile::api::*;
@@ -14,8 +15,8 @@ use crate::program::{Reduction, Statistic, SymKind, VecOp};
 component! {
     /// `<series styleNumber="2">41 63 18</series>`: its values, each a
     /// number, math text or a reference (`values`, `value1`, ...), its
-    /// `styleNumber` (1 when
-    /// none is written: outside a chart it has no position to take), and
+    /// `styleNumber` (1 when none is written: outside a chart it has no
+    /// position to take), and
     /// the `minimum`, `quartile1`, `median`, `quartile3` and `maximum` of
     /// its finite values, as `<summaryStatistics>` computes them (none
     /// with no finite value). Nothing renders: no `<chart>` draws it here,

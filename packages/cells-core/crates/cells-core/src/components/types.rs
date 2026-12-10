@@ -453,8 +453,10 @@ impl ComponentType {
             ConvertSetToList | Substitute => value(&[Math]),
             SubstituteText => value(&[Text]),
             HasSameFactoring | MatchesPattern => value(&[Boolean]),
-            Series => object(),
-            Split => ListOf(Text),
+            // A chart's group of data: its values.
+            Series => ListOf(Number),
+            // Its pieces, each a text, as a repeat's items are typed.
+            Split => ByElement,
 
             // Lists (ADR 0041).
             NumberList

@@ -48,7 +48,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let by = SplitBy::of(attrs.splitBy);
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let original = text_of_children(ctx, &mut wiring, &attrs.children, Some(GivenId::Children(0)))?;
+    let original = text_of_children(
+        ctx,
+        &mut wiring,
+        &attrs.children,
+        Some(GivenId::Children(0)),
+    )?;
     wiring.set_planned(Planned {
         original,
         by: Wire::constant(by.code()),

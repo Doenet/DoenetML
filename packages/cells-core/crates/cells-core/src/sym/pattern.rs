@@ -9,6 +9,9 @@
 //! below [`matches`] as it stands there, its default-mode entry, its tree
 //! utilities and its tests left out.
 
+// Copied as the engine has it (request 4), its nesting kept.
+#![allow(clippy::collapsible_if)]
+
 use math_expressions as me;
 use me::Expr;
 use me::expr::serde::{to_js, try_from_js};
@@ -741,4 +744,3 @@ fn leaf_eq(a: &Value, b: &Value) -> bool {
         _ => a == b,
     }
 }
-
