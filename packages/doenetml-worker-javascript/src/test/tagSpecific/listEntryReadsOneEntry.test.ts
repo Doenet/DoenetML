@@ -339,20 +339,31 @@ describe("An array property after an index into a list @group4", async () => {
         }
     });
 
-    it("a property the entry doesn't have names nothing, as on the entry written alone (#2699)", async () => {
-        for (const property of ["xs", "Text", "nothing"]) {
-            const entry = await textsOf(
-                `<mathList name="g"><math>1</math><math>3</math></mathList><p name="a">$g[2].${property}</p>`,
-                ["a"],
-            );
-            const alone = await textsOf(
-                `<math name="w">3</math><p name="a">$w.${property}</p>`,
-                ["a"],
-            );
-            expect(await entry.texts(), property).eqls(await alone.texts());
-            expect(entry.warnings, property).eqls(alone.warnings);
-        }
-    });
+    it(
+        "a property the entry doesn't have names nothing, as on the entry written alone (#2699) (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            // On the entry written alone, the DoenetML proves it names nothing:
+            // the error at load, in its place (D75). After an index, the load
+            // check doesn't yet follow the entry's type, so it is the warning
+            // still (#2674 lists it as remaining).
+            for (const property of ["xs", "Text", "nothing"]) {
+                const entry = await textsOf(
+                    `<mathList name="g"><math>1</math><math>3</math></mathList><p name="a">$g[2].${property}</p>`,
+                    ["a"],
+                );
+                const alone = await textsOf(
+                    `<math name="w">3</math><p name="a">$w.${property}</p>`,
+                    ["a"],
+                );
+                expect(await entry.texts(), property).eqls({ a: "＿" });
+                expect(entry.warnings, property).eqls(["doenet-w0104"]);
+                expect(await alone.texts(), property).eqls({ a: "" });
+                expect(alone.warnings, property).eqls([]);
+                expect(alone.errors, property).eqls(["doenet-e0106"]);
+            }
+        },
+    );
 
     it(
         "an index after a property of an entry is what it is on a point (B18, D80) (COMP-3)",

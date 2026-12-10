@@ -240,9 +240,11 @@ $f.domain
     });
 
     it("w0104: an index that names nothing", async () => {
+        // An index written as a number (`$l[0]`) is the error `doenet-e0104`
+        // at load (D75); one from a value that can't change is the warning.
         const { diagnostics, setMath } = await setup(`
 <mathList name="l">a b c</mathList>
-<p>$l[0]</p>
+<number name="z">0</number><p>$l[$z]</p>
 <mathInput name="i" prefill="0"/>
 <p>$l[$i]</p>
 <repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>

@@ -21,8 +21,15 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     (a typo), an ambiguous name, a property the component doesn't have, a literal `$l[0]`, an
     index into a group of several, a name after a collection, a name or index whose meaning
     depends on the branch shown (D74). There is nothing reasonable to show. The branch cases are
-    errors since #2679 (`e0093`–`e0095`). **Known violation** (#2674): the others are warnings
-    today, shown as a blank.
+    errors since #2679 (`e0093`–`e0095`). A name with no referent, an ambiguous name, a property
+    the tag of its component doesn't have and a literal index below 1 are errors, bare or on a
+    tag (`e0104`–`e0106`), **done by #TBD** (part of #2674): shown in place where the parent can
+    show an error, and otherwise after the outermost tag holding it that can't (a `<math>`, a
+    list, an `<answer>`, a `<feedback>` or table cell holding the `<p>`), which is made with a
+    blank in the reference's place. **Known violation** (#2674):
+    the others (an index into a group of several, a property after one, a name after a
+    collection, a literal index past a fixed end, an index after a property's value, a step
+    after a property's value or an index) are warnings today, shown as a blank.
 - **Error, too: an attribute the tag doesn't have** (`doenet-e0004`), in every form, on a `copy`,
   `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
   **In every form the error sits at the attribute, and the tag is made as if it weren't

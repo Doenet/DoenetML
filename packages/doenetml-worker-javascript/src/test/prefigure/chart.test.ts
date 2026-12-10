@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { chartXML, FOUR_BARS } from "./chart.helpers";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateTextInputValue } from "../utils/actions";
 
@@ -98,29 +99,43 @@ describe("chart prefigure tests @group4", async () => {
         });
 
         it("takes an empty type as no type at all", async () => {
-            // Both of these reach the attribute as the empty string rather
-            // than as an absent attribute — `type=""` because that is what was
-            // written, `type="$nope"` because a reference with no referent
-            // supplies nothing. Neither names a chart, so both draw nothing.
-            for (const written of [`type=""`, `type="$nope"`]) {
+            // `type=""` reaches the attribute as the empty string rather than
+            // as an absent attribute, and an empty text referenced does too.
+            // Neither names a chart, so both draw nothing.
+            for (const written of [`type=""`, `type="$t"`]) {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `<chart name="c" ${written}><number>4</number></chart>`,
+                    doenetML: `<text name="t"/><chart name="c" ${written}><number>4</number></chart>`,
                 });
                 const sv = await core.returnAllStateVariables(false, true);
                 const chart = sv[await resolvePathToNodeIdx("c")].stateValues;
 
                 expect(chart.type).eq(null);
                 expect(chart.prefigureXML).eq(null);
-                // An info for a type from a reference, which is a value
-                // that can change (DIAG-2)
-                const { warnings, infos } = getDiagnosticsByType(core);
-                expect(
-                    (written === `type=""` ? warnings : infos).map(
-                        (d) => d.code,
-                    ),
-                ).toContain("doenet-w0146");
+                const { warnings } = getDiagnosticsByType(core);
+                expect(warnings.map((d) => d.code)).toContain("doenet-w0146");
             }
         });
+
+        it(
+            "a type naming nothing is the error at load, and the chart is made (DIAG-1, DIAG-5)",
+            { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+            async () => {
+                // `$nope` names nothing whatever the document does, so it is
+                // an error at load, at the reference, not a type that supplies
+                // nothing (an info before D75). The chart is made with a blank
+                // in its place, which names no chart, so it draws nothing (D76
+                // decision 5, DIAG-5).
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<chart name="c" type="$nope"><number>4</number></chart>`,
+                });
+                const sv = await core.returnAllStateVariables(false, true);
+                const { errors } = getDiagnosticsByType(core);
+                expect(errors.map((d) => d.code)).eqls(["doenet-e0104"]);
+                const chart = sv[await resolvePathToNodeIdx("c")];
+                expect(chart.componentType).eq("chart");
+                expect(chart.stateValues.prefigureXML).eq(null);
+            },
+        );
 
         it("follows a type that changes while the document is open", async () => {
             // The reason the choice of chart is an attribute rather than a tag

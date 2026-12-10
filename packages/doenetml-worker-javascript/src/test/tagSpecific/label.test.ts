@@ -1848,9 +1848,14 @@ describe("Label tag tests @group2", async () => {
     });
 
     it("label for warnings for unresolved and unsupported labels", async () => {
+        // `$tis[$five]` names nothing now and may later, so it is the
+        // warning; `$missing`, which names nothing whatever the document does,
+        // is an error at load (D75)
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-<label name="unresolved" for="$missing">Missing target</label>
+<number name="five">5</number>
+<group name="tis" hide><textInput/></group>
+<label name="unresolved" for="$tis[$five]">Missing target</label>
 <p name="targetP">Hello</p>
 <label name="unsupported" for="$targetP">Unsupported target</label>
 

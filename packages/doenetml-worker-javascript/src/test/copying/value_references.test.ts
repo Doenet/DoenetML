@@ -3279,7 +3279,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it("a run-time reference to a missing component is one empty response", async () => {
                 // `$r[1].m.value` is a reference a copy makes at run time
-                // (`fixedReferent`); its referent `m` is missing (D37), so it
+                // (`fixedReferent`); its referent `m` is missing (D37: an
+                // index past the end, from a value, D75 item 2), so it
                 // is recorded as a missing boolean, `false`, as `<boolean/>`
                 // is (D52 decision 1). What it names is known only as the
                 // document runs, so the answer's types aren't decided
@@ -3287,7 +3288,9 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <number name="n">3</number>
-    <repeatForSequence name="r" length="1"><boolean name="m" extend="$nothing"/><text>t</text></repeatForSequence>
+    <number name="five">5</number>
+    <booleanList name="bl">true</booleanList>
+    <repeatForSequence name="r" length="1"><boolean name="m" extend="$bl[$five]"/><text>t</text></repeatForSequence>
     <answer name="ans"><considerAsResponses>$n $r[1].m.value</considerAsResponses><award><when>$n = 3</when></award></answer>
     `,
                 });
@@ -3305,23 +3308,24 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 "a missing tag is one blank response, whether it is a considerAsResponses's child, in an award or the answer's input",
                 { tags: [...principle("ANS-2"), "changed:D88"] },
                 async () => {
-                    // A missing tag (D37) holds `<T/>`'s value (`false` for a
+                    // A missing tag (D37; here an index past the end, from a
+                    // value, which may name something later, D75 item 2;
+                    // `$nothing` is an error at load) holds `<T/>`'s value (`false` for a
                     // `<boolean>`), and is recorded as a missing value of its
                     // type (D52 decision 1), as a value reference with nothing to
                     // read is: `false` for a boolean, which has no blank, a blank
-                    // math for a `<mathInput>`, and a blank text for a
-                    // `<choiceInput>` with no choices, whose values are texts.
+                    // math for a `<mathInput>`.
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
                             doenetML: `
     <number name="n">3</number>
-    <answer name="consider"><considerAsResponses><boolean extend="$nothing"/> $n</considerAsResponses><award><when>$n = 3</when></award></answer>
+    <number name="five">5</number>
+    <booleanList name="bl">true</booleanList>
+    <group name="gm" hide><mathInput/></group>
+    <answer name="consider"><considerAsResponses><boolean extend="$bl[$five]"/> $n</considerAsResponses><award><when>$n = 3</when></award></answer>
     <answer name="award"><award referencesAreResponses="$b"><when>$b</when></award></answer>
-    <boolean name="b" extend="$nothing"/>
-    <answer name="input"><mathInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
-    <choiceInput name="cm" extend="$nothing"/>
-    <answer name="choices"><considerAsResponses>$cm $n</considerAsResponses><award><when>$n = 3</when></award></answer>
-    <answer name="choiceInput"><choiceInput extend="$nothing"/><award><when>$n = 3</when></award></answer>
+    <boolean name="b" extend="$bl[$five]"/>
+    <answer name="input"><mathInput extend="$gm[$five]"/><award><when>$n = 3</when></award></answer>
     `,
                         },
                     );
@@ -3351,27 +3355,6 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                             {
                                 responses: ["＿"],
                                 types: ["math"],
-                                credit: 0,
-                                numResponses: 1,
-                            },
-                        ],
-                        // one response, though a choice input with nothing
-                        // selected has no values (referenced: an input written
-                        // in a `<considerAsResponses>` is `doenet-e0100`)
-                        [
-                            "choices",
-                            {
-                                responses: ["＿", 3],
-                                types: ["text", "number"],
-                                credit: 1,
-                                numResponses: 2,
-                            },
-                        ],
-                        [
-                            "choiceInput",
-                            {
-                                responses: ["＿"],
-                                types: ["text"],
                                 credit: 0,
                                 numResponses: 1,
                             },

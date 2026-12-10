@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -25,6 +26,12 @@ async function load(doenetML: string, requestedVariantIndex = 1) {
         codes: diagnostics.errors.map((d) => d.code),
         infos: diagnostics.infos.map((d) => d.code),
     };
+}
+
+/** The error for a reference `reference` whose name is given to nothing. */
+function namesNothing(reference: string) {
+    const name = /^\$\$?\(?([^.[)]*)/.exec(reference)![1];
+    return `doenet-e0104: \`${reference}\` names nothing: no component named \`${name}\` can be reached from where it is written. Check its spelling, or give the component it should name that name.`;
 }
 
 /** The errors of `doenetML` in each of the first few variants. */
@@ -628,172 +635,222 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
         }
     });
 
-    it("a reference that names nothing is a blank, as the attribute written empty, and the choice's failure is an error", async () => {
-        // `$nothing` names nothing in every variant (`doenet-w0104`): what
-        // the choice can select is decided by the DoenetML, so a failure is
-        // the choice's own error, as with `to=""`, not an info
-        const length0 =
-            "doenet-e0036: Cannot select 1 values from a sequence of length 0.";
-        const primes0 =
-            "doenet-e0047: Cannot select 1 values from a list of primes of length 0";
-        for (const [doenetML, expected, reference] of [
-            [`<selectFromSequence from="1" to=""/>`, length0, null],
-            [
-                `<selectFromSequence from="1" to="$nothing"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence from="1" to="$nothing+1"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence from="1" to="$nothing.x"/>`,
-                length0,
-                "$nothing.x",
-            ],
-            [
-                `<selectFromSequence from="$nothing" to="5"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence from="1" to="5" step="$nothing"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence from="1" length="$nothing"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence type="letters" from="a" to="$nothing"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<selectFromSequence type="math" from="1" to="$nothing"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<number name="k">$nothing</number><selectFromSequence from="1" to="$k"/>`,
-                length0,
-                "$nothing",
-            ],
-            [
-                `<repeat for="1 2"><selectFromSequence name="q" to="5"/></repeat><selectFromSequence from="1" to="$q"/>`,
-                length0,
-                "$q",
-            ],
-            [
-                `<selectFromSequence from="1" to="2" numToSelect="3" withReplacement="$nothing"/>`,
-                "doenet-e0036: Cannot select 3 values from a sequence of length 2.",
-                "$nothing",
-            ],
-            [
-                `<selectPrimeNumbers from="$nothing" to="10"/>`,
-                primes0,
-                "$nothing",
-            ],
-            [`<selectPrimeNumbers maxValue="$nothing"/>`, primes0, "$nothing"],
-        ] as const) {
-            for (const variant of [1, 2]) {
-                const { core, errors, infos } = await load(doenetML, variant);
-                expect(errors, doenetML).eqls([expected]);
-                expect(infos, doenetML).not.toContain(expected.split(":")[0]);
-                const warnings = getDiagnosticsByType(core)
-                    .warnings.map((d) => `${d.code}: ${d.message}`)
-                    .filter((w) => w.startsWith("doenet-w0104"));
-                expect(warnings, doenetML).eqls(
-                    reference === null
-                        ? []
-                        : [
-                              `doenet-w0104: No referent found for reference: \`${reference}\``,
-                          ],
+    it(
+        "a reference that names nothing is an error of its own, and an attribute written empty is the choice's failure (DIAG-1, DIAG-4, DIAG-7)",
+        { tags: [...principle("DIAG-1", "DIAG-4", "DIAG-7"), "changed:D75"] },
+        async () => {
+            // `$nothing` names nothing in every variant: an error at load
+            // (`doenet-e0104`, D75), at the reference, with a blank in its
+            // place, so the choice is made and judged with the blank, as with
+            // the attribute written empty (D76 decision 5, DIAG-5). Written
+            // empty (`to=""`), what the choice can select is decided by the
+            // DoenetML, so a failure is the choice's own error, not an info.
+            // (Two errors for one cause, as on main with the warning: found,
+            // not fixed, DIAG-4.)
+            const length0 =
+                "doenet-e0036: Cannot select 1 values from a sequence of length 0.";
+            const primes0 =
+                "doenet-e0047: Cannot select 1 values from a list of primes of length 0";
+            for (const [doenetML, expected, reference] of [
+                [`<selectFromSequence from="1" to=""/>`, length0, null],
+                [
+                    `<selectFromSequence from="1" to="$nothing"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence from="1" to="$nothing+1"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence from="1" to="$nothing.x"/>`,
+                    length0,
+                    "$nothing.x",
+                ],
+                [
+                    `<selectFromSequence from="$nothing" to="5"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence from="1" to="5" step="$nothing"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence from="1" length="$nothing"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence type="letters" from="a" to="$nothing"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<selectFromSequence type="math" from="1" to="$nothing"/>`,
+                    length0,
+                    "$nothing",
+                ],
+                [
+                    `<repeat for="1 2"><selectFromSequence name="q" to="5"/></repeat><selectFromSequence from="1" to="$q"/>`,
+                    length0,
+                    "$q",
+                ],
+                [
+                    `<selectFromSequence from="1" to="2" numToSelect="3" withReplacement="$nothing"/>`,
+                    "doenet-e0036: Cannot select 3 values from a sequence of length 2.",
+                    "$nothing",
+                ],
+                [
+                    `<selectPrimeNumbers from="$nothing" to="10"/>`,
+                    primes0,
+                    "$nothing",
+                ],
+                [
+                    `<selectPrimeNumbers maxValue="$nothing"/>`,
+                    primes0,
+                    "$nothing",
+                ],
+            ] as const) {
+                for (const variant of [1, 2]) {
+                    const { core, errors, infos } = await load(
+                        doenetML,
+                        variant,
+                    );
+                    expect(errors, doenetML).eqls(
+                        reference === null
+                            ? [expected]
+                            : [namesNothing(reference), expected],
+                    );
+                    expect(infos, doenetML).not.toContain(
+                        expected.split(":")[0],
+                    );
+                    const warnings = getDiagnosticsByType(core).warnings.map(
+                        (d) => d.code,
+                    );
+                    expect(warnings, doenetML).not.toContain("doenet-w0104");
+                }
+            }
+
+            // Through a `<number>` holding the reference, the number is the
+            // error, and the choice reading it fails as well, as it does on
+            // main for a number holding `<bogus/>` (a second error for one
+            // cause, DIAG-4: found, not fixed)
+            {
+                const { errors } = await load(
+                    `<number name="k">$nothing</number><selectFromSequence from="1" to="$k"/>`,
                 );
+                expect(errors).eqls([namesNothing("$nothing"), length0]);
             }
-        }
 
-        // one that still selects with the blank is unchanged
-        for (const doenetML of [
-            `<selectFromSequence from="1" to="$nothing" numToSelect="0"/>`,
-            `<selectFromSequence from="1" to="5" exclude="$nothing" numToSelect="5"/>`,
-        ]) {
-            const { errors } = await load(doenetML);
-            expect(errors, doenetML).eqls([]);
-        }
-
-        // a `numToSelect` that names nothing isn't a number: the choice
-        // can't select as written, as `numToSelect=""`
-        for (const [doenetML, tag] of [
-            [
-                `<selectFromSequence from="1" to="5" numToSelect="$nothing"/>`,
-                "selectFromSequence",
-            ],
-            [
-                `<select numToSelect="$nothing"><option>u</option></select>`,
-                "select",
-            ],
-        ] as const) {
-            const { errors } = await load(doenetML);
-            expect(errors, doenetML).eqls([
-                `doenet-e0075: \`<${tag}>\` can't select as written: \`numToSelect\` isn't a number.`,
-            ]);
-        }
-    });
-
-    it("a reference that names nothing, beside one that reads the variant, is a blank in each value checked", async () => {
-        const a = `<selectFromSequence name="a" from="1" to="3"/>`;
-        for (const [doenetML, message] of [
-            [
-                `${a}<selectFromSequence from="$a" to="$nothing"/>`,
-                "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
-            ],
-            [
-                `${a}<selectFromSequence from="$a" to="$nothing+7"/>`,
-                "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
-            ],
-            [
-                `${a}<selectFromSequence from="1" to="$a+$nothing"/>`,
-                "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
-            ],
-            [
-                `${a}<selectFromSequence from="$a" to="5" numToSelect="$nothing"/>`,
-                "`<selectFromSequence>` can't always select as written: when `$a` = 1, `numToSelect` isn't a number.",
-            ],
-            [
-                `${a}<selectFromSequence from="1" to="$a" numToSelect="3" withReplacement="$nothing"/>`,
-                "`<selectFromSequence>` can't always select as written: when `$a` = 1, it has 1 value to select 3 from.",
-            ],
-        ] as const) {
-            for (const errors of await errorsInVariants(doenetML, [1, 2])) {
-                expect(errors, doenetML).eqls([`doenet-e0073: ${message}`]);
+            // the reference is the error even where the choice could select
+            // without it
+            for (const doenetML of [
+                `<selectFromSequence from="1" to="$nothing" numToSelect="0"/>`,
+                `<selectFromSequence from="1" to="5" exclude="$nothing" numToSelect="5"/>`,
+            ]) {
+                const { errors } = await load(doenetML);
+                expect(errors, doenetML).eqls([namesNothing("$nothing")]);
             }
-        }
-
-        // as `to=""` beside `from="$a"` is
-        for (const errors of await errorsInVariants(
-            `${a}<selectFromSequence from="$a" to=""/>`,
-            [1, 2],
-        )) {
-            expect(errors).eqls([
-                "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
-            ]);
-        }
-
-        // one that selects with the blank in every variant is unchanged
-        for (const doenetML of [
-            `${a}<selectFromSequence from="$a" to="$nothing" numToSelect="0"/>`,
-            `${a}<selectFromSequence from="1" to="5" exclude="$a $nothing" numToSelect="4"/>`,
-        ]) {
-            for (const errors of await errorsInVariants(doenetML, [1, 2])) {
-                expect(errors, doenetML).eqls([]);
+            // a blank `numToSelect` isn't a number, as one written empty
+            for (const [doenetML, tag] of [
+                [
+                    `<selectFromSequence from="1" to="5" numToSelect="$nothing"/>`,
+                    "selectFromSequence",
+                ],
+                [
+                    `<select numToSelect="$nothing"><option>u</option></select>`,
+                    "select",
+                ],
+            ] as const) {
+                const { errors } = await load(doenetML);
+                expect(errors, doenetML).eqls([
+                    namesNothing("$nothing"),
+                    `doenet-e0075: \`<${tag}>\` can't select as written: \`numToSelect\` isn't a number.`,
+                ]);
             }
-        }
-    });
+
+            // `numToSelect` written empty isn't a number: the choice can't select
+            // as written
+            for (const [doenetML, tag] of [
+                [
+                    `<selectFromSequence from="1" to="5" numToSelect=""/>`,
+                    "selectFromSequence",
+                ],
+                [
+                    `<select numToSelect=""><option>u</option></select>`,
+                    "select",
+                ],
+            ] as const) {
+                const { errors } = await load(doenetML);
+                expect(errors, doenetML).eqls([
+                    `doenet-e0075: \`<${tag}>\` can't select as written: \`numToSelect\` isn't a number.`,
+                ]);
+            }
+        },
+    );
+
+    it(
+        "a reference that names nothing, beside one that reads the variant, is an error of its own in every variant (DIAG-1, DIAG-7)",
+        { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+        async () => {
+            const a = `<selectFromSequence name="a" from="1" to="3"/>`;
+            for (const [doenetML, message] of [
+                [
+                    `${a}<selectFromSequence from="$a" to="$nothing"/>`,
+                    "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
+                ],
+                [
+                    `${a}<selectFromSequence from="$a" to="$nothing+7"/>`,
+                    "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
+                ],
+                [
+                    `${a}<selectFromSequence from="1" to="$a+$nothing"/>`,
+                    "`<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
+                ],
+                [
+                    `${a}<selectFromSequence from="$a" to="5" numToSelect="$nothing"/>`,
+                    "`<selectFromSequence>` can't always select as written: when `$a` = 1, `numToSelect` isn't a number.",
+                ],
+                [
+                    `${a}<selectFromSequence from="1" to="$a" numToSelect="3" withReplacement="$nothing"/>`,
+                    "`<selectFromSequence>` can't always select as written: when `$a` = 1, it has 1 value to select 3 from.",
+                ],
+            ] as const) {
+                // the reference is the error, at the reference, and the choice,
+                // judged with a blank in its place, is its own error, the same
+                // in every variant (DIAG-7)
+                for (const errors of await errorsInVariants(doenetML, [1, 2])) {
+                    expect(errors, doenetML).eqls([
+                        namesNothing("$nothing"),
+                        `doenet-e0073: ${message}`,
+                    ]);
+                }
+            }
+
+            // as `to=""` beside `from="$a"` is
+            for (const errors of await errorsInVariants(
+                `${a}<selectFromSequence from="$a" to=""/>`,
+                [1, 2],
+            )) {
+                expect(errors).eqls([
+                    "doenet-e0073: `<selectFromSequence>` can't always select as written: when `$a` = 1, `to` isn't a number.",
+                ]);
+            }
+
+            // as where the choice could select without it
+            for (const doenetML of [
+                `${a}<selectFromSequence from="$a" to="$nothing" numToSelect="0"/>`,
+                `${a}<selectFromSequence from="1" to="5" exclude="$a $nothing" numToSelect="4"/>`,
+            ]) {
+                for (const errors of await errorsInVariants(doenetML, [1, 2])) {
+                    expect(errors, doenetML).eqls([namesNothing("$nothing")]);
+                }
+            }
+        },
+    );
 
     it("a selection's failure is an error, never a missing selection with an info", async () => {
         // A selection's parameters are decided by the DoenetML or proven at
@@ -854,7 +911,7 @@ describe("Feasibility is proven at load (SEL-5) @group4", () => {
                 notANumber("selectRandomNumbers", "from"),
             ],
             [
-                `<selectRandomNumbers type="discreteUniform" from="1" to="$nothing"/>`,
+                `<selectRandomNumbers type="discreteUniform" from="1" to=""/>`,
                 notANumber("selectRandomNumbers", "to"),
             ],
             [

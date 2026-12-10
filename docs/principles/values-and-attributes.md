@@ -267,7 +267,7 @@ error at load (D75, DIAG-1).
   `＿ + 1`. `<sum>$l[5] 3</sum>` is missing. A missing number shows `＿`, and `NaN` is kept for a
   computation that has no value.
 - **(Tier 2)** `hide` still hides it: a hidden referent stays hidden (VAL-10), and
-  `<math extend="$nothing" hide/>` shows nothing.
+  `<math extend="$l[$i]" hide/>` shows nothing while `$i` is past the end of `l`.
 - **(Tier 2)** It behaves the same in a repeat and a group as at the document level.
 - **(Tier 2)** A reference to a component in error is missing too: `$m` of an `m` shown as an
   error is `＿`, with no diagnostic of its own (DIAG-5, #2449).
@@ -292,6 +292,10 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
 - **Collections:** `$r`, `$r.y`, a list, and an array property (`$ci.selectedValues`,
   `$f.minima`) give their members, possibly none. A bare `$g` shows what the group holds, but a
   property after a group of several names nothing (COLL-3, D41).
+
+Since D75 (**done by #TBD**), `$nothing` in the examples below, a name no component has, is an
+error at load (`e0104`); they hold for a reference that names nothing for now, such as an index
+past the end from a value (`$l[$i]`).
 
 **Known violations and open questions:**
 - **A component whose content holds a missing child is missing (decided, D40; #2461).** A

@@ -1,11 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTestCore } from "../utils/test-core";
+import { createTestCore as createTestCoreBase } from "../utils/test-core";
 import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
+
+/**
+ * Lists to read past the end of, by an index from a value: a reference that
+ * names nothing now, and might as the document runs, so it is a blank with no
+ * error (D75 item 2). (`$nothing`, which names nothing whatever the document
+ * does, is the error in its place, D75 item 1.)
+ */
+const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
+
+/** `createTestCore`, with `lists` before a DoenetML that reads them. */
+const createTestCore: typeof createTestCoreBase = (args) =>
+    createTestCoreBase({
+        ...args,
+        doenetML: /\$no(Math|Number|Bool|Text|Point)\[/.test(args.doenetML)
+            ? lists + args.doenetML
+            : args.doenetML,
+    });
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -99,7 +116,7 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect((await sv("s")).value.tree).eqls(["+", "＿", 2]);
         expect((await sv("mbl")).value.tree).eq("＿");
         expect((await sv("Q")).xs.map((x: any) => x.tree)).eqls(["＿", 3]);
-        // a blank in a repeat's template of maths takes part, as `$nothing`
+        // a blank in a repeat's template of maths takes part, as `$noMath[$two]`
         // does there (#2656)
         expect((await sv("pr")).text).eq("＿ + 1, ＿ + 1");
         // where a text is wanted, it is still the word
@@ -556,7 +573,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     <boolean name="r3" copy="$c1"/>
     <p name="p">$c1</p>
     <text name="t" hide="not ($b = 1)">hi</text>
-    <boolean name="c5">$nothing = 1</boolean>
+    <boolean name="c5">$noMath[$two] = 1</boolean>
     `,
             });
             const stateVariables = await core.returnAllStateVariables(
@@ -598,16 +615,16 @@ describe("Booleans and numbers kept apart @group2", () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
-    <boolean name="c1">$nothing = 1</boolean>
-    <boolean name="c2">$nothing != 1</boolean>
-    <boolean name="c3">$nothing + 1 > 2</boolean>
-    <boolean name="c4">($nothing = 1) or true</boolean>
+    <boolean name="c1">$noMath[$two] = 1</boolean>
+    <boolean name="c2">$noMath[$two] != 1</boolean>
+    <boolean name="c3">$noMath[$two] + 1 > 2</boolean>
+    <boolean name="c4">($noMath[$two] = 1) or true</boolean>
     <boolean name="c5">$mi != x</boolean>
     <boolean name="c6">$mi = x</boolean>
-    <answer name="a1"><award><when>$nothing != 1</when></award></answer>
+    <answer name="a1"><award><when>$noMath[$two] != 1</when></award></answer>
     <answer name="a2"><mathInput name="mi2"><label>mi2</label></mathInput><award><when>$mi2 != 5</when></award></answer>
     <number name="n1" convertBoolean>$mi != x</number>
-    <number name="n2" convertBoolean>$nothing != x</number>
+    <number name="n2" convertBoolean>$noMath[$two] != x</number>
     <answer name="a3"><mathInput name="mi3"><label>mi3</label></mathInput><award credit="$mi3 != 5"><when>true</when></award></answer>
     <answer name="a4"><choiceInput name="ci"><label>ci</label><choice>a</choice><choice>b</choice></choiceInput><award><when>$ci.selectedIndex != 1</when></award></answer>
     `,
@@ -671,7 +688,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="n4" convertBoolean>($b = 1) and true</number>
     <number name="n5" convertBoolean>$b + 1 = 2</number>
     <number name="n6" convertBoolean>$b = true</number>
-    <number name="n7" convertBoolean>$nothing = 1</number>
+    <number name="n7" convertBoolean>$noMath[$two] = 1</number>
     <answer name="a1"><award credit="$b = 1"><when>true</when></award></answer>
     <answer name="a2"><award credit="$n != true"><when>true</when></award></answer>
     <answer name="a3"><award credit="$f = 1"><when>true</when></award></answer>
@@ -772,18 +789,18 @@ describe("Booleans and numbers kept apart @group2", () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="mi"><label>mi</label></mathInput>
-    <text name="t1" hide="$nothing != 1">t1</text>
-    <text name="t2" hide="not ($nothing = 1)">t2</text>
+    <text name="t1" hide="$noMath[$two] != 1">t1</text>
+    <text name="t2" hide="not ($noMath[$two] = 1)">t2</text>
     <text name="t3" hide="$mi != x">t3</text>
-    <conditionalContent><case condition="$nothing != 1"><text name="ca">A</text></case><else><text name="cb">B</text></else></conditionalContent>
-    <isNumber name="i1">$nothing</isNumber>
-    <isInteger name="i2">$nothing</isInteger>
-    <isBetween name="i3" limits="(0,2)">$nothing</isBetween>
-    <hasSameFactoring name="h1">$nothing (x+1)</hasSameFactoring>
-    <matchesPattern name="m1" pattern="()^2">$nothing</matchesPattern>
-    <or name="o1">$nothing true</or>
-    <not name="nt">$nothing</not>
-    <boolean name="b1">$nothing != 1</boolean>
+    <conditionalContent><case condition="$noMath[$two] != 1"><text name="ca">A</text></case><else><text name="cb">B</text></else></conditionalContent>
+    <isNumber name="i1">$noMath[$two]</isNumber>
+    <isInteger name="i2">$noMath[$two]</isInteger>
+    <isBetween name="i3" limits="(0,2)">$noMath[$two]</isBetween>
+    <hasSameFactoring name="h1">$noMath[$two] (x+1)</hasSameFactoring>
+    <matchesPattern name="m1" pattern="()^2">$noMath[$two]</matchesPattern>
+    <or name="o1">$noMath[$two] true</or>
+    <not name="nt">$noMath[$two]</not>
+    <boolean name="b1">$noMath[$two] != 1</boolean>
     <answer name="a1"><award><when>not $i1</when></award></answer>
     `,
             });
@@ -836,10 +853,10 @@ describe("Booleans and numbers kept apart @group2", () => {
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
-    <boolean name="b0">$nothing</boolean>
-    <boolean name="e" extend="$nothing"/>
+    <boolean name="b0">$noMath[$two]</boolean>
+    <boolean name="e" extend="$noBool[$two]"/>
     <booleanInput name="bie" bindValueTo="$e"><label>e</label></booleanInput>
-    <isNumber name="inm">$nothing</isNumber>
+    <isNumber name="inm">$noMath[$two]</isNumber>
     <booleanList name="bl">true false</booleanList>
     <mathInput name="mi" prefill="5"><label>i</label></mathInput>
     <boolean name="bli" extend="$bl[$mi]"/>
@@ -915,8 +932,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     <number name="n3" convertBoolean>2$b</number>
     <number name="n4" convertBoolean>$b and not $b</number>
     <number name="n5" convertBoolean>$b</number>
-    <number name="n6" convertBoolean>$nothing</number>
-    <number name="n7" convertBoolean>$nothing + $b</number>
+    <number name="n6" convertBoolean>$noMath[$two]</number>
+    <number name="n7" convertBoolean>$noMath[$two] + $b</number>
     <number name="n8" convertBoolean>($b and true) + 1</number>
     <number name="n9" convertBoolean>(1 < 2) + 1</number>
     <number name="n10" convertBoolean>false + 2</number>

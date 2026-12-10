@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
 
@@ -226,23 +227,30 @@ describe("content words follow the document locale @group4", () => {
             ).eq("Check Work");
         });
 
-        it("keeps the pre-localization value out of an author's reach", async () => {
-            // The attribute writes to `submitLabelPreLocalize` so the derived
-            // definition can tell an unspecified attribute from a specified
-            // one. That is plumbing: `$a.submitLabel` is the label, and the
-            // raw value behind it is not a property an author can reference.
-            const doc = `
+        it(
+            "keeps the pre-localization value out of an author's reach, an error at load (DIAG-1)",
+            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            async () => {
+                // The attribute writes to `submitLabelPreLocalize` so the derived
+                // definition can tell an unspecified attribute from a specified
+                // one. That is plumbing: `$a.submitLabel` is the label, and the
+                // raw value behind it is not a property an author can reference.
+                const doc = `
             <answer name="a">42</answer>
             <text name="raw" extend="$a.submitLabelPreLocalize" />
             `;
-            // A tag extending a property its source does not have is a
-            // missing tag of its type (D37), so `raw` is a missing text,
-            // whose value is that of `<text/>`.
-            expect((await values(doc, ["raw"])).raw).eq("");
-            expect(
-                (await values(doc, ["raw"], undefined, "valueMissing")).raw,
-            ).eq(true);
-        });
+                // A property its source's tag does not have is an error at load,
+                // in place of the tag (D75).
+                const { core } = await createTestCore({ doenetML: doc });
+                expect(
+                    getDiagnosticsByType(core).errors.map(
+                        (e) => `${e.code}: ${e.message}`,
+                    ),
+                ).eqls([
+                    "doenet-e0106: `$a.submitLabelPreLocalize` names nothing: a `<answer>` has no property `submitLabelPreLocalize`.",
+                ]);
+            },
+        );
 
         it("labels a section-wide button too", async () => {
             const section = `

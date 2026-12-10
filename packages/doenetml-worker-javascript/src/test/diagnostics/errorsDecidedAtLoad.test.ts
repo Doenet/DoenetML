@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -628,32 +629,161 @@ describe("A select whose literals keep it from selecting (DIAG-7) @group4", () =
  * have (`doenet-e0004`).
  */
 describe("Warnings decided at load, in content made later (SEL-8) @group4", () => {
-    const warningsIn: [string, string, string, string][] = [
+    // A reference that can never name anything is an error at load (D75),
+    // the same in every case, option and iteration template, picked or not
+    // (DIAG-7).
+    const errorsIn: [string, string, string, string][] = [
         [
             "a literal index that names nothing",
             `<mathList name="l">1 2</mathList>`,
             `<p>$l[0]</p>`,
-            "doenet-w0104",
+            "doenet-e0104",
         ],
-        ["a name that names nothing", "", `<p>$nothing</p>`, "doenet-w0104"],
+        ["a name that names nothing", "", `<p>$nothing</p>`, "doenet-e0104"],
+        [
+            "a name that names more than one thing",
+            `<math name="t">1</math><math name="t">2</math>`,
+            `<p>$t</p>`,
+            "doenet-e0105",
+        ],
+        [
+            "a property the component's tag doesn't have",
+            `<math name="m1">1</math>`,
+            `<p>$m1.bogus</p>`,
+            "doenet-e0106",
+        ],
+        [
+            "a property the component's tag doesn't have, on a tag",
+            `<math name="m1">1</math>`,
+            `<math extend="$m1.VALUE"/>`,
+            "doenet-e0106",
+        ],
     ];
-    for (const [label, outside, content, code] of warningsIn) {
-        it(label, async () => {
-            for (const [where, doenetML] of [
-                ["a case", `${before}${outside}${inCase(content)}`],
-                ["a repeat", `${before}${outside}${inRepeat(content)}`],
-                ["an option", `${outside}${inOption(content, true)}`],
-                ["an option", `${outside}${inOption(content, false)}`],
-            ]) {
-                const { core } = await createTestCore({ doenetML });
-                await core.returnAllStateVariables(false, true);
-                expect(
-                    getDiagnosticsByType(core).warnings.map((w) => w.code),
-                    where,
-                ).eqls([code]);
-            }
-        });
+    for (const [label, outside, content, code] of errorsIn) {
+        it(
+            `${label} is an error (DIAG-1, DIAG-7)`,
+            { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+            async () => {
+                for (const [where, doenetML] of [
+                    ["a case", `${before}${outside}${inCase(content)}`],
+                    ["a repeat", `${before}${outside}${inRepeat(content)}`],
+                    ["an option", `${outside}${inOption(content, true)}`],
+                    ["an option", `${outside}${inOption(content, false)}`],
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    await core.returnAllStateVariables(false, true);
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(
+                        errors.map((w) => w.code),
+                        where,
+                    ).eqls([code]);
+                    expect(warnings, where).eqls([]);
+                }
+            },
+        );
     }
+
+    // What the load can't prove names nothing stays a warning: a false error
+    // is worse than a missed one (D75 items 2 and 3). Never an error, in
+    // every case, option and iteration template, picked or not (DIAG-7).
+    const warningsIn: [string, string, string, string[], string[]][] = [
+        [
+            "a property after an index into a repeat",
+            `<repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat>`,
+            `<p>$rp[1].bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property of a group, which takes what its items have",
+            `<group name="gp"><math>1</math></group>`,
+            `<p>$gp.bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property after a property's value",
+            `<math name="m1">1</math>`,
+            `<p>$m1.value.bogus</p>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "a property of a repeat's value",
+            "",
+            `<repeat for="1" valueName="u"><p>$u.bogus</p></repeat>`,
+            [],
+            ["doenet-w0104"],
+        ],
+        [
+            "an index into a group of one holding a reference that names nothing",
+            `<group name="g1">$nothing</group>`,
+            `<p>$g1[1]</p>`,
+            ["doenet-e0104"],
+            ["doenet-w0104"],
+        ],
+        [
+            "an index into such a group, after a name",
+            `<section name="s1"><group name="g1">$nothing</group></section>`,
+            `<p>$s1.g1[1]</p>`,
+            ["doenet-e0104"],
+            ["doenet-w0104"],
+        ],
+    ];
+    for (const [
+        label,
+        outside,
+        content,
+        errorCodes,
+        warningCodes,
+    ] of warningsIn) {
+        it(
+            `${label} stays a warning (DIAG-1, DIAG-7)`,
+            { tags: principle("DIAG-1", "DIAG-7") },
+            async () => {
+                for (const [where, doenetML] of [
+                    ["a case", `${before}${outside}${inCase(content)}`],
+                    ["a repeat", `${before}${outside}${inRepeat(content)}`],
+                    ["an option", `${outside}${inOption(content, true)}`],
+                    ["an option", `${outside}${inOption(content, false)}`],
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    await core.returnAllStateVariables(false, true);
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(
+                        errors.map((w) => w.code),
+                        where,
+                    ).eqls(errorCodes);
+                    // a warning decided at run time is reported once the
+                    // content is made (the known gap below), never an error
+                    for (const w of warnings) {
+                        expect(warningCodes, where).toContain(w.code);
+                    }
+                }
+            },
+        );
+    }
+
+    it(
+        "an alias a tag declares is a property it has (DIAG-1)",
+        { tags: principle("DIAG-1") },
+        async () => {
+            // `value` of a `<vector>` is an alias: not an error at load, as
+            // a false error is worse than a missed one (D75 item 3)
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<vector name="vec" displacement="(5,6)"/><p name="p">$vec.value[2]</p>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("6");
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 
     it("an attribute an extend doesn't have is an error, decided at load", async () => {
         const outside = `<math name="m1">1</math>`;
@@ -694,4 +824,598 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
             expect(warnings(), `shown: ${boolean}`).eqls(["doenet-w0027"]);
         }
     });
+});
+
+/**
+ * A reference that is an error at load (D75), written in an attribute: the
+ * error is at the reference, and the tag is made, with a blank in the
+ * reference's place, as a tag with an attribute it doesn't have is made
+ * (D76 decision 5; DIAG-4, DIAG-5). An attribute can't show an error, and
+ * the tag isn't in error, so it isn't the error in its place.
+ */
+describe("A reference that is an error, in an attribute @group4", () => {
+    /** What each diagnostic marks in `doenetML`. */
+    function marked(doenetML: string, diagnostics: any[]) {
+        return diagnostics.map((d) =>
+            doenetML.substring(d.position.start.offset, d.position.end.offset),
+        );
+    }
+
+    const shapes: [string, string, string, string][] = [
+        [
+            "a name no component has",
+            "",
+            `<point name="P" styleNumber="$typo">(1,2)</point>`,
+            "$typo",
+        ],
+        [
+            "a name more than one component has",
+            `<group><math name="a">1</math></group><group><math name="a">2</math></group>`,
+            `<point name="P" styleNumber="$a">(1,2)</point>`,
+            "$a",
+        ],
+        [
+            "a property the component's tag doesn't have",
+            `<math name="m1">1</math>`,
+            `<point name="P" styleNumber="$m1.bogus">(1,2)</point>`,
+            "$m1.bogus",
+        ],
+        [
+            "a property the function doesn't have, in a function reference",
+            `<function name="g">x</function>`,
+            `<point name="P" x="1" y="$$g.bogus(2)" styleNumber="2"/>`,
+            "$$g.bogus(2)",
+        ],
+        [
+            "a function reference that names nothing",
+            "",
+            `<point name="P" x="1" y="$$h(2)" styleNumber="2"/>`,
+            "$$h(2)",
+        ],
+        [
+            "a name no component has, in a graph",
+            "",
+            `<graph><point name="P" styleNumber="$typo">(1,2)</point></graph>`,
+            "$typo",
+        ],
+        [
+            "a name no component has, beside text, in a coordinate",
+            "",
+            `<point name="P" x="1" y="$typo+2" styleNumber="2"/>`,
+            "$typo",
+        ],
+    ];
+    for (const [label, outside, content, reference] of shapes) {
+        it(
+            `${label}: the error is at the reference, and the tag is made (DIAG-4, DIAG-5)`,
+            { tags: [...principle("DIAG-4", "DIAG-5"), "changed:D75"] },
+            async () => {
+                const doenetML = `${outside}${content}`;
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const { errors, warnings } = getDiagnosticsByType(core);
+                expect(errors.length).eq(1);
+                expect(marked(doenetML, errors)).eqls([reference]);
+                expect(warnings).eqls([]);
+                const P = stateVariables[await resolvePathToNodeIdx("P")];
+                expect(P.componentType).eq("point");
+                expect(P.stateValues.xs[0].tree).eq(1);
+            },
+        );
+    }
+
+    it(
+        "is a blank in its place: a condition is false and a credit none, not read as if unwritten (DIAG-5)",
+        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        async () => {
+            const doenetML = `<conditionalContent name="cc"><case condition="$typo"><p name="p1">case</p></case><else><p name="p2">else</p></else></conditionalContent>
+<answer name="ans"><mathInput name="mi"/><award credit="$typo2"><when>$mi=1</when></award></answer>
+<p name="hidden" hide="$typo3">shown</p>`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            await core.returnAllStateVariables(false, true);
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors.map((e) => e.code)).eqls(
+                Array(3).fill("doenet-e0104"),
+            );
+            expect(marked(doenetML, errors)).eqls([
+                "$typo",
+                "$typo2",
+                "$typo3",
+            ]);
+            expect(warnings).eqls([]);
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("ans"),
+                actionName: "submitAnswer",
+                args: {},
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("else");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("ans")].stateValues
+                    .creditAchieved,
+            ).eq(0);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("hidden")].stateValues
+                    .hidden,
+            ).eq(false);
+        },
+    );
+
+    it(
+        "a label's `for` in a graph, which the label ignores, leaves the label (DIAG-5)",
+        { tags: [...principle("DIAG-5"), "changed:D75"] },
+        async () => {
+            const doenetML = `<graph><label name="l" for="$typo">hi</label></graph>`;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const { errors } = getDiagnosticsByType(core);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            const l = stateVariables[await resolvePathToNodeIdx("l")];
+            expect(l.componentType).eq("label");
+            expect(l.stateValues.text).eq("hi");
+        },
+    );
+
+    it(
+        "in a case not shown and an iteration not made, is reported at load, and the tag is made when shown (DIAG-5, DIAG-7)",
+        { tags: [...principle("DIAG-5", "DIAG-7"), "changed:D75"] },
+        async () => {
+            for (const content of [
+                `<point name="P" styleNumber="$typo">(1,2)</point>`,
+                `<point name="P" styleNumber="$mm.bogus">(1,2)</point>`,
+            ]) {
+                for (const [where, doenetML, show, name] of [
+                    ["a case", `${before}${inCase(content)}`, "b", "cc.P"],
+                    [
+                        "a repeat",
+                        `${before}${inRepeat(content)}`,
+                        "n",
+                        "r[1].P",
+                    ],
+                ]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        { doenetML },
+                    );
+                    await core.returnAllStateVariables(false, true);
+                    const codes = () =>
+                        getDiagnosticsByType(core).errors.map((e) => e.code);
+                    const expected = content.includes("bogus")
+                        ? ["doenet-e0106"]
+                        : ["doenet-e0104"];
+                    expect(codes(), where).eqls(expected);
+                    if (show === "b") {
+                        await updateBooleanInputValue({
+                            boolean: true,
+                            componentIdx: await resolvePathToNodeIdx("b"),
+                            core,
+                        });
+                    } else {
+                        await updateMathInputValue({
+                            latex: "1",
+                            componentIdx: await resolvePathToNodeIdx("n"),
+                            core,
+                        });
+                    }
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    expect(codes(), `${where}, shown`).eqls(expected);
+                    const P = stateVariables[await resolvePathToNodeIdx(name)];
+                    expect(P.componentType, `${where}, ${content}`).eq("point");
+                    expect(
+                        P.stateValues.xs.map((x: any) => x.tree),
+                        where,
+                    ).eqls([1, 2]);
+                }
+            }
+        },
+    );
+});
+
+describe("A reference that is an error, in a tag that can't show an error @group4", () => {
+    // A `<math>`, a list, a `<line>`, an `<answer>` and its `<award>` can't
+    // show an error among their children. The tag is made, with a blank in
+    // the reference's place, as before D75, and the error, reported at the
+    // reference, is shown once, after the outermost such tag, in the nearest
+    // tag that shows it (a `<p>`, the document), or below a `<graph>` (DIAG-5).
+
+    /** What each diagnostic marks in `doenetML`. */
+    function marked(doenetML: string, diagnostics: any[]) {
+        return diagnostics.map((d) =>
+            doenetML.substring(d.position.start.offset, d.position.end.offset),
+        );
+    }
+
+    async function load(doenetML: string) {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML,
+        });
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        const documentIdx = Number(
+            Object.keys(stateVariables).find(
+                (idx) => stateVariables[idx].componentType === "document",
+            ),
+        );
+        /** The types of the children of `name` (the document if none). */
+        async function childTypes(name?: string) {
+            const idx =
+                name === undefined
+                    ? documentIdx
+                    : await resolvePathToNodeIdx(name);
+            return stateVariables[idx].activeChildren
+                .filter((child: any) => typeof child === "object")
+                .map(
+                    (child: any) =>
+                        stateVariables[child.componentIdx].componentType,
+                );
+        }
+        async function sv(name: string) {
+            return stateVariables[await resolvePathToNodeIdx(name)];
+        }
+        return {
+            core,
+            resolvePathToNodeIdx,
+            errors: getDiagnosticsByType(core).errors,
+            warnings: getDiagnosticsByType(core).warnings,
+            childTypes,
+            sv,
+        };
+    }
+
+    const tags = [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"];
+
+    it(
+        "in a math in a paragraph: the math is made with a blank, the error after it (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="p">a <math name="m">$typo + 1</math> b</p>`;
+            const { errors, warnings, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            expect(warnings).eqls([]);
+            const m = await sv("m");
+            expect(m.componentType).eq("math");
+            expect(m.stateValues.value.tree).eqls(["+", "＿", 1]);
+            expect(await childTypes("p")).eqls(["math", "_error"]);
+            expect((await sv("p")).stateValues.text).eq("a ＿ + 1 b");
+        },
+    );
+
+    it(
+        "in a math list, a property its tag doesn't have: the list is made with a blank entry (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<math name="x">1</math><p name="p"><mathList name="l">1 $x.bogus 3</mathList></p>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0106"]);
+            expect(marked(doenetML, errors)).eqls(["$x.bogus"]);
+            const l = await sv("l");
+            expect(l.componentType).eq("mathList");
+            expect((await sv("p")).stateValues.text).eq("1, ＿, 3");
+            expect(await childTypes("p")).eqls(["mathList", "_error"]);
+        },
+    );
+
+    it(
+        "in a line in a graph, and a point's coordinate: made with a blank, the errors below the board (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<graph name="g"><line name="l">$typo</line><point name="P">($typo2, 1)</point><point name="Q">(2,3)</point></graph>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+                "doenet-e0104",
+            ]);
+            expect(marked(doenetML, errors)).eqls(["$typo", "$typo2"]);
+            expect((await sv("l")).componentType).eq("line");
+            expect((await sv("l")).stateValues.equation.tree).eq("＿");
+            expect((await sv("P")).componentType).eq("point");
+            expect((await sv("P")).stateValues.xs.map((x: any) => x.tree)).eqls(
+                ["＿", 1],
+            );
+            // after the tag holding each, left out of the board and shown
+            // below it (`leavesOutChildErrors`)
+            expect(await childTypes("g")).eqls([
+                "line",
+                "_error",
+                "point",
+                "_error",
+                "point",
+            ]);
+            expect(
+                (await sv("g")).stateValues.childErrorsLeftOut.map(
+                    (e: any) => e.args.reference,
+                ),
+            ).eqls(["$typo", "$typo2"]);
+            expect(await childTypes()).eqls(["graph"]);
+        },
+    );
+
+    it(
+        "in a condition of an answer: the answer keeps its input and its other awards, the error after it (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<answer name="a"><mathInput name="mi"/><award><when>$mi = $typo</when></award><award credit="0.5"><when>$mi = 2</when></award></answer>`;
+            const { core, resolvePathToNodeIdx, errors, childTypes, sv } =
+                await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            expect((await sv("a")).componentType).eq("answer");
+            expect(await childTypes()).eqls(["answer", "_error"]);
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                actionName: "submitAnswer",
+                args: {},
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .creditAchieved,
+            ).eq(0.5);
+        },
+    );
+
+    it(
+        "as an award's content, or a response to consider: the answer is made, the award gives no credit (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            for (const doenetML of [
+                `<p name="p"><answer name="a"><mathInput name="mi"/><award>$typo</award><award credit="0.5">2</award></answer></p>`,
+                `<p name="p"><answer name="a"><mathInput name="mi"/><considerAsResponses>$typo</considerAsResponses><award credit="0.5">2</award></answer></p>`,
+            ]) {
+                const { core, resolvePathToNodeIdx, errors, childTypes, sv } =
+                    await load(doenetML);
+                expect(
+                    errors.map((e) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0104"]);
+                expect(marked(doenetML, errors), doenetML).eqls(["$typo"]);
+                expect((await sv("a")).componentType, doenetML).eq("answer");
+                expect(await childTypes("p"), doenetML).eqls([
+                    "answer",
+                    "_error",
+                ]);
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                await core.requestAction({
+                    componentIdx: await resolvePathToNodeIdx("a"),
+                    actionName: "submitAnswer",
+                    args: {},
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                        .creditAchieved,
+                    doenetML,
+                ).eq(0.5);
+            }
+        },
+    );
+
+    it(
+        "directly in a paragraph, or a tag made from it there: the error in its place (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<math name="x">1</math><p name="p">[$typo]</p><p name="q">[<math extend="$x.bogus"/>]</p><function name="f">t</function><p name="r">[$$f.bogus(2)]</p>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+                "doenet-e0106",
+                "doenet-e0106",
+            ]);
+            expect(marked(doenetML, errors)).eqls([
+                "$typo",
+                `<math extend="$x.bogus"/>`,
+                "$$f.bogus(2)",
+            ]);
+            for (const name of ["p", "q", "r"]) {
+                expect(await childTypes(name), name).eqls(["_error"]);
+                expect((await sv(name)).stateValues.text, name).eq("[]");
+            }
+        },
+    );
+
+    it(
+        "in an attribute: the tag is made, the error after it (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="p"><point name="P" styleNumber="$typo">(1,2)</point></p><graph name="g"><point name="Q" styleNumber="$typo2">(3,4)</point></graph>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(marked(doenetML, errors)).eqls(["$typo", "$typo2"]);
+            expect((await sv("P")).componentType).eq("point");
+            expect((await sv("Q")).componentType).eq("point");
+            // the point in a paragraph is shown as its coordinates
+            expect((await sv("p")).stateValues.text).eq("(1, 2)");
+            expect((await childTypes("p")).at(-1)).eq("_error");
+            expect(await childTypes("g")).eqls(["point", "_error"]);
+        },
+    );
+
+    it(
+        "in a case not shown: reported at load, shown with the case once it is (DIAG-1, DIAG-5, DIAG-7)",
+        {
+            tags: [
+                ...principle("DIAG-1", "DIAG-5", "DIAG-7"),
+                "changed:D75",
+                "internal",
+            ],
+        },
+        async () => {
+            const doenetML = `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="m">$typo + 1</math></case></conditionalContent><p name="p">after</p>`;
+            const { core, resolvePathToNodeIdx, errors, childTypes } =
+                await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            expect(await childTypes()).eqls(["booleanInput", "p"]);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const m = stateVariables[await resolvePathToNodeIdx("cc.m")];
+            expect(m.componentType).eq("math");
+            expect(m.stateValues.value.tree).eqls(["+", "＿", 1]);
+            const documentIdx = Number(
+                Object.keys(stateVariables).find(
+                    (idx) => stateVariables[idx].componentType === "document",
+                ),
+            );
+            expect(
+                stateVariables[documentIdx].activeChildren
+                    .filter((child: any) => typeof child === "object")
+                    .map(
+                        (child: any) =>
+                            stateVariables[child.componentIdx].componentType,
+                    ),
+            ).eqls(["booleanInput", "math", "_error", "p"]);
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+            ]);
+        },
+    );
+
+    it(
+        "in a repeat: shown with each iteration, reported once (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="p"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></p>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(marked(doenetML, errors)).eqls(["$typo"]);
+            expect(await childTypes("p")).eqls([
+                "math",
+                "_error",
+                "math",
+                "_error",
+            ]);
+            expect((await sv("p")).stateValues.text).eq("＿ + 1, ＿ + 2");
+        },
+    );
+
+    it(
+        "in a list made by a repeat: shown once, after the list (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="p"><mathList name="l"><repeat for="1 2" valueName="v"><math>$typo + $v</math></repeat></mathList></p>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(await childTypes("p")).eqls(["mathList", "_error"]);
+            expect((await sv("p")).stateValues.text).eq("＿ + 1, ＿ + 2");
+        },
+    );
+
+    it(
+        "a copy of the paragraph shows the error again, reported once (DIAG-4, DIAG-5)",
+        { tags: [...principle("DIAG-4", "DIAG-5"), "changed:D75", "internal"] },
+        async () => {
+            const doenetML = `<p name="p1"><math name="m">$typo + 1</math></p><p name="p2" extend="$p1"/><p name="p3">$m</p>`;
+            const { errors, childTypes, sv } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect(await childTypes("p1")).eqls(["math", "_error"]);
+            expect(await childTypes("p2")).eqls(["math", "_error"]);
+            // a reference to the math is the math, with its blank
+            expect((await sv("p3")).stateValues.text).eq("＿ + 1");
+        },
+    );
+
+    it(
+        "in a paragraph in a feedback, a cell, an answer: they are kept, the error after the outermost (DIAG-1, DIAG-5)",
+        { tags },
+        async () => {
+            // An error made at load is handed up past a paragraph, and the
+            // first tag above it that can't show it would be made the error
+            // (`ComponentBuilder`): a feedback shown whatever its condition,
+            // a whole answer or table lost.
+            const feedback = `<feedback name="fb" condition="false"><p name="p">a <math>$typo</math> b $typo2</p></feedback>`;
+            const one = await load(feedback);
+            expect(one.errors.map((e) => e.code)).eqls([
+                "doenet-e0104",
+                "doenet-e0104",
+            ]);
+            expect((await one.sv("fb")).componentType).eq("feedback");
+            expect((await one.sv("fb")).stateValues.hidden).eq(true);
+            expect(await one.childTypes("p")).eqls(["math", "_missing"]);
+            expect(await one.childTypes()).eqls([
+                "feedback",
+                "_error",
+                "_error",
+            ]);
+
+            const answer = `<answer name="a"><mathInput name="mi"/><award><math>x</math><feedback name="fb"><p>a $typo</p></feedback></award></answer>`;
+            const two = await load(answer);
+            expect(two.errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect((await two.sv("a")).componentType).eq("answer");
+            expect((await two.sv("fb")).componentType).eq("feedback");
+            expect(await two.childTypes()).eqls(["answer", "_error"]);
+
+            const table = `<tabular name="t"><row><cell><p>a $typo</p></cell></row></tabular>`;
+            const three = await load(table);
+            expect(three.errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            expect((await three.sv("t")).componentType).eq("tabular");
+            expect(await three.childTypes()).eqls(["tabular", "_error"]);
+        },
+    );
+
+    it(
+        "in a paragraph in a feedback in a repeat: the error with each iteration, after the feedback (DIAG-5, DIAG-7)",
+        { tags },
+        async () => {
+            const doenetML = `<p name="q">q</p><repeat name="r" for="1 2" valueName="v"><feedback><p>$v $typo</p></feedback></repeat>`;
+            const { errors, childTypes } = await load(doenetML);
+            expect(errors.map((e) => e.code)).eqls(["doenet-e0104"]);
+            // each iteration holds the `<setup>` of its `valueName`
+            expect(await childTypes()).eqls([
+                "p",
+                "feedback",
+                "_error",
+                "setup",
+                "feedback",
+                "_error",
+                "setup",
+            ]);
+        },
+    );
 });

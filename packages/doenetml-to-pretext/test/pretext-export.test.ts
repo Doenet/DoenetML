@@ -112,12 +112,23 @@ describe("Pretext export", async () => {
         );
     });
 
-    it("a ref to a missing target or a bare anchor stays an xref", async () => {
-        source = `<p><ref to="$missing">A</ref> <ref to="#anchor">B</ref> <ref to="">C</ref></p>`;
+    it("a ref with no target, a bare anchor or an empty `to`, stays an xref", async () => {
+        source = `<p><ref to="#anchor">B</ref> <ref to="">C</ref></p>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
         ).toMatchInlineSnapshot(
-            `"<p><xref ref="doenet-id-undefined">A</xref> <xref ref="doenet-id-undefined">B</xref> <xref ref="doenet-id-undefined">C</xref></p>"`,
+            `"<p><xref ref="doenet-id-undefined">B</xref> <xref ref="doenet-id-undefined">C</xref></p>"`,
+        );
+    });
+
+    // `$missing` names nothing, which is an error in the document (D75), so
+    // the export refuses it as it refuses any other error.
+    it("a ref to a name that names nothing is an error the export refuses", async () => {
+        source = `<p><ref to="$missing">A</ref></p>`;
+        expect(
+            await coreRunner.processToFlatDastAsFragment(source),
+        ).toMatchInlineSnapshot(
+            `"Error: DoenetML conversion produced errors. Output contains <_error> elements."`,
         );
     });
 

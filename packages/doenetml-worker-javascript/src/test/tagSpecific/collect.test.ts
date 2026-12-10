@@ -3425,52 +3425,59 @@ describe("Collect tag tests @group4", async () => {
         ).eq("applebananacherry");
     });
 
-    it("collect warnings", DIAG1, async () => {
-        let { core } = await createTestCore({
-            doenetML: `
+    it(
+        "collect warnings (DIAG-1, DIAG-5)",
+        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        async () => {
+            let { core } = await createTestCore({
+                doenetML: `
     <graph name="g"><shortDescription>A graph with warnings</shortDescription></graph>
     <collect from="$nothing" />
     <collect from="$g" componentType="abc" />
     `,
-        });
+            });
 
-        let diagnosticsByType = getDiagnosticsByType(core);
+            let diagnosticsByType = getDiagnosticsByType(core);
 
-        // the first `<collect>` has no `componentType` either: its own
-        // warning, at it (`doenet-w0252`)
-        const noType = diagnosticsByType.warnings.filter(
-            (w) => w.code === "doenet-w0252",
-        );
-        expect(noType.map((w) => w.position?.start.line)).eqls([3]);
-        const warnings = diagnosticsByType.warnings.filter(
-            (w) => w.code !== "doenet-w0252",
-        );
+            // the first `<collect>` has no `componentType` either: its own
+            // warning, at it (`doenet-w0252`)
+            const noType = diagnosticsByType.warnings.filter(
+                (w) => w.code === "doenet-w0252",
+            );
+            expect(noType.map((w) => w.position?.start.line)).eqls([3]);
+            const warnings = diagnosticsByType.warnings.filter(
+                (w) => w.code !== "doenet-w0252",
+            );
 
-        expect(diagnosticsByType.errors.length).eq(0);
-        expect(warnings.length).eq(3);
+            // `$nothing` names nothing whatever the document does: the error at
+            // load, at the reference (D75), a blank in its place in the
+            // attribute, so the collect is made, with no source (D76
+            // decision 5, DIAG-5)
+            expect(diagnosticsByType.errors.length).eq(1);
+            expect(diagnosticsByType.errors[0].message).contain(
+                "`$nothing` names nothing",
+            );
+            expect(diagnosticsByType.errors[0].position.start.line).eq(3);
+            expect(diagnosticsByType.errors[0].position.start.column).eq(20);
+            expect(diagnosticsByType.errors[0].position.end.line).eq(3);
+            expect(diagnosticsByType.errors[0].position.end.column).eq(28);
+            expect(warnings.length).eq(2);
 
-        expect(warnings[0].message).contain(
-            "No referent found for reference: `$nothing`",
-        );
-        expect(warnings[0].position.start.line).eq(3);
-        expect(warnings[0].position.start.column).eq(20);
-        expect(warnings[0].position.end.line).eq(3);
-        expect(warnings[0].position.end.column).eq(28);
+            expect(warnings[0].message).contain("No source found for collect");
+            expect(warnings[0].position.start.line).eq(3);
+            expect(warnings[0].position.start.column).eq(5);
+            expect(warnings[0].position.end.line).eq(3);
+            expect(warnings[0].position.end.column).eq(32);
 
-        expect(warnings[1].message).contain("No source found for collect");
-        expect(warnings[1].position.start.line).eq(3);
-        expect(warnings[1].position.start.column).eq(5);
-        expect(warnings[1].position.end.line).eq(3);
-        expect(warnings[1].position.end.column).eq(32);
-
-        expect(warnings[2].message).contain(
-            "Cannot collect components of type `<abc>` as it is an invalid component type",
-        );
-        expect(warnings[2].position.start.line).eq(4);
-        expect(warnings[2].position.start.column).eq(24);
-        expect(warnings[2].position.end.line).eq(4);
-        expect(warnings[2].position.end.column).eq(43);
-    });
+            expect(warnings[1].message).contain(
+                "Cannot collect components of type `<abc>` as it is an invalid component type",
+            );
+            expect(warnings[1].position.start.line).eq(4);
+            expect(warnings[1].position.start.column).eq(24);
+            expect(warnings[1].position.end.line).eq(4);
+            expect(warnings[1].position.end.column).eq(43);
+        },
+    );
 
     it("allChildrenOrdered consistent with dynamic collect and adapters", async () => {
         // `draggable`, which a `<collect>` passes to the copies it makes, keeps

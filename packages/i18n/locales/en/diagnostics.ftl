@@ -3553,6 +3553,45 @@ reference-index-into-select-of-no-options = `{ $reference }` can't be used: { $h
        *[other] the `<select>` it names is one
     } with no options, so it never picks anything and an index into it names nothing. Give it options, or remove the reference.
 
+# A reference that names no component: no component it can reach has its
+# name ($kind `name`, $name the name as written: a typo, a name never given,
+# or one given only inside a repeat or a select, reached through an index),
+# or a literal index in it is not a whole number from 1 ($kind
+# `index`, `$l[0]`). The DoenetML alone shows it can never name anything
+# (D75), so it is an error at load, shown in its place, bare or on a tag.
+# $reference is the reference as written, with its `$`. $suggestion is a name
+# of the document it differs from only in case, when $hasSuggestion is
+# `true`; $name and $suggestion stay as written.
+
+reference-names-nothing = `{ $reference }` names nothing: { $kind ->
+        [index] an index written as a number must be a whole number from 1.
+       *[name] no component named `{ $name }` can be reached from where it is written.{ $hasSuggestion ->
+            [true] {" "}Did you mean `{ $suggestion }`?
+           *[other] {" "}Check its spelling, or give the component it should name that name.
+        }
+    }
+
+# A reference whose name names more than one component where it is written:
+# the DoenetML alone shows it can never name one (D75), so it is an error at
+# load, shown in its place. $reference is the reference as written, with its
+# `$`.
+
+reference-names-several = `{ $reference }` names nothing: more than one component has that name where it is written, so it names none of them. Give them different names.
+
+# A property the component a reference names does not have, where the tag of
+# that component is written in the DoenetML (`$m.bogus` of a `<math>`, or
+# `$c.creditAchieved` of a `<cascade>`): it can never name anything (D75), so
+# it is an error at load, shown in its place, bare or on a tag.
+# $reference is the reference as written, with its `$`; $componentType the tag
+# name and $property the property as written, which stay as written.
+# $suggestion is the reference with the property spelled as the component has
+# it, when $hasSuggestion is `true`.
+
+reference-property-not-on-component = `{ $reference }` names nothing: a `<{ $componentType }>` has no property `{ $property }`.{ $hasSuggestion ->
+        [true] {" "}Did you mean `{ $suggestion }`?
+       *[other] {""}
+    }
+
 # An index after a `<conditionalContent>` or a `<select>` that picks one,
 # which reaches into what the case or pick shown holds (D72), where that
 # would mean something different with what is shown (D74): $reason is

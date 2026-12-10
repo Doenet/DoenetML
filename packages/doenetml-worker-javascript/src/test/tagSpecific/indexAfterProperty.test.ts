@@ -175,16 +175,16 @@ describe("An index after a property @group4", async () => {
     );
 
     it(
-        "a line has no coords, and a math no tuple, which name nothing as before (NAME-2)",
-        { tags: principle("NAME-2") },
+        "a line has no coords, and a math no tuple, which name nothing, an error at load (NAME-2, DIAG-1)",
+        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D75"] },
         async () => {
             const { diagnostics } = await check([
-                ["$l.coords[1]", "＿"],
-                ["$m.tuple[1]", "＿"],
+                ["$l.coords[1]", ""],
+                ["$m.tuple[1]", ""],
             ]);
             expect(diagnostics()).eqls([
-                "warning doenet-w0104 $l.coords[1]",
-                "warning doenet-w0104 $m.tuple[1]",
+                "error doenet-e0106 $l.coords[1]",
+                "error doenet-e0106 $m.tuple[1]",
             ]);
         },
     );

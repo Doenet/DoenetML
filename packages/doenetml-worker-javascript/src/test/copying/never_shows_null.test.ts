@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -103,28 +104,37 @@ describe("Never shows null (D40) @group3", () => {
         expect(found).eqls([]);
     }, 1_800_000);
 
-    it("shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value", async () => {
-        // the width and height defaults of `<subsetOfRealsInput>` read
-        // `undefined%` (#2460). `$P.scales` held an array declared a number,
-        // which a number entry once crashed on; it is no longer a property,
-        // so names nothing, and a slider's `items` is a list (#2545)
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "shows the sizes of a subsetOfRealsInput, and no property declared a number that holds another value (DIAG-1)",
+        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        async () => {
+            // the width and height defaults of `<subsetOfRealsInput>` read
+            // `undefined%` (#2460). `$P.scales` held an array declared a number,
+            // which a number entry once crashed on; it is no longer a property,
+            // so names nothing, the error in its place (D75), and a slider's
+            // `items` is a list (#2545)
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <point name="P"/>
     <subsetOfRealsInput name="s"/>
     <slider name="sl"><number>2</number><number>1</number></slider>
     <p name="p">[$P.scales][$s.width][$s.height][$sl.items]</p>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("[＿][800px][300px][1, 2]");
-        expect(
-            core.core!.diagnostics.map((d: any) => [d.code, d.message]),
-        ).toContainEqual([
-            "doenet-w0104",
-            "No referent found for reference: `$P.scales`",
-        ]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("[][800px][300px][1, 2]");
+            expect(
+                core.core!.diagnostics.map((d: any) => [d.code, d.message]),
+            ).toContainEqual([
+                "doenet-e0106",
+                "`$P.scales` names nothing: a `<point>` has no property `scales`.",
+            ]);
+        },
+    );
 });

@@ -181,9 +181,11 @@ describe("a repeat's for holds one type @group4", () => {
         const result = await bothBuilds(
             `<p name="a">one</p><group name="g"><p>two</p><p>three</p></group>
 <div name="d"><repeat for="$a $g" valueName="v" indexName="i"><section><title>$i</title>$v</section></repeat></div>
-<p name="p">$d.text</p>`,
+<p name="p">$a</p>`,
             ["p"],
         );
+        // (`$d.text` named a property a `<div>` doesn't have, now the error
+        // at load, D75; what is read here is beside the point.)
         expect(result.errors).eqls([]);
     });
 
@@ -259,7 +261,7 @@ describe("a repeat's for holds one type @group4", () => {
 
         // So is an item after anything in `for` but a reference to a group
         // of several: the iterations of a repeat whose template is one
-        // group, a reference that names nothing (a blank item), a group of
+        // group, a group of
         // none (no item), or a `<shuffle>`, whose order is decided as the
         // document runs.
         const unplacedToo = await bothBuilds(
@@ -269,17 +271,17 @@ describe("a repeat's for holds one type @group4", () => {
 <group name="e"/>
 <shuffle name="sh">$g $b</shuffle>
 <p name="p1"><repeat for="$t $b" valueName="d">[$d.P]</repeat></p>
-<p name="p2"><repeat for="$nothing $g $b" valueName="d">[$d.P]</repeat></p>
 <p name="p3"><repeat for="$e $g $b" valueName="d">[$d.P]</repeat></p>
 <p name="p4"><repeat for="$sh" valueName="d">[$d.P]</repeat></p>
 <p name="p5"><repeat for="$g $b $sh" valueName="d">[$d.P]</repeat></p>
 <group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group>
 <p name="p6"><repeat for="$none $g $b" valueName="d">[$d.P]</repeat></p>`,
-            ["p1", "p2", "p3", "p4", "p5", "p6"],
+            ["p1", "p3", "p4", "p5", "p6"],
         );
+        // (A reference that names nothing, a blank item, was one too; it is
+        // now the error in its place, D75.)
         expect(unplacedToo.texts).eqls({
             p1: "[], [], [], []",
-            p2: "[], [], []",
             p3: "[], []",
             p4: "[], []",
             p5: "[], [], [], []",
@@ -292,7 +294,6 @@ describe("a repeat's for holds one type @group4", () => {
         expect(
             unplacedToo.errors.filter((w) => w.startsWith("doenet-e0093")),
         ).eqls([
-            someItem,
             someItem,
             someItem,
             someItem,

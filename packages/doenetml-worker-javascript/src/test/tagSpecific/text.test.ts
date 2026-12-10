@@ -214,16 +214,19 @@ describe("Text tag tests @group2", async () => {
     it("text does not force composite replacement, even in boolean", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
+    <textList name="blank">dog</textList><number name="five">5</number>
     <text>a</text>
     <boolean name="b">
-      <text>$nothing</text> = <text></text>
+      <text>$blank[$five]</text> = <text></text>
     </boolean>
     `,
         });
 
         let stateVariables = await core.returnAllStateVariables(false, true);
 
-        // `$nothing` is a blank in the text (D37), which is not `""`
+        // A reference past the end of a list is a blank (`$nothing`, which
+        // names nothing whatever the document does, is the error in its
+        // place, D75) in the text (D37), which is not `""`
         expect(
             stateVariables[await resolvePathToNodeIdx("b")].stateValues.value,
         ).to.be.false;
