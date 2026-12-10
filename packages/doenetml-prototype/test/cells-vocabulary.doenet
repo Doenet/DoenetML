@@ -327,3 +327,9 @@
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
 </graph>
+<!-- pretzel viewer group -->
+<pretzel mode="circuit" maxNumColumns="3">
+    <problem><statement>1+1</statement><answer>2</answer></problem>
+    <problem><statement>2+1</statement><answer>3</answer></problem>
+    <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
+</pretzel>

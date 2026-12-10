@@ -67,3 +67,5 @@ export * from "./lorem";
 // inputs viewer group
 export * from "./subset-of-reals-input";
 export * from "./code-editor";
+// pretzel viewer group
+export * from "./pretzel";

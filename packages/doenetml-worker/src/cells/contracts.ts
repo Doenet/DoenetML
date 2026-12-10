@@ -2199,7 +2199,112 @@ export const CONTRACTS: Record<string, Contract> = {
         }),
         noChildren: true,
     },
+    // pretzel viewer group
+    // A pretzel: its problems' statements, given answers and boxes are not
+    // its children but named, place by place, in `places`, which the
+    // renderer lays out in a grid of `maxNumColumns` columns; its button
+    // submits the responses, as an answer's does.
+    pretzel: {
+        props: (r, c) => ({
+            places: pretzelPlaces(r, c),
+            mode: r.text(c, "mode"),
+            maxNumColumns: r.num(c, "maxNumColumns"),
+            creditAchieved: r.num(c, "credit"),
+            numSubmissions: r.num(c, "numSubmissions"),
+            justSubmitted: r.bool(c, "justSubmitted"),
+            numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+            disabled: r.bool(c, "disabled"),
+            delegateCheckWork: underCheckWork(r, c),
+        }),
+        noChildren: true,
+    },
+    // A pretzel problem's box: the number a student gives the problem, or
+    // `x` for a distractor.
+    _pretzelResponse: {
+        props: (r, c) => ({
+            value: r.text(c, "value"),
+            disabled: r.bool(c, "disabled"),
+        }),
+        noChildren: true,
+    },
 };
+
+// pretzel viewer group
+/** What a pretzel shows at each place: the statement and the box of the
+ * problem shown there (`problemOrder`), and the given answer of the
+ * problem whose answer sits beside it (`answerProblems`), each an element
+ * id, or null for a problem without one. */
+function pretzelPlaces(
+    r: Reads,
+    c: number,
+): {
+    statement: number | null;
+    answer: number | null;
+    response: number | null;
+}[] {
+    const table = r.table;
+    const problems = table
+        .children(c)
+        .flatMap((child) =>
+            "component" in child &&
+            table.componentType(child.component) === "_pretzelArranger"
+                ? childrenOfType(table, child.component, "pretzelProblem")
+                : [],
+        );
+    // Its named sequences, `problemOrder`, `answerProblems`,
+    // `currentResponses` and `submittedResponses`, one cell a problem each.
+    const cells = table.listCells(c);
+    const n = problems.length;
+    if (cells.length !== 4 * n) return [];
+    const last = (k: number | undefined, type: string) => {
+        if (k === undefined) return null;
+        const found = childrenOfType(table, k, type);
+        return found.length ? r.idOf(found[found.length - 1]) : null;
+    };
+    return Array.from({ length: n }, (_, i) => {
+        const shown = problems[r.cell(cells[i]) - 1];
+        const paired = problems[r.cell(cells[n + i]) - 1];
+        return {
+            statement: last(shown, "statement"),
+            answer: last(paired, "givenAnswer"),
+            response: last(shown, "_pretzelResponse"),
+        };
+    });
+}
+
+/** Whether a container above `c` has a section-wide check work whose
+ * button submits it (ADR 0097), so it shows none of its own. */
+function underCheckWork(r: Reads, c: number): boolean {
+    for (let p = r.table.parent(c); p !== null; p = r.table.parent(p)) {
+        if (
+            r.table.cell(p, "suppressAnswerSubmitButtons") !== undefined &&
+            r.bool(p, "suppressAnswerSubmitButtons")
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Inside a pretzel, a problem's given answer is its content alone, drawn
+// beside another problem's statement, as the current core's pretzel draws
+// it (a `span` of its content); elsewhere, a solution named "Answer".
+{
+    const givenAnswer = CONTRACTS.givenAnswer;
+    const inPretzel = (table: CellsTable, c: number) => {
+        const p = table.parent(c);
+        return p !== null && table.componentType(p) === "pretzelProblem";
+    };
+    CONTRACTS.givenAnswer = {
+        ...givenAnswer,
+        name: (table, c, inGraph) =>
+            inPretzel(table, c)
+                ? "span"
+                : (givenAnswer.name?.(table, c, inGraph) ?? "givenAnswer"),
+        props: (r, c, inGraph) =>
+            inPretzel(r.table, c) ? {} : givenAnswer.props!(r, c, inGraph),
+    };
+}
 
 // A container's section-wide check work (ADR 0097), when it is under one
 // or holds one (its answers' own buttons suppressed): whether it shows the
