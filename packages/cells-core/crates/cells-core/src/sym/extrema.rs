@@ -79,7 +79,7 @@ impl Minima {
 /// no real number NaN. What real arithmetic does not reach (a negative base
 /// under a root, a function it does not know) the engine's complex
 /// evaluation decides, its real part when its imaginary part is negligible.
-fn real_at(e: &Expr, env: &mut HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
+pub(crate) fn real_at(e: &Expr, env: &mut HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
     if x.is_nan() {
         return f64::NAN;
     }

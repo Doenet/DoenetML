@@ -724,6 +724,9 @@ const NUMBER_TYPES = new Set([
     "argMax",
     "indexOf",
     "searchSorted",
+    // math-operators group
+    "substitute",
+    "convertSetToList",
 ]);
 
 /** A component's value as LaTeX, where math notation refers to it. */
@@ -1665,6 +1668,17 @@ export const CONTRACTS: Record<string, Contract> = {
     isInteger: BOOLEAN_OPERATOR,
     isNumber: BOOLEAN_OPERATOR,
     isBetween: BOOLEAN_OPERATOR,
+    // math-operators group: a math with a match replaced, a set's
+    // distinct entries, and two tests; a text substitute is a text.
+    substitute: OPERATOR_VALUE,
+    convertSetToList: OPERATOR_VALUE,
+    hasSameFactoring: BOOLEAN_OPERATOR,
+    matchesPattern: BOOLEAN_OPERATOR,
+    substituteText: {
+        name: () => "text",
+        props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
+    },
     // Geometry: rays, vectors, rectangles, regular polygons and angles. A
     // ray and the polygons are drawn only in a graph, and send nothing
     // elsewhere.
@@ -2305,6 +2319,8 @@ export const TRANSPARENT = new Set([
     // markup-text group
     // A block of a spreadsheet's rows, drawn as the rows.
     "cellBlock",
+    // math-operators group: a text's pieces, each a text.
+    "split",
 ]);
 
 /** Component types that show what they produce as a list, items
@@ -2346,6 +2362,8 @@ export const LIST_LIKE = new Set([
     "sortIndices",
     "tally",
     "binCounts",
+    // math-operators group: a text's pieces, each a text.
+    "split",
 ]);
 
 /** List-like types whose items are the children of one scope (an

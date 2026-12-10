@@ -1,0 +1,117 @@
+//! `<matchesPattern>`: whether a math matches a pattern, and what its
+//! placeholders matched, as the current core's `MatchesPattern.js` matches
+//! with math-expressions' `match` ([`crate::sym::pattern`]).
+
+use super::math_operand::held;
+use crate::compile::api::*;
+use crate::components::define::*;
+use crate::components::values::curve::variables_of;
+use crate::error::Result;
+use crate::limits::byte;
+use crate::program::{Post, SymKind};
+use crate::sym::PatternOpts;
+
+component! {
+    /// `<matchesPattern pattern="()^2">$mi</matchesPattern>`: true when the
+    /// math its children are matches `pattern`, each placeholder of it
+    /// matching some math: without `parameters` each blank of the pattern,
+    /// with them each parameter named (`parameters="a b"`), wherever it
+    /// stands. `patternMatches` is what each placeholder matched, in
+    /// order, as one math value, a list (`$m.patternMatches[1]`), and
+    /// `numMatches` how many. `allowPermutations` (on) matches sums and
+    /// products in any order; `allowImplicitIdentities` lets a
+    /// placeholder be an identity that is not written (`x` matching `a x +
+    /// b`); `requireNumericMatches` and `requireVariableMatches` restrict
+    /// what a placeholder matches; a match that holds a variable of
+    /// `excludeMatches` is none; a math holding a blank matches only with
+    /// `matchExpressionWithBlanks`.
+    tags: ["matchesPattern"],
+    flags: [copyable],
+    value: Boolean,
+    props {
+        value: by_planner { boolean, rendered },
+        patternMatches: by_planner { expr_when: patternMatches },
+        numMatches: computed(OpSpec::Sym(SymKind::ListCount), [patternMatches]),
+    }
+    attributes {
+        pattern: Content,
+        parameters: Entries,
+        excludeMatches: Entries,
+        allowImplicitIdentities: Bool(false),
+        allowPermutations: Bool(true),
+        requireNumericMatches: Bool(false),
+        requireVariableMatches: Bool(false),
+        matchExpressionWithBlanks: Bool(false),
+    }
+    children: Value,
+    planner: Plan(plan),
+}
+
+/// Its `MatchPattern` over its children held as math, its pattern, its
+/// parameters and the excluded matches, each a math cell (the last two
+/// lists, absent when none is written): the matches its first output,
+/// whether it matched its second.
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let mut wiring = ElemWiring::of(ctx.component_type());
+    let opts = PatternOpts {
+        implicit_identities: attrs.allowImplicitIdentities,
+        permutations: attrs.allowPermutations,
+        numeric: attrs.requireNumericMatches,
+        variables: attrs.requireVariableMatches,
+        with_blanks: attrs.matchExpressionWithBlanks,
+    };
+    let absent = |wiring: &mut ElemWiring| wiring.hidden(Source::absent());
+    let math = match held(ctx, &mut wiring, &attrs.children)? {
+        Some(p) => p,
+        None => absent(&mut wiring),
+    };
+    let pattern = match &attrs.pattern {
+        Some(children) => held(ctx, &mut wiring, children)?,
+        None => None,
+    };
+    let pattern = pattern.unwrap_or_else(|| absent(&mut wiring));
+    // The parameters, each a variable's math cell, as one list.
+    let parameters: Vec<Wire> = variables_of(ctx, "parameters", attrs.parameters)?
+        .into_iter()
+        .flatten()
+        .map(|v| v.wire)
+        .collect();
+    let parameters = list_of(&mut wiring, parameters);
+    let excluded: Vec<Wire> = ctx
+        .list_entries(attrs.excludeMatches, f64::INFINITY)?
+        .into_iter()
+        .filter_map(|entry| ctx.entry_math(&entry))
+        .map(|id| Source::sym_expr(id, Post::None).into())
+        .collect();
+    let excluded = list_of(&mut wiring, excluded);
+    let head = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::MatchPattern { opts }),
+        vec![math, pattern, parameters, excluded],
+    ));
+    wiring.set_planned(Planned {
+        value: Source::Flow(Flow::VecOut(head, byte(1))).into(),
+        patternMatches: Wire::own(head),
+    });
+    Ok(wiring)
+}
+
+/// The list of `wires` (math cells) as one math cell, through hidden
+/// ports; absent for none.
+fn list_of(wiring: &mut ElemWiring, wires: Vec<Wire>) -> Port {
+    if wires.is_empty() {
+        return wiring.hidden(Source::absent());
+    }
+    let ports: Vec<Port> = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::ListOf {
+            n: byte(ports.len()),
+            kinds: 0,
+        }),
+        ports,
+    ))
+}
+
+#[cfg(test)]
+#[path = "matches_pattern.spec.rs"]
+mod spec;

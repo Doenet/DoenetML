@@ -480,6 +480,23 @@ component_types! {
     ElectronConfiguration => chemistry::electron_configuration::DEFINITION,
     OrbitalDiagram => chemistry::orbital_diagram::DEFINITION,
     OrbitalDiagramInput => chemistry::orbital_diagram_input::DEFINITION,
+    // math-operators group
+    /// `<solveEquations>`: the numerical solutions of an equation.
+    SolveEquations => operators::solve_equations::DEFINITION,
+    /// `<convertSetToList>`: a set's distinct entries as a list.
+    ConvertSetToList => operators::convert_set_to_list::DEFINITION,
+    /// `<eigenDecomposition>`: a matrix's eigenvalues and eigenvectors.
+    EigenDecomposition => operators::eigen_decomposition::DEFINITION,
+    /// `<hasSameFactoring>`: whether two maths are factored alike.
+    HasSameFactoring => operators::has_same_factoring::DEFINITION,
+    /// `<matchesPattern>`: whether a math matches a pattern.
+    MatchesPattern => operators::matches_pattern::DEFINITION,
+    /// `<substitute>`: a math with a symbol replaced.
+    Substitute => operators::substitute::DEFINITION,
+    /// `<substitute type="text">`: a text with a match replaced.
+    SubstituteText => operators::substitute::text::DEFINITION,
+    Split => operators::split::DEFINITION,
+    Series => operators::series::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

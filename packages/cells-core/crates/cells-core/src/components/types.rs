@@ -448,6 +448,15 @@ impl ComponentType {
             SlopeField | VectorField => object(),
             // What an answer records beside its inputs (ADR 0098).
             ConsiderAsResponses => object(),
+            // math-operators group
+            SolveEquations | EigenDecomposition => object(),
+            ConvertSetToList | Substitute => value(&[Math]),
+            SubstituteText => value(&[Text]),
+            HasSameFactoring | MatchesPattern => value(&[Boolean]),
+            // A chart's group of data: its values.
+            Series => ListOf(Number),
+            // Its pieces, each a text, as a repeat's items are typed.
+            Split => ByElement,
 
             // Lists (ADR 0041).
             NumberList
