@@ -1,0 +1,69 @@
+.doenet-document .subset-of-reals-input {
+    margin: 8px 0;
+
+    & .subset-of-reals-input-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 4px;
+    }
+
+    & .subset-of-reals-input-modes,
+    & .subset-of-reals-input-actions {
+        display: inline-flex;
+        gap: 2px;
+    }
+
+    & button {
+        padding: 2px 8px;
+        border: 1px solid var(--mainPurple);
+        border-radius: 4px;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    & button.selected {
+        background: var(--mainPurple);
+        color: white;
+    }
+
+    & svg {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        background-color: var(--canvas);
+        touch-action: none;
+        user-select: none;
+    }
+
+    & .subset-axis {
+        stroke: var(--canvasText);
+    }
+
+    & .subset-axis-head {
+        fill: var(--canvasText);
+        stroke: var(--canvasText);
+    }
+
+    & .subset-tick-label {
+        fill: var(--canvasText);
+        text-anchor: middle;
+        font-size: 14px;
+    }
+
+    & .subset-in {
+        fill: var(--mainPurple);
+        stroke: var(--mainPurple);
+    }
+
+    & .subset-point-closed {
+        fill: var(--mainPurple);
+        stroke: var(--mainPurple);
+    }
+
+    & .subset-point-open {
+        fill: var(--canvas);
+        stroke: var(--mainPurple);
+    }
+}

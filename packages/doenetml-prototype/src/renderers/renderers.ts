@@ -69,6 +69,9 @@ import {
     SummaryStatistics,
     Image,
     Video,
+    // inputs viewer group
+    SubsetOfRealsInput,
+    CodeEditor,
 } from "./doenet";
 export {
     PRETEXT_TEXT_MODE_COMPONENTS,
@@ -373,6 +376,10 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     delete: passThroughWithRenamedTag("del"),
     insert: passThroughWithRenamedTag("ins"),
     lorem: { component: Lorem, passthroughChildren: true },
+
+    // inputs viewer group
+    subsetOfRealsInput: { component: SubsetOfRealsInput },
+    codeEditor: { component: CodeEditor },
 
     // For PreTeXt compatibility
     pretext: { component: _Fragment, passthroughChildren: true },

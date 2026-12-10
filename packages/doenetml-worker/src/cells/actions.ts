@@ -646,6 +646,59 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
             args: [Number(index)],
         }),
     },
+    // inputs viewer group
+    // A number line's actions are the core's, which write the subset as an
+    // expression (ADR 0118): a point by its place among the points shown
+    // (`pointInd`) and where it goes (`value`), an interval by its place
+    // among those shown (`intervalInd`).
+    subsetOfRealsInput: {
+        ...coreActs(["clear", "setToR"]),
+        addPoint: (_t, c, { value }) => ({
+            kind: "act",
+            component: c,
+            action: "addPoint",
+            args: [Number(value)],
+        }),
+        deletePoint: (_t, c, { pointInd }) => ({
+            kind: "act",
+            component: c,
+            action: "deletePoint",
+            args: [Number(pointInd)],
+        }),
+        movePoint: (_t, c, { pointInd, value }) => ({
+            kind: "act",
+            component: c,
+            action: "movePoint",
+            args: [Number(pointInd), Number(value)],
+        }),
+        togglePoint: (_t, c, { pointInd }) => ({
+            kind: "act",
+            component: c,
+            action: "togglePoint",
+            args: [Number(pointInd)],
+        }),
+        toggleInterval: (_t, c, { intervalInd }) => ({
+            kind: "act",
+            component: c,
+            action: "toggleInterval",
+            args: [Number(intervalInd)],
+        }),
+    },
+    // A code editor's edit in progress, passed as the string id of its
+    // text, and its commit (ADR 0118).
+    codeEditor: {
+        updateImmediateValue: (t, c, { text }) => ({
+            kind: "act",
+            component: c,
+            action: "updateImmediateValue",
+            args: [t.core.intern(String(text ?? ""))],
+        }),
+        updateValue: (_t, c) => ({
+            kind: "act",
+            component: c,
+            action: "updateValue",
+        }),
+    },
 };
 
 // A container's button submitting every answer it holds (ADR 0097): the

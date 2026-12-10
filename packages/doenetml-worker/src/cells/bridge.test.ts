@@ -2797,3 +2797,114 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+// inputs viewer group
+describe("a number line and a code editor", () => {
+    it("shows a number line's points and intervals and carries out its actions", async () => {
+        const bridge = await load(
+            `<subsetOfRealsInput name="s" prefill="(0, 5)" xMin="-4" xMax="6"><label>Draw</label></subsetOfRealsInput>`,
+        );
+        const element = () =>
+            byName(bridge.flatDast(), "subsetOfRealsInput")[0] as any;
+        const act = (actionName: string, args: Record<string, unknown> = {}) =>
+            bridge.dispatch({
+                component: "subsetOfRealsInput",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        const value = () =>
+            bridge.table.core.expr_text(
+                bridge.table.cell(
+                    bridge.core.resolve_path("s"),
+                    "subsetValue",
+                )!,
+            );
+        expect(element().data.props).toMatchObject({
+            label: "Draw",
+            xMin: -4,
+            xMax: 6,
+            fixed: false,
+            pointsDisplayed: [
+                { value: 0, inSubset: false },
+                { value: 5, inSubset: false },
+            ],
+            intervalsDisplayed: [
+                { left: -Infinity, right: 0, inSubset: false },
+                { left: 0, right: 5, inSubset: true },
+                { left: 5, right: Infinity, inSubset: false },
+            ],
+        });
+        // A point inside the interval is an additional point, shown.
+        act("addPoint", { value: 2.2 });
+        expect(element().data.props.pointsDisplayed).toEqual([
+            { value: 0, inSubset: false },
+            { value: 2, inSubset: true },
+            { value: 5, inSubset: false },
+        ]);
+        // Toggled out, it splits the interval.
+        act("togglePoint", { pointInd: 1 });
+        expect(value()).toBe("(0, 2) ∪ (2, 5)");
+        expect(element().data.props.intervalsDisplayed).toEqual([
+            { left: -Infinity, right: 0, inSubset: false },
+            { left: 0, right: 2, inSubset: true },
+            { left: 2, right: 5, inSubset: true },
+            { left: 5, right: Infinity, inSubset: false },
+        ]);
+        act("togglePoint", { pointInd: 0 });
+        act("movePoint", { pointInd: 2, value: 3.6 });
+        act("toggleInterval", { intervalInd: 3 });
+        expect(value()).toBe("[0, 2) ∪ (2, 3.5) ∪ (3.5, ∞)");
+        // Taken in, the point joins the intervals and stays shown.
+        act("togglePoint", { pointInd: 2 });
+        expect(value()).toBe("[0, 2) ∪ (2, ∞)");
+        expect(element().data.props.pointsDisplayed).toEqual([
+            { value: 0, inSubset: true },
+            { value: 2, inSubset: false },
+            { value: 3.5, inSubset: true },
+        ]);
+        act("deletePoint", { pointInd: 1 });
+        expect(value()).toBe("[0, ∞)");
+        act("setToR");
+        expect(value()).toBe("R");
+        expect(element().data.props.intervalsDisplayed).toEqual([
+            { left: -Infinity, right: Infinity, inSubset: true },
+        ]);
+        act("clear");
+        expect(value()).toBe("∅");
+        expect(element().data.props.pointsDisplayed).toEqual([]);
+    });
+
+    it("holds a code editor's edit until it is committed", async () => {
+        const bridge = await load(
+            `<codeEditor name="ce" prefill="&lt;p>a&lt;/p>" height="200" showResults/>`,
+        );
+        const element = () => byName(bridge.flatDast(), "codeEditor")[0] as any;
+        const edit = (actionName: string, args: Record<string, unknown>) =>
+            bridge.dispatch({
+                component: "codeEditor",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>a</p>",
+            value: "<p>a</p>",
+            width: "100%",
+            height: "200px",
+            readOnly: false,
+            showResults: true,
+            resultsLocation: "bottom",
+        });
+        edit("updateImmediateValue", { text: "<p>b</p>" });
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>b</p>",
+            value: "<p>a</p>",
+        });
+        edit("updateValue", {});
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>b</p>",
+            value: "<p>b</p>",
+        });
+    });
+});
