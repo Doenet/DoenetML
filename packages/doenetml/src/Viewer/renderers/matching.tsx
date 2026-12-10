@@ -8,6 +8,7 @@ import React, {
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { IconProp } from "@fortawesome/fontawesome-svg-core";
 import {
+    faCircleExclamation,
     faGripVertical,
     faRotateLeft,
     faXmark,
@@ -29,46 +30,45 @@ import { DynamicMath } from "./utils/DynamicMath";
 import { DescriptionPopover } from "./utils/Description";
 import { POINTER_DRAG_THRESHOLD } from "./utils/graph";
 import { useContentT, useT } from "../../utils/i18n";
+import {
+    cardTextOf,
+    type MatchingSVs,
+    numCardsInPool,
+    openMoveMessage,
+    type PendingMove,
+    type PileInfo,
+    pileNameOf,
+    pileOfSlots,
+    submitMessage,
+} from "./utils/matchingOpenSort";
 import "./matching.css";
 
-interface MatchingSVs {
-    [key: string]: any;
-    hidden: boolean;
-    disabled: boolean;
-    fixed: boolean;
-    label: string;
-    labelHasLatex: boolean;
-    shortDescription: string;
-    descriptionChildInd: number;
-    /*
-     * Items are known by display slot only: premise slot `s` is the premise
-     * shown at position `s` of the shuffled left column, and likewise for
-     * responses. The renderer is never told the order the items were written
-     * in, which pairs them (a `<match>` holds its premise and response
-     * together). Each list below is indexed by slot (at `slot - 1`).
-     */
-    premiseSlotChildIndices: number[];
-    responseSlotChildIndices: number[];
-    /** The slots of the items not hidden, in display order. */
-    activePremiseSlots: number[];
-    activeResponseSlots: number[];
-    premiseSlotTexts: string[];
-    responseSlotTexts: string[];
-    /** For each premise slot, the response slots it is matched to. */
-    matchedResponseSlots: number[][];
-    allowMultipleMatches: boolean;
-    premisesLabel: string;
-    responsesLabel: string;
-    justSubmitted: boolean;
-    colorCorrectness: boolean;
-}
+/** What a dragged item would be dropped on. */
+type DropTarget =
+    /** A response (matching). */
+    | { kind: "response"; slot: number }
+    /** Another card, in the pool or in a pile (open mode). */
+    | { kind: "card"; slot: number }
+    /** A pile (open mode). */
+    | { kind: "pile"; pile: number }
+    /** The "New pile" zone (open mode). */
+    | { kind: "new" }
+    /** The pool of cards not in a pile (open mode). */
+    | { kind: "pool" };
+
+/** A move of a card in open mode. */
+type OpenMove =
+    | { kind: "pile"; pile: number }
+    | { kind: "new" }
+    | { kind: "pool" }
+    | { kind: "card"; onto: number };
 
 type DragState = {
     premise: number;
     dx: number;
     dy: number;
-    /** The response (slot) under the pointer, if any. */
-    target: number | null;
+    /** What is under the pointer, if it would take the item. */
+    target: DropTarget | null;
 };
 
 /** Where focus should go once the change it waits for has rendered. */
@@ -240,11 +240,62 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         }
     }, [drag, interactive]);
 
+    // Open mode announces a move once the worker has made it: only then is
+    // the number of a new pile known (a pile whose cards are all hidden keeps
+    // its number, so the renderer cannot work it out).
+    const pendingMoveRef = useRef<PendingMove | null>(null);
+    useEffect(() => {
+        const pending = pendingMoveRef.current;
+        if (!pending) {
+            return;
+        }
+        if (!SVs.openSort || Date.now() > pending.expires) {
+            pendingMoveRef.current = null;
+            return;
+        }
+        const message = openMoveMessage(SVs, pending, t);
+        if (message !== null) {
+            pendingMoveRef.current = null;
+            setAnnouncement((previous) => ({
+                text: message,
+                nonce: previous.nonce + 1,
+            }));
+        }
+    });
+
+    // After Check Work, announce the cards left in the pool (open mode) and
+    // the number of items marked for another look. Not on load: a restored
+    // submission is not news.
+    const submitAnnouncementRef = useRef({
+        armed: !SVs.justSubmitted,
+        said: "",
+    });
+    useEffect(() => {
+        const state = submitAnnouncementRef.current;
+        if (!SVs.justSubmitted) {
+            state.armed = true;
+            state.said = "";
+            return;
+        }
+        if (!state.armed) {
+            return;
+        }
+        const message = submitMessage(SVs, t);
+        if (message && message !== state.said) {
+            state.said = message;
+            setAnnouncement((previous) => ({
+                text: message,
+                nonce: previous.nonce + 1,
+            }));
+        }
+    });
+
     if (SVs.hidden) {
         return null;
     }
 
     const multiple = SVs.allowMultipleMatches;
+    const openSort = Boolean(SVs.openSort);
     // Slots count in display order, so the slots shown, in order.
     const premiseOrder = SVs.activePremiseSlots;
     const responseOrder = SVs.activeResponseSlots;
@@ -258,7 +309,10 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     );
 
     const premiseText = (p: number) =>
-        SVs.premiseSlotTexts[p - 1]?.trim() || String(premiseNumber.get(p));
+        openSort
+            ? cardTextOf(SVs, p, t)
+            : SVs.premiseSlotTexts[p - 1]?.trim() ||
+              String(premiseNumber.get(p));
     // A response with no text (an image, a graph) is named by its letter.
     const responseHasText = (r: number) =>
         Boolean(SVs.responseSlotTexts[r - 1]?.trim());
@@ -271,18 +325,52 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     };
     const matchedOf = (p: number) => SVs.matchedResponseSlots[p - 1] ?? [];
 
+    // Open mode: the reader's piles stand where the responses would be.
+    const piles = openSort ? (SVs.piles ?? []) : [];
+    const pileOf = pileOfSlots(piles);
+    const pileByNumber = new Map(piles.map((info) => [info.pile, info]));
+
+    // Item feedback: the premises (cards) marked for another look.
+    const marked = new Set(SVs.itemFeedback ?? []);
+    const markText = openSort
+        ? t("cardsort-feedback-check-card", undefined, "Check this card")
+        : t("matching-feedback-check-item", undefined, "Check this item");
+    /** A premise's name on its controls, with its mark if it has one. */
+    function controlName(p: number) {
+        const item = premiseText(p);
+        if (!marked.has(p)) {
+            return item;
+        }
+        return openSort
+            ? t(
+                  "cardsort-feedback-card-name",
+                  { card: item },
+                  `${item} (Check this card)`,
+              )
+            : t(
+                  "matching-feedback-item-name",
+                  { item },
+                  `${item} (Check this item)`,
+              );
+    }
+
     // Single mode: a matched premise is "used up" and shows only as the chip
-    // under its response. Multiple mode keeps every premise on the left.
-    const leftPremises = multiple
-        ? premiseOrder
-        : premiseOrder.filter((p) => matchedOf(p).length === 0);
+    // under its response. Multiple mode keeps every premise on the left. Open
+    // mode: a card in a pile shows only as a chip in its pile.
+    const leftPremises = openSort
+        ? premiseOrder.filter((p) => !pileOf.has(p))
+        : multiple
+          ? premiseOrder
+          : premiseOrder.filter((p) => matchedOf(p).length === 0);
 
     /**
      * Single mode: whether `premise`'s list shows a choice that is not its
-     * applied state (its Match or Move button has not been pressed).
+     * applied state (its Match or Move button has not been pressed). Open
+     * mode (`<cardSort>`) has no pending cue and Check Work does not refuse
+     * there: a card's applied state is its pile, not a matched response.
      */
     function hasPendingChoice(premise: number) {
-        if (multiple) {
+        if (multiple || openSort) {
             return false;
         }
         const pending = pendingChoices.get(premise);
@@ -478,10 +566,187 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         }
         callAction({ action: actions.clearMatches });
         setPendingChoices(new Map());
+        pendingMoveRef.current = null;
+        const list = SVs.premisesLabel;
         announce(
-            t("matching-announce-reset", undefined, "All matches cleared."),
+            openSort
+                ? t(
+                      "cardsort-announce-reset",
+                      { list },
+                      `All cards returned to ${list}.`,
+                  )
+                : t(
+                      "matching-announce-reset",
+                      undefined,
+                      "All matches cleared.",
+                  ),
         );
         // The reset button stays where it is, so focus is not disturbed.
+    }
+
+    /** Open mode: whether the worker would ignore `move` of `card`. */
+    function isNoopMove(card: number, move: OpenMove): boolean {
+        const from = pileOf.get(card) ?? 0;
+        switch (move.kind) {
+            case "pool":
+                return from === 0;
+            case "pile":
+                return move.pile === from || !pileByNumber.has(move.pile);
+            case "new":
+                // A card alone in its pile is already in a pile of its own.
+                return (
+                    from !== 0 &&
+                    (pileByNumber.get(from)?.cardSlots.length ?? 0) <= 1
+                );
+            case "card": {
+                if (move.onto === card || !premiseNumber.has(move.onto)) {
+                    return true;
+                }
+                const ontoPile = pileOf.get(move.onto) ?? 0;
+                return ontoPile !== 0 && ontoPile === from;
+            }
+        }
+    }
+
+    /** Open mode: the move a select's value stands for. */
+    function moveFromChoice(value: string): OpenMove {
+        if (value === "") {
+            return { kind: "pool" };
+        }
+        if (value === "new") {
+            return { kind: "new" };
+        }
+        return { kind: "pile", pile: Number(value) };
+    }
+
+    /** Open mode: the select of `card`'s chip, once it is in another pile. */
+    function chipSelectAwayFrom(card: number, from: number) {
+        return () => {
+            const chip = ref.current?.querySelector<HTMLElement>(
+                `[data-test="matching-responses"] [data-chip-premise-slot="${card}"]`,
+            );
+            if (
+                !chip ||
+                chip.closest("[data-pile]")?.getAttribute("data-pile") ===
+                    String(from)
+            ) {
+                return null;
+            }
+            return chip.querySelector<HTMLElement>(
+                '[data-test="matching-chip-select"]',
+            );
+        };
+    }
+
+    /**
+     * Open mode: moves `card`, and if focus was on the card, keeps it in a
+     * sensible place. The move is announced once the worker has made it.
+     */
+    function moveCard(card: number, move: OpenMove): boolean {
+        if (!interactive || isNoopMove(card, move)) {
+            return false;
+        }
+        const from = pileOf.get(card) ?? 0;
+        const cardElement = ref.current?.querySelector(
+            from === 0
+                ? leftPremiseSelector(card)
+                : `[data-test="matching-responses"] [data-chip-premise-slot="${card}"]`,
+        );
+        const hadFocus = Boolean(cardElement?.contains(document.activeElement));
+
+        let onto: number | undefined = undefined;
+        if (move.kind === "card") {
+            onto = move.onto;
+            callAction({
+                action: actions.setMatchWith,
+                args: { premiseSlot: card, ontoPremiseSlot: move.onto },
+            });
+        } else if (move.kind === "pool") {
+            callAction({
+                action: actions.setMatch,
+                args: { premiseSlot: card, matched: false },
+            });
+        } else {
+            callAction({
+                action: actions.setMatch,
+                args: {
+                    premiseSlot: card,
+                    pile: move.kind === "pile" ? move.pile : "new",
+                    matched: true,
+                },
+            });
+        }
+        clearPendingChoice(card);
+        pendingMoveRef.current = {
+            card,
+            from,
+            onto,
+            ontoFrom: onto === undefined ? undefined : (pileOf.get(onto) ?? 0),
+            pilesBefore: piles.map((info) => info.pile),
+            expires: Date.now() + 5000,
+        };
+
+        if (hadFocus) {
+            if (from === 0) {
+                // The card leaves the pool: on to the next card there (or
+                // the previous one), else to the card in its pile.
+                const others = leftPremises.filter(
+                    (p) => p !== card && p !== onto,
+                );
+                const position = premiseOrder.indexOf(card);
+                const next =
+                    others.find((p) => premiseOrder.indexOf(p) > position) ??
+                    others[others.length - 1];
+                focusLater(
+                    next !== undefined
+                        ? find(
+                              `${leftPremiseSelector(next)} [data-test="matching-select"]`,
+                          )
+                        : chipSelectAwayFrom(card, from),
+                );
+            } else if (move.kind === "pool") {
+                focusAfterRemoving(card);
+            } else {
+                focusLater(chipSelectAwayFrom(card, from));
+            }
+        }
+        return true;
+    }
+
+    /** Applies a drop of `premise` on `target`. */
+    function dropOn(premise: number, target: DropTarget) {
+        switch (target.kind) {
+            case "response":
+                place(premise, target.slot);
+                break;
+            case "card":
+                moveCard(premise, { kind: "card", onto: target.slot });
+                break;
+            case "pile":
+                moveCard(premise, { kind: "pile", pile: target.pile });
+                break;
+            case "new":
+                moveCard(premise, { kind: "new" });
+                break;
+            case "pool":
+                moveCard(premise, { kind: "pool" });
+                break;
+        }
+    }
+
+    /** Whether `target` is what the dragged item is over. */
+    function isDropTarget(target: DropTarget): boolean {
+        const current = drag?.target;
+        if (!current || current.kind !== target.kind) {
+            return false;
+        }
+        if ("slot" in target && "slot" in current) {
+            return current.slot === target.slot;
+        }
+        if ("pile" in target && "pile" in current) {
+            return current.pile === target.pile;
+        }
+        return true;
     }
 
     function toggleMenu(premise: number) {
@@ -496,19 +761,88 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         });
     }
 
-    /** The response under `(x, y)`, by geometry (the dragged card is ignored). */
-    function responseAt(x: number, y: number): number | null {
-        const items =
-            responseListRef.current?.querySelectorAll<HTMLElement>(
-                "li[data-response-slot]",
-            ) ?? [];
-        for (const li of Array.from(items)) {
-            const r = li.getBoundingClientRect();
-            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
-                return Number(li.dataset.responseSlot);
+    /**
+     * What a drop of `dragged` at `(x, y)` would land on, by geometry (the
+     * dragged card is ignored): a response, or in open mode another card, a
+     * pile, the "New pile" zone or the pool. `null` if nothing there, or if
+     * the drop would change nothing.
+     */
+    function dropTargetAt(
+        x: number,
+        y: number,
+        dragged: number,
+    ): DropTarget | null {
+        function hit(element: Element) {
+            const r = element.getBoundingClientRect();
+            return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+        }
+        if (!openSort) {
+            const items =
+                responseListRef.current?.querySelectorAll<HTMLElement>(
+                    "li[data-response-slot]",
+                ) ?? [];
+            for (const li of Array.from(items)) {
+                if (hit(li)) {
+                    return {
+                        kind: "response",
+                        slot: Number(li.dataset.responseSlot),
+                    };
+                }
+            }
+            return null;
+        }
+
+        const root = ref.current;
+        if (!root) {
+            return null;
+        }
+        let target: DropTarget | null = null;
+        const cards = root.querySelectorAll<HTMLElement>(
+            '[data-test="matching-premises"] li[data-premise-slot], [data-test="matching-responses"] li[data-chip-premise-slot]',
+        );
+        for (const li of Array.from(cards)) {
+            const slot = Number(
+                li.dataset.premiseSlot ?? li.dataset.chipPremiseSlot,
+            );
+            if (slot !== dragged && hit(li)) {
+                target = { kind: "card", slot };
+                break;
             }
         }
-        return null;
+        if (!target) {
+            for (const li of Array.from(
+                root.querySelectorAll<HTMLElement>("li[data-pile]"),
+            )) {
+                if (hit(li)) {
+                    target = { kind: "pile", pile: Number(li.dataset.pile) };
+                    break;
+                }
+            }
+        }
+        if (!target) {
+            const zone = root.querySelector('[data-test="cardsort-new-pile"]');
+            if (zone && hit(zone)) {
+                target = { kind: "new" };
+            }
+        }
+        if (!target) {
+            const pool = root.querySelector('[data-test="matching-premises"]');
+            if (pool && hit(pool)) {
+                target = { kind: "pool" };
+            }
+        }
+        if (!target) {
+            return null;
+        }
+        const move: OpenMove =
+            target.kind === "card"
+                ? { kind: "card", onto: target.slot }
+                : target.kind === "pile"
+                  ? { kind: "pile", pile: target.pile }
+                  : target.kind === "new"
+                    ? { kind: "new" }
+                    : { kind: "pool" };
+        return isNoopMove(dragged, move) ? null : target;
     }
 
     function onPointerDown(
@@ -574,7 +908,12 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             }
         }
         e.preventDefault();
-        setDrag({ premise, dx, dy, target: responseAt(e.clientX, e.clientY) });
+        setDrag({
+            premise,
+            dx,
+            dy,
+            target: dropTargetAt(e.clientX, e.clientY, premise),
+        });
     }
 
     function onPointerUp(e: React.PointerEvent<HTMLElement>) {
@@ -592,9 +931,9 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             // Already released.
         }
         setDrag(null);
-        const target = responseAt(e.clientX, e.clientY);
+        const target = dropTargetAt(e.clientX, e.clientY, tracking.premise);
         if (target !== null) {
-            place(tracking.premise, target);
+            dropOn(tracking.premise, target);
         }
     }
 
@@ -608,8 +947,15 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     }
 
     function renderPremiseControl(premise: number) {
-        const text = premiseText(premise);
+        const text = controlName(premise);
         const matched = matchedOf(premise);
+        if (openSort) {
+            return (
+                <div className="matching-control">
+                    {renderOpenChoice(premise, "pool")}
+                </div>
+            );
+        }
         if (!multiple) {
             return (
                 <div className="matching-control">
@@ -687,12 +1033,16 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             .filter((r) => matched.includes(r))
             .map((r) => responseLetter.get(r))
             .join(", ");
+        const isTarget = isDropTarget({ kind: "card", slot: premise });
         const classNames = ["matching-card", "matching-premise"];
         if (interactive) {
             classNames.push("matching-card-interactive");
         }
         if (dragging) {
             classNames.push("matching-card-dragging");
+        }
+        if (isTarget) {
+            classNames.push("matching-drop-target");
         }
         const style: React.CSSProperties = {};
         if (dragging && drag) {
@@ -726,6 +1076,8 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                     <div className="matching-card-content">
                         {children[SVs.premiseSlotChildIndices[premise - 1]]}
                     </div>
+                    {marked.has(premise) && renderMark()}
+                    {isTarget && renderDropHint()}
                 </div>
                 <div className="matching-card-row matching-card-footer">
                     {/* In single mode every premise on the left is
@@ -766,7 +1118,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         current: number | undefined,
         kind: "match" | "move",
     ) {
-        const text = premiseText(premise);
+        const text = controlName(premise);
         const currentValue = current === undefined ? "" : String(current);
         const value = pendingChoices.get(premise) ?? currentValue;
         const canApply = interactive && value !== currentValue;
@@ -879,9 +1231,256 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
         );
     }
 
+    /** The "Check this item/card" mark, shown inside the item. */
+    function renderMark() {
+        return (
+            <span className="matching-feedback" data-test="matching-feedback">
+                <FontAwesomeIcon
+                    icon={faCircleExclamation as IconProp}
+                    aria-hidden={true}
+                />{" "}
+                {markText}
+            </span>
+        );
+    }
+
+    /** The text cue inside what a dragged card would be dropped on. */
+    function renderDropHint() {
+        return (
+            <span className="matching-drop-hint" data-test="cardsort-drop-hint">
+                {t("cardsort-drop-hint", undefined, "Drop here")}
+            </span>
+        );
+    }
+
+    /**
+     * Open mode: a card's select (the pool, each pile, "New pile") and the
+     * Move button that applies its choice. "pool" sits on a card in the pool,
+     * "chip" on a card in a pile.
+     */
+    function renderOpenChoice(card: number, kind: "pool" | "chip") {
+        const name = controlName(card);
+        const from = pileOf.get(card) ?? 0;
+        const currentValue = from === 0 ? "" : String(from);
+        let value = pendingChoices.get(card) ?? currentValue;
+        if (
+            value !== "" &&
+            value !== "new" &&
+            !pileByNumber.has(Number(value))
+        ) {
+            // The pile chosen has gone meanwhile.
+            value = currentValue;
+        }
+        // A card alone in its pile is already in a pile of its own.
+        const offerNewPile = !isNoopMove(card, { kind: "new" });
+        if (value === "new" && !offerNewPile) {
+            value = currentValue;
+        }
+        const canApply =
+            interactive &&
+            value !== currentValue &&
+            !isNoopMove(card, moveFromChoice(value));
+        const selectId =
+            kind === "pool"
+                ? `${id}-premise-${card}-select`
+                : `${id}-premise-${card}-chip-select`;
+        const list = SVs.premisesLabel;
+        return (
+            <span className="matching-choice">
+                <label htmlFor={selectId} className="visually-hidden">
+                    {t(
+                        "matching-move-select-label",
+                        { premise: name },
+                        `Move ${name} to`,
+                    )}
+                </label>
+                <select
+                    id={selectId}
+                    className="matching-select"
+                    data-test={
+                        kind === "pool"
+                            ? "matching-select"
+                            : "matching-chip-select"
+                    }
+                    value={value}
+                    disabled={!interactive}
+                    onChange={(e) => setPendingChoice(card, e.target.value)}
+                >
+                    <option value="">
+                        {t(
+                            "cardsort-option-pool",
+                            { list },
+                            `${list} (no pile)`,
+                        )}
+                    </option>
+                    {piles.map((info) => (
+                        <option key={info.pile} value={info.pile}>
+                            {pileNameOf(SVs, info, t)}
+                        </option>
+                    ))}
+                    {offerNewPile && (
+                        <option value="new">
+                            {t(
+                                "cardsort-option-new-pile",
+                                undefined,
+                                "New pile",
+                            )}
+                        </option>
+                    )}
+                </select>
+                <button
+                    type="button"
+                    className="matching-button"
+                    data-test={
+                        kind === "pool"
+                            ? "matching-apply"
+                            : "matching-chip-apply"
+                    }
+                    aria-disabled={!canApply}
+                    aria-label={t(
+                        "matching-apply-move-label",
+                        { premise: name },
+                        `Move ${name}`,
+                    )}
+                    disabled={!interactive}
+                    onClick={() => {
+                        if (canApply) {
+                            moveCard(card, moveFromChoice(value));
+                        }
+                    }}
+                >
+                    {t("matching-apply-move", undefined, "Move")}
+                </button>
+            </span>
+        );
+    }
+
+    /** Open mode: a card in a pile, which can be dragged on from there. */
+    function renderOpenChip(card: number) {
+        const name = controlName(card);
+        const dragging = drag?.premise === card;
+        const isTarget = isDropTarget({ kind: "card", slot: card });
+        const classNames = ["matching-chip"];
+        if (interactive) {
+            classNames.push("matching-card-interactive");
+        }
+        if (dragging) {
+            classNames.push("matching-card-dragging");
+        }
+        if (isTarget) {
+            classNames.push("matching-drop-target");
+        }
+        const style: React.CSSProperties = {};
+        if (dragging && drag) {
+            style.transform = `translate(${drag.dx}px, ${drag.dy}px)`;
+        }
+        const list = SVs.premisesLabel;
+        const removeLabel = t(
+            "cardsort-remove",
+            { card: name, list },
+            `Put ${name} back in ${list}`,
+        );
+        return (
+            <li
+                key={card}
+                className={classNames.join(" ")}
+                data-test="matching-chip"
+                data-chip-premise-slot={card}
+                style={style}
+                onPointerDown={(e) => onPointerDown(e, card)}
+                onPointerMove={(e) => onPointerMove(e, card)}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerCancel}
+                onLostPointerCapture={onPointerCancel}
+                onDragStart={(e) => e.preventDefault()}
+            >
+                {interactive && (
+                    <span className="matching-handle" aria-hidden={true}>
+                        <FontAwesomeIcon icon={faGripVertical as IconProp} />
+                    </span>
+                )}
+                <span className="matching-badge" aria-hidden={true}>
+                    {premiseNumber.get(card)}
+                </span>
+                <div className="matching-chip-text matching-card-content">
+                    {children[SVs.premiseSlotChildIndices[card - 1]]}
+                </div>
+                {marked.has(card) && renderMark()}
+                {isTarget && renderDropHint()}
+                <span className="matching-chip-controls">
+                    {renderOpenChoice(card, "chip")}
+                    <button
+                        type="button"
+                        className="matching-button matching-icon-button"
+                        data-test="matching-remove"
+                        aria-label={removeLabel}
+                        title={removeLabel}
+                        disabled={!interactive}
+                        onClick={() => moveCard(card, { kind: "pool" })}
+                    >
+                        <FontAwesomeIcon icon={faXmark as IconProp} />
+                    </button>
+                </span>
+            </li>
+        );
+    }
+
+    /** Open mode: one of the reader's piles, named by number and first card. */
+    function renderPile(info: PileInfo) {
+        const nameId = `${id}-pile-${info.pile}-name`;
+        const isTarget = isDropTarget({ kind: "pile", pile: info.pile });
+        const classNames = ["matching-card", "matching-pile"];
+        if (isTarget) {
+            classNames.push("matching-drop-target");
+        }
+        return (
+            <li
+                key={info.pile}
+                className={classNames.join(" ")}
+                data-test="cardsort-pile"
+                data-pile={info.pile}
+            >
+                <div className="matching-card-row">
+                    <span
+                        id={nameId}
+                        className="matching-pile-name"
+                        data-test="cardsort-pile-name"
+                    >
+                        {pileNameOf(SVs, info, t)}
+                    </span>
+                    {isTarget && renderDropHint()}
+                </div>
+                <ul className="matching-placed" aria-labelledby={nameId}>
+                    {info.cardSlots.map(renderOpenChip)}
+                </ul>
+            </li>
+        );
+    }
+
+    /** Open mode: the drop zone that starts a new pile, always last. */
+    function renderNewPile() {
+        const isTarget = isDropTarget({ kind: "new" });
+        const classNames = ["matching-card", "matching-new-pile"];
+        if (isTarget) {
+            classNames.push("matching-drop-target");
+        }
+        return (
+            <li
+                key="new"
+                className={classNames.join(" ")}
+                data-test="cardsort-new-pile"
+            >
+                <span>
+                    {t("cardsort-new-pile-zone", undefined, "New pile")}
+                </span>
+                {isTarget && renderDropHint()}
+            </li>
+        );
+    }
+
     function renderResponse(response: number) {
         const letter = responseLetter.get(response) ?? "";
-        const isTarget = drag?.target === response;
+        const isTarget = isDropTarget({ kind: "response", slot: response });
         const placed = premiseOrder.filter((p) =>
             matchedOf(p).includes(response),
         );
@@ -914,7 +1513,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                         )}
                     >
                         {placed.map((p) => {
-                            const text = premiseText(p);
+                            const text = controlName(p);
                             const removeLabel = t(
                                 "matching-remove",
                                 { premise: text, letter },
@@ -954,6 +1553,7 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                                             }
                                         </div>
                                     )}
+                                    {!multiple && marked.has(p) && renderMark()}
                                     <span className="matching-chip-controls">
                                         {!multiple &&
                                             renderChoice(p, response, "move")}
@@ -999,7 +1599,9 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
 
     const baseName =
         SVs.shortDescription ||
-        t("matching-default-name", undefined, "Match the items");
+        (openSort
+            ? t("cardsort-default-name", undefined, "Sort the cards")
+            : t("matching-default-name", undefined, "Match the items"));
     const describedName = addValidationStateToShortDescription(
         validationState,
         hasLabel ? SVs.shortDescription || undefined : baseName,
@@ -1086,6 +1688,15 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
     const premisesLabelId = `${id}-premises-label`;
     const responsesLabelId = `${id}-responses-label`;
     const instructionsId = `${id}-instructions`;
+    const hintId = `${id}-num-piles-hint`;
+    const showNumPilesHint = openSort && typeof SVs.numPilesHint === "number";
+    const numNotPlaced =
+        openSort && SVs.justSubmitted ? numCardsInPool(SVs) : 0;
+    const poolIsTarget = openSort && isDropTarget({ kind: "pool" });
+    const poolColumnClassNames = ["matching-column"];
+    if (poolIsTarget) {
+        poolColumnClassNames.push("matching-drop-target");
+    }
 
     return (
         <div
@@ -1097,7 +1708,11 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
             aria-labelledby={hasLabel ? labelId : undefined}
             aria-label={hasLabel ? undefined : describedName}
             aria-description={hasLabel ? describedName : undefined}
-            aria-describedby={instructionsId}
+            aria-describedby={
+                showNumPilesHint
+                    ? `${instructionsId} ${hintId}`
+                    : instructionsId
+            }
             aria-details={descriptionId}
         >
             {hasLabel && (
@@ -1106,23 +1721,58 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                 </div>
             )}
             <p id={instructionsId} className="matching-instructions">
-                {multiple
+                {openSort
                     ? t(
-                          "matching-instructions-multiple",
+                          "cardsort-instructions",
                           undefined,
-                          "Drag an item onto a match, or use the control on each item to choose its matches. An item can have more than one match.",
+                          "Every card must go in a pile. A card that goes with no other gets a pile of its own. Drag a card onto another card, onto a pile or onto New pile, or choose a pile in the list on the card and press Move.",
                       )
-                    : t(
-                          "matching-instructions",
-                          undefined,
-                          "Drag an item onto a match, or choose its match in the list on the item and press Match. A matched item moves under its match, where you can move or remove it.",
-                      )}
+                    : multiple
+                      ? t(
+                            "matching-instructions-multiple",
+                            undefined,
+                            "Drag an item onto a match, or use the control on each item to choose its matches. An item can have more than one match.",
+                        )
+                      : t(
+                            "matching-instructions",
+                            undefined,
+                            "Drag an item onto a match, or choose its match in the list on the item and press Match. A matched item moves under its match, where you can move or remove it.",
+                        )}
             </p>
+            {showNumPilesHint && (
+                <p
+                    id={hintId}
+                    className="matching-instructions"
+                    data-test="cardsort-num-piles-hint"
+                >
+                    {t(
+                        "cardsort-num-piles-hint",
+                        { count: SVs.numPilesHint ?? 0 },
+                        `Number of piles to make: ${SVs.numPilesHint ?? 0}.`,
+                    )}
+                </p>
+            )}
             <div className={columnsClassNames.join(" ")}>
-                <div className="matching-column" data-test="matching-premises">
+                <div
+                    className={poolColumnClassNames.join(" ")}
+                    data-test="matching-premises"
+                >
                     <div id={premisesLabelId} className="matching-column-label">
                         {SVs.premisesLabel}
                     </div>
+                    {poolIsTarget && renderDropHint()}
+                    {numNotPlaced > 0 && (
+                        <p
+                            className="matching-not-placed"
+                            data-test="cardsort-not-placed"
+                        >
+                            {t(
+                                "cardsort-not-placed",
+                                { count: numNotPlaced },
+                                `Cards not in a pile: ${numNotPlaced}.`,
+                            )}
+                        </p>
+                    )}
                     {leftPremises.length > 0 || premiseOrder.length === 0 ? (
                         <ul
                             className="matching-list"
@@ -1135,11 +1785,17 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                             className="matching-all-placed"
                             data-test="matching-all-placed"
                         >
-                            {t(
-                                "matching-all-placed",
-                                undefined,
-                                "All items are matched. Use the controls under each match to move or remove an item.",
-                            )}
+                            {openSort
+                                ? t(
+                                      "cardsort-pool-empty",
+                                      undefined,
+                                      "All cards are in piles.",
+                                  )
+                                : t(
+                                      "matching-all-placed",
+                                      undefined,
+                                      "All items are matched. Use the controls under each match to move or remove an item.",
+                                  )}
                         </p>
                     )}
                 </div>
@@ -1155,7 +1811,12 @@ export default React.memo(function Matching(props: UseDoenetRendererProps) {
                         className="matching-list"
                         aria-labelledby={responsesLabelId}
                     >
-                        {responseOrder.map(renderResponse)}
+                        {openSort
+                            ? [
+                                  ...piles.map(renderPile),
+                                  interactive ? renderNewPile() : null,
+                              ]
+                            : responseOrder.map(renderResponse)}
                     </ul>
                 </div>
             </div>
