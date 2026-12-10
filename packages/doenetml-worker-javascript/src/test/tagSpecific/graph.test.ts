@@ -1441,7 +1441,7 @@ describe("Graph tag tests @group2", async () => {
 
     it(
         "a grid value from a reference is an info, not a warning",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-2"), "internal"] },
         async () => {
             // An unusable value coming from a reference is normally an input the
             // reader has not filled in yet, so it must not warn on load — only a

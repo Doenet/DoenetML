@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -279,32 +280,36 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
         ).eqls([6]);
     });
 
-    it("an index into a math follows the value from a scalar to a tuple and back", async () => {
-        const d = await setup(`
+    it(
+        "an index into a math follows the value from a scalar to a tuple and back",
+        { tags: [...principle("DIAG-2"), "internal"] },
+        async () => {
+            const d = await setup(`
 <mathInput name="mi" prefill="5"/>
 <math name="m">$mi</math>
 <p name="p">[$m[2]]</p>
 `);
-        // an info, as `m`'s value comes from an input (DIAG-2)
-        const warning = {
-            code: "doenet-w0100",
-            type: "info",
-            line: 4,
-            message: "Cannot reference index `$m[2]`",
-        };
-        expect(await d.text("p")).eq("[＿]");
-        expect(d.diagnostics(["doenet-w0100"])).eqls([warning]);
-
-        for (let i = 0; i < 2; i++) {
-            await d.setMath("mi", "(1,2)");
-            expect(await d.text("p")).eq("[2]");
-            expect(d.diagnostics(["doenet-w0100"])).eqls([]);
-
-            await d.setMath("mi", "7");
+            // an info, as `m`'s value comes from an input (DIAG-2)
+            const warning = {
+                code: "doenet-w0100",
+                type: "info",
+                line: 4,
+                message: "Cannot reference index `$m[2]`",
+            };
             expect(await d.text("p")).eq("[＿]");
             expect(d.diagnostics(["doenet-w0100"])).eqls([warning]);
-        }
-    });
+
+            for (let i = 0; i < 2; i++) {
+                await d.setMath("mi", "(1,2)");
+                expect(await d.text("p")).eq("[2]");
+                expect(d.diagnostics(["doenet-w0100"])).eqls([]);
+
+                await d.setMath("mi", "7");
+                expect(await d.text("p")).eq("[＿]");
+                expect(d.diagnostics(["doenet-w0100"])).eqls([warning]);
+            }
+        },
+    );
 
     it("an index into a math that is a tuple at load is reported once it becomes a scalar", async () => {
         const d = await setup(`
@@ -431,31 +436,36 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
 });
 
 describe("Infos that follow their value, after a reload too (#2506) @group4", () => {
-    it("a selectRandomNumbers whose selection a reload keeps reports its error again", async () => {
-        // Its parameter is a reference, so a save holds its selection, and
-        // a reload keeps it rather than selecting again (#2468). It can't
-        // select as written, which is an error wherever its parameter comes
-        // from (D39), and is the same after a reload (DIAG-6).
-        const d = await setup(`<selectFromSequence name="sd" from="-1" to="-1"/>
+    it(
+        "a selectRandomNumbers whose selection a reload keeps reports its error again",
+        { tags: [...principle("DIAG-6"), "internal"] },
+        async () => {
+            // Its parameter is a reference, so a save holds its selection, and
+            // a reload keeps it rather than selecting again (#2468). It can't
+            // select as written, which is an error wherever its parameter comes
+            // from (D39), and is the same after a reload (DIAG-6).
+            const d =
+                await setup(`<selectFromSequence name="sd" from="-1" to="-1"/>
 <selectRandomNumbers type="gaussian" standardDeviation="$sd"/>
 <selectRandomNumbers type="gaussian" standardDeviation="-1"/>
 <booleanInput name="b"/>`);
-        const expected = [
-            { code: "doenet-w0126", type: "error", line: 2 },
-            { code: "doenet-w0126", type: "error", line: 3 },
-        ];
-        await d.refresh();
-        expect(
-            d.diagnostics(["doenet-w0126"]).map(({ message, ...d }) => d),
-        ).eqls(expected);
-        // an interaction, so there is a save to load from
-        await d.setBoolean("b", true);
-        expect(
-            (await d.diagnosticsSurvivingReload(["doenet-w0126"])).map(
-                ({ message, ...d }) => d,
-            ),
-        ).eqls(expected);
-    });
+            const expected = [
+                { code: "doenet-w0126", type: "error", line: 2 },
+                { code: "doenet-w0126", type: "error", line: 3 },
+            ];
+            await d.refresh();
+            expect(
+                d.diagnostics(["doenet-w0126"]).map(({ message, ...d }) => d),
+            ).eqls(expected);
+            // an interaction, so there is a save to load from
+            await d.setBoolean("b", true);
+            expect(
+                (await d.diagnosticsSurvivingReload(["doenet-w0126"])).map(
+                    ({ message, ...d }) => d,
+                ),
+            ).eqls(expected);
+        },
+    );
 
     it("a resample reports what its parameters give, as the first draw did", async () => {
         const d = await setup(`<mathInput name="sd" prefill="-1"/>
@@ -640,15 +650,18 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
         ).eqls(several);
     });
 
-    it("an index after a group of one in one case and a group of several in another is e0094 (D74, COLL-3)", async () => {
-        // A `<group>` of one math stands for the math (COLL-3), and a group
-        // of two is a container, so `x` has different types in the two
-        // cases (D74 item 1), as a `<math>` and a group of two do; and the
-        // index names nothing in either (a math takes none, a group of
-        // several passes none). It was `w0100` and `w0188` by turns, as the
-        // case shown changed. The same in every state (D75 item 4), a case
-        // written `false` too.
-        const d = await setup(`<booleanInput name="b"/>
+    it(
+        "an index after a group of one in one case and a group of several in another is e0094 (D74, COLL-3)",
+        { tags: [...principle("COLL-3"), "internal"] },
+        async () => {
+            // A `<group>` of one math stands for the math (COLL-3), and a group
+            // of two is a container, so `x` has different types in the two
+            // cases (D74 item 1), as a `<math>` and a group of two do; and the
+            // index names nothing in either (a math takes none, a group of
+            // several passes none). It was `w0100` and `w0188` by turns, as the
+            // case shown changed. The same in every state (D75 item 4), a case
+            // written `false` too.
+            const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc">
   <case condition="$b"><group name="x"><math>a</math></group></case>
   <else><group name="x"><math>a</math><math>b</math></group></else>
@@ -659,26 +672,27 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
   <else><group name="x"><math>a</math><math>b</math></group></else>
 </conditionalContent>
 <p>[$cc2.x[1]]</p>`);
-        const codes = ["doenet-e0094", "doenet-w0188", "doenet-w0100"];
-        const levels = async () => {
-            await d.refresh();
-            return d
-                .diagnostics(codes)
-                .map(({ code, type, line }: any) => [code, type, line]);
-        };
-        const errors = [
-            ["doenet-e0094", "error", 6],
-            ["doenet-e0094", "error", 11],
-        ];
-        expect(await levels()).eqls(errors);
-        await d.setBoolean("b", true);
-        expect(await levels()).eqls(errors);
-        expect(
-            (await d.diagnosticsSurvivingReload(codes)).map(
-                ({ code, type, line }: any) => [code, type, line],
-            ),
-        ).eqls(errors);
-    });
+            const codes = ["doenet-e0094", "doenet-w0188", "doenet-w0100"];
+            const levels = async () => {
+                await d.refresh();
+                return d
+                    .diagnostics(codes)
+                    .map(({ code, type, line }: any) => [code, type, line]);
+            };
+            const errors = [
+                ["doenet-e0094", "error", 6],
+                ["doenet-e0094", "error", 11],
+            ];
+            expect(await levels()).eqls(errors);
+            await d.setBoolean("b", true);
+            expect(await levels()).eqls(errors);
+            expect(
+                (await d.diagnosticsSurvivingReload(codes)).map(
+                    ({ code, type, line }: any) => [code, type, line],
+                ),
+            ).eqls(errors);
+        },
+    );
 
     it("w0188 after an iteration holding several stays a warning as iterations come and go", async () => {
         // Every iteration is made from the same template

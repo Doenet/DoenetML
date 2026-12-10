@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
     movePoint,
@@ -118,9 +119,12 @@ describe("Value lists as list components @group4", async () => {
     // A list of one is still many things (COLL-1): a single value in a text,
     // a boolean, an attribute and an index, and in a math outside brackets a
     // type mismatch, a blank (D81 item 5, PR F decisions of #2509).
-    it("a list of one is a single value, but not in a math", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a list of one is a single value, but not in a math",
+        { tags: principle("COLL-1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="one">7</numberList>
     <mathList name="oneM">x</mathList>
     <textList name="oneT">hello</textList>
@@ -134,28 +138,29 @@ describe("Value lists as list components @group4", async () => {
     <p name="index">$nl[$one]</p>
     <numberList name="nl">1 2 3 4 5 6 7 8</numberList>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "m",
-                "n",
-                "m2",
-                "t",
-                "b",
-                "dd",
-                "index",
-            ]),
-        ).eqls({
-            m: "2 ＿",
-            n: "NaN",
-            m2: "＿²",
-            t: "hello there",
-            b: "true",
-            dd: "1.234568",
-            index: "7",
-        });
-    });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "m",
+                    "n",
+                    "m2",
+                    "t",
+                    "b",
+                    "dd",
+                    "index",
+                ]),
+            ).eqls({
+                m: "2 ＿",
+                n: "NaN",
+                m2: "＿²",
+                t: "hello there",
+                b: "true",
+                dd: "1.234568",
+                index: "7",
+            });
+        },
+    );
 
     it("an empty list is nothing", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -585,9 +590,12 @@ describe("Value lists as list components @group4", async () => {
         },
     );
 
-    it("a copy of a list is its DoenetML pasted, whose references stay live", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a copy of a list is its DoenetML pasted, whose references stay live",
+        { tags: principle("CPY-1", "CPY-3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="x" />
     <mathList name="l">$mi <math displayDigits="5" name="h">3.14159265</math></mathList>
     <mathList name="c" copy="$l" />
@@ -601,46 +609,47 @@ describe("Value lists as list components @group4", async () => {
     <p name="pnc">$nc $nc.n</p>
     <p name="ptc">$tc $tc.t</p>
     `,
-        });
+            });
 
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "pl",
-                "pc",
-                "pch",
-                "pnc",
-                "ptc",
-            ]),
-        ).eqls({
-            pl: "x, 3.1416",
-            pc: "x, 3.1416",
-            pch: "3.1416",
-            pnc: "1, NaN NaN",
-            ptc: "a, x x",
-        });
-        // the copy has the named children of the list
-        expect(await resolvePathToNodeIdx("c.h")).not.eq(-1);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pl",
+                    "pc",
+                    "pch",
+                    "pnc",
+                    "ptc",
+                ]),
+            ).eqls({
+                pl: "x, 3.1416",
+                pc: "x, 3.1416",
+                pch: "3.1416",
+                pnc: "1, NaN NaN",
+                ptc: "a, x x",
+            });
+            // the copy has the named children of the list
+            expect(await resolvePathToNodeIdx("c.h")).not.eq(-1);
 
-        // a reference in the list stays live in the copy (CPY-3)
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "pl",
-                "pc",
-                "pnc",
-                "ptc",
-            ]),
-        ).eqls({
-            pl: "2, 3.1416",
-            pc: "2, 3.1416",
-            pnc: "1, 3 3",
-            ptc: "a, 2 2",
-        });
-    });
+            // a reference in the list stays live in the copy (CPY-3)
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "pl",
+                    "pc",
+                    "pnc",
+                    "ptc",
+                ]),
+            ).eqls({
+                pl: "2, 3.1416",
+                pc: "2, 3.1416",
+                pnc: "1, 3 3",
+                ptc: "a, 2 2",
+            });
+        },
+    );
 
     it("a copy or extend of a list has the name written on it, and none of the list it copies", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -880,9 +889,12 @@ describe("Value lists as list components @group4", async () => {
         });
     }
 
-    it("the children of an extend of a list are reached through its name, before or after the extend, and stay linked", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the children of an extend of a list are reached through its name, before or after the extend, and stay linked",
+        { tags: principle("REF-8") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="x" />
     <p name="before">$e.h $e2.h $ne.n $te.t $be.b $ie.i $tue.tu $pe.A $ve.v $Pe.m.h</p>
     <mathList name="l"><math name="h">$mi</math> 2</mathList>
@@ -908,67 +920,71 @@ describe("Value lists as list components @group4", async () => {
     <p name="lists">$e | $e2 | $ne | $pe</p>
     <mathInput name="me" bindValueTo="$e2.h" />
     `,
-        });
+            });
 
-        const values = "x x 3 a true (1, 2) (5, 6) (1, 2) (7, 8) x";
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, [
-                "before",
-                "after",
-                "lists",
-            ]),
-        ).eqls({
-            before: values,
-            after: values,
-            lists: "x, 2 | x, 2 | 3, 4 | (1, 2)",
-        });
+            const values = "x x 3 a true (1, 2) (5, 6) (1, 2) (7, 8) x";
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "before",
+                    "after",
+                    "lists",
+                ]),
+            ).eqls({
+                before: values,
+                after: values,
+                lists: "x, 2 | x, 2 | 3, 4 | (1, 2)",
+            });
 
-        // the extend's own copy of the child, not the child of its source
-        for (const [path, source] of [
-            ["e.h", "l.h"],
-            ["e2.h", "l.h"],
-            ["pe.A", "pl.A"],
-            ["Pe.m.h", "P.m.h"],
-        ]) {
-            const idx = await resolvePathToNodeIdx(path);
-            expect(idx, path).not.eq(-1);
-            expect(idx, path).not.eq(await resolvePathToNodeIdx(source));
-        }
-        // and the name of the list it extends is not in it (NAME-3)
-        for (const path of ["e.l", "e2.e", "e2.l", "pe.pl"]) {
-            expect(await resolvePathToNodeIdx(path), path).eq(-1);
-        }
+            // the extend's own copy of the child, not the child of its source
+            for (const [path, source] of [
+                ["e.h", "l.h"],
+                ["e2.h", "l.h"],
+                ["pe.A", "pl.A"],
+                ["Pe.m.h", "P.m.h"],
+            ]) {
+                const idx = await resolvePathToNodeIdx(path);
+                expect(idx, path).not.eq(-1);
+                expect(idx, path).not.eq(await resolvePathToNodeIdx(source));
+            }
+            // and the name of the list it extends is not in it (NAME-3)
+            for (const path of ["e.l", "e2.e", "e2.l", "pe.pl"]) {
+                expect(await resolvePathToNodeIdx(path), path).eq(-1);
+            }
 
-        // the values stay shared with the source, both ways
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["after", "lists"]),
-        ).eqls({
-            after: "y y 3 a true (1, 2) (5, 6) (1, 2) (7, 8) y",
-            lists: "y, 2 | y, 2 | 3, 4 | (1, 2)",
-        });
+            // the values stay shared with the source, both ways
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["after", "lists"]),
+            ).eqls({
+                after: "y y 3 a true (1, 2) (5, 6) (1, 2) (7, 8) y",
+                lists: "y, 2 | y, 2 | 3, 4 | (1, 2)",
+            });
 
-        await updateMathInputValue({
-            latex: "z",
-            componentIdx: await resolvePathToNodeIdx("me"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi")].stateValues.value
-                .tree,
-        ).eq("z");
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["after", "lists"]),
-        ).eqls({
-            after: "z z 3 a true (1, 2) (5, 6) (1, 2) (7, 8) z",
-            lists: "z, 2 | z, 2 | 3, 4 | (1, 2)",
-        });
-    });
+            await updateMathInputValue({
+                latex: "z",
+                componentIdx: await resolvePathToNodeIdx("me"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi")].stateValues
+                    .value.tree,
+            ).eq("z");
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["after", "lists"]),
+            ).eqls({
+                after: "z z 3 a true (1, 2) (5, 6) (1, 2) (7, 8) z",
+                lists: "z, 2 | z, 2 | 3, 4 | (1, 2)",
+            });
+        },
+    );
 
     it(
         "the children of an extend of a list are reached in a group extend, a repeat, with maxNumber, and as their number changes",
@@ -1261,8 +1277,11 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a copy of a list made after the reader changed it starts from its current values, through a reload", async () => {
-        const doenetML = `
+    it(
+        "a copy of a list made after the reader changed it starts from its current values, through a reload",
+        { tags: principle("CPY-2") },
+        async () => {
+            const doenetML = `
     <mathList name="ml">x <math>y</math></mathList>
     <mathInput name="mi1" bindValueTo="$ml[1]" />
     <mathInput name="mi2" bindValueTo="$ml[2]" />
@@ -1276,54 +1295,64 @@ describe("Value lists as list components @group4", async () => {
     </conditionalContent>
     <p name="atLoad"><mathList copyWithState="$ml" /></p>
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
 
-        await updateMathInputValue({
-            latex: "q",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "r",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        await updateTextInputValue({
-            text: "z",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "(7,8)",
-            componentIdx: await resolvePathToNodeIdx("mp"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "q",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "r",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            await updateTextInputValue({
+                text: "z",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "(7,8)",
+                componentIdx: await resolvePathToNodeIdx("mp"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
 
-        // a copy made at load keeps what the list was then (CPY-2)
-        const expected = {
-            "cc.p": "q, r | a, z | (1, 2), (7, 8)",
-            atLoad: "x, y",
-        };
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, Object.keys(expected)),
-        ).eqls(expected);
+            // a copy made at load keeps what the list was then (CPY-2)
+            const expected = {
+                "cc.p": "q, r | a, z | (1, 2), (7, 8)",
+                atLoad: "x, y",
+            };
+            expect(
+                await textsOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    Object.keys(expected),
+                ),
+            ).eqls(expected);
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, Object.keys(expected)),
-        ).eqls(expected);
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(
+                await textsOf(
+                    core,
+                    resolvePathToNodeIdx,
+                    Object.keys(expected),
+                ),
+            ).eqls(expected);
+        },
+    );
 
     it("a value written to an entry of a copy is kept by the copy, before and after a reload", async () => {
         const doenetML = `

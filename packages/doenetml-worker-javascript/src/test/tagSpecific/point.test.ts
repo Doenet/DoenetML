@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     clickPoint,
     focusPoint,
@@ -4454,7 +4455,7 @@ describe("Point tag tests @group4", async () => {
         await check_items(x, y);
     });
 
-    it("change point dimensions", async () => {
+    it("change point dimensions", { tags: principle("INT-1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Specify point coordinates: <mathInput name="originalCoords" /></p>

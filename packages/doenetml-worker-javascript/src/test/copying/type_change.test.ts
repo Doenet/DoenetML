@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -96,8 +97,11 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
         expect(await texts(["p1"])).eqls({ p1: "1, 10, 3" });
     });
 
-    it("references beside the text keep their place", async () => {
-        const { texts } = await setup(`
+    it(
+        "references beside the text keep their place",
+        { tags: principle("COLL-4") },
+        async () => {
+            const { texts } = await setup(`
 <number name="x">5</number>
 <number name="y">20</number>
 <p name="ps"><sort name="s">10 $x 3 1</sort></p>
@@ -105,18 +109,19 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
 <p name="pt"><sort name="t" type="text">$x 10 3 $y</sort></p>
 <p name="p2"><sort copy="$t" type="number"/></p>
 `);
-        // Numbers among text are items of two types, an error at load
-        // (COLL-4), as is a copy of it; they used to be sorted as text.
-        expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
-            ps: "1, 3, 5, 10",
-            // the texts, with the number `$x` first: a value with a
-            // numerical value is ordered before those without (D46 part 1
-            // item 8)
-            p1: "5, 1, 10, 3",
-            pt: "",
-            p2: "",
-        });
-    });
+            // Numbers among text are items of two types, an error at load
+            // (COLL-4), as is a copy of it; they used to be sorted as text.
+            expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
+                ps: "1, 3, 5, 10",
+                // the texts, with the number `$x` first: a value with a
+                // numerical value is ordered before those without (D46 part 1
+                // item 8)
+                p1: "5, 1, 10, 3",
+                pt: "",
+                p2: "",
+            });
+        },
+    );
 
     it("a sort of text read as numbers by a copy", async () => {
         const { texts } = await setup(`
@@ -898,28 +903,32 @@ describe("A reference written as a different tag is allowed only between related
         expect(typeChangeDiagnostics()).eqls([]);
     });
 
-    it("a list whose entries are written is decided again when how many it holds changes, missing while a value makes it more than one", async () => {
-        const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
-            await setup(`
+    it(
+        "a list whose entries are written is decided again when how many it holds changes, missing while a value makes it more than one",
+        { tags: principle("DIAG-2", "DIAG-7") },
+        async () => {
+            const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
+                await setup(`
 <mathInput name="n" prefill="1"/>
 <mathList name="ml" maxNumber="$n">1 2</mathList>
 <p name="p1"><math extend="$ml"/></p>
 `);
-        expect(await texts(["p1"])).eqls({ p1: "1" });
-        expect(typeChangeDiagnostics()).eqls([]);
+            expect(await texts(["p1"])).eqls({ p1: "1" });
+            expect(typeChangeDiagnostics()).eqls([]);
 
-        const n = await resolvePathToNodeIdx("n");
-        // How many it holds is decided by a value (`maxNumber="$n"`), so the
-        // tag is missing, with an info, and no error appears (DIAG-7)
-        await updateMathInputValue({ latex: "2", componentIdx: n, core });
-        expect(await texts(["p1"])).eqls({ p1: "＿" });
-        expect(typeChangeDiagnostics().map((d) => [d.code, d.type])).eqls([
-            ["doenet-e0064", "info"],
-        ]);
+            const n = await resolvePathToNodeIdx("n");
+            // How many it holds is decided by a value (`maxNumber="$n"`), so the
+            // tag is missing, with an info, and no error appears (DIAG-7)
+            await updateMathInputValue({ latex: "2", componentIdx: n, core });
+            expect(await texts(["p1"])).eqls({ p1: "＿" });
+            expect(typeChangeDiagnostics().map((d) => [d.code, d.type])).eqls([
+                ["doenet-e0064", "info"],
+            ]);
 
-        await updateMathInputValue({ latex: "1", componentIdx: n, core });
-        expect(await texts(["p1"])).eqls({ p1: "1" });
-    });
+            await updateMathInputValue({ latex: "1", componentIdx: n, core });
+            expect(await texts(["p1"])).eqls({ p1: "1" });
+        },
+    );
 
     it("the value of the one entry of a list whose entries are written is checked as a math's, and followed", async () => {
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =

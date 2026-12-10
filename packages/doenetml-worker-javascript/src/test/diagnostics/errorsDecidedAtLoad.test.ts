@@ -325,34 +325,38 @@ const documents: [string, string, string[]][] = [
     ],
 ];
 
-describe("Errors are decided when the document loads (DIAG-7) @group4", () => {
-    for (const [label, body, codes] of documents) {
-        it(label, async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `${before}${body}`,
-            });
-            const errorCodes = () =>
-                getDiagnosticsByType(core).errors.map((e) => e.code);
+describe(
+    "Errors are decided when the document loads (DIAG-7) @group4",
+    { tags: principle("DIAG-7") },
+    () => {
+        for (const [label, body, codes] of documents) {
+            it(label, async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `${before}${body}`,
+                });
+                const errorCodes = () =>
+                    getDiagnosticsByType(core).errors.map((e) => e.code);
 
-            await core.returnAllStateVariables(false, true);
-            expect(errorCodes(), "at load").eqls(codes);
+                await core.returnAllStateVariables(false, true);
+                expect(errorCodes(), "at load").eqls(codes);
 
-            // what is made after an interaction gives no new error
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
+                // what is made after an interaction gives no new error
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    core,
+                });
+                await updateMathInputValue({
+                    latex: "2",
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+                await core.returnAllStateVariables(false, true);
+                expect(errorCodes(), "after").eqls(codes);
             });
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
-            });
-            await core.returnAllStateVariables(false, true);
-            expect(errorCodes(), "after").eqls(codes);
-        });
-    }
-});
+        }
+    },
+);
 
 describe("A tag in what it is of @group4", () => {
     it("is made from what a group holds when it is in the group's setup", async () => {
@@ -408,22 +412,26 @@ const inOptions: [string, string, string, string[]][] = [
     ],
 ];
 
-describe("Errors are decided when the document loads, in an option not picked (DIAG-7) @group4", () => {
-    for (const [label, outside, content, codes] of inOptions) {
-        it(label, async () => {
-            for (const first of [true, false]) {
-                const { core } = await createTestCore({
-                    doenetML: `${outside}${inOption(content, first)}`,
-                });
-                await core.returnAllStateVariables(false, true);
-                expect(
-                    getDiagnosticsByType(core).errors.map((e) => e.code),
-                    `first: ${first}`,
-                ).eqls(codes);
-            }
-        });
-    }
-});
+describe(
+    "Errors are decided when the document loads, in an option not picked (DIAG-7) @group4",
+    { tags: principle("DIAG-7") },
+    () => {
+        for (const [label, outside, content, codes] of inOptions) {
+            it(label, async () => {
+                for (const first of [true, false]) {
+                    const { core } = await createTestCore({
+                        doenetML: `${outside}${inOption(content, first)}`,
+                    });
+                    await core.returnAllStateVariables(false, true);
+                    expect(
+                        getDiagnosticsByType(core).errors.map((e) => e.code),
+                        `first: ${first}`,
+                    ).eqls(codes);
+                }
+            });
+        }
+    },
+);
 
 /**
  * What the DoenetML does not give exactly as a literal is not decided at
@@ -486,64 +494,67 @@ describe("What is not a literal is decided when the content is made, as before @
     }
 });
 
-describe("How many entries a value makes a list hold (DIAG-2, DIAG-7) @group4", () => {
-    async function setup(doenetML: string) {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        async function text(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .text;
-        }
-        async function setN(latex: string) {
-            await updateMathInputValue({
-                latex,
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
+describe(
+    "How many entries a value makes a list hold (DIAG-2, DIAG-7) @group4",
+    { tags: [...principle("DIAG-2", "DIAG-7"), "internal"] },
+    () => {
+        async function setup(doenetML: string) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
+            async function text(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.text;
+            }
+            async function setN(latex: string) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+            }
+            function countDiagnostics() {
+                return core.core!.diagnostics.filter(
+                    (d: any) => d.code === "doenet-e0064",
+                );
+            }
+            return { core, resolvePathToNodeIdx, text, setN, countDiagnostics };
         }
-        function countDiagnostics() {
-            return core.core!.diagnostics.filter(
-                (d: any) => d.code === "doenet-e0064",
-            );
-        }
-        return { core, resolvePathToNodeIdx, text, setN, countDiagnostics };
-    }
 
-    it("makes a tag of it missing, with an info, never an error", async () => {
-        const { core, text, setN, countDiagnostics } = await setup(`
+        it("makes a tag of it missing, with an info, never an error", async () => {
+            const { core, text, setN, countDiagnostics } = await setup(`
 <mathInput name="n" prefill="1"/>
 <mathList name="ml" maxNumber="$n">1 2</mathList>
 <p name="p1"><math extend="$ml"/></p>
 `);
-        expect(await text("p1")).eq("1");
-        expect(countDiagnostics()).eqls([]);
+            expect(await text("p1")).eq("1");
+            expect(countDiagnostics()).eqls([]);
 
-        await setN("2");
-        expect(await text("p1")).eq("＿");
-        expect(countDiagnostics().map((d: any) => [d.type, d.args.count])).eqls(
-            [["info", 2]],
-        );
+            await setN("2");
+            expect(await text("p1")).eq("＿");
+            expect(
+                countDiagnostics().map((d: any) => [d.type, d.args.count]),
+            ).eqls([["info", 2]]);
 
-        await setN("0");
-        expect(await text("p1")).eq("＿");
-        expect(countDiagnostics().map((d: any) => [d.type, d.args.count])).eqls(
-            [["info", 0]],
-        );
+            await setN("0");
+            expect(await text("p1")).eq("＿");
+            expect(
+                countDiagnostics().map((d: any) => [d.type, d.args.count]),
+            ).eqls([["info", 0]]);
 
-        await setN("1");
-        expect(await text("p1")).eq("1");
-        expect(countDiagnostics()).eqls([]);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
+            await setN("1");
+            expect(await text("p1")).eq("1");
+            expect(countDiagnostics()).eqls([]);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        });
 
-    it("is an info at load, in content made later, and through an extend of the list", async () => {
-        const { core, resolvePathToNodeIdx, text, countDiagnostics } =
-            await setup(`
+        it("is an info at load, in content made later, and through an extend of the list", async () => {
+            const { core, resolvePathToNodeIdx, text, countDiagnostics } =
+                await setup(`
 <booleanInput name="b"/>
 <mathInput name="n" prefill="2"/>
 <mathList name="ml" maxNumber="$n">1 2</mathList>
@@ -552,74 +563,90 @@ describe("How many entries a value makes a list hold (DIAG-2, DIAG-7) @group4", 
 <p name="p2"><math extend="$ml2"/></p>
 <conditionalContent><case condition="$b"><p name="p3"><math extend="$ml"/></p></case></conditionalContent>
 `);
-        expect(await text("p1")).eq("＿");
-        expect(await text("p2")).eq("＿");
-        expect(countDiagnostics().map((d: any) => d.type)).eqls([
-            "info",
-            "info",
-        ]);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        expect(await text("p3")).eq("＿");
-        expect(countDiagnostics().map((d: any) => d.type)).eqls([
-            "info",
-            "info",
-            "info",
-        ]);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
-});
-
-describe("A select whose literals keep it from selecting (DIAG-7) @group4", () => {
-    it("is reported at load, and takes the error from its mark when made, selecting nothing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<booleanInput name="b"/>${inCase(`<select name="s" numToSelect="3"><option><text>a</text></option></select>`)}`,
-        });
-        const errors = () =>
-            getDiagnosticsByType(core).errors.map((e) => [
-                e.code,
-                e.message,
-                e.position?.start.line,
-                e.position?.start.column,
+            expect(await text("p1")).eq("＿");
+            expect(await text("p2")).eq("＿");
+            expect(countDiagnostics().map((d: any) => d.type)).eqls([
+                "info",
+                "info",
             ]);
-        await core.returnAllStateVariables(false, true);
-        const atLoad = errors();
-        expect(atLoad).eqls([
-            ["doenet-e0035", "Cannot select 3 components from only 1.", 1, 76],
-        ]);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            expect(await text("p3")).eq("＿");
+            expect(countDiagnostics().map((d: any) => d.type)).eqls([
+                "info",
+                "info",
+                "info",
+            ]);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
         });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("s")].stateValues
-                .selectedIndices,
-        ).eqls([]);
-        expect(errors()).eqls(atLoad);
-    });
+    },
+);
 
-    it("is decided again for a copy that writes its own numToSelect", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<select name="s" numToSelect="3"><option><text>a</text></option></select><select name="c" copy="$s" numToSelect="1"/>`,
+describe(
+    "A select whose literals keep it from selecting (DIAG-7) @group4",
+    { tags: principle("DIAG-7") },
+    () => {
+        it("is reported at load, and takes the error from its mark when made, selecting nothing", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<booleanInput name="b"/>${inCase(`<select name="s" numToSelect="3"><option><text>a</text></option></select>`)}`,
+            });
+            const errors = () =>
+                getDiagnosticsByType(core).errors.map((e) => [
+                    e.code,
+                    e.message,
+                    e.position?.start.line,
+                    e.position?.start.column,
+                ]);
+            await core.returnAllStateVariables(false, true);
+            const atLoad = errors();
+            expect(atLoad).eqls([
+                [
+                    "doenet-e0035",
+                    "Cannot select 3 components from only 1.",
+                    1,
+                    76,
+                ],
+            ]);
+
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("s")].stateValues
+                    .selectedIndices,
+            ).eqls([]);
+            expect(errors()).eqls(atLoad);
         });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0035",
-        ]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("c")].stateValues
-                .selectedIndices,
-        ).eqls([1]);
-    });
-});
+
+        it("is decided again for a copy that writes its own numToSelect", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<select name="s" numToSelect="3"><option><text>a</text></option></select><select name="c" copy="$s" numToSelect="1"/>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0035",
+            ]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("c")].stateValues
+                    .selectedIndices,
+            ).eqls([1]);
+        });
+    },
+);
 
 /**
  * SEL-8 (#2508 part 5, #2506): a warning about what the author wrote is
@@ -785,24 +812,28 @@ describe("Warnings decided at load, in content made later (SEL-8) @group4", () =
         },
     );
 
-    it("an attribute an extend doesn't have is an error, decided at load", async () => {
-        const outside = `<math name="m1">1</math>`;
-        const content = `<text extend="$m1" bar="1"/>`;
-        for (const [where, doenetML] of [
-            ["a case", `${before}${outside}${inCase(content)}`],
-            ["a repeat", `${before}${outside}${inRepeat(content)}`],
-            ["an option", `${outside}${inOption(content, true)}`],
-            ["an option", `${outside}${inOption(content, false)}`],
-        ]) {
-            const { core } = await createTestCore({ doenetML });
-            await core.returnAllStateVariables(false, true);
-            expect(
-                getDiagnosticsByType(core).errors.map((e) => e.code),
-                where,
-            ).eqls(["doenet-e0004"]);
-            expect(getDiagnosticsByType(core).warnings, where).eqls([]);
-        }
-    });
+    it(
+        "an attribute an extend doesn't have is an error, decided at load",
+        { tags: principle("SEL-8", "DIAG-7") },
+        async () => {
+            const outside = `<math name="m1">1</math>`;
+            const content = `<text extend="$m1" bar="1"/>`;
+            for (const [where, doenetML] of [
+                ["a case", `${before}${outside}${inCase(content)}`],
+                ["a repeat", `${before}${outside}${inRepeat(content)}`],
+                ["an option", `${outside}${inOption(content, true)}`],
+                ["an option", `${outside}${inOption(content, false)}`],
+            ]) {
+                const { core } = await createTestCore({ doenetML });
+                await core.returnAllStateVariables(false, true);
+                expect(
+                    getDiagnosticsByType(core).errors.map((e) => e.code),
+                    where,
+                ).eqls(["doenet-e0004"]);
+                expect(getDiagnosticsByType(core).warnings, where).eqls([]);
+            }
+        },
+    );
 
     it("a warning a component decides when it is made is not reported before (known gap)", async () => {
         // `w0027` is decided by the `<circle>` it is about, which is made

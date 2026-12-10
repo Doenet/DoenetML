@@ -6,6 +6,7 @@ import {
 } from "../utils/actions";
 import me from "math-expressions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 import {
     childrenAsPresented,
     componentOrListEntry,
@@ -550,9 +551,12 @@ describe("Select tag tests @group2", async () => {
         ).eq(results.join(""));
     });
 
-    it("copies don't resample", { tags: ["internal"] }, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copies don't resample",
+        { tags: [...principle("REF-7"), "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p1">
     <select name="sample1" type="number">1 2 3 4 5 6 7</select>
     <select name="sample2" type="number">1 2 3 4 5 6 7</select>
@@ -570,86 +574,94 @@ describe("Select tag tests @group2", async () => {
     <p extend="$noresamplep" name="noreresamplep"/>
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        let num1 =
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "sample1")
-            ].stateValues.value;
-        let num2 =
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "sample2")
-            ].stateValues.value;
-        expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
-        expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
-        // an extend of a select that picks one picks one (REF-7, D72)
-        expect(
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "noresample1")
-            ].stateValues.value,
-        ).eq(num1);
-        // an extend of a select that picks one picks one (REF-7, D72)
-        expect(
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "noresample2")
-            ].stateValues.value,
-        ).eq(num2);
-        // an extend of a select that picks one picks one (REF-7, D72)
-        expect(
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "noreresample1")
-            ].stateValues.value,
-        ).eq(num1);
-        // an extend of a select that picks one picks one (REF-7, D72)
-        expect(
-            stateVariables[
-                await pickChild(core, resolvePathToNodeIdx, "noreresample2")
-            ].stateValues.value,
-        ).eq(num2);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            let num1 =
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "sample1")
+                ].stateValues.value;
+            let num2 =
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "sample2")
+                ].stateValues.value;
+            expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
+            expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
+            // an extend of a select that picks one picks one (REF-7, D72)
+            expect(
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "noresample1")
+                ].stateValues.value,
+            ).eq(num1);
+            // an extend of a select that picks one picks one (REF-7, D72)
+            expect(
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "noresample2")
+                ].stateValues.value,
+            ).eq(num2);
+            // an extend of a select that picks one picks one (REF-7, D72)
+            expect(
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "noreresample1")
+                ].stateValues.value,
+            ).eq(num1);
+            // an extend of a select that picks one picks one (REF-7, D72)
+            expect(
+                stateVariables[
+                    await pickChild(core, resolvePathToNodeIdx, "noreresample2")
+                ].stateValues.value,
+            ).eq(num2);
 
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("noresamplep"),
-            )[1].stateValues.value,
-        ).eq(num1);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("noresamplep"),
-            )[3].stateValues.value,
-        ).eq(num2);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("noreresamplep"),
-            )[1].stateValues.value,
-        ).eq(num1);
-        expect(
-            childrenAsPresented(
-                core,
-                stateVariables,
-                await resolvePathToNodeIdx("noreresamplep"),
-            )[3].stateValues.value,
-        ).eq(num2);
-    });
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("noresamplep"),
+                )[1].stateValues.value,
+            ).eq(num1);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("noresamplep"),
+                )[3].stateValues.value,
+            ).eq(num2);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("noreresamplep"),
+                )[1].stateValues.value,
+            ).eq(num1);
+            expect(
+                childrenAsPresented(
+                    core,
+                    stateVariables,
+                    await resolvePathToNodeIdx("noreresamplep"),
+                )[3].stateValues.value,
+            ).eq(num2);
+        },
+    );
 
-    it("a numToSelect from an input is an error at load", async () => {
-        // What a selection chooses from can't come from an input (D39, SEL-1)
-        const { core } = await createTestCore({
-            doenetML: `
+    it(
+        "a numToSelect from an input is an error at load",
+        { tags: principle("SEL-1") },
+        async () => {
+            // What a selection chooses from can't come from an input (D39, SEL-1)
+            const { core } = await createTestCore({
+                doenetML: `
     <mathInput prefill="5" name="numToSelect"/>
     <select name="sample1" numToSelect="$numToSelect">a b c</select>
     `,
-        });
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0070",
-        ]);
-    });
+            });
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0070",
+            ]);
+        },
+    );
 
     it(
         "selected options follow their copy sources",

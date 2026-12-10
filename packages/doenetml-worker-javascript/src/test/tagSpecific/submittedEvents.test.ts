@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     submitAnswer,
     updateMathInputValue,
@@ -740,7 +741,7 @@ describe("Submitted event response types @group1", async () => {
 describe("The rootName of a submitted answer across a reload @group1", async () => {
     it(
         "an unnamed answer made by a copy keeps its rootName when the page is loaded again",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-3", "SAVE-5"), "internal"] },
         async () => {
             // #2349's document: on the first load `ci` has no selection when the
             // copy of `a` is made; loaded again with one, the copy's components
