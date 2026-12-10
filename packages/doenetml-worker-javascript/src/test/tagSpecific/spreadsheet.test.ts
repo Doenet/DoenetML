@@ -2453,15 +2453,16 @@ describe("Spreadsheet tag tests @group1", async () => {
         ]);
     });
 
-    it("<col> children set column widths, as in a tabular", async () => {
-        // The nth `<col>` applies to the nth column; an empty `<col />` holds
-        // a column's place without setting anything.
+    it("<column> children without cells set only column widths", async () => {
+        // Each `<column>` lands one past the previous one, as in a `<tabular>`;
+        // an empty `<column />` holds a column's place without setting
+        // anything, and no cells are added.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <spreadsheet name="ss" minNumColumns="3">
-    <col width="30%" />
-    <col />
-    <col width="120px" />
+    <column width="30%" />
+    <column />
+    <column width="120px" />
     <row><cell>a</cell><cell>b</cell></row>
   </spreadsheet>
   `,
@@ -2474,17 +2475,24 @@ describe("Spreadsheet tag tests @group1", async () => {
             null,
             { size: 120, isAbsolute: true },
         ]);
+        expect(stateVariables[ssIdx].stateValues.numColumns).eq(3);
+        expect(stateVariables[ssIdx].stateValues.cells).eqls([
+            ["a", "b", ""],
+            ["", "", ""],
+            ["", "", ""],
+            ["", "", ""],
+        ]);
     });
 
     it("<column width> sets the width of the column it is placed in", async () => {
         // A `<column>` is placed by `colNum` or, without one, one past the
-        // previous `<column>`; its width lands at that position, and outranks
-        // a `<col>` for the same column.
+        // previous `<column>`, whether or not it has cells; its width lands
+        // at that position, which is where its cells land too.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <spreadsheet name="ss" minNumColumns="2">
-    <col width="10%" />
-    <col width="20%" />
+    <column width="10%" />
+    <column width="20%" />
     <column width="40%"><cell>a</cell></column>
     <column colNum="D" width="50%"><cell>d</cell></column>
     <column width="60%"><cell>e</cell></column>
@@ -2495,13 +2503,69 @@ describe("Spreadsheet tag tests @group1", async () => {
         const ssIdx = await resolvePathToNodeIdx("ss");
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
-            { size: 40, isAbsolute: false },
+            { size: 10, isAbsolute: false },
             { size: 20, isAbsolute: false },
-            null,
+            { size: 40, isAbsolute: false },
             { size: 50, isAbsolute: false },
             { size: 60, isAbsolute: false },
         ]);
         expect(stateVariables[ssIdx].stateValues.numColumns).eq(5);
+        expect(stateVariables[ssIdx].stateValues.cells[0]).eqls([
+            "",
+            "",
+            "a",
+            "d",
+            "e",
+        ]);
+    });
+
+    it("two <column>s on the same column merge, the later width winning", async () => {
+        // A later `<column>` with no width does not clear an earlier width.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <spreadsheet name="ss" minNumColumns="1">
+    <column width="10%" />
+    <column colNum="1" width="30%"><cell>a</cell></column>
+    <column colNum="1"><cell rowNum="2">b</cell></column>
+    <column colNum="3" width="25%" />
+    <column colNum="C" width="15%" />
+  </spreadsheet>
+  `,
+        });
+
+        const ssIdx = await resolvePathToNodeIdx("ss");
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+            { size: 30, isAbsolute: false },
+            null,
+            { size: 15, isAbsolute: false },
+        ]);
+        expect(stateVariables[ssIdx].stateValues.numColumns).eq(3);
+        expect(stateVariables[ssIdx].stateValues.cells[0][0]).eq("a");
+        expect(stateVariables[ssIdx].stateValues.cells[1][0]).eq("b");
+    });
+
+    it("a <column> placeholder makes its column exist, with or without a width", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
+  <spreadsheet name="ss" minNumColumns="1">
+    <cell>a</cell>
+    <column colNum="6" />
+  </spreadsheet>
+  `,
+        });
+
+        const ssIdx = await resolvePathToNodeIdx("ss");
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(stateVariables[ssIdx].stateValues.columnWidths).eqls([
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+        ]);
+        expect(stateVariables[ssIdx].stateValues.numColumns).eq(6);
     });
 
     it("a column given a width exists even while it is empty", async () => {
@@ -2510,9 +2574,9 @@ describe("Spreadsheet tag tests @group1", async () => {
         // its width.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-  <spreadsheet name="viaCol" minNumColumns="1">
-    <col width="40%" />
-    <col width="60%" />
+  <spreadsheet name="viaPlaceholders" minNumColumns="1">
+    <column width="40%" />
+    <column width="60%" />
     <row><cell fixed>Candidates:</cell></row>
   </spreadsheet>
   <spreadsheet name="viaColumn" minNumColumns="1">
@@ -2523,7 +2587,7 @@ describe("Spreadsheet tag tests @group1", async () => {
         });
 
         const stateVariables = await core.returnAllStateVariables(false, true);
-        for (const name of ["viaCol", "viaColumn"]) {
+        for (const name of ["viaPlaceholders", "viaColumn"]) {
             const idx = await resolvePathToNodeIdx(name);
             expect(stateVariables[idx].stateValues.numColumns).eq(2);
             expect(stateVariables[idx].stateValues.cells[0]).eqls([
@@ -2539,10 +2603,10 @@ describe("Spreadsheet tag tests @group1", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <spreadsheet name="ss" minNumColumns="4">
-    <col width="0" />
-    <col width="-10%" />
-    <col width="0%" />
-    <col width="20%" />
+    <column width="0" />
+    <column width="-10%" />
+    <column width="0%" />
+    <column width="20%" />
     <column colNum="4" width="-5px" />
   </spreadsheet>
   `,
