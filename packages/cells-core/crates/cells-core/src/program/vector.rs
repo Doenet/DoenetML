@@ -895,6 +895,103 @@ pub enum Reduction {
         /// Which award.
         j: u8,
     },
+    // parsons group
+    /// A `<parsons>`' partial credit (its `partialCredit`), as the current
+    /// core's `parsonsPartialCredit`, over inputs (the segment of the block
+    /// at each place of the solution column, then its score), a segment of
+    /// 0 a distractor and a NaN the end of the column: the heaviest run of
+    /// blocks whose segments do not decrease, each counting its score (1,
+    /// or 0.5 at a wrong indent), less one per distractor placed, over
+    /// the `needed` blocks of a solution, held from 0 to 1; 0 with none
+    /// needed.
+    ParsonsCredit {
+        /// How many blocks a solution has.
+        needed: u8,
+    },
+    /// A `<pretzel>`'s credit, as the current core's
+    /// `calculatePretzelCredit`, over a triple per problem in document
+    /// order (whether it is a distractor, whether its response is `x`,
+    /// the number its response writes, NaN for none): 1 when every
+    /// distractor's response is `x` and every other's is an integer at
+    /// one offset from its place among them (modulo how many there are;
+    /// in `circuit` mode, an offset of 1, or 0 for one problem), else 0.
+    PretzelCredit {
+        /// Whether the first problem comes first (`mode="circuit"`).
+        circuit: bool,
+    },
+}
+
+/// [`Reduction::ParsonsCredit`] over `inp`: the segments of the blocks
+/// placed, then their scores.
+fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
+    let n = inp.len() / 2;
+    let (segments, scores) = inp.split_at(n);
+    if needed == 0 {
+        return 0.0;
+    }
+    let mut placed: Vec<(f64, f64)> = Vec::with_capacity(n);
+    let mut distractors = 0.0;
+    for (&segment, &score) in segments.iter().zip(scores) {
+        if segment.is_nan() {
+            break;
+        }
+        if segment == 0.0 {
+            distractors += 1.0;
+        } else {
+            placed.push((segment, if score.is_nan() { 0.5 } else { score }));
+        }
+    }
+    // The heaviest run with segments in non-decreasing order, O(n²).
+    let mut best: Vec<f64> = placed.iter().map(|p| p.1).collect();
+    for i in 0..placed.len() {
+        for j in 0..i {
+            if placed[j].0 <= placed[i].0 {
+                best[i] = best[i].max(best[j] + placed[i].1);
+            }
+        }
+    }
+    let score = best.iter().copied().fold(0.0, f64::max) - distractors;
+    (score / f64::from(needed)).clamp(0.0, 1.0)
+}
+
+/// [`Reduction::PretzelCredit`] over `inp`: a triple per problem.
+fn pretzel_credit(circuit: bool, inp: &[f64]) -> f64 {
+    let problems: Vec<&[f64]> = inp.chunks_exact(3).collect();
+    let effective = problems.iter().filter(|p| p[0] != 1.0).count();
+    let all_x = problems.iter().all(|p| p[1] == 1.0);
+    if effective == 0 {
+        return if all_x { 1.0 } else { 0.0 };
+    }
+    let m = effective as f64;
+    let expected = if circuit {
+        Some(if effective == 1 { 0.0 } else { 1.0 })
+    } else {
+        None
+    };
+    let mut offset0: Option<f64> = None;
+    let mut place = 0.0;
+    for p in &problems {
+        if p[0] == 1.0 {
+            if p[1] != 1.0 {
+                return 0.0;
+            }
+            continue;
+        }
+        let r = p[2];
+        if !r.is_finite() || r.fract() != 0.0 {
+            return 0.0;
+        }
+        // As the current core's `%`: the remainder takes the sign of
+        // what it divides.
+        let offset = (r - place + m) % m;
+        place += 1.0;
+        match expected.or(offset0) {
+            Some(want) if offset != want => return 0.0,
+            Some(_) => {}
+            None => offset0 = Some(offset),
+        }
+    }
+    1.0
 }
 
 /// How far below 1 an answer's summed credit still counts as 1: the
@@ -1185,6 +1282,8 @@ impl Reduction {
                     sum
                 }
             }
+            Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
+            Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::AwardCredited { k, j } => {
                 let m = inp.len() / 2;
                 let j = usize::from(j);
@@ -2279,6 +2378,8 @@ impl VecOp {
                     | Reduction::Statistic(_)
                     | Reduction::TopSum { .. }
                     | Reduction::AwardCredited { .. }
+                    | Reduction::ParsonsCredit { .. }
+                    | Reduction::PretzelCredit { .. }
             ),
             _ => true,
         }

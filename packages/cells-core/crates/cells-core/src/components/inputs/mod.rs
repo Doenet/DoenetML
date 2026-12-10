@@ -11,6 +11,9 @@ pub(crate) mod matrix_input;
 pub mod text_input;
 pub(crate) mod trigger_set;
 pub mod update_value;
+// parsons group
+pub(crate) mod parsons;
+pub(crate) mod pretzel;
 
 /// What presses a button besides a student (ADR 0042): its `triggerWhen`,
 /// read as a `<boolean>`'s content is (a literal, one reference, or a

@@ -456,6 +456,21 @@ component_types! {
     Lorem => structure::lorem::LOREM,
     /// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
     DisplayDoenetML => values::display_doenetml::DEFINITION,
+    // parsons group
+    /// `<parsons>`: blocks a student arranges into a solution column.
+    Parsons => inputs::parsons::DEFINITION,
+    /// `<block>`: one block of a `<parsons>`.
+    Block => inputs::parsons::block::DEFINITION,
+    /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
+    AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<pretzel>`: problems a student numbers back into order.
+    Pretzel => inputs::pretzel::DEFINITION,
+    /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
+    PretzelArranger => inputs::pretzel::arranger::DEFINITION,
+    /// `<problem>` in a `<pretzel>`.
+    PretzelProblem => inputs::pretzel::problem::DEFINITION,
+    /// The box a `<pretzel>`'s problem owns.
+    PretzelResponse => inputs::pretzel::response::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -1710,8 +1725,11 @@ mod tests {
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
         // The markup-text group (ADR 0114) added `children_doenetml`, a
-        // `<displayDoenetML>`'s children as DoenetML.
-        const PLAN_CTX_METHODS: usize = 66;
+        // `<displayDoenetML>`'s children as DoenetML; the parsons group
+        // added `children_through`, a parsons's blocks read through its
+        // `<anyOrder>`s, and `has_content`, a block warning when it is
+        // empty.
+        const PLAN_CTX_METHODS: usize = 68;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

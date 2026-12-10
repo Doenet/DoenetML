@@ -1,0 +1,580 @@
+//! `<parsons>`, `<block>` and `<anyOrder>`: a Parsons problem, whose
+//! blocks a student drags from a shuffled column into a solution column in
+//! order, and indents.
+//!
+//! The arrangement is the blocks' own state, as a `<choice>`'s
+//! `selectedRank` is its own (ADR 0077, amended): each `<block>` holds the
+//! row of the solution column it sits in (`solutionRow`, 0 for none) and
+//! its indent there (`solutionIndent`), essential cells the problem's
+//! `updateArrangement` writes. A row no block sits in is a row the student
+//! left empty, as the current core's `allSolutionOrder` keeps a 0. The
+//! problem reads the column off its blocks' rows, sorted
+//! (`solutionOrder`, `solutionIndents`), and grades it with
+//! [`Reduction::ParsonsCredit`] over the segment of each block placed: an
+//! `<anyOrder>`'s blocks one segment, every other block one of its own,
+//! numbered in the order the author wrote them, a distractor 0. That is
+//! structure, settled when compiled.
+
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::components::define::*;
+use crate::document::{ActionView, CompIdx};
+use crate::error::{Error, Result};
+use crate::limits::byte;
+use crate::program::{Reduction, VecOp};
+use crate::tick::Request;
+
+/// The most blocks of a `<parsons>`: its credit reads two cells a block.
+pub(crate) const MAX_BLOCKS: usize = crate::limits::MAX_VEC_IN / 2 - 1;
+
+/// A solution column holds at most this many rows (blocks and the rows a
+/// student left empty) per block, as in the current core, so a stray
+/// action cannot store an unbounded arrangement.
+const MAX_ROWS_PER_BLOCK: usize = 3;
+
+/// The layouts of a `<parsons>`, the first its default.
+const LAYOUTS: &[&str] = &["vertical", "horizontal"];
+
+component! {
+    /// `<parsons>`: blocks a student arranges into a solution column
+    /// (see the module). `initialOrder` is the order the blocks start in,
+    /// drawn at load from the seed unless `shuffle="false"`;
+    /// `solutionOrder` and `solutionIndents` are the blocks in the
+    /// solution column, top to bottom (1-based, as authored), and their
+    /// indents, each a capped list of `numBlocks` entries, the missing
+    /// value past `numBlocksInSolution`. `correct` says whether the column
+    /// holds exactly the blocks of a solution in an order and indent it
+    /// accepts, and `partialCredit` (1 exactly when correct) how close it
+    /// is. `$p` is the problem itself, read through its props (D46).
+    tags: ["parsons"],
+    flags: [container],
+    sequence: [initialOrder, solutionOrder, solutionIndents],
+    props {
+        numBlocks: by_planner,
+        numBlocksNeeded: by_planner,
+        numBlocksInSolution: by_planner { rendered },
+        shuffle: by_planner { boolean },
+        layout: by_planner { text, rendered },
+        horizontalAlign: choice(&["left", "center", "right"]) { rendered },
+        indentationGraded: by_planner { boolean, rendered },
+        maxIndent: by_planner { rendered, read_by_action },
+        solutionTooShort: by_planner { boolean },
+        solutionTooLong: by_planner { boolean },
+        correct: by_planner { boolean },
+        partialCredit: by_planner,
+        disabled: by_planner { boolean, rendered, read_by_action },
+        // Whether a student changed it: the bridge writes 1 with a
+        // student's write (ADR 0094), and so does `updateArrangement`.
+        valueChanged: by_planner { interactive },
+    }
+    alternate_names {
+        immediateValueChanged: valueChanged,
+        // What the current core records when its answer is submitted.
+        valueToRecordOnSubmit: solutionOrder,
+    }
+    attributes {
+        shuffle: Flag(true),
+        layout: Choice(LAYOUTS),
+        maxIndent: Value,
+        disabled: Flag(false),
+    }
+    actions { updateArrangement: arrange }
+    params { VALUE_CHANGED }
+    planner: Plan(plan),
+}
+
+/// `<block>`: its definition and its planner.
+pub(crate) mod block {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
+    use crate::components::define::*;
+    use crate::error::Result;
+
+    component! {
+        /// `<block>`: one draggable block of a `<parsons>`, a container of
+        /// what it shows. `indent` is its indent in a solution (0 by
+        /// default), `distractor` whether it belongs in none, and `text` its
+        /// content as text. `solutionRow` and `solutionIndent` are where a
+        /// student put it: the row of the solution column, from 1, 0 for not
+        /// in it, and its indent there, essential state its problem's
+        /// `updateArrangement` writes.
+        tags: ["block"],
+        flags: [container],
+        props {
+            indent: by_planner,
+            distractor: by_planner { boolean },
+            text: by_planner { text },
+            solutionRow: by_planner { written_by_action, rendered },
+            solutionIndent: by_planner { written_by_action, rendered },
+        }
+        attributes {
+            indent: Value,
+            distractor: Bool(false),
+        }
+        params { SOLUTION_ROW, SOLUTION_INDENT }
+        planner: Plan(plan),
+    }
+
+    /// Its indent (rounded, 0 when not given), whether it is a distractor, its
+    /// text, and where a student put it: essential, 0 at first. A block
+    /// outside a `<parsons>` is reported, and an empty one.
+    pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        if ctx.enclosing_type() != Some(ComponentType::Parsons) {
+            ctx.warn(
+                "doenet-w0259",
+                "A `<block>` must be a child of `<parsons>`, or of an `<anyOrder>` inside one.",
+            );
+        }
+        let mut wiring = ElemWiring::of(ComponentType::Block);
+        let text = match ctx.children_joined(&mut wiring)? {
+            Some(source) => Wire::from(source),
+            None => Wire::absent(),
+        };
+        if !ctx.has_content() {
+            ctx.warn(
+                "doenet-w0264",
+                "A `<block>` has no content, so a student sees an empty block.",
+            );
+        }
+        let indent = match attrs.indent {
+            Some(source) => {
+                let given = wiring.hidden(source);
+                Wire::computed(OpSpec::Round, vec![given])
+            }
+            None => Wire::constant(0.0),
+        };
+        wiring.set_planned(Planned {
+            indent,
+            distractor: Wire::constant(if attrs.distractor { 1.0 } else { 0.0 }),
+            text,
+            solutionRow: Wire::param(param::SOLUTION_ROW, 0.0),
+            solutionIndent: Wire::param(param::SOLUTION_INDENT, 0.0),
+        });
+        Ok(wiring)
+    }
+}
+
+/// `<anyOrder>`: inside a `<parsons>`, blocks that must sit together in a
+/// solution, in any order among themselves. A container looked through,
+/// as a `<group>` is; its problem reads which blocks are in it.
+pub(crate) mod any_order {
+    use crate::components::define::*;
+
+    component! {
+        /// A rendered container with no props of its own, looked through.
+        tags: ["anyOrder"],
+        flags: [container],
+        structure: Transparent,
+        planner: Props,
+    }
+}
+
+/// The position of a block's `solutionRow`.
+const SOLUTION_ROW: usize = BlockProps::AT.solutionRow;
+/// The position of a block's `solutionIndent`.
+const SOLUTION_INDENT: usize = BlockProps::AT.solutionIndent;
+
+use block::{Attrs as BlockAttrs, Props as BlockProps};
+
+/// What one `<block>` is to its problem, as compiled.
+struct BlockInfo {
+    /// Its ports.
+    inner: Inner,
+    /// Whether it is a distractor.
+    distractor: bool,
+    /// Whether it writes `indent`, and the literal it writes.
+    indent: Option<Option<f64>>,
+    /// The `<anyOrder>` it sits in, by place.
+    group: Option<usize>,
+}
+
+/// The blocks among the problem's children and its `<anyOrder>`s', each
+/// block's segment, and the shuffled start, the column read off the
+/// blocks' rows and its grade (see the module).
+fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let reached = ctx.children_through(|ty| ty == ComponentType::AnyOrder);
+    if reached
+        .iter()
+        .any(|r| r.ty == ComponentType::AnyOrder && r.depth > 0)
+    {
+        ctx.warn(
+            "doenet-w0258",
+            "An `<anyOrder>` cannot be nested inside another `<anyOrder>`.",
+        );
+    }
+    let blocks: Vec<BlockInfo> = reached
+        .iter()
+        .filter(|r| r.ty == ComponentType::Block)
+        .map(|r| {
+            let (distractor, indent) = match &r.record {
+                Some(record) => {
+                    let a = BlockAttrs::of(record);
+                    let literal = a.indent.as_ref().map(|s| {
+                        ctx.source_text(s)
+                            .and_then(|t| t.trim().parse::<f64>().ok())
+                            .map(f64::round)
+                    });
+                    (a.distractor, literal)
+                }
+                None => (false, None),
+            };
+            BlockInfo {
+                inner: r.inner,
+                distractor,
+                indent,
+                group: r.within,
+            }
+        })
+        .collect();
+    let n = blocks.len();
+    if n > MAX_BLOCKS {
+        return Err(Error::Unsupported(format!(
+            "<parsons> of more than {MAX_BLOCKS} blocks"
+        )));
+    }
+    let horizontal = attrs.layout == Some("horizontal");
+    let indent_given = blocks.iter().any(|b| b.indent.is_some());
+    let graded = indent_given && !horizontal;
+    diagnose(ctx, &blocks, horizontal, indent_given);
+
+    // Each block's segment: an `<anyOrder>`'s solution blocks one, each
+    // other solution block one of its own, a distractor 0.
+    let mut segments = Vec::with_capacity(n);
+    let mut segment = 0usize;
+    let mut last_group: Option<usize> = None;
+    for b in &blocks {
+        if b.distractor {
+            segments.push(0.0);
+            continue;
+        }
+        if b.group.is_none() || b.group != last_group {
+            segment += 1;
+        }
+        last_group = b.group;
+        segments.push(segment as f64);
+    }
+    let needed = blocks.iter().filter(|b| !b.distractor).count();
+
+    let mut wiring = ElemWiring::with_list(ComponentType::Parsons, n);
+    let port = |wiring: &mut ElemWiring, b: &BlockInfo, p: Port| wiring.hidden(b.inner.port(p));
+    let rows: Vec<Port> = blocks
+        .iter()
+        .map(|b| port(&mut wiring, b, BlockProps::PORTS.solutionRow))
+        .collect();
+    let placed_indents: Vec<Port> = blocks
+        .iter()
+        .map(|b| port(&mut wiring, b, BlockProps::PORTS.solutionIndent))
+        .collect();
+    let indents: Vec<Port> = blocks
+        .iter()
+        .map(|b| port(&mut wiring, b, BlockProps::PORTS.indent))
+        .collect();
+
+    // The order the blocks start in.
+    let shuffle = match attrs.shuffle {
+        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
+        _ => {
+            return Err(Error::Unsupported(
+                "<parsons shuffle> must be a literal: it decides the order drawn at load".into(),
+            ));
+        }
+    };
+    let mut initial: Vec<Wire> = Vec::with_capacity(n);
+    if shuffle && n > 1 {
+        let draw = wiring.draw(DrawOn {
+            attrs: &[attr::shuffle],
+            children: true,
+        });
+        let mut args = vec![draw];
+        args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
+        let ports = wiring.hidden_vector(VecOp::Shuffle { n: byte(n) }, args);
+        initial.extend(ports.into_iter().map(Wire::own));
+    } else {
+        initial.extend((1..=n).map(|k| Wire::constant(k as f64)));
+    }
+
+    // The column: each block placed as its row then its place in one
+    // number (`row * base + i`), one not placed past every one
+    // (`key / 0`), sorted; the block at each row is the key mod `base`.
+    let base = (n + 1) as f64;
+    let mut placed = Vec::with_capacity(n);
+    let mut keys = Vec::with_capacity(n);
+    for (i, &row) in rows.iter().enumerate() {
+        let is_placed = wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(row)]));
+        let scaled = wiring.hidden(Source::computed_k(OpSpec::Mul, row, base));
+        let key = wiring.hidden(Source::computed_k(OpSpec::Add, scaled, (i + 1) as f64));
+        keys.push(wiring.hidden(Source::computed(OpSpec::Div, vec![key, is_placed])));
+        placed.push(is_placed);
+    }
+    let order: Vec<Port> = if n == 0 {
+        Vec::new()
+    } else {
+        wiring
+            .hidden_vector(
+                VecOp::Sort {
+                    n: byte(n),
+                    decreasing: false,
+                },
+                keys,
+            )
+            .into_iter()
+            .map(|key| {
+                let block = wiring.hidden(Source::computed_k(OpSpec::Mod, key, base));
+                wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, block, n as f64))
+            })
+            .collect()
+    };
+    let count: Wire = if n == 0 {
+        Wire::constant(0.0)
+    } else {
+        Source::vector(
+            VecOp::Reduce {
+                op: Reduction::Sum,
+                n: byte(n),
+            },
+            placed,
+        )
+        .into()
+    };
+    // What each place of the column holds, of the block there.
+    let at_place = |wiring: &mut ElemWiring, place: Port, of: &[Port]| -> Port {
+        let mut args = vec![place];
+        args.extend(of.iter().copied());
+        wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+            args,
+        ))
+    };
+    let placed_indent: Vec<Port> = order
+        .iter()
+        .map(|&k| at_place(&mut wiring, k, &placed_indents))
+        .collect();
+    let segment_consts: Vec<Port> = segments
+        .iter()
+        .map(|&s| wiring.hidden(Source::constant(s)))
+        .collect();
+    let mut credit_args: Vec<Port> = order
+        .iter()
+        .map(|&k| at_place(&mut wiring, k, &segment_consts))
+        .collect();
+    for (k, &place) in order.iter().enumerate() {
+        let score = if graded {
+            let expected = at_place(&mut wiring, place, &indents);
+            let ok = wiring.hidden(Source::computed(
+                OpSpec::Eq,
+                vec![placed_indent[k], expected],
+            ));
+            let half = wiring.hidden(Source::computed_k(OpSpec::Mul, ok, 0.5));
+            wiring.hidden(Source::computed_k(OpSpec::Add, half, 0.5))
+        } else {
+            wiring.hidden(Source::constant(1.0))
+        };
+        credit_args.push(score);
+    }
+    let credit = if n == 0 {
+        wiring.hidden(Source::constant(0.0))
+    } else {
+        wiring.hidden(Source::vector(
+            VecOp::Reduce {
+                op: Reduction::ParsonsCredit {
+                    needed: byte(needed),
+                },
+                n: byte(2 * n),
+            },
+            credit_args,
+        ))
+    };
+
+    // Its largest indent: `maxIndent`, else one more than the largest a
+    // block is given; 1 when that is no integer of at least 1.
+    let max_indent = match attrs.maxIndent {
+        Some(source) => wiring.hidden(source),
+        None => {
+            let largest = if n == 0 {
+                wiring.hidden(Source::constant(0.0))
+            } else {
+                let most = wiring.hidden(Source::vector(
+                    VecOp::Reduce {
+                        op: Reduction::Max,
+                        n: byte(n),
+                    },
+                    indents.clone(),
+                ));
+                wiring.hidden(Source::computed_k(OpSpec::Max, most, 0.0))
+            };
+            wiring.hidden(Source::computed_k(OpSpec::Add, largest, 1.0))
+        }
+    };
+    let integer = wiring.hidden(Source::computed(OpSpec::IsInteger, vec![max_indent]));
+    let at_least_one = wiring.hidden(Source::op(
+        OpSpec::Le,
+        vec![Arg::Const(1.0), Arg::Own(max_indent)],
+    ));
+    let valid = wiring.hidden(Source::computed(OpSpec::Mul, vec![integer, at_least_one]));
+    let which = wiring.hidden(Source::computed_k(OpSpec::Add, valid, 1.0));
+    let one = wiring.hidden(Source::constant(1.0));
+    let max_indent = Source::computed(
+        OpSpec::Vec(VecOp::Choose { n: 2 }),
+        vec![which, one, max_indent],
+    );
+
+    let layout = ctx.intern(if horizontal { "horizontal" } else { "vertical" });
+    let at = Props::PORTS;
+    wiring.set_sequence("initialOrder", initial);
+    wiring.set_sequence(
+        "solutionOrder",
+        order.iter().copied().map(Wire::own).collect(),
+    );
+    wiring.set_sequence(
+        "solutionIndents",
+        placed_indent.iter().copied().map(Wire::own).collect(),
+    );
+    wiring.set_planned(Planned {
+        numBlocks: Wire::constant(n as f64),
+        numBlocksNeeded: Wire::constant(needed as f64),
+        numBlocksInSolution: count,
+        shuffle: Wire::constant(if shuffle { 1.0 } else { 0.0 }),
+        layout: Source::Leaf(Leaf::GivenText(Some(layout))).into(),
+        indentationGraded: Wire::constant(if graded { 1.0 } else { 0.0 }),
+        maxIndent: max_indent.into(),
+        solutionTooShort: Source::computed_k(OpSpec::Lt, at.numBlocksInSolution, needed as f64)
+            .into(),
+        solutionTooLong: Source::op(
+            OpSpec::Lt,
+            vec![Arg::Const(needed as f64), Arg::Own(at.numBlocksInSolution)],
+        )
+        .into(),
+        correct: Source::computed_k(OpSpec::Eq, credit, 1.0).into(),
+        partialCredit: Wire::own(credit),
+        disabled: Wire::scalar(attrs.disabled, GivenId::Attr(attr::disabled, 0)),
+        valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+    });
+    Ok(wiring)
+}
+
+/// The authoring warnings that the structure settles, as the current
+/// core's.
+fn diagnose(ctx: &mut PlanCtx<'_, '_>, blocks: &[BlockInfo], horizontal: bool, indent_given: bool) {
+    let needed = blocks.iter().filter(|b| !b.distractor).count();
+    if needed == 0 {
+        ctx.warn(
+            "doenet-w0255",
+            "This `<parsons>` has no `<block>` that belongs in the solution, so it can never be marked correct. Add at least one `<block>` that is not a distractor.",
+        );
+    }
+    if blocks.iter().any(|b| b.distractor && b.group.is_some()) {
+        ctx.warn(
+            "doenet-w0256",
+            "A distractor `<block>` inside `<anyOrder>` is treated as an ordinary distractor; `<anyOrder>` only groups blocks that belong in the solution.",
+        );
+    }
+    if needed == 1 {
+        ctx.warn(
+            "doenet-w0263",
+            "This `<parsons>` has only one `<block>` that belongs in the solution, so there is nothing for a student to put in order.",
+        );
+    }
+    // An `<anyOrder>` holding a distractor is already reported.
+    let mut groups: Vec<(usize, Option<usize>)> = Vec::new();
+    for b in blocks {
+        let Some(g) = b.group else { continue };
+        let entry = match groups.iter_mut().find(|(id, _)| *id == g) {
+            Some(e) => e,
+            None => {
+                groups.push((g, Some(0)));
+                groups.last_mut().expect("pushed")
+            }
+        };
+        entry.1 = if b.distractor {
+            None
+        } else {
+            entry.1.map(|k| k + 1)
+        };
+    }
+    if groups.iter().any(|&(_, size)| size.is_some_and(|k| k < 2)) {
+        ctx.warn(
+            "doenet-w0262",
+            "An `<anyOrder>` needs at least two blocks that belong in the solution; with fewer it has no effect.",
+        );
+    }
+    if horizontal && indent_given {
+        ctx.warn(
+            "doenet-w0260",
+            "Indentation is not used when `layout` is `horizontal`, so the `indent` of the blocks was ignored.",
+        );
+    }
+}
+
+/// `updateArrangement`: a student's arrangement of the solution column,
+/// `args` its rows top to bottom (each a block's place, from 1, or 0 for a
+/// row left empty) and then as many indents, which marks the problem
+/// changed (ADR 0094). As the current core, an arrangement that is not
+/// one (rows and indents of different lengths, a block twice or none
+/// such, an indent not finite, more than three rows a block) is ignored,
+/// and so is any of a disabled problem; the empty rows after the last
+/// block are dropped and each indent rounded and held from 0 to
+/// `maxIndent`. Each block is requested its row and indent there, 0 and 0
+/// for one not placed.
+fn arrange(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
+    let at = Props::AT;
+    if view.value(at.disabled) == 1.0 || !args.len().is_multiple_of(2) {
+        return Vec::new();
+    }
+    let blocks = blocks_of(view);
+    let n = blocks.len();
+    let (order, indents) = args.split_at(args.len() / 2);
+    let mut seen = vec![false; n + 1];
+    let valid = order.len() <= MAX_ROWS_PER_BLOCK * n
+        && indents.iter().all(|x| x.is_finite())
+        && order.iter().all(|&i| {
+            let ok = i.fract() == 0.0 && i >= 0.0 && i <= n as f64;
+            ok && (i == 0.0 || !std::mem::replace(&mut seen[i as usize], true))
+        });
+    if !valid {
+        return Vec::new();
+    }
+    let max_indent = view.value(at.maxIndent);
+    let mut row = vec![0.0; n];
+    let mut indent = vec![0.0; n];
+    for (r, (&i, &x)) in order.iter().zip(indents).enumerate() {
+        if i == 0.0 {
+            continue;
+        }
+        let k = i as usize - 1;
+        row[k] = (r + 1) as f64;
+        indent[k] = x.round().max(0.0).min(max_indent);
+    }
+    let mut out: Vec<Request> = Vec::with_capacity(2 * n + 1);
+    for (k, &b) in blocks.iter().enumerate() {
+        out.push(view.request_of(b, SOLUTION_ROW, row[k]));
+        out.push(view.request_of(b, SOLUTION_INDENT, indent[k]));
+    }
+    out.push(view.request(at.valueChanged, 1.0));
+    out
+}
+
+/// The problem's blocks, in the order the author wrote them: its
+/// `<block>` children and its `<anyOrder>`s'.
+fn blocks_of(view: &ActionView<'_>) -> Vec<CompIdx> {
+    let mut out = Vec::new();
+    let mut stack: Vec<CompIdx> = view.children().collect();
+    stack.reverse();
+    while let Some(c) = stack.pop() {
+        match view.type_of(c) {
+            ComponentType::Block => out.push(c),
+            ComponentType::AnyOrder => {
+                let at = stack.len();
+                stack.extend(view.children_of(c));
+                stack[at..].reverse();
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+#[cfg(all(test, feature = "testing"))]
+#[path = "parsons.spec.rs"]
+mod spec;

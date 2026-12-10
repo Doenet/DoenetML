@@ -86,6 +86,15 @@ impl ActionView<'_> {
         })
     }
 
+    /// Another component's children, in order: a `<parsons>` reaches the
+    /// blocks of an `<anyOrder>` in it.
+    pub fn children_of(&self, comp: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        self.doc.children(comp).filter_map(|k| match k {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        })
+    }
+
     /// The current value of prop `prop` (a position in its type's table) of
     /// another component, `comp`.
     pub fn value_of(&self, comp: CompIdx, prop: usize) -> f64 {

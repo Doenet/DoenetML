@@ -518,6 +518,10 @@ pub enum Role {
     /// The values an answer records as responses beside its inputs (a
     /// `<considerAsResponses>`, ADR 0098).
     ConsiderAsResponses,
+    // parsons group
+    /// One problem of a `<pretzel>`, whose place among its siblings says
+    /// whether a circuit starts at it.
+    PretzelProblem,
 }
 
 impl Role {
@@ -546,6 +550,8 @@ impl Role {
         Role::ItemList,
         Role::Group,
         Role::ConsiderAsResponses,
+        // parsons group
+        Role::PretzelProblem,
     ];
 }
 

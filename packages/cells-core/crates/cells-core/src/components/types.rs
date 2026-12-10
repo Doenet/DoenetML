@@ -583,6 +583,20 @@ impl ComponentType {
             // markup-text group: a value of text (ADR 0114).
             DisplayDoenetML => value(&[Text]),
 
+            // parsons group
+            // A Parsons problem is read through its props, an object (D46);
+            // its blocks are content; an `<anyOrder>` is typed from what is
+            // written in it, as a `<group>`.
+            Parsons => object(),
+            Block => TypeDecl::Named(Typing::of(Content)),
+            AnyOrder => ByElement,
+            // A pretzel is read through its props, as an answer is; its
+            // problems and their given answers are content; a problem's
+            // box is an input's object, as a fraction input's.
+            Pretzel | PretzelResponse => object(),
+            PretzelArranger => ByElement,
+            PretzelProblem => TypeDecl::Named(Typing::of(Content)),
+
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
         }
