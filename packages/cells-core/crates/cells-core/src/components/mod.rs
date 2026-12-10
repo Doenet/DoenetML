@@ -437,6 +437,13 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // math-operators group
+    /// `<solveEquations>`: the numerical solutions of an equation.
+    SolveEquations => operators::solve_equations::DEFINITION,
+    /// `<convertSetToList>`: a set's distinct entries as a list.
+    ConvertSetToList => operators::convert_set_to_list::DEFINITION,
+    /// `<eigenDecomposition>`: a matrix's eigenvalues and eigenvectors.
+    EigenDecomposition => operators::eigen_decomposition::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

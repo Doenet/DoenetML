@@ -393,6 +393,20 @@ impl ComponentType {
                 ("argumentNumber", Is(Number)),
             ],
             ExtractMathOperator => &[("value", Is(Text))],
+            // math-operators group
+            SolveEquations => &[
+                ("solutions", ListOf(Math)),
+                ("numSolutions", Is(Integer)),
+                ("minVar", Is(Number)),
+                ("maxVar", Is(Number)),
+                ("numDiscretizationPoints", Is(Number)),
+            ],
+            EigenDecomposition => &[
+                ("eigenvalues", ListOf(Math)),
+                ("eigenvectors", ListOf(Vector)),
+                ("numEigenvectors", Is(Integer)),
+            ],
+            ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
             Evaluate => &[
                 ("function", Is(Function)),
                 ("input", Is(Math)),

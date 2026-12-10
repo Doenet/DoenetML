@@ -470,6 +470,67 @@ pub enum SymKind {
         /// Expanded before it is simplified.
         expand: bool,
     },
+    // math-operators group
+    /// Inputs (equation, variable, `minVar`, `maxVar`,
+    /// `numDiscretizationPoints`): the list of the numerical solutions of
+    /// the equation (a math cell) in the variable (a math cell holding a
+    /// symbol), as a `<solveEquations>` searches them
+    /// ([`crate::sym::solve`]); the empty list for no equation.
+    SolveEquations,
+    /// Inputs (math, match, replacement), math cells: the math with the
+    /// symbol `match` holds replaced by the replacement, then `post`: a
+    /// `<substitute>`. The math itself when match or replacement is
+    /// missing, or match is no symbol. Its inverse writes input 0 the
+    /// desired value with the replacement made the match again, when both
+    /// are symbols, the replacement is not in the math and the match not
+    /// in the desired value, as the current core's.
+    Substitute {
+        /// What to do to the result.
+        post: Post,
+    },
+    /// Inputs (text, match, replacement), string ids: the text with every
+    /// match replaced ([`crate::program::text_ops::replace`]): a
+    /// `<substitute type="text">`. The text itself when match or
+    /// replacement is missing. Makes its string.
+    SubstituteText {
+        /// How it finds a match.
+        opts: crate::program::text_ops::ReplaceOpts,
+    },
+    /// Input 0 a math: a set's distinct entries as a list, in order, as
+    /// a `<convertSetToList>`; anything else as it is.
+    SetToList,
+    /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
+    /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
+    /// empty for anything else: an `<eigenDecomposition>`.
+    Eigen,
+    /// Inputs (math, pattern, parameters, excluded matches), math cells:
+    /// whether the math matches the pattern ([`crate::sym::pattern`]), and
+    /// the list of what each parameter matched: two outputs, the list
+    /// first (the empty list for no match), then 1 or 0. A
+    /// `<matchesPattern>`.
+    MatchPattern {
+        /// How it matches.
+        opts: crate::sym::PatternOpts,
+    },
+    /// Inputs (math, math, variable), math cells: 1 when the two are
+    /// factored the same way in the variable
+    /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`.
+    SameFactoring {
+        /// How strictly it compares.
+        opts: crate::sym::FactoringOpts,
+    },
+    /// Input 0 a string id: how many pieces a `<split>` breaks it into
+    /// ([`crate::program::text_ops::split`]); 0 for a missing one.
+    SplitCount {
+        /// How it breaks the text.
+        by: crate::program::text_ops::SplitBy,
+    },
+    /// Inputs (text, index): piece `index` (from 1) of the text, a string
+    /// id it makes; missing past the last.
+    SplitPiece {
+        /// How it breaks the text.
+        by: crate::program::text_ops::SplitBy,
+    },
 }
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
@@ -808,6 +869,7 @@ impl SymKind {
             SymKind::Tally { k, .. } => k as usize,
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
+            SymKind::MatchPattern { .. } => 2,
             SymKind::Interpolate { n } => {
                 1 + crate::sym::interpolate::PIECE_OUT
                     * crate::sym::interpolate::max_pieces(n as usize)
@@ -830,6 +892,7 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            SymKind::Substitute { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
@@ -851,6 +914,9 @@ impl SymKind {
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
                 | SymKind::TextOnBlank
+                // math-operators group
+                | SymKind::SubstituteText { .. }
+                | SymKind::SplitPiece { .. }
         )
     }
 
@@ -881,6 +947,10 @@ impl SymKind {
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
                 | SymKind::MathOperator
+                // math-operators group
+                | SymKind::SubstituteText { .. }
+                | SymKind::SplitCount { .. }
+                | SymKind::SplitPiece { .. }
         )
     }
 
@@ -960,6 +1030,13 @@ impl SymKind {
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
+                // math-operators group
+                | SymKind::SolveEquations
+                | SymKind::Substitute { .. }
+                | SymKind::SetToList
+                | SymKind::Eigen
+                // Its first output, the matches.
+                | SymKind::MatchPattern { .. }
         )
     }
 }
@@ -1131,6 +1208,14 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            // math-operators group
+            OpSpec::Sym(SymKind::SolveEquations) => 5,
+            OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
+            OpSpec::Sym(SymKind::SetToList | SymKind::Eigen) => 1,
+            OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
+            OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
+            OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
+            OpSpec::Sym(SymKind::SplitPiece { .. }) => 2,
             _ => unreachable!(),
         }
     }
@@ -1401,6 +1486,26 @@ mod arity {
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
             OpSpec::Sym(SymKind::MathOnBlank),
+            // math-operators group
+            OpSpec::Sym(SymKind::SolveEquations),
+            OpSpec::Sym(SymKind::Substitute { post: Post::None }),
+            OpSpec::Sym(SymKind::SubstituteText {
+                opts: crate::program::text_ops::ReplaceOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::Eigen),
+            OpSpec::Sym(SymKind::MatchPattern {
+                opts: crate::sym::PatternOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SameFactoring {
+                opts: crate::sym::FactoringOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SplitCount {
+                by: crate::program::text_ops::SplitBy::Letter,
+            }),
+            OpSpec::Sym(SymKind::SplitPiece {
+                by: crate::program::text_ops::SplitBy::Letter,
+            }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1539,12 +1644,22 @@ mod arity {
                     SymKind::TextOnBlank => 72,
                     SymKind::MathOnBlank => 73,
                     SymKind::TextFind { .. } => 74,
+                    // math-operators group
+                    SymKind::SolveEquations => 75,
+                    SymKind::Substitute { .. } => 76,
+                    SymKind::SubstituteText { .. } => 77,
+                    SymKind::SetToList => 78,
+                    SymKind::Eigen => 79,
+                    SymKind::MatchPattern { .. } => 80,
+                    SymKind::SameFactoring { .. } => 81,
+                    SymKind::SplitCount { .. } => 82,
+                    SymKind::SplitPiece { .. } => 83,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 103;
+    const N_TAGS: usize = 112;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

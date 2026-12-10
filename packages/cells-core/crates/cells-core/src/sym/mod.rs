@@ -18,6 +18,12 @@ pub(crate) mod subset;
 pub(crate) mod tape;
 pub(crate) mod tree;
 pub(crate) mod workarounds;
+// math-operators group
+pub(crate) mod eigen;
+pub(crate) mod factoring;
+pub(crate) mod math_ops;
+pub(crate) mod pattern;
+pub(crate) mod solve;
 
 pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
@@ -26,6 +32,9 @@ pub use extract::Extract;
 pub use parse_opts::ParseOpts;
 pub use subset::SubsetPart;
 pub use tree::{Leaf, Shape, Tree};
+// math-operators group
+pub use factoring::FactoringOpts;
+pub use pattern::PatternOpts;
 
 crate::index::index_type! {
     /// An expression in the [`Engine`]: a position in its store. A math

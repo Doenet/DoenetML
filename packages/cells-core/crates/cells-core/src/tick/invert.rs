@@ -487,6 +487,36 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // math-operators group
+                // A `<substitute>`'s value: the replacement made the match
+                // again, written to its math, as the current core's
+                // inverse; the value itself when nothing is substituted.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Substitute { .. }
+                    ) =>
+                {
+                    let inputs = self.program.operands_at(start, 3);
+                    let [h, m, r] = [0, 1, 2].map(|k| self.cells[inputs[k].index()]);
+                    let d = desired[0].unwrap();
+                    let written = if m.is_nan() || r.is_nan() {
+                        Some(d)
+                    } else if h.is_nan() || d.is_nan() {
+                        None
+                    } else {
+                        let [h, m, r, d] = [h, m, r, d].map(Handle::from_value);
+                        crate::sym::math_ops::unsubstitute(self.sym.engine, h, m, r, d)
+                            .map(Handle::to_value)
+                    };
+                    match written {
+                        Some(w) => {
+                            produced.write(inputs[0], w);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // A bound fraction input's box: the value it is bound to
                 // with that part replaced (the blank's parts are blank),
                 // to what it reads; a blank box written blank.

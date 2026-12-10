@@ -448,6 +448,9 @@ impl ComponentType {
             SlopeField | VectorField => object(),
             // What an answer records beside its inputs (ADR 0098).
             ConsiderAsResponses => object(),
+            // math-operators group
+            SolveEquations | EigenDecomposition => object(),
+            ConvertSetToList => value(&[Math]),
 
             // Lists (ADR 0041).
             NumberList
