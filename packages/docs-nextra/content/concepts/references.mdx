@@ -517,8 +517,10 @@ a `<line>{:dn}` or an `<answer>{:dn}`, is still made, with a blank in the
 reference's place, and the error is shown right after it, in the nearest tag
 that can show it: `<math>$nothing + 1</math>{:dn}` is `＿ + 1`, followed by the
 error, and an `<answer>{:dn}` with such a reference in one `<award>{:dn}` keeps
-its input and its other awards. In a `<graph>{:dn}`, the error is shown below
-the graph. A reference in an attribute is the same: the tag is made, with a
+its input and its other awards. A `<p>{:dn}` inside such a tag, such as a
+`<feedback>{:dn}` or a table cell, is no exception: the tag is kept, and the
+error is shown after the outermost one. In a `<graph>{:dn}`, the error is shown
+below the graph. A reference in an attribute is the same: the tag is made, with a
 blank in the reference's place, and the error is shown after it:
 `<point styleNumber="$nothing">(1,2)</point>{:dn}` is the point (1,2), and
 `<case condition="$nothing">{:dn}` is never true. The error is decided when the

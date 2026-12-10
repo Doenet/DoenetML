@@ -25,7 +25,8 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
     the tag of its component doesn't have and a literal index below 1 are errors, bare or on a
     tag (`e0104`–`e0106`), **done by #TBD** (part of #2674): shown in place where the parent can
     show an error, and otherwise after the outermost tag holding it that can't (a `<math>`, a
-    list, an `<answer>`), which is made with a blank in the reference's place. **Known violation** (#2674):
+    list, an `<answer>`, a `<feedback>` or table cell holding the `<p>`), which is made with a
+    blank in the reference's place. **Known violation** (#2674):
     the others (an index into a group of several, a property after one, a name after a
     collection, a literal index past a fixed end, an index after a property's value, a step
     after a property's value or an index) are warnings today, shown as a blank.
