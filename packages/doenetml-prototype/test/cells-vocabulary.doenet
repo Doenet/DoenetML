@@ -351,3 +351,29 @@
 <!-- parsons viewer group -->
 <parsons name="pz"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
 <answer><award><when>$pz.correct</when></award></answer>
+<!-- values viewer group: values, chemistry, markup and math operators -->
+<section>
+    <p>Old <delete>gone</delete> new <insert>added</insert>.</p>
+    <givenAnswer><p>3</p></givenAnswer>
+    <graph><shortDescription>a point</shortDescription><description><p>A point at (1, 2).</p></description>
+        <annotations><annotation ref="$vP" text="a point"/></annotations>
+        <point name="vP">(1,2)</point>
+    </graph>
+    <spreadsheet><cellBlock><row><cell>a</cell><cell>b</cell></row></cellBlock></spreadsheet>
+    <p><lorem generateWords="3"/></p>
+    <p><displayDoenetML><math>x+1</math></displayDoenetML></p>
+    <p><atom name="vO" symbol="O"/>, <ion symbol="Na"/>, <ionicCompound><ion symbol="Na"/><ion symbol="Cl"/></ionicCompound>,
+        <electronConfiguration>1s^2 2s^2</electronConfiguration>, $vO.electronConfiguration</p>
+    <orbitalDiagram>(ud) (u,u)</orbitalDiagram>
+    <p>$vO.orbitalDiagram</p>
+    <orbitalDiagramInput prefill="(u,d)" prefillLabel="1s"><label>Diagram</label></orbitalDiagramInput>
+    <p><substitute match="x" replacement="y">x^2</substitute>, <substitute type="text" match="a" replacement="b">a</substitute>,
+        <convertSetToList>{1,2}</convertSetToList>, <matchesPattern pattern="()^2">y^2</matchesPattern>,
+        <hasSameFactoring>(x+1)(x+2) <math>(x+2)(x+1)</math></hasSameFactoring>, <split splitBy="word">a b</split></p>
+    <p><solveEquations name="vS">x^2 = 1</solveEquations>$vS.solutions,
+        <eigenDecomposition name="vE"><matrix><row>2 0</row><row>0 3</row></matrix></eigenDecomposition>$vE.eigenvalues,
+        <series name="vSr">1 2 3</series>$vSr.median,
+        <periodicSet offsets="1" period="2"/></p>
+    <odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
+    <chart type="bar" categories="A B" shortDescription="Two bars">4 9</chart>
+</section>

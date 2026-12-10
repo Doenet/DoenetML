@@ -78,3 +78,6 @@ export * from "./animate-from-sequence";
 export * from "./graph-cobweb-polyline";
 export * from "./graph-pegboard";
 export * from "./graph-region";
+// values viewer group
+export * from "./chart";
+export * from "./orbital-diagram-input";

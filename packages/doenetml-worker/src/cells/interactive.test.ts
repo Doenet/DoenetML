@@ -194,6 +194,19 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { pointCoords: { 0: [1, 0] } },
         ],
     },
+    // values viewer group
+    orbitalDiagramInput: {
+        addRow: [{}],
+        removeRow: [{}],
+        addBox: [{}],
+        removeBox: [{}],
+        addUpArrow: [{}],
+        addDownArrow: [{}],
+        removeArrow: [{}],
+        updateRowText: [{ newValue: "2p" }],
+        selectRow: [{ index: 1 }, { index: 0 }],
+        selectBox: [{ index: 1 }, { index: 0 }],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -292,6 +305,9 @@ const DOC = `
 <number name="anim">1</number>
 <animateFromSequence name="afs" target="$anim" from="1" to="5"/>
 <module name="mod"><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>
+<orbitalDiagramInput name="odi" prefill="(u,d) (u)" prefillLabel="1s 2s"><label>Diagram</label></orbitalDiagramInput>
+<odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
+<chart type="bar">1 $n</chart>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -444,6 +460,12 @@ const EXPECTED_READS = [
     "cobwebPolyline.samples",
     "cobwebPolyline.variable",
     "cobwebPolyline.draggable",
+    // values viewer group
+    "orbitalDiagramInput.rows",
+    "orbitalDiagramInput.selectedRowIndex",
+    "orbitalDiagramInput.selectedBoxIndex",
+    "odeSystem.latex",
+    "chart.type",
 ];
 
 beforeAll(async () => {

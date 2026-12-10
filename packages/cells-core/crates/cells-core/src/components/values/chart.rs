@@ -23,7 +23,8 @@ component! {
     default_prop: values,
     props {
         numValues: list_len,
-        r#type: by_planner,
+        // Read by the viewer, which names the chart by it.
+        r#type: by_planner { rendered },
         numSeries: by_planner,
         hide: display,
     }

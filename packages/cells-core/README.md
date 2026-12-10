@@ -213,6 +213,21 @@ The rest of the current core's tags:
   `maxNumColumns`; the problem order drawn from the seed; scored and submitted
   as an answer is, also under a section-wide check work.
 
+The prototype viewer draws these through the bridge
+(`packages/doenetml-worker/src/cells`): a `parsons` as the current viewer
+does (drag, keyboard, indentation); a `pretzel` from its `problemOrder` and
+`answerProblems`, each place a problem's statement and box beside another
+problem's given answer; a `paginator`'s current page and its
+`paginatorControls`; the number line of a `subsetOfRealsInput`; a
+`codeEditor` (no results: the core runs no DoenetML it holds); an
+`orbitalDiagramInput`; the regions, from functions the core samples
+(`samples1`, `samples2`), a `pegboard`, and a `cobwebPolyline` and its
+function; an `odeSystem` as display math; and a `chart` as a table of its
+values. An `animateFromSequence` draws nothing: its renderer is its clock,
+pressing `advanceAnimation` (ADR 0116). `periodicSet`, `solveEquations`,
+`eigenDecomposition`, `series` and `regionHalfPlane` draw nothing, as in the
+current viewer.
+
 ## Running locally
 
 - `npm test`: builds `@doenet/parser`, then `cargo test --workspace`

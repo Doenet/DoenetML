@@ -1362,6 +1362,12 @@ export function cobwebVertexLabel(i: number, variable: string): string {
     }
     return `(${variable}_{${i / 2}}, ${variable}_{${i / 2}})`;
 }
+/** Whether a `<substitute>` is a text one (`type="text"`): its value
+ * holds text. */
+function substitutesText(table: CellsTable, c: number): boolean {
+    const cell = table.cell(c, "value");
+    return cell !== undefined && table.core.cell_holds(cell) === "text";
+}
 
 export const CONTRACTS: Record<string, Contract> = {
     document: {},
@@ -1852,15 +1858,19 @@ export const CONTRACTS: Record<string, Contract> = {
     isBetween: BOOLEAN_OPERATOR,
     // math-operators group: a math with a match replaced, a set's
     // distinct entries, and two tests; a text substitute is a text.
-    substitute: OPERATOR_VALUE,
+    // `<substitute type="text">` is a type of its own whose tag is
+    // `substitute` too, so the two are told apart by what the value holds.
+    substitute: {
+        name: (table, c) => (substitutesText(table, c) ? "text" : "substitute"),
+        props: (r, c, inGraph) =>
+            substitutesText(r.table, c)
+                ? { value: r.text(c, "value") }
+                : OPERATOR_VALUE.props!(r, c, inGraph),
+        noChildren: true,
+    },
     convertSetToList: OPERATOR_VALUE,
     hasSameFactoring: BOOLEAN_OPERATOR,
     matchesPattern: BOOLEAN_OPERATOR,
-    substituteText: {
-        name: () => "text",
-        props: (r, c) => ({ value: r.text(c, "value") }),
-        noChildren: true,
-    },
     // Geometry: rays, vectors, rectangles, regular polygons and angles. A
     // ray and the polygons are drawn only in a graph, and send nothing
     // elsewhere.
@@ -2455,6 +2465,30 @@ export const CONTRACTS: Record<string, Contract> = {
         },
         noChildren: true,
     }),
+    // values viewer group
+    // An ODE system is the display math of its `latex`, the system and
+    // its initial conditions as aligned rows, as the current viewer draws
+    // it (`renderMode` "align"); its right-hand sides and solutions are
+    // what it is made of, never drawn.
+    odeSystem: {
+        name: () => "math",
+        props: (r, c) => ({ latex: r.text(c, "latex"), renderMode: "align" }),
+        noChildren: true,
+    },
+    // A chart: the current viewer draws it with PreFigure, which this
+    // core cannot drive, so it is a table of its values, its children,
+    // named by its type and headed by its `categories` as written. With no
+    // type (the core has warned) nothing is drawn, as the current viewer
+    // draws nothing.
+    chart: {
+        props: (r, c) => ({
+            chartType: r.missing(c, "type") ? null : r.text(c, "type") || null,
+            categories: (r.table.attr(c, "categories") ?? "")
+                .split(/\s+/)
+                .filter((s) => s !== ""),
+            shortDescription: shortDescription(r.table, c),
+        }),
+    },
 };
 
 // pretzel viewer group
@@ -2634,6 +2668,54 @@ for (const type of ["text", "number", "image"]) {
             ...(props ? props(r, c, inGraph) : {}),
             clickTarget: r.table.core.click_target(c) as boolean,
         }),
+    };
+}
+
+// values viewer group
+// An atom's `orbitalDiagram` and `electronConfiguration` referred to by
+// prop (`$o.orbitalDiagram`) are, to the core, a text and a math value;
+// the current core makes them an `<orbitalDiagram>` and an
+// `<electronConfiguration>` (`Atom.js`), and so are they drawn here: a
+// diagram, and math whose products are spaces (the current core's
+// `ElectronConfiguration` latex). The reference's value cell is the
+// atom's prop cell itself.
+function atomProp(table: CellsTable, c: number): string | null {
+    const owner = table.core.settings_from(c);
+    if (owner === undefined || owner === null) return null;
+    if (table.componentType(owner) !== "atom") return null;
+    const cell = table.cell(c, "value");
+    if (cell === undefined) return null;
+    for (const prop of ["orbitalDiagram", "electronConfiguration"]) {
+        if (table.cell(owner, prop) === cell) return prop;
+    }
+    return null;
+}
+for (const type of ["text", "mathValue"]) {
+    const contract = CONTRACTS[type];
+    CONTRACTS[type] = {
+        ...contract,
+        name: (table, c, inGraph) => {
+            const prop = atomProp(table, c);
+            if (prop === "orbitalDiagram") return "orbitalDiagram";
+            if (prop === "electronConfiguration") return "math";
+            return contract.name?.(table, c, inGraph) ?? table.tag(c);
+        },
+        props: (r, c, inGraph) => {
+            const prop = atomProp(r.table, c);
+            if (prop === "orbitalDiagram") {
+                return { value: diagramRows(r.text(c, "value")) };
+            }
+            if (prop === "electronConfiguration") {
+                return {
+                    latex: r
+                        .exprLatex(c, "value")
+                        .replace(/\\,/g, "")
+                        .replace(/\\cdot/g, "~"),
+                    renderMode: "inline",
+                };
+            }
+            return contract.props?.(r, c, inGraph) ?? {};
+        },
     };
 }
 
@@ -2902,6 +2984,9 @@ export const BLOCKS = new Set([
     // inputs viewer group
     "subsetOfRealsInput",
     "codeEditor",
+    // values viewer group: display math, as an `<md>` is; a chart.
+    "odeSystem",
+    "chart",
 ]);
 
 /** Component types with no view of their own. */
@@ -2944,4 +3029,16 @@ export const OMITTED = new Set([
     // A half-plane a point may be constrained to, drawn nowhere, as in
     // the current core (no renderer).
     "regionHalfPlane",
+    // values viewer group
+    // Values the core renders nothing of (`renders: Never`), as the
+    // current viewer draws nothing of them: their references (`$s.solutions`,
+    // `$e.eigenvalues`, `$sr.median`) are drawn by their own types.
+    "solveEquations",
+    "eigenDecomposition",
+    "series",
+    // A periodic set, which the current viewer draws nothing of either
+    // (`PeriodicSet.js` has no renderer): it is compared, not shown. The
+    // LaTeX the engine writes of it (`\operatorname{discrete_infinite_set}`)
+    // is no notation a reader could read.
+    "periodicSet",
 ]);
