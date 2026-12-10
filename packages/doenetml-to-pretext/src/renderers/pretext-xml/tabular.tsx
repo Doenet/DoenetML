@@ -23,9 +23,9 @@ import { printedColumnWidths } from "./column-widths";
  *    PreTeXt has no writing-direction-relative alignment, so this assumes a
  *    left-to-right document — the same assumption the rest of the PreTeXt
  *    export already makes.
- *  - **Columns.** DoenetML's `<col>` children have no renderer of their own;
- *    the `<tabular>` carries their settings in `columnSpecs`, and the `<col>`
- *    elements are written back out here, ahead of the rows, which is where
+ *  - **Columns.** DoenetML's `<column>` children have no renderer of their
+ *    own; the `<tabular>` carries their settings in `columnSpecs`, and PreTeXt
+ *    `<col>` elements are written out here, one per column, ahead of the rows, which is where
  *    PreTeXt's schema wants them. Their widths are rescaled for print, and
  *    the cells in columns with widths are set as paragraphs, so that PreTeXt
  *    applies them (see `Tabular` and `Cell`).

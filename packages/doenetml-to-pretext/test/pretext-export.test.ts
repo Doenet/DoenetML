@@ -1289,9 +1289,9 @@ describe("Pretext export", async () => {
         // padding around each of the two columns with a width, and 30% and
         // 50% are shares of the rest. The A/B labels stay bare.
         source = `<spreadsheet minNumRows="1" minNumColumns="4" hiddenColumns="3">
-  <col width="30%" />
-  <col />
-  <col width="10%" />
+  <column width="30%" />
+  <column />
+  <column width="10%" />
   <column colNum="B" width="50%" />
   <column colNum="D" width="80px" />
   <row><cell>a</cell></row>
@@ -1311,13 +1311,13 @@ describe("Pretext export", async () => {
         // row labels, after the labels' 12.5%. Every cell of a column with a
         // width is a paragraph, which is what makes PreTeXt apply the width.
         source = `<spreadsheet minNumRows="1" minNumColumns="2" columnHeaders="false" rowHeaders="false">
-  <col width="35%" />
-  <col width="65%" />
+  <column width="35%" />
+  <column width="65%" />
   <row><cell>Candidates:</cell></row>
 </spreadsheet>
 <spreadsheet minNumRows="1" minNumColumns="2" columnHeaders="false" width="400px">
-  <col width="40%" />
-  <col width="60%" />
+  <column width="40%" />
+  <column width="60%" />
   <row><cell>Candidates:</cell></row>
 </spreadsheet>`;
         expect(await coreRunner.processToFlatDastAsFragment(source))
@@ -1332,8 +1332,8 @@ describe("Pretext export", async () => {
         // than LaTeX needs for the number "10" and the padding around it, so
         // the row-number column gets what it needs instead.
         source = `<spreadsheet minNumRows="10" minNumColumns="2" columnHeaders="false" width="1000px">
-  <col width="35%" />
-  <col width="65%" />
+  <column width="35%" />
+  <column width="65%" />
 </spreadsheet>`;
         const result = await coreRunner.processToFlatDastAsFragment(source);
         expect(result).toMatch(
@@ -1344,9 +1344,9 @@ describe("Pretext export", async () => {
     it("spreadsheet widths over 100% are scaled to fit", async () => {
         // PreTeXt refuses a tabular whose `<col>` widths add up to over 100%.
         source = `<spreadsheet minNumRows="1" minNumColumns="3" columnHeaders="false">
-  <col width="60%" />
-  <col width="30%" />
-  <col width="60%" />
+  <column width="60%" />
+  <column width="30%" />
+  <column width="60%" />
   <row><cell>a</cell></row>
 </spreadsheet>`;
         expect(
@@ -1361,7 +1361,7 @@ describe("Pretext export", async () => {
         // padding alone, leaving the widths nothing; they are written as
         // plain columns rather than as zero or negative widths.
         source = `<spreadsheet minNumRows="1" minNumColumns="30" columnHeaders="false" rowHeaders="false">
-  ${Array(30).fill('<col width="3%" />').join("")}
+  ${Array(30).fill('<column width="3%" />').join("")}
   <row><cell>a</cell></row>
 </spreadsheet>`;
         const result = await coreRunner.processToFlatDastAsFragment(source);
@@ -1371,7 +1371,7 @@ describe("Pretext export", async () => {
 
     it("spreadsheet without a percentage width writes no <col>", async () => {
         source = `<spreadsheet minNumRows="1" minNumColumns="2" columnHeaders="false" rowHeaders="false">
-  <col width="80px" />
+  <column width="80px" />
   <row><cell>a</cell></row>
 </spreadsheet>`;
         expect(
@@ -1896,10 +1896,10 @@ describe("Pretext export", async () => {
         );
     });
 
-    it("<col> is written back out ahead of the rows", async () => {
+    it("<column> settings are written out as <col>s ahead of the rows", async () => {
         source = `<tabular>
-  <col width="25%" topBorder="major" />
-  <col width="15%" hAlign="end" endBorder="minor" />
+  <column width="25%" topBorder="major" />
+  <column width="15%" hAlign="end" endBorder="minor" />
   <row>
     <cell>Pennsylvania</cell>
     <cell>19</cell>
@@ -1918,9 +1918,9 @@ describe("Pretext export", async () => {
         // would count that column as 20%; a cell that already holds a
         // paragraph, directly or through a `<div>`, is left as it is.
         source = `<tabular>
-  <col width="30%" />
-  <col width="70%" />
-  <col />
+  <column width="30%" />
+  <column width="70%" />
+  <column />
   <row><cell>a</cell><cell><p>b</p></cell><cell>c</cell></row>
   <row><cell colSpan="2">ab</cell><cell>c</cell></row>
   <row><cell>a</cell><cell colSpan="2">bc</cell></row>
@@ -1939,19 +1939,19 @@ describe("Pretext export", async () => {
         // tenth-width tabular the padding of three columns alone fills the
         // box, so the widths are dropped and the cells left bare.
         source = `<tabular width="50%">
-  <col width="50%" />
-  <col width="50%" />
+  <column width="50%" />
+  <column width="50%" />
   <row><cell>a</cell><cell>b</cell></row>
 </tabular>
 <tabular>
-  <col width="80%" />
-  <col width="40%" />
+  <column width="80%" />
+  <column width="40%" />
   <row><cell>a</cell><cell>b</cell></row>
 </tabular>
 <tabular width="10%">
-  <col width="30%" />
-  <col width="30%" />
-  <col width="30%" />
+  <column width="30%" />
+  <column width="30%" />
+  <column width="30%" />
   <row><cell>a</cell><cell>b</cell><cell>c</cell></row>
 </tabular>`;
         expect(await coreRunner.processToFlatDastAsFragment(source))
@@ -1964,7 +1964,7 @@ describe("Pretext export", async () => {
 
     it("a setting a cell only inherited is written once, on the element that set it", async () => {
         source = `<tabular hAlign="center">
-  <col hAlign="end" />
+  <column hAlign="end" />
   <row>
     <cell>a</cell>
     <cell>b</cell>
@@ -1982,8 +1982,8 @@ describe("Pretext export", async () => {
 
     it("a spanning cell's trailing border comes from the last column it covers", async () => {
         source = `<tabular>
-  <col hAlign="center" endBorder="minor" />
-  <col hAlign="end" endBorder="major" />
+  <column hAlign="center" endBorder="minor" />
+  <column hAlign="end" endBorder="major" />
   <row>
     <cell colSpan="2">A</cell>
   </row>
@@ -2023,7 +2023,7 @@ describe("Pretext export", async () => {
         // describes has 1001 columns; writing `colspan="2000000"` into it
         // would contradict the `<col>` list written alongside.
         source = `<tabular>
-  <col hAlign="end" />
+  <column hAlign="end" />
   <row>
     <cell colSpan="2000000">a</cell>
     <cell>b</cell>

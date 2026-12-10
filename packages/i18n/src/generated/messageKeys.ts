@@ -723,6 +723,7 @@ export type MessageKey =
     | "parsons-single-solution-block"
     | "parsons-empty-block"
     | "parsons-duplicate-blocks"
+    | "tabular-column-cells-ignored"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1512,6 +1513,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-single-solution-block",
     "parsons-empty-block",
     "parsons-duplicate-blocks",
+    "tabular-column-cells-ignored",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -1,4 +1,4 @@
-import { normalizeIndex } from "../utils/table";
+import { normalizeIndex, placeColumns } from "../utils/table";
 import { textToAst } from "../utils/math";
 import BlockComponent from "./abstract/BlockComponent";
 import {
@@ -137,10 +137,6 @@ export default class Spreadsheet extends BlockComponent {
                 componentTypes: ["cellBlock"],
             },
             {
-                group: "cols",
-                componentTypes: ["col"],
-            },
-            {
                 group: "dataFrames",
                 componentTypes: ["dataFrame"],
             },
@@ -188,17 +184,14 @@ export default class Spreadsheet extends BlockComponent {
             },
         };
 
-        // One entry per column, left to right, through the last column that
-        // has a `<col>` or a `<column>` with a width: a `componentSize`, or
-        // `null` for a column with no width. Widths come from two places,
-        // which spell the attribute identically:
-        //  - `<col width="…">` children, as in a `<tabular>`, the nth `<col>`
-        //    applying to the nth column. Every `<col>` counts, including an
-        //    empty placeholder, because that is how one reaches column 3.
-        //  - `<column width="…">` children, at the column they are placed in
-        //    (`colNum`, or one past the previous `<column>`, matching
-        //    `determineCellMapping`). These win over a `<col>` for the same
-        //    column. A `<column>` inside a `<cellBlock>` is not consulted.
+        // One entry per column, left to right, through the last column a
+        // `<column>` lands at: a `componentSize`, or `null` for a column with
+        // no width. A `<column>` lands at its `colNum`, or one past the
+        // previous `<column>` (`placeColumns`, matching
+        // `determineCellMapping`), so empty `<column />` placeholders reach
+        // column 3 just as `<column colNum="3" />` does. When two `<column>`s
+        // land at the same column, the later width wins. A `<column>` inside a
+        // `<cellBlock>` is not consulted.
         // A width that is not positive counts as no width. Handsontable reads
         // a zero width as "use the default" and draws a negative one at some
         // other size, while stretching still sizes the other columns around
@@ -206,11 +199,6 @@ export default class Spreadsheet extends BlockComponent {
         stateVariableDefinitions.columnWidths = {
             forRenderer: true,
             returnDependencies: () => ({
-                colChildren: {
-                    dependencyType: "child",
-                    childGroups: ["cols"],
-                    variableNames: ["width"],
-                },
                 columnChildren: {
                     dependencyType: "child",
                     childGroups: ["columns"],
@@ -218,27 +206,19 @@ export default class Spreadsheet extends BlockComponent {
                 },
             }),
             definition({ dependencyValues }) {
-                const usable = (width) =>
-                    width != null && width.size > 0 ? width : null;
-                const columnWidths = dependencyValues.colChildren.map((col) =>
-                    usable(col.stateValues.width),
-                );
-                let nextColIndex = 0;
-                for (const column of dependencyValues.columnChildren) {
-                    let colIndex = normalizeIndex(column.stateValues.colNum);
-                    if (colIndex === undefined) {
-                        colIndex = nextColIndex;
+                const { columnChildren } = dependencyValues;
+                const colIndices = placeColumns(columnChildren);
+                const columnWidths = [];
+                for (const [i, column] of columnChildren.entries()) {
+                    const colIndex = colIndices[i];
+                    if (colIndex === null) {
+                        continue;
                     }
-                    nextColIndex = colIndex + 1;
-                    const width = usable(column.stateValues.width);
-                    if (
-                        width != null &&
-                        Number.isInteger(colIndex) &&
-                        colIndex >= 0
-                    ) {
-                        while (columnWidths.length < colIndex) {
-                            columnWidths.push(null);
-                        }
+                    while (columnWidths.length <= colIndex) {
+                        columnWidths.push(null);
+                    }
+                    const width = column.stateValues.width;
+                    if (width != null && width.size > 0) {
                         columnWidths[colIndex] = width;
                     }
                 }
@@ -326,8 +306,8 @@ export default class Spreadsheet extends BlockComponent {
                     numColumns = 4;
                 }
                 // Every column `columnWidths` reaches exists even if it is
-                // still empty, an empty `<col />` placeholder included, as a
-                // `<col>` makes a column of a `<tabular>`.
+                // still empty, an empty `<column />` placeholder included, as
+                // a `<column>` makes a column of a `<tabular>`.
                 numColumns = Math.max(
                     numColumns,
                     dependencyValues.columnWidths.length,

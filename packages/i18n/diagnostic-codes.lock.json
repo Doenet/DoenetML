@@ -401,5 +401,6 @@
     "doenet-w0262": "parsons-any-order-too-few",
     "doenet-w0263": "parsons-single-solution-block",
     "doenet-w0264": "parsons-empty-block",
-    "doenet-w0265": "parsons-duplicate-blocks"
+    "doenet-w0265": "parsons-duplicate-blocks",
+    "doenet-w0266": "tabular-column-cells-ignored"
 }

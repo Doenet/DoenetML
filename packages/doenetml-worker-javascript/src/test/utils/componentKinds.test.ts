@@ -101,7 +101,6 @@ const OBJECTS: Record<string, string[]> = {
     case: ["case", "else"],
     cellBlock: ["cellBlock"],
     choice: ["choice"],
-    col: ["col"],
     considerAsResponses: ["considerAsResponses"],
     constrainTo: ["constrainTo"],
     constrainToGraph: ["constrainToGraph"],

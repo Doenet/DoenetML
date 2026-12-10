@@ -178,8 +178,8 @@ individual `<cell>{:dn}` children.
 
 ```doenet-editor-horiz
 <spreadsheet columnHeaders="false" rowHeaders="false" minNumColumns="2">
-  <col width="35%" />
-  <col width="65%" />
+  <column width="35%" />
+  <column width="65%" />
   <row><cell fixed>Candidates:</cell></row>
   <row><cell fixed>Voters:</cell></row>
   <row><cell fixed>Outcome:</cell></row>
@@ -189,13 +189,14 @@ individual `<cell>{:dn}` children.
 
 
 Without widths, each column is sized to fit its contents, so a column left
-empty for students to type into is drawn narrow. A [`<col>{:dn}`](col) per
-column sets the widths, exactly as it does in a [`<tabular>{:dn}`](tabular):
-the `<col>{:dn}` components apply to the columns in order, and each `width` is
-a percentage of the width of the spreadsheet (beside the row numbers, when they
-are shown). A column that is already written out as a
-[`<column>{:dn}`](column_table) can instead take the same `width` attribute
-itself. The spreadsheet still has at least `minNumColumns` columns, $4$ by
+empty for students to type into is drawn narrow. A
+[`<column>{:dn}`](column_table) per column sets the widths, exactly as it does
+in a [`<tabular>{:dn}`](tabular): each `<column>{:dn}` without a `colNum` lands
+one column past the previous one, and each `width` is a percentage of the width
+of the spreadsheet (beside the row numbers, when they are shown). A
+`<column>{:dn}` sets only the width of its column, whether or not it holds
+cells: its `hAlign`, `topBorder` and `endBorder` have no effect in a
+spreadsheet. The spreadsheet still has at least `minNumColumns` columns, $4$ by
 default, so set `minNumColumns` when the widths are meant to share the
 spreadsheet among fewer columns; otherwise the extra columns are added beyond
 the widths and the spreadsheet scrolls sideways.
