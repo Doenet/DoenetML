@@ -1973,6 +1973,32 @@ export const CONTRACTS: Record<string, Contract> = {
             time: 0,
         }),
     },
+    // markup-text group
+    // Deleted and inserted text: no props, each drawn by its own tag.
+    delete: {},
+    insert: {},
+    // A solution named "Answer" (the current core's `GivenAnswer` extends
+    // `Solution`), revealed by the reader (`revealSolution`).
+    givenAnswer: {
+        name: () => "solution",
+        props: (r, c) => ({
+            open: r.bool(c, "open"),
+            canBeClosed: true,
+            sectionName: "Answer",
+            hide: false,
+        }),
+    },
+    // Its children's DoenetML, drawn as a text (ADR 0114).
+    displayDoenetML: {
+        name: () => "text",
+        props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
+    },
+    // Placeholder text: its items are texts, each a paragraph, a sentence
+    // or a word (`unit` 2, 1 or 0; ADR 0114).
+    lorem: {
+        props: (r, c) => ({ paragraphs: r.num(c, "unit") === 2 }),
+    },
 };
 
 // A container's section-wide check work (ADR 0097), when it is under one
@@ -2236,6 +2262,9 @@ export const TRANSPARENT = new Set([
     "sortIndices",
     "tally",
     "binCounts",
+    // markup-text group
+    // A block of a spreadsheet's rows, drawn as the rows.
+    "cellBlock",
 ]);
 
 /** Component types that show what they produce as a list, items
@@ -2316,6 +2345,8 @@ export const BLOCKS = new Set([
     "article",
     "book",
     "page",
+    // markup-text group
+    "givenAnswer",
 ]);
 
 /** Component types with no view of their own. */
@@ -2342,4 +2373,11 @@ export const OMITTED = new Set([
     "stylePalette",
     // A document's variant settings, read at load (ADR 0085).
     "variantControl",
+    // markup-text group
+    // A long description, as a short one: the prototype draws neither.
+    "description",
+    // A graph's accessibility annotations, which the current core draws
+    // nothing for either.
+    "annotations",
+    "annotation",
 ]);

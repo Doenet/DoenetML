@@ -602,6 +602,18 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     number: coreActs(["numberClicked", "numberFocused"]),
     label: coreActs(["labelClicked", "labelFocused"]),
     image: coreActs(["imageClicked", "imageFocused"]),
+    // markup-text group
+    // A solution named "Answer", revealed and closed as a solution is.
+    givenAnswer: {
+        revealSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 1]],
+        }),
+        closeSolution: (t, c) => ({
+            kind: "request",
+            pairs: [[cellOf(t, c, "open"), 0]],
+        }),
+    },
 };
 
 // A container's button submitting every answer it holds (ADR 0097): the
