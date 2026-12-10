@@ -188,6 +188,11 @@ import Description from "./components/Description";
 import StickyGroup from "./components/StickyGroup";
 import Pretzel from "./components/Pretzel";
 import PretzelArranger from "./components/PretzelArranger";
+import Matching from "./components/Matching";
+import MatchingItem from "./components/MatchingItem";
+import Premise from "./components/Premise";
+import Response from "./components/Response";
+import Match from "./components/Match";
 import Cascade from "./components/Cascade";
 import Page from "./components/Page";
 import DynamicChildren from "./components/DynamicChildren";
@@ -411,6 +416,11 @@ const componentTypeArray = [
     StickyGroup,
     Pretzel,
     PretzelArranger,
+    Matching,
+    MatchingItem,
+    Premise,
+    Response,
+    Match,
     Cascade,
     Page,
     DynamicChildren,

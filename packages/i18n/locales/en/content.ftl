@@ -270,6 +270,14 @@ answer-submit-label = Check Work
 answer-submit-label-no-correctness = Submit Response
 
 
+## Matching
+##
+## The headings of the two columns of a `<matching>` problem: the items the
+## reader matches, and what they are matched to.
+matching-premises-label = Items
+matching-responses-label = Matches
+
+
 ## Sectional blocks
 ##
 ## The word a sectional block calls itself, which the reader sees in its

@@ -191,17 +191,6 @@ export function useMathSlots({
 }) {
     const rootRef = useRef<HTMLSpanElement>(null);
 
-    const slotElementId = useCallback(
-        (componentIdx: number) => `${rootId}_mathSlot_${componentIdx}`,
-        [rootId],
-    );
-
-    // A reserved box is found by the `_mathSlot_` in its id, so the marker's
-    // id keeps clear of that substring.
-    const slotBaselineElementId = useCallback(
-        (componentIdx: number) => `${rootId}_mathBaseline_${componentIdx}`,
-        [rootId],
-    );
     // Coordinates are read against the layer, not the root. The root is an
     // inline box, so when an expression sits in running text its border box is
     // the union of its line fragments, while an absolutely positioned child
@@ -244,6 +233,25 @@ export function useMathSlots({
                 embeddedComponentIndices.includes(componentIdx),
             ),
         [template, embeddedComponentIndices],
+    );
+
+    // A slot's ids count the slots of this expression in order (1, 2, …)
+    // rather than carry the input's component index: that index counts up
+    // through the whole document in the order it was written, which would
+    // give that order away where the page hides it (the items of a
+    // `<matching>`).
+    const slotElementId = useCallback(
+        (componentIdx: number) =>
+            `${rootId}_mathSlot_${componentIndices.indexOf(componentIdx) + 1}`,
+        [rootId, componentIndices],
+    );
+
+    // A reserved box is found by the `_mathSlot_` in its id, so the marker's
+    // id keeps clear of that substring.
+    const slotBaselineElementId = useCallback(
+        (componentIdx: number) =>
+            `${rootId}_mathBaseline_${componentIndices.indexOf(componentIdx) + 1}`,
+        [rootId, componentIndices],
     );
 
     const slotLabel = useCallback(
