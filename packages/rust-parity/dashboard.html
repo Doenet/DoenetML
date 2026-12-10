@@ -533,6 +533,7 @@
     <nav class="jump" aria-label="Sections">
         <a href="#overview">Overview</a>
         <a href="#components">Components</a>
+        <a href="#principles">By principle</a>
         <a href="#tests">Test suite</a>
         <a href="#rust-only">Rust-only names</a>
         <a href="#method">How this is measured</a>
@@ -595,6 +596,14 @@
         <button type="button" class="more" id="show-all" hidden></button>
     </section>
 
+    <section class="block" id="principles">
+        <div class="section-head">
+            <h2>By principle and tier</h2>
+            <span class="muted">Tests tagged with each principle of <code>docs/principles/</code>, and how many hold</span>
+        </div>
+        <div id="principles-body"></div>
+    </section>
+
     <section class="block" id="tests">
         <div class="section-head">
             <h2>Test suite on the Rust core</h2>
@@ -638,6 +647,18 @@
                 check: it runs every worker test with <code>DOENET_TEST_CORE=rust</code>, and each
                 failure is classified by its first error. A test that reads a missing state variable
                 names it; a wrong value is an <code>AssertionError</code>.
+            </li>
+            <li>
+                <b>By principle and tier</b> counts the tests tagged with each principle id
+                (<code>principle("ID")</code>, <code>src/test/principles/registry.ts</code>). A test
+                of a split principle's second-tier part (<code>VAL-7.write</code>) is counted on the
+                part's row, not the principle's. A test's tier is the lowest its tags name.
+                <i>Holds</i> is a test that passes; an <code>it.fails</code> test whose gap is still
+                there is a <i>known gap</i>, and one whose body now passes holds. Tests tagged
+                <code>internal</code> read the JavaScript core's private state, so on another core
+                they fail for that reason; <i>Not internal</i> leaves them out. Tests with no
+                principle tag are <i>unclassified</i>. The JavaScript core's table comes from
+                <code>npm run parity:js-tests</code>.
             </li>
             <li>
                 <b>Uses in tests</b> counts tags and attributes in the DoenetML of the worker's test
@@ -739,6 +760,7 @@
         });
 
         renderComponents();
+        renderPrinciples();
         renderTests();
         renderRustOnly();
     }
@@ -860,6 +882,59 @@
         return `<ol class="rank">${shown.map(li).join("")}</ol>${
             rest.length ? `<details><summary>${rest.length} more</summary><ol class="rank">${rest.map(li).join("")}</ol></details>` : ""
         }`;
+    }
+
+    function renderPrinciples() {
+        const cores = [
+            ["rust", "Rust core"],
+            ["javascript", "JavaScript core"],
+        ].filter(([key]) => REPORT.principles?.[key]);
+        if (!cores.length) {
+            $("principles-body").innerHTML = `<p class="empty panel">No results by principle. Run <code>npm run parity -w @doenet/rust-parity</code> (the Rust core) or <code>npm run parity:js-tests -w @doenet/rust-parity</code> (the JavaScript core), then <code>npm run parity:report</code>.</p>`;
+            return;
+        }
+        const labels = REPORT.failureKindLabels ?? {};
+        const share = (c) =>
+            `<span class="bar"><span style="width:${c.total ? (c.holds / c.total) * 100 : 0}%;background:var(--good)"></span></span>${c.total ? pct(c.holds / c.total) : "—"}`;
+        const kinds = (c) =>
+            Object.entries(c.failureKinds)
+                .sort((a, b) => b[1] - a[1])
+                .map(([k, n]) => `${esc(labels[k] ?? k)} ${fmt(n)}`)
+                .join(", ");
+        const countCells = (c) => `
+            <td class="num" style="white-space:nowrap">${share(c)}</td>
+            <td class="r num">${fmt(c.holds)} / ${fmt(c.total)}</td>
+            <td class="r num">${c.totalNotInternal ? `${fmt(c.holdsNotInternal)} / ${fmt(c.totalNotInternal)}` : "—"}</td>
+            <td class="r num">${c.knownGaps ? fmt(c.knownGaps) : ""}</td>
+            <td class="r num">${c.failed ? fmt(c.failed) : ""}</td>
+            <td class="muted">${kinds(c)}</td>`;
+        const head = (first) => `<thead><tr><th>${first}</th><th>Holds</th><th class="r">Holds / run</th><th class="r">Not <code>internal</code></th><th class="r">Known gaps</th><th class="r">Failed</th><th>Why they fail</th></tr></thead>`;
+
+        $("principles-body").innerHTML = cores
+            .map(([key, label]) => {
+                const table = REPORT.principles[key];
+                const tested = table.rows.filter((r) => r.total + r.skipped > 0);
+                const untested = table.rows.filter((r) => r.total + r.skipped === 0);
+                const tierRows = table.tiers
+                    .map((t) => `<tr><td>Tier ${t.tier}</td>${countCells(t)}</tr>`)
+                    .join("");
+                const rows = tested
+                    .sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id, "en", { numeric: true }))
+                    .map((r) => `<tr><td><span class="mono">${esc(r.id)}</span> <span class="muted">tier ${r.tier}: ${esc(r.statement)}</span></td>${countCells(r)}</tr>`)
+                    .join("");
+                return `<div class="panel" style="display:grid;gap:12px;margin-bottom:12px">
+                    <div class="section-head"><h3>${label}</h3><span class="muted">Run ${new Date(table.ranAt).toLocaleString()}</span></div>
+                    <div class="table-scroll"><table>${head("Tier")}<tbody>${tierRows}
+                        <tr><td>Unclassified <span class="muted">(no principle tag)</span></td>${countCells(table.unclassified)}</tr>
+                        <tr><td><b>All tests</b></td>${countCells(table.all)}</tr>
+                    </tbody></table></div>
+                    <details><summary>${tested.length} principles with tests, ${untested.length} without</summary>
+                        <div class="table-scroll"><table>${head("Principle")}<tbody>${rows}</tbody></table></div>
+                        ${untested.length ? `<p class="muted">No tests yet: ${untested.map((r) => `<span class="mono">${esc(r.id)}</span>`).join(", ")}</p>` : ""}
+                    </details>
+                </div>`;
+            })
+            .join("");
     }
 
     function renderTests() {

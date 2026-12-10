@@ -14,8 +14,24 @@ writes `out/parity-dashboard.html`, a self-contained page showing:
 - how the JavaScript worker's test suite does when run on the Rust core, with
   each failure classified by what it ran into first (a missing state variable,
   action, core API, test option, or a wrong value).
+- by principle and tier: for each principle of `docs/principles/`, how many of
+  the tests tagged with it (`principle("ID")`, see the worker's
+  `src/test/principles/registry.ts`) hold on the Rust core, by tier, with the
+  untagged tests as "unclassified" and the `internal` ones counted apart.
 
 The data behind the page is in `out/parity-report.json`.
+
+The same table for the JavaScript core, which shows its known violations (the
+`it.fails` tests tagged with a principle), comes from a normal run of the
+suite:
+
+```
+npm run parity:js-tests -w @doenet/rust-parity
+npm run parity:report -w @doenet/rust-parity
+```
+
+`parity:js-tests` writes `out/principles-javascript.json`; the page shows its
+table whenever that file is there, with the time it was run.
 
 The test run takes 5 to 20 minutes, depending on the machine and its load.
 Wireit caches it, so `npm run parity` reruns the tests only when the worker's
@@ -37,6 +53,11 @@ last test run without rerunning anything, use `npm run parity:report`.
   ```
   npm run test:rust-core -w @doenet/doenetml-worker-javascript -- --run src/test/tagSpecific/math.test.ts
   ```
+
+- **By principle:** `principles-reporter.ts`, a Vitest reporter both runs use,
+  records each test's tags and whether it is an `it.fails` (Vitest's JSON
+  report has the tags but not that), in `out/principles-rust.json` and
+  `out/principles-javascript.json`.
 
 The dashboard's "How this is measured" section explains how each number is
 computed and what it does not capture.

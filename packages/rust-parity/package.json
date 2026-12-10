@@ -10,6 +10,7 @@
     "scripts": {
         "parity": "wireit",
         "parity:tests": "wireit",
+        "parity:js-tests": "wireit",
         "parity:report": "vite-node generate-report.ts",
         "test": "echo \"No tests\""
     },
@@ -21,6 +22,7 @@
             ],
             "files": [
                 "generate-report.ts",
+                "principles-reporter.ts",
                 "dashboard.html",
                 "../static-assets/src/generated/doenet-schema.json",
                 "../parser/src/dast-normalize/element-expansions.ts",
@@ -29,7 +31,8 @@
                 "../doenetml-worker-rust/lib-doenetml-core/src/**/*.rs",
                 "../doenetml-worker-rust/lib-doenetml-core/examples/**/*.rs",
                 "../doenetml-worker-rust/lib-rust-macros/src/**/*.rs",
-                "../doenetml-worker-javascript/src/test/**/*.test.ts"
+                "../doenetml-worker-javascript/src/test/**/*.test.ts",
+                "../doenetml-worker-javascript/src/test/principles/registry.ts"
             ],
             "output": [
                 "out/parity-report.json",
@@ -37,16 +40,32 @@
             ]
         },
         "parity:tests": {
-            "command": "cd ../doenetml-worker-javascript && DOENET_TEST_CORE=rust npx vitest run --exclude '**/*-bench.test.ts' --reporter=json --outputFile=../rust-parity/out/test-results.json || true",
+            "command": "cd ../doenetml-worker-javascript && DOENET_TEST_CORE=rust PRINCIPLES_REPORT=../rust-parity/out/principles-rust.json npx vitest run --exclude '**/*-bench.test.ts' --reporter=json --outputFile=../rust-parity/out/test-results.json --reporter=../rust-parity/principles-reporter.ts || true",
             "dependencies": [
                 "../doenetml-worker-javascript:test:before"
             ],
             "files": [
                 "../doenetml-worker-javascript/src/**",
-                "../doenetml-worker-javascript/package.json"
+                "../doenetml-worker-javascript/package.json",
+                "principles-reporter.ts"
             ],
             "output": [
-                "out/test-results.json"
+                "out/test-results.json",
+                "out/principles-rust.json"
+            ]
+        },
+        "parity:js-tests": {
+            "command": "cd ../doenetml-worker-javascript && PRINCIPLES_REPORT=../rust-parity/out/principles-javascript.json npx vitest run --exclude '**/*-bench.test.ts' --reporter=dot --reporter=../rust-parity/principles-reporter.ts || true",
+            "dependencies": [
+                "../doenetml-worker-javascript:test:before"
+            ],
+            "files": [
+                "../doenetml-worker-javascript/src/**",
+                "../doenetml-worker-javascript/package.json",
+                "principles-reporter.ts"
+            ],
+            "output": [
+                "out/principles-javascript.json"
             ]
         }
     }

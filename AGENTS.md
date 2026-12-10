@@ -127,7 +127,7 @@ it("drags a polygon rigidly", { tags: principle("INT-4") }, async () => { … })
 - `principle("INT-4")` gives `["INT-4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANS-5", "DIAG-4")`.
 - Tag what the test **checks**, not every id its name or comments mention in passing.
 - A split principle ("Tier 1 to read, Tier 2 to write") names its second-tier part: `principle("VAL-7", "write")` gives `["VAL-7", "VAL-7.write", "tier2"]`. The parts are in `registry.ts`.
-- A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone.
+- A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone. The existing tests were seeded by one rule, which new tests follow: a test is `internal` if its body, or a helper in its file that it calls, reads `core.core` (other than `core.core.diagnostics` and `core.core.saveImmediately`, which stand for a public diagnostics list and a save), `componentInfoObjects`, an entry's `activeChildren` or `replacements`, or a `stateValues` name that no component in `packages/static-assets/src/generated/doenet-schema.json` lists as a property; or if it calls `responseTypes`, `childOfInstance`, `childOfInstanceAt`, `instanceOf`, `childrenAsPresented`, `entriesOrReplacements` or `typeAsPresented` from `src/test/utils/`. The `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks, the census and the collections conformance matrix are `internal` as a whole. An alternative core runs `--tags-filter '!internal'`.
 - A test of behavior a decision deliberately changed gets `changed:D88`; add the decision to `changedDecisions` in `registry.ts` first. A `D…` decision is never a principle tag: tag the principle it serves.
 - Tags are strict: an unknown id or part throws when the file loads.
 - A changed principle in `docs/principles/`, heading or bold bullet (a new id, a new statement, a new tier), needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
@@ -139,6 +139,8 @@ npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INT-4
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VAL-* && !internal'
 ```
+
+The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".
 
 ### Common Test Commands
 

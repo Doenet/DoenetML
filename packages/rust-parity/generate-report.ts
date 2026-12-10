@@ -13,6 +13,10 @@
  *   report has no test section.
  * - Usage: the DoenetML in the worker's test files, to rank components and
  *   attributes by how often tests use them.
+ * - By principle: `principles-rust.json` and, if `npm run parity:js-tests` has
+ *   made it, `principles-javascript.json`, each test's tags and outcome
+ *   (`principles-reporter.ts`), read against the worker's principle registry
+ *   (`src/test/principles/registry.ts`).
  *
  * Outputs, in `out/`: `parity-report.json` and `parity-dashboard.html` (the
  * template in this package with the report embedded).
@@ -26,6 +30,14 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ELEMENT_EXPANSIONS } from "../parser/src/dast-normalize/element-expansions";
+import {
+    principles,
+    type PrincipleEntry,
+} from "../doenetml-worker-javascript/src/test/principles/registry";
+import type {
+    PrincipleTestRecord,
+    PrincipleTestReport,
+} from "./principles-reporter";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGES_DIR = path.resolve(HERE, "..");
@@ -37,6 +49,11 @@ const SCHEMA_PATH = path.join(
 );
 const TEST_DIR = path.join(PACKAGES_DIR, "doenetml-worker-javascript/src/test");
 const RESULTS_PATH = path.join(OUT_DIR, "test-results.json");
+/** Each test's tags and outcome on each core, by `principles-reporter.ts`. */
+const PRINCIPLE_RESULTS_PATHS = {
+    rust: path.join(OUT_DIR, "principles-rust.json"),
+    javascript: path.join(OUT_DIR, "principles-javascript.json"),
+};
 
 /**
  * Attributes that the Rust core handles for every component while building the
@@ -358,6 +375,180 @@ function ranked(map: Map<string, number>) {
 }
 
 // ---------------------------------------------------------------------------
+// By principle and tier
+
+function readPrincipleResults(file: string): PrincipleTestReport | null {
+    return fs.existsSync(file)
+        ? JSON.parse(fs.readFileSync(file, "utf8"))
+        : null;
+}
+
+/** A test's outcome against the principles it is tagged with. */
+type Outcome = "holds" | "knownGap" | "failed" | "skipped";
+
+function outcomeOf(test: PrincipleTestRecord): Outcome {
+    if (test.state === "skipped" || test.state === "pending") return "skipped";
+    if (test.fails) {
+        // An `it.fails` "passes" when its body fails: the gap it records is
+        // still there. If it "fails", its body passed: the gap is closed.
+        return test.state === "passed" ? "knownGap" : "holds";
+    }
+    return test.state === "passed" ? "holds" : "failed";
+}
+
+type PrincipleCounts = {
+    /** Tests run (not skipped). */
+    total: number;
+    holds: number;
+    /** `it.fails` tests whose gap is still there. */
+    knownGaps: number;
+    failed: number;
+    skipped: number;
+    /** Of `total`, the tests also tagged `internal`. */
+    internal: number;
+    /** `holds` among the tests not tagged `internal`. */
+    holdsNotInternal: number;
+    totalNotInternal: number;
+    /** Failed tests by the failure kinds of `classifyFailure`. */
+    failureKinds: Partial<Record<FailureKind, number>>;
+};
+
+function emptyCounts(): PrincipleCounts {
+    return {
+        total: 0,
+        holds: 0,
+        knownGaps: 0,
+        failed: 0,
+        skipped: 0,
+        internal: 0,
+        holdsNotInternal: 0,
+        totalNotInternal: 0,
+        failureKinds: {},
+    };
+}
+
+function count(counts: PrincipleCounts, test: PrincipleTestRecord) {
+    const outcome = outcomeOf(test);
+    if (outcome === "skipped") {
+        counts.skipped++;
+        return;
+    }
+    const internal = test.tags.includes("internal");
+    counts.total++;
+    if (internal) counts.internal++;
+    else counts.totalNotInternal++;
+    if (outcome === "holds") {
+        counts.holds++;
+        if (!internal) counts.holdsNotInternal++;
+    } else if (outcome === "knownGap") {
+        counts.knownGaps++;
+    } else {
+        counts.failed++;
+        const { kind } = classifyFailure(test.error ?? "");
+        counts.failureKinds[kind] = (counts.failureKinds[kind] ?? 0) + 1;
+    }
+}
+
+/**
+ * The table "by principle and tier" for one core's run: for each principle,
+ * and each second-tier part of a split one, how many of the tests tagged with
+ * it hold; the same for each tier; and the tests tagged with no principle
+ * ("unclassified").
+ *
+ * A test of a part (`VAL-7.write`) also carries the principle's own tag
+ * (`VAL-7`); it is counted on the part's row only, so the principle's row is
+ * its first tier alone. A test's tier is its `tierN` tag, the lowest tier of
+ * what it is tagged with.
+ */
+function summarizeByPrinciple(report: PrincipleTestReport) {
+    const registry: Record<string, PrincipleEntry> = principles;
+    type Row = PrincipleCounts & {
+        id: string;
+        tier: number;
+        family: string;
+        statement: string;
+    };
+    const rows = new Map<string, Row>();
+    for (const [id, entry] of Object.entries(registry)) {
+        rows.set(id, {
+            id,
+            tier: entry.tier,
+            family: entry.family,
+            statement: entry.statement,
+            ...emptyCounts(),
+        });
+        for (const [part, tier] of Object.entries(entry.parts ?? {})) {
+            rows.set(`${id}.${part}`, {
+                id: `${id}.${part}`,
+                tier,
+                family: entry.family,
+                statement: `${entry.statement} (${part})`,
+                ...emptyCounts(),
+            });
+        }
+    }
+    const tiers = new Map<number, PrincipleCounts>(
+        [1, 2, 3].map((tier) => [tier, emptyCounts()]),
+    );
+    const unclassified = emptyCounts();
+    const all = emptyCounts();
+
+    for (const test of report.tests) {
+        count(all, test);
+        const tags = new Set(test.tags);
+        const named = test.tags.filter((tag) => rows.has(tag));
+        if (named.length === 0) {
+            count(unclassified, test);
+            continue;
+        }
+        for (const tag of named) {
+            // a principle whose part the test names is counted on the part
+            const parts = Object.keys(registry[tag]?.parts ?? {});
+            if (parts.some((part) => tags.has(`${tag}.${part}`))) continue;
+            count(rows.get(tag)!, test);
+        }
+        const tier = [1, 2, 3].find((t) => tags.has(`tier${t}`));
+        if (tier !== undefined) count(tiers.get(tier)!, test);
+    }
+    for (const file of report.filesNotLoaded) {
+        count(unclassified, {
+            file,
+            name: "(file failed to load)",
+            state: "failed",
+            fails: false,
+            tags: [],
+            error: "Test file failed to load",
+        });
+    }
+
+    return {
+        ranAt: new Date(report.startTime).toISOString(),
+        all,
+        tiers: [...tiers].map(([tier, counts]) => ({ tier, ...counts })),
+        unclassified,
+        filesNotLoaded: report.filesNotLoaded,
+        rows: [...rows.values()],
+    };
+}
+
+function principleReports() {
+    const result: Partial<
+        Record<
+            keyof typeof PRINCIPLE_RESULTS_PATHS,
+            ReturnType<typeof summarizeByPrinciple>
+        >
+    > = {};
+    for (const [core, file] of Object.entries(PRINCIPLE_RESULTS_PATHS) as [
+        keyof typeof PRINCIPLE_RESULTS_PATHS,
+        string,
+    ][]) {
+        const report = readPrincipleResults(file);
+        if (report) result[core] = summarizeByPrinciple(report);
+    }
+    return result;
+}
+
+// ---------------------------------------------------------------------------
 // Report
 
 function camelCase(snake: string) {
@@ -542,6 +733,8 @@ function buildReport() {
         components,
         rustOnlyComponents,
         tests,
+        failureKindLabels: FAILURE_KIND_LABELS,
+        principles: principleReports(),
     };
 }
 
@@ -572,6 +765,15 @@ if (report.tests) {
     const t = report.tests.totals;
     console.log(
         `Tests on the Rust core: ${t.passed} passed, ${t.failed} failed, ${t.skipped} skipped`,
+    );
+}
+for (const [core, table] of Object.entries(report.principles)) {
+    console.log(
+        `By principle on the ${core === "rust" ? "Rust" : "JavaScript"} core: ` +
+            table.tiers
+                .map((t) => `tier ${t.tier} ${t.holds}/${t.total}`)
+                .join(", ") +
+            `; unclassified ${table.unclassified.holds}/${table.unclassified.total}`,
     );
 }
 console.log(
