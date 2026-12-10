@@ -177,28 +177,35 @@ In `T/principles/`:
   `principle()` tag, 4,332 tests in all (2,634 Tier 1, 1,688 Tier 2, 10 Tier 3), naming 74 of the 121 principles of the time. Each test was read and tagged with what it
   checks, which is not always the id its name mentions; a mention in passing was left untagged.
   Untagged tests are the remaining files, to be tagged by family in later small PRs.
-- `internal` is seeded by one mechanical rule, written in [`AGENTS.md`](../../AGENTS.md)
-  ("Tagging tests by principle"): a test is `internal` if it, or a helper in its file that it
-  calls, reads `core.core` (other than its diagnostics and `saveImmediately`),
-  `componentInfoObjects`, an entry's `activeChildren`, `replacements` or `sharedParameters`, or a
-  `stateValues` name (written `stateValues.x` or `stateValues["x"]`) that no component lists as a
-  public property in the schema, or if it calls a
-  shared test helper that reads them (`AGENTS.md` lists them: `withListEntriesAsComponents`,
-  `componentOrListEntry`, `censusOfCore` and others; not the action helpers). The
-  `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks keep their `skipIf` and are tagged
-  `internal` too. 6,761 tests are `internal`, 3,235 of them the conformance matrix's, which reads
-  its cells' text through `core.core.components`. The seed is textual, so approximate: a run
-  that logged each test's reads found about 276 tests outside `internal` that read a private
-  state variable by a string name or through a variable, and, in the ten files where a helper's
-  text decides, at most about 230 inside it that read nothing private (they call a file-local
-  helper whose text reads private state in a branch or nested function they never reach).
-  Deriving the tag from such a run is the next step.
+- `internal` was first seeded by a textual rule: a test whose text, or the text of a helper it
+  calls, reads `core.core`, `componentInfoObjects`, an entry's `activeChildren`, `replacements`
+  or `sharedParameters`, or a `stateValues` name that no component lists as a public property in
+  the schema. 6,761 tests were `internal` that way, 3,235 of them the conformance matrix's. A
+  textual rule is approximate: it missed 276 tests that read a private state variable by a string
+  name or through a variable, and tagged tests that never reach the private read in a helper's
+  text.
 - The conformance matrix's rows carry the principles their comments name (`ROW_PRINCIPLES`);
   rows that name only decisions are untagged.
 - `packages/rust-parity`'s dashboard has a first table "by principle and tier", for the Rust core
   and (from `npm run parity:js-tests`) the JavaScript core: for each id, the tests that hold, the known gaps (`it.fails`), the failures by kind, the same without
   `internal`, and the untagged tests as "unclassified". On the JavaScript core every tagged test
   holds but the matrix's 295 known gaps, all Tier 1.
+
+**Done: `internal` from an instrumented run** (#2861). The tag is now decided by what a test does
+when it runs, as [`AGENTS.md`](../../AGENTS.md) ("Tagging tests by principle") states:
+- `npm run trace:internal -w @doenet/doenetml-worker-javascript` runs the suite with each test's
+  core wrapped (`T/utils/trace-internal-reads.ts`, off unless `DOENET_TRACE_INTERNAL` names a
+  directory) and records, per test, each read of a `stateValues` name the schema doesn't list as
+  a property; of an entry's `activeChildren`, `replacements` or `sharedParameters`; each read or
+  write of `core.core`, other than its `diagnostics` and `saveImmediately`; and each call of
+  `takeErrorsReportedAfterLoad`. Reads by the action helpers of `T/utils/actions.ts` don't count.
+  `scripts/trace-internal-report.ts` compares the run with the tags.
+- What the run can't see is tagged by hand: a test that calls a module of the JavaScript core
+  instead of loading a document (`T/utils/validCombinations.test.ts`,
+  `T/diagnostics/errorsAfterLoad.test.ts`, which unit-tests `DiagnosticsManager`), a test that
+  spies on a core's internals, the matrix, whose `beforeAll` reads its cells through
+  `core.core.components`, and the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks.
+- Applied on December 10, 2026: TODO_COUNTS
 
 ### 2.3 Schema-driven sweeps
 `packages/static-assets/src/generated/doenet-schema.json` lists all 269 elements, with their
