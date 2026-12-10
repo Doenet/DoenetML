@@ -36,6 +36,8 @@ pub(crate) mod sequence;
 pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
+// structure-pages group
+pub(crate) mod feedback_definition;
 
 // The specs of the value lists, defined below by `value_list!`, sit
 // beside this file.

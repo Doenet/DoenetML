@@ -61,6 +61,10 @@ component! {
         // 0/1, ADR 0077): each input's credit is then its response's
         // `creditAchieved`, where its awards give one.
         colorInputsSeparately: by_planner { boolean },
+        // Its awards' feedbacks (the structure-pages group): how many
+        // they show, and the first.
+        numFeedbacks: by_planner,
+        feedback: by_planner,
     }
     alternate_names {
         // The current core's name for `credit`, so `$ans.creditAchieved`

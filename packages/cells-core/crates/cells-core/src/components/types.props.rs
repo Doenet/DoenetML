@@ -211,6 +211,7 @@ impl ComponentType {
             | Hint
             | Setup
             | StyleDefinition
+            | FeedbackDefinition
             | StylePalette
             | StyleDefinitions
             | VariantControl
@@ -529,13 +530,23 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                // Its awards' feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
             Response => &[
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
             ],
-            Award => &[("awarded", Is(Boolean)), ("fractionSatisfied", Is(Number))],
+            Award => &[
+                ("awarded", Is(Boolean)),
+                ("fractionSatisfied", Is(Number)),
+                // Its feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("feedbackText", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (D54).
                 ("target", Code),
@@ -792,12 +803,13 @@ impl ComponentType {
             ],
 
             // structure-pages group
-            Paginator => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
-            PaginatorControls => &[
+            Paginator => &[
                 ("numPages", Is(Integer)),
                 ("currentPage", Is(Integer)),
-                ("disabled", Is(Boolean)),
+                ("pageStored", Is(Number)),
+                ("atMostLast", Is(Number)),
             ],
+            PaginatorControls => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
             AnimateFromSequence => &[
                 ("value", ByElement),
                 ("selectedIndex", Is(Integer)),
@@ -806,6 +818,29 @@ impl ComponentType {
                 ("animationInterval", Is(Number)),
                 ("allowAdjustmentsWhileRunning", Is(Boolean)),
                 ("target", Code),
+                ("from", Is(Number)),
+                ("step", Is(Number)),
+                ("exclude1", Is(Number)),
+                ("exclude2", Is(Number)),
+                ("exclude3", Is(Number)),
+                ("exclude4", Is(Number)),
+                ("exclude5", Is(Number)),
+                ("exclude6", Is(Number)),
+                ("exclude7", Is(Number)),
+                ("exclude8", Is(Number)),
+                ("exclude9", Is(Number)),
+                ("exclude10", Is(Number)),
+                ("indexStored", Is(Number)),
+                ("zeroBased", Is(Number)),
+                ("quotient", Is(Number)),
+                ("laps", Is(Number)),
+                ("multiple", Is(Number)),
+                ("entry", Is(Number)),
+                ("letters", Is(Boolean)),
+                ("lowercase", Is(Boolean)),
+                ("hasTarget", Is(Boolean)),
+                ("mode", Code),
+                ("direction", Code),
             ],
 
             #[cfg(test)]

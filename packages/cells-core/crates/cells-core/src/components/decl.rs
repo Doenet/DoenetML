@@ -518,6 +518,10 @@ pub enum Role {
     /// The values an answer records as responses beside its inputs (a
     /// `<considerAsResponses>`, ADR 0098).
     ConsiderAsResponses,
+    // structure-pages group
+    /// What a feedback code means in its section, which an award's
+    /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
+    FeedbackDefinition,
 }
 
 impl Role {
@@ -546,6 +550,8 @@ impl Role {
         Role::ItemList,
         Role::Group,
         Role::ConsiderAsResponses,
+        // structure-pages group
+        Role::FeedbackDefinition,
     ];
 }
 

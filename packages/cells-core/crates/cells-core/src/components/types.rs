@@ -573,7 +573,8 @@ impl ComponentType {
             | Video
             // structure-pages group
             | Paginator
-            | PaginatorControls => TypeDecl::Named(Typing::of(Content)),
+            | PaginatorControls
+            | FeedbackDefinition => TypeDecl::Named(Typing::of(Content)),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),

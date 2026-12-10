@@ -445,6 +445,9 @@ component_types! {
     /// `<animateFromSequence>`: a value stepped through a sequence, a step
     /// an action the host calls on its clock (ADR 0114).
     AnimateFromSequence => inputs::animate_from_sequence::DEFINITION,
+    /// `<feedbackDefinition>`: what a feedback code means in its section,
+    /// read when compiled.
+    FeedbackDefinition => values::feedback_definition::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
