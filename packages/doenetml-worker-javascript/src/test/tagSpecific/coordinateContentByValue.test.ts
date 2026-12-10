@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { moveVector, updateMathInputValue } from "../utils/actions";
 
@@ -62,8 +63,11 @@ describe("A point's or vector's content, as its value is @group4", async () => {
         `Every coordinate the content of this \`<${componentType}>\` would give is given by \`x\`, so its content isn't used. Remove the content or \`x\`.`;
 
     for (const componentType of ["point", "vector"]) {
-        it(`<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`, async () => {
-            const { text, sv, diagnostics, type } = await load(`
+        it(
+            `<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`,
+            { tags: principle("DIAG-2") },
+            async () => {
+                const { text, sv, diagnostics, type } = await load(`
     <mathList name="ml">5, (4,5)</mathList>
     <mathInput name="i" prefill="1"><shortDescription>i</shortDescription></mathInput>
     <graph decorative>
@@ -71,47 +75,52 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     </graph>
     <p name="p">[$P]</p>
     `);
-            // a scalar: one-dimensional `3`, the content overridden entirely
-            expect(await text("p")).eq("[3]");
-            expect((await sv("P")).numDimensions).eq(1);
-            expect(diagnostics("doenet-w0202")).eqls([
-                `info: ${overriddenByX(componentType)}`,
-            ]);
+                // a scalar: one-dimensional `3`, the content overridden entirely
+                expect(await text("p")).eq("[3]");
+                expect((await sv("P")).numDimensions).eq(1);
+                expect(diagnostics("doenet-w0202")).eqls([
+                    `info: ${overriddenByX(componentType)}`,
+                ]);
 
-            // a tuple: `x` overrides the first coordinate
-            await type("i", "2");
-            expect(await text("p")).eq("[(3, 5)]");
-            expect(diagnostics("doenet-w0202")).eqls([]);
+                // a tuple: `x` overrides the first coordinate
+                await type("i", "2");
+                expect(await text("p")).eq("[(3, 5)]");
+                expect(diagnostics("doenet-w0202")).eqls([]);
 
-            // missing: the point is missing (D49 decision 1), with no
-            // `w0202`, as the content has no coordinates to override
-            await type("i", "3");
-            expect(await text("p")).eq("[＿]");
-            expect(diagnostics("doenet-w0202")).eqls([]);
+                // missing: the point is missing (D49 decision 1), with no
+                // `w0202`, as the content has no coordinates to override
+                await type("i", "3");
+                expect(await text("p")).eq("[＿]");
+                expect(diagnostics("doenet-w0202")).eqls([]);
 
-            // decided again as the value changes (DIAG-2)
-            await type("i", "1");
-            expect(await text("p")).eq("[3]");
-            expect(diagnostics("doenet-w0202")).eqls([
-                `info: ${overriddenByX(componentType)}`,
-            ]);
-        });
+                // decided again as the value changes (DIAG-2)
+                await type("i", "1");
+                expect(await text("p")).eq("[3]");
+                expect(diagnostics("doenet-w0202")).eqls([
+                    `info: ${overriddenByX(componentType)}`,
+                ]);
+            },
+        );
 
-        it(`<${componentType}> content overridden entirely is the same message, a warning, when the DoenetML decides it`, async () => {
-            for (const content of ["5", "<math>5</math>", "⟨5⟩"]) {
-                const { diagnostics } = await load(`
+        it(
+            `<${componentType}> content overridden entirely is the same message, a warning, when the DoenetML decides it`,
+            { tags: principle("DIAG-2") },
+            async () => {
+                for (const content of ["5", "<math>5</math>", "⟨5⟩"]) {
+                    const { diagnostics } = await load(`
     <graph decorative><${componentType} x="3">${content}</${componentType}></graph>
     `);
-                expect(diagnostics("doenet-w0202"), content).eqls([
-                    `warning: ${overriddenByX(componentType)}`,
-                ]);
-            }
-            // a value of two coordinates gives `y`
-            const { diagnostics } = await load(`
+                    expect(diagnostics("doenet-w0202"), content).eqls([
+                        `warning: ${overriddenByX(componentType)}`,
+                    ]);
+                }
+                // a value of two coordinates gives `y`
+                const { diagnostics } = await load(`
     <graph decorative><${componentType} x="3"><math>(4,5)</math></${componentType}></graph>
     `);
-            expect(diagnostics("doenet-w0202")).eqls([]);
-        });
+                expect(diagnostics("doenet-w0202")).eqls([]);
+            },
+        );
 
         it(`<${componentType}> content in angle brackets has its size known at load`, async () => {
             const { diagnostics, text } = await load(`
@@ -131,38 +140,42 @@ describe("A point's or vector's content, as its value is @group4", async () => {
             expect(second.diagnostics("doenet-w0202")).eqls([]);
         });
 
-        it(`<${componentType}> doesn't take an array as coordinates (D82)`, async () => {
-            const arrayMessage = (level: string) =>
-                `${level}: This \`<${componentType}>\` reads [5, 6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6).`;
-            const { diagnostics, text } = await load(`
+        it(
+            `<${componentType}> doesn't take an array as coordinates (D82)`,
+            { tags: principle("DIAG-2") },
+            async () => {
+                const arrayMessage = (level: string) =>
+                    `${level}: This \`<${componentType}>\` reads [5, 6], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (5, 6).`;
+                const { diagnostics, text } = await load(`
     <graph decorative>
       <${componentType} name="A">[5,6]</${componentType}>
       <${componentType} name="B" x="1" y="2">[5,6]</${componentType}>
     </graph>
     <p name="p">[$A][$B]</p>
     `);
-            expect(await text("p")).eq("[＿][(1, 2)]");
-            // one message for `B`, not also `w0202` (DIAG-3)
-            expect(diagnostics("doenet-i0053")).eqls([
-                arrayMessage("warning"),
-                arrayMessage("warning"),
-            ]);
-            expect(diagnostics("doenet-w0202")).eqls([]);
+                expect(await text("p")).eq("[＿][(1, 2)]");
+                // one message for `B`, not also `w0202` (DIAG-3)
+                expect(diagnostics("doenet-i0053")).eqls([
+                    arrayMessage("warning"),
+                    arrayMessage("warning"),
+                ]);
+                expect(diagnostics("doenet-w0202")).eqls([]);
 
-            // from a value that can change, an info while it is an array
-            const second = await load(`
+                // from a value that can change, an info while it is an array
+                const second = await load(`
     <mathInput name="mi" prefill="[5,6]"><shortDescription>m</shortDescription></mathInput>
     <graph decorative><${componentType} name="A">$mi</${componentType}></graph>
     <p name="p">[$A]</p>
     `);
-            expect(await second.text("p")).eq("[＿]");
-            expect(second.diagnostics("doenet-i0053")).eqls([
-                arrayMessage("info"),
-            ]);
-            await second.type("mi", "(5,6)");
-            expect(await second.text("p")).eq("[(5, 6)]");
-            expect(second.diagnostics("doenet-i0053")).eqls([]);
-        });
+                expect(await second.text("p")).eq("[＿]");
+                expect(second.diagnostics("doenet-i0053")).eqls([
+                    arrayMessage("info"),
+                ]);
+                await second.type("mi", "(5,6)");
+                expect(await second.text("p")).eq("[(5, 6)]");
+                expect(second.diagnostics("doenet-i0053")).eqls([]);
+            },
+        );
 
         it(`<${componentType} x="3" z="7"> overrides content of one coordinate entirely: its \`y\` is 0, not from the content`, async () => {
             const overriddenByXZ = (level: string) =>
@@ -213,8 +226,11 @@ describe("A point's or vector's content, as its value is @group4", async () => {
         });
     }
 
-    it("<vector>$Q</vector> of a point drags, writing Q only its own coordinates (INT-1)", async () => {
-        const { text, drag } = await load(`
+    it(
+        "<vector>$Q</vector> of a point drags, writing Q only its own coordinates (INT-1)",
+        { tags: principle("INT-2") },
+        async () => {
+            const { text, drag } = await load(`
     <point name="Q">(1,2)</point>
     <point name="Q1" xs="1"/>
     <graph decorative>
@@ -228,34 +244,35 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     <p name="p">[$Q][$Q1]</p>
     <p name="pv">[$v1][$v2][$v3][$v4][$v5][$v6]</p>
     `);
-        expect(await text("pv")).eq(
-            "[(1, 2)][(1, 2, 7)][(1, 2, 7)][(1, 0, 7)][(3, 2)][(1, 2)]",
-        );
+            expect(await text("pv")).eq(
+                "[(1, 2)][(1, 2, 7)][(1, 2, 7)][(1, 0, 7)][(3, 2)][(1, 2)]",
+            );
 
-        await drag("v1", { headcoords: [4, 6] });
-        expect(await text("p")).eq("[(4, 6)][1]");
+            await drag("v1", { headcoords: [4, 6] });
+            expect(await text("p")).eq("[(4, 6)][1]");
 
-        // `z` is the vector's own: `Q` stays 2D (D85 item 6)
-        await drag("v2", { headcoords: [5, 8] });
-        expect(await text("p")).eq("[(5, 8)][1]");
-        expect(await text("pv")).eq(
-            "[(5, 8)][(5, 8, 7)][(5, 8, 7)][(1, 0, 7)][(3, 8)][(5, 8)]",
-        );
+            // `z` is the vector's own: `Q` stays 2D (D85 item 6)
+            await drag("v2", { headcoords: [5, 8] });
+            expect(await text("p")).eq("[(5, 8)][1]");
+            expect(await text("pv")).eq(
+                "[(5, 8)][(5, 8, 7)][(5, 8, 7)][(1, 0, 7)][(3, 8)][(5, 8)]",
+            );
 
-        await drag("v3", { headcoords: [2, 3] });
-        expect(await text("p")).eq("[(2, 3)][1]");
+            await drag("v3", { headcoords: [2, 3] });
+            expect(await text("p")).eq("[(2, 3)][1]");
 
-        // a 1D `Q1` takes the first; the middle coordinate is the vector's
-        await drag("v4", { headcoords: [4, 6] });
-        expect(await text("p")).eq("[(2, 3)][4]");
-        expect(await text("pv")).eq(
-            "[(2, 3)][(2, 3, 7)][(2, 3, 7)][(4, 6, 7)][(3, 3)][(2, 3)]",
-        );
+            // a 1D `Q1` takes the first; the middle coordinate is the vector's
+            await drag("v4", { headcoords: [4, 6] });
+            expect(await text("p")).eq("[(2, 3)][4]");
+            expect(await text("pv")).eq(
+                "[(2, 3)][(2, 3, 7)][(2, 3, 7)][(4, 6, 7)][(3, 3)][(2, 3)]",
+            );
 
-        // the whole vector moved: the tail too
-        await drag("v6", { headcoords: [6, 7], tailcoords: [1, 1] });
-        expect(await text("p")).eq("[(5, 6)][4]");
-    });
+            // the whole vector moved: the tail too
+            await drag("v6", { headcoords: [6, 7], tailcoords: [1, 1] });
+            expect(await text("p")).eq("[(5, 6)][4]");
+        },
+    );
 
     it('<vector z="7">$m</vector> of a <math> keeps the math\'s dimension when dragged (D85 item 6)', async () => {
         const { text, drag } = await load(`
@@ -346,10 +363,13 @@ describe("A point's or vector's content, as its value is @group4", async () => {
         ]);
     });
 
-    it("an array written as an entry of a list of points or vectors, or as an attribute, is blank, and the message names what was written (DIAG-3)", async () => {
-        const inList = (value: string, suggestion: string) =>
-            `warning: An entry of this list, ${value}, is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as ${suggestion}.`;
-        const { core, sv, text } = await load(`
+    it(
+        "an array written as an entry of a list of points or vectors, or as an attribute, is blank, and the message names what was written (DIAG-3)",
+        { tags: principle("DIAG-3", "DIAG-4") },
+        async () => {
+            const inList = (value: string, suggestion: string) =>
+                `warning: An entry of this list, ${value}, is an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as ${suggestion}.`;
+            const { core, sv, text } = await load(`
     <graph decorative>
       <lineSegment name="l" endpoints="[3,4] (1,2)"/>
       <polygon name="g" vertices="(1,2) [5,6] (7,8)"/>
@@ -361,49 +381,50 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     </graph>
     <p name="p">$pl, $vl</p>
     `);
-        // the vector list's blank entry is one coordinate, as the point
-        // list's is (each entry keeps its own dimension, D53 item 1)
-        expect(await text("p")).eq("＿, (1, 2), ＿, (1, 2)");
-        expect(
-            (await sv("l")).endpoints.map((e: any) =>
-                e.map((x: any) => x.tree),
-            ),
-        ).eqls([
-            ["＿", 0],
-            [1, 2],
-        ]);
-        const found = core
-            .core!.diagnostics.filter((d: any) => d.code === "doenet-i0053")
-            .map((d: any) => [
-                `${d.type}: ${d.message}`,
-                d.position?.start.line,
-                d.position?.start.column,
+            // the vector list's blank entry is one coordinate, as the point
+            // list's is (each entry keeps its own dimension, D53 item 1)
+            expect(await text("p")).eq("＿, (1, 2), ＿, (1, 2)");
+            expect(
+                (await sv("l")).endpoints.map((e: any) =>
+                    e.map((x: any) => x.tree),
+                ),
+            ).eqls([
+                ["＿", 0],
+                [1, 2],
             ]);
-        expect(found).eqls([
-            // at the attribute that holds the list
-            [inList("[3, 4]", "(3, 4)"), 3, 29],
-            [inList("[5, 6]", "(5, 6)"), 4, 25],
-            // at the list
-            [inList("[3, 4]", "(3, 4)"), 5, 7],
-            [inList("[3, 4]", "(3, 4)"), 6, 7],
-            // a `<point>` the author wrote is named as one
-            [
-                "warning: This `<point>` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
-                7,
-                7,
-            ],
-            // a point written as an attribute of another tag: at the
-            // attribute
-            [
-                "warning: `center` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
-                9,
-                24,
-            ],
-            [
-                "warning: `endpoint` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
-                8,
-                21,
-            ],
-        ]);
-    });
+            const found = core
+                .core!.diagnostics.filter((d: any) => d.code === "doenet-i0053")
+                .map((d: any) => [
+                    `${d.type}: ${d.message}`,
+                    d.position?.start.line,
+                    d.position?.start.column,
+                ]);
+            expect(found).eqls([
+                // at the attribute that holds the list
+                [inList("[3, 4]", "(3, 4)"), 3, 29],
+                [inList("[5, 6]", "(5, 6)"), 4, 25],
+                // at the list
+                [inList("[3, 4]", "(3, 4)"), 5, 7],
+                [inList("[3, 4]", "(3, 4)"), 6, 7],
+                // a `<point>` the author wrote is named as one
+                [
+                    "warning: This `<point>` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                    7,
+                    7,
+                ],
+                // a point written as an attribute of another tag: at the
+                // attribute
+                [
+                    "warning: `center` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                    9,
+                    24,
+                ],
+                [
+                    "warning: `endpoint` reads [3, 4], an array, which isn't coordinates, so the coordinate it gives is blank. For coordinates, write a tuple in parentheses, such as (3, 4).",
+                    8,
+                    21,
+                ],
+            ]);
+        },
+    );
 });

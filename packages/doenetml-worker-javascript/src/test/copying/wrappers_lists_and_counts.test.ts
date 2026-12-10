@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -124,126 +125,148 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REF-5, VAL-5
         }
     });
 
-    it("a count the DoenetML decides is an error at load, as made directly", async () => {
-        const cases: [string, number][] = [
-            [`<mathList>$ml2</mathList>`, 2],
-            [`<mathList>$ml2 $ml2</mathList>`, 4],
-            [`<mathList extend="$x"/>`, 3],
-        ];
-        for (const [template, count] of cases) {
-            const d = await load(
-                `<mathList name="ml2">1 2</mathList><mathList name="x">1 2 3</mathList><booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1">${template}</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
-            );
-            // reported at load, in a case not shown yet (DIAG-7)
-            expect(d.errorCodes(), template).eqls(["doenet-e0064"]);
-            expect(d.diagnostics()[0], template).contains(
-                `\`$r[1]\` holds ${count}.`,
-            );
-        }
-        // the `maxNumber` of the list named, or of the list holding it
-        const capped: [string, string, number | undefined][] = [
-            [`maxNumber="2"`, `<mathList>$ml3</mathList>`, 2],
-            [`maxNumber="1"`, `<mathList>$ml3</mathList>`, undefined],
-            [``, `<mathList maxNumber="1">$ml3</mathList>`, undefined],
-            [`maxNumber="2"`, `<mathList extend="$ml3"/>`, 2],
-        ];
-        for (const [attribute, template, count] of capped) {
-            const d = await load(
-                `<mathList name="ml3" ${attribute}>1 2 3</mathList><repeat name="r" for="1">${template}</repeat><math name="e" extend="$r[1]"/>`,
-            );
-            if (count === undefined) {
-                expect(d.diagnostics(), template).eqls([]);
-                expect(await d.text("e"), template).eq("1");
-            } else {
+    it(
+        "a count the DoenetML decides is an error at load, as made directly",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const cases: [string, number][] = [
+                [`<mathList>$ml2</mathList>`, 2],
+                [`<mathList>$ml2 $ml2</mathList>`, 4],
+                [`<mathList extend="$x"/>`, 3],
+            ];
+            for (const [template, count] of cases) {
+                const d = await load(
+                    `<mathList name="ml2">1 2</mathList><mathList name="x">1 2 3</mathList><booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1">${template}</repeat><math name="e" extend="$r[1]"/></case></conditionalContent>`,
+                );
+                // reported at load, in a case not shown yet (DIAG-7)
                 expect(d.errorCodes(), template).eqls(["doenet-e0064"]);
                 expect(d.diagnostics()[0], template).contains(
                     `\`$r[1]\` holds ${count}.`,
                 );
             }
-        }
-        // the same list made directly
-        const direct = await load(
-            `<mathList name="ml2">1 2</mathList><mathList name="l">$ml2</mathList><math name="e" extend="$l"/>`,
-        );
-        expect(direct.errorCodes()).eqls(["doenet-e0064"]);
-    });
-
-    it("a count a value decides is a blank with a warning while it isn't one", async () => {
-        const d = await load(
-            `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
-        );
-        expect(d.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
-        ]);
-        expect(d.errorCodes()).eqls([]);
-        expect(await d.text("e")).eq("＿");
-        await d.setMath("n", "1");
-        expect(await d.text("e")).eq("1");
-        await d.reload();
-        expect(await d.text("e")).eq("1");
-    });
-
-    it("the count is watched: the tag is decided again when it changes, with nothing else read", async () => {
-        for (const [doenetML, start, values] of [
-            [
-                `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
-                "＿",
-                [
-                    ["1", "1"],
-                    ["2", "＿"],
-                    ["1", "1"],
-                    ["0", "＿"],
-                    ["1", "1"],
-                ],
-            ],
-            [
-                `<mathInput name="n" prefill="2"/><conditionalContent name="cc"><case condition="true"><mathList><sequence length="$n"/></mathList></case></conditionalContent><math name="e" extend="$cc"/>`,
-                "＿",
-                [
-                    ["1", "1"],
-                    ["2", "＿"],
-                ],
-            ],
-            [
-                `<mathInput name="n" prefill="2"/><mathList name="l0">4 5 6</mathList><group name="g"><mathList maxNumber="$n">$l0</mathList></group><math name="e" extend="$g"/>`,
-                "＿",
-                [
-                    ["1", "4"],
-                    ["3", "＿"],
-                    ["1", "4"],
-                ],
-            ],
-        ] as [string, string, [string, string][]][]) {
-            const d = await load(doenetML);
-            expect(await d.textAlone("e"), doenetML).eq(start);
-            for (const [n, shown] of values) {
-                await d.setMath("n", n);
-                expect(await d.textAlone("e"), `${doenetML} n=${n}`).eq(shown);
+            // the `maxNumber` of the list named, or of the list holding it
+            const capped: [string, string, number | undefined][] = [
+                [`maxNumber="2"`, `<mathList>$ml3</mathList>`, 2],
+                [`maxNumber="1"`, `<mathList>$ml3</mathList>`, undefined],
+                [``, `<mathList maxNumber="1">$ml3</mathList>`, undefined],
+                [`maxNumber="2"`, `<mathList extend="$ml3"/>`, 2],
+            ];
+            for (const [attribute, template, count] of capped) {
+                const d = await load(
+                    `<mathList name="ml3" ${attribute}>1 2 3</mathList><repeat name="r" for="1">${template}</repeat><math name="e" extend="$r[1]"/>`,
+                );
+                if (count === undefined) {
+                    expect(d.diagnostics(), template).eqls([]);
+                    expect(await d.text("e"), template).eq("1");
+                } else {
+                    expect(d.errorCodes(), template).eqls(["doenet-e0064"]);
+                    expect(d.diagnostics()[0], template).contains(
+                        `\`$r[1]\` holds ${count}.`,
+                    );
+                }
             }
-        }
-    });
+            // the same list made directly
+            const direct = await load(
+                `<mathList name="ml2">1 2</mathList><mathList name="l">$ml2</mathList><math name="e" extend="$l"/>`,
+            );
+            expect(direct.errorCodes()).eqls(["doenet-e0064"]);
+        },
+    );
 
-    it("a list holding nothing says so, with no entry to use", async () => {
-        const d = await load(
-            `<mathInput name="n" prefill="0"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-e0064: A `<math>` can't be made from `$r[1]`, a `<mathList>` that holds nothing.",
-        ]);
-        expect(d.errorCodes()).eqls([]);
-        expect(await d.text("e")).eq("＿");
-        await d.setMath("n", "1");
-        expect(await d.text("e")).eq("1");
-    });
+    it(
+        "a count a value decides is a blank with a warning while it isn't one",
+        { tags: principle("VAL-5") },
+        async () => {
+            const d = await load(
+                `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
+            );
+            expect(d.diagnostics()).eqls([
+                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 3. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
+            ]);
+            expect(d.errorCodes()).eqls([]);
+            expect(await d.text("e")).eq("＿");
+            await d.setMath("n", "1");
+            expect(await d.text("e")).eq("1");
+            await d.reload();
+            expect(await d.text("e")).eq("1");
+        },
+    );
 
-    it("a reference beside an entry is a blank with a warning, not the list in a math", async () => {
-        const d = await load(
-            `<math name="a">1</math><repeat name="r" for="1"><mathList>$a 2</mathList></repeat><math name="e" extend="$r[1]"/>`,
-        );
-        expect(d.errorCodes()).eqls([]);
-        expect(d.warningCodes()).eqls(["doenet-e0064"]);
-        expect(await d.text("e")).eq("＿");
-    });
+    it(
+        "the count is watched: the tag is decided again when it changes, with nothing else read",
+        { tags: principle("VAL-5") },
+        async () => {
+            for (const [doenetML, start, values] of [
+                [
+                    `<mathInput name="n" prefill="3"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
+                    "＿",
+                    [
+                        ["1", "1"],
+                        ["2", "＿"],
+                        ["1", "1"],
+                        ["0", "＿"],
+                        ["1", "1"],
+                    ],
+                ],
+                [
+                    `<mathInput name="n" prefill="2"/><conditionalContent name="cc"><case condition="true"><mathList><sequence length="$n"/></mathList></case></conditionalContent><math name="e" extend="$cc"/>`,
+                    "＿",
+                    [
+                        ["1", "1"],
+                        ["2", "＿"],
+                    ],
+                ],
+                [
+                    `<mathInput name="n" prefill="2"/><mathList name="l0">4 5 6</mathList><group name="g"><mathList maxNumber="$n">$l0</mathList></group><math name="e" extend="$g"/>`,
+                    "＿",
+                    [
+                        ["1", "4"],
+                        ["3", "＿"],
+                        ["1", "4"],
+                    ],
+                ],
+            ] as [string, string, [string, string][]][]) {
+                const d = await load(doenetML);
+                expect(await d.textAlone("e"), doenetML).eq(start);
+                for (const [n, shown] of values) {
+                    await d.setMath("n", n);
+                    expect(await d.textAlone("e"), `${doenetML} n=${n}`).eq(
+                        shown,
+                    );
+                }
+            }
+        },
+    );
+
+    it(
+        "a list holding nothing says so, with no entry to use",
+        { tags: principle("VAL-5") },
+        async () => {
+            const d = await load(
+                `<mathInput name="n" prefill="0"/><repeat name="r" for="1"><mathList><sequence length="$n"/></mathList></repeat><math name="e" extend="$r[1]"/>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-e0064: A `<math>` can't be made from `$r[1]`, a `<mathList>` that holds nothing.",
+            ]);
+            expect(d.errorCodes()).eqls([]);
+            expect(await d.text("e")).eq("＿");
+            await d.setMath("n", "1");
+            expect(await d.text("e")).eq("1");
+        },
+    );
+
+    it(
+        "a reference beside an entry is a blank with a warning, not the list in a math",
+        { tags: principle("VAL-5") },
+        async () => {
+            const d = await load(
+                `<math name="a">1</math><repeat name="r" for="1"><mathList>$a 2</mathList></repeat><math name="e" extend="$r[1]"/>`,
+            );
+            expect(d.errorCodes()).eqls([]);
+            expect(d.warningCodes()).eqls(["doenet-e0064"]);
+            expect(await d.text("e")).eq("＿");
+        },
+    );
 });
 
 describe("A <group> made from a one-pick chooser or a name after an index in a case (#2676 items 4 and 5; D72, D77) @group4", () => {
@@ -294,14 +317,18 @@ describe("A <group> made from a one-pick chooser or a name after an index in a c
         });
     }
 
-    it("in a case not shown, it is reported at load (DIAG-7)", async () => {
-        const d = await load(
-            `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1 2"><math name="m">x</math></repeat></case></conditionalContent><selectFromSequence name="sfs" from="1" to="5"/><conditionalContent><case condition="$b"><group name="g" extend="$sfs"/></case></conditionalContent><group name="h" extend="$r[1].m"/>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0065", "doenet-e0065"]);
-        await d.setBoolean("b", true);
-        expect(d.errorCodes()).eqls(["doenet-e0065", "doenet-e0065"]);
-    });
+    it(
+        "in a case not shown, it is reported at load (DIAG-7)",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const d = await load(
+                `<booleanInput name="b"/><conditionalContent><case condition="$b"><repeat name="r" for="1 2"><math name="m">x</math></repeat></case></conditionalContent><selectFromSequence name="sfs" from="1" to="5"/><conditionalContent><case condition="$b"><group name="g" extend="$sfs"/></case></conditionalContent><group name="h" extend="$r[1].m"/>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0065", "doenet-e0065"]);
+            await d.setBoolean("b", true);
+            expect(d.errorCodes()).eqls(["doenet-e0065", "doenet-e0065"]);
+        },
+    );
 
     const allowed: [string, string][] = [
         [
@@ -330,34 +357,41 @@ describe("A <group> made from a one-pick chooser or a name after an index in a c
     }
 });
 
-describe("A <group> made from a collect, sort or shuffle in either build (#2676 item 6; COMP-4) @group4", () => {
-    const sources: [string, string][] = [
-        [
-            "collect",
-            `<p name="q"><math>1</math><math>2</math></p><collect name="c" componentType="math" from="$q"/>`,
-        ],
-        ["sort", `<sort name="c">3 1 2</sort>`],
-        ["shuffle", `<shuffle name="c"><math>1</math><math>2</math></shuffle>`],
-    ];
-    for (const asLists of [true, false]) {
-        for (const [tag, source] of sources) {
-            it(`a group made from a ${tag} ${asLists ? "made a list" : "kept a composite"}`, async () => {
-                setListFormsEnabled(asLists);
-                try {
-                    const d = await load(
-                        `${source}<group name="g" extend="$c"/>`,
-                    );
-                    expect(d.diagnostics()).eqls([
-                        `doenet-e0065: A \`<group>\` can't be made from \`$c\`, a \`<${tag}>\`: a \`<${tag}>\` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$c</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} extend="$c"/>\`.`,
-                    ]);
-                    expect(await d.typeOf("g")).eq("_error");
-                } finally {
-                    setListFormsEnabled(true);
-                }
-            });
+describe(
+    "A <group> made from a collect, sort or shuffle in either build (#2676 item 6; COMP-4) @group4",
+    { tags: principle("COMP-4") },
+    () => {
+        const sources: [string, string][] = [
+            [
+                "collect",
+                `<p name="q"><math>1</math><math>2</math></p><collect name="c" componentType="math" from="$q"/>`,
+            ],
+            ["sort", `<sort name="c">3 1 2</sort>`],
+            [
+                "shuffle",
+                `<shuffle name="c"><math>1</math><math>2</math></shuffle>`,
+            ],
+        ];
+        for (const asLists of [true, false]) {
+            for (const [tag, source] of sources) {
+                it(`a group made from a ${tag} ${asLists ? "made a list" : "kept a composite"}`, async () => {
+                    setListFormsEnabled(asLists);
+                    try {
+                        const d = await load(
+                            `${source}<group name="g" extend="$c"/>`,
+                        );
+                        expect(d.diagnostics()).eqls([
+                            `doenet-e0065: A \`<group>\` can't be made from \`$c\`, a \`<${tag}>\`: a \`<${tag}>\` holds many things, and keeps its kind when a tag is made from it. To put it in a group, write \`<group>$c</group>\`, with anything else the group holds beside it. To show the same \`<${tag}>\` again, write \`<${tag} extend="$c"/>\`.`,
+                        ]);
+                        expect(await d.typeOf("g")).eq("_error");
+                    } finally {
+                        setListFormsEnabled(true);
+                    }
+                });
+            }
         }
-    }
-});
+    },
+);
 
 describe("e0064 says what a group may hold (#2676 item 7; DIAG-2) @group4", () => {
     const counts: [string, string, string][] = [
@@ -648,14 +682,18 @@ describe("A tag that makes its own content is made only from a reference that al
         ]);
     });
 
-    it("is reported at load in a case not shown (DIAG-7)", async () => {
-        const d = await load(
-            `${cc(rA, rB)}<booleanInput name="b2"/><conditionalContent><case condition="$b2"><repeat name="r2" extend="$cc.r"/></case></conditionalContent>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0071"]);
-        await d.setBoolean("b2", true);
-        expect(d.errorCodes()).eqls(["doenet-e0071"]);
-    });
+    it(
+        "is reported at load in a case not shown (DIAG-7)",
+        { tags: principle("DIAG-7") },
+        async () => {
+            const d = await load(
+                `${cc(rA, rB)}<booleanInput name="b2"/><conditionalContent><case condition="$b2"><repeat name="r2" extend="$cc.r"/></case></conditionalContent>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0071"]);
+            await d.setBoolean("b2", true);
+            expect(d.errorCodes()).eqls(["doenet-e0071"]);
+        },
+    );
 
     it("an index past the picks is w0181, as before", async () => {
         const d = await load(

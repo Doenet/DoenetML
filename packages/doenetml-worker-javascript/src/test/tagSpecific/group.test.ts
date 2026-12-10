@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { cleanLatex } from "../utils/math";
 import { getDiagnosticsByType } from "../utils/diagnostics";
@@ -914,9 +915,12 @@ describe("Group tag tests @group2", async () => {
         ).eq("Bye");
     });
 
-    it("index into a group holding a reference to a group that mixes components and references", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "index into a group holding a reference to a group that mixes components and references",
+        { tags: principle("COLL-3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="2" />
     <sequence name="s" length="$n" />
     <math name="m7">7</math>
@@ -924,44 +928,47 @@ describe("Group tag tests @group2", async () => {
     <group name="h">$g</group>
     <p name="p">$h[1] $h[2] $h[3] $h[4] $h[5] $h[6]</p>
     `,
-        });
+            });
 
-        async function check(text: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+            async function check(text: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq(text);
+            }
+
+            // `h` holds one reference, to a group holding four components, which
+            // the reference stands for (NAME-2), so an index after `h` names
+            // nothing (D27), with a warning that says so, however many items the
+            // sequence makes.
+            await check("＿ ＿ ＿ ＿ ＿ ＿");
+            const warnings = getDiagnosticsByType(core).warnings;
+            expect(warnings.map((w) => w.code)).eqls(
+                Array(6).fill("doenet-w0188"),
             );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq(text);
-        }
+            expect(warnings.map((w) => w.args?.container)).eqls(
+                Array(6).fill("group"),
+            );
 
-        // `h` holds one reference, to a group holding four components, which
-        // the reference stands for (NAME-2), so an index after `h` names
-        // nothing (D27), with a warning that says so, however many items the
-        // sequence makes.
-        await check("＿ ＿ ＿ ＿ ＿ ＿");
-        const warnings = getDiagnosticsByType(core).warnings;
-        expect(warnings.map((w) => w.code)).eqls(Array(6).fill("doenet-w0188"));
-        expect(warnings.map((w) => w.args?.container)).eqls(
-            Array(6).fill("group"),
-        );
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check("＿ ＿ ＿ ＿ ＿ ＿");
 
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check("＿ ＿ ＿ ＿ ＿ ＿");
-
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
-        await check("＿ ＿ ＿ ＿ ＿ ＿");
-    });
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
+            await check("＿ ＿ ＿ ＿ ＿ ＿");
+        },
+    );
 
     it("index into a group holding a reference to a group whose items contain references", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -266,7 +267,7 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's",
-        { tags: ["internal"] },
+        { tags: [...principle("CTX-8"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -388,13 +389,16 @@ describe("A hidden entry of a list @group4", async () => {
         expect(await choiceTexts()).eqls(["b", "y", "u"]);
     });
 
-    it("an unlinked copy of an entry keeps the `hide` it was made with through a reload", async () => {
-        // The copies are made while their sources are shown (hidden, for
-        // the third entries); the reader then flips each source, by an
-        // attribute (`hide="$b"`) or by writing its `hide` (`bindValueTo`),
-        // saves and reloads. Made again from the flipped sources, each copy
-        // must still take the snapshot it was made with (CPY-2).
-        const doenetML = `
+    it(
+        "an unlinked copy of an entry keeps the `hide` it was made with through a reload",
+        { tags: principle("CPY-2") },
+        async () => {
+            // The copies are made while their sources are shown (hidden, for
+            // the third entries); the reader then flips each source, by an
+            // attribute (`hide="$b"`) or by writing its `hide` (`bindValueTo`),
+            // saves and reloads. Made again from the flipped sources, each copy
+            // must still take the snapshot it was made with (CPY-2).
+            const doenetML = `
     <booleanInput name="b" />
     <booleanInput name="a" prefill="true" />
     <booleanInput name="bP" bindValueTo="$P2.hide" />
@@ -408,74 +412,76 @@ describe("A hidden entry of a list @group4", async () => {
     <p><math copyWithState="$ml[1]" name="m1c" /><math copyWithState="$ml[2]" name="m2c" /><math copyWithState="$ml[3]" name="m3c" /></p>
     <p><number copyWithState="$c[1]" name="c1" /><number copyWithState="$c[2]" name="c2" /><number copyWithState="$c[3]" name="c3" /></p>
     `;
-        const copies = [
-            "p1",
-            "p2",
-            "p3",
-            "m1c",
-            "m2c",
-            "m3c",
-            "c1",
-            "c2",
-            "c3",
-        ];
-        const made = [
-            false,
-            false,
-            true,
-            false,
-            false,
-            true,
-            false,
-            false,
-            true,
-        ];
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        const hides = async () => {
-            const stateVariables = await core.returnAllStateVariables(
+            const copies = [
+                "p1",
+                "p2",
+                "p3",
+                "m1c",
+                "m2c",
+                "m3c",
+                "c1",
+                "c2",
+                "c3",
+            ];
+            const made = [
+                false,
                 false,
                 true,
-            );
-            const values: boolean[] = [];
-            for (const name of copies) {
-                values.push(
-                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                        .hide,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ];
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            const hides = async () => {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            }
-            return values;
-        };
-        const setAll = async (value: boolean) => {
-            for (const name of ["b", "bP", "bM", "bN"]) {
+                const values: boolean[] = [];
+                for (const name of copies) {
+                    values.push(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues.hide,
+                    );
+                }
+                return values;
+            };
+            const setAll = async (value: boolean) => {
+                for (const name of ["b", "bP", "bM", "bN"]) {
+                    await updateBooleanInputValue({
+                        boolean: value,
+                        componentIdx: await resolvePathToNodeIdx(name),
+                        core,
+                    });
+                }
                 await updateBooleanInputValue({
-                    boolean: value,
-                    componentIdx: await resolvePathToNodeIdx(name),
+                    boolean: !value,
+                    componentIdx: await resolvePathToNodeIdx("a"),
                     core,
                 });
-            }
-            await updateBooleanInputValue({
-                boolean: !value,
-                componentIdx: await resolvePathToNodeIdx("a"),
-                core,
-            });
-        };
+            };
 
-        expect(await hides()).eqls(made);
-        await setAll(true);
-        expect(await hides()).eqls(made);
+            expect(await hides()).eqls(made);
+            await setAll(true);
+            expect(await hides()).eqls(made);
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await hides()).eqls(made);
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await hides()).eqls(made);
 
-        await setAll(false);
-        expect(await hides()).eqls(made);
-    });
+            await setAll(false);
+            expect(await hides()).eqls(made);
+        },
+    );
 });
 
 /**
@@ -712,7 +718,7 @@ describe("Hidden content nested inside a list @group4", async () => {
     ];
 
     for (const { list, shown, first, variant } of contents) {
-        it(list, async () => {
+        it(list, { tags: principle("CTX-8") }, async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 requestedVariantIndex: variant,
                 doenetML: `

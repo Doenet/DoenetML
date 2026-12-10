@@ -615,9 +615,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             }
         });
 
-        it("a reference to a choiceInput's value keeps the type its choices decide at load (TYPE, D45)", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPE, D45)",
+            { tags: principle("TYPE") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <boolean name="b">false</boolean>
     <booleanInput name="bi" bindValueTo="$b" />
     <choiceInput name="ci">
@@ -629,91 +632,92 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <boolean name="y">$ci.selectedValue = 1</boolean>
     <text name="w">$ci.selectedValue</text>
     `,
-            });
-            const ciIdx = await resolvePathToNodeIdx("ci");
-            const biIdx = await resolvePathToNodeIdx("bi");
-            const xIdx = await resolvePathToNodeIdx("x");
-            const yIdx = await resolvePathToNodeIdx("y");
-            const wIdx = await resolvePathToNodeIdx("w");
+                });
+                const ciIdx = await resolvePathToNodeIdx("ci");
+                const biIdx = await resolvePathToNodeIdx("bi");
+                const xIdx = await resolvePathToNodeIdx("x");
+                const yIdx = await resolvePathToNodeIdx("y");
+                const wIdx = await resolvePathToNodeIdx("w");
 
-            /**
-             * What the holders show, and what the references to `ci`
-             * present as.
-             */
-            async function state() {
-                const sv = await core.returnAllStateVariables(false, true);
-                return {
-                    x: sv[xIdx].stateValues.value,
-                    y: sv[yIdx].stateValues.value,
-                    w: sv[wIdx].stateValues.value,
-                    presented: valueRefs(core)
-                        .filter(
-                            (ref) =>
-                                ref.doenetAttributes.fixedReferent
-                                    ?.variableName === "selectedValue1",
-                        )
-                        .map((ref) => ref.presentedComponentType),
-                };
-            }
+                /**
+                 * What the holders show, and what the references to `ci`
+                 * present as.
+                 */
+                async function state() {
+                    const sv = await core.returnAllStateVariables(false, true);
+                    return {
+                        x: sv[xIdx].stateValues.value,
+                        y: sv[yIdx].stateValues.value,
+                        w: sv[wIdx].stateValues.value,
+                        presented: valueRefs(core)
+                            .filter(
+                                (ref) =>
+                                    ref.doenetAttributes.fixedReferent
+                                        ?.variableName === "selectedValue1",
+                            )
+                            .map((ref) => ref.presentedComponentType),
+                    };
+                }
 
-            await updateSelectedIndices({
-                componentIdx: ciIdx,
-                selectedIndices: [1],
-                core,
-            });
-            // A text choice is written, so `selectedValue` is a text from
-            // the start, before the case holding it is shown: the type is
-            // the DoenetML's, never the value's, and the references are made
-            // once, as texts (TYPE, D45).
-            expect(await state()).eqls({
-                x: 1,
-                y: true,
-                w: "1",
-                presented: ["text", "text", "text"],
-            });
+                await updateSelectedIndices({
+                    componentIdx: ciIdx,
+                    selectedIndices: [1],
+                    core,
+                });
+                // A text choice is written, so `selectedValue` is a text from
+                // the start, before the case holding it is shown: the type is
+                // the DoenetML's, never the value's, and the references are made
+                // once, as texts (TYPE, D45).
+                expect(await state()).eqls({
+                    x: 1,
+                    y: true,
+                    w: "1",
+                    presented: ["text", "text", "text"],
+                });
 
-            // the text choice appears: nothing changes type
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: biIdx,
-                core,
-            });
-            expect(await state()).eqls({
-                x: 1,
-                y: true,
-                w: "1",
-                presented: ["text", "text", "text"],
-            });
+                // the text choice appears: nothing changes type
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: biIdx,
+                    core,
+                });
+                expect(await state()).eqls({
+                    x: 1,
+                    y: true,
+                    w: "1",
+                    presented: ["text", "text", "text"],
+                });
 
-            await updateSelectedIndices({
-                componentIdx: ciIdx,
-                selectedIndices: [3],
-                core,
-            });
-            expect(await state()).eqls({
-                x: NaN,
-                y: false,
-                w: "hello",
-                presented: ["text", "text", "text"],
-            });
+                await updateSelectedIndices({
+                    componentIdx: ciIdx,
+                    selectedIndices: [3],
+                    core,
+                });
+                expect(await state()).eqls({
+                    x: NaN,
+                    y: false,
+                    w: "hello",
+                    presented: ["text", "text", "text"],
+                });
 
-            await updateSelectedIndices({
-                componentIdx: ciIdx,
-                selectedIndices: [2],
-                core,
-            });
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: biIdx,
-                core,
-            });
-            expect(await state()).eqls({
-                x: 2,
-                y: false,
-                w: "2",
-                presented: ["text", "text", "text"],
-            });
-        });
+                await updateSelectedIndices({
+                    componentIdx: ciIdx,
+                    selectedIndices: [2],
+                    core,
+                });
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: biIdx,
+                    core,
+                });
+                expect(await state()).eqls({
+                    x: 2,
+                    y: false,
+                    w: "2",
+                    presented: ["text", "text", "text"],
+                });
+            },
+        );
 
         it("a reference to an entry with no value holds what its type holds", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({

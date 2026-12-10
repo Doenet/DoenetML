@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import {
     createTestCore as createTestCoreWithoutListEntries,
     ResolvePathToNodeIdx,
@@ -1315,87 +1316,94 @@ describe("Displayed math tag tests @group1", async () => {
     // `$l + 1` is `1, 2, 3 + 1` with no diagnostic, where in a `<math>` it is
     // a mismatch (D81). `asList="false"` applies (items with spaces), and an
     // empty list shows nothing.
-    it("a list in displayed math is display: commas, asList applies, no type check", async () => {
-        // name, definition, the items as shown
-        const lists: [string, string, string][] = [
-            ["ml", `<mathList name="ml">1 2 3</mathList>`, "1, 2, 3"],
-            ["nl", `<numberList name="nl">1 2 3</numberList>`, "1, 2, 3"],
-            ["tl", `<textList name="tl">1 2 3</textList>`, "1, 2, 3"],
-            ["sq", `<sequence name="sq" from="1" to="3" />`, "1, 2, 3"],
-            ["li", `<list name="li">1 2 3</list>`, "1, 2, 3"],
-            [
-                "mlf",
-                `<mathList name="mlf" asList="false">1 2 3</mathList>`,
-                "1 2 3",
-            ],
-            [
-                "nlf",
-                `<numberList name="nlf" asList="false">1 2 3</numberList>`,
-                "1 2 3",
-            ],
-            [
-                "sqf",
-                `<sequence name="sqf" asList="false" from="1" to="3" />`,
-                "1 2 3",
-            ],
-            ["eml", `<mathList name="eml" />`, ""],
-            ["enl", `<numberList name="enl" />`, ""],
-            ["esq", `<sequence name="esq" length="0" />`, ""],
-        ];
-        // form, as written, as shown
-        const forms: [
-            string,
-            (l: string) => string,
-            (items: string) => string,
-        ][] = [
-            ["bare", (l) => `$${l}`, (items) => items],
-            [
-                "parens",
-                (l) => `($${l})`,
-                (items) => (items === "" ? "( )" : `( ${items} )`),
-            ],
-            [
-                "sum",
-                (l) => `$${l} + 1`,
-                (items) => (items === "" ? "+ 1" : `${items} + 1`),
-            ],
-        ];
+    it(
+        "a list in displayed math is display: commas, asList applies, no type check",
+        { tags: principle("COMP-2") },
+        async () => {
+            // name, definition, the items as shown
+            const lists: [string, string, string][] = [
+                ["ml", `<mathList name="ml">1 2 3</mathList>`, "1, 2, 3"],
+                ["nl", `<numberList name="nl">1 2 3</numberList>`, "1, 2, 3"],
+                ["tl", `<textList name="tl">1 2 3</textList>`, "1, 2, 3"],
+                ["sq", `<sequence name="sq" from="1" to="3" />`, "1, 2, 3"],
+                ["li", `<list name="li">1 2 3</list>`, "1, 2, 3"],
+                [
+                    "mlf",
+                    `<mathList name="mlf" asList="false">1 2 3</mathList>`,
+                    "1 2 3",
+                ],
+                [
+                    "nlf",
+                    `<numberList name="nlf" asList="false">1 2 3</numberList>`,
+                    "1 2 3",
+                ],
+                [
+                    "sqf",
+                    `<sequence name="sqf" asList="false" from="1" to="3" />`,
+                    "1 2 3",
+                ],
+                ["eml", `<mathList name="eml" />`, ""],
+                ["enl", `<numberList name="enl" />`, ""],
+                ["esq", `<sequence name="esq" length="0" />`, ""],
+            ];
+            // form, as written, as shown
+            const forms: [
+                string,
+                (l: string) => string,
+                (items: string) => string,
+            ][] = [
+                ["bare", (l) => `$${l}`, (items) => items],
+                [
+                    "parens",
+                    (l) => `($${l})`,
+                    (items) => (items === "" ? "( )" : `( ${items} )`),
+                ],
+                [
+                    "sum",
+                    (l) => `$${l} + 1`,
+                    (items) => (items === "" ? "+ 1" : `${items} + 1`),
+                ],
+            ];
 
-        for (const tag of ["m", "me", "md"]) {
-            let doenetML = lists.map(([, definition]) => definition).join("\n");
-            for (const [l] of lists) {
-                for (const [form, writtenOf] of forms) {
-                    const name = `${tag}_${form}_${l}`;
-                    doenetML +=
-                        tag === "md"
-                            ? `\n<md name="${name}"><mrow>${writtenOf(l)}</mrow></md>`
-                            : `\n<${tag} name="${name}">${writtenOf(l)}</${tag}>`;
+            for (const tag of ["m", "me", "md"]) {
+                let doenetML = lists
+                    .map(([, definition]) => definition)
+                    .join("\n");
+                for (const [l] of lists) {
+                    for (const [form, writtenOf] of forms) {
+                        const name = `${tag}_${form}_${l}`;
+                        doenetML +=
+                            tag === "md"
+                                ? `\n<md name="${name}"><mrow>${writtenOf(l)}</mrow></md>`
+                                : `\n<${tag} name="${name}">${writtenOf(l)}</${tag}>`;
+                    }
                 }
-            }
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const [l, , items] of lists) {
-                for (const [form, , shownOf] of forms) {
-                    const name = `${tag}_${form}_${l}`;
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.latex,
-                        name,
-                    ).eq((tag === "md" ? "\\notag " : "") + shownOf(items));
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [l, , items] of lists) {
+                    for (const [form, , shownOf] of forms) {
+                        const name = `${tag}_${form}_${l}`;
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.latex,
+                            name,
+                        ).eq((tag === "md" ? "\\notag " : "") + shownOf(items));
+                    }
                 }
+                expect(
+                    (core as any).core.diagnostics.filter(
+                        (diagnostic: any) =>
+                            diagnostic.type !== "accessibility",
+                    ),
+                ).eqls([]);
             }
-            expect(
-                (core as any).core.diagnostics.filter(
-                    (diagnostic: any) => diagnostic.type !== "accessibility",
-                ),
-            ).eqls([]);
-        }
-    });
+        },
+    );
 
     it("change essential latex", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

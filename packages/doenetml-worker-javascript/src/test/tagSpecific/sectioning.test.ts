@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import {
     compositedContrastRatio,
     TEXT_CONTRAST_THRESHOLD,
@@ -3255,146 +3256,153 @@ describe("Sectioning tag tests @group3", async () => {
     // counts is found at load; one through a `condition`, which can only
     // flip a case, is left to the run time, and the load backstop blames the
     // reference when it throws (D61 decision 1, D57).
-    it("a composite before a section that reads the section's number and may make a section: an error at the reference", async () => {
-        for (const [doenetML, reference] of [
-            [
-                `<repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence>
+    it(
+        "a composite before a section that reads the section's number and may make a section: an error at the reference",
+        { tags: principle("NAME-7", "reporting") },
+        async () => {
+            for (const [doenetML, reference] of [
+                [
+                    `<repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.sectionNumber",
-            ],
-            [
-                `<conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent>
+                    "$s.sectionNumber",
+                ],
+                [
+                    `<conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.sectionNumber",
-            ],
-            // in a group, written in a div, before the div holding `s`
-            [
-                `<div><group><select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select></group></div>
+                    "$s.sectionNumber",
+                ],
+                // in a group, written in a div, before the div holding `s`
+                [
+                    `<div><group><select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select></group></div>
 <div><section name="s"><p name="p">hi</p></section></div>`,
-                "$s.sectionNumber",
-            ],
-            // the number of a section in `s` includes the number of `s`
-            [
-                `<conditionalContent condition="$sub.sectionNumber = 1.1"><section/></conditionalContent>
+                    "$s.sectionNumber",
+                ],
+                // the number of a section in `s` includes the number of `s`
+                [
+                    `<conditionalContent condition="$sub.sectionNumber = 1.1"><section/></conditionalContent>
 <section name="s" includeAutoNumber><section name="sub" includeParentNumber><p name="p">hi</p></section></section>`,
-                "$sub.sectionNumber",
-            ],
-            // the value of a `<repeat>` over a section is a section
-            [
-                `<section/><repeat for="$a" valueName="v"><repeatForSequence to="$s.sectionNumber">$v</repeatForSequence></repeat><section name="a"/>
+                    "$sub.sectionNumber",
+                ],
+                // the value of a `<repeat>` over a section is a section
+                [
+                    `<section/><repeat for="$a" valueName="v"><repeatForSequence to="$s.sectionNumber">$v</repeatForSequence></repeat><section name="a"/>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.sectionNumber",
-            ],
-            // in a group: the group waits for what it holds to expand
-            [
-                `<group><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></group>
+                    "$s.sectionNumber",
+                ],
+                // in a group: the group waits for what it holds to expand
+                [
+                    `<group><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></group>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.sectionNumber",
-            ],
-            // in the template of a repeat
-            [
-                `<repeat for="1 2"><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></repeat>
+                    "$s.sectionNumber",
+                ],
+                // in the template of a repeat
+                [
+                    `<repeat for="1 2"><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></repeat>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.sectionNumber",
-            ],
-            // in a group after `s`, copied before it
-            [
-                `$g<section name="s"><p name="p">hi</p></section>
+                    "$s.sectionNumber",
+                ],
+                // in a group after `s`, copied before it
+                [
+                    `$g<section name="s"><p name="p">hi</p></section>
 <group name="g"><conditionalContent condition="$s.sectionNumber = 2"><section/></conditionalContent></group>`,
-                "$s.sectionNumber",
-            ],
-            // a title is made from the number
-            [
-                `<conditionalContent condition="$s.title = 'Section 1'"><section/></conditionalContent>
+                    "$s.sectionNumber",
+                ],
+                // a title is made from the number
+                [
+                    `<conditionalContent condition="$s.title = 'Section 1'"><section/></conditionalContent>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.title",
-            ],
-            // a collect waits for what it collects from to expand
-            [
-                `<collect from="$r" componentType="section"/>
+                    "$s.title",
+                ],
+                // a collect waits for what it collects from to expand
+                [
+                    `<collect from="$r" componentType="section"/>
 <section name="s"><p name="p">hi</p></section>
 <repeatForSequence name="r" to="$s.sectionNumber"><section/></repeatForSequence>`,
-                "$s.sectionNumber",
-            ],
-            [
-                `<collect from="$g" componentType="section"/>
+                    "$s.sectionNumber",
+                ],
+                [
+                    `<collect from="$g" componentType="section"/>
 <section name="s"><p name="p">hi</p></section>
 <group name="g"><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></group>`,
-                "$s.sectionNumber",
-            ],
-            // a path into a composite is read once it has expanded, even
-            // one that makes no section
-            [
-                `$cc.hidden<section name="s"><p name="p">hi</p></section>
+                    "$s.sectionNumber",
+                ],
+                // a path into a composite is read once it has expanded, even
+                // one that makes no section
+                [
+                    `$cc.hidden<section name="s"><p name="p">hi</p></section>
 <conditionalContent name="cc" condition="$s.sectionNumber = 1"><p/></conditionalContent>`,
-                "$s.sectionNumber",
-            ],
-            // (was `$r.numIterations`, which names nothing since D59: a
-            // property after a repeat is its own)
-            [
-                `$r.numItems<section name="s"><p name="p">hi</p></section>
+                    "$s.sectionNumber",
+                ],
+                // (was `$r.numIterations`, which names nothing since D59: a
+                // property after a repeat is its own)
+                [
+                    `$r.numItems<section name="s"><p name="p">hi</p></section>
 <repeatForSequence name="r" to="$s.sectionNumber"><p/></repeatForSequence>`,
-                "$s.sectionNumber",
-            ],
-            // an item of a repeat is copied once the composites in it have
-            // expanded, even one that makes no section
-            [
-                `$r[1]<section name="s"><p name="p">hi</p></section>
+                    "$s.sectionNumber",
+                ],
+                // an item of a repeat is copied once the composites in it have
+                // expanded, even one that makes no section
+                [
+                    `$r[1]<section name="s"><p name="p">hi</p></section>
 <repeatForSequence name="r" to="2"><section/><conditionalContent condition="$s.sectionNumber = 1"><p/></conditionalContent></repeatForSequence>`,
-                "$s.sectionNumber",
-            ],
-            // a problem among problems is numbered the same way
-            [
-                `<problems><repeatForSequence to="$b.sectionNumber"><problem/></repeatForSequence><problem name="b"><p name="p">hi</p></problem></problems>`,
-                "$b.sectionNumber",
-            ],
-            // a section's own number reads the same numbering (D56)
-            [
-                `<repeatForSequence to="$s.ownNumber"><section/></repeatForSequence>
+                    "$s.sectionNumber",
+                ],
+                // a problem among problems is numbered the same way
+                [
+                    `<problems><repeatForSequence to="$b.sectionNumber"><problem/></repeatForSequence><problem name="b"><p name="p">hi</p></problem></problems>`,
+                    "$b.sectionNumber",
+                ],
+                // a section's own number reads the same numbering (D56)
+                [
+                    `<repeatForSequence to="$s.ownNumber"><section/></repeatForSequence>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.ownNumber",
-            ],
-            [
-                `<conditionalContent condition="$s.ownNumber = 2"><section/></conditionalContent>
+                    "$s.ownNumber",
+                ],
+                [
+                    `<conditionalContent condition="$s.ownNumber = 2"><section/></conditionalContent>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.ownNumber",
-            ],
-            // only the load-time numbering check sees this one: without
-            // `ownnumber` among its properties, the choice check gives
-            // e0074 instead
-            [
-                `<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>
+                    "$s.ownNumber",
+                ],
+                // only the load-time numbering check sees this one: without
+                // `ownnumber` among its properties, the choice check gives
+                // e0074 instead
+                [
+                    `<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>
 <section name="s"><p name="p">hi</p></section>`,
-                "$s.ownNumber",
-            ],
-        ] as const) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-                doenetML,
-            ).eq("hi");
-            const { errors, warnings } = getDiagnosticsByType(core);
-            expect(warnings, doenetML).eqls([]);
-            expect(
-                errors.map((error: any) => error.code),
-                doenetML,
-            ).eqls(["doenet-e0005"]);
-            const lines = doenetML.split("\n");
-            const { start, end } = errors[0].position;
-            expect(start.line, doenetML).eq(end.line);
-            expect(
-                lines[start.line - 1].slice(start.column - 1, end.column - 1),
-                doenetML,
-            ).eq(reference);
-        }
-    });
+                    "$s.ownNumber",
+                ],
+            ] as const) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                    doenetML,
+                ).eq("hi");
+                const { errors, warnings } = getDiagnosticsByType(core);
+                expect(warnings, doenetML).eqls([]);
+                expect(
+                    errors.map((error: any) => error.code),
+                    doenetML,
+                ).eqls(["doenet-e0005"]);
+                const lines = doenetML.split("\n");
+                const { start, end } = errors[0].position;
+                expect(start.line, doenetML).eq(end.line);
+                expect(
+                    lines[start.line - 1].slice(
+                        start.column - 1,
+                        end.column - 1,
+                    ),
+                    doenetML,
+                ).eq(reference);
+            }
+        },
+    );
 
     // A cycle through the `condition` of a case can only flip the case, so
     // the load check has no edge for it (D61 decision 1): the run time
@@ -4024,7 +4032,7 @@ describe("Sectioning tag tests @group3", async () => {
     // shown.
     it(
         "a condition reading a section's number agrees with the number",
-        { tags: ["internal"] },
+        { tags: [...principle("SAVE-1"), "internal"] },
         async () => {
             const doenetML = `
     <booleanInput name="bi"/>

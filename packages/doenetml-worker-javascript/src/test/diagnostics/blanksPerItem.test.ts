@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import {
     updateBooleanInputValue,
@@ -280,54 +281,61 @@ async function state(core: any, resolvePathToNodeIdx: any) {
     return { values, diagnostics };
 }
 
-describe("A blank for each item lacking a property, in every parent (#2452, D40, D41, D59)", () => {
-    for (const { name, source, ref, steps } of cases) {
-        it(name, async () => {
-            const doenetML =
-                source +
-                Object.values(parents)
-                    .map((parent) => parent.replaceAll("$R", `$${ref}`))
-                    .join("\n");
-            const { core, resolvePathToNodeIdx, scoreState } =
-                await createTestCore({ doenetML });
-            for (const [ind, step] of steps.entries()) {
-                if (step.set) {
-                    const [input, value] = step.set;
-                    const componentIdx = await resolvePathToNodeIdx(input);
-                    if (typeof value === "boolean") {
-                        await updateBooleanInputValue({
-                            boolean: value,
-                            componentIdx,
-                            core,
-                        });
-                    } else {
-                        await updateMathInputValue({
-                            latex: value,
-                            componentIdx,
-                            core,
-                        });
+describe(
+    "A blank for each item lacking a property, in every parent (#2452, D40, D41, D59)",
+    { tags: principle("VAL-5", "DIAG-6") },
+    () => {
+        for (const { name, source, ref, steps } of cases) {
+            it(name, async () => {
+                const doenetML =
+                    source +
+                    Object.values(parents)
+                        .map((parent) => parent.replaceAll("$R", `$${ref}`))
+                        .join("\n");
+                const { core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({ doenetML });
+                for (const [ind, step] of steps.entries()) {
+                    if (step.set) {
+                        const [input, value] = step.set;
+                        const componentIdx = await resolvePathToNodeIdx(input);
+                        if (typeof value === "boolean") {
+                            await updateBooleanInputValue({
+                                boolean: value,
+                                componentIdx,
+                                core,
+                            });
+                        } else {
+                            await updateMathInputValue({
+                                latex: value,
+                                componentIdx,
+                                core,
+                            });
+                        }
                     }
-                }
-                const expected = {
-                    values: step.values,
-                    diagnostics: step.diagnostics,
-                };
-                const label = `step ${ind}${step.set ? ` (${step.set.join(" = ")})` : ""}`;
-                expect(
-                    await state(core, resolvePathToNodeIdx),
-                    `${label}, live`,
-                ).eqls(expected);
+                    const expected = {
+                        values: step.values,
+                        diagnostics: step.diagnostics,
+                    };
+                    const label = `step ${ind}${step.set ? ` (${step.set.join(" = ")})` : ""}`;
+                    expect(
+                        await state(core, resolvePathToNodeIdx),
+                        `${label}, live`,
+                    ).eqls(expected);
 
-                await core.saveImmediately();
-                const reloaded = await createTestCore({
-                    doenetML,
-                    initialState: scoreState.state,
-                });
-                expect(
-                    await state(reloaded.core, reloaded.resolvePathToNodeIdx),
-                    `${label}, after a reload`,
-                ).eqls(expected);
-            }
-        });
-    }
-});
+                    await core.saveImmediately();
+                    const reloaded = await createTestCore({
+                        doenetML,
+                        initialState: scoreState.state,
+                    });
+                    expect(
+                        await state(
+                            reloaded.core,
+                            reloaded.resolvePathToNodeIdx,
+                        ),
+                        `${label}, after a reload`,
+                    ).eqls(expected);
+                }
+            });
+        }
+    },
+);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { principle } from "../principles/principle";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import {
     isOneShownThingAtLoad,
@@ -76,7 +77,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a conditionalContent, also with copy or extend",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-1"), "internal"] },
         () => {
             const cc = tag("conditionalContent", [tag("case", [tag("math")])]);
             expect(shown(cc)).toBe(true);
@@ -86,7 +87,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a select with no numToSelect or a literal 1; another literal or a reference is a collection",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-1"), "internal"] },
         () => {
             expect(shown(tag("select", [option(), option()]))).toBe(true);
             expect(
@@ -114,7 +115,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "the other choosers and samplers pick one by default",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-1"), "internal"] },
         () => {
             for (const chooser of [
                 "selectFromSequence",
@@ -147,7 +148,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a copy of a chooser picks as its own count says, else as its source, through a chain of copies",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-1"), "internal"] },
         () => {
             const one = tag("select", [option(), option()]);
             const two = tag("select", [option(), option()], {
@@ -180,7 +181,7 @@ describe("one definition of a one-shown-thing at load", () => {
 
     it(
         "a wrapper of one: a group whose written content is one component",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-3"), "internal"] },
         () => {
             const one = tag("group", [" ", tag("mathList", ["1 2"]), "\n"]);
             const several = tag("group", [

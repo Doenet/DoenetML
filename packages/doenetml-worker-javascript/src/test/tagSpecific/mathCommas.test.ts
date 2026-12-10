@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 
@@ -111,22 +112,30 @@ describe("A comma in an authored math @group3", async () => {
         expect(messages()[0]).toContain("`<list>$a, 2</list>`");
     });
 
-    it("where its parent can't show the error, the math is a blank and the rest works", async () => {
-        const { sv, codes } = await load(`
+    it(
+        "where its parent can't show the error, the math is a blank and the rest works",
+        { tags: principle("DIAG-5") },
+        async () => {
+            const { sv, codes } = await load(`
 <setup><math name="m">1, 2</math><math name="n">3</math></setup>
 <p name="p">$m $n</p>
 <graph name="g"><point name="P"><math>1, 2</math></point><point name="Q">(3, 4)</point></graph>
 <mathInput name="mi"/>
 <answer name="ans"><award><when>$mi = <math>1, 2</math></when></award></answer>
 `);
-        expect(codes()).eqls(["doenet-e0098", "doenet-e0098", "doenet-e0098"]);
-        expect((await sv("p")).stateValues.text).eq("＿ 3");
-        expect((await sv("g")).componentType).eq("graph");
-        expect((await sv("Q")).stateValues.xs.map((x: any) => x.tree)).eqls([
-            3, 4,
-        ]);
-        expect((await sv("ans")).componentType).eq("answer");
-    });
+            expect(codes()).eqls([
+                "doenet-e0098",
+                "doenet-e0098",
+                "doenet-e0098",
+            ]);
+            expect((await sv("p")).stateValues.text).eq("＿ 3");
+            expect((await sv("g")).componentType).eq("graph");
+            expect((await sv("Q")).stateValues.xs.map((x: any) => x.tree)).eqls(
+                [3, 4],
+            );
+            expect((await sv("ans")).componentType).eq("answer");
+        },
+    );
 
     it("an attribute holding one math is a blank, naming the attribute and the fix", async () => {
         const { sv, codes, messages } = await load(`
@@ -236,48 +245,58 @@ describe("A comma in an authored math @group3", async () => {
         ["uv", "mi"],
     ];
 
-    it("newValue for a mathInput list through a wrapper or its value keeps its commas", async () => {
-        const { core, sv, codes, reload } = await load(wrappedInputs(" list"));
-        expect(codes()).eqls([]);
-        for (const [update] of wrappedNames) {
-            await core.requestAction({
-                componentIdx: (await sv(update)).componentIdx,
-                actionName: "updateValue",
-                args: {},
-            });
-        }
-        for (const [, input] of wrappedNames) {
-            expect((await sv(input)).stateValues.value.tree).eqls([
-                "list",
-                4,
-                5,
-            ]);
-        }
-        const reloaded = await reload();
-        expect(reloaded.codes()).eqls([]);
-        for (const [, input] of wrappedNames) {
-            expect((await reloaded.sv(input)).stateValues.value.tree).eqls([
-                "list",
-                4,
-                5,
-            ]);
-        }
-    });
+    it(
+        "newValue for a mathInput list through a wrapper or its value keeps its commas",
+        { tags: principle("COLL-3") },
+        async () => {
+            const { core, sv, codes, reload } = await load(
+                wrappedInputs(" list"),
+            );
+            expect(codes()).eqls([]);
+            for (const [update] of wrappedNames) {
+                await core.requestAction({
+                    componentIdx: (await sv(update)).componentIdx,
+                    actionName: "updateValue",
+                    args: {},
+                });
+            }
+            for (const [, input] of wrappedNames) {
+                expect((await sv(input)).stateValues.value.tree).eqls([
+                    "list",
+                    4,
+                    5,
+                ]);
+            }
+            const reloaded = await reload();
+            expect(reloaded.codes()).eqls([]);
+            for (const [, input] of wrappedNames) {
+                expect((await reloaded.sv(input)).stateValues.value.tree).eqls([
+                    "list",
+                    4,
+                    5,
+                ]);
+            }
+        },
+    );
 
-    it("newValue for a plain mathInput through a wrapper or its value is one math", async () => {
-        const { core, sv, codes } = await load(wrappedInputs(""));
-        expect(codes()).eqls(Array(5).fill("doenet-e0098"));
-        for (const [update] of wrappedNames) {
-            await core.requestAction({
-                componentIdx: (await sv(update)).componentIdx,
-                actionName: "updateValue",
-                args: {},
-            });
-        }
-        for (const [, input] of wrappedNames) {
-            expect((await sv(input)).stateValues.value.tree).eq("＿");
-        }
-    });
+    it(
+        "newValue for a plain mathInput through a wrapper or its value is one math",
+        { tags: principle("COLL-3") },
+        async () => {
+            const { core, sv, codes } = await load(wrappedInputs(""));
+            expect(codes()).eqls(Array(5).fill("doenet-e0098"));
+            for (const [update] of wrappedNames) {
+                await core.requestAction({
+                    componentIdx: (await sv(update)).componentIdx,
+                    actionName: "updateValue",
+                    args: {},
+                });
+            }
+            for (const [, input] of wrappedNames) {
+                expect((await sv(input)).stateValues.value.tree).eq("＿");
+            }
+        },
+    );
 
     it("newValue for a math target, a point's xs among them, is one math", async () => {
         const { codes, messages } = await load(`
@@ -293,14 +312,18 @@ describe("A comma in an authored math @group3", async () => {
 
     // one cause, one diagnostic (DIAG-5): the math is the error, and the
     // award comparing it with a plain input isn't also `doenet-w0221`
-    it("a math with a comma in an award with a plain input is reported once", async () => {
-        const { codes } = await load(`
+    it(
+        "a math with a comma in an award with a plain input is reported once",
+        { tags: principle("DIAG-4") },
+        async () => {
+            const { codes } = await load(`
 <math name="m">1, 2</math>
 <answer><mathInput/><award><math>1, 2</math></award></answer>
 <answer><mathInput/><award>$m</award></answer>
 `);
-        expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
-    });
+            expect(codes()).eqls(["doenet-e0098", "doenet-e0098"]);
+        },
+    );
 
     it("a mathInput list keeps its own commas; m, text and textList are not maths", async () => {
         const { sv, codes } = await load(`
@@ -335,8 +358,11 @@ describe("A comma in an authored math @group3", async () => {
     // one value wrote a list into it. A math is one value (D81), so several
     // items can't be written there: the input snaps back (INT-1), as an
     // `<updateValue>` of a math given several values can't apply (D85).
-    it("a mathInput list bound to a math of one value takes one item, never several", async () => {
-        const { sv, type } = await load(`
+    it(
+        "a mathInput list bound to a math of one value takes one item, never several",
+        { tags: principle("INT-1") },
+        async () => {
+            const { sv, type } = await load(`
 <math name="m">1</math>
 <mathInput list name="mi" bindValueTo="$m"/>
 <math name="n">1</math>
@@ -350,29 +376,30 @@ describe("A comma in an authored math @group3", async () => {
 <mathInput list name="one2" prefill="1"/>
 <mathInput list name="labeledToList"><label>L</label>$one2</mathInput>
 `);
-        await type("mi", "1, 2");
-        expect((await sv("m")).stateValues.value.tree).eq(1);
-        expect((await sv("mi")).stateValues.value.tree).eq(1);
-        await type("mi", "5");
-        expect((await sv("m")).stateValues.value.tree).eq(5);
-        await type("mi2", "1, 2");
-        expect((await sv("n")).stateValues.value.tree).eq(1);
-        // its own content takes any count
-        await type("own", "1, 2, 3");
-        expect((await sv("own")).stateValues.numItems).eq(3);
-        // a label is not content: its own content still
-        await type("labeled", "1, 2");
-        expect((await sv("labeled")).stateValues.numItems).eq(2);
-        // bound to two maths, two items go to them
-        await type("two", "3, 4");
-        expect((await sv("x")).stateValues.value.tree).eq(3);
-        expect((await sv("y")).stateValues.value.tree).eq(4);
-        // bound to a list input, it is that list, which takes any count
-        await type("toList", "5, 6, 7");
-        expect((await sv("one")).stateValues.numItems).eq(3);
-        await type("labeledToList", "8, 9");
-        expect((await sv("one2")).stateValues.numItems).eq(2);
-    });
+            await type("mi", "1, 2");
+            expect((await sv("m")).stateValues.value.tree).eq(1);
+            expect((await sv("mi")).stateValues.value.tree).eq(1);
+            await type("mi", "5");
+            expect((await sv("m")).stateValues.value.tree).eq(5);
+            await type("mi2", "1, 2");
+            expect((await sv("n")).stateValues.value.tree).eq(1);
+            // its own content takes any count
+            await type("own", "1, 2, 3");
+            expect((await sv("own")).stateValues.numItems).eq(3);
+            // a label is not content: its own content still
+            await type("labeled", "1, 2");
+            expect((await sv("labeled")).stateValues.numItems).eq(2);
+            // bound to two maths, two items go to them
+            await type("two", "3, 4");
+            expect((await sv("x")).stateValues.value.tree).eq(3);
+            expect((await sv("y")).stateValues.value.tree).eq(4);
+            // bound to a list input, it is that list, which takes any count
+            await type("toList", "5, 6, 7");
+            expect((await sv("one")).stateValues.numItems).eq(3);
+            await type("labeledToList", "8, 9");
+            expect((await sv("one2")).stateValues.numItems).eq(2);
+        },
+    );
 
     // A number is one number (#2748 change 2): its content with a comma is
     // `doenet-e0098`, suggesting a `<list>` in its place, or the number
@@ -507,7 +534,7 @@ describe("A comma in an authored math @group3", async () => {
     // drawn in a graph
     it(
         "a bare reference to a point or vector shown as the error is a blank, not drawn",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             const { sv, codes } = await load(`
 <p><point name="P">1, 2</point> <vector name="v">1, 2</vector></p>

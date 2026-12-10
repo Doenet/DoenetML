@@ -504,7 +504,7 @@ describe("A reference written as a tag of a composite is decided when the docume
     // COLL-1), so a tag made from the case or pick is made from that.
     it(
         "a pick holding a conditionalContent is held to the same rules",
-        { tags: ["internal"] },
+        { tags: [...principle("COLL-1"), "internal"] },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -1608,7 +1608,7 @@ describe("What still changes at run time, without changing what the component is
 
     it(
         "an extend in what it is of, or extends of each other",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-7"), "internal"] },
         async () => {
             const d = await setup(`
 <booleanInput name="b"/>
@@ -1821,7 +1821,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point from a choiceInput is missing, with an info, while no choice or several are selected",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // #2546 item 8: it was `(0, 0)`, made from no value, or the first
             // of several (VAL-5, D37).
@@ -1998,7 +1998,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point copied from a choiceInput is decided when made, as one copied from a mathInput is",
-        { tags: ["internal"] },
+        { tags: [...principle("CPY-5"), "internal"] },
         async () => {
             // CPY-1: a copy's link is cut. Made while nothing is selected, it
             // stays missing; on `main` it became the first selection's value.
@@ -2024,7 +2024,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
 
     it(
         "a point from a tally's categories is an error, with several or none",
-        { tags: ["internal"] },
+        { tags: [...principle("TYPE-1"), "internal"] },
         async () => {
             // The same rule: a tally's categories are numbers or texts, so a
             // point is `e0065` (D36). Their type is decided when the document

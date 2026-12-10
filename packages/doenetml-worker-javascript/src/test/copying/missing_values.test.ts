@@ -1223,7 +1223,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a blank entry of a list of points missing, not drawn, and a shape made from it missing",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // A missing point is not `<point/>`'s (0, 0) (VAL-5): it shows `＿`
             // inline and is not drawn, and a shape whose points include it is
@@ -1311,7 +1311,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "gives a blank point entry no action, and moves the entry after it, through a `<collect>` too",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // A blank point can't be dragged (VAL-5); the entries after it keep
             // their places, so a drag of one moves that point, and only it.
@@ -1461,7 +1461,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a function through, or a best-fit line of, a missing point missing, not made through the origin",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // A blank point among a function's `through` or a best-fit line's
             // `data` is missing, as it is among a shape's points (D40, VAL-5),
@@ -1887,7 +1887,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "keeps a blank entry of a list a `<collect>` collects missing",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // A `<collect>` of a list with a blank entry has that blank entry:
             // a blank point is not drawn, a shape made from it is missing, and a
@@ -2018,33 +2018,44 @@ describe("A value computed from a missing input (D40) @group2", () => {
         },
     );
 
-    it("makes a number operator over a blank entry missing, keeps a math one holding the blank, and counts it", async () => {
-        const { texts } = await textsOf(
-            `
+    it(
+        "makes a number operator over a blank entry missing, keeps a math one holding the blank, and counts it",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { texts } = await textsOf(
+                `
     <numberList name="nl">1 $noMath[$two] 3</numberList>
     <mathList name="ml">1 $noMath[$two] 3</mathList>
     <p name="p">[<sum>$nl</sum>][<mean>$nl</mean>][<product>$nl</product>][<max>$nl</max>][<count>$nl</count>][<sum>$ml</sum>][<sum forceSymbolic>$nl</sum>][<sum>$noMath[$two] 3</sum>][<sum>$noMath[$two] x</sum>]</p>
     `,
-            ["p"],
-        );
-        expect(texts.p).eq(
-            "[＿][＿][＿][＿][3][1 + ＿ + 3][1 + ＿ + 3][＿ + 3][＿ + x]",
-        );
-    });
+                ["p"],
+            );
+            expect(texts.p).eq(
+                "[＿][＿][＿][＿][3][1 + ＿ + 3][1 + ＿ + 3][＿ + 3][＿ + x]",
+            );
+        },
+    );
 
-    it("makes a NaN that an operator computes from a blank missing, and keeps one from present inputs", async () => {
-        const { texts } = await textsOf(
-            `
+    it(
+        "makes a NaN that an operator computes from a blank missing, and keeps one from present inputs",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { texts } = await textsOf(
+                `
     <p name="p">[<median><math>＿</math></median>][<clampNumber>$noMath[$two]</clampNumber>][<wrapNumberPeriodic>$noMath[$two]</wrapNumberPeriodic>][<median>1 2 x</median>][<clampNumber>x</clampNumber>]</p>
     `,
-            ["p"],
-        );
-        expect(texts.p).eq("[＿][＿][＿][NaN][NaN]");
-    });
+                ["p"],
+            );
+            expect(texts.p).eq("[＿][＿][＿][NaN][NaN]");
+        },
+    );
 
-    it("makes a numeric function at a blank, or a missing function, missing, and a symbolic one hold the blank", async () => {
-        const { texts } = await textsOf(
-            `
+    it(
+        "makes a numeric function at a blank, or a missing function, missing, and a symbolic one hold the blank",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { texts } = await textsOf(
+                `
     <function variables="u" name="f">1+u</function>
     <function variables="u" name="fn" symbolic="false">1+u</function>
     <pointList name="pl">(1,2) (3,4)</pointList>
@@ -2052,10 +2063,11 @@ describe("A value computed from a missing input (D40) @group2", () => {
     <answer name="ans"><mathInput name="mi"/><award>1</award></answer>
     <p name="p">[$$f($noMath[$two])][<evaluate function="$f" input="$ans.submittedResponse"/>][$$fn($noMath[$two])][<evaluate function="$fn" input="$noMath[$two]"/>][<evaluate function="$fn" input="$ans.submittedResponse"/>][$$fn(2)][$$g(2)][<number>$$fn($noMath[$two])</number>]</p>
     `,
-            ["p"],
-        );
-        expect(texts.p).eq("[1 + ＿][1 + ＿][＿][＿][＿][3][＿][＿]");
-    });
+                ["p"],
+            );
+            expect(texts.p).eq("[1 + ＿][1 + ＿][＿][＿][＿][3][＿][＿]");
+        },
+    );
 
     it(
         "makes a boolean computed from a missing operand true or false, never blank, a comparison included (VAL-5, D88)",
@@ -2170,9 +2182,12 @@ describe("A value computed from a missing input (D40) @group2", () => {
         },
     );
 
-    it("shows a blank entry of a list as a blank in the list's text, LaTeX and matrix size", async () => {
-        const { texts } = await textsOf(
-            `
+    it(
+        "shows a blank entry of a list as a blank in the list's text, LaTeX and matrix size",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { texts } = await textsOf(
+                `
     <numberList name="nl">1 $noMath[$two] 3</numberList>
     <mathList name="ml">1 $noMath[$two] 3</mathList>
     <booleanList name="bl">true $noMath[$two]</booleanList>
@@ -2181,29 +2196,34 @@ describe("A value computed from a missing input (D40) @group2", () => {
     <p name="pOld">[$nl.text][$ml.latex]</p>
     <p name="p2">[$ml[3].matrixSize][$ml[2].matrixSize][$ml[1].matrixSize]</p>
     `,
-            ["p", "p2", "pOld"],
-        );
-        // the list's text read as a text, and each entry's LaTeX: a list's
-        // text and LaTeX are not properties of its own (D59), so
-        // `$nl.text` and `$ml.latex` name nothing
-        expect(texts.p).eq("[1, ＿, 3][true, ＿][a, ＿][1, ＿, 3][＿]");
-        expect(texts.pOld).eq("[＿][＿]");
-        // each entry's by index: `$ml.matrixSize` was every entry's (D41); a
-        // property after a list is its own (D59)
-        expect(texts.p2).eq("[1, 1][＿][1, 1]");
-    });
+                ["p", "p2", "pOld"],
+            );
+            // the list's text read as a text, and each entry's LaTeX: a list's
+            // text and LaTeX are not properties of its own (D59), so
+            // `$nl.text` and `$ml.latex` name nothing
+            expect(texts.p).eq("[1, ＿, 3][true, ＿][a, ＿][1, ＿, 3][＿]");
+            expect(texts.pOld).eq("[＿][＿]");
+            // each entry's by index: `$ml.matrixSize` was every entry's (D41); a
+            // property after a list is its own (D59)
+            expect(texts.p2).eq("[1, 1][＿][1, 1]");
+        },
+    );
 
-    it("reads a property that holds null as missing, never as null", async () => {
-        const { texts } = await textsOf(
-            `
+    it(
+        "reads a property that holds null as missing, never as null",
+        { tags: principle("VAL-5") },
+        async () => {
+            const { texts } = await textsOf(
+                `
     <award name="aw"><math>1</math></award>
     <graph><image name="c" source="./a.png"/></graph>
     <p name="p">[$aw.feedbackText][<text extend="$aw.feedbackText"/>][<text>$aw.feedbackText</text>][$c.aspectRatio]</p>
     `,
-            ["p"],
-        );
-        expect(texts.p).eq("[＿][＿][＿][＿]");
-    });
+                ["p"],
+            );
+            expect(texts.p).eq("[＿][＿][＿][＿]");
+        },
+    );
 
     it(
         "writes through an input bound to a property that holds null, which then has a value",
@@ -3341,7 +3361,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
 
     it(
         "makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it",
-        { tags: ["internal"] },
+        { tags: [...principle("VAL-5"), "internal"] },
         async () => {
             // An iteration's copy of `$noMath[$two]` is a typeless `_missing`, not a
             // missing point, and it names nothing as one does (D49, VAL-5).

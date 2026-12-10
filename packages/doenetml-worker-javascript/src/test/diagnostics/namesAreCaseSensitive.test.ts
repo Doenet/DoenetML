@@ -41,41 +41,45 @@ async function load(doenetML: string) {
 }
 
 describe("Names are case-sensitive (D51) @group4", async () => {
-    it("a tag in another case is an error, alone or with copy or extend", async () => {
-        const cases = [
-            {
-                doenetML: `<MATH name="a">y</MATH><p name="p">$a</p>`,
-                written: "MATH",
-                suggestion: "math",
-            },
-            {
-                doenetML: `<math name="m">x</math><MATH name="a" extend="$m"/><p name="p">$a</p>`,
-                written: "MATH",
-                suggestion: "math",
-            },
-            {
-                doenetML: `<label name="l">hi</label><Label name="a" copy="$l"/><p name="p">$a</p>`,
-                written: "Label",
-                suggestion: "label",
-            },
-            {
-                doenetML: `<math name="m">x</math><MATH name="a" copyWithState="$m"/><p name="p">$a</p>`,
-                written: "MATH",
-                suggestion: "math",
-            },
-        ];
-        for (const { doenetML, written, suggestion } of cases) {
-            const { text, errors, warnings } = await load(doenetML);
-            // the reference to it reports nothing more (DIAG-4)
-            expect(errors, doenetML).toHaveLength(1);
-            expect(warnings, doenetML).toHaveLength(0);
-            expect(errors[0].code).eq("doenet-e0002");
-            expect(errors[0].message).eq(
-                `Invalid component type: \`<${written}>\`. Did you mean \`<${suggestion}>\`?`,
-            );
-            expect(await text("p")).eq("＿");
-        }
-    });
+    it(
+        "a tag in another case is an error, alone or with copy or extend",
+        { tags: principle("NAME-0", "DIAG-4") },
+        async () => {
+            const cases = [
+                {
+                    doenetML: `<MATH name="a">y</MATH><p name="p">$a</p>`,
+                    written: "MATH",
+                    suggestion: "math",
+                },
+                {
+                    doenetML: `<math name="m">x</math><MATH name="a" extend="$m"/><p name="p">$a</p>`,
+                    written: "MATH",
+                    suggestion: "math",
+                },
+                {
+                    doenetML: `<label name="l">hi</label><Label name="a" copy="$l"/><p name="p">$a</p>`,
+                    written: "Label",
+                    suggestion: "label",
+                },
+                {
+                    doenetML: `<math name="m">x</math><MATH name="a" copyWithState="$m"/><p name="p">$a</p>`,
+                    written: "MATH",
+                    suggestion: "math",
+                },
+            ];
+            for (const { doenetML, written, suggestion } of cases) {
+                const { text, errors, warnings } = await load(doenetML);
+                // the reference to it reports nothing more (DIAG-4)
+                expect(errors, doenetML).toHaveLength(1);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(errors[0].code).eq("doenet-e0002");
+                expect(errors[0].message).eq(
+                    `Invalid component type: \`<${written}>\`. Did you mean \`<${suggestion}>\`?`,
+                );
+                expect(await text("p")).eq("＿");
+            }
+        },
+    );
 
     it("an unknown tag with extend is the same error as written alone", async () => {
         const { errors, warnings } = await load(
@@ -87,354 +91,386 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         expect(errors[0].message).eq("Invalid component type: `<foo>`");
     });
 
-    it("an award or label copied in another case in an answer is an error, not award content (#2580 item 3)", async () => {
-        {
-            const { errors, types } = await load(`
+    it(
+        "an award or label copied in another case in an answer is an error, not award content (#2580 item 3)",
+        { tags: principle("NAME-0") },
+        async () => {
+            {
+                const { errors, types } = await load(`
 <award name="aw"><math>x</math></award>
 <answer name="ans"><mathInput/><Award copy="$aw"/></answer>
 <p name="p">hi</p>`);
-            expect(errors.map((e) => e.code)).toEqual(["doenet-e0002"]);
-            expect(errors[0].message).eq(
-                "Invalid component type: `<Award>`. Did you mean `<award>`?",
-            );
-            // no award wrapped around it, and no second input
-            expect(types.filter((t) => t === "award")).toHaveLength(1);
-            expect(types.filter((t) => t === "mathInput")).toHaveLength(1);
-        }
-        {
-            const { errors, types } = await load(`
+                expect(errors.map((e) => e.code)).toEqual(["doenet-e0002"]);
+                expect(errors[0].message).eq(
+                    "Invalid component type: `<Award>`. Did you mean `<award>`?",
+                );
+                // no award wrapped around it, and no second input
+                expect(types.filter((t) => t === "award")).toHaveLength(1);
+                expect(types.filter((t) => t === "mathInput")).toHaveLength(1);
+            }
+            {
+                const { errors, types } = await load(`
 <label name="l">hi</label>
 <answer name="ans"><Label copy="$l"/><award><math>x</math></award></answer>
 <p name="p">hi</p>`);
-            expect(errors.map((e) => e.code)).toEqual(["doenet-e0002"]);
-            expect(errors[0].message).eq(
-                "Invalid component type: `<Label>`. Did you mean `<label>`?",
+                expect(errors.map((e) => e.code)).toEqual(["doenet-e0002"]);
+                expect(errors[0].message).eq(
+                    "Invalid component type: `<Label>`. Did you mean `<label>`?",
+                );
+                // read as neither the answer's label nor award content: the
+                // answer has the one award and one input written
+                expect(types.filter((t) => t === "award")).toHaveLength(1);
+                expect(types.filter((t) => t === "mathInput")).toHaveLength(1);
+            }
+        },
+    );
+
+    it(
+        "an attribute in another case is applied, with a warning, for now",
+        { tags: principle("NAME-0") },
+        async () => {
+            const cases = [
+                {
+                    doenetML: `<math name="a" SIMPLIFY="full">x+x</math><p name="p">$a</p>`,
+                    text: "2 x",
+                    written: "SIMPLIFY",
+                    suggestion: "simplify",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<graph name="g" xmin="-3"/><p name="p">$g.xMin</p>`,
+                    text: "-3",
+                    written: "xmin",
+                    suggestion: "xMin",
+                    componentType: "graph",
+                },
+                {
+                    doenetML: `<mathInput name="mi" Prefill="3"/><p name="p">$mi</p>`,
+                    text: "3",
+                    written: "Prefill",
+                    suggestion: "prefill",
+                    componentType: "mathInput",
+                },
+                {
+                    doenetML: `<p name="p"><select NumToSelect="2" withReplacement><option><text>a</text></option></select></p>`,
+                    text: "a, a",
+                    written: "NumToSelect",
+                    suggestion: "numToSelect",
+                    componentType: "select",
+                },
+                {
+                    doenetML: `<p name="p"><text Hide>a</text>b</p>`,
+                    text: "b",
+                    written: "Hide",
+                    suggestion: "hide",
+                    componentType: "text",
+                },
+                {
+                    // on an extend, as on the tag written whole
+                    doenetML: `<math name="m">x+x</math><math name="a" extend="$m" Simplify="full"/><p name="p">$a</p>`,
+                    text: "2 x",
+                    written: "Simplify",
+                    suggestion: "simplify",
+                    componentType: "math",
+                },
+                {
+                    // a repeat's `for` is read by the core, so it is applied
+                    doenetML: `<p name="p"><repeat For="1 2" valueName="v">$v</repeat></p>`,
+                    text: "1, 2",
+                    written: "For",
+                    suggestion: "for",
+                    componentType: "repeat",
+                },
+            ];
+            for (const c of cases) {
+                const { text, errors, warnings } = await load(c.doenetML);
+                expect(errors, c.doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    c.doenetML,
+                ).toEqual(["doenet-w0197"]);
+                expect(warnings[0].message).eq(
+                    `Attribute names are case-sensitive: write \`${c.suggestion}\`, not \`${c.written}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
+                );
+                expect(await text("p"), c.doenetML).eq(c.text);
+            }
+        },
+    );
+
+    it(
+        "the warning is marked at the attribute",
+        { tags: principle("NAME-0", "DIAG-4") },
+        async () => {
+            const doenetML = `<math name="a" SIMPLIFY="full">x+x</math>`;
+            const { warnings } = await load(doenetML);
+            expect(warnings[0].position?.start.offset).eq(
+                doenetML.indexOf("SIMPLIFY"),
             );
-            // read as neither the answer's label nor award content: the
-            // answer has the one award and one input written
-            expect(types.filter((t) => t === "award")).toHaveLength(1);
-            expect(types.filter((t) => t === "mathInput")).toHaveLength(1);
-        }
-    });
+        },
+    );
 
-    it("an attribute in another case is applied, with a warning, for now", async () => {
-        const cases = [
-            {
-                doenetML: `<math name="a" SIMPLIFY="full">x+x</math><p name="p">$a</p>`,
-                text: "2 x",
-                written: "SIMPLIFY",
-                suggestion: "simplify",
-                componentType: "math",
-            },
-            {
-                doenetML: `<graph name="g" xmin="-3"/><p name="p">$g.xMin</p>`,
-                text: "-3",
-                written: "xmin",
-                suggestion: "xMin",
-                componentType: "graph",
-            },
-            {
-                doenetML: `<mathInput name="mi" Prefill="3"/><p name="p">$mi</p>`,
-                text: "3",
-                written: "Prefill",
-                suggestion: "prefill",
-                componentType: "mathInput",
-            },
-            {
-                doenetML: `<p name="p"><select NumToSelect="2" withReplacement><option><text>a</text></option></select></p>`,
-                text: "a, a",
-                written: "NumToSelect",
-                suggestion: "numToSelect",
-                componentType: "select",
-            },
-            {
-                doenetML: `<p name="p"><text Hide>a</text>b</p>`,
-                text: "b",
-                written: "Hide",
-                suggestion: "hide",
-                componentType: "text",
-            },
-            {
-                // on an extend, as on the tag written whole
-                doenetML: `<math name="m">x+x</math><math name="a" extend="$m" Simplify="full"/><p name="p">$a</p>`,
-                text: "2 x",
-                written: "Simplify",
-                suggestion: "simplify",
-                componentType: "math",
-            },
-            {
-                // a repeat's `for` is read by the core, so it is applied
-                doenetML: `<p name="p"><repeat For="1 2" valueName="v">$v</repeat></p>`,
-                text: "1, 2",
-                written: "For",
-                suggestion: "for",
-                componentType: "repeat",
-            },
-        ];
-        for (const c of cases) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                c.doenetML,
-            ).toEqual(["doenet-w0197"]);
-            expect(warnings[0].message).eq(
-                `Attribute names are case-sensitive: write \`${c.suggestion}\`, not \`${c.written}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
-            );
-            expect(await text("p"), c.doenetML).eq(c.text);
-        }
-    });
+    it(
+        "every attribute in another case is applied, including those read before the core",
+        { tags: principle("NAME-0") },
+        async () => {
+            const cases = [
+                {
+                    doenetML: `<math name="m">x</math><math name="a" COPY="$m"/><p name="p">$a</p>`,
+                    text: "x",
+                    written: "COPY",
+                    suggestion: "copy",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<math name="m">x</math><math name="a" Extend="$m"/><p name="p">$a</p>`,
+                    text: "x",
+                    written: "Extend",
+                    suggestion: "extend",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<math name="m">x</math><math name="a" CopyWithState="$m"/><p name="p">$a</p>`,
+                    text: "x",
+                    written: "CopyWithState",
+                    suggestion: "copyWithState",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<text Name="t">hi</text><p name="p">$t</p>`,
+                    text: "hi",
+                    written: "Name",
+                    suggestion: "name",
+                    componentType: "text",
+                },
+                {
+                    doenetML: `<math name="m">x</math><math extend="$m" Name="a"/><p name="p">$a</p>`,
+                    text: "x",
+                    written: "Name",
+                    suggestion: "name",
+                    componentType: "math",
+                },
+                {
+                    doenetML: `<p name="p"><repeat for="1 2" ValueName="v">$v</repeat></p>`,
+                    text: "1, 2",
+                    written: "ValueName",
+                    suggestion: "valueName",
+                    componentType: "repeat",
+                },
+                {
+                    doenetML: `<p name="p"><repeat for="a b" valueName="v" IndexName="i">$v$i</repeat></p>`,
+                    text: "a1, b2",
+                    written: "IndexName",
+                    suggestion: "indexName",
+                    componentType: "repeat",
+                },
+                {
+                    doenetML: `<p name="p"><conditionalContent Condition="true">yes</conditionalContent></p>`,
+                    text: "yes",
+                    written: "Condition",
+                    suggestion: "condition",
+                    componentType: "conditionalContent",
+                },
+                // A module's own attributes, which it takes besides those its
+                // definition declares
+                {
+                    doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><module Copy="$mod" a="5" name="m2"/><p name="p">$m2.q</p>`,
+                    text: "5",
+                    written: "Copy",
+                    suggestion: "copy",
+                    componentType: "module",
+                },
+                {
+                    doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><module copy="$mod" a="5" Name="m2"/><p name="p">$m2.q</p>`,
+                    text: "5",
+                    written: "Name",
+                    suggestion: "name",
+                    componentType: "module",
+                },
+                {
+                    doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><p name="p"><module copy="$mod" a="5" Hide/>b</p>`,
+                    text: "b",
+                    written: "Hide",
+                    suggestion: "hide",
+                    componentType: "module",
+                },
+            ];
+            for (const c of cases) {
+                const { text, errors, warnings } = await load(c.doenetML);
+                expect(errors, c.doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    c.doenetML,
+                ).toEqual(["doenet-w0197"]);
+                expect(warnings[0].message, c.doenetML).eq(
+                    `Attribute names are case-sensitive: write \`${c.suggestion}\`, not \`${c.written}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
+                );
+                expect(await text("p"), c.doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("the warning is marked at the attribute", async () => {
-        const doenetML = `<math name="a" SIMPLIFY="full">x+x</math>`;
-        const { warnings } = await load(doenetML);
-        expect(warnings[0].position?.start.offset).eq(
-            doenetML.indexOf("SIMPLIFY"),
-        );
-    });
-
-    it("every attribute in another case is applied, including those read before the core", async () => {
-        const cases = [
-            {
-                doenetML: `<math name="m">x</math><math name="a" COPY="$m"/><p name="p">$a</p>`,
-                text: "x",
-                written: "COPY",
-                suggestion: "copy",
-                componentType: "math",
-            },
-            {
-                doenetML: `<math name="m">x</math><math name="a" Extend="$m"/><p name="p">$a</p>`,
-                text: "x",
-                written: "Extend",
-                suggestion: "extend",
-                componentType: "math",
-            },
-            {
-                doenetML: `<math name="m">x</math><math name="a" CopyWithState="$m"/><p name="p">$a</p>`,
-                text: "x",
-                written: "CopyWithState",
-                suggestion: "copyWithState",
-                componentType: "math",
-            },
-            {
-                doenetML: `<text Name="t">hi</text><p name="p">$t</p>`,
-                text: "hi",
-                written: "Name",
-                suggestion: "name",
-                componentType: "text",
-            },
-            {
-                doenetML: `<math name="m">x</math><math extend="$m" Name="a"/><p name="p">$a</p>`,
-                text: "x",
-                written: "Name",
-                suggestion: "name",
-                componentType: "math",
-            },
-            {
-                doenetML: `<p name="p"><repeat for="1 2" ValueName="v">$v</repeat></p>`,
-                text: "1, 2",
-                written: "ValueName",
-                suggestion: "valueName",
-                componentType: "repeat",
-            },
-            {
-                doenetML: `<p name="p"><repeat for="a b" valueName="v" IndexName="i">$v$i</repeat></p>`,
-                text: "a1, b2",
-                written: "IndexName",
-                suggestion: "indexName",
-                componentType: "repeat",
-            },
-            {
-                doenetML: `<p name="p"><conditionalContent Condition="true">yes</conditionalContent></p>`,
-                text: "yes",
-                written: "Condition",
-                suggestion: "condition",
-                componentType: "conditionalContent",
-            },
-            // A module's own attributes, which it takes besides those its
-            // definition declares
-            {
-                doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><module Copy="$mod" a="5" name="m2"/><p name="p">$m2.q</p>`,
-                text: "5",
-                written: "Copy",
-                suggestion: "copy",
-                componentType: "module",
-            },
-            {
-                doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><module copy="$mod" a="5" Name="m2"/><p name="p">$m2.q</p>`,
-                text: "5",
-                written: "Name",
-                suggestion: "name",
-                componentType: "module",
-            },
-            {
-                doenetML: `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module><p name="p"><module copy="$mod" a="5" Hide/>b</p>`,
-                text: "b",
-                written: "Hide",
-                suggestion: "hide",
-                componentType: "module",
-            },
-        ];
-        for (const c of cases) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                c.doenetML,
-            ).toEqual(["doenet-w0197"]);
-            expect(warnings[0].message, c.doenetML).eq(
-                `Attribute names are case-sensitive: write \`${c.suggestion}\`, not \`${c.written}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
-            );
-            expect(await text("p"), c.doenetML).eq(c.text);
-        }
-    });
-
-    it("an attribute in another case on the document is applied too", async () => {
-        const { text, errors, warnings } = await load(
-            `<document Name="d"><p name="p">hi</p></document>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
-        expect(await text("p")).eq("hi");
-    });
-
-    it("an attribute written twice, in two cases, is an unknown attribute the second time", async () => {
-        const { errors, warnings } = await load(
-            `<graph name="g" xMin="1" xmin="-3"/><p name="p">$g.xMin</p>`,
-        );
-        expect(warnings).toHaveLength(0);
-        expect(errors.map((e) => e.code)).toEqual(["doenet-e0004"]);
-        expect(errors[0].message).eq(
-            'Invalid attribute "xmin" for a component of type `<graph>`. Did you mean "xMin"?',
-        );
-    });
-
-    it("an attribute the schema hides, or of a tag it hides, in another case is applied too", async () => {
-        // The parser corrects only what the schema lists; the core corrects
-        // the rest, with the same warning, and not twice.
-        function message(written: string, suggestion: string, tag: string) {
-            return `Attribute names are case-sensitive: write \`${suggestion}\`, not \`${written}\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`;
-        }
-        {
-            // `xMin` and `xMax` of a `<subsetOfRealsInput>` are not in the
-            // schema
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<subsetOfRealsInput name="s" xmin="-3" XMAX="7"/><graph Xmin="-5"/>`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const s =
-                stateVariables[await resolvePathToNodeIdx("s")].stateValues;
-            expect(s.xMin).eq(-3);
-            expect(s.xMax).eq(7);
-            const { errors, warnings } = getDiagnosticsByType(core);
-            expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message).sort()).toEqual(
-                [
-                    message("xmin", "xMin", "subsetOfRealsInput"),
-                    message("XMAX", "xMax", "subsetOfRealsInput"),
-                    message("Xmin", "xMin", "graph"),
-                ].sort(),
-            );
-            expect(warnings.map((w) => w.code)).toEqual([
-                "doenet-w0197",
-                "doenet-w0197",
-                "doenet-w0197",
-            ]);
-        }
-        {
-            // `<h>` is not in the schema
+    it(
+        "an attribute in another case on the document is applied too",
+        { tags: principle("NAME-0") },
+        async () => {
             const { text, errors, warnings } = await load(
-                `<p name="p"><h Hide>hi</h>there</p>`,
+                `<document Name="d"><p name="p">hi</p></document>`,
             );
             expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message)).toEqual([
-                message("Hide", "hide", "h"),
-            ]);
-            expect(await text("p")).eq("there");
-        }
-        {
-            // written twice, in two cases
+            expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
+            expect(await text("p")).eq("hi");
+        },
+    );
+
+    it(
+        "an attribute written twice, in two cases, is an unknown attribute the second time",
+        { tags: principle("NAME-0") },
+        async () => {
             const { errors, warnings } = await load(
-                `<subsetOfRealsInput xMin="1" xmin="-3"/>`,
+                `<graph name="g" xMin="1" xmin="-3"/><p name="p">$g.xMin</p>`,
             );
             expect(warnings).toHaveLength(0);
             expect(errors.map((e) => e.code)).toEqual(["doenet-e0004"]);
             expect(errors[0].message).eq(
-                'Invalid attribute "xmin" for a component of type `<subsetOfRealsInput>`. Did you mean "xMin"?',
+                'Invalid attribute "xmin" for a component of type `<graph>`. Did you mean "xMin"?',
             );
-        }
-    });
+        },
+    );
 
-    it("name, extend, copy and copyWithState in another case are applied on a tag the schema hides too", async () => {
-        // The parser corrects these four on any tag, as the resolver reads
-        // them before the core could.
-        function message(written: string, suggestion: string, tag: string) {
-            return `Attribute names are case-sensitive: write \`${suggestion}\`, not \`${written}\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`;
-        }
-        {
-            const { text, errors, warnings } = await load(
-                `<p name="p"><h name="x">hi</h><h Copy="$x"/><h Extend="$x" Hide/><h CopyWithState="$x"/></p>`,
-            );
-            expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message).sort()).toEqual(
-                [
-                    message("Copy", "copy", "h"),
-                    message("Extend", "extend", "h"),
+    it(
+        "an attribute the schema hides, or of a tag it hides, in another case is applied too",
+        { tags: principle("NAME-0") },
+        async () => {
+            // The parser corrects only what the schema lists; the core corrects
+            // the rest, with the same warning, and not twice.
+            function message(written: string, suggestion: string, tag: string) {
+                return `Attribute names are case-sensitive: write \`${suggestion}\`, not \`${written}\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`;
+            }
+            {
+                // `xMin` and `xMax` of a `<subsetOfRealsInput>` are not in the
+                // schema
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<subsetOfRealsInput name="s" xmin="-3" XMAX="7"/><graph Xmin="-5"/>`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const s =
+                    stateVariables[await resolvePathToNodeIdx("s")].stateValues;
+                expect(s.xMin).eq(-3);
+                expect(s.xMax).eq(7);
+                const { errors, warnings } = getDiagnosticsByType(core);
+                expect(errors).toHaveLength(0);
+                expect(warnings.map((w) => w.message).sort()).toEqual(
+                    [
+                        message("xmin", "xMin", "subsetOfRealsInput"),
+                        message("XMAX", "xMax", "subsetOfRealsInput"),
+                        message("Xmin", "xMin", "graph"),
+                    ].sort(),
+                );
+                expect(warnings.map((w) => w.code)).toEqual([
+                    "doenet-w0197",
+                    "doenet-w0197",
+                    "doenet-w0197",
+                ]);
+            }
+            {
+                // `<h>` is not in the schema
+                const { text, errors, warnings } = await load(
+                    `<p name="p"><h Hide>hi</h>there</p>`,
+                );
+                expect(errors).toHaveLength(0);
+                expect(warnings.map((w) => w.message)).toEqual([
                     message("Hide", "hide", "h"),
-                    message("CopyWithState", "copyWithState", "h"),
-                ].sort(),
-            );
-            expect(await text("p")).eq("hihihi");
-        }
-        {
-            const { text, errors, warnings } = await load(
-                `<h Name="t">hi</h><p name="p">$t</p>`,
-            );
-            expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message)).toEqual([
-                message("Name", "name", "h"),
-            ]);
-            expect(await text("p")).eq("hi");
-        }
-        {
-            // a tag that is no component type: the error only, as nothing
-            // is applied
-            const { errors, warnings } = await load(
-                `<math name="m">1</math><foo Extend="$m"/><foo Name="f"/>`,
-            );
-            expect(warnings).toHaveLength(0);
-            expect(errors.map((e) => e.code)).toEqual([
-                "doenet-e0002",
-                "doenet-e0002",
-            ]);
-        }
-        {
-            // a `<division>` is its type, so is a component type, and the
-            // warning is kept
-            const { text, errors, warnings } = await load(
-                `<division type="section" Name="s"><title>T</title></division><p name="p">$s.title</p>`,
-            );
-            expect(errors).toHaveLength(0);
-            expect(warnings.map((w) => w.message)).toEqual([
-                message("Name", "name", "section"),
-            ]);
-            expect(await text("p")).eq("T");
-        }
-        {
-            // written twice, in two cases: the second is an attribute the
-            // copy doesn't have
-            const { errors, warnings } = await load(
-                `<p name="p"><h name="x">hi</h><h copy="$x" Copy="$x"/></p>`,
-            );
-            expect(warnings).toHaveLength(0);
-            expect(errors.map((e) => e.message)).toEqual([
-                'Invalid attribute "Copy" for a component of type `<h>`. Did you mean "copy"?',
-            ]);
-        }
-    });
+                ]);
+                expect(await text("p")).eq("there");
+            }
+            {
+                // written twice, in two cases
+                const { errors, warnings } = await load(
+                    `<subsetOfRealsInput xMin="1" xmin="-3"/>`,
+                );
+                expect(warnings).toHaveLength(0);
+                expect(errors.map((e) => e.code)).toEqual(["doenet-e0004"]);
+                expect(errors[0].message).eq(
+                    'Invalid attribute "xmin" for a component of type `<subsetOfRealsInput>`. Did you mean "xMin"?',
+                );
+            }
+        },
+    );
+
+    it(
+        "name, extend, copy and copyWithState in another case are applied on a tag the schema hides too",
+        { tags: principle("NAME-0") },
+        async () => {
+            // The parser corrects these four on any tag, as the resolver reads
+            // them before the core could.
+            function message(written: string, suggestion: string, tag: string) {
+                return `Attribute names are case-sensitive: write \`${suggestion}\`, not \`${written}\`, on a \`<${tag}>\`. It is applied for now, but will be an error in a later release.`;
+            }
+            {
+                const { text, errors, warnings } = await load(
+                    `<p name="p"><h name="x">hi</h><h Copy="$x"/><h Extend="$x" Hide/><h CopyWithState="$x"/></p>`,
+                );
+                expect(errors).toHaveLength(0);
+                expect(warnings.map((w) => w.message).sort()).toEqual(
+                    [
+                        message("Copy", "copy", "h"),
+                        message("Extend", "extend", "h"),
+                        message("Hide", "hide", "h"),
+                        message("CopyWithState", "copyWithState", "h"),
+                    ].sort(),
+                );
+                expect(await text("p")).eq("hihihi");
+            }
+            {
+                const { text, errors, warnings } = await load(
+                    `<h Name="t">hi</h><p name="p">$t</p>`,
+                );
+                expect(errors).toHaveLength(0);
+                expect(warnings.map((w) => w.message)).toEqual([
+                    message("Name", "name", "h"),
+                ]);
+                expect(await text("p")).eq("hi");
+            }
+            {
+                // a tag that is no component type: the error only, as nothing
+                // is applied
+                const { errors, warnings } = await load(
+                    `<math name="m">1</math><foo Extend="$m"/><foo Name="f"/>`,
+                );
+                expect(warnings).toHaveLength(0);
+                expect(errors.map((e) => e.code)).toEqual([
+                    "doenet-e0002",
+                    "doenet-e0002",
+                ]);
+            }
+            {
+                // a `<division>` is its type, so is a component type, and the
+                // warning is kept
+                const { text, errors, warnings } = await load(
+                    `<division type="section" Name="s"><title>T</title></division><p name="p">$s.title</p>`,
+                );
+                expect(errors).toHaveLength(0);
+                expect(warnings.map((w) => w.message)).toEqual([
+                    message("Name", "name", "section"),
+                ]);
+                expect(await text("p")).eq("T");
+            }
+            {
+                // written twice, in two cases: the second is an attribute the
+                // copy doesn't have
+                const { errors, warnings } = await load(
+                    `<p name="p"><h name="x">hi</h><h copy="$x" Copy="$x"/></p>`,
+                );
+                expect(warnings).toHaveLength(0);
+                expect(errors.map((e) => e.message)).toEqual([
+                    'Invalid attribute "Copy" for a component of type `<h>`. Did you mean "copy"?',
+                ]);
+            }
+        },
+    );
 
     it(
         "a property in another case names nothing, with the suggestion (DIAG-1, DIAG-3)",
@@ -519,67 +555,79 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         },
     );
 
-    it("a property in its own case still works", async () => {
-        const { text, errors, warnings } = await load(
-            `<point name="P">(1,2)</point><group name="g"><repeat name="r" for="1 2" valueName="v">$v</repeat></group><p name="p">$P.x $r.numItems</p>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings).toHaveLength(0);
-        expect(await text("p")).eq("1 2");
-    });
+    it(
+        "a property in its own case still works",
+        { tags: principle("NAME-0") },
+        async () => {
+            const { text, errors, warnings } = await load(
+                `<point name="P">(1,2)</point><group name="g"><repeat name="r" for="1 2" valueName="v">$v</repeat></group><p name="p">$P.x $r.numItems</p>`,
+            );
+            expect(errors).toHaveLength(0);
+            expect(warnings).toHaveLength(0);
+            expect(await text("p")).eq("1 2");
+        },
+    );
 
-    it("a keyword in an attribute's value stays case-insensitive", async () => {
-        const { text, errors, warnings } = await load(`
+    it(
+        "a keyword in an attribute's value stays case-insensitive",
+        { tags: principle("NAME-0") },
+        async () => {
+            const { text, errors, warnings } = await load(`
 <math name="a" simplify="FULL">x+x</math>
 <boolean name="b" hide="True">true</boolean>
 <boolean name="c">TRUE</boolean>
 <p name="p">$a $b.hidden $c</p>`);
-        expect(errors).toHaveLength(0);
-        expect(warnings).toHaveLength(0);
-        expect(await text("p")).eq("2 x true true");
-    });
+            expect(errors).toHaveLength(0);
+            expect(warnings).toHaveLength(0);
+            expect(await text("p")).eq("2 x true true");
+        },
+    );
 
-    it("a module attribute is matched exactly, one in another case applied with a warning, for now", async () => {
-        const definition = `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module>`;
+    it(
+        "a module attribute is matched exactly, one in another case applied with a warning, for now",
+        { tags: principle("NAME-0") },
+        async () => {
+            const definition = `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module>`;
 
-        let { text, errors, warnings } = await load(
-            `${definition}<module copy="$mod" a="5" name="m2"/><p name="p">$m2.q</p>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings).toHaveLength(0);
-        expect(await text("p")).eq("5");
+            let { text, errors, warnings } = await load(
+                `${definition}<module copy="$mod" a="5" name="m2"/><p name="p">$m2.q</p>`,
+            );
+            expect(errors).toHaveLength(0);
+            expect(warnings).toHaveLength(0);
+            expect(await text("p")).eq("5");
 
-        // #2627 item 2: `A` set `a` silently
-        ({ text, errors, warnings } = await load(
-            `${definition}<module copy="$mod" A="5" name="m2"/><p name="p">$m2.q</p>`,
-        ));
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
-        expect(warnings[0].message).eq(
-            "Attribute names are case-sensitive: write `a`, not `A`, on a `<module>`. It is applied for now, but will be an error in a later release.",
-        );
-        expect(await text("p")).eq("5");
+            // #2627 item 2: `A` set `a` silently
+            ({ text, errors, warnings } = await load(
+                `${definition}<module copy="$mod" A="5" name="m2"/><p name="p">$m2.q</p>`,
+            ));
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
+            expect(warnings[0].message).eq(
+                "Attribute names are case-sensitive: write `a`, not `A`, on a `<module>`. It is applied for now, but will be an error in a later release.",
+            );
+            expect(await text("p")).eq("5");
 
-        // Each sets the one of its own name when both are declared.
-        ({ text, errors, warnings } = await load(
-            `<module name="mod"><moduleAttributes><math name="a">1</math><math name="A">2</math></moduleAttributes><math name="q">$a</math><math name="r">$A</math></module><module copy="$mod" A="5" name="m2"/><p name="p">$m2.q $m2.r</p>`,
-        ));
-        expect(errors).toHaveLength(0);
-        expect(warnings).toHaveLength(0);
-        expect(await text("p")).eq("1 5");
+            // Each sets the one of its own name when both are declared.
+            ({ text, errors, warnings } = await load(
+                `<module name="mod"><moduleAttributes><math name="a">1</math><math name="A">2</math></moduleAttributes><math name="q">$a</math><math name="r">$A</math></module><module copy="$mod" A="5" name="m2"/><p name="p">$m2.q $m2.r</p>`,
+            ));
+            expect(errors).toHaveLength(0);
+            expect(warnings).toHaveLength(0);
+            expect(await text("p")).eq("1 5");
 
-        // An extend can't be given one in another case either, as it can't
-        // be given the one it is applied under (`doenet-e0060`).
-        ({ errors, warnings } = await load(
-            `${definition}<module extend="$mod" A="5" name="m2"/>`,
-        ));
-        expect(errors.map((e) => [e.code, e.message])).toEqual([
-            [
-                "doenet-e0060",
-                "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$mod`, so it can't change `A`. To make the module with a different `A`, use `copy`.",
-            ],
-        ]);
-    });
+            // An extend can't be given one in another case either, as it can't
+            // be given the one it is applied under (`doenet-e0060`).
+            ({ errors, warnings } = await load(
+                `${definition}<module extend="$mod" A="5" name="m2"/>`,
+            ));
+            expect(errors.map((e) => [e.code, e.message])).toEqual([
+                [
+                    "doenet-e0060",
+                    "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$mod`, so it can't change `A`. To make the module with a different `A`, use `copy`.",
+                ],
+            ]);
+        },
+    );
 
     it(
         "an array entry or its alias in another case suggests the index form (NAME-2) (DIAG-1, DIAG-3)",
@@ -632,43 +680,47 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         },
     );
 
-    it("an action's target property in another case suggests the property (w0044)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<number name="n">1</number><updateValue name="uv" target="$n.Value" newValue="2"/><point name="P">(1,2)</point><updateValue name="uv2" target="$P.X1" newValue="3"/>`,
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("uv"),
-            actionName: "updateValue",
-            args: {},
-        });
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("uv2"),
-            actionName: "updateValue",
-            args: {},
-        });
-        let { errors, warnings } = getDiagnosticsByType(core);
-        expect(errors).toHaveLength(0);
-        const messages = warnings
-            .filter((w) => w.code === "doenet-w0044")
-            .map((w) => w.message);
-        expect(messages).toContain(
-            'Invalid target for `<updateValue>`: cannot find a state variable named "Value" on a `<number>`. Did you mean "value"?',
-        );
-        expect(messages).toContain(
-            'Invalid target for `<updateValue>`: cannot find a state variable named "X1" on a `<point>`. Did you mean "xs[1]"?',
-        );
+    it(
+        "an action's target property in another case suggests the property (w0044)",
+        { tags: principle("NAME-0") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<number name="n">1</number><updateValue name="uv" target="$n.Value" newValue="2"/><point name="P">(1,2)</point><updateValue name="uv2" target="$P.X1" newValue="3"/>`,
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("uv"),
+                actionName: "updateValue",
+                args: {},
+            });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("uv2"),
+                actionName: "updateValue",
+                args: {},
+            });
+            let { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors).toHaveLength(0);
+            const messages = warnings
+                .filter((w) => w.code === "doenet-w0044")
+                .map((w) => w.message);
+            expect(messages).toContain(
+                'Invalid target for `<updateValue>`: cannot find a state variable named "Value" on a `<number>`. Did you mean "value"?',
+            );
+            expect(messages).toContain(
+                'Invalid target for `<updateValue>`: cannot find a state variable named "X1" on a `<point>`. Did you mean "xs[1]"?',
+            );
 
-        // and an `<animateFromSequence>`'s, reported when it loads
-        ({ warnings } = await load(
-            `<number name="n">1</number><animateFromSequence target="$n.Value" from="1" to="3"/>`,
-        ));
-        expect(warnings.map((w) => [w.code, w.message])).toEqual([
-            [
-                "doenet-w0044",
-                'Invalid target for `<animateFromSequence>`: cannot find a state variable named "Value" on a `<number>`. Did you mean "value"?',
-            ],
-        ]);
-    });
+            // and an `<animateFromSequence>`'s, reported when it loads
+            ({ warnings } = await load(
+                `<number name="n">1</number><animateFromSequence target="$n.Value" from="1" to="3"/>`,
+            ));
+            expect(warnings.map((w) => [w.code, w.message])).toEqual([
+                [
+                    "doenet-w0044",
+                    'Invalid target for `<animateFromSequence>`: cannot find a state variable named "Value" on a `<number>`. Did you mean "value"?',
+                ],
+            ]);
+        },
+    );
 
     it("a sortByProp naming no property is a warning at load (#2627 item 5)", async () => {
         const doenetML = `<p name="p"><sort sortByProp="height"><point>(3,1)</point><point>(1,2)</point></sort></p>`;
@@ -691,53 +743,65 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         expect(await second.text("q")).eq("(1, 1), (3, 2)");
     });
 
-    it("a sortByProp in another case is applied, with a warning, for now (D62)", async () => {
-        const cases = [
-            { sortByProp: "X", suggestion: "x", text: "(1, 2), (3, 1)" },
-            { sortByProp: "X2", suggestion: "x2", text: "(3, 1), (1, 2)" },
-            { sortByProp: "Y", suggestion: "y", text: "(3, 1), (1, 2)" },
-        ];
-        for (const { sortByProp, suggestion, text: shown } of cases) {
-            const doenetML = `<p name="p"><sort sortByProp="${sortByProp}"><point>(3,1)</point><point>(1,2)</point></sort></p>`;
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0197"]);
-            expect(warnings[0].message, doenetML).eq(
-                `Names are case-sensitive: write \`sortByProp="${suggestion}"\`, not \`sortByProp="${sortByProp}"\`, on a \`<sort>\`. It is applied for now, but will be an error in a later release.`,
+    it(
+        "a sortByProp in another case is applied, with a warning, for now (D62)",
+        { tags: principle("NAME-0") },
+        async () => {
+            const cases = [
+                { sortByProp: "X", suggestion: "x", text: "(1, 2), (3, 1)" },
+                { sortByProp: "X2", suggestion: "x2", text: "(3, 1), (1, 2)" },
+                { sortByProp: "Y", suggestion: "y", text: "(3, 1), (1, 2)" },
+            ];
+            for (const { sortByProp, suggestion, text: shown } of cases) {
+                const doenetML = `<p name="p"><sort sortByProp="${sortByProp}"><point>(3,1)</point><point>(1,2)</point></sort></p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-w0197"]);
+                expect(warnings[0].message, doenetML).eq(
+                    `Names are case-sensitive: write \`sortByProp="${suggestion}"\`, not \`sortByProp="${sortByProp}"\`, on a \`<sort>\`. It is applied for now, but will be an error in a later release.`,
+                );
+                expect(warnings[0].position?.start.offset).eq(
+                    doenetML.indexOf("sortByProp"),
+                );
+                expect(await text("p"), doenetML).eq(shown);
+            }
+
+            // on text pieces too (`value` of each text)
+            const pieces = await load(
+                `<p name="p"><sort sortByProp="Value">c a b</sort></p>`,
             );
-            expect(warnings[0].position?.start.offset).eq(
-                doenetML.indexOf("sortByProp"),
+            expect(pieces.warnings.map((w) => w.code)).toEqual([
+                "doenet-w0197",
+            ]);
+            expect(await pieces.text("p")).eq("a, b, c");
+        },
+    );
+
+    it(
+        "a sortByProp in another case is not applied on items not of one type, an error",
+        { tags: principle("NAME-0") },
+        async () => {
+            const { errors, warnings } = await load(
+                `<p name="p"><sort sortByProp="X"><point>(3,1)</point><point>(1,2)</point><text>a</text></sort></p>`,
             );
-            expect(await text("p"), doenetML).eq(shown);
-        }
+            // a point and a text are of two types, an error that says so first
+            expect(warnings.map((w) => w.code)).not.toContain("doenet-w0197");
+            expect(errors.map((e) => e.code)).toEqual(["doenet-e0076"]);
 
-        // on text pieces too (`value` of each text)
-        const pieces = await load(
-            `<p name="p"><sort sortByProp="Value">c a b</sort></p>`,
-        );
-        expect(pieces.warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
-        expect(await pieces.text("p")).eq("a, b, c");
-    });
-
-    it("a sortByProp in another case is not applied on items not of one type, an error", async () => {
-        const { errors, warnings } = await load(
-            `<p name="p"><sort sortByProp="X"><point>(3,1)</point><point>(1,2)</point><text>a</text></sort></p>`,
-        );
-        // a point and a text are of two types, an error that says so first
-        expect(warnings.map((w) => w.code)).not.toContain("doenet-w0197");
-        expect(errors.map((e) => e.code)).toEqual(["doenet-e0076"]);
-
-        // a math and a number may be sorted together, but only the math has
-        // an `unordered`: the items don't agree, so it is not applied
-        const disagree = await load(
-            `<p name="p"><sort sortByProp="UNORDERED"><math>1</math><number>3</number></sort></p>`,
-        );
-        expect(disagree.errors).toHaveLength(0);
-        expect(disagree.warnings.map((w) => w.code)).toEqual(["doenet-w0198"]);
-    });
+            // a math and a number may be sorted together, but only the math has
+            // an `unordered`: the items don't agree, so it is not applied
+            const disagree = await load(
+                `<p name="p"><sort sortByProp="UNORDERED"><math>1</math><number>3</number></sort></p>`,
+            );
+            expect(disagree.errors).toHaveLength(0);
+            expect(disagree.warnings.map((w) => w.code)).toEqual([
+                "doenet-w0198",
+            ]);
+        },
+    );
 
     it("a sortByProp of bare text pieces naming no property is a warning at load (#2627 item 13)", async () => {
         const { text, errors, warnings } = await load(
@@ -779,89 +843,103 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         expect(typed.errors[0].message).toContain("The attribute `type`");
     });
 
-    it("so is one written on an extend or copy, and the rest of the document loads (DIAG-5)", async () => {
-        for (const how of ["extend", "copy", "copyWithState"]) {
-            const doenetML = `<text name="t">x</text><sort name="s"><point>(3,1)</point><point>(1,2)</point></sort><p name="p">$s2</p><sort name="s2" ${how}="$s" sortByProp="$t"/><p name="q">after</p>`;
+    it(
+        "so is one written on an extend or copy, and the rest of the document loads (DIAG-5)",
+        { tags: principle("DIAG-5") },
+        async () => {
+            for (const how of ["extend", "copy", "copyWithState"]) {
+                const doenetML = `<text name="t">x</text><sort name="s"><point>(3,1)</point><point>(1,2)</point></sort><p name="p">$s2</p><sort name="s2" ${how}="$s" sortByProp="$t"/><p name="q">after</p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(warnings, how).toHaveLength(0);
+                expect(
+                    errors.map((e) => e.code),
+                    how,
+                ).toEqual(["doenet-e0090"]);
+                expect(errors[0].position?.start.offset, how).eq(
+                    doenetML.indexOf("sortByProp"),
+                );
+                expect(await text("q"), how).eq("after");
+            }
+        },
+    );
+
+    it(
+        "a tag named in a value is matched exactly, one in another case applied with a warning, for now (D62)",
+        { tags: principle("NAME-0") },
+        async () => {
+            const doenetML = `<group name="g"><point>(1,2)</point><point>(3,4)</point><text>a</text></group><p name="p"><collect name="c" componentType="Point" from="$g"/></p><p name="q">$c.numItems</p>`;
             const { text, errors, warnings } = await load(doenetML);
-            expect(warnings, how).toHaveLength(0);
-            expect(
-                errors.map((e) => e.code),
-                how,
-            ).toEqual(["doenet-e0090"]);
-            expect(errors[0].position?.start.offset, how).eq(
-                doenetML.indexOf("sortByProp"),
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
+            expect(warnings[0].message).eq(
+                'Names are case-sensitive: write `componentType="point"`, not `componentType="Point"`, on a `<collect>`. It is applied for now, but will be an error in a later release.',
             );
-            expect(await text("q"), how).eq("after");
-        }
-    });
+            expect(warnings[0].position?.start.offset).eq(
+                doenetML.indexOf("componentType"),
+            );
+            expect(await text("p")).eq("(1, 2), (3, 4)");
+            expect(await text("q")).eq("2");
 
-    it("a tag named in a value is matched exactly, one in another case applied with a warning, for now (D62)", async () => {
-        const doenetML = `<group name="g"><point>(1,2)</point><point>(3,4)</point><text>a</text></group><p name="p"><collect name="c" componentType="Point" from="$g"/></p><p name="q">$c.numItems</p>`;
-        const { text, errors, warnings } = await load(doenetML);
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
-        expect(warnings[0].message).eq(
-            'Names are case-sensitive: write `componentType="point"`, not `componentType="Point"`, on a `<collect>`. It is applied for now, but will be an error in a later release.',
-        );
-        expect(warnings[0].position?.start.offset).eq(
-            doenetML.indexOf("componentType"),
-        );
-        expect(await text("p")).eq("(1, 2), (3, 4)");
-        expect(await text("q")).eq("2");
+            // in its own case, no warning
+            const exact = await load(
+                `<group name="g"><point>(1,2)</point></group><p name="p"><collect componentType="point" from="$g"/></p>`,
+            );
+            expect(exact.warnings).toHaveLength(0);
+            expect(await exact.text("p")).eq("(1, 2)");
 
-        // in its own case, no warning
-        const exact = await load(
-            `<group name="g"><point>(1,2)</point></group><p name="p"><collect componentType="point" from="$g"/></p>`,
-        );
-        expect(exact.warnings).toHaveLength(0);
-        expect(await exact.text("p")).eq("(1, 2)");
+            // a keyword in a value stays case-insensitive, a name doesn't
+            const named = await load(
+                `<text name="ty">Point</text><group name="g"><point>(1,2)</point></group><p name="p"><collect componentType="$ty" from="$g"/></p>`,
+            );
+            // from a value, not written as text, it is matched exactly
+            expect(named.warnings.map((w) => w.code)).toEqual(["doenet-w0073"]);
+            expect(named.warnings[0].message).eq(
+                'Cannot collect components of type `<Point>` as it is an invalid component type. Did you mean `componentType="point"`?',
+            );
+            expect(await named.text("p")).eq("");
+        },
+    );
 
-        // a keyword in a value stays case-insensitive, a name doesn't
-        const named = await load(
-            `<text name="ty">Point</text><group name="g"><point>(1,2)</point></group><p name="p"><collect componentType="$ty" from="$g"/></p>`,
-        );
-        // from a value, not written as text, it is matched exactly
-        expect(named.warnings.map((w) => w.code)).toEqual(["doenet-w0073"]);
-        expect(named.warnings[0].message).eq(
-            'Cannot collect components of type `<Point>` as it is an invalid component type. Did you mean `componentType="point"`?',
-        );
-        expect(await named.text("p")).eq("");
-    });
+    it(
+        "an attribute a collect passes on, in another case, is applied with a warning, for now (D51)",
+        { tags: principle("NAME-0") },
+        async () => {
+            // A `<collect>` accepts any attribute, passing it to what it
+            // collects, so the schema doesn't list `displayDigits` or `hide` on
+            // it, and the parser leaves them as written; the core corrects them
+            // to the spelling of the tag `componentType` names.
+            const doenetML = `<group name="g"><math>1.2345</math></group><p name="p"><collect componentType="Math" DisplayDigits="2" from="$g"/></p>`;
+            const { text, errors, warnings } = await load(doenetML);
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual([
+                "doenet-w0197",
+                "doenet-w0197",
+            ]);
+            expect(warnings[1].message).eq(
+                "Attribute names are case-sensitive: write `displayDigits`, not `DisplayDigits`, on a `<collect>`. It is applied for now, but will be an error in a later release.",
+            );
+            expect(warnings[1].position?.start.offset).eq(
+                doenetML.indexOf("DisplayDigits"),
+            );
+            expect(await text("p")).eq("1.2");
 
-    it("an attribute a collect passes on, in another case, is applied with a warning, for now (D51)", async () => {
-        // A `<collect>` accepts any attribute, passing it to what it
-        // collects, so the schema doesn't list `displayDigits` or `hide` on
-        // it, and the parser leaves them as written; the core corrects them
-        // to the spelling of the tag `componentType` names.
-        const doenetML = `<group name="g"><math>1.2345</math></group><p name="p"><collect componentType="Math" DisplayDigits="2" from="$g"/></p>`;
-        const { text, errors, warnings } = await load(doenetML);
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual([
-            "doenet-w0197",
-            "doenet-w0197",
-        ]);
-        expect(warnings[1].message).eq(
-            "Attribute names are case-sensitive: write `displayDigits`, not `DisplayDigits`, on a `<collect>`. It is applied for now, but will be an error in a later release.",
-        );
-        expect(warnings[1].position?.start.offset).eq(
-            doenetML.indexOf("DisplayDigits"),
-        );
-        expect(await text("p")).eq("1.2");
+            const hidden = await load(
+                `<group name="g"><math>1</math></group><p name="p"><collect componentType="math" Hide from="$g"/></p>`,
+            );
+            expect(hidden.warnings.map((w) => w.code)).toEqual([
+                "doenet-w0197",
+            ]);
+            expect(await hidden.text("p")).eq("");
 
-        const hidden = await load(
-            `<group name="g"><math>1</math></group><p name="p"><collect componentType="math" Hide from="$g"/></p>`,
-        );
-        expect(hidden.warnings.map((w) => w.code)).toEqual(["doenet-w0197"]);
-        expect(await hidden.text("p")).eq("");
-
-        // with the type from a reference, which tag it names is not known
-        // at load, so the attribute is left as written, and not applied
-        const fromReference = await load(
-            `<text name="t">math</text><group name="g"><math>1.2345</math></group><p name="p"><collect componentType="$t" DisplayDigits="2" from="$g"/></p>`,
-        );
-        expect(fromReference.warnings).toHaveLength(0);
-        expect(await fromReference.text("p")).eq("1.23");
-    });
+            // with the type from a reference, which tag it names is not known
+            // at load, so the attribute is left as written, and not applied
+            const fromReference = await load(
+                `<text name="t">math</text><group name="g"><math>1.2345</math></group><p name="p"><collect componentType="$t" DisplayDigits="2" from="$g"/></p>`,
+            );
+            expect(fromReference.warnings).toHaveLength(0);
+            expect(await fromReference.text("p")).eq("1.23");
+        },
+    );
 
     it("an attribute written twice in the same case is a warning at the second; the first is used (D62)", async () => {
         const doenetML = `<math name="m" simplify="full" simplify="none">x+x</math><p name="p">$m</p>`;
@@ -899,15 +977,19 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         }
     });
 
-    it("a sortByProp of a sortIndices is checked too", async () => {
-        const { text, errors, warnings } = await load(
-            `<p name="p"><sortIndices sortByProp="Y"><point>(3,2)</point><point>(1,1)</point></sortIndices></p><p name="q"><sortIndices sortByProp="height"><point>(3,2)</point><point>(1,1)</point></sortIndices></p>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual([
-            "doenet-w0197",
-            "doenet-w0198",
-        ]);
-        expect(await text("p")).eq("2, 1");
-    });
+    it(
+        "a sortByProp of a sortIndices is checked too",
+        { tags: principle("NAME-0") },
+        async () => {
+            const { text, errors, warnings } = await load(
+                `<p name="p"><sortIndices sortByProp="Y"><point>(3,2)</point><point>(1,1)</point></sortIndices></p><p name="q"><sortIndices sortByProp="height"><point>(3,2)</point><point>(1,1)</point></sortIndices></p>`,
+            );
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual([
+                "doenet-w0197",
+                "doenet-w0198",
+            ]);
+            expect(await text("p")).eq("2, 1");
+        },
+    );
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateBooleanInputValue } from "../utils/actions";
@@ -72,188 +73,208 @@ async function load(doenetML: string, requestedVariantIndex?: number) {
 const cc = (a: string, b: string) =>
     `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
 
-describe("An index after a one-shown-thing reaches into what it shows (D72) @group4", () => {
-    it("of a conditionalContent, live and after a reload", async () => {
-        const d = await load(
-            `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<p name="p1">$cc[1]</p><p name="p2">$cc[2]</p><p name="p3">$cc[3]</p><math name="m" extend="$cc[2]"/>`,
-        );
-        expect(await d.text("p1")).eq("3");
-        expect(await d.text("p2")).eq("4");
-        expect(await d.text("p3")).eq("＿");
-        expect(await d.text("m")).eq("4");
-        expect(d.codes()).eqls([]);
-        await d.setBoolean("b", true);
-        expect(await d.text("p1")).eq("1");
-        expect(await d.text("p2")).eq("2");
-        expect(await d.text("m")).eq("2");
-        await d.reload();
-        expect(await d.text("p2")).eq("2");
-        expect(await d.text("m")).eq("2");
-    });
-
-    it("of a one-pick select, with no warning past the pick", async () => {
-        for (const select of [
-            `<select name="s"><option><point>(3,4)</point></option></select>`,
-            `<select name="s" numToSelect="1"><option><point>(3,4)</point></option></select>`,
-        ]) {
+describe(
+    "An index after a one-shown-thing reaches into what it shows (D72) @group4",
+    { tags: principle("COLL-1") },
+    () => {
+        it("of a conditionalContent, live and after a reload", async () => {
             const d = await load(
-                `${select}<p name="p0">$s</p><p name="p1">$s[1]</p><p name="p2">$s[2]</p>`,
+                `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<p name="p1">$cc[1]</p><p name="p2">$cc[2]</p><p name="p3">$cc[3]</p><math name="m" extend="$cc[2]"/>`,
             );
-            expect(await d.text("p0")).eq("(3, 4)");
             expect(await d.text("p1")).eq("3");
             expect(await d.text("p2")).eq("4");
+            expect(await d.text("p3")).eq("＿");
+            expect(await d.text("m")).eq("4");
             expect(d.codes()).eqls([]);
-        }
-    });
-
-    it("of a select picking several still selects a pick", async () => {
-        const d = await load(
-            `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><p name="p">$s[1]$s[2]</p><p name="n">$s.numItems</p>`,
-        );
-        expect((await d.text("p")).split("").sort().join("")).eq("12");
-        expect(await d.text("n")).eq("2");
-    });
-
-    it("through a group holding a reference to one", async () => {
-        const d = await load(
-            `<conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p name="p1">$g[1]</p><p name="p2">$g[2]</p><p name="p3">$h[1]</p><p name="p4">$h[2]</p>`,
-        );
-        expect(await d.text("p1")).eq("1");
-        expect(await d.text("p2")).eq("2");
-        expect(await d.text("p3")).eq("3");
-        expect(await d.text("p4")).eq("4");
-        expect(d.codes()).eqls([]);
-    });
-
-    it("into a case holding a repeat is an iteration", async () => {
-        const d = await load(
-            `<conditionalContent name="cc"><case condition="true"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case></conditionalContent><p name="p">$cc[2]</p><repeat name="e" extend="$cc[1]"/>`,
-        );
-        expect(await d.text("p")).eq("6");
-        expect(d.diagnostics()).eqls([
-            "doenet-e0071: A `<repeat>` makes its content itself, so it can be made only from another `<repeat>`, and `$cc[1]` isn't one. To show it as it is, write `$cc[1]`.",
-        ]);
-    });
-
-    it("a list in a case is indexed by its entries, as the message says", async () => {
-        const d = await load(
-            `<conditionalContent name="cc"><case condition="true"><mathList>1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[2]"/>`,
-        );
-        expect(d.diagnostics()).eqls([
-            'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
-        ]);
-        expect(await d.text("f")).eq("2");
-    });
-
-    it("a tag made from it is typed at load", async () => {
-        const d = await load(
-            `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<boolean name="e" extend="$cc[1]"/>`,
-        );
-        const expected = [
-            "doenet-e0065: A `<boolean>` can't be made from `$cc[1]`, which gives a `<math>`: a number is not true or false. To test it, write a comparison such as `<boolean>$cc[1] != 0</boolean>`.",
-        ];
-        expect(d.diagnostics()).eqls(expected);
-        expect(await d.typeOf("e")).eq("_error");
-        await d.setBoolean("b", true);
-        expect(d.diagnostics()).eqls(expected);
-        await d.reload();
-        expect(d.diagnostics()).eqls(expected);
-    });
-
-    it("of a one-pick chooser of values reaches into its one value", async () => {
-        const d = await load(
-            `<selectFromSequence name="s" from="5" to="5"/><p name="p0">$s</p><p name="p1">$s[1]</p><p name="n">$s.numItems</p>`,
-        );
-        expect(await d.text("p0")).eq("5");
-        expect(await d.text("p1")).eq("＿");
-        expect(await d.text("n")).eq("＿");
-        expect(d.codes()).eqls(["doenet-w0100", "doenet-w0104"]);
-        const several = await load(
-            `<selectFromSequence name="s" from="5" to="6" numToSelect="2"/><p name="p1">$s[1]</p><p name="n">$s.numItems</p>`,
-        );
-        expect(["5", "6"]).includes(await several.text("p1"));
-        expect(await several.text("n")).eq("2");
-    });
-});
-
-describe("A one-shown-thing has no numItems (D72) @group4", () => {
-    it("of a conditionalContent or a one-pick select names nothing", async () => {
-        const d = await load(
-            `<conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>3</math></option></select><p name="p1">$cc.numItems</p><p name="p2">$s.numItems</p>`,
-        );
-        expect(await d.text("p1")).eq("＿");
-        expect(await d.text("p2")).eq("＿");
-        expect(d.codes()).eqls(["doenet-w0104", "doenet-w0104"]);
-    });
-
-    it("a copy picks one by its own numToSelect, not its source's", async () => {
-        // a copy picking several of a one-pick chooser is a collection
-        const d = await load(
-            `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><selectFromSequence name="q" from="1" to="5"/><selectFromSequence name="q2" copy="$q" numToSelect="3"/><p name="p1">$s2.numItems</p><p name="p2">$q2.numItems</p><p name="p3">$q2[2]</p>`,
-        );
-        expect(await d.text("p1")).eq("2");
-        expect(await d.text("p2")).eq("3");
-        expect(Number(await d.text("p3"))).within(1, 5);
-        expect(d.codes()).eqls([]);
-
-        // a copy picking one of a select of several has no numItems
-        const e = await load(
-            `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2.numItems</p>`,
-        );
-        expect(await e.text("p1")).eq("＿");
-        expect(e.codes()).eqls(["doenet-w0104"]);
-
-        // a copy that doesn't say picks as many as its source (CPY-1)
-        const f = await load(
-            `<select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p name="p1">$s2.numItems</p>`,
-        );
-        expect(await f.text("p1")).eq("＿");
-        expect(f.codes()).eqls(["doenet-w0104"]);
-    });
-});
-
-describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REF-7, CPY-1) @group4", () => {
-    it("an index after it reaches into the pick, and it has no numItems", async () => {
-        for (const how of ["extend", "copy"]) {
-            const d = await load(
-                `<select name="s"><option><point>(1,2)</point></option></select><select name="s2" ${how}="$s"/><select name="s3" copy="$s2"/><p name="p0">$s2</p><p name="p1">$s2[1]</p><p name="p2">$s2[2]</p><p name="p3">$s3[1]</p><p name="n">$s2.numItems</p>`,
-            );
-            expect(await d.text("p0")).eq("(1, 2)");
+            await d.setBoolean("b", true);
             expect(await d.text("p1")).eq("1");
             expect(await d.text("p2")).eq("2");
-            expect(await d.text("p3")).eq("1");
-            expect(await d.text("n")).eq("＿");
-            expect(d.codes()).eqls(["doenet-w0104"]);
+            expect(await d.text("m")).eq("2");
             await d.reload();
-            expect(await d.text("p1")).eq("1");
-            expect(await d.text("p3")).eq("1");
-        }
-    });
+            expect(await d.text("p2")).eq("2");
+            expect(await d.text("m")).eq("2");
+        });
 
-    it("of a one-pick chooser of values, an index after it reaches into its one value", async () => {
-        for (const how of ["extend", "copy"]) {
+        it("of a one-pick select, with no warning past the pick", async () => {
+            for (const select of [
+                `<select name="s"><option><point>(3,4)</point></option></select>`,
+                `<select name="s" numToSelect="1"><option><point>(3,4)</point></option></select>`,
+            ]) {
+                const d = await load(
+                    `${select}<p name="p0">$s</p><p name="p1">$s[1]</p><p name="p2">$s[2]</p>`,
+                );
+                expect(await d.text("p0")).eq("(3, 4)");
+                expect(await d.text("p1")).eq("3");
+                expect(await d.text("p2")).eq("4");
+                expect(d.codes()).eqls([]);
+            }
+        });
+
+        it("of a select picking several still selects a pick", async () => {
             const d = await load(
-                `<selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" ${how}="$a"/><p name="p0">$a2</p><p name="p1">$a2[1]</p>`,
+                `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><p name="p">$s[1]$s[2]</p><p name="n">$s.numItems</p>`,
+            );
+            expect((await d.text("p")).split("").sort().join("")).eq("12");
+            expect(await d.text("n")).eq("2");
+        });
+
+        it("through a group holding a reference to one", async () => {
+            const d = await load(
+                `<conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p name="p1">$g[1]</p><p name="p2">$g[2]</p><p name="p3">$h[1]</p><p name="p4">$h[2]</p>`,
+            );
+            expect(await d.text("p1")).eq("1");
+            expect(await d.text("p2")).eq("2");
+            expect(await d.text("p3")).eq("3");
+            expect(await d.text("p4")).eq("4");
+            expect(d.codes()).eqls([]);
+        });
+
+        it("into a case holding a repeat is an iteration", async () => {
+            const d = await load(
+                `<conditionalContent name="cc"><case condition="true"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case></conditionalContent><p name="p">$cc[2]</p><repeat name="e" extend="$cc[1]"/>`,
+            );
+            expect(await d.text("p")).eq("6");
+            expect(d.diagnostics()).eqls([
+                "doenet-e0071: A `<repeat>` makes its content itself, so it can be made only from another `<repeat>`, and `$cc[1]` isn't one. To show it as it is, write `$cc[1]`.",
+            ]);
+        });
+
+        it("a list in a case is indexed by its entries, as the message says", async () => {
+            const d = await load(
+                `<conditionalContent name="cc"><case condition="true"><mathList>1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[2]"/>`,
+            );
+            expect(d.diagnostics()).eqls([
+                'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$cc` holds 2. To use one of them, write `$cc[1]`. To keep them all, write `<list extend="$cc"/>`.',
+            ]);
+            expect(await d.text("f")).eq("2");
+        });
+
+        it("a tag made from it is typed at load", async () => {
+            const d = await load(
+                `${cc("<math>(1,2)</math>", "<math>(3,4)</math>")}<boolean name="e" extend="$cc[1]"/>`,
+            );
+            const expected = [
+                "doenet-e0065: A `<boolean>` can't be made from `$cc[1]`, which gives a `<math>`: a number is not true or false. To test it, write a comparison such as `<boolean>$cc[1] != 0</boolean>`.",
+            ];
+            expect(d.diagnostics()).eqls(expected);
+            expect(await d.typeOf("e")).eq("_error");
+            await d.setBoolean("b", true);
+            expect(d.diagnostics()).eqls(expected);
+            await d.reload();
+            expect(d.diagnostics()).eqls(expected);
+        });
+
+        it("of a one-pick chooser of values reaches into its one value", async () => {
+            const d = await load(
+                `<selectFromSequence name="s" from="5" to="5"/><p name="p0">$s</p><p name="p1">$s[1]</p><p name="n">$s.numItems</p>`,
             );
             expect(await d.text("p0")).eq("5");
             expect(await d.text("p1")).eq("＿");
-            expect(d.codes()).eqls(["doenet-w0100"]);
-        }
-    });
-
-    it("an index after it is decided at load from its source's options (D74)", async () => {
-        for (const how of ["extend", "copy"]) {
-            const d = await load(
-                `<select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" ${how}="$s"/><p name="p1">$s2[1]</p><math name="m" extend="$s2[1]"/>`,
+            expect(await d.text("n")).eq("＿");
+            expect(d.codes()).eqls(["doenet-w0100", "doenet-w0104"]);
+            const several = await load(
+                `<selectFromSequence name="s" from="5" to="6" numToSelect="2"/><p name="p1">$s[1]</p><p name="n">$s.numItems</p>`,
             );
-            expect(await d.typeOf("p1")).eq("p");
-            expect(await d.typeOf("m")).eq("_error");
-            // named as written, `s2`, not its source
-            const expected =
-                "doenet-e0095: `$s2[1]` can't be used: an index after `s2` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<point>` and another a `<text>`. Hold one type in each.";
-            expect(d.diagnostics()).eqls([expected, expected]);
-        }
-    });
+            expect(["5", "6"]).includes(await several.text("p1"));
+            expect(await several.text("n")).eq("2");
+        });
+    },
+);
+
+describe(
+    "A one-shown-thing has no numItems (D72) @group4",
+    { tags: principle("COLL-1") },
+    () => {
+        it("of a conditionalContent or a one-pick select names nothing", async () => {
+            const d = await load(
+                `<conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>3</math></option></select><p name="p1">$cc.numItems</p><p name="p2">$s.numItems</p>`,
+            );
+            expect(await d.text("p1")).eq("＿");
+            expect(await d.text("p2")).eq("＿");
+            expect(d.codes()).eqls(["doenet-w0104", "doenet-w0104"]);
+        });
+
+        it("a copy picks one by its own numToSelect, not its source's", async () => {
+            // a copy picking several of a one-pick chooser is a collection
+            const d = await load(
+                `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><selectFromSequence name="q" from="1" to="5"/><selectFromSequence name="q2" copy="$q" numToSelect="3"/><p name="p1">$s2.numItems</p><p name="p2">$q2.numItems</p><p name="p3">$q2[2]</p>`,
+            );
+            expect(await d.text("p1")).eq("2");
+            expect(await d.text("p2")).eq("3");
+            expect(Number(await d.text("p3"))).within(1, 5);
+            expect(d.codes()).eqls([]);
+
+            // a copy picking one of a select of several has no numItems
+            const e = await load(
+                `<select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2.numItems</p>`,
+            );
+            expect(await e.text("p1")).eq("＿");
+            expect(e.codes()).eqls(["doenet-w0104"]);
+
+            // a copy that doesn't say picks as many as its source (CPY-1)
+            const f = await load(
+                `<select name="s"><option><math>1</math></option></select><select name="s2" copy="$s"/><p name="p1">$s2.numItems</p>`,
+            );
+            expect(await f.text("p1")).eq("＿");
+            expect(f.codes()).eqls(["doenet-w0104"]);
+        });
+    },
+);
+
+describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REF-7, CPY-1) @group4", () => {
+    it(
+        "an index after it reaches into the pick, and it has no numItems",
+        { tags: principle("REF-7", "CPY-1") },
+        async () => {
+            for (const how of ["extend", "copy"]) {
+                const d = await load(
+                    `<select name="s"><option><point>(1,2)</point></option></select><select name="s2" ${how}="$s"/><select name="s3" copy="$s2"/><p name="p0">$s2</p><p name="p1">$s2[1]</p><p name="p2">$s2[2]</p><p name="p3">$s3[1]</p><p name="n">$s2.numItems</p>`,
+                );
+                expect(await d.text("p0")).eq("(1, 2)");
+                expect(await d.text("p1")).eq("1");
+                expect(await d.text("p2")).eq("2");
+                expect(await d.text("p3")).eq("1");
+                expect(await d.text("n")).eq("＿");
+                expect(d.codes()).eqls(["doenet-w0104"]);
+                await d.reload();
+                expect(await d.text("p1")).eq("1");
+                expect(await d.text("p3")).eq("1");
+            }
+        },
+    );
+
+    it(
+        "of a one-pick chooser of values, an index after it reaches into its one value",
+        { tags: principle("REF-7", "CPY-1") },
+        async () => {
+            for (const how of ["extend", "copy"]) {
+                const d = await load(
+                    `<selectFromSequence name="a" from="5" to="5"/><selectFromSequence name="a2" ${how}="$a"/><p name="p0">$a2</p><p name="p1">$a2[1]</p>`,
+                );
+                expect(await d.text("p0")).eq("5");
+                expect(await d.text("p1")).eq("＿");
+                expect(d.codes()).eqls(["doenet-w0100"]);
+            }
+        },
+    );
+
+    it(
+        "an index after it is decided at load from its source's options (D74)",
+        { tags: principle("REF-7", "CPY-1") },
+        async () => {
+            for (const how of ["extend", "copy"]) {
+                const d = await load(
+                    `<select name="s"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" ${how}="$s"/><p name="p1">$s2[1]</p><math name="m" extend="$s2[1]"/>`,
+                );
+                expect(await d.typeOf("p1")).eq("p");
+                expect(await d.typeOf("m")).eq("_error");
+                // named as written, `s2`, not its source
+                const expected =
+                    "doenet-e0095: `$s2[1]` can't be used: an index after `s2` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<point>` and another a `<text>`. Hold one type in each.";
+                expect(d.diagnostics()).eqls([expected, expected]);
+            }
+        },
+    );
 
     it("a name some option lacks, or of different types, is named after it, not its source", async () => {
         const d = await load(
@@ -276,28 +297,36 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
         ]);
     });
 
-    it("a copy picking several of one picking one is still a collection", async () => {
-        const d = await load(
-            `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p name="p1">$s3.numItems</p><p name="p2">$s3[2]</p>`,
-        );
-        expect(await d.text("p1")).eq("2");
-        expect(["1", "2"]).includes(await d.text("p2"));
-        expect(d.codes()).eqls([]);
-    });
+    it(
+        "a copy picking several of one picking one is still a collection",
+        { tags: principle("CPY-1") },
+        async () => {
+            const d = await load(
+                `<select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p name="p1">$s3.numItems</p><p name="p2">$s3[2]</p>`,
+            );
+            expect(await d.text("p1")).eq("2");
+            expect(["1", "2"]).includes(await d.text("p2"));
+            expect(d.codes()).eqls([]);
+        },
+    );
 });
 
-describe('A copy written with numToSelect="1" of a select of several is decided at load (DIAG-6) @group4', () => {
-    it("an index after it is read at load as reaching into the pick", async () => {
-        const d = await load(
-            `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2[1]</p><point name="P" extend="$s2[1]"/>`,
-        );
-        expect(await d.typeOf("p1")).eq("p");
-        expect(await d.typeOf("P")).eq("_error");
-        expect(d.codes()).eqls(["doenet-e0095", "doenet-e0095"]);
-        await d.reload();
-        expect(await d.typeOf("P")).eq("_error");
-    });
-});
+describe(
+    'A copy written with numToSelect="1" of a select of several is decided at load (DIAG-6) @group4',
+    { tags: principle("DIAG-6") },
+    () => {
+        it("an index after it is read at load as reaching into the pick", async () => {
+            const d = await load(
+                `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2[1]</p><point name="P" extend="$s2[1]"/>`,
+            );
+            expect(await d.typeOf("p1")).eq("p");
+            expect(await d.typeOf("P")).eq("_error");
+            expect(d.codes()).eqls(["doenet-e0095", "doenet-e0095"]);
+            await d.reload();
+            expect(await d.typeOf("P")).eq("_error");
+        });
+    },
+);
 
 describe("A one-shown-thing with nothing to show shows nothing (D73) @group4", () => {
     it("while no case is shown, and while the case shown is empty", async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -99,7 +100,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
         ],
     ])(
         "an award in %s is the answer's award, and grades",
-        { tags: ["internal"] },
+        { tags: [...principle("COMP-1"), "internal"] },
         async (_, content, value, numAwards) => {
             const result = await submit({
                 doenetML: `<answer name="a">${content}</answer>`,
@@ -142,7 +143,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
 
     it(
         "an award in a composite reads its text as the answer's type",
-        { tags: ["internal"] },
+        { tags: [...principle("COMP-1"), "internal"] },
         async () => {
             const result = await submit({
                 doenetML: `<answer name="a"><textInput/><group><award>hello</award></group></answer>`,
@@ -155,7 +156,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
 
     it(
         "an answer whose awards are in a composite and that has no input records its references",
-        { tags: ["internal"] },
+        { tags: [...principle("COMP-1"), "internal"] },
         async () => {
             const result = await submit({
                 doenetML: `<mathInput name="mi" prefill="2"/>
@@ -214,28 +215,40 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
                 ["3", "4"],
             ],
         ],
-    ])("rows in %s are the matrix's rows", async (_, content, expected) => {
-        const { matrix, core } = await matrixOf(content);
-        expect(matrix).toEqual(expected);
-        expect(coded(core, /doenet-w0107/)).toEqual([]);
-    });
+    ])(
+        "rows in %s are the matrix's rows",
+        { tags: principle("COMP-1") },
+        async (_, content, expected) => {
+            const { matrix, core } = await matrixOf(content);
+            expect(matrix).toEqual(expected);
+            expect(coded(core, /doenet-w0107/)).toEqual([]);
+        },
+    );
 
-    it("columns in a group are the matrix's columns", async () => {
-        const { matrix } = await matrixOf(
-            `<group><column><math>1</math> <math>2</math></column></group>`,
-        );
-        expect(matrix).toEqual([["1"], ["2"]]);
-    });
+    it(
+        "columns in a group are the matrix's columns",
+        { tags: principle("COMP-1") },
+        async () => {
+            const { matrix } = await matrixOf(
+                `<group><column><math>1</math> <math>2</math></column></group>`,
+            );
+            expect(matrix).toEqual([["1"], ["2"]]);
+        },
+    );
 
-    it("a math beside rows in a group is reported as ignored", async () => {
-        const { matrix, core } = await matrixOf(
-            `<group><row><math>1</math> <math>2</math></row><math>5</math></group>`,
-        );
-        expect(matrix).toEqual([["1", "2"]]);
-        expect(coded(core, /doenet-w0194/)).toEqual([
-            "doenet-w0194: A `<math>` written beside the `<row>` or `<column>` children of a `<matrix>` is ignored: the rows or columns give the matrix its entries.",
-        ]);
-    });
+    it(
+        "a math beside rows in a group is reported as ignored",
+        { tags: principle("COMP-1") },
+        async () => {
+            const { matrix, core } = await matrixOf(
+                `<group><row><math>1</math> <math>2</math></row><math>5</math></group>`,
+            );
+            expect(matrix).toEqual([["1", "2"]]);
+            expect(coded(core, /doenet-w0194/)).toEqual([
+                "doenet-w0194: A `<math>` written beside the `<row>` or `<column>` children of a `<matrix>` is ignored: the rows or columns give the matrix its entries.",
+            ]);
+        },
+    );
 
     it("rows in a setup are not the matrix's rows", async () => {
         const { matrix, core } = await matrixOf(
@@ -259,64 +272,71 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
     });
 });
 
-describe("A row a matrix references keeps its kind (TYPE-1, #2781 decision 3) @group4", () => {
-    async function load(doenetML: string) {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        return {
-            matrix: stateVariables[
-                await resolvePathToNodeIdx("M")
-            ].stateValues.matrix.map((row: any[]) =>
-                row.map((entry) => entry.toString()),
-            ),
-            core,
-        };
-    }
-
-    it("a row written in a setup is a tabular's row: the matrix leaves it out, and says how to write one", async () => {
-        const message =
-            'doenet-w0107: `$r` is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.';
-        for (const row of [
-            `<row name="r"><cell>1</cell><cell>2</cell></row>`,
-            `<row name="r"><math>1</math> <math>2</math></row>`,
-        ]) {
-            const { matrix, core } = await load(
-                `<setup>${row}</setup><matrix name="M">$r<row>3 4</row></matrix>`,
+describe(
+    "A row a matrix references keeps its kind (TYPE-1, #2781 decision 3) @group4",
+    { tags: principle("TYPE-1") },
+    () => {
+        async function load(doenetML: string) {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-            expect(matrix).toEqual([["3", "4"]]);
-            // A row of maths is also a tabular row with invalid children,
-            // which is reported at the row on its own.
-            expect(
-                coded(core, /doenet-w0107/).filter((m: string) =>
-                    m.includes("is a `<row>` of a `<tabular>`"),
+            return {
+                matrix: stateVariables[
+                    await resolvePathToNodeIdx("M")
+                ].stateValues.matrix.map((row: any[]) =>
+                    row.map((entry) => entry.toString()),
                 ),
-            ).toEqual([message]);
+                core,
+            };
         }
-        // as is a row of a tabular in the document
-        const inTabular = await load(
-            `<tabular><row name="r"><cell>1</cell></row></tabular><matrix name="M">$r</matrix>`,
-        );
-        expect(coded(inTabular.core, /doenet-w0107/)).toEqual([message]);
 
-        // two of them
-        const two = await load(
-            `<setup><row name="r"><cell>1</cell></row><row name="s"><cell>2</cell></row></setup><matrix name="M">$r$s</matrix>`,
-        );
-        expect(coded(two.core, /doenet-w0107/)).toEqual([
-            'doenet-w0107: `$r`, `$s` are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.',
-        ]);
-    });
+        it("a row written in a setup is a tabular's row: the matrix leaves it out, and says how to write one", async () => {
+            const message =
+                'doenet-w0107: `$r` is a `<row>` of a `<tabular>`, by where it is written, so this `<matrix>` leaves it out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.';
+            for (const row of [
+                `<row name="r"><cell>1</cell><cell>2</cell></row>`,
+                `<row name="r"><math>1</math> <math>2</math></row>`,
+            ]) {
+                const { matrix, core } = await load(
+                    `<setup>${row}</setup><matrix name="M">$r<row>3 4</row></matrix>`,
+                );
+                expect(matrix).toEqual([["3", "4"]]);
+                // A row of maths is also a tabular row with invalid children,
+                // which is reported at the row on its own.
+                expect(
+                    coded(core, /doenet-w0107/).filter((m: string) =>
+                        m.includes("is a `<row>` of a `<tabular>`"),
+                    ),
+                ).toEqual([message]);
+            }
+            // as is a row of a tabular in the document
+            const inTabular = await load(
+                `<tabular><row name="r"><cell>1</cell></row></tabular><matrix name="M">$r</matrix>`,
+            );
+            expect(coded(inTabular.core, /doenet-w0107/)).toEqual([message]);
 
-    it("the form the message suggests works", async () => {
-        const { matrix, core } = await load(
-            `<setup><matrix name="mx"><row>1 2</row></matrix></setup><matrix name="M">$mx</matrix>`,
-        );
-        expect(matrix).toEqual([["1", "2"]]);
-        expect(coded(core, /doenet-w0107/)).toEqual([]);
-    });
-});
+            // two of them
+            const two = await load(
+                `<setup><row name="r"><cell>1</cell></row><row name="s"><cell>2</cell></row></setup><matrix name="M">$r$s</matrix>`,
+            );
+            expect(coded(two.core, /doenet-w0107/)).toEqual([
+                'doenet-w0107: `$r`, `$s` are `<row>`s of a `<tabular>`, by where they are written, so this `<matrix>` leaves them out. To write a row of a matrix in a `<setup>`, write it in a `<matrix>` there, as `<matrix name="mx"><row>1 2</row></matrix>`, and use `$mx`.',
+            ]);
+        });
+
+        it("the form the message suggests works", async () => {
+            const { matrix, core } = await load(
+                `<setup><matrix name="mx"><row>1 2</row></matrix></setup><matrix name="M">$mx</matrix>`,
+            );
+            expect(matrix).toEqual([["1", "2"]]);
+            expect(coded(core, /doenet-w0107/)).toEqual([]);
+        });
+    },
+);
 
 describe("A reference to a choice in a choice input (#2097) @group4", () => {
     it("warns, suggesting a copy, and adds no boolean", async () => {
@@ -379,30 +399,39 @@ describe("A reference to a choice in a choice input (#2097) @group4", () => {
     });
 });
 
-describe("References that name nothing are not responses of each other (#1853, VAL-5) @group4", () => {
-    // (References that name nothing whatever the document does are the
-    // error at load, in their place, D75: these name nothing now.)
-    it.each([
-        [
-            "two references",
-            `<award referencesAreResponses="$mis[3]"><when>$mis[4] = 1</when></award>`,
-        ],
-        [
-            "two indices",
-            `<award referencesAreResponses="$mis[$five]"><when>$mis[$six] = 1</when></award>`,
-        ],
-    ])("%s that name nothing record no response", async (_, award) => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<mathInput name="mi1" /><mathList name="mis">1 2</mathList><number name="five">5</number><number name="six">6</number>
+describe(
+    "References that name nothing are not responses of each other (#1853, VAL-5) @group4",
+    { tags: principle("VAL-5") },
+    () => {
+        // (References that name nothing whatever the document does are the
+        // error at load, in their place, D75: these name nothing now.)
+        it.each([
+            [
+                "two references",
+                `<award referencesAreResponses="$mis[3]"><when>$mis[4] = 1</when></award>`,
+            ],
+            [
+                "two indices",
+                `<award referencesAreResponses="$mis[$five]"><when>$mis[$six] = 1</when></award>`,
+            ],
+        ])("%s that name nothing record no response", async (_, award) => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<mathInput name="mi1" /><mathList name="mis">1 2</mathList><number name="five">5</number><number name="six">6</number>
             <answer name="ans">${award}</answer>`,
+            });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            await submitAnswer({ componentIdx: ansIdx, core });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(stateVariables[ansIdx].stateValues.currentResponses).toEqual(
+                [],
+            );
+            expect(stateVariables[ansIdx].stateValues.creditAchieved).toBe(0);
         });
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        await submitAnswer({ componentIdx: ansIdx, core });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[ansIdx].stateValues.currentResponses).toEqual([]);
-        expect(stateVariables[ansIdx].stateValues.creditAchieved).toBe(0);
-    });
-});
+    },
+);
 
 describe("An answer's label labels its one input (#1674, D66 decision 2) @group4", () => {
     it.each([
@@ -497,35 +526,39 @@ describe("One submitLabel (#349, D66 decision 15) @group4", () => {
     });
 });
 
-describe("Labels on an orbital diagram input and a subset input (#1279, CTX-11) @group4", () => {
-    it.each(["orbitalDiagramInput", "subsetOfRealsInput"])(
-        "a <%s> takes a label",
-        async (tag) => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<${tag} name="i"><label>Draw it</label></${tag}>
+describe(
+    "Labels on an orbital diagram input and a subset input (#1279, CTX-11) @group4",
+    { tags: principle("CTX-11") },
+    () => {
+        it.each(["orbitalDiagramInput", "subsetOfRealsInput"])(
+            "a <%s> takes a label",
+            async (tag) => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<${tag} name="i"><label>Draw it</label></${tag}>
                 <${tag} name="j" labelIsName />
                 <p name="p">$i.label</p>`,
-            });
-            expect(coded(core, /doenet-w0107|doenet-w0104/)).toEqual([]);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("i")].stateValues
-                    .label,
-            ).toBe("Draw it");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("j")].stateValues
-                    .label,
-            ).toBe("j");
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).toBe("Draw it");
-        },
-    );
-});
+                });
+                expect(coded(core, /doenet-w0107|doenet-w0104/)).toEqual([]);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("i")].stateValues
+                        .label,
+                ).toBe("Draw it");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("j")].stateValues
+                        .label,
+                ).toBe("j");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).toBe("Draw it");
+            },
+        );
+    },
+);
 
 describe("A callAction's target that names a property (#1565, NAME-2) @group4", () => {
     it("warns at load, and a target that names a component does not", async () => {
@@ -547,7 +580,7 @@ describe("A callAction's target that names a property (#1565, NAME-2) @group4", 
 
     it(
         "no warning for a name after a component made by extend or copy, which may name what it has from its source",
-        { tags: ["internal"] },
+        { tags: [...principle("NAME-2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<p name="p0"><point name="Q">(1,2)</point></p>

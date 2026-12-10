@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 
@@ -279,7 +280,7 @@ describe("Separating the entries of a list @group4", async () => {
 
     it(
         "brackets that don't balance are ignored, with an info for texts and a warning otherwise",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAG-1"), "internal"] },
         async () => {
             const { stateVariables, resolvePathToNodeIdx, core } =
                 await textsOf(
@@ -394,26 +395,30 @@ describe("Separating the entries of a list @group4", async () => {
         },
     );
 
-    it("brackets that don't balance in a select or a repeat of maths are a warning", async () => {
-        // The entries are maths (the default type), which can't hold an
-        // unbalanced bracket, so the author should change it (DIAG-1), as
-        // for a `<mathList>`; only a list of texts gives an info.
-        const { core } = await textsOf(
-            `
+    it(
+        "brackets that don't balance in a select or a repeat of maths are a warning",
+        { tags: principle("DIAG-1") },
+        async () => {
+            // The entries are maths (the default type), which can't hold an
+            // unbalanced bracket, so the author should change it (DIAG-1), as
+            // for a `<mathList>`; only a list of texts gives an info.
+            const { core } = await textsOf(
+                `
     <select numToSelect="2">(a b</select>
     <p name="r"><repeat for="(1, 2" valueName="v">[$v]</repeat></p>
     `,
-            [],
-        );
-        const diagnostics = getDiagnosticsByType(core);
-        const names = (level: { code?: string; message: string }[]) =>
-            level
-                .filter((d) => d.code === "doenet-i0058")
-                .map((d) => d.message.match(/<(\w+)>/)?.[1])
-                .sort();
-        expect(names(diagnostics.infos)).eqls([]);
-        expect(names(diagnostics.warnings)).eqls(["repeat", "select"]);
-    });
+                [],
+            );
+            const diagnostics = getDiagnosticsByType(core);
+            const names = (level: { code?: string; message: string }[]) =>
+                level
+                    .filter((d) => d.code === "doenet-i0058")
+                    .map((d) => d.message.match(/<(\w+)>/)?.[1])
+                    .sort();
+            expect(names(diagnostics.infos)).eqls([]);
+            expect(names(diagnostics.warnings)).eqls(["repeat", "select"]);
+        },
+    );
 
     it(
         "a copy of a list splits its text as the list does",

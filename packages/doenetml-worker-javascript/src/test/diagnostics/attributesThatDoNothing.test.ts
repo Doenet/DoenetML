@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import { updateMathInputValue, updateTextInputValue } from "../utils/actions";
@@ -533,10 +534,13 @@ describe("A size it can't read as written @group4", () => {
         ).eqls({ size: 50, isAbsolute: false });
     });
 
-    it("a size from a reference is read as the same size written out, as it changes too", async () => {
-        // VAL-3: each written size beside the same size from a reference;
-        // only the written one is warned of
-        const doenetML = `<mathInput name="mi" prefill="6"/>
+    it(
+        "a size from a reference is read as the same size written out, as it changes too",
+        { tags: principle("VAL-3") },
+        async () => {
+            // VAL-3: each written size beside the same size from a reference;
+            // only the written one is warned of
+            const doenetML = `<mathInput name="mi" prefill="6"/>
 <textInput name="ti" prefill="5px"/>
 <codeEditor name="cDefault"/>
 <codeEditor name="cEmW" width="6em"/>
@@ -552,123 +556,124 @@ describe("A size it can't read as written @group4", () => {
 <image name="iDefault" source="a.png"/>
 <image name="iNegW" source="a.png" width="-20px"/>
 <image name="iR" source="a.png" width="$mi px"/>`;
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-        const { warnings, errors } = getDiagnosticsByType(core);
-        expect(errors).eqls([]);
-        expect(warnings.map((w) => w.code)).eqls([
-            "doenet-w0220",
-            "doenet-w0220",
-            "doenet-w0218",
-            "doenet-w0218",
-            "doenet-w0218",
-        ]);
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+            const { warnings, errors } = getDiagnosticsByType(core);
+            expect(errors).eqls([]);
+            expect(warnings.map((w) => w.code)).eqls([
+                "doenet-w0220",
+                "doenet-w0220",
+                "doenet-w0218",
+                "doenet-w0218",
+                "doenet-w0218",
+            ]);
 
-        async function sizes() {
-            const sv = await core.returnAllStateVariables(false, true);
-            const of = async (name: string) =>
-                sv[await resolvePathToNodeIdx(name)].stateValues;
-            const ce = async (name: string) => {
-                const { width, height } = await of(name);
-                return { width, height };
-            };
-            const im = async (name: string) => {
-                const { size, width } = await of(name);
-                return { size, width };
-            };
-            return {
-                default: await ce("cDefault"),
-                emW: await ce("cEmW"),
-                emR: await ce("cEmR"),
-                pctW: await ce("cPctW"),
-                pctR: await ce("cPctR"),
-                pxW: await ce("cPxW"),
-                pxR: await ce("cPxR"),
-                unitW: await ce("cUnitW"),
-                unitR: await ce("cUnitR"),
-                textW: await ce("cTextW"),
-                textR: await ce("cTextR"),
-                imageDefault: await im("iDefault"),
-                imageNegW: await im("iNegW"),
-                imageR: await im("iR"),
-            };
-        }
+            async function sizes() {
+                const sv = await core.returnAllStateVariables(false, true);
+                const of = async (name: string) =>
+                    sv[await resolvePathToNodeIdx(name)].stateValues;
+                const ce = async (name: string) => {
+                    const { width, height } = await of(name);
+                    return { width, height };
+                };
+                const im = async (name: string) => {
+                    const { size, width } = await of(name);
+                    return { size, width };
+                };
+                return {
+                    default: await ce("cDefault"),
+                    emW: await ce("cEmW"),
+                    emR: await ce("cEmR"),
+                    pctW: await ce("cPctW"),
+                    pctR: await ce("cPctR"),
+                    pxW: await ce("cPxW"),
+                    pxR: await ce("cPxR"),
+                    unitW: await ce("cUnitW"),
+                    unitR: await ce("cUnitR"),
+                    textW: await ce("cTextW"),
+                    textR: await ce("cTextR"),
+                    imageDefault: await im("iDefault"),
+                    imageNegW: await im("iNegW"),
+                    imageR: await im("iR"),
+                };
+            }
 
-        // at load: 6em and 6% past 100% are 100%; a negative size, and a
-        // unit it doesn't read, are as if not written
-        let s = await sizes();
-        const full = { size: 100, isAbsolute: false };
-        expect(s.emW.width).eqls(full);
-        expect(s.emR.width).eqls(full);
-        expect(s.pctW.width).eqls(full);
-        expect(s.pctR.width).eqls({ size: 6, isAbsolute: false });
-        expect(s.pxW.width).eqls({ size: 6, isAbsolute: true });
-        expect(s.pxR.width).eqls({ size: 6, isAbsolute: true });
-        expect(s.pxW.height).eqls(s.default.height);
-        expect(s.unitW.width).eqls(s.default.width);
-        expect(s.unitR.width).eqls(s.default.width);
-        expect(s.textW.width).eqls({ size: 5, isAbsolute: true });
-        expect(s.textR.width).eqls({ size: 5, isAbsolute: true });
-        expect(s.imageR.size).eq("tiny");
+            // at load: 6em and 6% past 100% are 100%; a negative size, and a
+            // unit it doesn't read, are as if not written
+            let s = await sizes();
+            const full = { size: 100, isAbsolute: false };
+            expect(s.emW.width).eqls(full);
+            expect(s.emR.width).eqls(full);
+            expect(s.pctW.width).eqls(full);
+            expect(s.pctR.width).eqls({ size: 6, isAbsolute: false });
+            expect(s.pxW.width).eqls({ size: 6, isAbsolute: true });
+            expect(s.pxR.width).eqls({ size: 6, isAbsolute: true });
+            expect(s.pxW.height).eqls(s.default.height);
+            expect(s.unitW.width).eqls(s.default.width);
+            expect(s.unitR.width).eqls(s.default.width);
+            expect(s.textW.width).eqls({ size: 5, isAbsolute: true });
+            expect(s.textR.width).eqls({ size: 5, isAbsolute: true });
+            expect(s.imageR.size).eq("tiny");
 
-        // 150 is past 100%, as 150% written is
-        await updateMathInputValue({
-            latex: "150",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.pctR.width).eqls(s.pctW.width);
-        expect(s.emR.width).eqls(full);
+            // 150 is past 100%, as 150% written is
+            await updateMathInputValue({
+                latex: "150",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.pctR.width).eqls(s.pctW.width);
+            expect(s.emR.width).eqls(full);
 
-        // a negative size is as if not written, as -20px written is
-        await updateMathInputValue({
-            latex: "-20",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.pxR.width).eqls(s.default.width);
-        expect(s.pxR.height).eqls(s.default.height);
-        expect(s.pxR.height).eqls(s.pxW.height);
-        expect(s.emR.width).eqls(s.default.width);
-        expect(s.pctR.width).eqls(s.default.width);
-        expect(s.imageR).eqls(s.imageDefault);
-        expect(s.imageNegW).eqls(s.imageDefault);
-        expect(s.imageDefault.size).eq("medium");
+            // a negative size is as if not written, as -20px written is
+            await updateMathInputValue({
+                latex: "-20",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.pxR.width).eqls(s.default.width);
+            expect(s.pxR.height).eqls(s.default.height);
+            expect(s.pxR.height).eqls(s.pxW.height);
+            expect(s.emR.width).eqls(s.default.width);
+            expect(s.pctR.width).eqls(s.default.width);
+            expect(s.imageR).eqls(s.imageDefault);
+            expect(s.imageNegW).eqls(s.imageDefault);
+            expect(s.imageDefault.size).eq("medium");
 
-        // and back to a size it reads
-        await updateMathInputValue({
-            latex: "0.5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        s = await sizes();
-        expect(s.emR.width).eqls({ size: 50, isAbsolute: false });
-        expect(s.pxR.height).eqls({ size: 0.5, isAbsolute: true });
+            // and back to a size it reads
+            await updateMathInputValue({
+                latex: "0.5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            s = await sizes();
+            expect(s.emR.width).eqls({ size: 50, isAbsolute: false });
+            expect(s.pxR.height).eqls({ size: 0.5, isAbsolute: true });
 
-        // text that isn't a size is as if not written; one that is, is read
-        await updateTextInputValue({
-            text: "wide",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        s = await sizes();
-        expect(s.textR.width).eqls(s.default.width);
-        await updateTextInputValue({
-            text: "2em",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        s = await sizes();
-        expect(s.textR.width).eqls(full);
+            // text that isn't a size is as if not written; one that is, is read
+            await updateTextInputValue({
+                text: "wide",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            s = await sizes();
+            expect(s.textR.width).eqls(s.default.width);
+            await updateTextInputValue({
+                text: "2em",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            s = await sizes();
+            expect(s.textR.width).eqls(full);
 
-        // none of the referenced sizes is warned of
-        expect(
-            getDiagnosticsByType(core).warnings.map((w) => w.code),
-        ).toHaveLength(5);
-    });
+            // none of the referenced sizes is warned of
+            expect(
+                getDiagnosticsByType(core).warnings.map((w) => w.code),
+            ).toHaveLength(5);
+        },
+    );
 
     it("a size from a reference it can't read is the default where the component reads the size itself", async () => {
         const doenetML = `<number name="neg">-20</number>

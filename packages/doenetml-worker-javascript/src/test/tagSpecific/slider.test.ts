@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
@@ -772,9 +773,12 @@ describe("Slider tag tests @group1", async () => {
     // `items` is a list of the slider's type, decided by its written `type`
     // (TYPE-1): it was declared one number while it held a list, so a
     // reference to it showed `NaN` (#2545)
-    it("the items of a slider are a list", { tags: ["internal"] }, async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "the items of a slider are a list",
+        { tags: [...principle("TYPE-1"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <slider name="sn"><number>5</number><number>3</number><number>8</number></slider>
     <slider name="st" type="text"><text>apple</text><text>banana</text></slider>
     <slider name="sft" from="1" to="3"/>
@@ -785,24 +789,31 @@ describe("Slider tag tests @group1", async () => {
     <textList name="tl" extend="$st.items"/>
     <p name="pnum">$nl.numItems $tl.numItems</p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)];
-        expect((await sv("pn")).stateValues.text).eq("3, 5, 8");
-        expect((await sv("pt")).stateValues.text).eq("apple, banana");
-        // a slider given by `from`, `to` and `step` has no items written
-        expect((await sv("pft")).stateValues.text).eq("");
-        expect((await sv("nl")).stateValues.numbers).eqls([3, 5, 8]);
-        expect((await sv("tl")).stateValues.texts).eqls(["apple", "banana"]);
-        expect((await sv("pnum")).stateValues.text).eq("3 2");
-
-        const shown = async (name: string) =>
-            (await sv(name)).activeChildren.map(
-                (child: any) => child.componentType,
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        expect(await shown("pn")).eqls(["numberList"]);
-        expect(await shown("pt")).eqls(["textList"]);
-    });
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)];
+            expect((await sv("pn")).stateValues.text).eq("3, 5, 8");
+            expect((await sv("pt")).stateValues.text).eq("apple, banana");
+            // a slider given by `from`, `to` and `step` has no items written
+            expect((await sv("pft")).stateValues.text).eq("");
+            expect((await sv("nl")).stateValues.numbers).eqls([3, 5, 8]);
+            expect((await sv("tl")).stateValues.texts).eqls([
+                "apple",
+                "banana",
+            ]);
+            expect((await sv("pnum")).stateValues.text).eq("3 2");
+
+            const shown = async (name: string) =>
+                (await sv(name)).activeChildren.map(
+                    (child: any) => child.componentType,
+                );
+            expect(await shown("pn")).eqls(["numberList"]);
+            expect(await shown("pt")).eqls(["textList"]);
+        },
+    );
 });
