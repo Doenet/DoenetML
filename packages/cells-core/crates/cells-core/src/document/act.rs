@@ -273,7 +273,7 @@ impl ActionView<'_> {
     /// paginator's page): none when its type lists no such action.
     pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
         self.doc
-            .run_action(comp, name, args, self.depth + 1, self.fired)
+            .run_action(comp, name, args, self.depth + 1, (self.fired, self.math))
             .unwrap_or_default()
     }
 
