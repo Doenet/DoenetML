@@ -570,6 +570,23 @@ impl ComponentType {
             | Image
             | Video => TypeDecl::Named(Typing::of(Content)),
 
+            // chemistry group
+            // An atom and an ion have their name to show (D69 decision 1):
+            // made into a text, that is what they are.
+            Atom | Ion => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "name",
+                ty: Text,
+            })),
+            // A compound has its formula to show, a math (its one adapter).
+            IonicCompound => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            ElectronConfiguration => value(&[Math]),
+            // A diagram is held as the text of its rows.
+            OrbitalDiagram => value(&[Text]),
+            OrbitalDiagramInput => input("value", OrbitalDiagram),
+
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
         }

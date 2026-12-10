@@ -25,6 +25,8 @@ pub(crate) mod structure;
 pub(crate) mod test_only;
 pub mod types;
 pub(crate) mod values;
+// chemistry group
+pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
@@ -437,6 +439,13 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // chemistry group
+    Atom => chemistry::atom::DEFINITION,
+    Ion => chemistry::ion::DEFINITION,
+    IonicCompound => chemistry::ionic_compound::DEFINITION,
+    ElectronConfiguration => chemistry::electron_configuration::DEFINITION,
+    OrbitalDiagram => chemistry::orbital_diagram::DEFINITION,
+    OrbitalDiagramInput => chemistry::orbital_diagram_input::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
