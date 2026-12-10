@@ -4099,9 +4099,10 @@ Implementation: #2674 (PR 66). **Done in part by #2855:** a name with no referen
 name, a property the tag of its component doesn't have and a literal index below 1 (`e0104`–
 `e0106`); the other examples of item 1 remain warnings (#2674). **Decided on review of #2855:**
 the tag holding a reference in error is made as before, with a blank in the reference's place, in
-its content and in an attribute (`<award credit="$typo">` gives no credit, not its default of
-full credit); the error is shown in the reference's place, or after the outermost tag that can't
-show it (DIAG-5). Leftovers #2857.
+its content and in an attribute; the error is shown in the reference's place, or after the outermost tag that can't
+show it (DIAG-5). What the rest of the tag then does (what credit `<award credit="$typo">`
+gives, whether `hide="$typo"` hides) is not specified: the error is loud and the author must fix
+it, so no test or principle depends on it. Leftovers #2857.
 
 ## D76. An invalid attribute is an error; an attribute ignored in deference to another is a warning (decided, November 2026)
 
