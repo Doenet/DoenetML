@@ -59,10 +59,23 @@ spec! {
     case "its math, and a charge that follows a value" {
         doenet r#"<mathInput name="q" prefill="2"><label>q</label></mathInput>
                   <ion name="mg" symbol="Mg" charge="$q"/>
-                  <math name="m">$mg.math</math>"#;
-        expect { "mg.text" = "Mg^(2+)", "m.value" = "Mg^(2+)" }
+                  <math name="m">$mg.math</math>
+                  <math name="m2" extend="$mg.math"/>
+                  <math name="m3">$mg.math + 1</math>
+                  <atom name="h" symbol="H"/><math name="m4">$h.math</math>"#;
+        expect {
+            "m.expr" = "Mg^(2+)", "m2.expr" = "Mg^(2+)", "m3.expr" = "Mg^(2+) + 1",
+            "m4.expr" = "H", "mg.text" = "Mg^(2+)",
+        }
         request { "q.value" = -1 }
         expect { "mg.text" = "Mg^-", "mg.name" = "Magnesium" }
+    }
+
+    case "made from an atom, the ion of its element" {
+        doenet r#"<atom name="mg" symbol="Mg"/><atom name="s" symbol="S"/>
+                  <ion name="i" extend="$mg"/>
+                  <ion name="j" extend="$s" charge="-1"/>"#;
+        expect { "i.text" = "Mg^(2+)", "i.name" = "Magnesium", "j.text" = "S^-" }
     }
 
     case "an ion of nothing" {

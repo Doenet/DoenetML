@@ -12,15 +12,18 @@ component! {
     /// `<ionicCompound>$Li $O</ionicCompound>`: the formula of the
     /// compound its two children make, each an `<ion>` or an `<atom>` (as
     /// its common ion), by a reference or written in it: as many of each
-    /// as balances the charges, least first, `Li_2 O`. Drawn as
-    /// `\text{Li}_{2} \text{O}`; its `math` is the product of the two.
+    /// as balances the charges, the first first, `Li_2 O`. Drawn as
+    /// `\text{Li}_{2} \text{O}`; its `math`, what it is made into and what
+    /// a bare reference to it reads, is the product of the two.
     /// Children of charges of one sign make no compound: its text and
-    /// LaTeX say so and its math is missing (the current core's value
+    /// LaTeX say so and its math is blank (the current core's value
     /// driven `w0054` is not given, a value-driven diagnostic this core
-    /// does not make). Other than two children is `w0053`.
+    /// does not make). Other than two children is `w0053`, and no
+    /// compound.
     tags: ["ionicCompound"],
     flags: [copyable],
     text: Text(text),
+    default_prop: math,
     props {
         math: by_planner { expr_of: math },
         latex: by_planner { text, rendered },

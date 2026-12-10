@@ -572,8 +572,21 @@ impl ComponentType {
 
             // chemistry group
             // An atom and an ion have their name to show (D69 decision 1):
-            // made into a text, that is what they are.
-            Atom | Ion => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+            // made into a text, that is what they are. An atom is made into
+            // the ion of its element (the current core's adapter): an ion
+            // of its atomic number.
+            Atom => {
+                const ATOM: &[Converts] = &[one_way(Ion)];
+                Named(
+                    Typing::of(Object)
+                        .stands_in(StandsIn::Shows {
+                            prop: "name",
+                            ty: Text,
+                        })
+                        .converts_to(ATOM),
+                )
+            }
+            Ion => Named(Typing::of(Object).stands_in(StandsIn::Shows {
                 prop: "name",
                 ty: Text,
             })),
@@ -679,6 +692,10 @@ impl Conversion {
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
             // which outlining checks are two.
             (C::Math, C::Point | C::Vector) => "entries",
+            // chemistry group
+            // The ion of an atom's element: its atomic number, which the
+            // ion reads as its `atomicNumber`.
+            (C::Atom, C::Ion) => "atomicNumber",
             _ => return None,
         };
         x_type.resolve_prop(prop).is_some().then_some(prop)

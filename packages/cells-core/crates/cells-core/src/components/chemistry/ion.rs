@@ -13,10 +13,13 @@ component! {
     /// written in it), else its `symbol`, else its `atomicNumber`; and its
     /// `charge`, else the charge of the element's common ion, else 0 (a
     /// charge that is no number is 0). Drawn as `\text{Fe}^{2+}`; made
-    /// into a text it is its name, `Iron (II)` (D69).
+    /// into a text it is its name, `Iron (II)` (D69); in math it is its
+    /// `math`, `Fe^(2+)`. Made from an atom (`<ion extend="$fe"/>`) it is
+    /// the ion of the atom's element, its atomic number.
     tags: ["ion"],
     flags: [copyable],
     text: Text(text),
+    extend_value: Attr(atomicNumber),
     props {
         atomicNumber: by_planner,
         charge: by_planner,

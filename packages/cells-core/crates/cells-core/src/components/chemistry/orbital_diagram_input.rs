@@ -35,6 +35,7 @@ component! {
     /// one) and the selected box (or the last one), as the current core's.
     tags: ["orbitalDiagramInput"],
     flags: [copyable],
+    reads_as: OrbitalDiagram,
     text: Text(value),
     needs: Label,
     default_prop: value,

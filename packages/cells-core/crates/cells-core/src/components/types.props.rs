@@ -828,12 +828,14 @@ impl ComponentType {
             ],
             IonicCompound => &[("math", Is(Math)), ("latex", Is(Text))],
             ElectronConfiguration => &[("value", Is(Math)), ("latex", Is(Text))],
-            OrbitalDiagram => &[("value", Is(OrbitalDiagram))],
+            OrbitalDiagram => &[("value", Is(Text))],
             OrbitalDiagramInput => &[
                 ("value", Is(OrbitalDiagram)),
                 ("rows", Is(OrbitalDiagram)),
                 ("selectedRowIndex", Is(Integer)),
                 ("selectedBoxIndex", Is(Integer)),
+                // What it holds, rows of a label and packed boxes.
+                ("grid", Code),
             ],
 
             #[cfg(test)]
