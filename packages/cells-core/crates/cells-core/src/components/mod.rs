@@ -444,6 +444,16 @@ component_types! {
     Block => inputs::parsons::block::DEFINITION,
     /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
     AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<pretzel>`: problems a student numbers back into order.
+    Pretzel => inputs::pretzel::DEFINITION,
+    /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
+    PretzelArranger => inputs::pretzel::arranger::DEFINITION,
+    /// `<problem>` in a `<pretzel>`.
+    PretzelProblem => inputs::pretzel::problem::DEFINITION,
+    /// The box a `<pretzel>`'s problem owns.
+    PretzelResponse => inputs::pretzel::response::DEFINITION,
+    /// `<givenAnswer>`: a `<pretzel>` problem's answer, shown.
+    GivenAnswer => inputs::pretzel::given_answer::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.

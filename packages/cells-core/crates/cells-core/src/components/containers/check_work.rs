@@ -193,7 +193,13 @@ pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Ve
     }
     let mut requests = Vec::new();
     for a in view.descendants_acting("submitAnswer") {
-        if view.value_of(a, answer::JUST_SUBMITTED) == 1.0 {
+        // Its `justSubmitted`, where its type scores it: an answer's, a
+        // pretzel's.
+        let just = match view.type_of(a).scored() {
+            Some(crate::components::Scored::Item { just_submitted, .. }) => just_submitted,
+            _ => answer::JUST_SUBMITTED,
+        };
+        if view.value_of(a, just) == 1.0 {
             continue;
         }
         requests.extend(view.act(a, "submitAnswer"));

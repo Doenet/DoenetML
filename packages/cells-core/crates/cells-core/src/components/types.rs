@@ -577,6 +577,12 @@ impl ComponentType {
             Parsons => object(),
             Block => TypeDecl::Named(Typing::of(Content)),
             AnyOrder => ByElement,
+            // A pretzel is read through its props, as an answer is; its
+            // problems and their given answers are content; a problem's
+            // box is an input's object, as a fraction input's.
+            Pretzel | PretzelResponse => object(),
+            PretzelArranger => ByElement,
+            PretzelProblem | GivenAnswer => TypeDecl::Named(Typing::of(Content)),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
