@@ -147,6 +147,9 @@ export class CellsBridge {
      * the latest ticks', read with `takeTimings`. */
     loadTiming: LoadTiming = { encode: NaN, core: NaN, bridge: 0 };
     _tickTimings: TickTiming[] = [];
+    /** Whether the latest action submitted an answer: its state is then
+     * reported at once, marked as a submission. */
+    lastActionSubmitted = false;
     _flatDastTimed = false;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
@@ -227,6 +230,7 @@ export class CellsBridge {
         }
         let changed: Uint32Array;
         const start = performance.now();
+        this.lastActionSubmitted = effect.kind === "submit";
         switch (effect.kind) {
             case "none":
                 return { payload: {} };
