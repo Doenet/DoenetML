@@ -1,5 +1,7 @@
 # Sticky groups snap requests before inversion, not through an instruction
 
+Status: accepted. Written before ADRs carried a status line.
+
 A `<stickyGroup>` is the first relation across components. After every build
 the document records each group as cells: its members (points, polygons,
 line segments, including those a repeat or collect expands to), their
