@@ -365,6 +365,12 @@ impl Compiler {
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
         let variants = variants::analyze(dast, &settled);
+        // A select's `selectForVariants` that does not fit its section's
+        // variants fails at the select, as the current core's does.
+        let failures = variants.select_for_variants_failures(dast, &settled);
+        if !failures.is_empty() {
+            return Err(failures);
+        }
         // The names are final: a reference's path is walked once from here.
         ar.freeze_walks();
         // The places that take another place's type, in dependency order
