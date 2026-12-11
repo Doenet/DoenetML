@@ -1,12 +1,14 @@
 # Plan: make the Rust docs show the crate's structure
 
-Status: plan, 2026-11-06. Not an ADR: it decides no behaviour, only
-where code and docs sit. Each step below is one PR, in order; an
-implementer can stop after any step and the docs are better than before.
+**Status: done (2026-11-06).** Every step below was carried out, each in a
+commit whose golden diff was identical. This page is kept as a record of
+why the crate is organized as it is. The rules that remain in force are in
+`ARCHITECTURE.md`, under "Keeping the shape".
 
-Done, 2026-11-06, every step on `cells`, each commit `golden: identical`.
-Where it went otherwise than written here:
+This was a plan, not an ADR: it decided no behaviour, only where code and
+docs sit. Each step was one PR, in order.
 
+Where the work went differently from what is written below:
 - Step 3: the public build renders a link to a private item as its raw
   path, not as plain text. It is checked in CI, not published, so the
   links stay.
