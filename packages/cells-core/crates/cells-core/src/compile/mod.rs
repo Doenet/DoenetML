@@ -116,8 +116,9 @@ pub(crate) struct CompileOutput {
 /// one through no component the author wrote fails it.
 ///
 /// For tests, `check_cycles` off skips the cycle and count checks, and
-/// with them the structural depth, and `classify` off makes every port
-/// writable, so every value slot is essential.
+/// with them the structural depth, `classify` off makes every port
+/// writable, so every value slot is essential, and `lower_math` off keeps
+/// every math the engine can hold symbolic (ADR 0105 §2's erasure).
 pub(crate) fn compile(
     dast: Dast,
     check_cycles: bool,
@@ -125,6 +126,7 @@ pub(crate) fn compile(
     prune: bool,
     fold: bool,
     share: bool,
+    lower_math: bool,
 ) -> Result<CompileOutput> {
     let mut list = {
         let _s = crate::trace::span("lint");
@@ -134,7 +136,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, |dast, plans| {
+    let (plans, warnings) = plan_and_check(&dast, &mut list, share, lower_math, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -178,7 +180,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
-    if let Ok((_, warnings)) = plan_and_check(dast, &mut list, true, |dast, plans| {
+    if let Ok((_, warnings)) = plan_and_check(dast, &mut list, true, true, |dast, plans| {
         stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
     }) {
         list.extend(warnings);
@@ -194,7 +196,7 @@ pub(crate) fn signature_renamed(
     dast: &Dast,
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
-    let (_, signature) = plan_and_check(dast, &mut Vec::new(), true, |dast, plans| {
+    let (_, signature) = plan_and_check(dast, &mut Vec::new(), true, true, |dast, plans| {
         let compiled = CompiledRef { dast, plans };
         let mut g = graph::template_graph_with_parents(compiled)?;
         graph::check_cycles(&g, compiled)?;
@@ -232,6 +234,7 @@ fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
+    lower_math: bool,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::new();
@@ -253,7 +256,7 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share);
+            let planned = Compiler::compile(dast, &boxed, share, lower_math);
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -329,6 +332,7 @@ impl Compiler {
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
         share: bool,
+        lower_math: bool,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
@@ -379,7 +383,7 @@ impl Compiler {
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Seal);
         let (sealed, choice_seals, keys, leaf_shapes) =
-            stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
+            stages::seal::seal(dast, &settled, &ar, &tables, &planned.given, lower_math)?;
         let _s = crate::trace::span("finish");
         boxes.drop_reports_of_boxes(&settled.templates, &tables, &mut ar.warnings);
         let errors = boxes.into_errors();

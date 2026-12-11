@@ -19,8 +19,9 @@ pub(in crate::compile) fn seal<'a>(
     ar: &'a Arenas,
     tables: &'a [Tables],
     given: &'a HashMap<(TemplateId, ElemId), HashMap<GivenId, Port>>,
+    lower_math: bool,
 ) -> std::result::Result<Sealing, Vec<Failure>> {
-    crate::trace::span("seal").run(|| Seal::new(dast, settled, ar, tables, given).run())
+    crate::trace::span("seal").run(|| Seal::new(dast, settled, ar, tables, given, lower_math).run())
 }
 
 /// Sealing's tables: a [`SealedTemplate`] per template, a [`ChoiceSeal`]
@@ -53,6 +54,11 @@ struct Seal<'a> {
     given: &'a HashMap<(TemplateId, ElemId), HashMap<GivenId, Port>>,
     /// Every element's stable key, once sealing has made them.
     keys: keys::Keys,
+    /// Whether math the engine could hold is lowered to operators where
+    /// its leaves are numbers (ADR 0005, ADR 0043): always, outside the
+    /// erasure test. Off, every such math is typed symbolic, the build
+    /// that knows nothing of ADR 0105 §2.
+    lower_math: bool,
 }
 
 /// Sealing: its order of passes, run by [`seal`], operator arity and the
@@ -68,6 +74,7 @@ impl<'a> Seal<'a> {
         ar: &'a Arenas,
         tables: &'a [Tables],
         given: &'a HashMap<(TemplateId, ElemId), HashMap<GivenId, Port>>,
+        lower_math: bool,
     ) -> Self {
         Seal {
             ar,
@@ -79,6 +86,7 @@ impl<'a> Seal<'a> {
             choice_seals: Vec::new(),
             given,
             keys: keys::Keys::default(),
+            lower_math,
         }
     }
 

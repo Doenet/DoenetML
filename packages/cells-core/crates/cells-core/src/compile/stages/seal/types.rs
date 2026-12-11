@@ -511,7 +511,14 @@ impl<'s, 'a> Types<'s, 'a> {
     /// several cells (`shaped_leaf`, ADR 0089). A call of one of the
     /// engine's functions over numbers is a number, as `$n + 1` is
     /// (`sin($n)`, ADR 0043 and ADR 0089).
+    ///
+    /// With lowering off (the erasure test, ADR 0105 §2), every such math
+    /// is symbolic: whether it lowers is an analysis's fact, and a
+    /// document must mean the same without it.
     fn symbolic(&mut self, t: TemplateId, id: ExprId) -> std::result::Result<bool, Failure> {
+        if !self.seal.lower_math {
+            return Ok(true);
+        }
         let (ar, dast) = (self.seal.ar, self.seal.dast);
         let arena = &ar.arena;
         let has_symbol = *self.has_symbol.entry(id).or_insert_with(|| {

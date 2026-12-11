@@ -44,6 +44,13 @@ pub struct LoadOptions {
     /// into one: on by default. Only with the `testing` feature.
     #[cfg(feature = "testing")]
     pub share: bool,
+    /// Lower math whose leaves are numbers to operators (ADR 0005, ADR
+    /// 0043): on by default. Off, every math the engine can hold stays
+    /// symbolic, so a test can check that lowering changes no value, no
+    /// diagnostic and no request's outcome (ADR 0105 §2). Only with the
+    /// `testing` feature.
+    #[cfg(feature = "testing")]
+    pub lower_math: bool,
 }
 
 impl LoadOptions {
@@ -68,6 +75,14 @@ impl LoadOptions {
     fn shares(&self) -> bool {
         #[cfg(feature = "testing")]
         return self.share;
+        #[cfg(not(feature = "testing"))]
+        return true;
+    }
+
+    /// Whether the compile lowers numeric math: always, outside tests.
+    fn lowers_math(&self) -> bool {
+        #[cfg(feature = "testing")]
+        return self.lower_math;
         #[cfg(not(feature = "testing"))]
         return true;
     }
@@ -99,6 +114,8 @@ impl Default for LoadOptions {
             fold: true,
             #[cfg(feature = "testing")]
             share: true,
+            #[cfg(feature = "testing")]
+            lower_math: true,
         }
     }
 }
@@ -258,6 +275,7 @@ impl Document {
                 options.prune,
                 options.folds(),
                 options.shares(),
+                options.lowers_math(),
             )?
         };
         // The variant asked for: its seed is the document's (ADR 0085).
