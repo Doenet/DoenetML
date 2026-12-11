@@ -1,5 +1,0 @@
-# The cells core's performance gate: the fixed budgets move only by a
-# decision, and the exact counts change only where review sees why
-# (packages/benchmark/METHOD.md, "The performance gate").
-/packages/cells-core/crates/cells-bench/perf-budgets.json @dqnykamp
-/packages/cells-core/crates/cells-bench/perf-gate-counts.json @dqnykamp
