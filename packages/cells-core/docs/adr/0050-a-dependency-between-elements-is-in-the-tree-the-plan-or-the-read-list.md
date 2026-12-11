@@ -5,7 +5,7 @@ found is listed under it. Replaces
 the first draft of this number ("Every read across elements is a fact of
 a declared kind", commit 04f940f), which proposed a `Fact` enum, a schema
 table and one recorder. Sets aside ADR 0032's decision 6 (a facts graph
-with recorded reads, so a box needs no restart): the restart stays.
+with recorded reads, so an error box needs no restart): the restart stays.
 Restates ADR 0029's rule and ADR 0030's as what the code's ownership
 already holds.
 
@@ -13,7 +13,7 @@ The compile adds no mechanism for what depends on what. Three it has are
 named as rules. What a stage may read is what it is handed. A dependency
 between elements is in the tree, in the plan, or, for the one kind of
 read that leaves no trace in either, in the read list. An element that
-fails is boxed in place up to linking and by compiling again after it.
+fails is error-boxed in place up to linking and by compiling again after it.
 One change to the code follows: planning reaches another element's row
 only through accessors that say which of the three the read is.
 
@@ -24,7 +24,7 @@ only through accessors that say which of the three the read is.
 The first draft counted seven ways a dependency between elements is
 tracked before the program exists, and named three costs: a rule per
 mechanism kept by review, reads that go around the mechanisms, and
-boxing that propagates for one kind of read only. It proposed one
+error-boxing that propagates for one kind of read only. It proposed one
 recorder every cross-element read goes through, a table of which stage
 may read which kind of fact, and a debug assertion holding reads to the
 table.
@@ -35,17 +35,17 @@ Checked on 2026-11-23 against commit cd9472c.
 
 - **The read it named as going around does not.** The draft's example
   was `PlanCtx::enclosing_graph_prop`, which reads the graph an element
-  sits in and records nothing, so "a box of the graph is not propagated
+  sits in and records nothing, so "an error box of the graph is not propagated
   to the point by any recorded edge". A `<parabola>` in a `<graph>` with
-  an attribute nothing reads, or with `xmin="1+"`, is boxed with the
+  an attribute nothing reads, or with `xmin="1+"`, is error-boxed with the
   graph, and a `<number extend="$p.vertex.x"/>` beside them reports
-  `cells-boxed-referent`. `Boxes::box_in_place` boxes everything under
-  the element it boxes (`subtree`), and `name_scope` is the parent
+  `cells-boxed-referent`. `Boxes::box_in_place` error-boxes everything under
+  the element it error-boxes (`subtree`), and `name_scope` is the parent
   element, so what an element reads of what encloses it is always read
   of an ancestor.
 - **A second propagation was not in the draft's table.**
-  `box_elem_readers_of_boxes` (`stages/link/mod.rs`) boxes every element
-  whose plan reads a port of a box (`Arg::Elem`). It reads the edges off
+  `box_elem_readers_of_boxes` (`stages/link/mod.rs`) error-boxes every element
+  whose plan reads a port of an error box (`Arg::Elem`). It reads the edges off
   the plans; nothing recorded them. The source `enclosing_graph_prop`
   returns is an `Arg::Elem`, so that read is covered twice.
 - **Binding time is held by construction.** Every stage after outlining
@@ -60,10 +60,10 @@ Checked on 2026-11-23 against commit cd9472c.
   0034). `Fact::Attr` would have kept the bitset and given it a second
   name.
 - **Sealing runs after linking.** Linking has tied the given leaves a
-  copy shares before sealing infers a type. Boxing in place from sealing
+  copy shares before sealing infers a type. Error-boxing in place from sealing
   means untying them, propagating again, and inferring again every type
-  that came through the box. Compiling again from outlining with the
-  node boxed (`plan_and_check`) has none of that to get right.
+  that came through the error box. Compiling again from outlining with the
+  node error-boxed (`plan_and_check`) has none of that to get right.
 
 Of the 62 sites under `stages/plan/` that index `rd.outlined`, most read
 the element's own row. The rest that were read are parent walks
@@ -87,10 +87,10 @@ same way: a planner is handed its record and a `PlanCtx` (ADR 0034), and
 
 ### 2. A dependency between elements is in one of three places
 
-| The read | Where the dependency is | What boxing does |
+| The read | Where the dependency is | What error-boxing does |
 |---|---|---|
-| Of an ancestor: the graph an element sits in, the nearest container (ADR 0022), a provided prop (ADR 0040) | The tree | `box_in_place` boxes the subtree |
-| One that is in the plan: a port of another element (`Arg::Elem`), a reference in a source | The plan | `box_elem_readers_of_boxes`, and a reference to a box when it is read |
+| Of an ancestor: the graph an element sits in, the nearest container (ADR 0022), a provided prop (ADR 0040) | The tree | `box_in_place` error-boxes the subtree |
+| One that is in the plan: a port of another element (`Arg::Elem`), a reference in a source | The plan | `box_elem_readers_of_boxes`, and a reference to an error box when it is read |
 | One that decides the plan and is not in it: a referent's settled type | The read list (`Outline::reads`, `Planned::reads`) | `box_readers_of_boxes` |
 
 The rule: a dependency is read off the tree or the plan where they show
@@ -134,14 +134,14 @@ they name the relation and do not prove it: `owned_row` asserts in debug
 builds that `k` is under `e`, and the others are held by review of the
 one line that calls them.
 
-### 4. A failure is boxed in place up to linking and by compiling again after
+### 4. A failure is error-boxed in place up to linking and by compiling again after
 
 - **Outlining, planning, linking.** Nothing has been made from the
-  failing element's plan. It is boxed in place and its readers after it,
+  failing element's plan. It is error-boxed in place and its readers after it,
   as today.
 - **Sealing and the check.** Given leaves are tied and types inferred.
   The failure names a node, and the compile runs again from outlining
-  with the node boxed (`plan_and_check`), as today. A compile that runs
+  with the node error-boxed (`plan_and_check`), as today. A compile that runs
   again keeps nothing that could be stale.
 
 The clone ordering is the same rule at a smaller size: a read of a
@@ -154,7 +154,7 @@ cost on documents with errors only. Step 4 measured it and took the
 remedy: sealing's type checks, which run once every type is settled,
 report every element that fails one, and the compile runs twice, not
 once per failure. Sealing's other failures (a choice's interface, the
-inference itself) and the check's still name one node each. Boxing from
+inference itself) and the check's still name one node each. Error-boxing from
 sealing in place is not the remedy.
 
 ### 5. What this does not change
@@ -163,8 +163,8 @@ sealing in place is not the remedy.
 - `Read`, the two `reads` vectors, `attr_read` and `link/unread.rs`
   (ADR 0021), `Planned::shares`, sealing's fixpoint, sharing (ADR 0033).
 - The retry for what the check finds, and the rebuild (ADR 0004). Step 4
-  changes how many nodes one retry boxes, not that sealing ends the
-  compile to box.
+  changes how many nodes one retry error-boxes, not that sealing ends the
+  compile to error-box.
 - Load: no read is added to a compile, and none is recorded that is not
   recorded today.
 
@@ -173,7 +173,7 @@ sealing in place is not the remedy.
 - **The first draft: a `Fact` enum, a schema and one recorder.** The bug
   it was written to fix does not occur; its check does not see a read
   that goes around it; its schema restates what borrowing holds; and its
-  one real gain, sealing's failures boxed in place, is the part with the
+  one real gain, sealing's failures error-boxed in place, is the part with the
   most to get wrong. It added an enum, a table and a stage order running
   to `Build` and `Tick` with no kind bound at either.
 - **A query engine.** Rejected in the first draft, for reasons that
@@ -188,10 +188,10 @@ sealing in place is not the remedy.
   now, and writing them down costs nothing. Decision 3 is the one edit:
   without it, whether a read under `stages/plan/` is of the element's
   own row is found by reading it.
-- **Box in place from sealing.** One compile for a document with several
-  type failures. It makes sealing write the box table it now only reads
+- **Error-box in place from sealing.** One compile for a document with several
+  type failures. It makes sealing write the error box table it now only reads
   (ADR 0031), and needs linking's ties and sealing's inferences undone
-  for what read the box. Reporting every failure of a pass gets most of
+  for what read the error box. Reporting every failure of a pass gets most of
   the gain and undoes nothing.
 
 ## Consequences
@@ -273,13 +273,13 @@ after step 2, and from 0.96 to 1.05 after step 4; the 1.05, `poly` at
      line's equation calls, replaces a reference to a `<math>` with that
      math's parsed expression, read from parsing's table, not from a
      row. The reference is then in no source and the read is not
-     recorded, so `<math name="b" bogus="1">2x + 1</math>` is boxed and
+     recorded, so `<math name="b" bogus="1">2x + 1</math>` is error-boxed and
      `<line>y = $b</line>` still has slope 2, where every other
-     reference to a box reads the missing value. Not changed by the
+     reference to an error box reads the missing value. Not changed by the
      step, which changes no behaviour, and closed after it: each math
      `inline_maths` inlines is read through `referent_type` for the
      element being planned, so it is the third row, and the line is
-     boxed with the math as its cause (`cells-boxed-referent`), in one
+     error-boxed with the math as its cause (`cells-boxed-referent`), in one
      compile, whichever is written first. Test:
      `a_line_that_inlines_a_boxed_math_is_boxed_with_it`.
 3. **The rule in the code's own words.** Done. The module docs of
@@ -294,7 +294,7 @@ after step 2, and from 0.96 to 1.05 after step 4; the 1.05, `poly` at
    checks run in a pass of their own after the types' fixpoint, so
    `infer_types` now returns every element's first failure of that
    pass, less those under another failing element, and
-   `plan_and_check` boxes them together. Test:
+   `plan_and_check` error-boxes them together. Test:
    `several_type_failures_compile_twice` (seven failures, a failing
    element under a failing graph among them: seven errors less the
    nested one, two compiles), and the diagnostics otherwise unchanged.
@@ -314,10 +314,10 @@ after step 2, and from 0.96 to 1.05 after step 4; the 1.05, `poly` at
 - Answered by step 4, in part: reporting every failure of a sealing pass
   can report an element that compiling once per failure would not.
   Where B fails a check on a port it reads of A, and A fails one of its
-  own, compiling per failure boxed A first and B then read a box and
+  own, compiling per failure error-boxed A first and B then read an error box and
   passed; both are reported now. B's failure is of what B wrote and
   would be reported once A is fixed, so it is kept. A failure under
-  another failing element is dropped, as a box reports nothing of what
+  another failing element is dropped, as an error box reports nothing of what
   is under it. No test in the suite changed.
 - Whether the accessors of decision 3 should be held by more than their
   names: `own_row` takes any element, and only `owned_row` checks its
