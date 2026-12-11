@@ -17,6 +17,8 @@ console_error_panic_hook = "0.1"
 [dev-dependencies]
 # The binding's own test parses DoenetML through the core's test helpers.
 cells-core = { path = "../cells-core", features = ["testing"] }
+# `tests/determinism.rs` runs natively and on wasm32 (#3044).
+wasm-bindgen-test = "0.3"
 
 # wasm-pack runs wasm-opt `-O` on the release build, its default, which
 # shrinks the wasm by a fifth after link-time optimization (2.44 MB to

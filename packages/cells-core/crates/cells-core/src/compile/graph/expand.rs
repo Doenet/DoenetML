@@ -464,6 +464,7 @@ impl<'c> Stamp<'c> {
         // Every held port, in the order a build numbers their
         // slots.
         let mut held: Vec<(GraphNode, (TemplateId, ElemId), usize)> = Vec::new();
+        #[allow(clippy::iter_over_hash_type, reason = "the list is sorted below")]
         for &(t, e) in held_by.keys() {
             for pi in 0..self.g.n_ports[t.index()][e.index()] as usize {
                 held.push((self.g.port(t, e, pi), (t, e), pi));

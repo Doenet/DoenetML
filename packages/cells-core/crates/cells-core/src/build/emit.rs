@@ -71,6 +71,7 @@ impl Emit<'_> {
         // missing-referent cell. An operator's constants are marked once,
         // so the test is constant time per slot, not a scan of them all.
         let mut op_const = vec![false; self.x.sources.len()];
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
         for k in self.x.consts.values() {
             op_const[k.index()] = true;
         }

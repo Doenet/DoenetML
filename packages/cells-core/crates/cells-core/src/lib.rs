@@ -95,6 +95,11 @@
 #![warn(unreachable_pub)]
 // Every item of the API has a doc (`npm run doc:public` is what it reads).
 #![warn(missing_docs)]
+// What the core computes depends on the source, the seed and what the
+// student did, never on a hash map's iteration order (#3044): a loop over a
+// `HashMap` or `HashSet` either sorts or says why its order cannot reach an
+// output (`tests/replay.rs` checks the outputs).
+#![warn(clippy::iter_over_hash_type)]
 
 mod index;
 

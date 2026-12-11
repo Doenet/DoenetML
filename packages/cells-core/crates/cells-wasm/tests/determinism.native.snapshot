@@ -1,0 +1,28 @@
+transcendental seed 0 a.value: 4021a33d56d20686
+transcendental seed 0 b.value: 40150b46dee286a2
+transcendental seed 0 c.value: 401458e75b4e0414
+transcendental seed 0 d.value: 4009b2e273450700
+transcendental seed 7 a.value: 4021a33d56d20686
+transcendental seed 7 b.value: 40150b46dee286a2
+transcendental seed 7 c.value: 401458e75b4e0414
+transcendental seed 7 d.value: 4009b2e273450700
+chaotic seed 0 x20.value: 3fe99bda016bfa7d
+chaotic seed 0 x40.value: 3fecf09ffe9cbf0c
+chaotic seed 0 x60.value: 3feec9066809b37a
+chaotic seed 7 x20.value: 3fe99bda016bfa7d
+chaotic seed 7 x40.value: 3fecf09ffe9cbf0c
+chaotic seed 7 x60.value: 3feec9066809b37a
+symbolic seed 0 m.value: 40222e1598bed49f
+symbolic seed 0 x.expr: m:(x + 1)^2/3
+symbolic seed 0 n.value: 40222e1598bed49f
+symbolic seed 7 m.value: 40222e1598bed49f
+symbolic seed 7 x.expr: m:(x + 1)^2/3
+symbolic seed 7 n.value: 40222e1598bed49f
+draws seed 0 g.values: bfb0178946e25268 3ffcfc86da10d97e 3fe593e2164ed9bf 3fe556dca15276c6
+draws seed 0 u.values: 3fef9eed2d3770ab 3feddbbefb4802b9 3fe33ceacd979a74 3fe16ddeda7b0a5e
+draws seed 0 d.values: 4046800000000000 4039000000000000 4057400000000000 4058400000000000
+draws seed 0 s.values: 408ca80000000000 408c780000000000 4077f00000000000
+draws seed 7 g.values: 3fe2c7b0f2ec22a0 3ff8adff4487bc20 bff2109fc40ee34a 3ff434e9fb17573e
+draws seed 7 u.values: 3feb5ca73e6c3615 3fedaaae6b4d3eb7 3fb8be47f640e078 3fe95831a310eef7
+draws seed 7 d.values: 4055000000000000 4058400000000000 4036000000000000 404c000000000000
+draws seed 7 s.values: 4048800000000000 4079e00000000000 401c000000000000
