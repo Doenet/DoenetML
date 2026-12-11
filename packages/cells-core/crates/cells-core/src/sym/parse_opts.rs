@@ -105,9 +105,10 @@ impl Engine {
 
     /// Whether the engine reads `text` (with `opts`) whole as a math
     /// cell's expression: as a tree, or as constant text a tree cannot say
-    /// (a relation) when `constant`. What the compile's own parser does
-    /// not read (`\frac{x}{z}`, `x^()`) the engine may (ADR 0083); a
-    /// missing operand reads as the blank, as the current core shows it.
+    /// (a relation) when `constant`. What the compile does not lower
+    /// (`\frac{x}{z}` as LaTeX, `x^()`) the engine may read (ADR 0083,
+    /// ADR 0115); a missing operand reads as the blank, as the current core
+    /// shows it.
     pub fn reads(&mut self, text: &str, opts: Option<&ParseOpts>, constant: bool) -> bool {
         if self.parse_tree_as::<u32>(text, opts).is_ok() {
             return true;

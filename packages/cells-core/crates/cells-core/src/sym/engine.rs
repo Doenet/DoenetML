@@ -1324,6 +1324,15 @@ pub(crate) fn text_options() -> TextToAstOptions {
     opts
 }
 
+/// The options the compile parses math text with (ADR 0115): the
+/// engine's ([`text_options`]), and `clamp`, which only the compile's
+/// numeric lowering computes (`Func::Clamp`), read as the call it is.
+pub(crate) fn compile_text_options() -> TextToAstOptions {
+    let mut opts = text_options();
+    opts.applied_function_symbols.push("clamp".to_string());
+    opts
+}
+
 /// The LaTeX parser's options: the engine's, with no scientific notation,
 /// as [`text_options`].
 pub(crate) fn latex_options() -> me::LatexToAstOptions {
@@ -1439,7 +1448,7 @@ pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
 }
 
 /// The cell leaf a symbol names, if it is one.
-fn leaf_of(name: &str) -> Option<(u32, bool)> {
+pub(crate) fn leaf_of(name: &str) -> Option<(u32, bool)> {
     match (name.strip_prefix("cellN"), name.strip_prefix("cellM")) {
         (Some(c), _) => Some((c.parse().ok()?, false)),
         (_, Some(c)) => Some((c.parse().ok()?, true)),

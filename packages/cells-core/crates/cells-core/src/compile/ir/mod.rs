@@ -22,6 +22,7 @@ pub(in crate::compile) mod boxes;
 mod choice;
 mod compiled;
 pub(crate) mod expr;
+pub(crate) mod lower;
 mod math;
 pub(in crate::compile) mod names;
 mod planned;

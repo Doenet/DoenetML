@@ -1,0 +1,1530 @@
+S	
+! Expression too deeply nested (at 25): deeper than math is re	( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( 
+S	( ( ( ( ( ( ( ( x + 1 ) ) ) ) ) ) ) )
+N	( ( ( ( 2 ) ^ 2 ) ) ^ 2 )
+S	( ( 2 ) + x )
+N	( ( 2 ) ^ 2 )
+N	( ( 2 ) ^ 2 ) + 1
+S	( ( 4 , 5 ) union( 5 , 6 ) ) ^ c
+N	( ( 5 ) - ( 3 ) )
+N	( ( cellN3 ) ^ 2 + cellN2 )
+S	( ( q ) - ( 3 ) )
+S	( ( s ) + x ) + 1
+S	( ( u ) - ( v ) ) + 1
+S	( ( x + 1 ) ^ 2 ) + 1
+S	( ( y + 1 ) ^ 2 )
+S	( - 1 , 2 )
+S	( - 1 , 2 ] union { - 5 }
+N	( - 27 ) ^ ( - 2 / 3 )
+S	( - 3 , 5 ) cellN19
+N	( - 32 ) ^ ( 3 / 5 )
+N	( - 4 ) ^ ( 1 / 2 )
+S	( - 4 , 2 )
+N	( - 8 ) ^ ( 1 / 3 )
+S	( - infinity , 3 ) union( 3 , infinity )
+S	( - infinity , 5 ) union( 9 , infinity ) union( 4 , 10 )
+S	( - infinity , 5 ]
+S	( - infinity , 5 ] intersect [ 2 , infinity )
+S	( - infinity , infinity )
+S	( 0 , 1 )
+S	( 0 , 1 ]
+S	( 0 , 4 )
+N	( 1 )
+! Expecting ) (at 7)	( 1 + 2
+S	( 1 , 2 )
+S	( 1 , 2 ) + ( 3 , 4 )
+S	( 1 , 2 ) cellN0
+S	( 1 , 2 , 3 )
+S	( 1 , 2 ]
+S	( 1 , 3 ) union( 6 , infinity )
+S	( 1 , x , 3 )
+N	( 1 E - 3 )
+S	( 2 , 1 )
+S	( 2 , 3 )
+S	( 2 x , y )
+S	( 3 , 4 ) + 2 ( 1 , - 1 )
+S	( 3 , 5 ]
+S	( 3 , 7 )
+S	( 4 , 5 )
+S	( 4 , 5 ) union( 5 , 6 ) union { 5 }
+S	( 4 , 5 ] ^ c
+S	( 4 , 5 ] intersect [ 5 , 6 ]
+S	( 4 , 5 ] union [ 5 , 6 ]
+S	( 4 , 6 )
+S	( 4 , 6 ) ^ c or( 5 , 7 ) ^ c
+S	( 4 , 6 ) union { 4 }
+S	( 4 , 6 ) union { 7 }
+S	( 4 , 7 ) cellN9
+S	( 4 , 8 ) intersect( 5 , 7 )
+! a missing operand	( 4 < x < = 5 ) or( 5 < = x < = 6 )
+S	( 5 , 4 )
+S	( 5 , 5 )
+S	( 5 , 6 ]
+S	( 8 , 2 ) cellN17
+S	( S - cellN64 S I , I + cellN65 S I - cellN66 I , R + cellN67 I )
+S	( a , b )
+S	( a , b , c )
+S	( a , b ]
+S	( b , a + b )
+N	( cellN0 + cellN1 ) / 2
+S	( cellN0 , 5 ]
+S	( cellN0 , cellN1 ) union( cellN2 , cellN3 )
+N	( cellN1 ( cellN2 ) + 1 ) + 1
+N	( cellN1 + 1 )
+S	( cellN1 , 3 ]
+N	( cellN2 )
+N	( cellN2 - cellN3 ) ^ 2 + ( cellN4 - cellN5 ) ^ 2
+N	( cellN4 + 1 )
+N	( cellN6 + 1 ) * 2
+S	( cellN6 , cellN7 )
+S	( cellN8 , cellN9 )
+S	( cellN9 + 1 , 0 )
+S	( v , - u )
+S	( x ! = 5 ) and( 4 < x < 10 )
+S	( x + 1 ) ^ 2
+S	( x + 1 ) ^ 2 + 0 x
+S	( x + cellN1 ) ^ 2
+S	( x + cellN1 ) ^ 2( x + cellN1 ) ^ 2
+S	( x + x , y )
+S	( x , 3 ]
+S	( x , x ^ 2 )
+S	( y , - x )
+N	+ e
+! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+! Expression too deeply nested (at 63): deeper than math is re	- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 
+N	- 0.5
+N	- 1
+N	- 1 / 0
+N	- 1.1
+N	- 1.2
+N	- 100
+N	- 1000
+N	- 12 cellN0
+N	- 135
+N	- 2
+S	- 2 - ( x + 4 ) ^ 2
+N	- 2 / 3
+N	- 2 ^ 2
+S	- 2 y
+N	- 2.5
+N	- 3
+S	- 3.2 y
+N	- 3.9
+N	- 31
+N	- 3cellN11 + cellN12 - cellN13
+N	- 3min( cellN26 , cellN27 )
+N	- 4
+N	- 4.1
+N	- 5
+N	- 6
+N	- 6- 6
+N	- 7
+N	- 8
+N	- 81
+N	- 9
+N	- cellN0
+N	- cellN1
+N	- cellN12
+N	- cellN2
+N	- cellN3
+N	- cellN4
+N	- cellN6
+N	- cellN7
+N	- cellN9
+N	- log( 3 )
+N	- log( 31 )
+N	- pi
+N	- sqrt( 2 )
+S	- x
+N	0
+N	0 / 0
+N	0 ^ 0
+S	0 cellN0 + x
+S	0.0000000000000001 x + y
+S	0.001 x + 2
+N	0.123456789
+S	0.1x
+N	0.25
+N	0.5
+N	0.5 * cellN10
+N	0.5 * cellN11
+N	0.5 * cellN7
+N	0.5 * cellN8
+N	0.5 * cellN9
+N	0.5 * cellN96
+N	0.6
+N	0.8
+N	00
+N	1
+S	1 +
+N	1 + 1
+N	1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 
+N	1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 
+! it chains more than 512 terms (of one sum or product) or nes	1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 
+N	1 + 2
+N	1 + cellN0
+N	1 + cellN1
+S	1 + x
+S	1 , 2
+S	1 , 2 , 3
+S	1 , x , 3
+S	1 / ( - x )
+S	1 / ( x( x - 1 ) )
+N	1 / 0
+N	1 / 2
+N	1 / 2 pi
+N	1 / 3
+N	1 / 4
+S	1 / x
+S	1 / x - 1
+N	1 E - 3
+N	1 E - 3 + 2
+N	1 ^ Infinity
+N	1 ^ infinity
+N	1 e - 3
+S	1 x ^ 2 + 2 - 0 x ^ 2 + 3 + x ^ 2 + 3 x ^ 2 + 7 + 4
+S	1 x ^ 2 - 3 + 0 x ^ 2 + 4 - 2 x ^ 2 - 3 + 5 x ^ 2
+N	1.2
+N	1.2 + 1.1
+N	1.23456
+N	1.41421356
+N	1.5
+N	1.6
+N	10
+N	10 * cellN4
+N	10 - cellN0
+S	10 - cellN0cellN0 + 3
+N	10 - cellN3
+N	10 / cellN0
+N	10 ^ ( - 12 )
+N	10 cellN16
+N	10 cellN26
+S	10 y
+N	100
+S	100 sin( x )
+N	11
+N	111
+N	12
+N	12.3456789
+N	13
+N	135
+N	14
+N	147
+N	15
+N	16
+N	17
+N	18
+N	19
+S	1a
+N	1arccot( cellN0 )
+N	1cellN11 + cellN12 - cellN13
+N	1cellN6
+N	1cellN8
+S	1x + 1
+S	1x + x
+N	2
+S	2 ( 2 , - 3 ) + ( 3 , 4 )
+N	2 ( 3 ) ( 4 )
+N	2 * 3
+N	2 * cellN0
+N	2 * cellN2
+N	2 * cellN3
+N	2 * cellN5
+N	2 * cellN6
+N	2 * cellN66
+N	2 * cellN7
+N	2 * cellN72 * cellN7
+N	2 * cellN73
+N	2 * cellN8
+N	2 * cellN9
+S	2 +
+N	2 + 3
+N	2 + cellN0
+N	2 + cellN1
+N	2 - cellN1
+N	2 - cellN2
+N	2 - cellN2 * cellN3
+N	2 - cellN3
+N	2 - cellN3 * cellN4
+N	2 - cellN3 * cellN4 + cellN5
+N	2 - cellN4 * cellN5
+N	2 - cellN4 * cellN6
+N	2 - cellN5 * cellN6
+N	2 - cellN5 * cellN7
+N	2 - cellN6 * cellN7
+N	2 - cellN7 * cellN8
+N	2 - cellN9 * cellN11
+S	2 - u
+S	2 - y
+N	2 / 3
+N	2 / 7
+N	2 E
+N	2 E + 3 + 3 E + 2
+! Expression too deeply nested (at 73): deeper than math is re	2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 ^ ( 2 
+N	2 ^ - 1
+N	2 ^ 3
+N	2 ^ 3 ^ 2
+N	2 cellN0
+N	2 cellN0 + 1
+S	2 cellN0 + x - x + 1
+S	2 cellN0 + x - x + cellN1
+N	2 cellN0 - 3 cellN1
+N	2 cellN0 ^ 2 - ( 1 + cellN1 ) / 2
+N	2 cellN1
+N	2 cellN1 + 10
+N	2 cellN10
+N	2 cellN15 + 1
+N	2 cellN18
+N	2 cellN2
+N	2 cellN27
+N	2 cellN28
+N	2 cellN3 - 3
+N	2 cellN4
+N	2 cellN5
+N	2 cellN6
+N	2 cellN7
+N	2 cos( cellN1 ) + 1
+N	2 e
+N	2 pi
+S	2 q
+S	2 sin( x )
+S	2 x
+S	2 x + ( 1 E - 15 ) y
+S	2 x + 1
+S	2 y
+S	2 z
+N	2- 4
+N	2- cellN7
+S	2.1 x
+N	2.15234262 pi + e * 25.60234823
+N	2.34567
+N	2.5
+S	2.5 e3
+N	2.58106823
+N	20
+N	21
+N	22
+N	23
+N	24
+N	25
+N	26
+N	27
+N	28
+N	29
+N	3
+N	3 * cellN2
+N	3 * cellN3
+N	3 * cellN7
+S	3 +
+N	3 / 2
+N	3 / 4
+N	3 / 7
+N	3 ^ 2
+N	3 cellN0
+N	3 cellN0 + 2
+N	3 cellN0 + 25
+S	3 cellN0 + 2cellN0 x + 2 x
+N	3 cellN1
+N	3 cellN1 + 2
+N	3 cellN3
+N	3 cellN4
+N	3 cellN6
+N	3 cellN7
+S	3 s - 6
+S	3 t ^ 5
+S	3 u ^ 5
+S	3 x
+S	3 x ^ 2
+S	3.123456 x
+N	3.2
+N	3.2 E - 2
+N	30
+N	31
+S	31.383520539739763 x + 4 pi
+N	32
+N	33
+N	34
+N	35
+N	36
+N	37
+N	38
+N	39
+N	4
+N	4 * cellN1
+N	4 * pi
+N	4 / - 0
+S	4 < x < 5
+N	4.5
+N	4.9
+N	40
+N	41
+N	42
+N	43
+N	44
+N	45
+N	46
+N	47
+N	48
+N	49
+N	4sech( cellN0 )
+N	5
+N	5 - 2
+N	5 - 4
+N	5 / 6
+N	5 cos( 2 )
+S	5 q ^ 3
+N	5 sin( 1 )
+N	5 sin( cellN1 )
+N	5 sin( cellN3 )
+S	5 t ^ 3
+S	5 u - 2 v = 3
+S	5 x - 2 y
+S	5 x - 2 y = 3
+S	5 x ^ 3
+N	5- 3
+S	5.123456 x
+N	5.2164162
+N	50
+N	51
+N	510.523950183
+N	52
+N	53
+N	54
+N	55
+N	56
+N	57
+N	58
+N	59
+N	6
+N	6 / 2
+N	6 / 2 ( 3 )
+N	6 / 2 * 3
+N	6.5
+N	6.8
+N	60
+N	61
+N	62
+N	623.5234601
+N	63
+N	64
+N	65
+N	66
+N	67
+N	68
+N	69
+N	7
+N	7.4
+N	7.5
+N	70
+N	75
+N	8
+N	8 / 2
+N	8 cos( cellN0 )
+N	8 sin( cellN1 )
+N	81
+N	87
+N	9
+N	9.1
+N	90
+S	A
+S	C
+N	E
+S	F
+S	HT
+N	Infinity ^ 0
+N	LN10
+N	LN2
+N	LOG10E
+N	LOG2E
+S	NaN
+S	PI
+S	R
+N	SQRT2
+S	[ - 1 , 2 )
+S	[ - 4 , - 2 ) intersect { - 4 }
+S	[ - infinity , infinity ]
+S	[ 0 , 1 )
+S	[ 1 , 2 )
+S	[ 1 , 2 ]
+S	[ 3 , 4 ]
+S	[ 4 , infinity )
+S	[ 4 , infinity ]
+S	[ 5 , 5 ]
+S	[ cellN1 , cellN2 )
+S	[ x , 2 )
+S	[ x , y ]
+S	a
+S	a + 2 b
+S	a + b / c
+S	abc
+N	abs( - 0.5 )
+N	abs( - 0.7 )
+N	abs( - 1 )
+N	abs( - 2 )
+N	abs( - 2.5 )
+N	abs( - 3 )
+N	abs( - infinity )
+N	abs( 0 )
+N	abs( 0.5 )
+N	abs( 0.7 )
+N	abs( 1 )
+N	abs( 2 )
+N	abs( 2.5 )
+N	abs( cellN0 )
+N	abs( cos( pi * cellN0 / 2 ) )
+N	abs( cos( pi * cellN2 / 2 ) )
+N	abs( infinity )
+N	acos( - 0.5 )
+N	acos( - 0.7 )
+N	acos( - 1 )
+N	acos( - 2 )
+N	acos( - 2.5 )
+N	acos( - infinity )
+N	acos( 0 )
+N	acos( 0.5 )
+N	acos( 0.7 )
+N	acos( 1 )
+N	acos( 2 )
+N	acos( 2.5 )
+N	acos( cellN0 )
+N	acos( infinity )
+N	acosh( - 0.5 )
+N	acosh( - 0.7 )
+N	acosh( - 1 )
+N	acosh( - 2 )
+N	acosh( - 2.5 )
+N	acosh( - infinity )
+N	acosh( 0 )
+N	acosh( 0.5 )
+N	acosh( 0.7 )
+N	acosh( 1 )
+N	acosh( 2 )
+N	acosh( 2.5 )
+N	acosh( cellN0 )
+N	acosh( infinity )
+N	acot( - 0.5 )
+N	acot( - 0.7 )
+N	acot( - 1 )
+N	acot( - 2 )
+N	acot( - 2.5 )
+N	acot( - infinity )
+N	acot( 0 )
+N	acot( 0.5 )
+N	acot( 0.7 )
+N	acot( 1 )
+N	acot( 2 )
+N	acot( 2.5 )
+N	acot( cellN0 )
+N	acot( infinity )
+N	acsc( - 0.5 )
+N	acsc( - 0.7 )
+N	acsc( - 1 )
+N	acsc( - 2 )
+N	acsc( - 2.5 )
+N	acsc( - infinity )
+N	acsc( 0 )
+N	acsc( 0.5 )
+N	acsc( 0.7 )
+N	acsc( 1 )
+N	acsc( 2 )
+N	acsc( 2.5 )
+N	acsc( cellN0 )
+N	acsc( infinity )
+S	alpha
+N	arccos( - 0.5 )
+N	arccos( - 0.7 )
+N	arccos( - 1 )
+N	arccos( - 2 )
+N	arccos( - 2.5 )
+N	arccos( - infinity )
+N	arccos( 0 )
+N	arccos( 0.5 )
+N	arccos( 0.7 )
+N	arccos( 1 )
+N	arccos( 2 )
+N	arccos( 2.5 )
+N	arccos( cellN0 )
+N	arccos( infinity )
+N	arccosh( - 0.5 )
+N	arccosh( - 0.7 )
+N	arccosh( - 1 )
+N	arccosh( - 2 )
+N	arccosh( - 2.5 )
+N	arccosh( - infinity )
+N	arccosh( 0 )
+N	arccosh( 0.5 )
+N	arccosh( 0.7 )
+N	arccosh( 1 )
+N	arccosh( 2 )
+N	arccosh( 2.5 )
+N	arccosh( cellN0 )
+N	arccosh( infinity )
+N	arccot( - 0.5 )
+N	arccot( - 0.7 )
+N	arccot( - 1 )
+N	arccot( - 2 )
+N	arccot( - 2.5 )
+N	arccot( - infinity )
+N	arccot( 0 )
+N	arccot( 0.5 )
+N	arccot( 0.7 )
+N	arccot( 1 )
+N	arccot( 2 )
+N	arccot( 2.5 )
+N	arccot( cellN0 )
+N	arccot( infinity )
+N	arccsc( - 0.5 )
+N	arccsc( - 0.7 )
+N	arccsc( - 1 )
+N	arccsc( - 2 )
+N	arccsc( - 2.5 )
+N	arccsc( - infinity )
+N	arccsc( 0 )
+N	arccsc( 0.5 )
+N	arccsc( 0.7 )
+N	arccsc( 1 )
+N	arccsc( 2 )1
+N	arccsc( 2.5 )
+N	arccsc( cellN0 )
+N	arccsc( infinity )
+N	arcsec( - 0.5 )
+N	arcsec( - 0.7 )
+N	arcsec( - 1 )
+N	arcsec( - 2 )
+N	arcsec( - 2.5 )
+N	arcsec( - infinity )
+N	arcsec( 0 )
+N	arcsec( 0.5 )
+N	arcsec( 0.7 )
+N	arcsec( 1 )
+N	arcsec( 2 )
+N	arcsec( 2.5 )
+N	arcsec( cellN0 )
+S	arcsec( cellN0 )y
+N	arcsec( infinity )
+N	arcsin( - 0.5 )
+N	arcsin( - 0.7 )
+N	arcsin( - 1 )
+N	arcsin( - 2 )
+N	arcsin( - 2.5 )
+N	arcsin( - infinity )
+N	arcsin( 0 )
+N	arcsin( 0.5 )
+N	arcsin( 0.7 )
+N	arcsin( 1 )
+N	arcsin( 2 )
+N	arcsin( 2.5 )
+N	arcsin( cellN0 )
+N	arcsin( infinity )
+S	arcsin( x )
+N	arcsinh( - 0.5 )
+N	arcsinh( - 0.7 )
+N	arcsinh( - 1 )
+N	arcsinh( - 2 )
+N	arcsinh( - 2.5 )
+N	arcsinh( - infinity )
+N	arcsinh( 0 )
+N	arcsinh( 0.5 )
+N	arcsinh( 0.7 )
+N	arcsinh( 1 )
+N	arcsinh( 2 )
+N	arcsinh( 2.5 )
+N	arcsinh( cellN0 )
+N	arcsinh( infinity )
+N	arctan( - 0.5 )
+N	arctan( - 0.7 )
+N	arctan( - 1 )
+N	arctan( - 2 )
+N	arctan( - 2.5 )
+N	arctan( - infinity )
+N	arctan( 0 )
+N	arctan( 0.5 )
+N	arctan( 0.7 )
+N	arctan( 1 )
+N	arctan( 2 )
+N	arctan( 2.5 )
+N	arctan( cellN0 )
+N	arctan( infinity )
+N	arctanh( - 0.5 )
+N	arctanh( - 0.7 )
+N	arctanh( - 1 )
+N	arctanh( - 2 )
+N	arctanh( - 2.5 )
+N	arctanh( - infinity )
+N	arctanh( 0 )
+N	arctanh( 0.5 )
+N	arctanh( 0.7 )
+N	arctanh( 1 )
+N	arctanh( 2 )
+N	arctanh( 2.5 )
+N	arctanh( cellN0 )
+N	arctanh( infinity )
+N	asec( - 0.5 )
+N	asec( - 0.7 )
+N	asec( - 1 )
+S	asec( - 2 )y
+N	asec( - 2.5 )
+N	asec( - infinity )
+N	asec( 0 )
+N	asec( 0.5 )
+N	asec( 0.7 )
+N	asec( 1 )
+N	asec( 2 )
+N	asec( 2.5 )
+N	asec( cellN0 )
+N	asec( infinity )
+N	asin( - 0.5 )
+N	asin( - 0.7 )
+N	asin( - 1 )
+N	asin( - 2 )
+N	asin( - 2.5 )
+N	asin( - infinity )
+N	asin( 0 )
+N	asin( 0.5 )
+N	asin( 0.7 )
+N	asin( 1 )
+N	asin( 2 )
+N	asin( 2.5 )
+N	asin( cellN0 )
+N	asin( infinity )
+N	asinh( - 0.5 )
+N	asinh( - 0.7 )
+N	asinh( - 1 )
+N	asinh( - 2 )
+N	asinh( - 2.5 )
+N	asinh( - infinity )
+N	asinh( 0 )
+N	asinh( 0.5 )
+N	asinh( 0.7 )
+N	asinh( 1 )
+N	asinh( 2 )
+N	asinh( 2.5 )
+N	asinh( cellN0 )
+N	asinh( infinity )
+N	atan( - 0.5 )
+N	atan( - 0.7 )
+N	atan( - 1 )
+N	atan( - 2 )
+N	atan( - 2.5 )
+N	atan( - infinity )
+N	atan( 0 )
+N	atan( 0.5 )
+N	atan( 0.7 )
+N	atan( 1 )
+N	atan( 2 )
+N	atan( 2.5 )
+N	atan( cellN0 )
+N	atan( cellN0 )0
+N	atan( cellN0 )2
+N	atan( infinity )
+N	atanh( - 0.5 )
+N	atanh( - 0.7 )
+N	atanh( - 1 )
+N	atanh( - 2 )
+N	atanh( - 2.5 )
+N	atanh( - infinity )
+N	atanh( 0 )
+N	atanh( 0.5 )
+N	atanh( 0.7 )
+N	atanh( 1 )
+N	atanh( 2 )
+N	atanh( 2.5 )
+N	atanh( cellN0 )
+N	atanh( infinity )
+S	ax
+S	b
+S	bz
+S	c
+N	cbrt( - 0.5 )
+N	cbrt( - 0.7 )
+N	cbrt( - 1 )
+N	cbrt( - 2 )
+N	cbrt( - 2.5 )
+N	cbrt( - infinity )
+N	cbrt( 0 )
+N	cbrt( 0.5 )
+N	cbrt( 0.7 )
+N	cbrt( 1 )
+N	cbrt( 2 )
+N	cbrt( 2.5 )
+N	cbrt( cellN0 )
+N	cbrt( infinity )
+N	ceil( ( cellN1 - 1 ) / 2 )
+N	ceil( - 0.5 )
+N	ceil( - 0.7 )
+N	ceil( - 1 )
+N	ceil( - 2 )
+N	ceil( - 2.5 )
+N	ceil( - infinity )
+N	ceil( 0 )
+N	ceil( 0.5 )
+N	ceil( 0.7 )
+N	ceil( 1 )
+N	ceil( 2 )
+N	ceil( 2.1 )
+N	ceil( 2.5 )
+N	ceil( cellN0 )
+N	ceil( infinity )
+N	cellN0
+N	cellN0 * cellN1
+N	cellN0 + 1
+N	cellN0 + 3
+N	cellN0 + 310 - cellN0
+N	cellN0 + cellN1
+S	cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5 + cellN6 + cellN7 + cellN8 +
+N	cellN0 + cellN1 - cellN2
+S	cellN0 + x
+S	cellN0 + y
+S	cellN0 , 2
+N	cellN0 - 1
+N	cellN0 - 3
+S	cellN0 - 3x
+N	cellN0 - cellN1
+N	cellN0 / 2
+N	cellN0 / 7
+N	cellN0 / cellN1
+N	cellN0 ^ 2
+N	cellN0 ^ cellN1
+N	cellN0 cellN1
+N	cellN0 cellN1 + 1
+S	cellN0 x
+S	cellN0 x + 1
+S	cellN0 x + 2 x
+S	cellN0 x + 2 x1
+S	cellN0 x + 2 x4
+S	cellN0 x + 2 x5
+S	cellN0 x + 2 xcellN0 x + 2 x
+S	cellN0 x + 2 xcellN170 - 1
+S	cellN0 x + cellN1
+S	cellN0 x + cellN1 ^ 2
+S	cellN0 x + x
+! a missing operand	cellN0 x ^ ( )
+S	cellN0 x ^ 2
+S	cellN0 x ^ 2 + cellN1 x + 3
+S	cellN0cellN129
+N	cellN1
+N	cellN1 * 2 + 1
+S	cellN1 + ( 2 , 0 )
+N	cellN1 + 1
+N	cellN1 + 2
+N	cellN1 + 2 cellN2
+N	cellN1 + cellN2
+S	cellN1 + x
+N	cellN1 - 5
+N	cellN1 - cellN2
+N	cellN1 / cellN2
+N	cellN1 ^ 2
+N	cellN1 cellN2
+S	cellN1 cellN2x + 1
+S	cellN1 x
+N	cellN10
+N	cellN10 * cellN11
+N	cellN10 + 1
+N	cellN10 + 10
+N	cellN10 + cellN11
+N	cellN10 + cellN11 + cellN12 + cellN13 + cellN14
+N	cellN10 + cellN12
+S	cellN10 + cellN12cellN9 + 1
+N	cellN11
+N	cellN11 + 1
+N	cellN11 + cellN12 + cellN13
+N	cellN11 + cellN12 - cellN13
+N	cellN11 + cellN13
+N	cellN11 / cellN12
+N	cellN113 - 1
+N	cellN114
+N	cellN12
+N	cellN12 + cellN13
+N	cellN12 + cellN13 - cellN14
+N	cellN12 / cellN13
+N	cellN128 - 1
+N	cellN129
+N	cellN13
+N	cellN13 + 1
+N	cellN13 + 1arcsinh( cellN0 )
+N	cellN13 + cellN14
+N	cellN13 + cellN14 - cellN15
+N	cellN13 ^ 2
+N	cellN13 cellN14
+N	cellN132 cellN0
+N	cellN14
+N	cellN14 + cellN15 - cellN16
+N	cellN14 + cellN16
+N	cellN14 / cellN15
+N	cellN143 - 1
+N	cellN144
+N	cellN15
+N	cellN15 + 1
+N	cellN15 + cellN16
+N	cellN15 + cellN16 - cellN17
+N	cellN16
+N	cellN16 + cellN17
+N	cellN16 + cellN17 - cellN18
+N	cellN16 + cellN18
+N	cellN17
+N	cellN17 + 1
+N	cellN17 - 1
+N	cellN17 cellN18
+N	cellN170 - 1
+N	cellN18
+N	cellN18 + 1
+N	cellN18 + cellN19
+N	cellN18 - 1
+N	cellN18 / cellN19
+S	cellN18 x ^ 2 + 1
+S	cellN18 x ^ 2 + 1cellN18 x ^ 2 + 1
+S	cellN18 x ^ 2 + 1cellN2 x + cellN3
+N	cellN19
+N	cellN19 + 1
+N	cellN19 / cellN20
+N	cellN19 / cellN20 cellN21
+S	cellN19 x ^ 2 + 1
+N	cellN2
+N	cellN2 * 2
+N	cellN2 + 1
+N	cellN2 + 1.5
+N	cellN2 + 10
+N	cellN2 + 3
+N	cellN2 + cellN3
+S	cellN2 + x
+S	cellN2 + y
+N	cellN2 - 1
+N	cellN2 - cellN3
+N	cellN2 / cellN3
+N	cellN2 ^ 2
+N	cellN2 ^ 2 + max( cellN3 , 3 )
+N	cellN2 cellN3
+N	cellN2 cellN3 - 1
+S	cellN2 u( 1 - u )
+S	cellN2 x + cellN3
+S	cellN2 x + cellN3 cellN4
+S	cellN2 x + cellN3cellN2 x + cellN3
+S	cellN2 x ^ 2
+N	cellN20
+N	cellN20 + 1
+N	cellN20 - 1
+S	cellN20 x
+S	cellN20 x ^ 2 + 1
+N	cellN21
+N	cellN21 * cellN22
+N	cellN21 + 1
+N	cellN21 + cellN23
+N	cellN21 - 1
+N	cellN21 / cellN22
+N	cellN211
+N	cellN22
+N	cellN22 * cellN23
+N	cellN22 * cellN23 cellN24
+N	cellN22 + 1
+N	cellN22 + cellN23
+N	cellN22 cellN23
+N	cellN23
+N	cellN23 - cellN24
+N	cellN24
+N	cellN24 * cellN25
+N	cellN24 * cellN252
+N	cellN24 + 1
+N	cellN24 + cellN25 + cellN26
+N	cellN24 - cellN25
+S	cellN24cellN7
+N	cellN25
+N	cellN25 + 1
+N	cellN26
+N	cellN26 - cellN27
+N	cellN27
+N	cellN27 - cellN28
+N	cellN28
+N	cellN28 + 1
+N	cellN28 - cellN29
+N	cellN28 - cellN291
+N	cellN29 + cellN30
+N	cellN29 + cellN31
+N	cellN3
+N	cellN3 * 2
+S	cellN3 + ( 1 , 2 )
+N	cellN3 + 1
+N	cellN3 + 3
+N	cellN3 + cellN4
+N	cellN3 + cellN4 + cellN5
+N	cellN3 + cellN4 - cellN5
+N	cellN3 + cellN5
+N	cellN3 - 1
+N	cellN3 / cellN4
+N	cellN3 cellN4
+N	cellN3 cellN40
+S	cellN3 x + 1
+N	cellN30
+N	cellN30 - cellN31
+N	cellN31
+N	cellN32
+N	cellN32 + 1
+N	cellN33
+N	cellN33 + 1
+N	cellN34
+N	cellN35
+N	cellN37
+N	cellN4
+N	cellN4 * cellN5
+N	cellN4 + 1
+N	cellN4 + 12
+N	cellN4 + 2
+N	cellN4 + cellN5
+N	cellN4 ^ 2
+N	cellN4 cellN5
+S	cellN4 union cellN5 union cellN6 union cellN7 union cellN8
+S	cellN40 + cellN41 x
+N	cellN42 + 1
+N	cellN44 + cellN45 + cellN46 + cellN48 + cellN49
+N	cellN5
+N	cellN5 * 2
+N	cellN5 + 1
+N	cellN5 + 1cellN9
+N	cellN5 + cellN7
+N	cellN5 cellN6
+N	cellN5 cellN6 ( 1 - cellN6 )
+N	cellN59 + cellN60
+N	cellN6
+N	cellN6 + 1
+N	cellN6 + 1 cellN7
+N	cellN6 + 1cellN20
+N	cellN6 + cellN7
+N	cellN6 + cellN7 + cellN8 + cellN9 + cellN10
+N	cellN6 + cellN8
+N	cellN6 - cellN7
+N	cellN6 / cellN7
+N	cellN6 cellN7 ( 1 - cellN7 )
+N	cellN60
+N	cellN61
+N	cellN63 + cellN64 + cellN66 + cellN67 + cellN69 + cellN70
+S	cellN6cellN21
+S	cellN6cellN23
+S	cellN6cellN26
+N	cellN7
+N	cellN7 + 1
+N	cellN7 + cellN8
+N	cellN74 - cellN70 cellN74 cellN75
+N	cellN75 + cellN71 cellN74 cellN75 - cellN72 cellN75
+N	cellN76 + cellN73 cellN75
+N	cellN8
+N	cellN8 + 1
+N	cellN8 + cellN9 - cellN10
+N	cellN8 - cellN9
+S	cellN8cellN8
+N	cellN9
+N	cellN9 + 1
+N	cellN9 + 3 cellN10
+N	cellN9 + cellN10
+N	cellN9 + cellN11
+N	cellN9 / cellN10
+S	cherry
+N	clamp( 3 cellN6 , - 2 * 3 , 6 )
+N	clamp( cellN0 , - 1 , 1 )
+! clamp does not take 2 arguments	clamp( cellN0 , 0 )
+N	clamp( cellN0 , 0 , 1 )
+! clamp's bounds must be numbers	clamp( cellN1 , cellN2 , 1 )
+N	clamp( cellN10 , - 9 , 9 )
+N	clamp( cellN2 , - 9 , 9 )
+N	clamp( cellN2 , 1 , 1000000 )
+N	clamp( cellN3 , - 1 , 1 )
+! clamp's lower bound is above its upper	clamp( cellN3 , 2 , 1 )
+N	clamp( cellN4 , 0 , 100 )
+N	clamp( cellN5 , - 9 , 9 )
+N	clamp( cellN5 , 0 , 50 )
+N	clamp( cellN7 , - 9 , 9 )
+N	clamp( cellN8 , - 9 , 10 )
+N	clamp( cellN8 , - 9 , 9 )
+N	clamp( cellN8 , - 9 , 9 )cellN5 + 1
+N	clamp( min( cellN0 , cellN1 ) , - 9 , 9 )
+N	cos( - 0.5 )
+N	cos( - 0.7 )
+N	cos( - 1 )
+N	cos( - 2 )
+N	cos( - 2.5 )
+N	cos( - infinity )
+N	cos( 0 )
+N	cos( 0.5 )
+N	cos( 0.7 )
+N	cos( 1 )
+N	cos( 2 )
+N	cos( 2.5 )
+N	cos( cellN0 )
+N	cos( cellN1 )
+N	cos( cellN2 )
+N	cos( infinity )
+N	cos( pi )
+N	cosh( - 0.5 )
+N	cosh( - 0.7 )
+N	cosh( - 1 )
+N	cosh( - 2 )
+N	cosh( - 2.5 )
+N	cosh( - infinity )
+N	cosh( 0 )
+N	cosh( 0.5 )
+N	cosh( 0.7 )
+N	cosh( 1 )
+N	cosh( 2 )
+N	cosh( 2.5 )
+N	cosh( cellN0 )
+N	cosh( infinity )
+N	cot( - 0.5 )
+N	cot( - 0.7 )
+N	cot( - 1 )
+N	cot( - 2 )
+N	cot( - 2.5 )
+N	cot( - infinity )
+N	cot( 0 )
+N	cot( 0.5 )
+N	cot( 0.7 )
+N	cot( 1 )
+N	cot( 2 )
+N	cot( 2.5 )
+N	cot( cellN0 )
+N	cot( infinity )
+N	coth( - 0.5 )
+N	coth( - 0.7 )
+N	coth( - 1 )
+N	coth( - 2 )
+N	coth( - 2.5 )
+N	coth( - infinity )
+N	coth( 0 )
+N	coth( 0.5 )
+N	coth( 0.7 )
+N	coth( 1 )
+N	coth( 2 )
+N	coth( 2.5 )
+N	coth( cellN0 )
+N	coth( infinity )
+N	csc( - 0.5 )
+N	csc( - 0.7 )
+N	csc( - 1 )
+N	csc( - 2 )
+N	csc( - 2.5 )
+N	csc( - infinity )
+N	csc( 0 )
+N	csc( 0.5 )
+N	csc( 0.7 )
+N	csc( 1 )
+N	csc( 2 )
+N	csc( 2.5 )
+N	csc( cellN0 )
+N	csc( infinity )
+N	csch( - 0.5 )
+N	csch( - 0.7 )
+N	csch( - 1 )
+N	csch( - 2 )
+N	csch( - 2.5 )
+N	csch( - infinity )
+N	csch( 0 )
+N	csch( 0.5 )
+N	csch( 0.7 )
+N	csch( 1 )
+N	csch( 2 )
+N	csch( 2.5 )
+N	csch( cellN0 )
+N	csch( infinity )
+S	d
+N	e
+N	e ^ 2
+S	emptyset
+N	exp( - 0.5 )
+N	exp( - 0.7 )
+N	exp( - 1 )
+N	exp( - 2 )
+N	exp( - 2.5 )
+N	exp( - infinity )
+N	exp( 0 )
+N	exp( 0.5 )
+N	exp( 0.7 )
+N	exp( 1 )
+N	exp( 2 )
+N	exp( 2.5 )
+N	exp( 20 ) pi
+N	exp( cellN0 )
+N	exp( infinity )
+S	f( 1 , 2 )
+S	f( x ) + g( y , z ) + h( q )
+N	floor( ( cellN0 + 1 ) / 2 )
+N	floor( - 0.5 )
+N	floor( - 0.7 )
+N	floor( - 1 )
+N	floor( - 2 )
+N	floor( - 2.5 )
+N	floor( - infinity )
+N	floor( 0 )
+N	floor( 0.5 )
+N	floor( 0.7 )
+N	floor( 1 )
+N	floor( 2 )
+N	floor( 2.5 )
+N	floor( cellN0 )
+N	floor( cellN1 )
+N	floor( cellN1 ) + 1
+N	floor( cellN20 )
+N	floor( cellN21 )
+N	floor( cellN23 )
+N	floor( cellN3 )
+N	floor( cellN5 + 1 )
+N	floor( infinity )
+S	g( y , z )
+S	h
+S	h( x )
+S	inf
+N	infinity + 1
+! a missing operand	infinity > = q > = 4
+N	infinity ^ 0
+S	isBlank( cellN2 )
+S	isblank( 2 )
+S	isblank( cellN0 )
+S	isblank( cellN1 )
+S	isblank( cellN18 )
+S	isblank( cellN2 )
+S	isblank( cellN3 )
+S	isblank( cellN8 )
+N	ln( - 0.5 )
+N	ln( - 0.7 )
+N	ln( - 1 )
+N	ln( - 2 )
+N	ln( - 2.5 )
+N	ln( - infinity )
+N	ln( 0 )
+N	ln( 0.5 )
+N	ln( 0.7 )
+N	ln( 1 )
+N	ln( 2 )
+N	ln( 2.5 )
+S	ln( abs( cellN34 ) x ^ 2 + 1 ) / ( cellN35 + x ^ 2 ) - tan( x / cellN36 )
+N	ln( cellN0 )
+N	ln( infinity )
+N	log( - 0.5 )
+N	log( - 0.7 )
+N	log( - 1 )
+N	log( - 2 )
+N	log( - 2.5 )
+N	log( - infinity )
+N	log( 0 )
+N	log( 0.5 )
+N	log( 0.7 )
+N	log( 1 )
+N	log( 2 )
+N	log( 2.5 )
+N	log( 31 )
+S	log( 32 x + c )
+N	log( cellN0 )
+N	log( e ^ 2 )
+N	log( infinity )
+N	log10( - 0.5 )
+N	log10( - 0.7 )
+N	log10( - 1 )
+N	log10( - 2 )
+N	log10( - 2.5 )
+N	log10( - infinity )
+N	log10( 0 )
+N	log10( 0.5 )
+N	log10( 0.7 )
+N	log10( 1 )
+N	log10( 10 ^ 3 )
+N	log10( 1000 )
+N	log10( 2 )
+N	log10( 2.5 )
+N	log10( cellN0 )
+N	log10( infinity )
+S	m
+N	max( - 2 , 0.7 )
+N	max( - infinity , 5 )
+N	max( 0.7 , - 2 )
+N	max( 1 , 2 , 3 )
+N	max( 1 , cellN7 , 4 )
+N	max( 1 , round( 2.5 ) ) + floor( - 0.5 )
+N	max( 2 , 2 )
+N	max( 3 , - 1 , 2 )
+N	max( cellN0 , - 1 , 2 )
+N	max( cellN0 , - 2 )
+N	max( cellN0 , 0.7 )
+N	max( cellN0 , 2 )
+N	max( cellN0 , 2 , 3 )
+N	max( cellN0 , 5 )
+N	max( cellN11 , cellN12 )
+N	max( cellN13 , cellN14 )
+N	max( cellN14 , cellN15 )
+N	max( cellN16 , cellN17 )
+N	max( cellN16 , cellN17 )8
+! Expecting ) (at 15)	max( cellN4 , 1
+N	max( cellN4 , 2 cellN5 )
+N	max( cellN4 , cellN5 )
+N	max( cellN5 , cellN6 )
+N	max( cellN6 , cellN7 )
+N	min( - 2 , 0.7 )
+N	min( - infinity , 5 )
+N	min( 0.7 , - 2 )
+N	min( 1 , 2 , 3 )
+N	min( 2 , 2 )
+N	min( 3 , - 1 , 2 )
+! min does not take 1 arguments	min( cellN0 )
+N	min( cellN0 , - 1 , 2 )
+N	min( cellN0 , - 2 )
+N	min( cellN0 , 0.7 )
+N	min( cellN0 , 2 )
+N	min( cellN0 , 2 , 3 )
+N	min( cellN0 , 5 )
+N	min( cellN0 , cellN1 )
+N	min( cellN2 , cellN3 )
+N	min( cellN2 , cellN3 , 0 )
+N	min( cellN25 , cellN26 )
+N	min( cellN26 , cellN27 )
+N	min( cellN28 , cellN29 )
+N	min( cellN6 , 3 )
+S	n
+S	nw
+N	pi
+N	pi / 2
+S	q
+S	q + 1
+! a missing operand	q > = 4
+S	q ^ 2
+S	q ^ 2 + 1
+N	round( - 0.5 )
+N	round( - 0.7 )
+N	round( - 1 )
+N	round( - 2 )
+N	round( - 2.5 )
+N	round( - infinity )
+N	round( 0 )
+N	round( 0.5 )
+N	round( 0.7 )
+N	round( 1 )
+N	round( 2 )
+N	round( 2.5 )
+N	round( cellN0 )
+S	round( cellN0 ) + x
+! round does not take 2 arguments	round( cellN1 , 1 )
+N	round( cellN11 )
+N	round( cellN4 ) + 1
+N	round( cellN6 )
+N	round( cellN8 )
+N	round( cellN9 )
+N	round( infinity )
+S	round( x )
+S	s
+S	s - t
+S	s t
+N	sec( - 0.5 )
+N	sec( - 0.7 )
+N	sec( - 1 )
+N	sec( - 2 )
+N	sec( - 2.5 )
+N	sec( - infinity )
+N	sec( 0 )
+N	sec( 0.5 )
+N	sec( 0.7 )
+N	sec( 1 )
+N	sec( 2 )
+N	sec( 2.5 )
+N	sec( cellN0 )
+N	sec( infinity )
+N	sech( - 0.5 )
+N	sech( - 0.7 )
+N	sech( - 1 )
+N	sech( - 2 )
+N	sech( - 2.5 )
+N	sech( - infinity )
+N	sech( 0 )
+N	sech( 0.5 )
+N	sech( 0.7 )
+N	sech( 1 )
+N	sech( 2 )
+N	sech( 2.5 )
+N	sech( cellN0 )
+N	sech( infinity )
+N	sign( - 0.5 )
+N	sign( - 0.7 )
+N	sign( - 1 )
+N	sign( - 2 )
+N	sign( - 2.5 )
+N	sign( - infinity )
+N	sign( 0 )
+N	sign( 0.5 )
+N	sign( 0.7 )
+N	sign( 1 )
+N	sign( 2 )
+N	sign( 2.5 )
+N	sign( cellN0 )
+N	sign( infinity )
+S	sin ^ ( - 1 ) ( 1 )
+S	sin ^ ( - 1 ) ( x )
+N	sin( - 0.5 )
+N	sin( - 0.7 )
+N	sin( - 1 )
+N	sin( - 2 )
+N	sin( - 2.5 )
+N	sin( - infinity )
+N	sin( 0 )
+N	sin( 0.5 )
+N	sin( 0.7 )
+N	sin( 1 )
+N	sin( 2 )
+S	sin( 2 pi x / cellN0 )
+N	sin( 2.5 )
+S	sin( 55.3252326 x )
+N	sin( cellN0 )
+N	sin( cellN1 )
+S	sin( cellN17 x ) e ^ ( cellN18 x / 10 ) + sqrt( x ) + x ^ ( 1 / 3 )
+N	sin( cellN2 )
+S	sin( cellN2 x )
+N	sin( infinity )
+! Expression too deeply nested (at 63): deeper than math is re	sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( sin( 
+N	sinh( - 0.5 )
+N	sinh( - 0.7 )
+N	sinh( - 1 )
+N	sinh( - 2 )
+N	sinh( - 2.5 )
+N	sinh( - infinity )
+N	sinh( 0 )
+N	sinh( 0.5 )
+N	sinh( 0.7 )
+N	sinh( 1 )
+N	sinh( 2 )
+N	sinh( 2.5 )
+N	sinh( cellN0 )
+N	sinh( infinity )
+N	sqrt( - 0.5 )
+N	sqrt( - 0.7 )
+N	sqrt( - 1 )
+N	sqrt( - 2 )
+N	sqrt( - 2.5 )
+N	sqrt( - infinity )
+N	sqrt( 0 )
+N	sqrt( 0.5 )
+N	sqrt( 0.7 )
+N	sqrt( 1 )
+N	sqrt( 10 )
+N	sqrt( 2 )
+N	sqrt( 2.5 )
+S	sqrt( 32 x ^ 2 y ^ 5 )
+N	sqrt( cellN0 )
+N	sqrt( cellN1 )
+N	sqrt( infinity )
+S	sqrt( x ^ 2 )
+S	t
+S	t + 5
+S	t + x
+S	t ^ 2
+S	t ^ 3 - t
+N	tan( - 0.5 )
+N	tan( - 0.7 )
+N	tan( - 1 )
+N	tan( - 2 )
+N	tan( - 2.5 )
+N	tan( - infinity )
+N	tan( 0 )
+N	tan( 0.5 )
+N	tan( 0.7 )
+N	tan( 1 )
+N	tan( 2 )
+N	tan( 2.5 )
+N	tan( cellN0 )
+N	tan( infinity )
+N	tanh( - 0.5 )
+N	tanh( - 0.7 )
+N	tanh( - 1 )
+N	tanh( - 2 )
+N	tanh( - 2.5 )
+N	tanh( - infinity )
+N	tanh( 0 )
+N	tanh( 0.5 )
+N	tanh( 0.7 )
+N	tanh( 1 )
+N	tanh( 2 )
+N	tanh( 2.5 )
+N	tanh( cellN0 )
+N	tanh( infinity )
+S	theta
+S	u
+S	u + 1
+S	u ^ 2
+S	u ^ 2 - 1
+S	v
+S	w
+S	x
+S	x ! = 6
+S	x * y
+S	x + 1
+S	x + 1x + 1
+S	x + 2
+S	x + 7
+S	x + cellN0
+S	x + cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5 + cellN6 + cellN7 + cell
+S	x + cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5 + cellN6 + cellN7 + cell
+S	x + cellN1
+S	x + cellN2
+S	x + cellN3
+S	x + x
+S	x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + x + 
+S	x + y
+S	x , 2
+S	x - 2
+S	x - 3
+S	x / 2
+S	x = 5
+S	x = a
+S	x = infinity
+S	x > 0
+S	x > 0 , y > 0
+S	x > 0 and y > 0
+S	x > 1
+! a missing operand	x ^ ( ) + / 2
+S	x ^ 2
+S	x ^ 2 + 1
+S	x ^ 2 + 2 x + 1
+S	x ^ 2 + cellN0
+S	x ^ 2 + cellN4
+S	x ^ 2 - 2 x
+S	x ^ 2 / 10
+S	x ^ 2 / y ^ 3
+S	x ^ 2x ^ 2
+S	x ^ 3
+S	x ^ 4 - 8 x ^ 2 + 8
+S	x ^ 4 - 8 x ^ 2 + cellN19
+! Expression too deeply nested (at 38): deeper than math is re	x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ x ^ 
+S	x cellN0
+S	x cellN0 + cellN1
+S	x elementof R
+S	x elementof( 4 , 5 ) union( 5 , 6 ]
+S	x sin( y )
+S	x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x 
+S	x_3 / x_2 + x_1 x_4
+S	xy
+S	xyz
+S	y
+S	y + x
+S	y + y
+S	y = 2 x + 1
+S	y = 3 x - 2
+S	y ^ 2
+S	y1
+S	z
+S	z + z
+S	zy
+S	{ ( 1 , 2 , 3 ) , ( 4 , 5 ) , [ 6 , 7 ] , ( 8 , 9 ] , [ 10 , 11 ) }
+S	{ 1 , 2 , 3 }
+S	{ 1 , 2 }
+S	{ 1 , 3 }
+S	{ 1 , 3 } or( 4 , 5 )
+S	{ 1 , x }
+S	{ 1 , x }{ 1 , 2 }( 1 , 2 )
+S	{ 1 }
+S	{ 2 , 1 , 1 }
+S	{ 2 }
+S	{ HT , TH }
+S	{ HT }
+S	{ q | q > 2 }
+S	{ x , cellN0 }
+S	{ x , y }
+S	{ y , x }
+S	{ { 1 } , 2 }
+N	π
+S	⟨ 1 , 2 ⟩
+! unexpected '＿'	＿
+! unexpected '＿'	＿ & ＿ & ＿
+! unexpected '＿'	＿ cellN0 } { z }
+! unexpected '＿'	＿4

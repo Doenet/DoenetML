@@ -29,22 +29,22 @@ pub(crate) const SCORE_CHUNK: usize = MAX_VEC_IN / 2;
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;
 
-/// The most levels math text nests that the core's parser reads: a
-/// bracket, a sign, an exponent, a call's arguments. The parser recurses
-/// once per level, and every walk of what it parses as deep, so deeper
-/// text is refused with `cells-bad-math` (and not handed to the engine)
-/// rather than parsed until the stack runs out. math-expressions refuses
-/// brackets past about ten deep itself (its `MAX_PARSE_DEPTH` of 64
-/// counts several levels a bracket).
+/// The most levels of exponent `sym::workarounds::regroup_powers`
+/// rewrites, a signed exponent or a chain of powers each a level, before it
+/// leaves the rest to the engine: it recurses once a level. math-expressions
+/// bounds the nesting it parses itself (its `MAX_PARSE_DEPTH`, 11 brackets;
+/// ADR 0115).
 pub(crate) const MAX_MATH_NESTING: usize = 128;
 
-/// The deepest tree math text parses to that the core reads: a sum or a
-/// product of many terms is a chain as deep as its terms, constants among
-/// them, which every walk of the tree recurses through, the engine's
-/// (math-expressions' `flatten`) too. Deeper is refused as
-/// [`MAX_MATH_NESTING`] is. A math holds up to [`MAX_REFERENCES`]
-/// references, so a sum of them must be read. On a 1 MB stack, wasm32's,
-/// a release build reads a chain of 1000 terms (`tests/math_depth.rs`).
+/// The longest chain of terms math text may hold, and the deepest tree it
+/// lowers to (ADR 0115): a sum or a product of many terms is a chain as deep
+/// as its terms, constants among them, which math-expressions' parser
+/// (`flatten`, a juxtaposition) and every walk of the parse arena recurse
+/// through. Longer text is refused with `cells-bad-math` before the engine
+/// reads it (`sym::workarounds::longest_chain`). A math holds up to
+/// [`MAX_REFERENCES`] references, so a sum of them must be read. On a 1 MB
+/// stack, wasm32's, a release build reads a chain of 1000 terms
+/// (`tests/math_depth.rs`).
 pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
 /// The most distinct references in one math template (its leaves).

@@ -1,6 +1,6 @@
 # Math text is parsed once, by the engine, and lowered
 
-Status: proposed 2026-12-11. Amends ADR 0005 (numeric math lowers to
+Status: implemented 2026-12-11 (`compile/ir/lower.rs`). Amends ADR 0005 (numeric math lowers to
 operators: the "hand parser" it names goes), ADR 0011 (one symbolic engine:
 "the remaining parser to unify" is unified) and ADR 0083 (math text is read as
 the current core reads it: the compile no longer reads it a second way).
@@ -126,8 +126,10 @@ terms, dropped.
      and `e` stays the symbol the lowering reads as Euler's number (ADR 0083);
    - a sum or product of several terms (the engine's, flattened) is the
      left-to-right chain of binary operators the compile's parser made
-     (`a - b`, a term negated, is a `Sub`), so the operators a numeric math
-     lowers to, and their inverses, are those of before;
+     (`a - b` and `a - 3`, a term negated or a negative number, are a
+     `Sub`), so the operators a numeric math lowers to, and their
+     inverses, are those of before;
+   - a subscripted symbol (`x_1`) is one symbol;
    - a power, a quotient and a negation are themselves; a call to a function
      the lowering knows (`Func`) is a `Call` when its arguments are as many as
      it takes, as before;
@@ -135,7 +137,8 @@ terms, dropped.
      a `Shape`;
    - anything else the engine reads (a relation, logic, a call to another
      function, an integral, an angle) is `Written`: math only the engine
-     reads, over its references, always symbolic (ADR 0083 decision 2).
+     reads, over its references and free symbols, always symbolic (ADR 0083
+     decision 2).
    Text the engine parses only by filling a missing operand with the blank
    (`2+`) is an error where it was, and the engine's where ADR 0083 made it
    so (a `<math>`'s own text).
@@ -170,11 +173,13 @@ terms, dropped.
   walk its expression) rather than its builder tree. Rejected: the tree
   (`sym::Tree`) is the engine's export the core already converts both ways,
   and a parse the compile only reads need not be stored.
-- **Cache parses by text.** A real document parses a few dozen texts, but
-  a generated one parses one per element, mostly the same text over other
-  references (`$n3 + 1`, `$n4 + 1`). Text spelled with its references
-  numbered by position (`cellN0 + 1`) repeats, and is parsed once a
-  compile; the implementing PR measures whether that is needed.
+- **Cache parses by text.** Done: a real document parses a few dozen texts,
+  but a generated one parses one per element, mostly the same text over
+  other references (`$c3 + 1`, `$c4 + 1`). The text is spelled with its
+  references numbered by where they first appear (`cellN0 + 1`), so it
+  repeats, and a thread keeps what the engine parsed each text to (up to
+  4,096 texts, then it starts over). Without it, the engine's parse made
+  the generated shapes below 25–60% slower to load.
 
 ## Consequences
 
@@ -193,14 +198,29 @@ terms, dropped.
   tests, the deepest nesting in the core's test corpus is 8 (one text) and in
   the JavaScript tests' 5. The current core, on the JavaScript engine, has no
   such limit; raising it is item 5 of `docs/math-expressions-requests.md`.
-- A text the engine parses to what the builder tree cannot hold
-  (`x_3 / x_2 + x_1 x_4`, a subscript) is `Written`, symbolic, as ADR 0083
-  made constant relations.
-- Load: see the implementing PR, which measures the same documents again.
+- A subscripted symbol (`x_3`, the engine's `Index`, which the builder tree
+  `sym::Tree` has no node for) is one symbol, as the compile read it.
+- Load is about the same, medians within 1% (Migration).
 
 ## Migration
 
-The implementation follows in its own PR, stacked on this one. The
-per-text and depth measurements are `compile/ir/expr_measure.spec.rs`
-(ignored tests), which the implementation deletes with the parser it
-measures; the corpora stay, for the lowering's tests.
+Done 2026-12-11. `compile/ir/lower.rs` parses and lowers; the compile's
+`Parser` and the measurement harness that compared it are gone. Every test
+of `cargo test --workspace` passed unchanged, every cost snapshot included,
+but the depth tests, which now hold the engine's nesting limit
+(`tests/math_depth.rs`). `compile/ir/lower.spec.rs` tests the lowering and
+snapshots each corpus text's reading (numeric, symbolic, or refused and
+why) in `tests/math-corpus/*.readings`.
+
+Load before and after, `cells-bench`'s `load_cost` in a native release
+build, both built on the same machine and run in turn; the minimum and the
+median of six rounds of five loads (21 for `sir`):
+
+| document | before, min / median | after, min / median |
+|---|---|---|
+| shape `depth`, 10,000 | 154 / 168 ms | 150 / 168 ms |
+| shape `poly`, 10,000 | 237 / 263 ms | 263 / 266 ms |
+| `fixtures/sir.doenet` | 13.6 / 16.5 ms | 16.5 / 16.5 ms |
+
+`poly` writes two references in each text, which the lowering maps back
+one by one; its median is 1% slower. The wasm's size was not measured.
