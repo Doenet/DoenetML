@@ -89,6 +89,15 @@ pub fn invert_requests(
     requests: &[Request],
     groups: &[Vec<PointRequest>],
 ) -> Inversion {
+    // A request on a cell the document has not is dropped here, so the
+    // engine below indexes only cells that exist (ADR 0114).
+    let exists = |c: CellIdx| c.index() < cells.len();
+    let (requests, unknown): (Vec<Request>, Vec<Request>) =
+        requests.iter().partition(|r| exists(r.cell));
+    let (groups, unknown_groups): (Vec<&Vec<PointRequest>>, Vec<&Vec<PointRequest>>) = groups
+        .iter()
+        .partition(|g| g.iter().all(|p| p.cells.iter().all(|&c| exists(c))));
+    let requests = requests.as_slice();
     let mut engine = RequestEngine {
         program,
         sym: sym.reborrow(),
@@ -101,13 +110,23 @@ pub fn invert_requests(
         inversion: Inversion::default(),
         origin: HashMap::default(),
     };
-    if let ([r], []) = (requests, groups) {
+    if let ([r], []) = (requests, groups.as_slice()) {
         engine.walk(r.cell, r.value, *r);
     } else {
         for &r in requests {
             engine.push(r.cell, r.value, r);
         }
     }
+    engine.inversion.dropped.extend(unknown);
+    engine
+        .inversion
+        .dropped
+        .extend(unknown_groups.iter().flat_map(|g| {
+            g.iter().map(|p| Request {
+                cell: p.cells[0],
+                value: p.values[0],
+            })
+        }));
     for g in groups {
         let origin = g
             .first()
@@ -131,6 +150,10 @@ pub fn invert_requests(
 /// requested cell. The cells are not written; a symbolic instruction's
 /// memo and the document's engine may be. Returns the inversion the
 /// values come from.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "what `invert_requests` writes is an essential cell of `cells`, and a producer's position is the program's own"
+)]
 pub fn realize(
     program: &Program,
     sym: &mut SymRun,
@@ -150,6 +173,7 @@ pub fn realize(
     }
     let hi = requests
         .iter()
+        .filter(|&&(c, _)| c.index() < cells.len())
         .filter_map(|&(c, _)| program.producer_of(c))
         .max();
     if let Some(hi) = hi {
@@ -159,7 +183,12 @@ pub fn realize(
             }
         }
     }
-    out.extend(requests.iter().map(|&(c, _)| scratch[c.index()]));
+    // A cell the document has not (dropped by the inversion) reads as NaN.
+    out.extend(
+        requests
+            .iter()
+            .map(|&(c, _)| scratch.get(c.index()).copied().unwrap_or(f64::NAN)),
+    );
     inv
 }
 
@@ -192,7 +221,9 @@ impl RequestEngine<'_> {
             if self.essentials.contains(&cell.index()) {
                 match self.write_index.get(&cell) {
                     Some(&i) => {
-                        let earlier = &mut self.inversion.writes[i].1;
+                        let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
+                            return;
+                        };
                         if !same_write(*earlier, value) {
                             self.inversion.conflicting = true;
                         }
@@ -225,7 +256,10 @@ impl RequestEngine<'_> {
                 self.push(cell, value, origin);
                 return;
             };
-            let op = self.program.instrs[p.index()].op;
+            let Some(op) = self.program.instrs.get(p.index()).map(|ins| ins.op) else {
+                self.inversion.dropped.push(origin);
+                return;
+            };
             if matches!(op, Op::Vec(..) | Op::Sym(..)) {
                 self.push(cell, value, origin);
                 return;
@@ -267,11 +301,10 @@ impl RequestEngine<'_> {
             let mut shift: Option<(f64, f64)> = None;
             let mut n_held = 0;
             let mut consistent = true;
-            for (i, p) in pts.iter().enumerate() {
-                let (sx, sy) = (
-                    realized[2 * i] - p.values[0],
-                    realized[2 * i + 1] - p.values[1],
-                );
+            // `realize` gives one value per requested cell: two per point.
+            for (p, r) in pts.iter().zip(realized.chunks_exact(2)) {
+                let &[rx, ry] = r else { continue };
+                let (sx, sy) = (rx - p.values[0], ry - p.values[1]);
                 if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
                     n_held += 1;
                     match shift {
@@ -301,6 +334,12 @@ impl RequestEngine<'_> {
         }
     }
 
+    #[allow(
+        clippy::indexing_slicing,
+        clippy::expect_used,
+        clippy::unreachable,
+        reason = "cells are checked at the entry (`invert_requests`); instruction positions, operand ranges and outputs are the program's own; `desired` holds one entry per output"
+    )]
     fn run(&mut self) {
         let mut desired: Vec<Option<f64>> = Vec::with_capacity(16);
         let mut produced = Produced::default();
@@ -333,12 +372,16 @@ impl RequestEngine<'_> {
                         .collect();
                     v.invert(inputs, &inp, &cur, &desired, &mut produced)
                 }
+                // A symbolic operator of several outputs asked through
+                // others than its first (a line's coefficients, ADR 0083):
+                // none has an inverse. Every arm below reads the first.
+                _ if desired.first().copied().flatten().is_none() => false,
                 // A math input's value: write the constant expression.
                 Op::Sym(_, _, s, start)
                     if self.program.syms[s.index()].kind == SymKind::Evaluate =>
                 {
                     let expr = self.program.operands_at(start, 1)[0];
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let h = if d.is_nan() {
                         f64::NAN
                     } else {
@@ -363,7 +406,7 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let inputs = self.program.operands_at(start, 2);
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let var = self.cells[inputs[1].index()];
                     let h = if d.is_nan() {
                         f64::NAN
@@ -402,7 +445,7 @@ impl RequestEngine<'_> {
                     else {
                         unreachable!("matched above")
                     };
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let cur = self.cells[ins.out.index()];
                     let engine = &mut *self.sym.engine;
                     let leaves = engine.template_entry_cells(template);
@@ -452,7 +495,7 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let inputs = self.program.operands_at(start, n as usize);
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let engine = &mut *self.sym.engine;
                     let want: Option<Vec<Handle>> = (!d.is_nan())
                         .then(|| {
@@ -500,7 +543,10 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
-                    let (cur, d) = (self.cells[input.index()], desired[0].unwrap());
+                    let (cur, d) = (
+                        self.cells[input.index()],
+                        desired[0].expect("the first output is asked: checked above"),
+                    );
                     let engine = &mut *self.sym.engine;
                     let blank = |engine: &mut crate::sym::Engine, v: f64| {
                         if v.is_nan() {
@@ -526,7 +572,7 @@ impl RequestEngine<'_> {
                     else {
                         unreachable!("matched above")
                     };
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let inputs = self.program.operands_at(start, 1 + usize::from(remembers));
                     let cur = self.cells[inputs[0].index()];
                     // The largest grid it has had (ADR 0094), when it keeps one.
@@ -569,7 +615,7 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let fits = d.is_nan()
                         || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize;
                     if fits {
@@ -590,7 +636,7 @@ impl RequestEngine<'_> {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
                     let inputs = self.program.operands_at(start, 2);
                     let (h, k) = (self.cells[inputs[0].index()], self.cells[inputs[1].index()]);
-                    let d = desired[0].unwrap();
+                    let d = desired[0].expect("the first output is asked: checked above");
                     let written = (!h.is_nan() && !d.is_nan())
                         .then(|| {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
@@ -609,11 +655,10 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
-                // A symbolic operator of several outputs asked through
-                // others than its first (a line's coefficients, ADR 0083):
-                // none has an inverse.
-                _ if desired[0].is_none() => false,
-                _ => match ins.op.invert(self.cells, desired[0].unwrap()) {
+                _ => match ins.op.invert(
+                    self.cells,
+                    desired[0].expect("the first output is asked: checked above"),
+                ) {
                     Some((c, v)) => {
                         produced.write(c, v);
                         true

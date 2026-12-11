@@ -61,10 +61,15 @@ impl Attractors {
         self.points.extend_from_slice(pts);
         if shape != Shape::Point {
             for w in pts.windows(2) {
-                self.segments.push([w[0], w[1]]);
+                if let &[a, b] = w {
+                    self.segments.push([a, b]);
+                }
             }
-            if shape == Shape::Closed && pts.len() > 1 {
-                self.segments.push([pts[pts.len() - 1], pts[0]]);
+            if shape == Shape::Closed
+                && pts.len() > 1
+                && let (Some(&last), Some(&first)) = (pts.last(), pts.first())
+            {
+                self.segments.push([last, first]);
             }
         }
     }
@@ -84,11 +89,11 @@ pub(crate) fn snap(
     att: &Attractors,
     p: &Params,
 ) {
-    if verts.is_empty() {
+    let Some(first) = verts.first_mut() else {
         return;
-    }
+    };
     match shape {
-        Shape::Point => verts[0] = snap_point(verts[0], att, p),
+        Shape::Point => *first = snap_point(*first, att, p),
         Shape::Closed | Shape::Open => {
             if rigid && moved.is_some() {
                 return;
@@ -130,12 +135,25 @@ pub(crate) struct Member {
 /// the most requested points first; a point an earlier member already
 /// placed is not placed again. Returns the points to write, per dragged
 /// member, in that order: the requested ones and any the snap moved.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "checked at the top: every member's points index `current` and `requested`, which are as long; `pts` and `asked` follow a member's points"
+)]
 pub(crate) fn snap_group(
     members: &[Member],
     current: &[Pt],
     requested: &[Option<Pt>],
     p: &Params,
 ) -> Vec<Vec<(PointIdx, Pt)>> {
+    // The wirings make every member's points index the group's list; a
+    // group that does not is not snapped (ADR 0114).
+    if requested.len() != current.len()
+        || members
+            .iter()
+            .any(|m| m.points.iter().any(|i| i.index() >= current.len()))
+    {
+        return Vec::new();
+    }
     let n_req = |m: &Member| {
         m.points
             .iter()
@@ -295,6 +313,10 @@ fn segment_param(v: Pt, seg: &[Pt; 2], s: Pt) -> Option<f64> {
 /// Snap vertices to points or edges, then unconstrained edges onto points.
 /// Rigid: find the one translation that leaves the most vertices on a
 /// target, ties to the smallest.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "`verts`, and the lists made from it are as long (`out`, `used`, `constrained`, `done`); every index runs over it, an edge's second vertex modulo its length"
+)]
 fn constrain_vertices(
     verts: &[Pt],
     closed: bool,
@@ -358,6 +380,10 @@ fn constrain_vertices(
     verts.iter().map(|v| [v[0] + tr[0], v[1] + tr[1]]).collect()
 }
 
+#[allow(
+    clippy::indexing_slicing,
+    reason = "`verts`, and the lists made from it are as long (`out`, `used`, `constrained`, `done`); every index runs over it, an edge's second vertex modulo its length"
+)]
 fn vertex_sub(
     verts: &[Pt],
     closed: bool,
@@ -472,6 +498,10 @@ fn vertex_sub(
 /// Snap edges onto other members' edges. Rigid: move the whole shape by the
 /// least-moved edge's motion; otherwise move edges one at a time, least
 /// moved first, skipping any that disagree with an earlier one.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "`verts`, and the lists made from it are as long (`out`, `used`, `constrained`, `done`); every index runs over it, an edge's second vertex modulo its length"
+)]
 fn constrain_edges(
     verts: &[Pt],
     closed: bool,
@@ -514,14 +544,10 @@ fn constrain_edges(
         }
         return out;
     }
-    let (mut k_min, mut d_min) = (0, f64::INFINITY);
-    for &(k, d, _) in &moved {
-        if d < d_min {
-            d_min = d;
-            k_min = k;
-        }
-    }
-    let c = moved.iter().find(|m| m.0 == k_min).unwrap().2;
+    // The least-moved edge, the first of equals.
+    let Some(&(k_min, _, c)) = moved.iter().min_by(|a, b| a.1.total_cmp(&b.1)) else {
+        return verts.to_vec();
+    };
     let u = edges[k_min];
     let tr = [c[0][0] - u[0][0], c[0][1] - u[0][1]];
     let theta =
@@ -669,6 +695,23 @@ mod tests {
     // The first scene of the current core's stickygroup.test.ts.
     const TRI: [Pt; 3] = [[1.0, 2.0], [4.0, 5.0], [-2.0, 5.0]];
     const QUAD: [Pt; 4] = [[7.0, 8.0], [5.0, 4.0], [9.0, 1.0], [7.0, 3.0]];
+
+    // A member whose points do not index the group's list, or a request
+    // list of another length, is not snapped: nothing is written (ADR 0114).
+    #[test]
+    fn a_group_that_does_not_fit_is_not_snapped() {
+        let member = |points: &[u32]| Member {
+            shape: Shape::Point,
+            rigid: false,
+            points: points.iter().map(|&i| PointIdx::new(i)).collect(),
+        };
+        let current = [[0.0, 0.0], [5.0, 5.0]];
+        let asked = [Some([0.1, 0.1]), None];
+        assert!(snap_group(&[member(&[0]), member(&[9])], &current, &asked, &P).is_empty());
+        assert!(snap_group(&[member(&[0]), member(&[1])], &current, &asked[..1], &P).is_empty());
+        // The same group, fitting, snaps.
+        assert!(!snap_group(&[member(&[0]), member(&[1])], &current, &asked, &P).is_empty());
+    }
 
     #[test]
     fn translation_snaps_vertex_to_vertex() {

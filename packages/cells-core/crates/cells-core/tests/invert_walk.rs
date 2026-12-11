@@ -82,3 +82,45 @@ fn the_walk_matches_the_queue() {
     }
     assert!(checked > 100);
 }
+
+// A request on a cell the document has not, alone or in a point group, is
+// dropped at the entry; the rest resolve as they do without it (ADR 0114).
+#[test]
+fn a_request_on_no_cell_is_dropped() {
+    let mut doc = load(DOCS[2]).unwrap();
+    let essentials = doc.essentials();
+    let past = CellIdx::new(doc.cells.len() as u32 + 7);
+    let point = cells_core::PointRequest {
+        cells: [CellIdx::new(0), past],
+        values: [1.0, 2.0],
+    };
+    let mut realized = Vec::new();
+    let mut sym = SymRun {
+        state: &mut doc.built.sym,
+        engine: &mut doc.math.engine,
+        texts: None,
+    };
+    let lone = Request {
+        cell: past,
+        value: 1.0,
+    };
+    let inv = cells_core::tick::invert::invert_requests(
+        &doc.built.program,
+        &mut sym,
+        &doc.built.cells,
+        essentials.clone(),
+        &[lone, lone],
+        &[vec![point]],
+    );
+    assert!(inv.writes.is_empty(), "{:?}", inv.writes);
+    assert_eq!(inv.dropped.len(), 3, "{:?}", inv.dropped);
+    cells_core::tick::invert::realize(
+        &doc.built.program,
+        &mut sym,
+        &doc.built.cells,
+        essentials,
+        &[(past, 1.0)],
+        &mut realized,
+    );
+    assert!(realized[0].is_nan());
+}

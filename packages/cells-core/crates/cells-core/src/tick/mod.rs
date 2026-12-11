@@ -3,6 +3,16 @@
 //! only reads the scheduled [`Program`](crate::program::Program) and writes
 //! cells.
 
+// The boundary of ADR 0114: a tick takes what a renderer and a student
+// pass, so nothing in it may panic on input.
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use crate::index::CellIdx;
 
 pub(crate) mod eval;
