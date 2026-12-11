@@ -1,0 +1,34 @@
+{
+    "comment": [
+        "Size ceilings in bytes for the cells core's worker, `dist-cells/`,",
+        "enforced by `npm run check:size -w packages/doenetml-worker`",
+        "(`scripts/check-cells-size.mjs`), which CI runs after its build.",
+        "",
+        "`maxBytes` is the raw file, `maxBrotliBytes` the file at brotli",
+        "quality 11, what a host serves: both are checked. A ceiling sits 8%",
+        "above `observedBytes` (`observedBrotliBytes`), the size when it was",
+        "chosen, which is documentation only.",
+        "",
+        "Growth is fine; silent growth is not. Raise a ceiling in the commit",
+        "that causes the growth, with the new observation, so the increase is",
+        "in the diff where a reviewer can ask about it. The wasm's size",
+        "depends on the binaryen wasm-pack runs (its wasm-opt `-O`): CI's is",
+        "the 117 wasm-pack 0.15 downloads, so observe with that one."
+    ],
+    "files": {
+        "dist-cells/cells_wasm_bg.wasm": {
+            "maxBytes": 5685000,
+            "observedBytes": 5263918,
+            "maxBrotliBytes": 1551500,
+            "observedBrotliBytes": 1436591,
+            "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
+        },
+        "dist-cells/cells-worker.js": {
+            "maxBytes": 87500,
+            "observedBytes": 80986,
+            "maxBrotliBytes": 23000,
+            "observedBrotliBytes": 21232,
+            "note": "The worker: the bridge (src/cells) and the wasm's JavaScript glue. A megabyte here means the wasm or a math core got inlined (vite.cells.config.ts keeps the wasm out)."
+        }
+    }
+}
