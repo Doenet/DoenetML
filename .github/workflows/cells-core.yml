@@ -62,45 +62,60 @@ jobs:
                   npm run doc:public -w @doenet/cells-core
                   npm run doc -w @doenet/cells-core
 
-    # The performance gate (Doenet/DoenetML#3020): crates/cells-bench/
-    # examples/perf_gate.rs loads and drags six shapes at 1,000 and 10,000
-    # elements, two of them at 40,000 too, against
-    # crates/cells-bench/perf-gate-baseline.json.
-    # Counts (cells, instructions, cells a tick changes) are gated first;
-    # times only as multiples of the run's own floor (a fixed workload timed
-    # between the cases), and the scaling from 10,000 to 40,000, which does
-    # not depend on the machine, catches an O(n²) whatever the runner. About
-    # a minute after the build. The measurement is uploaded: a deliberate
-    # change of cost commits it as the new baseline.
+    # The performance gate (Doenet/DoenetML#3020), scripts/perf-gate.sh:
+    # - exact counts (cells, instructions, cells a tick changes, and a
+    #   counting allocator's bytes, allocations and peak heap) against
+    #   crates/cells-bench/perf-gate-counts.json: they are the same on
+    #   every run, so any difference, up or down, fails until the file is
+    #   updated in the same PR;
+    # - time against the merge base: both built here with the change's
+    #   harness and timed alternately, so no timing baseline is committed
+    #   and none drifts;
+    # - fixed budgets (crates/cells-bench/perf-budgets.json, owned in
+    #   .github/CODEOWNERS) and the 10k-to-40k scaling.
+    # The toolchain is pinned: the counts depend on the standard library's
+    # allocations, so moving the pin updates the counts file with it.
+    # About five minutes: two builds, then five rounds of each side.
     perf-gate:
         name: Performance gate (cells core)
         runs-on: ubuntu-latest
 
         steps:
             - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
 
             - name: Install Rust toolchain
               run: |
                   rustup set profile minimal
-                  rustup toolchain install stable
-                  rustup default stable
+                  rustup toolchain install 1.97.0
+                  rustup default 1.97.0
             - name: Cache Cargo
               uses: Swatinem/rust-cache@v2
               with:
                   workspaces: packages/cells-core
                   key: perf-gate
 
-            - name: Build the gate
-              working-directory: packages/cells-core
-              run: cargo build --release -p cells-bench --example perf_gate
+            - name: The merge base
+              id: base
+              run: |
+                  if [ "${{ github.event_name }}" = pull_request ]; then
+                    echo "sha=$(git merge-base HEAD ${{ github.event.pull_request.base.sha }})" >> "$GITHUB_OUTPUT"
+                  elif [ "${{ github.event_name }}" = push ] && [ "${{ github.event.before }}" != 0000000000000000000000000000000000000000 ]; then
+                    echo "sha=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+                  fi
 
-            - name: Run the gate against the baseline
+            - name: Run the gate
               working-directory: packages/cells-core
-              run: target/release/examples/perf_gate --check=crates/cells-bench/perf-gate-baseline.json --out=perf-gate-now.json
+              env:
+                  PERF_GATE_OUT: ${{ runner.temp }}/perf-gate
+              run: scripts/perf-gate.sh ${{ steps.base.outputs.sha }}
 
-            - name: Upload the measurement
+            - name: Upload the measurements
               if: always()
               uses: actions/upload-artifact@v7
               with:
-                  name: perf-gate-measurement
-                  path: packages/cells-core/perf-gate-now.json
+                  name: perf-gate
+                  path: ${{ runner.temp }}/perf-gate
