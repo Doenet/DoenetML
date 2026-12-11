@@ -167,6 +167,12 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it
   downloads once; a system binaryen older than 110 breaks the build's
   output, as `crates/cells-wasm/Cargo.toml` explains.
+- `node scripts/wasm-memory.mjs --session` (after `npm run build`): a long
+  session in one wasm instance (symbolic drags, reloads, keystrokes) and
+  the linear memory after each; `--check` holds it to
+  `scripts/wasm-memory-session.json`, as CI does. Its native half,
+  `crates/cells-bench/tests/long_session.rs`, holds the engine's and the
+  runtime strings' growth.
 - `npm run lint`: fmt and clippy, warnings denied.
 - `npm run doc`: the API docs, private items included, at
   `target/doc/cells_core/index.html` (`npm run doc -- --open` opens it).

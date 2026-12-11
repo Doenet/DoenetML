@@ -1,0 +1,26 @@
+{
+    "comment": [
+        "Ceilings in bytes for `node scripts/wasm-memory.mjs --session --check`",
+        "(Doenet/DoenetML#3022), which CI runs after its build. Each sits 5%",
+        "above `observed`, measured 2026-12-11 on main at fc55397 with the",
+        "release build (wasm-pack 0.15, binaryen 117). Linear memory grows in",
+        "64 KiB pages and a growing vector doubles, so a small change can move",
+        "a figure by a step: raise a ceiling only with a reason in the commit,",
+        "and lower it when a change reclaims memory (#3023: 5,000 keystrokes",
+        "under 1 MB of strings; 10,000 symbolic drags under twice the engine",
+        "after load). Besides these, the 100th load of sir may not hold more",
+        "than 1 MiB above the first: a load that leaks fails at once."
+    ],
+    "observed": {
+        "symbolic_drags": 5177344,
+        "reloads": 12976128,
+        "keystroke_string_bytes": 12502500,
+        "keystrokes": 44236800
+    },
+    "ceilings": {
+        "symbolic_drags": 5436000,
+        "reloads": 13625000,
+        "keystroke_string_bytes": 13128000,
+        "keystrokes": 46449000
+    }
+}

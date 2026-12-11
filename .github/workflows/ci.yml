@@ -98,6 +98,14 @@ jobs:
             - name: Check for duplicate i18n instances
               run: npm run check:i18n-instances
 
+            # The cells core's session memory only grows (Doenet/DoenetML#3022):
+            # 10,000 symbolic drags, 100 reloads and 5,000 keystrokes in one
+            # wasm instance of the build above, held to ceilings just above
+            # today's in packages/cells-core/scripts/wasm-memory-session.json.
+            # A few seconds.
+            - name: Check cells core long-session memory
+              run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
+
             - name: Debug Build Artifacts
               run: |
                   ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
