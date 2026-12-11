@@ -15,7 +15,7 @@ on:
             - "docs/principles/cases/**"
             - ".github/workflows/cells-core.yml"
     pull_request:
-        branches: ["*"]
+        branches: ["**"]
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
