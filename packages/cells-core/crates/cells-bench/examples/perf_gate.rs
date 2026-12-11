@@ -92,8 +92,8 @@ unsafe impl GlobalAlloc for Counting {
 static GLOBAL: Counting = Counting;
 
 /// The heap's counters from a starting point: what was allocated since,
-/// in bytes and in allocations, the peak of the live heap above where it
-/// started, and what is still live.
+/// in bytes and in allocations, and the peak of the live heap above where
+/// it started.
 struct Since {
     allocated: u64,
     allocs: u64,
@@ -118,9 +118,6 @@ impl Since {
     }
     fn peak(&self) -> u64 {
         PEAK.load(Relaxed) - self.live
-    }
-    fn kept(&self) -> u64 {
-        LIVE.load(Relaxed).saturating_sub(self.live)
     }
 }
 
@@ -200,8 +197,7 @@ fn counts(name: &str, n: usize) -> Value {
     let d = build([Node::from(element)]);
     let at = Since::now();
     let mut doc = Document::load_dast(d, LoadOptions::default()).unwrap().0;
-    let (load_bytes, load_allocs, load_peak, kept) =
-        (at.allocated(), at.allocs(), at.peak(), at.kept());
+    let (load_bytes, load_allocs, load_peak) = (at.allocated(), at.allocs(), at.peak());
     let drag = check(&mut doc, &s, &key(name, n));
     // Two warm-up ticks, then one each way, counted.
     let mut changed = 0;
@@ -218,9 +214,16 @@ fn counts(name: &str, n: usize) -> Value {
             tick_bytes = tick_bytes.max(at.allocated());
         }
     }
+    // What the document keeps: the live heap its drop frees. (The load
+    // consumes the DAST, which it keeps in its compile, so a difference of
+    // the live heap across the load would take the DAST off.)
+    let (cells, instructions) = (doc.cells.len(), doc.program.len());
+    let live = LIVE.load(Relaxed);
+    drop(doc);
+    let kept = live - LIVE.load(Relaxed);
     json!({
-        "cells": doc.cells.len(),
-        "instructions": doc.program.len(),
+        "cells": cells,
+        "instructions": instructions,
         "changed": changed,
         "load_bytes": load_bytes,
         "load_allocs": load_allocs,
