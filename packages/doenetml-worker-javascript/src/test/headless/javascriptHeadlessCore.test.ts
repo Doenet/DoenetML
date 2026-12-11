@@ -218,6 +218,67 @@ describe("JavaScript headless core @group4", () => {
         await core.terminate();
     });
 
+    it("reads public properties only", { tags: ["internal"] }, async () => {
+        const core = await create(
+            `<choiceInput name="ci"><choice disabled>a</choice><choice>b</choice></choiceInput>`,
+        );
+        const resolved = await core.resolvePath("ci");
+        if (resolved.status !== "resolved") {
+            throw Error("not resolved");
+        }
+        const idx = resolved.component.componentIdx;
+        // `choicesDisabled` is a state variable the core keeps for its
+        // renderer, not a property of the document, so it is absent like
+        // an unknown name.
+        expect(
+            await core.readProperties(idx, ["numChoices", "choicesDisabled"]),
+        ).toEqual({ numChoices: 2 });
+        await core.terminate();
+    });
+
+    it(
+        "gives the document as flat DAST, as its renderers draw it now",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                `<p name="p">Value: <mathInput name="mi" /> <math name="m">$mi</math></p>`,
+            );
+            const resolved = await core.resolvePath("mi");
+            if (resolved.status !== "resolved") {
+                throw Error("not resolved");
+            }
+            const idx = resolved.component.componentIdx;
+            const find = (dast: Awaited<ReturnType<typeof core.getFlatDast>>) =>
+                dast.elements.find(
+                    (element) =>
+                        element?.type === "element" && element.data.id === idx,
+                );
+
+            const before = await core.getFlatDast();
+            expect(before.type).toBe("root");
+            expect(find(before)).toMatchObject({
+                type: "element",
+                name: "mathInput",
+            });
+
+            await typeMath(core, idx, "x^2");
+            const after = await core.getFlatDast();
+            const mathIdx = (await core.resolvePath("m")) as {
+                status: "resolved";
+                component: { componentIdx: number };
+            };
+            const math = after.elements.find(
+                (element) =>
+                    element?.type === "element" &&
+                    element.data.id === mathIdx.component.componentIdx,
+            );
+            expect(math?.type === "element" && math.data.props?.latex).toBe(
+                "x^{2}",
+            );
+            await core.terminate();
+        },
+    );
+
     it(
         "restores a saved state, stored values as stored and credit recomputed",
         { tags: ["internal"] },

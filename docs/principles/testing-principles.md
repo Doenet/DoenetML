@@ -280,6 +280,12 @@ it three times: over the JS `PublicDoenetMLCore`, over `test-core-rust.ts`, and 
 adapter. An ESLint `no-restricted-imports` rule scoped to `src/test/principles/**` keeps the
 layer free of `test-core.ts` and `core.core`.
 
+A first form of it exists: the `HeadlessCore` interface of `@doenet/utils`, which the JavaScript
+core and the cells core both implement, and through which one runner runs the principle cases on
+both ([cases/README.md](cases/README.md)). It still names a component by its index, which a test
+gets only from `resolvePath`; `readProperties` reads public properties only, and `getFlatDast`
+gives what the renderers draw.
+
 Do not port all 5,000 tests. In order:
 1. Rewrite the three helpers on top of public APIs.
 2. Tag the files listed in §1.

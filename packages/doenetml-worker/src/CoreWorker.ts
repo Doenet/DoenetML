@@ -34,16 +34,14 @@ import {
     RequestSolutionView,
     SendEvent,
     UpdateRenderersCallback,
-} from "@doenet/doenetml-worker-javascript";
-
-import { flatDastFromJS } from "./flatDastFromJS";
-import type { UpdateInstruction } from "./flatDastFromJS";
-import {
+    flatDastFromJS,
     collectInstructionMaps,
     flatDastUpdateFromJS,
     seedInstructionMaps,
     type FlatDastElementUpdateFromJS,
-} from "./flatDastUpdateFromJS";
+    type UpdateInstruction,
+} from "@doenet/doenetml-worker-javascript";
+import "./elementDataProps";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 // The WASM is not inlined into this bundle: it is located and fetched at run

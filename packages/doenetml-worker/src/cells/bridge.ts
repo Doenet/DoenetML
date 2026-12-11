@@ -178,10 +178,14 @@ export class CellsBridge {
         }
     }
 
-    /** The document as flat DAST, every element the renderer can reach. */
+    /** The document as flat DAST, every element the renderer can reach.
+     * Every element is computed again, so the boxes are read again too:
+     * where a box goes follows what is shown now (a case shown since the
+     * load shows an error in it in place, not at the case's place). */
     flatDast() {
         const start = performance.now();
         this.table.sync();
+        this._readDiagnostics();
         const root = this.table.root();
         this._computeTree(root, false);
         const elements: Element[] = [];
@@ -203,14 +207,20 @@ export class CellsBridge {
         };
     }
 
-    /** Carry out a renderer action and return the updates it caused. */
-    dispatch(action: RendererAction): ActionResponse {
+    /** Carry out a renderer action and return the updates it caused. With
+     * `strict` (on in development and tests, `CellsBridge.strict`), an
+     * action on no element, or one the bridge has no entry for, throws;
+     * otherwise it is a warning, and changes nothing. */
+    dispatch(
+        action: RendererAction,
+        { strict = CellsBridge.strict }: { strict?: boolean } = {},
+    ): ActionResponse {
         this.table.sync();
         const c = this._componentById.get(action.componentIdx);
         if (c === undefined) {
-            console.warn(
-                `the cells bridge: no element ${action.componentIdx} for ${action.component}.${action.actionName}`,
-            );
+            const message = `the cells bridge: no element ${action.componentIdx} for ${action.component}.${action.actionName}`;
+            if (strict) throw Error(message);
+            console.warn(message);
             return { payload: {} };
         }
         const effect = resolveRendererAction(
@@ -221,7 +231,7 @@ export class CellsBridge {
         );
         if (effect === null) {
             const message = `the cells bridge has no renderer action ${this.table.componentType(c)}.${action.actionName}`;
-            if (CellsBridge.strict) throw Error(message);
+            if (strict) throw Error(message);
             console.warn(message);
             return { payload: {} };
         }
@@ -317,7 +327,9 @@ export class CellsBridge {
             this._refs.clear();
             this._sent.clear();
             this._assignIds();
-            this._computeTree(this.table.root(), false);
+            // Elements are computed once a flat DAST has been asked for
+            // (`flatDast`); until then a rebuild only renumbers.
+            if (before.size > 0) this._computeTree(this.table.root(), false);
         } else {
             this.table.sync();
             this._before = before;
