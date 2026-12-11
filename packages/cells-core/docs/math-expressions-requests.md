@@ -97,9 +97,10 @@ run at one bracket level, lexically, and the compile refuses text over
 
 `MAX_PARSE_DEPTH` (64) counts frames, about five per bracket level, so
 `((((((((((((x))))))))))))` (12 levels) and `sin(` nested 12 deep are
-"Expression too deeply nested". The JavaScript library reads any nesting,
-and the cells core's own parser read 128 levels before ADR 0115 made the
-engine its only parser.
+"Expression too deeply nested". The JavaScript core, which reads math text
+with the same engine (as wasm), refuses at the same depth; the cells core's
+own parser read 128 levels before ADR 0115 made the engine its only parser.
+No real document in the corpora nests deeper than 5.
 
 **Ask:** a higher ceiling (the comment beside `MAX_PARSE_DEPTH` names an
 iterative parser as the real fix), or a budget a caller can set through
