@@ -13,14 +13,17 @@
         "that causes the growth, with the new observation, so the increase is",
         "in the diff where a reviewer can ask about it. The wasm's size",
         "depends on the binaryen wasm-pack runs (its wasm-opt `-O`): CI's is",
-        "the 117 wasm-pack 0.15 downloads, so observe with that one."
+        "the 117 wasm-pack 0.15 downloads, so observe with that one. The",
+        "observations are CI's build (its Build job's log, which gives",
+        "tenths of a kB, so they are rounded to 100 bytes); a local build",
+        "with another rustc can differ by about 1%."
     ],
     "files": {
         "dist-cells/cells_wasm_bg.wasm": {
-            "maxBytes": 5685000,
-            "observedBytes": 5263918,
-            "maxBrotliBytes": 1551500,
-            "observedBrotliBytes": 1436591,
+            "maxBytes": 5640200,
+            "observedBytes": 5222400,
+            "maxBrotliBytes": 1545700,
+            "observedBrotliBytes": 1431200,
             "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
         },
         "dist-cells/cells-worker.js": {
