@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::{EntryKind, ListShape, PropAt};
+use crate::fmath;
 
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
@@ -892,7 +893,7 @@ pub(crate) fn format_number(v: f64) -> String {
     }
     let s = format!(
         "{:.*}",
-        (9 - v.abs().log10().floor() as i32).clamp(0, 15) as usize,
+        (9 - fmath::log10(v.abs()).floor() as i32).clamp(0, 15) as usize,
         v
     );
     s.trim_end_matches('0').trim_end_matches('.').to_string()

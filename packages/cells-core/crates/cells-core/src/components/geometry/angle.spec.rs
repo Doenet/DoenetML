@@ -1,6 +1,7 @@
 //! `<angle>`: its measure from radians, degrees, its children or three
 //! points, and which of the two angles at the vertex it is.
 
+use crate::fmath;
 use crate::spec;
 use std::f64::consts::PI;
 
@@ -26,9 +27,9 @@ spec! {
                   <angle name="always" through="(4,2) (0,0) (-6,5)" chooseReflexAngle="always"/>
                   <angle name="allowed" through="(-6,5) (0,0) (4,2)" chooseReflexAngle="allowed"/>"#;
         expect {
-            "never.radians" = (5f64).atan2(-6.0) - (0.5f64).atan(),
-            "always.radians" = 2.0 * PI - ((5f64).atan2(-6.0) - (0.5f64).atan()),
-            "allowed.radians" = 2.0 * PI - ((5f64).atan2(-6.0) - (0.5f64).atan()),
+            "never.radians" = fmath::atan2(5f64, -6.0) - fmath::atan(0.5f64),
+            "always.radians" = 2.0 * PI - (fmath::atan2(5f64, -6.0) - fmath::atan(0.5f64)),
+            "allowed.radians" = 2.0 * PI - (fmath::atan2(5f64, -6.0) - fmath::atan(0.5f64)),
         }
     }
 

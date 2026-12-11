@@ -5,6 +5,8 @@
 //! current core including its quirks. A rigid or similarity shape dragged by
 //! one vertex is not snapped.
 
+use crate::fmath;
+
 pub(crate) type Pt = [f64; 2];
 
 const EPS: f64 = 1e-6;
@@ -427,7 +429,7 @@ fn vertex_sub(
                     // edge's length, so the edge passes through the point.
                     let fixed = if o == v1 { p2 } else { p1 };
                     let disp = [a[0] - fixed[0], a[1] - fixed[1]];
-                    let ratio = dist2(p1, p2).sqrt() / disp[0].hypot(disp[1]);
+                    let ratio = dist2(p1, p2).sqrt() / fmath::hypot(disp[0], disp[1]);
                     if ratio < 1.0 {
                         continue; // the point is beyond the edge's end
                     }
@@ -524,9 +526,9 @@ fn constrain_edges(
     let c = moved.iter().find(|m| m.0 == k_min).unwrap().2;
     let u = edges[k_min];
     let tr = [c[0][0] - u[0][0], c[0][1] - u[0][1]];
-    let theta =
-        (c[1][1] - c[0][1]).atan2(c[1][0] - c[0][0]) - (u[1][1] - u[0][1]).atan2(u[1][0] - u[0][0]);
-    let (sin, cos) = theta.sin_cos();
+    let theta = fmath::atan2(c[1][1] - c[0][1], c[1][0] - c[0][0])
+        - fmath::atan2(u[1][1] - u[0][1], u[1][0] - u[0][0]);
+    let (sin, cos) = fmath::sin_cos(theta);
     verts
         .iter()
         .map(|v| {
@@ -572,7 +574,8 @@ fn attracted_points(
 ) -> Option<(f64, [Pt; 2])> {
     let (n1, n2) = onto_line(p1, p2, t2, target, s, true)?;
     if !allow_rotation {
-        let d = (n2[1] - n1[1]).atan2(n2[0] - n1[0]) - (p2[1] - p1[1]).atan2(p2[0] - p1[0]);
+        let d =
+            fmath::atan2(n2[1] - n1[1], n2[0] - n1[0]) - fmath::atan2(p2[1] - p1[1], p2[0] - p1[0]);
         let d = (d + std::f64::consts::PI).rem_euclid(2.0 * std::f64::consts::PI)
             - std::f64::consts::PI;
         if d.abs() > EPS {

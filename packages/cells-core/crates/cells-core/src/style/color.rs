@@ -7,6 +7,7 @@
 //! and contrast ratios are the current core's to the digit.
 
 use super::names::NAMES;
+use crate::fmath;
 
 /// A color as `colord` holds it: channels 0 to 255, unrounded, and alpha
 /// 0 to 1.
@@ -116,7 +117,7 @@ impl Rgba {
             if t < 0.04045 {
                 t / 12.92
             } else {
-                ((t + 0.055) / 1.055).powf(2.4)
+                fmath::powf((t + 0.055) / 1.055, 2.4)
             }
         };
         0.2126 * lin(self.r) + 0.7152 * lin(self.g) + 0.0722 * lin(self.b)
@@ -481,8 +482,8 @@ fn lch(t: &str) -> Option<Rgba> {
     let (l, h, a) = (clamp(l, 0.0, 100.0), hue(h), clamp(a, 0.0, 1.0));
     Some(lab_to_rgba(
         l,
-        c * (h * std::f64::consts::PI / 180.0).cos(),
-        c * (h * std::f64::consts::PI / 180.0).sin(),
+        c * fmath::cos(h * std::f64::consts::PI / 180.0),
+        c * fmath::sin(h * std::f64::consts::PI / 180.0),
         a,
     ))
 }
@@ -498,14 +499,14 @@ fn lin(v: f64) -> f64 {
     if t < 0.04045 {
         t / 12.92
     } else {
-        ((t + 0.055) / 1.055).powf(2.4)
+        fmath::powf((t + 0.055) / 1.055, 2.4)
     }
 }
 
 fn gamma(v: f64) -> f64 {
     255.0
         * if v > 0.0031308 {
-            1.055 * v.powf(1.0 / 2.4) - 0.055
+            1.055 * fmath::powf(v, 1.0 / 2.4) - 0.055
         } else {
             12.92 * v
         }
@@ -527,7 +528,7 @@ fn lab_unrounded(c: Rgba) -> [f64; 3] {
     let xyz = rgba_to_xyz(c);
     let f = |v: f64| {
         if v > EPS {
-            v.cbrt()
+            fmath::cbrt(v)
         } else {
             (KAPPA * v + 16.0) / 116.0
         }
@@ -599,12 +600,12 @@ fn delta(c1: Rgba, c2: Rgba) -> f64 {
     let mut s = if f == 0.0 && h == 0.0 {
         0.0
     } else {
-        h.atan2(f) * u
+        fmath::atan2(h, f) * u
     };
     let mut d = if y == 0.0 && m == 0.0 {
         0.0
     } else {
-        m.atan2(y) * u
+        fmath::atan2(m, y) * u
     };
     if s < 0.0 {
         s += 360.0;
@@ -626,18 +627,18 @@ fn delta(c1: Rgba, c2: Rgba) -> f64 {
     } else {
         (s + d - 360.0) / 2.0
     };
-    let ff = 1.0 - 0.17 * (e * (nn - 30.0)).cos()
-        + 0.24 * (2.0 * e * nn).cos()
-        + 0.32 * (e * (3.0 * nn + 6.0)).cos()
-        - 0.2 * (e * (4.0 * nn - 63.0)).cos();
+    let ff = 1.0 - 0.17 * fmath::cos(e * (nn - 30.0))
+        + 0.24 * fmath::cos(2.0 * e * nn)
+        + 0.32 * fmath::cos(e * (3.0 * nn + 6.0))
+        - 0.2 * fmath::cos(e * (4.0 * nn - 63.0));
     let ll = n - o;
     let ii = x - v;
-    let pp = 2.0 * (e * g / 2.0).sin() * (v * x).sqrt();
+    let pp = 2.0 * fmath::sin(e * g / 2.0) * (v * x).sqrt();
     let j = 1.0 + 0.015 * (i - 50.0).powi(2) / (20.0 + (i - 50.0).powi(2)).sqrt();
     let k = 1.0 + 0.045 * z;
     let q = 1.0 + 0.015 * z * ff;
-    let aa = 30.0 * (-((nn - 275.0) / 25.0).powi(2)).exp();
-    let bb = -2.0 * (l / (l + 25f64.powi(7))).sqrt() * (2.0 * e * aa).sin();
+    let aa = 30.0 * fmath::exp(-((nn - 275.0) / 25.0).powi(2));
+    let bb = -2.0 * (l / (l + 25f64.powi(7))).sqrt() * fmath::sin(2.0 * e * aa);
     let de =
         ((ll / j).powi(2) + (ii / k).powi(2) + (pp / q).powi(2) + bb * ii * pp / (k * q)).sqrt();
     clamp(round(de / 100.0, 3), 0.0, 1.0)

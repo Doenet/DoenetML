@@ -32,6 +32,7 @@
 //! as in the current core.
 
 use super::scalar::js_round;
+use crate::fmath;
 
 /// The codes of a constraint program: a constraint's, then a target's.
 pub mod code {
@@ -286,8 +287,8 @@ fn nearest(t: f64, ops: &[f64], p: [f64; 2], [sx, sy]: [f64; 2]) -> Option<[f64;
             if !(cx.is_finite() && cy.is_finite() && r.is_finite()) {
                 return None;
             }
-            let theta = (p[1] - cy).atan2(p[0] - cx);
-            [cx + r * theta.cos(), cy + r * theta.sin()]
+            let theta = fmath::atan2(p[1] - cy, p[0] - cx);
+            [cx + r * fmath::cos(theta), cy + r * fmath::sin(theta)]
         }
         code::PARABOLA => nearest_on_parabola([ops[0], ops[1], ops[2]], p, [sx, sy])?,
         code::LINE | code::SEGMENT | code::RAY => {
@@ -395,24 +396,24 @@ fn cardano(b: f64, c: f64, d: f64, eps: f64) -> Vec<f64> {
     }
     let disc = -27.0 * q * q - 4.0 * p * p * p;
     if disc.abs() <= eps {
-        let cr = (-q / 2.0).cbrt();
+        let cr = fmath::cbrt(-q / 2.0);
         return vec![2.0 * cr - b / 3.0, -cr - b / 3.0];
     }
     if disc > 0.0 {
         let dd = (disc / 108.0).sqrt();
-        let m = (q * q / 4.0 + disc / 108.0).cbrt().sqrt() * 2.0;
-        let arg = dd.atan2(-q / 2.0);
+        let m = fmath::cbrt(q * q / 4.0 + disc / 108.0).sqrt() * 2.0;
+        let arg = fmath::atan2(dd, -q / 2.0);
         let third = 2.0 * std::f64::consts::PI / 3.0;
         let mut r = [
-            (arg / 3.0).cos(),
-            (arg / 3.0 + third).cos(),
-            (arg / 3.0 - third).cos(),
+            fmath::cos(arg / 3.0),
+            fmath::cos(arg / 3.0 + third),
+            fmath::cos(arg / 3.0 - third),
         ];
         r.sort_by(f64::total_cmp);
         return r.iter().map(|x| m * x - b / 3.0).collect();
     }
     let dd = (-disc / 108.0).sqrt();
-    let (alpha, beta) = ((-q / 2.0 + dd).cbrt(), (-q / 2.0 - dd).cbrt());
+    let (alpha, beta) = (fmath::cbrt(-q / 2.0 + dd), fmath::cbrt(-q / 2.0 - dd));
     vec![alpha + beta - b / 3.0]
 }
 
@@ -436,7 +437,7 @@ fn along(a: [f64; 2], b: [f64; 2], p: [f64; 2], lo: f64, hi: f64) -> Option<[f64
 /// core's `containsPoint`.
 fn contains(t: f64, ops: &[f64], p: [f64; 2]) -> bool {
     match t {
-        code::CIRCLE => (p[0] - ops[0]).hypot(p[1] - ops[1]) <= ops[2],
+        code::CIRCLE => fmath::hypot(p[0] - ops[0], p[1] - ops[1]) <= ops[2],
         code::POLYGON => {
             let n = ops[0] as usize;
             let v = &ops[1..1 + 2 * n];
