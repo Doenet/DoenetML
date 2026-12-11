@@ -1,14 +1,15 @@
 /**
  * How the editor renders the diagnostics a core sent, apart from React and
  * the store: the worker sends a code, the values that fill its message in
- * and the English, and the message is rendered here, in the chrome's
- * language (`uiLocale`).
+ * and the English. A host that shows its chrome in another language passes
+ * a formatter (`@doenet/i18n`'s `createDiagnosticFormatter`) to render the
+ * message in it; without one, the worker's English is shown.
+ *
+ * Only types come from `@doenet/i18n`: the prototype carries no copy of it,
+ * so a page that also has `@doenet/doenetml` holds one, as its instance
+ * check requires (`npm run check:i18n-instances`).
  */
-import {
-    createChromeTranslator,
-    createDiagnosticFormatter,
-    type DiagnosticFormatter,
-} from "@doenet/i18n";
+import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 
 /** One diagnostic as the list shows it. */
@@ -19,32 +20,19 @@ export type DiagnosticLine = {
     message: string;
 };
 
-/** The formatter for `uiLocale` over `resources`, the catalogs loaded for
- * it (English is bundled). */
-export function diagnosticFormatterFor(
-    uiLocale: string,
-    resources: Record<string, string> = {},
-): DiagnosticFormatter {
-    return createDiagnosticFormatter(
-        createChromeTranslator(uiLocale, resources),
-        uiLocale,
-    );
-}
-
 /**
- * The diagnostics the core sent, each in `format`'s language: the worker
- * sends a code, the values that fill its message in and the English, and the
- * message is rendered here, in the chrome's language (`uiLocale`).
+ * The diagnostics the core sent, each in `format`'s language, or as the
+ * worker wrote it in English when there is no `format`.
  */
 export function diagnosticLines(
     diagnostics: readonly DiagnosticRecord[],
-    format: DiagnosticFormatter,
+    format?: DiagnosticFormatter,
 ): DiagnosticLine[] {
     return diagnostics.map((d) => ({
         type: d.type,
         where: d.position
             ? `${d.position.start.line}:${d.position.start.column}`
             : null,
-        message: format(d),
+        message: format ? format(d) : d.message,
     }));
 }
