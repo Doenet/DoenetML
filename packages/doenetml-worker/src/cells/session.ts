@@ -74,6 +74,10 @@ export class CellsSession {
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
+    /** Why the last load could not restore the state it was given, as the
+     * core said; null when it restored it or was given none. It then
+     * loaded fresh. */
+    unrestorable: string | null = null;
     /** The host's display flags, which every load's bridge applies. */
     _display: DisplayFlags = SHOW_EVERYTHING;
 
@@ -112,8 +116,32 @@ export class CellsSession {
             ...this._load,
             variant: variantIndex ?? this._load.variant,
         };
+        this.unrestorable = null;
         return this._recovering(async () => {
-            const bridge = await loadCellsDocument(dast, options);
+            let bridge: CellsBridge;
+            try {
+                bridge = await loadCellsDocument(dast, options);
+            } catch (err) {
+                // A state the core cannot restore (a document changed in a
+                // way it cannot follow, ADR 0017) is never applied: the
+                // document loads fresh. A trap is not that.
+                if (
+                    options.state === undefined ||
+                    err instanceof WebAssembly.RuntimeError
+                ) {
+                    throw err;
+                }
+                this.unrestorable =
+                    err instanceof Error ? err.message : String(err);
+                console.warn(
+                    "the cells core could not restore the saved state:",
+                    this.unrestorable,
+                );
+                bridge = await loadCellsDocument(dast, {
+                    ...options,
+                    state: undefined,
+                });
+            }
             this.bridge = bridge;
             this._generation = cellsCoreGeneration();
             if (this._readOnly) bridge.setReadOnly(true);
