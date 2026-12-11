@@ -20,8 +20,24 @@ import {
 const BLANK = "＿";
 
 /** Cell reads of one element, recorded as it is computed. */
+/**
+ * A number's text a bridge formats later, with the tick's others, in one
+ * call into the core (`CellsBridge._numberTexts`, #2931). It stands as a
+ * prop's value until then, and nothing sees it.
+ */
+export class PendingText {
+    constructor(public index: number) {}
+}
+
+/** Where a bridge collects the numbers whose texts it formats in one call:
+ * each value and its six display settings (`displaySettings`). */
+export type NumberTextBatch = { values: number[]; displays: number[] };
+
 export class Reads {
     table: CellsTable;
+    /** When set, `numberText` adds its number here and returns a
+     * `PendingText` for the bridge to fill in. */
+    batch: NumberTextBatch | null = null;
     deps = new Set<number>();
     /** Components a prop names as an element (a division's `title`),
      * which the renderer needs whether or not they are children. */
@@ -118,10 +134,20 @@ export class Reads {
      * `text` (ADR 0071); the blank when it is missing. */
     numberText(c: number): string {
         if (this.missing(c, "value")) return BLANK;
-        return this.table.core.number_display_text(
-            this.num(c, "value"),
-            displaySettings(this.table, c, (cell) => this.cell(cell)),
+        const value = this.num(c, "value");
+        const display = displaySettings(this.table, c, (cell) =>
+            this.cell(cell),
         );
+        const batch = this.batch;
+        if (batch) {
+            batch.values.push(value);
+            for (let i = 0; i < display.length; i++) {
+                batch.displays.push(display[i]);
+            }
+            // A prop's value until the bridge fills it in.
+            return new PendingText(batch.values.length - 1) as never;
+        }
+        return this.table.core.number_display_text(value, display);
     }
 
     /** LaTeX of the expression a math cell holds, from the core's own

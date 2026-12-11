@@ -24,7 +24,9 @@ import {
     anchorProps,
     hiddenByHide,
     LIST_LIKE,
+    type NumberTextBatch,
     OMITTED,
+    PendingText,
     PER_SCOPE,
     Reads,
     TRANSPARENT,
@@ -313,6 +315,7 @@ export class CellsBridge {
         this.table.sync();
         const root = this.table.root();
         this._computeTree(root, false);
+        this._formatNumberTexts();
         const elements: Element[] = [];
         for (const [id, element] of this._sent) elements[id] = element;
         const warnings: DastWarning[] = this.diagnostics
@@ -551,7 +554,32 @@ export class CellsBridge {
             }
             this._before = null;
         }
+        this._formatNumberTexts();
         return this._diff(before, rebuilt);
+    }
+
+    /** The numbers whose texts the elements computed since the last
+     * `_formatNumberTexts` show, and where each goes: the core formats
+     * them in one call, not one call each (#2931). */
+    _numberTexts: NumberTextBatch = { values: [], displays: [] };
+    _pendingTexts: [Record<string, unknown>, string][] = [];
+
+    /** Fill in every number's text the elements computed since the last
+     * call, from one call into the core. */
+    _formatNumberTexts() {
+        const { values, displays } = this._numberTexts;
+        if (values.length === 0) return;
+        const texts = this.core
+            .number_display_texts(
+                Float64Array.from(values),
+                Float64Array.from(displays),
+            )
+            .split("\u001f");
+        for (const [props, key] of this._pendingTexts) {
+            props[key] = texts[(props[key] as PendingText).index];
+        }
+        this._numberTexts = { values: [], displays: [] };
+        this._pendingTexts = [];
     }
 
     /** The last tick's failed rebuild, as a diagnostic, and the component
@@ -733,6 +761,7 @@ export class CellsBridge {
             (k) => this._idByComponent.get(k)!,
             CellsBridge.strict ? (cell) => this._checkOutput(cell) : null,
         );
+        reads.batch = this._numberTexts;
         let element: Element;
         if (type === "_error") {
             const node = this.table.node(c);
@@ -769,6 +798,11 @@ export class CellsBridge {
                 children,
                 data: { id, props } as FlatDastElement["data"],
             };
+            for (const key in props) {
+                if (props[key] instanceof PendingText) {
+                    this._pendingTexts.push([props, key]);
+                }
+            }
         }
         if (this._before && !this._before.has(id)) {
             this._before.set(id, this._sent.get(id));

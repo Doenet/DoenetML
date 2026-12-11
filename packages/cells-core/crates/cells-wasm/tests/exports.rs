@@ -195,6 +195,10 @@ fn the_exports_without_an_index_answer() {
         let _ = core.number_display_latex(v, &[f64::NAN; 6]);
         let _ = core.number_display_text(v, &[1e300, -1e300]);
     }
+    // Settings too short for the values, or none at all.
+    let _ = core.number_display_texts(&[1.0, f64::NAN, 2.5], &[3.0]);
+    let _ = core.number_display_texts(&[], DISPLAY);
+    let _ = core.number_display_texts(&[1.0], &[]);
     let _ = (core.diagnostics_json(), core.error_boxes_json());
     let mi = core.resolve_path("mi");
     let _ = core.parse_math_for(mi, "y");
@@ -239,4 +243,40 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
     core.request(&[cell], &[3.0]);
     assert!(core.last_rebuilt());
     assert_eq!(core.last_rebuild_diagnostic_json(), None);
+}
+
+// The batched formatter (#2931) writes each number as `number_display_text`
+// writes it, by its own settings, the texts joined by U+001F.
+#[test]
+fn the_batched_number_formatter_writes_each_as_one_at_a_time() {
+    let core = core();
+    let values = [
+        0.0,
+        1.0 / 3.0,
+        -2.5,
+        1e-15,
+        123456789.123,
+        f64::NAN,
+        f64::INFINITY,
+    ];
+    let settings: [[f64; 6]; 3] = [
+        [3.0, 2.0, 1e-14, 0.0, 0.0, 1.0],
+        [0.0, 4.0, 0.0, 1.0, 0.0, 1.0],
+        [10.0, f64::NEG_INFINITY, 1e-14, 0.0, 1.0, 0.0],
+    ];
+    let mut displays = Vec::new();
+    let mut expected = Vec::new();
+    for (i, &v) in values.iter().enumerate() {
+        let d = settings[i % settings.len()];
+        displays.extend_from_slice(&d);
+        expected.push(core.number_display_text(v, &d));
+    }
+    let batch = core.number_display_texts(&values, &displays);
+    assert_eq!(batch.split('\u{1f}').collect::<Vec<_>>(), expected);
+    // A value past the settings takes the default ones, as an empty
+    // `display` does.
+    assert_eq!(
+        core.number_display_texts(&[1.0 / 3.0], &[]),
+        core.number_display_text(1.0 / 3.0, &[])
+    );
 }

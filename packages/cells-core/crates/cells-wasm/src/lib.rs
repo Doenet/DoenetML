@@ -928,6 +928,24 @@ impl Core {
         display_of(display).number_text(value)
     }
 
+    /// `number_display_text` of many numbers in one call, for a renderer
+    /// that writes many in one tick: `values[i]` by the settings
+    /// `displays[DISPLAY_LEN * i..][..DISPLAY_LEN]`, the texts joined by
+    /// U+001F, which no number's text holds. A value with no settings of
+    /// its own (`displays` too short) takes the default ones.
+    pub fn number_display_texts(&self, values: &[f64], displays: &[f64]) -> String {
+        let mut out = String::with_capacity(values.len() * 8);
+        for (i, &value) in values.iter().enumerate() {
+            if i > 0 {
+                out.push('\u{1f}');
+            }
+            let start = (DISPLAY_LEN * i).min(displays.len());
+            let end = (start + DISPLAY_LEN).min(displays.len());
+            out.push_str(&display_of(&displays[start..end]).number_text(value));
+        }
+        out
+    }
+
     /// The number `value` rounded by the settings `display`: a number's
     /// `valueForDisplay`.
     pub fn number_display_value(&self, value: f64, display: &[f64]) -> f64 {
@@ -986,6 +1004,9 @@ fn raw_comps(comps: Vec<CompIdx>) -> Vec<u32> {
 /// (not finite rounds by digits only), `displaySmallAsZero`, then
 /// `padZeros`, `avoidScientificNotation` and `displayBlanks` as 0 or 1. A
 /// missing entry keeps the current core's default.
+/// How many numbers a display's settings are, as `display_of` reads them.
+const DISPLAY_LEN: usize = 6;
+
 fn display_of(d: &[f64]) -> cells_core::sym::Display {
     let base = cells_core::sym::Display::default();
     let at = |i: usize| d.get(i).copied();
