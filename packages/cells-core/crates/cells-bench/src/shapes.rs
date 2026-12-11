@@ -4,7 +4,7 @@
 //! `check.0`, the props in `check.1` must hold their values.
 
 use cells_core::testing::dast::{Element, Node, build, el, mac, text};
-use cells_core::{CellIdx, Document, LoadOptions};
+use cells_core::{CellIdx, Document, LoadOptions, LoadTimings};
 
 pub struct Shape {
     pub elements: Vec<Element>,
@@ -319,9 +319,14 @@ fn chain(n: usize, pct: usize) -> Shape {
 
 /// Load a document of `elements`.
 pub fn load(elements: Vec<Element>) -> Document {
+    load_timed(elements).0
+}
+
+/// Load a document of `elements`, with the load's spans.
+pub fn load_timed(elements: Vec<Element>) -> (Document, LoadTimings) {
     let doc = elements.into_iter().fold(el("document"), |d, e| d.child(e));
     let dast = build([Node::from(doc)]);
-    Document::load_dast(dast, LoadOptions::default()).unwrap().0
+    Document::load_dast(dast, LoadOptions::default()).unwrap()
 }
 
 /// The one cell of `component.prop`.

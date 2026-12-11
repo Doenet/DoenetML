@@ -1,0 +1,112 @@
+//! A document is no larger than the core builds (#3037): a repeat of many
+//! iterations is refused with `cells-too-large`, never stamped until memory
+//! runs out. Counts the source fixes are bounded by the compile's check,
+//! which boxes the repeat at load; a count a student changes is checked by
+//! the rebuild, which is refused and leaves the document as it was.
+
+mod common;
+use common::{set, v};
+
+use std::time::{Duration, Instant};
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+
+/// The diagnostics of `doc` with code `code`: their messages.
+fn messages(doc: &Document, code: &str) -> Vec<String> {
+    doc.diagnostics()
+        .iter()
+        .filter(|d| d.code == code)
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+/// `src` loaded, and how long the load took.
+fn timed_load(src: &str) -> (Document, Duration) {
+    let start = Instant::now();
+    let doc = load(src).unwrap();
+    (doc, start.elapsed())
+}
+
+#[test]
+fn nested_repeats_of_3000_are_refused_at_load() {
+    let (doc, took) = timed_load(
+        r#"<number name="before">1</number>
+<repeatForSequence name="a" length="3000">
+  <repeatForSequence name="b" length="3000"><number>1</number></repeatForSequence>
+</repeatForSequence>
+<number name="after">2</number>"#,
+    );
+    assert!(took < Duration::from_secs(1), "{took:?}");
+    let too_large = messages(&doc, "cells-too-large");
+    assert_eq!(too_large.len(), 1, "{:?}", doc.diagnostics());
+    // The outer repeat, which takes the document past the budget, is
+    // named and boxed; the rest of the document loads.
+    assert!(
+        too_large[0].contains(r#"<repeatForSequence name="a"> with 3000 iterations"#),
+        "{too_large:?}"
+    );
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "cells-too-large")
+        .unwrap();
+    assert!(d.node.is_some(), "located");
+    assert_eq!(v(&doc, "before", "value"), 1.0);
+    assert_eq!(v(&doc, "after", "value"), 2.0);
+}
+
+#[test]
+fn a_repeat_of_a_billion_is_refused_at_load() {
+    for body in ["<number>1</number>", ""] {
+        let (doc, took) = timed_load(&format!(
+            r#"<repeatForSequence name="a" length="1e9" maxNumber="1e9">{body}</repeatForSequence>"#
+        ));
+        assert!(took < Duration::from_secs(1), "{took:?}");
+        assert_eq!(messages(&doc, "cells-too-large").len(), 1, "{body:?}");
+    }
+}
+
+#[test]
+fn a_repeat_within_the_budget_loads() {
+    let doc = load(
+        r#"<repeatForSequence name="a" length="100">
+  <repeatForSequence name="b" length="100"><number>1</number></repeatForSequence>
+</repeatForSequence>
+<number name="n">3</number>"#,
+    )
+    .unwrap();
+    assert!(messages(&doc, "cells-too-large").is_empty());
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+}
+
+// A count a student sets is not the source's, so the compile cannot bound
+// it: the rebuild at that count is refused, the request dropped, and the
+// document stays as it was, ready for a count that fits.
+#[test]
+fn a_count_a_student_sets_past_the_budget_is_refused() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>"#,
+    )
+    .unwrap();
+    assert!(messages(&doc, "cells-too-large").is_empty());
+    let tick = set(&mut doc, "n", "value", 3000.0);
+    assert!(!tick.rebuilt);
+    let error = tick.rebuild_error.expect("the rebuild is refused");
+    assert!(error.contains("makes the document larger"), "{error}");
+    assert_eq!(v(&doc, "n", "value"), 2.0, "the request is dropped");
+    let tick = set(&mut doc, "n", "value", 3.0);
+    assert!(tick.rebuilt && tick.rebuild_error.is_none());
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+}
+
+// Counting a selection's variants stops once the count is out of range,
+// not after a billion factors.
+#[test]
+fn a_selection_of_a_billion_is_counted_quickly() {
+    let (_, took) = timed_load(r#"<selectFromSequence name="s" length="1e9" numToSelect="1e9"/>"#);
+    assert!(took < Duration::from_secs(1), "{took:?}");
+}

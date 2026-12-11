@@ -269,6 +269,7 @@ impl Error {
             ChoiceDomain { .. } => "cells-choice-domain",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
+            TooLarge(_) => "cells-too-large",
             Unchecked(_) => "cells-unchecked",
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }

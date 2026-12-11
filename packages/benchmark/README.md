@@ -43,7 +43,10 @@ trace-only run replaces the machine's previous one (`METHOD.md`).
 Options: `--cores=javascript,cells` (default all three), and
 `--fixtures=depth,rebuild-1000,homework`, a list of fixture names or whole
 shapes. `BENCH_SIZES=10,100` replaces the sizes, to check the harness
-quickly; such a run is not one to keep.
+quickly; such a run is not one to keep. `BENCH_NOTES` puts a note in the
+run's manifest and under each page's title: what the machine is (a cloud
+container shared with other work, a laptop on battery), anything else
+that ran beside the run.
 
 The driver, `src/run.mjs`, measures each core's adapter floor, then every
 fixture across the cores in turn, each in its own process running
@@ -114,7 +117,12 @@ implement one `window.__bench` protocol (`load`, `locate`, `position`,
 | `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 If this machine's Playwright is newer than its installed browsers, set
-`BENCH_CHROMIUM` to an installed executable.
+`BENCH_CHROMIUM` to an installed executable. On a machine whose network does not
+reach jsDelivr's npm CDN, where the prototype viewer fetches MathJax,
+`BENCH_NPM_MIRROR=<dir>` answers those requests from
+`<dir>/<package>@<version>/`, each package's npm tarball unpacked there
+(`mathjax@4.1.0`, `@mathjax/mathjax-newcm-font@4.1.0`); say so in
+`BENCH_NOTES`.
 
 `src/bundle.mjs` measures everything a page fetches to render a document,
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
