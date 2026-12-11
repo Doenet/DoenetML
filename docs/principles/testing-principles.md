@@ -306,9 +306,10 @@ does not count them. The common shapes are:
 ### 2.6 Principle cases, run on both cores
 
 Each family's examples are written as cases in one JSON file, `docs/principles/cases/<family>.json`
-(format in [cases/README.md](cases/README.md)). The same file is run on the JavaScript core
-(`src/test/principles/cases.test.ts`, one Vitest test per case, tagged with its principles) and
-on the cells core (`packages/cells-core/crates/cells-core/tests/principle_cases.rs`). A case
+(format in [cases/README.md](cases/README.md)). One runner,
+`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, runs the same file on
+both cores through the `HeadlessCore` interface (§2.4), one Vitest test per case and core, tagged
+with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
 (#3076).
