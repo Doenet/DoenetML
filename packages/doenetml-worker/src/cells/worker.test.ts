@@ -18,6 +18,7 @@ import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { initCellsCore } from "./loadCellsCore";
 import type { CellsScoreAndState, CellsStateReport } from "./stateReport";
+import type { CellsEvent } from "./events";
 import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
 vi.hoisted(() => {
@@ -753,5 +754,190 @@ describe("variant information for a host", () => {
             (await worker.documentStructure())!.args.allPossibleVariants,
         ).toEqual(["x", "y", "z"]);
         expect(await worker.generatedVariant()).toBeNull();
+    });
+});
+
+describe("events for a host", () => {
+    async function recording(source: string, flags = {}) {
+        const worker = await start(source);
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({
+            flags: { ...FLAGS, ...flags },
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 1,
+        });
+        const root = await worker.returnDast();
+        const id = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name).data.id;
+        const parsed = () =>
+            events.map((e) => ({
+                ...e,
+                object: JSON.parse(e.object),
+                result: JSON.parse(e.result),
+                context: JSON.parse(e.context),
+            }));
+        return { worker, events, id, parsed };
+    }
+
+    // The fields the JavaScript core's `Core.performRecordEvent` writes.
+    const ENVELOPE = [
+        "activityId",
+        "attemptNumber",
+        "cid",
+        "context",
+        "docId",
+        "object",
+        "result",
+        "timestamp",
+        "variantIndex",
+        "verb",
+        "version",
+    ];
+
+    it("records a submission as the JavaScript core does", async () => {
+        const { worker, events, id, parsed } = await recording(
+            `<answer name="ans" maxNumAttempts="3"><mathInput name="mi"/>x</answer>`,
+        );
+        const type = (text: string) =>
+            worker.dispatchAction({
+                component: "mathInput",
+                actionName: "updateValue",
+                componentIdx: id("mathInput"),
+                args: { text },
+            });
+        const submit = () =>
+            worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: id("answer"),
+                args: {},
+            });
+        await type("y");
+        await submit();
+        await type("x");
+        await submit();
+
+        expect(Object.keys(events[0]).sort()).toEqual(ENVELOPE);
+        const submitted = parsed().filter((e) => e.verb === "submitted");
+        expect(submitted).toHaveLength(2);
+        expect(submitted[0]).toMatchObject({
+            activityId: "act",
+            docId: "doc",
+            attemptNumber: 1,
+            variantIndex: 1,
+            version: "0.2.0",
+            object: {
+                componentIdx: id("answer"),
+                componentType: "answer",
+                answerNumber: 1,
+                rootName: "ans",
+            },
+            result: {
+                response: ["y"],
+                responseText: ["y"],
+                componentTypes: ["math"],
+                creditAchieved: 0,
+                numSubmissions: 1,
+                maxNumAttempts: 3,
+                numAttemptsLeft: 2,
+            },
+            context: {},
+        });
+        expect(submitted[1].result).toMatchObject({
+            response: ["x"],
+            creditAchieved: 1,
+            numSubmissions: 2,
+            numAttemptsLeft: 1,
+        });
+        expect(Number.isNaN(Date.parse(submitted[0].timestamp))).toBe(false);
+    });
+
+    it("records a drag as the JavaScript core does", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph>`,
+        );
+        await worker.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: id("point"),
+            args: { x: 3, y: 4 },
+        });
+        expect(parsed()).toMatchObject([
+            {
+                verb: "interacted",
+                object: { componentIdx: id("point"), componentType: "point" },
+                result: { x: 3, y: 4 },
+            },
+        ]);
+    });
+
+    it("records nothing under allowSaveEvents false, nor what a read-only document refused", async () => {
+        for (const flags of [{ allowSaveEvents: false }, { readOnly: true }]) {
+            const { worker, events, id } = await recording(
+                `<graph><point>(1,2)</point></graph>`,
+                flags,
+            );
+            await worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x: 3, y: 4 },
+            });
+            expect(events).toHaveLength(0);
+        }
+    });
+});
+
+describe("a solution that needs the host's permission", () => {
+    async function withSolution(allow: boolean | null) {
+        const worker = await start(`<solution><p>solution-text</p></solution>`);
+        const asked: number[] = [];
+        if (allow !== null) {
+            worker.setSolutionViewRequester(async (componentIdx) => {
+                asked.push(componentIdx);
+                return { allowView: allow };
+            });
+        }
+        const events: CellsEvent[] = [];
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({
+            flags: { ...FLAGS, solutionDisplayMode: "buttonRequirePermission" },
+        });
+        const root = await worker.returnDast();
+        const solution = (root.elements as any[]).find(
+            (e) => e?.name === "solution",
+        );
+        const response = await worker.dispatchAction({
+            component: "solution",
+            actionName: "revealSolution",
+            componentIdx: solution.data.id,
+            args: {},
+        });
+        return { asked, events, response, id: solution.data.id };
+    }
+
+    it("opens only when the host allows it, and records that it was viewed", async () => {
+        const allowed = await withSolution(true);
+        expect(allowed.asked).toEqual([allowed.id]);
+        expect(JSON.stringify(allowed.response)).toContain("solution-text");
+        expect(allowed.events.map((e) => e.verb)).toEqual(["viewed"]);
+        expect(JSON.parse(allowed.events[0].object)).toEqual({
+            componentIdx: allowed.id,
+            componentType: "solution",
+        });
+
+        const refused = await withSolution(false);
+        expect(refused.asked).toEqual([refused.id]);
+        expect(refused.response).toEqual({ payload: {} });
+        expect(refused.events).toHaveLength(0);
+    });
+
+    it("stays closed with no one to ask", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const unasked = await withSolution(null);
+        expect(unasked.response).toEqual({ payload: {} });
+        vi.restoreAllMocks();
     });
 });
