@@ -5,10 +5,13 @@
 //! step 8), with a label its iterations satisfy.
 //!
 //! Every golden document, `sir.doenet`, every generated fixture (skipped
-//! when absent), [`HOLES`] and [`CONSTRUCTS`] is loaded at four seeds, and each repeat is
+//! when absent; `npm run fixtures` makes them, and CI makes them first and
+//! sets `CELLS_REQUIRE_FIXTURES`, which makes their absence an error),
+//! [`HOLES`] and [`CONSTRUCTS`] is loaded at four seeds, and each repeat is
 //! stamped and requested at 0 to 4 iterations, one at a time and all
-//! together. No build may fail with a cycle, an unsettled structure, or an
-//! error the load did not report.
+//! together; with `CELLS_EVERY_COUNT_WIDE` set (the nightly run), at
+//! sixteen seeds and 0 to 8 iterations. No build may fail with a cycle, an
+//! unsettled structure, or an error the load did not report.
 
 use cells_core::CompIdx;
 use std::collections::{BTreeSet, HashMap};
@@ -23,8 +26,26 @@ use cells_core::testing::test_utils::{dast_json, repo_root};
 use cells_core::testing::{GraphEdges, graph_edges, par_map, uncovered};
 use cells_core::{Built, Compiled, Document, Error, LoadOptions, Request};
 
-const SEEDS: [u64; 4] = [0, 1, 2, 3];
-const COUNTS: std::ops::RangeInclusive<u32> = 0..=4;
+/// Whether environment variable `name` is set to something.
+fn flag(name: &str) -> bool {
+    std::env::var(name).is_ok_and(|v| !v.is_empty())
+}
+
+/// Whether the wide run is asked for (`CELLS_EVERY_COUNT_WIDE`).
+fn wide() -> bool {
+    flag("CELLS_EVERY_COUNT_WIDE")
+}
+
+/// The seeds a document that draws is loaded at.
+fn seeds() -> &'static [u64] {
+    const SEEDS: [u64; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    if wide() { &SEEDS } else { &SEEDS[..4] }
+}
+
+/// The counts each repeat is stamped and requested at.
+fn counts() -> std::ops::RangeInclusive<u32> {
+    if wide() { 0..=8 } else { 0..=4 }
+}
 /// Builds a stamping may take to settle: a load's eight passes, plus the
 /// forced build it starts from.
 const MAX_PASSES: usize = 9;
@@ -658,7 +679,7 @@ fn no_count_closes_a_loop_the_load_did_not_reject() {
         .flat_map(|l| {
             // Each repeat forced alone, then every repeat at once.
             let forced = l.nodes.iter().map(|&n| Some(n)).chain([None]);
-            forced.flat_map(move |node| COUNTS.map(move |c| (l, node, c)))
+            forced.flat_map(move |node| counts().map(move |c| (l, node, c)))
         })
         .collect();
     par_map(&stampings, |&(l, node, c)| {
@@ -673,11 +694,11 @@ fn no_count_closes_a_loop_the_load_did_not_reject() {
     par_map(&loads, |l| {
         let mut doc = l.load();
         for &node in &l.nodes {
-            for c in COUNTS {
+            for c in counts() {
                 drive(&l.at(Some(node), c), &mut doc, &|n| n == node, c);
             }
         }
-        for c in COUNTS {
+        for c in counts() {
             drive(&l.at(None, c), &mut doc, &|_| true, c);
         }
     });
@@ -711,18 +732,47 @@ fn documents() -> Vec<(String, Vec<u8>)> {
         <number name="y">$c[$n] + $c[65]</number>"#
     );
     out.push(("many-items".to_string(), dast_json(&src).into_bytes()));
-    let mut generated: Vec<_> = std::fs::read_dir(root.join("fixtures"))
+    let known: Vec<String> = out.iter().map(|(n, _)| n.clone()).collect();
+    for p in generated_fixtures(&known) {
+        out.push((stem(&p), std::fs::read(&p).unwrap()));
+    }
+    out
+}
+
+/// The generated fixtures (`fixtures/*.json`, from `npm run fixtures`)
+/// whose names are not in `known`, in order. None is an error where
+/// `CELLS_REQUIRE_FIXTURES` is set, as CI sets it.
+fn generated_fixtures(known: &[String]) -> Vec<std::path::PathBuf> {
+    let mut generated: Vec<_> = std::fs::read_dir(repo_root().join("fixtures"))
         .unwrap()
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .filter(|p| !out.iter().any(|(n, _)| *n == stem(p)))
+        .filter(|p| !known.contains(&stem(p)))
         .collect();
     generated.sort();
-    for p in generated {
-        out.push((stem(&p), std::fs::read(&p).unwrap()));
-    }
-    out
+    assert!(
+        !generated.is_empty() || !flag("CELLS_REQUIRE_FIXTURES"),
+        "no generated fixture: run `npm run fixtures -w @doenet/cells-core` first"
+    );
+    generated
+}
+
+/// The generated fixtures the checks above read, listed for the log (CI
+/// runs it with `--nocapture`).
+#[test]
+fn the_generated_fixtures_are_listed() {
+    let names: Vec<String> = generated_fixtures(&["sir".to_string()])
+        .iter()
+        .map(|p| stem(p))
+        .collect();
+    println!(
+        "every_count checks {} generated fixtures, at seeds {:?} and counts {:?}: {}",
+        names.len(),
+        seeds(),
+        counts(),
+        names.join(", ")
+    );
 }
 
 fn doenet_files(dir: &Path) -> Vec<std::path::PathBuf> {
@@ -812,7 +862,7 @@ fn loads<'a>(name: &str, bytes: &'a [u8]) -> Vec<Load<'a>> {
     }
     // Without a load-time choice, every seed builds the same document.
     let draws = types.iter().any(|&(_, t)| draws(t));
-    let seeds = if draws { &SEEDS[..] } else { &SEEDS[..1] };
+    let seeds = if draws { seeds() } else { &seeds()[..1] };
     let mut out = Vec::new();
     for &seed in seeds {
         let options = LoadOptions {
@@ -966,7 +1016,7 @@ fn the_template_graph_covers_every_build_of_a_document_without_repeats() {
             return false; // `stamp` covers these at every count
         }
         let edges = graph_edges(&compiled);
-        for seed in SEEDS {
+        for &seed in seeds() {
             let session = Session::new(seed);
             covered(
                 &format!("{name}, seed {seed}"),
@@ -1006,9 +1056,9 @@ fn every_write_lands_on_a_cell_the_record_makes_essential() {
         let dast = cells_core::dast::load(bytes).unwrap();
         let types = element_types(&dast);
         let draws = types.iter().any(|&(_, t)| draws(t));
-        let seeds = if draws { &SEEDS[..] } else { &SEEDS[..1] };
+        let seeds = if draws { seeds() } else { &seeds()[..1] };
         let counts: Vec<Option<u32>> = if has_repeats(&dast) {
-            COUNTS.map(Some).collect()
+            counts().map(Some).collect()
         } else {
             vec![None]
         };
@@ -1145,7 +1195,7 @@ fn a_constant_is_the_same_in_every_build() {
         let draws = types
             .iter()
             .any(|&(_, t)| draws(t));
-        let seeds = if draws { &SEEDS[..] } else { &SEEDS[..1] };
+        let seeds = if draws { seeds() } else { &seeds()[..1] };
         for &seed in seeds {
             let options = LoadOptions {
                 seed,
@@ -1168,7 +1218,7 @@ fn a_constant_is_the_same_in_every_build() {
             // math with it: its values are handles into it.
             let mut session = Session::new(seed);
             let mut math = MathStore::default();
-            for c in COUNTS.chain(COUNTS.rev()) {
+            for c in counts().chain(counts().rev()) {
                 for built in builds_at(&compiled, &mut session, &mut math, c) {
                     for &(key, class) in &built.structure.slot_classes {
                         let (at, first) = *seen.entry(key).or_insert((c, class));
@@ -1223,9 +1273,9 @@ fn every_constant_a_build_makes_is_one_the_check_marked() {
         let dast = cells_core::dast::load(bytes).unwrap();
         let types = element_types(&dast);
         let draws = types.iter().any(|&(_, t)| draws(t));
-        let seeds = if draws { &SEEDS[..] } else { &SEEDS[..1] };
+        let seeds = if draws { seeds() } else { &seeds()[..1] };
         let counts: Vec<u32> = if has_repeats(&dast) {
-            COUNTS.collect()
+            counts().collect()
         } else {
             vec![0]
         };
@@ -1286,13 +1336,13 @@ fn every_constant_lies_in_the_range_the_check_evaluated() {
         let dast = cells_core::dast::load(bytes).unwrap();
         let types = element_types(&dast);
         let draws = types.iter().any(|&(_, t)| draws(t));
-        let seeds = if draws { &SEEDS[..] } else { &SEEDS[..1] };
+        let seeds = if draws { seeds() } else { &seeds()[..1] };
         let Ok(compiled) = cells_core::testing::compile(&dast) else {
             return failures;
         };
         let ranges = cells_core::testing::constant_ranges(&compiled);
         let counts: Vec<u32> = if has_repeats(&dast) {
-            COUNTS.collect()
+            counts().collect()
         } else {
             vec![0]
         };
