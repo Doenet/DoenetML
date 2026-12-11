@@ -7,6 +7,14 @@ use super::*;
 use crate::compile::variants::VKind;
 
 impl Document {
+    /// Every variant the document may be (`allPossibleVariants`, by name,
+    /// in order) and every name its control names or makes, whether or not
+    /// it was loaded as one: what a host lists before it picks one.
+    pub fn all_possible_variants(&self) -> (Vec<String>, Vec<String>) {
+        let doc = self.loaded.variants.document();
+        (doc.names, doc.all_names)
+    }
+
     /// The variant the document was loaded as and what its variant
     /// components picked, as the current core's `generatedVariantInfo`:
     /// `{index, name, meta: {createdBy}, subvariants}`, a subvariant per

@@ -194,3 +194,19 @@ fn an_answers_shuffled_choices_take_each_order_once() {
         assert!(seen.insert(order.clone()), "variant {i} repeats {order:?}");
     }
 }
+
+/// A host lists a document's variants before it picks one: the same at a
+/// seed as when loaded as a variant.
+#[test]
+fn a_host_reads_every_variant_without_picking_one() {
+    let source = r#"<variantControl numVariants="3" variantNames="x y z"/>
+        <selectFromSequence from="1" to="10"/>"#;
+    let json = dast_json(source);
+    let (at_seed, _) = Document::load(json.as_bytes(), LoadOptions::default()).unwrap();
+    let (all, names) = at_seed.all_possible_variants();
+    assert_eq!(all, ["x", "y", "z"]);
+    assert!(names.starts_with(&["x".to_string(), "y".into(), "z".into()]));
+    let picked = load_variant(source, 2.0);
+    assert_eq!(picked.all_possible_variants().0, all);
+    assert_eq!(picked.session.variant.as_ref().unwrap().name, "y");
+}

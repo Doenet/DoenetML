@@ -53,6 +53,13 @@ function supersedingKey(action: RendererAction): string | null {
     return `${action.componentIdx}:${action.actionName}:${parts.join(";")}`;
 }
 
+/** What a host is told of a document's variants (`variantInfo`). */
+export type CellsVariantInfo = {
+    allPossibleVariants: string[];
+    generatedVariantInfo: Record<string, unknown> | null;
+    baseComponentCounts: Record<string, number>;
+};
+
 /** The variant a document loaded as (`Core.variant_json`). */
 export type CellsVariant = {
     index: number;
@@ -290,6 +297,37 @@ export class CellsSession {
         const bridge = this.bridge;
         if (!bridge) return undefined;
         return this._recovering(() => bridge.credits());
+    }
+
+    /**
+     * What a host is told of the loaded document's variants (ADR 0085):
+     * every variant it may be, whether or not it loaded as one; what its
+     * variant components picked, as the current core's
+     * `generatedVariantInfo` (`null` at a seed, or where the core does not
+     * report a component's picks yet); and how many of each type of
+     * component the document holds at its top level
+     * (`baseComponentCounts`).
+     */
+    variantInfo(): CellsVariantInfo | null {
+        const bridge = this.bridge;
+        if (!bridge) return null;
+        return this._recovering(() => {
+            const core = bridge.core;
+            const { allPossibleVariants } = JSON.parse(
+                core.all_possible_variants_json(),
+            );
+            const baseComponentCounts: Record<string, number> = {};
+            for (const child of bridge.table.children(bridge.table.root())) {
+                if (!("component" in child)) continue;
+                const tag = bridge.table.tag(child.component);
+                baseComponentCounts[tag] = (baseComponentCounts[tag] ?? 0) + 1;
+            }
+            return {
+                allPossibleVariants,
+                generatedVariantInfo: JSON.parse(core.generated_variant_json()),
+                baseComponentCounts,
+            };
+        });
     }
 
     /** The variant the document loaded as (ADR 0085), `null` for a load
