@@ -211,8 +211,11 @@ terms, dropped.
 - Nesting deeper than the engine's limit (11 brackets or calls, where the
   compile allowed 128) is refused with the engine's reason. Outside the depth
   tests, the deepest nesting in the core's test corpus is 8 (one text) and in
-  the JavaScript tests' 5. The current core, on the JavaScript engine, has no
-  such limit; raising it is item 5 of `docs/math-expressions-requests.md`.
+  the JavaScript tests' 5; in the real documents (the docs' examples, the
+  benchmark's and the core's fixtures) 3. The current core reads math text
+  with the same engine (math-expressions 3.0.0-alpha.1, its Rust core as
+  wasm) and refuses at the same depth. Raising it is item 5 of
+  `docs/math-expressions-requests.md`.
 - A subscripted symbol (`x_3`, the engine's `Index`, which the builder tree
   `sym::Tree` has no node for) is one symbol, as the compile read it.
 - Load is about the same, medians within 1% (Migration).
