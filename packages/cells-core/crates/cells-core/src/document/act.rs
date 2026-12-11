@@ -307,6 +307,12 @@ impl Document {
             out.dropped.extend(submitted.dropped);
             out.warnings.extend(submitted.warnings);
             out.follow_ups += submitted.follow_ups;
+            // A submission whose rebuild failed says so, as its own tick
+            // would (#3042).
+            if submitted.rebuild_failure.is_some() {
+                out.rebuild_error = submitted.rebuild_error.clone();
+                out.rebuild_failure = submitted.rebuild_failure.clone();
+            }
             if submitted.rebuilt {
                 out.rebuilt = true;
                 out.changed.clear();
