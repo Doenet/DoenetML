@@ -956,7 +956,7 @@ fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
 
 /// [`Reduction::PretzelCredit`] over `inp`: a triple per problem.
 fn pretzel_credit(circuit: bool, inp: &[f64]) -> f64 {
-    let problems: Vec<&[f64]> = inp.chunks_exact(3).collect();
+    let problems: Vec<&[f64; 3]> = inp.as_chunks::<3>().0.iter().collect();
     let effective = problems.iter().filter(|p| p[0] != 1.0).count();
     let all_x = problems.iter().all(|p| p[1] == 1.0);
     if effective == 0 {
