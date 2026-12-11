@@ -110,7 +110,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     setSource(args: { source: string; dast: DastRoot }) {
-        return this._run(() => this._cells.setSource(args.dast));
+        return this._run(() => this._cells.setSource(args.dast, args.source));
     }
 
     /**

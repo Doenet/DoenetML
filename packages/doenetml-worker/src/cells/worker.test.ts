@@ -672,3 +672,37 @@ describe("a solution's content, withheld until it is revealed", () => {
         expect(text).not.toContain("aside-text");
     });
 });
+
+describe("diagnostics through the worker", () => {
+    it("sends each diagnostic with its code, args, level and position", async () => {
+        const source = `<p>$nope</p>\n<graph name="g"/>`;
+        const worker = await start(source);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const diagnostics = root.diagnostics!;
+
+        const reference = diagnostics.find((d) => d.code === "doenet-w0104");
+        expect(reference).toMatchObject({
+            type: "error",
+            args: { reference: "$nope" },
+        });
+        // The reference, where it is written.
+        expect(reference!.position!.start).toMatchObject({
+            line: 1,
+            column: 4,
+        });
+
+        const a11y = diagnostics.find((d) => d.type === "accessibility");
+        expect(a11y).toMatchObject({ code: "doenet-a0001", level: 1 });
+        // Narrowed to the opening tag's `<graph`.
+        expect(a11y!.position).toMatchObject({
+            start: { line: 2, column: 1 },
+            end: { line: 2, column: 7 },
+        });
+
+        // In document order.
+        expect(diagnostics.indexOf(reference!)).toBeLessThan(
+            diagnostics.indexOf(a11y!),
+        );
+    });
+});

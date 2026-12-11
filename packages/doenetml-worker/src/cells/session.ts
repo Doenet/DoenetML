@@ -24,6 +24,7 @@ import {
     takeCellsPanicMessage,
 } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
+import { cellsDiagnosticRecords } from "./diagnostics";
 
 /** Renderer actions that say where something is, not how far it moved: a
  * later one makes an earlier one that has not run yet pointless. */
@@ -99,9 +100,14 @@ export class CellsSession {
         this._display = display;
     }
 
-    setSource(dast: DastRoot) {
+    /** The source `dast` was parsed from, which places what diagnostics
+     * point at; none in a test that loads a DAST alone. */
+    _source: string | undefined = undefined;
+
+    setSource(dast: DastRoot, source?: string) {
         this.free();
         this._dast = dast;
+        this._source = source;
     }
 
     /** Load the document and return its flat DAST; `variantIndex`
@@ -147,7 +153,14 @@ export class CellsSession {
             if (this._readOnly) bridge.setReadOnly(true);
             bridge.autoSubmit = this._load.autoSubmit ?? false;
             bridge.display = this._display;
-            return bridge.flatDast();
+            return {
+                ...bridge.flatDast(),
+                diagnostics: cellsDiagnosticRecords(
+                    bridge.diagnostics,
+                    dast,
+                    this._source,
+                ),
+            };
         });
     }
 
