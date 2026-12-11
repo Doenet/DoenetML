@@ -421,27 +421,31 @@ $r2[2].q
     // document was converted. Without it, the collect's copy of the `<p>`
     // from the load that stopped is still named (`g:1.p`), and the sections
     // the runaway collect made are still in the resolver.
-    it("the rebuild starts from the resolver as it was before the load", async () => {
-        const { rustCore } = await expectBlamed(
-            `<p name="p">hi</p>
+    it(
+        "the rebuild starts from the resolver as it was before the load",
+        { tags: ["internal"] },
+        async () => {
+            const { rustCore } = await expectBlamed(
+                `<p name="p">hi</p>
 <group name="g"><collect from="$g" componentType="p"/><p name="q">a</p></group>`,
-            `<collect from="$g" componentType="p"/>`,
-        );
-        expect(
-            rustCore
-                .calculate_root_names()
-                .names.filter((name: string | undefined) => name),
-        ).eqls(["p", "g", "g:1", "q"]);
+                `<collect from="$g" componentType="p"/>`,
+            );
+            expect(
+                rustCore
+                    .calculate_root_names()
+                    .names.filter((name: string | undefined) => name),
+            ).eqls(["p", "g", "g:1", "q"]);
 
-        const { rustCore: rustCore2 } = await expectBlamed(
-            `<collect from="$g" componentType="section"/>
+            const { rustCore: rustCore2 } = await expectBlamed(
+                `<collect from="$g" componentType="section"/>
 <section name="s"/>
 <group name="g"><p><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></p></group>
 <p name="p">hi</p>`,
-            `<collect from="$g" componentType="section"/>`,
-        );
-        expect(rustCore2.calculate_root_names().names.length).lessThan(30);
-    });
+                `<collect from="$g" componentType="section"/>`,
+            );
+            expect(rustCore2.calculate_root_names().names.length).lessThan(30);
+        },
+    );
 
     // The rebuilt document is what a reload builds: the same error, and the
     // rest renders (DIAGNOSTICS-2.6, SAVING-2.1).

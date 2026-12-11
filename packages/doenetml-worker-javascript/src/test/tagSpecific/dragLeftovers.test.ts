@@ -42,7 +42,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
     describe("the first write wins across a drag's separate instructions", () => {
         it(
             "a whole ray whose endpoint and through point read one value takes the endpoint's write (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const transient of [false, true]) {
                     const { sv, o } = await dragged(
@@ -90,7 +90,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a whole vector given by its head and displacement, or ray by its through point and direction, takes the first point's write, its displacement or direction (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const transient of [false, true]) {
                     // The tail's write is the displacement, the head's x
@@ -132,7 +132,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a circle whose center and through point read one value takes the center's write, with no follow-up shift (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const transient of [false, true]) {
                     const { sv, o } = await dragged(
@@ -166,7 +166,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a rigid rectangle's vertex drag translates it (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const rectangle of rectangles) {
                     for (const transient of [false, true]) {
@@ -190,7 +190,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a preserveSimilarity rectangle's vertex drag scales it about its center (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const rectangle of rectangles) {
                     for (const transient of [false, true]) {
@@ -214,7 +214,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a rigid rectangle that may not translate stays when its vertex is dragged (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const rectangle of rectangles) {
                     const { o } = await dragged(
@@ -229,7 +229,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a rigid rectangle whose writes disagree doesn't move, and one that isn't rigid deforms (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const rigid of [true, false]) {
                     const { sv, o } = await dragged(
@@ -269,7 +269,12 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
     it(
         "a drag that changes how many vertices a rigid polygon has doesn't throw, and is refused (DIAGNOSTICS-2.5, INTERACTION-1.4)",
-        { tags: principle("DIAGNOSTICS-2.5", "INTERACTION-1.4") },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.5", "INTERACTION-1.4"),
+                "internal",
+            ],
+        },
         async () => {
             const errors = vi.spyOn(console, "error");
             try {
@@ -302,7 +307,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
     it(
         "a shape of one vertex that keeps its shape is moved by its vertex (INTERACTION-1.4)",
-        { tags: principle("INTERACTION-1.4") },
+        { tags: [...principle("INTERACTION-1.4"), "internal"] },
         async () => {
             for (const [tag, actionName] of [
                 ["polyline", "movePolyline"],
@@ -334,7 +339,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a whole segment or polygon whose writes disagree through the math deforms, with no follow-up shift (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 for (const [object, actionName, args, points] of [
                     [
@@ -373,7 +378,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a disagreement through the math is seen when the math writes a fraction or a negative number (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 // The math writes `x` as a fraction (`["/", 3, 2]`)
                 // or a negative number (`["-", 4]`), not a plain number.
@@ -410,7 +415,7 @@ describe("Leftovers of the deforming drag @group3", async () => {
 
         it(
             "a whole polygon whose writes through the math agree moves rigidly (INTERACTION-1.4)",
-            { tags: principle("INTERACTION-1.4") },
+            { tags: [...principle("INTERACTION-1.4"), "internal"] },
             async () => {
                 // The math's x is written as it is asked; its y is only
                 // carried from before, so it doesn't disagree with `$P`'s.

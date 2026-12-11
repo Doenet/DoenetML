@@ -596,9 +596,12 @@ describe("Circle tag tests @group3", async () => {
         await check_items({ cx, cy, radius });
     }
 
-    it("circle with center and through point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle with center and through point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <point name="point1">(3,4)</point>
         <point name="point2">(5,6)</point>
@@ -614,136 +617,137 @@ describe("Circle tag tests @group3", async () => {
     </graph>
     <graph extend="$graph3" name="graph4" />
     `,
-        });
+            });
 
-        let cx = 3;
-        let cy = 4;
-        let tx = 5;
-        let ty = 6;
-        let r = Math.hypot(tx - cx, ty - cy);
+            let cx = 3;
+            let cy = 4;
+            let tx = 5;
+            let ty = 6;
+            let r = Math.hypot(tx - cx, ty - cy);
 
-        const test_items = async function () {
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            await check_circle1_and_copies_approx({
+            const test_items = async function () {
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                await check_circle1_and_copies_approx({
+                    cx,
+                    cy,
+                    r,
+                    stateVariables,
+                    resolvePathToNodeIdx,
+                });
+                check_point_approx({
+                    componentIdx: await resolvePathToNodeIdx("point1"),
+                    x: cx,
+                    y: cy,
+                    stateVariables,
+                });
+                check_point_approx({
+                    componentIdx: await resolvePathToNodeIdx("point2"),
+                    x: tx,
+                    y: ty,
+                    stateVariables,
+                });
+            };
+            await test_items();
+
+            // move circle
+            let dx = -2;
+            let dy = -6;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("circle1"),
                 cx,
                 cy,
-                r,
-                stateVariables,
-                resolvePathToNodeIdx,
+                core,
             });
-            check_point_approx({
+            await test_items();
+
+            // move defining center
+            cx = -5;
+            cy = 5;
+            r = Math.hypot(tx - cx, ty - cy);
+            await movePoint({
                 componentIdx: await resolvePathToNodeIdx("point1"),
                 x: cx,
                 y: cy,
-                stateVariables,
+                core,
             });
-            check_point_approx({
+            await test_items();
+
+            // move reffed center
+            cx = 1;
+            cy = -1;
+            r = Math.hypot(tx - cx, ty - cy);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("centerCopy"),
+                x: cx,
+                y: cy,
+                core,
+            });
+            await test_items();
+
+            // move through point
+            tx = -4;
+            ty = 3;
+            r = Math.hypot(tx - cx, ty - cy);
+            await movePoint({
                 componentIdx: await resolvePathToNodeIdx("point2"),
                 x: tx,
                 y: ty,
-                stateVariables,
+                core,
             });
-        };
-        await test_items();
+            await test_items();
 
-        // move circle
-        let dx = -2;
-        let dy = -6;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("circle1"),
-            cx,
-            cy,
-            core,
-        });
-        await test_items();
+            // change reffed radius
+            r = r / 4;
+            tx = cx + (tx - cx) / 4;
+            ty = cy + (ty - cy) / 4;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point3"),
+                x: r,
+                y: 0,
+                core,
+            });
+            await test_items();
 
-        // move defining center
-        cx = -5;
-        cy = 5;
-        r = Math.hypot(tx - cx, ty - cy);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point1"),
-            x: cx,
-            y: cy,
-            core,
-        });
-        await test_items();
+            // move circle2
+            dx = 4;
+            dy = -1;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph3.circle"),
+                cx,
+                cy,
+                core,
+            });
+            await test_items();
 
-        // move reffed center
-        cx = 1;
-        cy = -1;
-        r = Math.hypot(tx - cx, ty - cy);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("centerCopy"),
-            x: cx,
-            y: cy,
-            core,
-        });
-        await test_items();
+            // move circle3
+            dx = -5;
+            dy = 4;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph4.circle"),
+                cx,
+                cy,
+                core,
+            });
+            await test_items();
+        },
+    );
 
-        // move through point
-        tx = -4;
-        ty = 3;
-        r = Math.hypot(tx - cx, ty - cy);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            x: tx,
-            y: ty,
-            core,
-        });
-        await test_items();
-
-        // change reffed radius
-        r = r / 4;
-        tx = cx + (tx - cx) / 4;
-        ty = cy + (ty - cy) / 4;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point3"),
-            x: r,
-            y: 0,
-            core,
-        });
-        await test_items();
-
-        // move circle2
-        dx = 4;
-        dy = -1;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph3.circle"),
-            cx,
-            cy,
-            core,
-        });
-        await test_items();
-
-        // move circle3
-        dx = -5;
-        dy = 4;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph4.circle"),
-            cx,
-            cy,
-            core,
-        });
-        await test_items();
-    });
-
-    it("circle through point", async () => {
+    it("circle through point", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <mathInput name="radiusControl">$circle1.radius</mathInput>
@@ -772,9 +776,12 @@ describe("Circle tag tests @group3", async () => {
         });
     });
 
-    it("circle with radius and one through point", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle with radius and one through point",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="radiusControl">$circle1.radius</mathInput>
     <mathInput name="definingRadius" prefill="13"/>
     <graph>
@@ -790,20 +797,21 @@ describe("Circle tag tests @group3", async () => {
     </graph>
     <graph extend="$graph3" name="graph4" />
     `,
-        });
+            });
 
-        await test_circle_defined_by_radius_and_through_point({
-            core,
-            resolvePathToNodeIdx,
-            initialCx: 2,
-            initialCy: -3 - 13,
-            initialRadius: 13,
-            definingThroughPoint: "definingThroughPoint",
-            definingRadius: "definingRadius",
-        });
-    });
+            await test_circle_defined_by_radius_and_through_point({
+                core,
+                resolvePathToNodeIdx,
+                initialCx: 2,
+                initialCy: -3 - 13,
+                initialRadius: 13,
+                definingThroughPoint: "definingThroughPoint",
+                definingRadius: "definingRadius",
+            });
+        },
+    );
 
-    it("circle through two points", async () => {
+    it("circle through two points", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>
@@ -3883,9 +3891,12 @@ describe("Circle tag tests @group3", async () => {
         });
     }
 
-    it("circle with center and through point, center constrained", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle with center and through point, center constrained",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <point name="point1">(3,4)
           <constrainToGrid dx="3" dy="2" />
@@ -3903,197 +3914,201 @@ describe("Circle tag tests @group3", async () => {
     </graph>
     <graph extend="$graph3" name="graph4" />
     `,
-        });
+            });
 
-        let cx = 3;
-        let cy = 4;
-        let tx = 5;
-        let ty = 6;
-        let r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            let cx = 3;
+            let cy = 4;
+            let tx = 5;
+            let ty = 6;
+            let r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            // move circle
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
 
-        let dx = -2;
-        let dy = -6;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        let desiredCx = cx;
-        let desiredCy = cy;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        tx += cx - desiredCx;
-        ty += cy - desiredCy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("circle1"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            let dx = -2;
+            let dy = -6;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            let desiredCx = cx;
+            let desiredCy = cy;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            tx += cx - desiredCx;
+            ty += cy - desiredCy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("circle1"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move defining center
-        desiredCx = -5;
-        desiredCy = 5;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point1"),
-            x: desiredCx,
-            y: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move defining center
+            desiredCx = -5;
+            desiredCy = 5;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point1"),
+                x: desiredCx,
+                y: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move reffed center
-        desiredCx = 1;
-        desiredCy = -1;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("centerCopy"),
-            x: desiredCx,
-            y: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move reffed center
+            desiredCx = 1;
+            desiredCy = -1;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("centerCopy"),
+                x: desiredCx,
+                y: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move through point
-        tx = -4;
-        ty = 3;
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            x: tx,
-            y: ty,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move through point
+            tx = -4;
+            ty = 3;
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                x: tx,
+                y: ty,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // change reffed radius
-        r = r / 4;
-        tx = cx + (tx - cx) / 4;
-        ty = cy + (ty - cy) / 4;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point3"),
-            x: r,
-            y: 0,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // change reffed radius
+            r = r / 4;
+            tx = cx + (tx - cx) / 4;
+            ty = cy + (ty - cy) / 4;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point3"),
+                x: r,
+                y: 0,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle2
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        dx = 4;
-        dy = -1;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        desiredCx = cx;
-        desiredCy = cy;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        tx += cx - desiredCx;
-        ty += cy - desiredCy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph3.circle"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move circle2
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            dx = 4;
+            dy = -1;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            desiredCx = cx;
+            desiredCy = cy;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            tx += cx - desiredCx;
+            ty += cy - desiredCy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph3.circle"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle3
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        dx = -5;
-        dy = 4;
-        cx += dx;
-        cy += dy;
-        tx += dx;
-        ty += dy;
-        desiredCx = cx;
-        desiredCy = cy;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        tx += cx - desiredCx;
-        ty += cy - desiredCy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph4.circle"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            // move circle3
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            dx = -5;
+            dy = 4;
+            cx += dx;
+            cy += dy;
+            tx += dx;
+            ty += dy;
+            desiredCx = cx;
+            desiredCy = cy;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            tx += cx - desiredCx;
+            ty += cy - desiredCy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph4.circle"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
-    it("circle with center and through point, through point constrained", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "circle with center and through point, through point constrained",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
         <point name="point1">(3,4)
         </point>
@@ -4112,184 +4127,185 @@ describe("Circle tag tests @group3", async () => {
     </graph>
     <graph extend="$graph3" name="graph4" />
     `,
-        });
+            });
 
-        let cx = 3;
-        let cy = 4;
-        let tx = 6;
-        let ty = 8;
-        let r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            let cx = 3;
+            let cy = 4;
+            let tx = 6;
+            let ty = 8;
+            let r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle
-        let dx = -2;
-        let dy = -6;
-        let desiredCx = cx + dx;
-        let desiredCy = cy + dy;
-        tx += dx;
-        ty += dy;
-        [cx, cy] = nearestSnap(desiredCx, desiredCy);
-        tx += cx - desiredCx;
-        ty += cy - desiredCy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("circle1"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move circle
+            let dx = -2;
+            let dy = -6;
+            let desiredCx = cx + dx;
+            let desiredCy = cy + dy;
+            tx += dx;
+            ty += dy;
+            [cx, cy] = nearestSnap(desiredCx, desiredCy);
+            tx += cx - desiredCx;
+            ty += cy - desiredCy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("circle1"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move defining center
-        cx = -5;
-        cy = 5;
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point1"),
-            x: cx,
-            y: cy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move defining center
+            cx = -5;
+            cy = 5;
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point1"),
+                x: cx,
+                y: cy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move reffed center
-        cx = 1;
-        cy = -1;
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("centerCopy"),
-            x: cx,
-            y: cy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move reffed center
+            cx = 1;
+            cy = -1;
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("centerCopy"),
+                x: cx,
+                y: cy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move through point
-        let desiredTx = -4;
-        let desiredTy = 3;
-        [tx, ty] = nearestSnap(desiredTx, desiredTy);
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point2"),
-            x: desiredTx,
-            y: desiredTy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move through point
+            let desiredTx = -4;
+            let desiredTy = 3;
+            [tx, ty] = nearestSnap(desiredTx, desiredTy);
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point2"),
+                x: desiredTx,
+                y: desiredTy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // change reffed radius
-        let desiredR = r / 4;
-        desiredTx = cx + (tx - cx) / 4;
-        desiredTy = cy + (ty - cy) / 4;
-        [tx, ty] = nearestSnap(desiredTx, desiredTy);
-        r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("point3"),
-            x: desiredR,
-            y: 0,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // change reffed radius
+            let desiredR = r / 4;
+            desiredTx = cx + (tx - cx) / 4;
+            desiredTy = cy + (ty - cy) / 4;
+            [tx, ty] = nearestSnap(desiredTx, desiredTy);
+            r = Math.sqrt(Math.pow(tx - cx, 2) + Math.pow(ty - cy, 2));
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("point3"),
+                x: desiredR,
+                y: 0,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle2
-        dx = 4;
-        dy = -1;
-        desiredCx = cx + dx;
-        desiredCy = cy + dy;
-        desiredTx = tx + dx;
-        desiredTy = ty + dy;
-        [tx, ty] = nearestSnap(desiredTx, desiredTy);
-        cx = desiredCx + tx - desiredTx;
-        cy = desiredCy + ty - desiredTy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph3.circle"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
+            // move circle2
+            dx = 4;
+            dy = -1;
+            desiredCx = cx + dx;
+            desiredCy = cy + dy;
+            desiredTx = tx + dx;
+            desiredTy = ty + dy;
+            [tx, ty] = nearestSnap(desiredTx, desiredTy);
+            cx = desiredCx + tx - desiredTx;
+            cy = desiredCy + ty - desiredTy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph3.circle"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
 
-        // move circle3
-        dx = -5;
-        dy = 4;
-        desiredCx = cx + dx;
-        desiredCy = cy + dy;
-        desiredTx = tx + dx;
-        desiredTy = ty + dy;
-        [tx, ty] = nearestSnap(desiredTx, desiredTy);
-        cx = desiredCx + tx - desiredTx;
-        cy = desiredCy + ty - desiredTy;
-        await moveCircle({
-            componentIdx: await resolvePathToNodeIdx("graph4.circle"),
-            cx: desiredCx,
-            cy: desiredCy,
-            core,
-        });
-        await check_circle_attr_constrained({
-            cx,
-            cy,
-            r,
-            tx,
-            ty,
-            core,
-            resolvePathToNodeIdx,
-        });
-    });
+            // move circle3
+            dx = -5;
+            dy = 4;
+            desiredCx = cx + dx;
+            desiredCy = cy + dy;
+            desiredTx = tx + dx;
+            desiredTy = ty + dy;
+            [tx, ty] = nearestSnap(desiredTx, desiredTy);
+            cx = desiredCx + tx - desiredTx;
+            cy = desiredCy + ty - desiredTy;
+            await moveCircle({
+                componentIdx: await resolvePathToNodeIdx("graph4.circle"),
+                cx: desiredCx,
+                cy: desiredCy,
+                core,
+            });
+            await check_circle_attr_constrained({
+                cx,
+                cy,
+                r,
+                tx,
+                ty,
+                core,
+                resolvePathToNodeIdx,
+            });
+        },
+    );
 
     it(
         "circle through two points, one point constrained",
@@ -5184,7 +5200,7 @@ describe("Circle tag tests @group3", async () => {
         ).eq("\uff3f");
     });
 
-    it("all updatable with copies", async () => {
+    it("all updatable with copies", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>

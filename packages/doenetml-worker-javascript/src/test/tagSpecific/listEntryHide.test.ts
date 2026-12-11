@@ -546,7 +546,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
     ];
 
     for (const { content, text } of contents) {
-        it(content, async () => {
+        it(content, { tags: ["internal"] }, async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <setup>

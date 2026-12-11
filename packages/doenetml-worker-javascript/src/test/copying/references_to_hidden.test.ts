@@ -254,9 +254,12 @@ describe("A reference to a hidden component @group3", async () => {
         );
     });
 
-    it("inside a repeat's template, in a choice's text, and leading a list item", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inside a repeat's template, in a choice's text, and leading a list item",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <booleanInput name="h" prefill="true" />
 <group name="outer" hide><text>o</text></group>
 <p name="p1"><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
@@ -265,34 +268,36 @@ describe("A reference to a hidden component @group3", async () => {
 <choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
 <ol><li name="li">$t more</li></ol>
 `,
-        });
+            });
 
-        async function check(hidden: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("p1")).text).eq("[][], [][]");
-            expect((await sv("p2")).text).eq("[] [[][]]");
-            // A reference is left out of a choice's text when it is not
-            // drawn in the choice, as in a paragraph.
-            expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
-            // and it does not lead a list item while it is not drawn
-            expect(
-                (await sv("li")).childrenToRenderInlineForListItem.map(
-                    (child: any) => child.componentType,
-                ),
-            ).eqls(hidden ? [] : ["text"]);
-        }
+            async function check(hidden: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("p1")).text).eq("[][], [][]");
+                expect((await sv("p2")).text).eq("[] [[][]]");
+                // A reference is left out of a choice's text when it is not
+                // drawn in the choice, as in a paragraph.
+                expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
+                // and it does not lead a list item while it is not drawn
+                expect(
+                    (await sv("li")).childrenToRenderInlineForListItem.map(
+                        (child: any) => child.componentType,
+                    ),
+                ).eqls(hidden ? [] : ["text"]);
+            }
 
-        await check(true);
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await check(false);
-    });
+            await check(true);
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await check(false);
+        },
+    );
 });

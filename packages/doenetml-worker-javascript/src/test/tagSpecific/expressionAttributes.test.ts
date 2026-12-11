@@ -679,89 +679,102 @@ describe("Coordinates held by their point @group4", () => {
         expect(positions[0]).toMatchObject({ line: 3, column: 21 });
     });
 
-    it("renumbering a copy leaves the slots of what it copied as they were", () => {
-        const template = {
-            type: "serialized",
-            componentType: "point",
-            componentIdx: 5,
-            attributes: {
-                xs: {
-                    type: "expression",
-                    name: "xs",
-                    componentType: "mathList",
-                    template: {},
-                    slots: [
-                        {
-                            refResolution: {
-                                nodeIdx: 2,
-                                unresolvedPath: null,
-                                originalPath: [{ name: "a", index: [] }],
-                                nodesInResolvedPath: [5, 2],
+    it(
+        "renumbering a copy leaves the slots of what it copied as they were",
+        { tags: ["internal"] },
+        () => {
+            const template = {
+                type: "serialized",
+                componentType: "point",
+                componentIdx: 5,
+                attributes: {
+                    xs: {
+                        type: "expression",
+                        name: "xs",
+                        componentType: "mathList",
+                        template: {},
+                        slots: [
+                            {
+                                refResolution: {
+                                    nodeIdx: 2,
+                                    unresolvedPath: null,
+                                    originalPath: [{ name: "a", index: [] }],
+                                    nodesInResolvedPath: [5, 2],
+                                },
+                                readPlan: { presentedComponentType: "math" },
                             },
-                            readPlan: { presentedComponentType: "math" },
-                        },
-                    ],
+                        ],
+                    },
                 },
-            },
-            doenetAttributes: {},
-            children: [],
-            state: {},
-        } as any;
-        const first = createNewComponentIndices([template], 100);
-        const second = createNewComponentIndices([template], 200);
-        const originOf = (component: any) =>
-            component.attributes.xs.slots[0].refResolution
-                .nodesInResolvedPath[0];
-        expect(originOf(template)).toBe(5);
-        expect(originOf(first.components[0])).toBe(100);
-        expect(originOf(second.components[0])).toBe(200);
-    });
+                doenetAttributes: {},
+                children: [],
+                state: {},
+            } as any;
+            const first = createNewComponentIndices([template], 100);
+            const second = createNewComponentIndices([template], 200);
+            const originOf = (component: any) =>
+                component.attributes.xs.slots[0].refResolution
+                    .nodesInResolvedPath[0];
+            expect(originOf(template)).toBe(5);
+            expect(originOf(first.components[0])).toBe(100);
+            expect(originOf(second.components[0])).toBe(200);
+        },
+    );
 
-    it("an unlinked copy of a copy keeps the text the first copy was made with", () => {
-        const attribute = {
-            type: "expression",
-            name: "xs",
-            componentType: "mathList",
-            template: {},
-            slots: [],
-            writes: { 2: { expressionWithCodes: 7 } },
-        };
-        // nothing written to the first copy itself yet
-        expect(
-            copyOfExpressionAttribute(attribute, { essentialState: {} }).writes,
-        ).toEqual({ 2: { expressionWithCodes: 7 } });
-        // what was written to it since
-        expect(
-            copyOfExpressionAttribute(attribute, {
-                essentialState: {
-                    __xs_writes: { 2: { expressionWithCodes: 9 } },
-                },
-            }).writes,
-        ).toEqual({ 2: { expressionWithCodes: 9 } });
-    });
+    it(
+        "an unlinked copy of a copy keeps the text the first copy was made with",
+        { tags: ["internal"] },
+        () => {
+            const attribute = {
+                type: "expression",
+                name: "xs",
+                componentType: "mathList",
+                template: {},
+                slots: [],
+                writes: { 2: { expressionWithCodes: 7 } },
+            };
+            // nothing written to the first copy itself yet
+            expect(
+                copyOfExpressionAttribute(attribute, { essentialState: {} })
+                    .writes,
+            ).toEqual({ 2: { expressionWithCodes: 7 } });
+            // what was written to it since
+            expect(
+                copyOfExpressionAttribute(attribute, {
+                    essentialState: {
+                        __xs_writes: { 2: { expressionWithCodes: 9 } },
+                    },
+                }).writes,
+            ).toEqual({ 2: { expressionWithCodes: 9 } });
+        },
+    );
 
-    it("a copy snapshot whose coordinate text changed is not the same snapshot", async () => {
-        const entry = (writes: any) => ({
-            stateId: "s1",
-            componentType: "point",
-            state: {},
-            expressionWrites: { xs: writes },
-        });
-        expect(
-            await snapshotStillMade(
-                [entry({ 2: { expressionWithCodes: 7 } })],
-                [entry({ 2: { expressionWithCodes: 7 } })],
-                () => undefined,
-            ),
-        ).toBe(true);
-        expect(
-            await snapshotStillMade(
-                [entry({ 2: { expressionWithCodes: 9 } })],
-                [entry({ 2: { expressionWithCodes: 7 } })],
-                () => undefined,
-            ),
-        ).toBe(false);
-    });
+    it(
+        "a copy snapshot whose coordinate text changed is not the same snapshot",
+        { tags: ["internal"] },
+        async () => {
+            const entry = (writes: any) => ({
+                stateId: "s1",
+                componentType: "point",
+                state: {},
+                expressionWrites: { xs: writes },
+            });
+            expect(
+                await snapshotStillMade(
+                    [entry({ 2: { expressionWithCodes: 7 } })],
+                    [entry({ 2: { expressionWithCodes: 7 } })],
+                    () => undefined,
+                ),
+            ).toBe(true);
+            expect(
+                await snapshotStillMade(
+                    [entry({ 2: { expressionWithCodes: 9 } })],
+                    [entry({ 2: { expressionWithCodes: 7 } })],
+                    () => undefined,
+                ),
+            ).toBe(false);
+        },
+    );
 });
 
 /**

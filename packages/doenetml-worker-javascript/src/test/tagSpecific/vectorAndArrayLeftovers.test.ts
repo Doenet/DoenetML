@@ -254,7 +254,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
 
     it(
         "a math holding an array in a list an object reads, or in a vector list, is blank there too, and takes no drag",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: [...principle("INTERACTION-1.1"), "internal"] },
         async () => {
             const { sv, text, core, resolvePathToNodeIdx } = await load(`
     <math name="arr">[5,6]</math>

@@ -92,7 +92,7 @@ describe("Spreadsheet tag tests @group1", async () => {
         expect(stateVariables[ssIdx].stateValues.cells[1][3]).eq("right");
     });
 
-    it("spreadsheet with cell children", { tags: ["internal"] }, async () => {
+    it("spreadsheet with cell children", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <spreadsheet name="spreadsheet1">
@@ -183,12 +183,9 @@ describe("Spreadsheet tag tests @group1", async () => {
         await check_items(A1, C1, C3);
     });
 
-    it(
-        "copy individual cells into new spreadsheet",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("copy individual cells into new spreadsheet", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <spreadsheet name="ss1">
         <cell name="c1">first</cell>
         <cell name="c2" colNum="C" rowNum="3">hello</cell>
@@ -210,157 +207,138 @@ describe("Spreadsheet tag tests @group1", async () => {
     <spreadsheet extend="$ss1a" name="ss1b" />
     <spreadsheet extend="$ss2a" name="ss2b" />
   `,
-            });
+        });
 
-            let cellLocations = {
-                1: [
-                    [1, 1],
-                    [4, 2],
-                ],
-                2: [
-                    [3, 3],
-                    [3, 1],
-                ],
-                3: [
-                    [3, 4],
-                    [3, 2],
-                ],
-                4: [
-                    [4, 4],
-                    [4, 4],
-                ],
-                5: [
-                    [1, 2],
-                    [2, 2],
-                ],
-                6: [
-                    [2, 2],
-                    [1, 3],
-                ],
-            };
+        let cellLocations = {
+            1: [
+                [1, 1],
+                [4, 2],
+            ],
+            2: [
+                [3, 3],
+                [3, 1],
+            ],
+            3: [
+                [3, 4],
+                [3, 2],
+            ],
+            4: [
+                [4, 4],
+                [4, 4],
+            ],
+            5: [
+                [1, 2],
+                [2, 2],
+            ],
+            6: [
+                [2, 2],
+                [1, 3],
+            ],
+        };
 
-            let cellIndices = {
-                1: ["c1", "c1a"],
-                2: ["c2", "c2a"],
-                3: ["c3", "c3a"],
-                4: ["c4", "c4a"],
-                5: ["c5", "c5a"],
-            };
+        let cellIndices = {
+            1: ["c1", "c1a"],
+            2: ["c2", "c2a"],
+            3: ["c3", "c3a"],
+            4: ["c4", "c4a"],
+            5: ["c5", "c5a"],
+        };
 
-            let spreadsheetNames = {
-                0: ["ss1", "ss1a", "ss1b"],
-                1: ["ss2", "ss2a", "ss2b"],
-            };
+        let spreadsheetNames = {
+            0: ["ss1", "ss1a", "ss1b"],
+            1: ["ss2", "ss2a", "ss2b"],
+        };
 
-            async function check_items(cellValues: Record<string, string>) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                for (let cellNum in cellIndices) {
-                    for (let ind in cellIndices[cellNum]) {
-                        expect(
-                            stateVariables[
-                                await resolvePathToNodeIdx(
-                                    cellIndices[cellNum][ind],
-                                )
-                            ].stateValues.text,
-                        ).eq(cellValues[cellNum]);
-                    }
-                }
-
-                for (let ssNum in spreadsheetNames) {
-                    for (let ssInd in spreadsheetNames[ssNum]) {
-                        let ssName = spreadsheetNames[ssNum][ssInd];
-                        for (let cellNum in cellLocations) {
-                            let cLoc = cellLocations[cellNum][ssNum];
-                            let effectiveNum =
-                                cellNum === "6" && ssNum === "1"
-                                    ? "6b"
-                                    : cellNum;
-                            expect(
-                                stateVariables[
-                                    await resolvePathToNodeIdx(ssName)
-                                ].stateValues.cells[cLoc[0] - 1][cLoc[1] - 1],
-                            ).eq(cellValues[effectiveNum]);
-                        }
-                    }
+        async function check_items(cellValues: Record<string, string>) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let cellNum in cellIndices) {
+                for (let ind in cellIndices[cellNum]) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(
+                                cellIndices[cellNum][ind],
+                            )
+                        ].stateValues.text,
+                    ).eq(cellValues[cellNum]);
                 }
             }
 
-            let cellValues: Record<string, string> = {
-                1: "first",
-                2: "hello",
-                3: "bye",
-                4: "last",
-                5: "mid",
-                6: "",
-                "6b": "",
-            };
-
-            await check_items(cellValues);
-
-            let allCellValues = {
-                1: ["apple", "red", "up", "soft", "happy", "monday"],
-                2: ["banana", "purple", "down", "hard", "sad", "tuesday"],
-                3: ["grape", "black", "left", "smooth", "serious", "wednesday"],
-                4: [
-                    "orange",
-                    "green",
-                    "right",
-                    "prickly",
-                    "determined",
-                    "thursday",
-                ],
-                5: [
-                    "melon",
-                    "yellow",
-                    "middle",
-                    "rough",
-                    "impulsive",
-                    "friday",
-                ],
-                6: ["pear", "brown", "back", "dimpled", "passive", "saturday"],
-            };
-
-            let valueInd = -1;
-            for (let ssNumChange in spreadsheetNames) {
-                for (let ssIndChange in spreadsheetNames[ssNumChange]) {
-                    let ssNameChange =
-                        spreadsheetNames[ssNumChange][ssIndChange];
-                    valueInd++;
-
-                    for (let cellNum in allCellValues) {
-                        let cLoc = cellLocations[cellNum][ssNumChange];
+            for (let ssNum in spreadsheetNames) {
+                for (let ssInd in spreadsheetNames[ssNum]) {
+                    let ssName = spreadsheetNames[ssNum][ssInd];
+                    for (let cellNum in cellLocations) {
+                        let cLoc = cellLocations[cellNum][ssNum];
                         let effectiveNum =
-                            cellNum === "6" && ssNumChange === "1"
-                                ? "6b"
-                                : cellNum;
-                        await changeSpreadsheetText({
-                            componentIdx:
-                                await resolvePathToNodeIdx(ssNameChange),
-                            row: cLoc[0],
-                            column: cLoc[1],
-                            prevText: cellValues[effectiveNum],
-                            text: allCellValues[cellNum][valueInd],
-                            core,
-                        });
-                        cellValues[effectiveNum] =
-                            allCellValues[cellNum][valueInd];
+                            cellNum === "6" && ssNum === "1" ? "6b" : cellNum;
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(ssName)]
+                                .stateValues.cells[cLoc[0] - 1][cLoc[1] - 1],
+                        ).eq(cellValues[effectiveNum]);
                     }
-
-                    await check_items(cellValues);
                 }
             }
-        },
-    );
+        }
 
-    it(
-        "copy spreadsheet cells into new spreadsheet",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        let cellValues: Record<string, string> = {
+            1: "first",
+            2: "hello",
+            3: "bye",
+            4: "last",
+            5: "mid",
+            6: "",
+            "6b": "",
+        };
+
+        await check_items(cellValues);
+
+        let allCellValues = {
+            1: ["apple", "red", "up", "soft", "happy", "monday"],
+            2: ["banana", "purple", "down", "hard", "sad", "tuesday"],
+            3: ["grape", "black", "left", "smooth", "serious", "wednesday"],
+            4: [
+                "orange",
+                "green",
+                "right",
+                "prickly",
+                "determined",
+                "thursday",
+            ],
+            5: ["melon", "yellow", "middle", "rough", "impulsive", "friday"],
+            6: ["pear", "brown", "back", "dimpled", "passive", "saturday"],
+        };
+
+        let valueInd = -1;
+        for (let ssNumChange in spreadsheetNames) {
+            for (let ssIndChange in spreadsheetNames[ssNumChange]) {
+                let ssNameChange = spreadsheetNames[ssNumChange][ssIndChange];
+                valueInd++;
+
+                for (let cellNum in allCellValues) {
+                    let cLoc = cellLocations[cellNum][ssNumChange];
+                    let effectiveNum =
+                        cellNum === "6" && ssNumChange === "1" ? "6b" : cellNum;
+                    await changeSpreadsheetText({
+                        componentIdx: await resolvePathToNodeIdx(ssNameChange),
+                        row: cLoc[0],
+                        column: cLoc[1],
+                        prevText: cellValues[effectiveNum],
+                        text: allCellValues[cellNum][valueInd],
+                        core,
+                    });
+                    cellValues[effectiveNum] = allCellValues[cellNum][valueInd];
+                }
+
+                await check_items(cellValues);
+            }
+        }
+    });
+
+    it("copy spreadsheet cells into new spreadsheet", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <spreadsheet name="ss1">
     <cell name="c1">first</cell>
     <cell name="c2" colNum="C" rowNum="3">hello</cell>
@@ -382,150 +360,134 @@ describe("Spreadsheet tag tests @group1", async () => {
   <spreadsheet extend="$ss1a" name="ss1b" />
   <spreadsheet extend="$ss2a" name="ss2b" />
   `,
-            });
+        });
 
-            let cellLocations = {
-                1: [
-                    [1, 1],
-                    [4, 2],
-                ],
-                2: [
-                    [3, 3],
-                    [3, 1],
-                ],
-                3: [
-                    [3, 4],
-                    [3, 2],
-                ],
-                4: [
-                    [4, 4],
-                    [4, 4],
-                ],
-                5: [
-                    [1, 2],
-                    [2, 2],
-                ],
-                6: [
-                    [2, 2],
-                    [1, 3],
-                ],
-            };
+        let cellLocations = {
+            1: [
+                [1, 1],
+                [4, 2],
+            ],
+            2: [
+                [3, 3],
+                [3, 1],
+            ],
+            3: [
+                [3, 4],
+                [3, 2],
+            ],
+            4: [
+                [4, 4],
+                [4, 4],
+            ],
+            5: [
+                [1, 2],
+                [2, 2],
+            ],
+            6: [
+                [2, 2],
+                [1, 3],
+            ],
+        };
 
-            let cellIndices = {
-                1: ["c1", "c1a"],
-                2: ["c2", "c2a"],
-                3: ["c3", "c3a"],
-                4: ["c4", "c4a"],
-                5: ["c5", "c5a"],
-            };
+        let cellIndices = {
+            1: ["c1", "c1a"],
+            2: ["c2", "c2a"],
+            3: ["c3", "c3a"],
+            4: ["c4", "c4a"],
+            5: ["c5", "c5a"],
+        };
 
-            let spreadsheetNames = {
-                0: ["ss1", "ss1a", "ss1b"],
-                1: ["ss2", "ss2a", "ss2b"],
-            };
+        let spreadsheetNames = {
+            0: ["ss1", "ss1a", "ss1b"],
+            1: ["ss2", "ss2a", "ss2b"],
+        };
 
-            async function check_items(cellValues: Record<string, string>) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                for (let cellNum in cellIndices) {
-                    for (let ind in cellIndices[cellNum]) {
-                        expect(
-                            stateVariables[
-                                await resolvePathToNodeIdx(
-                                    cellIndices[cellNum][ind],
-                                )
-                            ].stateValues.text,
-                        ).eq(cellValues[cellNum]);
-                    }
-                }
-
-                for (let ssNum in spreadsheetNames) {
-                    for (let ssInd in spreadsheetNames[ssNum]) {
-                        let ssName = spreadsheetNames[ssNum][ssInd];
-                        for (let cellNum in cellLocations) {
-                            let cLoc = cellLocations[cellNum][ssNum];
-                            let effectiveNum =
-                                cellNum === "6" && ssNum === "1"
-                                    ? "6b"
-                                    : cellNum;
-                            expect(
-                                stateVariables[
-                                    await resolvePathToNodeIdx(ssName)
-                                ].stateValues.cells[cLoc[0] - 1][cLoc[1] - 1],
-                            ).eq(cellValues[effectiveNum]);
-                        }
-                    }
+        async function check_items(cellValues: Record<string, string>) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let cellNum in cellIndices) {
+                for (let ind in cellIndices[cellNum]) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(
+                                cellIndices[cellNum][ind],
+                            )
+                        ].stateValues.text,
+                    ).eq(cellValues[cellNum]);
                 }
             }
 
-            let cellValues: Record<string, string> = {
-                1: "first",
-                2: "hello",
-                3: "bye",
-                4: "last",
-                5: "mid",
-                6: "",
-                "6b": "",
-            };
-
-            await check_items(cellValues);
-
-            let allCellValues = {
-                1: ["apple", "red", "up", "soft", "happy", "monday"],
-                2: ["banana", "purple", "down", "hard", "sad", "tuesday"],
-                3: ["grape", "black", "left", "smooth", "serious", "wednesday"],
-                4: [
-                    "orange",
-                    "green",
-                    "right",
-                    "prickly",
-                    "determined",
-                    "thursday",
-                ],
-                5: [
-                    "melon",
-                    "yellow",
-                    "middle",
-                    "rough",
-                    "impulsive",
-                    "friday",
-                ],
-                6: ["pear", "brown", "back", "dimpled", "passive", "saturday"],
-            };
-
-            let valueInd = -1;
-            for (let ssNumChange in spreadsheetNames) {
-                for (let ssIndChange in spreadsheetNames[ssNumChange]) {
-                    let ssNameChange =
-                        spreadsheetNames[ssNumChange][ssIndChange];
-                    valueInd++;
-
-                    for (let cellNum in allCellValues) {
-                        let cLoc = cellLocations[cellNum][ssNumChange];
+            for (let ssNum in spreadsheetNames) {
+                for (let ssInd in spreadsheetNames[ssNum]) {
+                    let ssName = spreadsheetNames[ssNum][ssInd];
+                    for (let cellNum in cellLocations) {
+                        let cLoc = cellLocations[cellNum][ssNum];
                         let effectiveNum =
-                            cellNum === "6" && ssNumChange === "1"
-                                ? "6b"
-                                : cellNum;
-                        await changeSpreadsheetText({
-                            componentIdx:
-                                await resolvePathToNodeIdx(ssNameChange),
-                            row: cLoc[0],
-                            column: cLoc[1],
-                            prevText: cellValues[effectiveNum],
-                            text: allCellValues[cellNum][valueInd],
-                            core,
-                        });
-                        cellValues[effectiveNum] =
-                            allCellValues[cellNum][valueInd];
+                            cellNum === "6" && ssNum === "1" ? "6b" : cellNum;
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx(ssName)]
+                                .stateValues.cells[cLoc[0] - 1][cLoc[1] - 1],
+                        ).eq(cellValues[effectiveNum]);
                     }
-
-                    await check_items(cellValues);
                 }
             }
-        },
-    );
+        }
+
+        let cellValues: Record<string, string> = {
+            1: "first",
+            2: "hello",
+            3: "bye",
+            4: "last",
+            5: "mid",
+            6: "",
+            "6b": "",
+        };
+
+        await check_items(cellValues);
+
+        let allCellValues = {
+            1: ["apple", "red", "up", "soft", "happy", "monday"],
+            2: ["banana", "purple", "down", "hard", "sad", "tuesday"],
+            3: ["grape", "black", "left", "smooth", "serious", "wednesday"],
+            4: [
+                "orange",
+                "green",
+                "right",
+                "prickly",
+                "determined",
+                "thursday",
+            ],
+            5: ["melon", "yellow", "middle", "rough", "impulsive", "friday"],
+            6: ["pear", "brown", "back", "dimpled", "passive", "saturday"],
+        };
+
+        let valueInd = -1;
+        for (let ssNumChange in spreadsheetNames) {
+            for (let ssIndChange in spreadsheetNames[ssNumChange]) {
+                let ssNameChange = spreadsheetNames[ssNumChange][ssIndChange];
+                valueInd++;
+
+                for (let cellNum in allCellValues) {
+                    let cLoc = cellLocations[cellNum][ssNumChange];
+                    let effectiveNum =
+                        cellNum === "6" && ssNumChange === "1" ? "6b" : cellNum;
+                    await changeSpreadsheetText({
+                        componentIdx: await resolvePathToNodeIdx(ssNameChange),
+                        row: cLoc[0],
+                        column: cLoc[1],
+                        prevText: cellValues[effectiveNum],
+                        text: allCellValues[cellNum][valueInd],
+                        core,
+                    });
+                    cellValues[effectiveNum] = allCellValues[cellNum][valueInd];
+                }
+
+                await check_items(cellValues);
+            }
+        }
+    });
 
     it("build spreadsheet from cells and rows", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

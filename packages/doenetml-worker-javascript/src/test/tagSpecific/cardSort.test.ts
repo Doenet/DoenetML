@@ -116,7 +116,7 @@ function warningCodes(core: any) {
     return getDiagnosticsByType(core).warnings.map((w: any) => w.code);
 }
 
-describe("CardSort renderer", () => {
+describe("CardSort renderer", { tags: ["internal"] }, () => {
     it("is drawn by <matching>'s renderer", () => {
         // There is no cardSort renderer; the matching renderer has the open
         // mode.
@@ -124,7 +124,7 @@ describe("CardSort renderer", () => {
     });
 });
 
-describe("restorePileOfCard", () => {
+describe("restorePileOfCard", { tags: ["internal"] }, () => {
     it("keeps one positive whole pile number per card, else the pool", () => {
         expect(restorePileOfCard([[1], [], [2], [1]], 4)).eqls([1, 0, 2, 1]);
         // more than one value, a non-integer, below 1, not a list
@@ -144,93 +144,103 @@ describe("restorePileOfCard", () => {
 });
 
 describe("CardSort tag tests @group1", async () => {
-    it("structure: <pile> and <card> unwrap through <match> and <premise>; the key", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(`shuffleOrder="false"`),
-        });
-        const sIdx = await resolvePathToNodeIdx("s");
-        const sv = await stateValuesOf(core, sIdx);
-
-        expect(sv.numPremises).eq(6);
-        expect(sv.premiseTexts).eqls(["a1", "a2", "b1", "b2", "b3", "c"]);
-        // each pile a key pile, the loose card a pile of its own
-        expect(sv.correctMatches).eqls([[1], [1], [2], [2], [2], [3]]);
-        expect(sv.numKeyPiles).eq(3);
-        expect(sv.matchPartial).eq(false);
-        expect(sv.showNumPiles).eq(false);
-        expect(sv.poolLabel).eq("Cards");
-        expect(sv.pilesLabel).eq("Piles");
-        expect(sv.premisesLabel).eq("Cards");
-        expect(sv.responsesLabel).eq("Piles");
-        expect(sv.allowMultipleMatches).eq(false);
-        expect(sv.openSort).eq(true);
-        expect(sv.numPilesMade).eq(0);
-        expect(sv.currentResponses).eqls([0, 0, 0, 0, 0, 0]);
-        // nothing placed: nothing is right
-        expect(sv.creditAchievedIfSubmit).eq(0);
-
-        // the cards are the card sort's children; no pile is
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const childTypes = (stateVariables[sIdx] as any).activeChildren.map(
-            (child: any) => child.componentType,
-        );
-        expect(childTypes.filter((t: string) => t === "card").length).eq(6);
-        expect(childTypes).not.toContain("pile");
-
-        expect(warningCodes(core)).eqls([]);
-        expect(getDiagnosticsByType(core).accessibility.length).eq(0);
-        expect(getDiagnosticsByType(core).errors.length).eq(0);
-
-        // the renderer is told nothing of the key
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        const rendered = rendererState[sIdx].stateValues;
-        for (const leaky of [
-            "correctMatches",
-            "numKeyPiles",
-            "matchState",
-            "pileOfCard",
-            "matchedResponses",
-            "premiseOrder",
-            "premiseChildIndices",
-            "premiseTexts",
-            "activePremiseIndices",
-            "currentResponses",
-        ]) {
-            expect(rendered[leaky], leaky).eq(undefined);
-        }
-        expect(rendered.openSort).eq(true);
-        expect(rendered.piles).eqls([]);
-        expect(rendered.numPilesHint).eq(null);
-        for (const child of rendererState[sIdx].childrenInstructions) {
-            const cardState = rendererState[child.componentIdx].stateValues;
-            expect(cardState.matchGroup).eq(undefined);
-        }
-    });
-
-    it("cards a composite makes inside a <pile> belong to that pile", async () => {
-        const b = `<pile><card>b1</card><card>b2</card></pile>`;
-        for (const [label, pileA] of [
-            [
-                "repeat",
-                `<pile><repeat for="1 2" valueName="v"><card>a$v</card></repeat></pile>`,
-            ],
-            [
-                "group",
-                `<pile><group><card>a1</card><card>a2</card></group></pile>`,
-            ],
-            [
-                "conditionalContent",
-                `<pile><conditionalContent condition="true"><card>a1</card></conditionalContent><card>a2</card></pile>`,
-            ],
-            ["reference", `<pile>$c0<card>a2</card></pile>`],
-            [
-                "repeat beside a card",
-                `<pile><card>a1</card><repeat for="2" valueName="v"><card>a$v</card></repeat></pile>`,
-            ],
-        ]) {
+    it(
+        "structure: <pile> and <card> unwrap through <match> and <premise>; the key",
+        { tags: ["internal"] },
+        async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+                doenetML: equal(`shuffleOrder="false"`),
+            });
+            const sIdx = await resolvePathToNodeIdx("s");
+            const sv = await stateValuesOf(core, sIdx);
+
+            expect(sv.numPremises).eq(6);
+            expect(sv.premiseTexts).eqls(["a1", "a2", "b1", "b2", "b3", "c"]);
+            // each pile a key pile, the loose card a pile of its own
+            expect(sv.correctMatches).eqls([[1], [1], [2], [2], [2], [3]]);
+            expect(sv.numKeyPiles).eq(3);
+            expect(sv.matchPartial).eq(false);
+            expect(sv.showNumPiles).eq(false);
+            expect(sv.poolLabel).eq("Cards");
+            expect(sv.pilesLabel).eq("Piles");
+            expect(sv.premisesLabel).eq("Cards");
+            expect(sv.responsesLabel).eq("Piles");
+            expect(sv.allowMultipleMatches).eq(false);
+            expect(sv.openSort).eq(true);
+            expect(sv.numPilesMade).eq(0);
+            expect(sv.currentResponses).eqls([0, 0, 0, 0, 0, 0]);
+            // nothing placed: nothing is right
+            expect(sv.creditAchievedIfSubmit).eq(0);
+
+            // the cards are the card sort's children; no pile is
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const childTypes = (stateVariables[sIdx] as any).activeChildren.map(
+                (child: any) => child.componentType,
+            );
+            expect(childTypes.filter((t: string) => t === "card").length).eq(6);
+            expect(childTypes).not.toContain("pile");
+
+            expect(warningCodes(core)).eqls([]);
+            expect(getDiagnosticsByType(core).accessibility.length).eq(0);
+            expect(getDiagnosticsByType(core).errors.length).eq(0);
+
+            // the renderer is told nothing of the key
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            const rendered = rendererState[sIdx].stateValues;
+            for (const leaky of [
+                "correctMatches",
+                "numKeyPiles",
+                "matchState",
+                "pileOfCard",
+                "matchedResponses",
+                "premiseOrder",
+                "premiseChildIndices",
+                "premiseTexts",
+                "activePremiseIndices",
+                "currentResponses",
+            ]) {
+                expect(rendered[leaky], leaky).eq(undefined);
+            }
+            expect(rendered.openSort).eq(true);
+            expect(rendered.piles).eqls([]);
+            expect(rendered.numPilesHint).eq(null);
+            for (const child of rendererState[sIdx].childrenInstructions) {
+                const cardState = rendererState[child.componentIdx].stateValues;
+                expect(cardState.matchGroup).eq(undefined);
+            }
+        },
+    );
+
+    it(
+        "cards a composite makes inside a <pile> belong to that pile",
+        { tags: ["internal"] },
+        async () => {
+            const b = `<pile><card>b1</card><card>b2</card></pile>`;
+            for (const [label, pileA] of [
+                [
+                    "repeat",
+                    `<pile><repeat for="1 2" valueName="v"><card>a$v</card></repeat></pile>`,
+                ],
+                [
+                    "group",
+                    `<pile><group><card>a1</card><card>a2</card></group></pile>`,
+                ],
+                [
+                    "conditionalContent",
+                    `<pile><conditionalContent condition="true"><card>a1</card></conditionalContent><card>a2</card></pile>`,
+                ],
+                ["reference", `<pile>$c0<card>a2</card></pile>`],
+                [
+                    "repeat beside a card",
+                    `<pile><card>a1</card><repeat for="2" valueName="v"><card>a$v</card></repeat></pile>`,
+                ],
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <setup><card name="c0">a1</card></setup>
     <cardSort name="s" shuffleOrder="false" matchPartial>
         <label>Sort</label>
@@ -238,154 +248,181 @@ describe("CardSort tag tests @group1", async () => {
         ${b}
         <card>c</card>
     </cardSort>`,
-            });
-            const componentIdx = await resolvePathToNodeIdx("s");
-            const sv = await stateValuesOf(core, componentIdx);
-            expect(sv.premiseTexts, label).eqls(["a1", "a2", "b1", "b2", "c"]);
-            expect(sv.correctMatches, label).eqls([[1], [1], [2], [2], [3]]);
-            // no warning that the pile is empty or holds something else
-            expect(warningCodes(core), label).eqls([]);
+                });
+                const componentIdx = await resolvePathToNodeIdx("s");
+                const sv = await stateValuesOf(core, componentIdx);
+                expect(sv.premiseTexts, label).eqls([
+                    "a1",
+                    "a2",
+                    "b1",
+                    "b2",
+                    "c",
+                ]);
+                expect(sv.correctMatches, label).eqls([
+                    [1],
+                    [1],
+                    [2],
+                    [2],
+                    [3],
+                ]);
+                // no warning that the pile is empty or holds something else
+                expect(warningCodes(core), label).eqls([]);
 
-            for (const [card, pile] of [
-                [1, "new"],
-                [2, 1],
-                [3, "new"],
-                [4, 2],
-                [5, "new"],
-            ] as [number, number | string][]) {
-                await setPile({ core, componentIdx, card, pile });
+                for (const [card, pile] of [
+                    [1, "new"],
+                    [2, 1],
+                    [3, "new"],
+                    [4, 2],
+                    [5, "new"],
+                ] as [number, number | string][]) {
+                    await setPile({ core, componentIdx, card, pile });
+                }
+                expect(
+                    (await stateValuesOf(core, componentIdx))
+                        .creditAchievedIfSubmit,
+                    label,
+                ).eq(1);
             }
-            expect(
-                (await stateValuesOf(core, componentIdx))
-                    .creditAchievedIfSubmit,
-                label,
-            ).eq(1);
-        }
 
-        // a pile inside a pile still keeps its own cards together
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // a pile inside a pile still keeps its own cards together
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <cardSort name="s" shuffleOrder="false">
         <label>Sort</label>
         <pile><card>a</card><pile><card>b1</card><card>b2</card></pile></pile>
     </cardSort>`,
-        });
-        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("s"));
-        expect(sv.correctMatches).eqls([[1], [2], [2]]);
-        expect(warningCodes(core)).toContain("doenet-w0247");
-    });
+            });
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("s"),
+            );
+            expect(sv.correctMatches).eqls([[1], [2], [2]]);
+            expect(warningCodes(core)).toContain("doenet-w0247");
+        },
+    );
 
-    it("a card copied out of a <pile> is a pile of its own", async () => {
-        // written outside the pile, extending a card inside it: where it is
-        // written decides, as for a premise copied out of a <match>
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a card copied out of a <pile> is a pile of its own",
+        { tags: ["internal"] },
+        async () => {
+            // written outside the pile, extending a card inside it: where it is
+            // written decides, as for a premise copied out of a <match>
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <cardSort name="s" shuffleOrder="false">
         <label>Sort</label>
         <pile><card name="c">a</card><card>b</card></pile>
         <card extend="$c" />
     </cardSort>`,
-        });
-        const sv = await stateValuesOf(core, await resolvePathToNodeIdx("s"));
-        expect(sv.premiseTexts).eqls(["a", "b", "a"]);
-        expect(sv.correctMatches).eqls([[1], [1], [2]]);
-        expect(sv.numKeyPiles).eq(2);
-    });
-
-    it("setMatch in open mode: new piles take the smallest free number, nothing renumbers", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(`shuffleOrder="false"`),
-        });
-        const sIdx = await resolvePathToNodeIdx("s");
-        const componentIdx = sIdx;
-
-        await setPile({ core, componentIdx, card: 1, pile: "new" });
-        await setPile({ core, componentIdx, card: 3, pile: "new" });
-        await setPile({ core, componentIdx, card: 4, pile: 2 });
-        let sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([1, 0, 2, 2, 0, 0]);
-        expect(sv.matchState).eqls([[1], [], [2], [2], [], []]);
-        expect(sv.piles).eqls([
-            { pile: 1, cardSlots: [1] },
-            { pile: 2, cardSlots: [3, 4] },
-        ]);
-        expect(sv.numPilesMade).eq(2);
-
-        // a pile no card is in, the pool's 0, a non-integer: ignored
-        for (const pile of [7, 0, -1, 1.5, "2", undefined]) {
-            await setPile({
-                core,
-                componentIdx,
-                card: 2,
-                pile: pile as any,
             });
-        }
-        // cards are named by display slot only: an authored index, or a
-        // matching-style response slot, is ignored
-        for (const args of [
-            { premise: 2, pile: 1 },
-            { premise: 2, pile: "new" },
-            { premiseSlot: 2, responseSlot: 1 },
-        ]) {
+            const sv = await stateValuesOf(
+                core,
+                await resolvePathToNodeIdx("s"),
+            );
+            expect(sv.premiseTexts).eqls(["a", "b", "a"]);
+            expect(sv.correctMatches).eqls([[1], [1], [2]]);
+            expect(sv.numKeyPiles).eq(2);
+        },
+    );
+
+    it(
+        "setMatch in open mode: new piles take the smallest free number, nothing renumbers",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(`shuffleOrder="false"`),
+            });
+            const sIdx = await resolvePathToNodeIdx("s");
+            const componentIdx = sIdx;
+
+            await setPile({ core, componentIdx, card: 1, pile: "new" });
+            await setPile({ core, componentIdx, card: 3, pile: "new" });
+            await setPile({ core, componentIdx, card: 4, pile: 2 });
+            let sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([1, 0, 2, 2, 0, 0]);
+            expect(sv.matchState).eqls([[1], [], [2], [2], [], []]);
+            expect(sv.piles).eqls([
+                { pile: 1, cardSlots: [1] },
+                { pile: 2, cardSlots: [3, 4] },
+            ]);
+            expect(sv.numPilesMade).eq(2);
+
+            // a pile no card is in, the pool's 0, a non-integer: ignored
+            for (const pile of [7, 0, -1, 1.5, "2", undefined]) {
+                await setPile({
+                    core,
+                    componentIdx,
+                    card: 2,
+                    pile: pile as any,
+                });
+            }
+            // cards are named by display slot only: an authored index, or a
+            // matching-style response slot, is ignored
+            for (const args of [
+                { premise: 2, pile: 1 },
+                { premise: 2, pile: "new" },
+                { premiseSlot: 2, responseSlot: 1 },
+            ]) {
+                await core.requestAction({
+                    componentIdx,
+                    actionName: "setMatch",
+                    args,
+                });
+            }
             await core.requestAction({
                 componentIdx,
-                actionName: "setMatch",
-                args,
+                actionName: "setMatchWith",
+                args: { premise: 2, ontoPremise: 1 },
             });
-        }
-        await core.requestAction({
-            componentIdx,
-            actionName: "setMatchWith",
-            args: { premise: 2, ontoPremise: 1 },
-        });
-        // a card alone in its pile cannot join itself
-        await setPile({ core, componentIdx, card: 1, pile: 1 });
-        // a card alone in its pile moved to "new" stays where it is
-        await setPile({ core, componentIdx, card: 1, pile: "new" });
-        sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([1, 0, 2, 2, 0, 0]);
+            // a card alone in its pile cannot join itself
+            await setPile({ core, componentIdx, card: 1, pile: 1 });
+            // a card alone in its pile moved to "new" stays where it is
+            await setPile({ core, componentIdx, card: 1, pile: "new" });
+            sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([1, 0, 2, 2, 0, 0]);
 
-        // back to the pool: pile 1 is empty and simply gone; pile 2 keeps
-        // its number
-        await setPile({ core, componentIdx, card: 1, matched: false });
-        sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([0, 0, 2, 2, 0, 0]);
-        expect(sv.piles).eqls([{ pile: 2, cardSlots: [3, 4] }]);
-        expect(sv.numPilesMade).eq(1);
-        // returning a card in the pool to the pool changes nothing
-        await setPile({ core, componentIdx, card: 1, matched: false });
+            // back to the pool: pile 1 is empty and simply gone; pile 2 keeps
+            // its number
+            await setPile({ core, componentIdx, card: 1, matched: false });
+            sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([0, 0, 2, 2, 0, 0]);
+            expect(sv.piles).eqls([{ pile: 2, cardSlots: [3, 4] }]);
+            expect(sv.numPilesMade).eq(1);
+            // returning a card in the pool to the pool changes nothing
+            await setPile({ core, componentIdx, card: 1, matched: false });
 
-        // the next new pile takes 1, the smallest free; then 3
-        await setPile({ core, componentIdx, card: 6, pile: "new" });
-        await setPile({ core, componentIdx, card: 5, pile: "new" });
-        sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([0, 0, 2, 2, 3, 1]);
-        expect(sv.piles.map((p: any) => p.pile)).eqls([1, 2, 3]);
+            // the next new pile takes 1, the smallest free; then 3
+            await setPile({ core, componentIdx, card: 6, pile: "new" });
+            await setPile({ core, componentIdx, card: 5, pile: "new" });
+            sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([0, 0, 2, 2, 3, 1]);
+            expect(sv.piles.map((p: any) => p.pile)).eqls([1, 2, 3]);
 
-        // moving a card out of a pile of several to "new"
-        await setPile({ core, componentIdx, card: 4, pile: "new" });
-        sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([0, 0, 2, 4, 3, 1]);
+            // moving a card out of a pile of several to "new"
+            await setPile({ core, componentIdx, card: 4, pile: "new" });
+            sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([0, 0, 2, 4, 3, 1]);
 
-        // emptying pile 2 leaves 1, 3, 4 as they are
-        await setPile({ core, componentIdx, card: 3, pile: 4 });
-        sv = await stateValuesOf(core, sIdx);
-        expect(sv.currentResponses).eqls([0, 0, 4, 4, 3, 1]);
-        expect(sv.piles.map((p: any) => p.pile)).eqls([1, 3, 4]);
+            // emptying pile 2 leaves 1, 3, 4 as they are
+            await setPile({ core, componentIdx, card: 3, pile: 4 });
+            sv = await stateValuesOf(core, sIdx);
+            expect(sv.currentResponses).eqls([0, 0, 4, 4, 3, 1]);
+            expect(sv.piles.map((p: any) => p.pile)).eqls([1, 3, 4]);
 
-        // slots out of range or not whole numbers are ignored
-        for (const premiseSlot of [0, 7, 1.5, "1"]) {
-            await setPile({
-                core,
-                componentIdx,
-                premiseSlot: premiseSlot as any,
-                pile: "new",
-            });
-        }
-        expect((await stateValuesOf(core, sIdx)).currentResponses).eqls([
-            0, 0, 4, 4, 3, 1,
-        ]);
-    });
+            // slots out of range or not whole numbers are ignored
+            for (const premiseSlot of [0, 7, 1.5, "1"]) {
+                await setPile({
+                    core,
+                    componentIdx,
+                    premiseSlot: premiseSlot as any,
+                    pile: "new",
+                });
+            }
+            expect((await stateValuesOf(core, sIdx)).currentResponses).eqls([
+                0, 0, 4, 4, 3, 1,
+            ]);
+        },
+    );
 
     it(`"new" on a card already alone in its pile changes nothing`, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -464,23 +501,29 @@ describe("CardSort tag tests @group1", async () => {
         );
     });
 
-    it("Reset puts every card in the pool", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(),
-        });
-        const componentIdx = await resolvePathToNodeIdx("s");
-        await sortCorrectly(core, componentIdx);
-        expect((await stateValuesOf(core, componentIdx)).numPilesMade).eq(3);
-        await clearMatches({ componentIdx, core });
-        const sv = await stateValuesOf(core, componentIdx);
-        expect(sv.currentResponses).eqls([0, 0, 0, 0, 0, 0]);
-        expect(sv.piles).eqls([]);
-        // and the numbers start again from 1
-        await setPile({ core, componentIdx, card: 5, pile: "new" });
-        expect((await stateValuesOf(core, componentIdx)).currentResponses).eqls(
-            [0, 0, 0, 0, 1, 0],
-        );
-    });
+    it(
+        "Reset puts every card in the pool",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(),
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            await sortCorrectly(core, componentIdx);
+            expect((await stateValuesOf(core, componentIdx)).numPilesMade).eq(
+                3,
+            );
+            await clearMatches({ componentIdx, core });
+            const sv = await stateValuesOf(core, componentIdx);
+            expect(sv.currentResponses).eqls([0, 0, 0, 0, 0, 0]);
+            expect(sv.piles).eqls([]);
+            // and the numbers start again from 1
+            await setPile({ core, componentIdx, card: 5, pile: "new" });
+            expect(
+                (await stateValuesOf(core, componentIdx)).currentResponses,
+            ).eqls([0, 0, 0, 0, 1, 0]);
+        },
+    );
 
     it("disabled and fixed: no action changes the piles", async () => {
         for (const attribute of ["disabled", "fixed"]) {
@@ -564,32 +607,36 @@ describe("CardSort tag tests @group1", async () => {
         expect(sv.creditAchievedIfSubmit).eq(1);
     });
 
-    it("the record pairs each pile number with the card's text", async () => {
-        const events: any[] = [];
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(),
-            sendEvent: (payload: any) => events.push(payload),
-        });
-        const componentIdx = await resolvePathToNodeIdx("s");
-        for (const [card, pile] of KEY.slice(0, 5)) {
-            await setPile({ core, componentIdx, card, pile });
-        }
-        await submitAnswer({ componentIdx, core });
-        await core.core!.processQueue.runExclusive(async () => {});
-        const submitted = events
-            .filter((e) => e.verb === "submitted")
-            .map((e) => JSON.parse(e.result));
-        expect(submitted.length).eq(1);
-        expect(submitted[0].response).eqls([1, 1, 2, 2, 2, 0]);
-        expect(submitted[0].responseText).eqls([
-            "pile 1: a1",
-            "pile 1: a2",
-            "pile 2: b1",
-            "pile 2: b2",
-            "pile 2: b3",
-            "no pile: c",
-        ]);
-    });
+    it(
+        "the record pairs each pile number with the card's text",
+        { tags: ["internal"] },
+        async () => {
+            const events: any[] = [];
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(),
+                sendEvent: (payload: any) => events.push(payload),
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            for (const [card, pile] of KEY.slice(0, 5)) {
+                await setPile({ core, componentIdx, card, pile });
+            }
+            await submitAnswer({ componentIdx, core });
+            await core.core!.processQueue.runExclusive(async () => {});
+            const submitted = events
+                .filter((e) => e.verb === "submitted")
+                .map((e) => JSON.parse(e.result));
+            expect(submitted.length).eq(1);
+            expect(submitted[0].response).eqls([1, 1, 2, 2, 2, 0]);
+            expect(submitted[0].responseText).eqls([
+                "pile 1: a1",
+                "pile 1: a2",
+                "pile 2: b1",
+                "pile 2: b2",
+                "pile 2: b3",
+                "no pile: c",
+            ]);
+        },
+    );
 
     it("poolLabel and pilesLabel set the two column headings", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -637,83 +684,91 @@ describe("CardSort tag tests @group1", async () => {
         expect(sv.creditAchieved).closeTo(4 / 6, 1e-12);
     });
 
-    it("showNumPiles tells the renderer the number of piles in the key", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(`showNumPiles`),
-        });
-        const sIdx = await resolvePathToNodeIdx("s");
-        const rendererState = (core as any).core.rendererInstructionBuilder
-            .rendererState;
-        expect(rendererState[sIdx].stateValues.numPilesHint).eq(3);
-    });
+    it(
+        "showNumPiles tells the renderer the number of piles in the key",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: equal(`showNumPiles`),
+            });
+            const sIdx = await resolvePathToNodeIdx("s");
+            const rendererState = (core as any).core.rendererInstructionBuilder
+                .rendererState;
+            expect(rendererState[sIdx].stateValues.numPilesHint).eq(3);
+        },
+    );
 
-    it("hidden cards take no part; a pile with only hidden cards keeps its number", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "hidden cards take no part; a pile with only hidden cards keeps its number",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     <cardSort name="s" shuffleOrder="false" matchPartial>
         <label>Sort</label>
         <pile><card>a1</card><card>a2</card></pile>
         <pile><card>b1</card><card hide="$h">b2</card></pile>
     </cardSort>`,
-        });
-        const componentIdx = await resolvePathToNodeIdx("s");
-        const hIdx = await resolvePathToNodeIdx("h");
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            const hIdx = await resolvePathToNodeIdx("h");
 
-        // b2 alone in pile 1, a1 and a2 in pile 2
-        await setPile({ core, componentIdx, card: 4, pile: "new" });
-        await setPile({ core, componentIdx, card: 1, pile: "new" });
-        await setPile({ core, componentIdx, card: 2, pile: 2 });
-        let sv = await stateValuesOf(core, componentIdx);
-        expect(sv.currentResponses).eqls([2, 2, 0, 1]);
+            // b2 alone in pile 1, a1 and a2 in pile 2
+            await setPile({ core, componentIdx, card: 4, pile: "new" });
+            await setPile({ core, componentIdx, card: 1, pile: "new" });
+            await setPile({ core, componentIdx, card: 2, pile: 2 });
+            let sv = await stateValuesOf(core, componentIdx);
+            expect(sv.currentResponses).eqls([2, 2, 0, 1]);
 
-        // hide b2: pile 1 is not shown, and is not offered or taken
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: hIdx,
-            core,
-        });
-        sv = await stateValuesOf(core, componentIdx);
-        expect(sv.activePremiseIndices).eqls([1, 2, 3]);
-        expect(sv.currentResponses).eqls([2, 2, 0, 0]);
-        expect(sv.piles.map((p: any) => p.pile)).eqls([2]);
-        expect(sv.numPilesMade).eq(1);
-        expect(sv.correctMatches).eqls([[1], [1], [2], []]);
-        // b1 alone, as the key says once b2 is hidden: full credit. Pile 1,
-        // b2's, cannot be joined while it is not shown.
-        await setPile({ core, componentIdx, card: 3, pile: 1 });
-        sv = await stateValuesOf(core, componentIdx);
-        expect(sv.currentResponses).eqls([2, 2, 0, 0]);
-        await setPile({ core, componentIdx, card: 3, pile: "new" });
-        sv = await stateValuesOf(core, componentIdx);
-        // 1 is still b2's
-        expect(sv.currentResponses).eqls([2, 2, 3, 0]);
-        expect(sv.creditAchievedIfSubmit).eq(1);
-        // a hidden card cannot be moved
-        await setPile({ core, componentIdx, card: 4, pile: 3 });
-        await setMatchWith({ core, componentIdx, card: 3, ontoCard: 4 });
-        expect((await stateValuesOf(core, componentIdx)).matchState).eqls([
-            [2],
-            [2],
-            [3],
-            [1],
-        ]);
+            // hide b2: pile 1 is not shown, and is not offered or taken
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: hIdx,
+                core,
+            });
+            sv = await stateValuesOf(core, componentIdx);
+            expect(sv.activePremiseIndices).eqls([1, 2, 3]);
+            expect(sv.currentResponses).eqls([2, 2, 0, 0]);
+            expect(sv.piles.map((p: any) => p.pile)).eqls([2]);
+            expect(sv.numPilesMade).eq(1);
+            expect(sv.correctMatches).eqls([[1], [1], [2], []]);
+            // b1 alone, as the key says once b2 is hidden: full credit. Pile 1,
+            // b2's, cannot be joined while it is not shown.
+            await setPile({ core, componentIdx, card: 3, pile: 1 });
+            sv = await stateValuesOf(core, componentIdx);
+            expect(sv.currentResponses).eqls([2, 2, 0, 0]);
+            await setPile({ core, componentIdx, card: 3, pile: "new" });
+            sv = await stateValuesOf(core, componentIdx);
+            // 1 is still b2's
+            expect(sv.currentResponses).eqls([2, 2, 3, 0]);
+            expect(sv.creditAchievedIfSubmit).eq(1);
+            // a hidden card cannot be moved
+            await setPile({ core, componentIdx, card: 4, pile: 3 });
+            await setMatchWith({ core, componentIdx, card: 3, ontoCard: 4 });
+            expect((await stateValuesOf(core, componentIdx)).matchState).eqls([
+                [2],
+                [2],
+                [3],
+                [1],
+            ]);
 
-        // show b2 again: it is back in pile 1
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: hIdx,
-            core,
-        });
-        sv = await stateValuesOf(core, componentIdx);
-        expect(sv.currentResponses).eqls([2, 2, 3, 1]);
-        expect(sv.piles.map((p: any) => p.pile)).eqls([1, 2, 3]);
-        // b1 and b2 each alone, where the key puts them together: only a1
-        // and a2 would not have to move
-        expect(sv.creditAchievedIfSubmit).eq(0.5);
-    });
+            // show b2 again: it is back in pile 1
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: hIdx,
+                core,
+            });
+            sv = await stateValuesOf(core, componentIdx);
+            expect(sv.currentResponses).eqls([2, 2, 3, 1]);
+            expect(sv.piles.map((p: any) => p.pile)).eqls([1, 2, 3]);
+            // b1 and b2 each alone, where the key puts them together: only a1
+            // and a2 would not have to move
+            expect(sv.creditAchievedIfSubmit).eq(0.5);
+        },
+    );
 
-    it("diagnostics", async () => {
+    it("diagnostics", { tags: ["internal"] }, async () => {
         async function codesFor(doenetML: string) {
             const { core } = await createTestCore({ doenetML });
             return warningCodes(core);
@@ -845,78 +900,82 @@ describe("CardSort tag tests @group1", async () => {
         expect(await codesFor(equal())).eqls([]);
     });
 
-    it("variants: the cards are shuffled per variant, and the saved piles survive another shuffle", async () => {
-        const seen = new Set<string>();
-        for (const requestedVariantIndex of [1, 2, 3, 4, 5]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: equal(),
-                requestedVariantIndex,
-            });
-            const sv = await stateValuesOf(
-                core,
-                await resolvePathToNodeIdx("s"),
-            );
-            expect([...sv.premiseOrder].sort()).eqls([1, 2, 3, 4, 5, 6]);
-            expect(sv.generatedVariantInfo.indices).eqls(sv.premiseOrder);
-            seen.add(sv.premiseOrder.join(","));
-        }
-        expect(seen.size).eq(5);
+    it(
+        "variants: the cards are shuffled per variant, and the saved piles survive another shuffle",
+        { tags: ["internal"] },
+        async () => {
+            const seen = new Set<string>();
+            for (const requestedVariantIndex of [1, 2, 3, 4, 5]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: equal(),
+                    requestedVariantIndex,
+                });
+                const sv = await stateValuesOf(
+                    core,
+                    await resolvePathToNodeIdx("s"),
+                );
+                expect([...sv.premiseOrder].sort()).eqls([1, 2, 3, 4, 5, 6]);
+                expect(sv.generatedVariantInfo.indices).eqls(sv.premiseOrder);
+                seen.add(sv.premiseOrder.join(","));
+            }
+            expect(seen.size).eq(5);
 
-        const first = await createTestCore({
-            doenetML: equal(),
-            requestedVariantIndex: 1,
-        });
-        const sIdx = await first.resolvePathToNodeIdx("s");
-        await sortCorrectly(first.core, sIdx);
-        await setPile({
-            core: first.core,
-            componentIdx: sIdx,
-            card: 2,
-            matched: false,
-        });
-        await first.core.saveImmediately();
-        const saved = first.scoreState.state;
-
-        for (const requestedVariantIndex of [1, 2]) {
-            const reloaded = await createTestCore({
+            const first = await createTestCore({
                 doenetML: equal(),
-                requestedVariantIndex,
-                initialState: saved,
+                requestedVariantIndex: 1,
             });
-            const sv = await stateValuesOf(
-                reloaded.core,
-                await reloaded.resolvePathToNodeIdx("s"),
-            );
-            // the piles are kept by card, whatever the display order
-            expect(sv.currentResponses).eqls([1, 0, 2, 2, 2, 3]);
-            const slotOf = (p: number) => sv.premiseOrder.indexOf(p) + 1;
-            expect(sv.piles).eqls([
-                { pile: 1, cardSlots: [slotOf(1)] },
-                {
-                    pile: 2,
-                    cardSlots: [slotOf(3), slotOf(4), slotOf(5)].sort(
-                        (a, b) => a - b,
-                    ),
-                },
-                { pile: 3, cardSlots: [slotOf(6)] },
-            ]);
-            // and a new pile still takes the smallest free number
+            const sIdx = await first.resolvePathToNodeIdx("s");
+            await sortCorrectly(first.core, sIdx);
             await setPile({
-                core: reloaded.core,
-                componentIdx: await reloaded.resolvePathToNodeIdx("s"),
+                core: first.core,
+                componentIdx: sIdx,
                 card: 2,
-                pile: "new",
+                matched: false,
             });
-            expect(
-                (
-                    await stateValuesOf(
-                        reloaded.core,
-                        await reloaded.resolvePathToNodeIdx("s"),
-                    )
-                ).currentResponses,
-            ).eqls([1, 4, 2, 2, 2, 3]);
-        }
-    });
+            await first.core.saveImmediately();
+            const saved = first.scoreState.state;
+
+            for (const requestedVariantIndex of [1, 2]) {
+                const reloaded = await createTestCore({
+                    doenetML: equal(),
+                    requestedVariantIndex,
+                    initialState: saved,
+                });
+                const sv = await stateValuesOf(
+                    reloaded.core,
+                    await reloaded.resolvePathToNodeIdx("s"),
+                );
+                // the piles are kept by card, whatever the display order
+                expect(sv.currentResponses).eqls([1, 0, 2, 2, 2, 3]);
+                const slotOf = (p: number) => sv.premiseOrder.indexOf(p) + 1;
+                expect(sv.piles).eqls([
+                    { pile: 1, cardSlots: [slotOf(1)] },
+                    {
+                        pile: 2,
+                        cardSlots: [slotOf(3), slotOf(4), slotOf(5)].sort(
+                            (a, b) => a - b,
+                        ),
+                    },
+                    { pile: 3, cardSlots: [slotOf(6)] },
+                ]);
+                // and a new pile still takes the smallest free number
+                await setPile({
+                    core: reloaded.core,
+                    componentIdx: await reloaded.resolvePathToNodeIdx("s"),
+                    card: 2,
+                    pile: "new",
+                });
+                expect(
+                    (
+                        await stateValuesOf(
+                            reloaded.core,
+                            await reloaded.resolvePathToNodeIdx("s"),
+                        )
+                    ).currentResponses,
+                ).eqls([1, 4, 2, 2, 2, 3]);
+            }
+        },
+    );
 
     it("restore rules: bad entries go to the pool; another number of cards puts all in the pool", async () => {
         const first = await createTestCore({ doenetML: equal() });
@@ -1003,72 +1062,82 @@ describe("CardSort tag tests @group1", async () => {
         return slotOnly;
     }
 
-    it("the markup and the slot values do not depend on the order the cards were written in", async () => {
-        // The same key written in two orders. For each display order, the
-        // slot-facing values and what each slot draws must be the same.
-        const writtenA = `
+    it(
+        "the markup and the slot values do not depend on the order the cards were written in",
+        { tags: ["internal"] },
+        async () => {
+            // The same key written in two orders. For each display order, the
+            // slot-facing values and what each slot draws must be the same.
+            const writtenA = `
     <cardSort name="s">
         <label>Sort</label>
         <pile><card><p>x <m>1</m></p></card><card><p>y</p></card></pile>
         <card><p>z</p></card>
     </cardSort>`;
-        const writtenB = `
+            const writtenB = `
     <cardSort name="s">
         <label>Sort</label>
         <card><p>z</p></card>
         <pile><card><p>y</p></card><card><p>x <m>1</m></p></card></pile>
     </cardSort>`;
 
-        async function views(doenetML: string) {
-            const result = new Map<string, any>();
-            for (
-                let requestedVariantIndex = 1;
-                requestedVariantIndex <= 6;
-                requestedVariantIndex++
-            ) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML,
-                    requestedVariantIndex,
-                });
-                const sIdx = await resolvePathToNodeIdx("s");
-                // The same piles by slot: the second shown in a new pile,
-                // then the third dropped onto it.
-                await core.requestAction({
-                    componentIdx: sIdx,
-                    actionName: "setMatch",
-                    args: { premiseSlot: 2, pile: "new" },
-                });
-                await core.requestAction({
-                    componentIdx: sIdx,
-                    actionName: "setMatchWith",
-                    args: { premiseSlot: 3, ontoPremiseSlot: 2 },
-                });
-                const slotOnly = await checkMarkupFacing(core, sIdx);
-                result.set(slotOnly.premiseSlotTexts.join("|"), slotOnly);
+            async function views(doenetML: string) {
+                const result = new Map<string, any>();
+                for (
+                    let requestedVariantIndex = 1;
+                    requestedVariantIndex <= 6;
+                    requestedVariantIndex++
+                ) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML,
+                            requestedVariantIndex,
+                        },
+                    );
+                    const sIdx = await resolvePathToNodeIdx("s");
+                    // The same piles by slot: the second shown in a new pile,
+                    // then the third dropped onto it.
+                    await core.requestAction({
+                        componentIdx: sIdx,
+                        actionName: "setMatch",
+                        args: { premiseSlot: 2, pile: "new" },
+                    });
+                    await core.requestAction({
+                        componentIdx: sIdx,
+                        actionName: "setMatchWith",
+                        args: { premiseSlot: 3, ontoPremiseSlot: 2 },
+                    });
+                    const slotOnly = await checkMarkupFacing(core, sIdx);
+                    result.set(slotOnly.premiseSlotTexts.join("|"), slotOnly);
+                }
+                return result;
             }
-            return result;
-        }
 
-        const viewsA = await views(writtenA);
-        const viewsB = await views(writtenB);
-        // 3! display orders, each reached in both
-        expect(viewsA.size).eq(6);
-        expect([...viewsB.keys()].sort()).eqls([...viewsA.keys()].sort());
-        for (const [order, view] of viewsA) {
-            expect(viewsB.get(order), order).eqls(view);
-            expect(view.piles).eqls([{ pile: 1, cardSlots: [2, 3] }]);
-        }
-    });
+            const viewsA = await views(writtenA);
+            const viewsB = await views(writtenB);
+            // 3! display orders, each reached in both
+            expect(viewsA.size).eq(6);
+            expect([...viewsB.keys()].sort()).eqls([...viewsA.keys()].sort());
+            for (const [order, view] of viewsA) {
+                expect(viewsB.get(order), order).eqls(view);
+                expect(view.piles).eqls([{ pile: 1, cardSlots: [2, 3] }]);
+            }
+        },
+    );
 
-    it("a stray list child does not move the cards out of their slots", async () => {
-        for (const stray of [
-            `<numberList>1 2</numberList>`,
-            `$nl`,
-            `<textList>a b c</textList>`,
-        ]) {
-            for (const requestedVariantIndex of [1, 2]) {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+    it(
+        "a stray list child does not move the cards out of their slots",
+        { tags: ["internal"] },
+        async () => {
+            for (const stray of [
+                `<numberList>1 2</numberList>`,
+                `$nl`,
+                `<textList>a b c</textList>`,
+            ]) {
+                for (const requestedVariantIndex of [1, 2]) {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <numberList name="nl">7 8 9</numberList>
     <cardSort name="s">
         <label>Sort</label>
@@ -1078,35 +1147,40 @@ describe("CardSort tag tests @group1", async () => {
         <card>c</card>
         <description><p>About</p></description>
     </cardSort>`,
-                    requestedVariantIndex,
-                });
-                const sIdx = await resolvePathToNodeIdx("s");
-                await checkMarkupFacing(core, sIdx);
-                const rendererState = (core as any).core
-                    .rendererInstructionBuilder.rendererState;
-                const { stateValues, childrenInstructions } =
-                    rendererState[sIdx];
-                expect(
-                    childrenInstructions[stateValues.descriptionChildInd]
-                        ?.componentType,
-                    stray,
-                ).eq("description");
-                // a move by slot moves the card shown in that slot
-                await core.requestAction({
-                    componentIdx: sIdx,
-                    actionName: "setMatch",
-                    args: { premiseSlot: 1, pile: "new" },
-                });
-                const sv = await stateValuesOf(core, sIdx);
-                expect(sv.currentResponses[sv.premiseOrder[0] - 1]).eq(1);
-                expect(sv.numPilesMade).eq(1);
+                            requestedVariantIndex,
+                        },
+                    );
+                    const sIdx = await resolvePathToNodeIdx("s");
+                    await checkMarkupFacing(core, sIdx);
+                    const rendererState = (core as any).core
+                        .rendererInstructionBuilder.rendererState;
+                    const { stateValues, childrenInstructions } =
+                        rendererState[sIdx];
+                    expect(
+                        childrenInstructions[stateValues.descriptionChildInd]
+                            ?.componentType,
+                        stray,
+                    ).eq("description");
+                    // a move by slot moves the card shown in that slot
+                    await core.requestAction({
+                        componentIdx: sIdx,
+                        actionName: "setMatch",
+                        args: { premiseSlot: 1, pile: "new" },
+                    });
+                    const sv = await stateValuesOf(core, sIdx);
+                    expect(sv.currentResponses[sv.premiseOrder[0] - 1]).eq(1);
+                    expect(sv.numPilesMade).eq(1);
+                }
             }
-        }
-    });
+        },
+    );
 
-    it("extend and copy keep the key, and it works inside select and repeat", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extend and copy keep the key, and it works inside select and repeat",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     ${equal()}
     <cardSort name="s2" extend="$s" />
     <cardSort name="s5" copy="$s" />
@@ -1121,46 +1195,51 @@ describe("CardSort tag tests @group1", async () => {
             .replace(/<p>.*<\/p>/s, "")}
     </repeat>
     `,
-        });
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        const untouched = [0, 0, 0, 0, 0, 0];
-        const sorted = [1, 1, 2, 2, 2, 3];
+            });
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            const untouched = [0, 0, 0, 0, 0, 0];
+            const sorted = [1, 1, 2, 2, 2, 3];
 
-        for (const path of ["s2", "s5", "sel.s3", "r[1].s4", "r[2].s4"]) {
-            const componentIdx = await resolvePathToNodeIdx(path);
-            let sv = await stateValuesOf(core, componentIdx);
-            expect(sv.correctMatches, path).eqls([
-                [1],
-                [1],
-                [2],
-                [2],
-                [2],
-                [3],
-            ]);
-            await sortCorrectly(core, componentIdx);
-            sv = await stateValuesOf(core, componentIdx);
-            expect(sv.currentResponses, path).eqls(sorted);
-            expect(sv.creditAchievedIfSubmit, path).eq(1);
-            if (path === "s2") {
-                // an extend shows the same card sort: one set of piles
-                expect(
-                    (await stateValuesOf(core, await resolvePathToNodeIdx("s")))
-                        .currentResponses,
-                ).eqls(sorted);
+            for (const path of ["s2", "s5", "sel.s3", "r[1].s4", "r[2].s4"]) {
+                const componentIdx = await resolvePathToNodeIdx(path);
+                let sv = await stateValuesOf(core, componentIdx);
+                expect(sv.correctMatches, path).eqls([
+                    [1],
+                    [1],
+                    [2],
+                    [2],
+                    [2],
+                    [3],
+                ]);
+                await sortCorrectly(core, componentIdx);
+                sv = await stateValuesOf(core, componentIdx);
+                expect(sv.currentResponses, path).eqls(sorted);
+                expect(sv.creditAchievedIfSubmit, path).eq(1);
+                if (path === "s2") {
+                    // an extend shows the same card sort: one set of piles
+                    expect(
+                        (
+                            await stateValuesOf(
+                                core,
+                                await resolvePathToNodeIdx("s"),
+                            )
+                        ).currentResponses,
+                    ).eqls(sorted);
+                }
+                if (path === "r[1].s4") {
+                    // each iteration has its own piles
+                    expect(
+                        (
+                            await stateValuesOf(
+                                core,
+                                await resolvePathToNodeIdx("r[2].s4"),
+                            )
+                        ).currentResponses,
+                    ).eqls(untouched);
+                }
             }
-            if (path === "r[1].s4") {
-                // each iteration has its own piles
-                expect(
-                    (
-                        await stateValuesOf(
-                            core,
-                            await resolvePathToNodeIdx("r[2].s4"),
-                        )
-                    ).currentResponses,
-                ).eqls(untouched);
-            }
-        }
-    });
+        },
+    );
 });
 
 describe("CardSort item feedback @group1", async () => {
@@ -1193,109 +1272,132 @@ describe("CardSort item feedback @group1", async () => {
         return sv.itemFeedback;
     }
 
-    it("marks the placed cards that would have to move, by display slot; any move clears them", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: equal(`showItemFeedback shuffleOrder="false"`),
-        });
-        const componentIdx = await resolvePathToNodeIdx("s");
-        expect(await feedback(core, componentIdx)).eqls([]);
-
-        await partialSort(core, componentIdx);
-        // nothing before a submission
-        expect(await feedback(core, componentIdx)).eqls([]);
-
-        await submitAnswer({ componentIdx, core });
-        // a2 and c; not a1, which is in the pool
-        expect(await feedback(core, componentIdx)).eqls([2, 6]);
-        expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(0);
-
-        // a submission again gives the same marks
-        await submitAnswer({ componentIdx, core });
-        expect(await feedback(core, componentIdx)).eqls([2, 6]);
-
-        // any move clears every mark, even of a card that was not marked
-        await setPile({ core, componentIdx, card: 1, pile: 1 });
-        expect(await feedback(core, componentIdx)).eqls([]);
-
-        // correct now except c; the next check marks only c
-        await submitAnswer({ componentIdx, core });
-        expect(await feedback(core, componentIdx)).eqls([6]);
-        await setPile({ core, componentIdx, card: 6, pile: "new" });
-        await submitAnswer({ componentIdx, core });
-        expect(await feedback(core, componentIdx)).eqls([]);
-        expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(1);
-    });
-
-    it("marks are in display slots under a shuffle", async () => {
-        for (const requestedVariantIndex of [2, 3]) {
+    it(
+        "marks the placed cards that would have to move, by display slot; any move clears them",
+        { tags: ["internal"] },
+        async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: equal(`showItemFeedback`),
-                requestedVariantIndex,
+                doenetML: equal(`showItemFeedback shuffleOrder="false"`),
             });
             const componentIdx = await resolvePathToNodeIdx("s");
+            expect(await feedback(core, componentIdx)).eqls([]);
+
             await partialSort(core, componentIdx);
+            // nothing before a submission
+            expect(await feedback(core, componentIdx)).eqls([]);
+
             await submitAnswer({ componentIdx, core });
-            const { premiseOrder } = await stateValuesOf(core, componentIdx);
-            expect(await feedback(core, componentIdx)).eqls(
-                [2, 6]
-                    .map((card) => premiseOrder.indexOf(card) + 1)
-                    .sort((a, b) => a - b),
+            // a2 and c; not a1, which is in the pool
+            expect(await feedback(core, componentIdx)).eqls([2, 6]);
+            expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(
+                0,
             );
-        }
-    });
 
-    it("no marks unless showItemFeedback, showCorrectness and not handGraded", async () => {
-        for (const attributes of [
-            ``,
-            `showItemFeedback="false"`,
-            `showItemFeedback showCorrectness="false"`,
-            `showItemFeedback handGraded`,
-        ]) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: equal(`${attributes} shuffleOrder="false"`),
-            });
-            const componentIdx = await resolvePathToNodeIdx("s");
-            await partialSort(core, componentIdx);
+            // a submission again gives the same marks
             await submitAnswer({ componentIdx, core });
-            const sv = await stateValuesOf(core, componentIdx);
-            expect(sv.numSubmissions, attributes).eq(1);
-            expect(await feedback(core, componentIdx), attributes).eqls([]);
-        }
-    });
+            expect(await feedback(core, componentIdx)).eqls([2, 6]);
 
-    it("comes from the submitted piles, and a card hidden at submission is not marked", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // any move clears every mark, even of a card that was not marked
+            await setPile({ core, componentIdx, card: 1, pile: 1 });
+            expect(await feedback(core, componentIdx)).eqls([]);
+
+            // correct now except c; the next check marks only c
+            await submitAnswer({ componentIdx, core });
+            expect(await feedback(core, componentIdx)).eqls([6]);
+            await setPile({ core, componentIdx, card: 6, pile: "new" });
+            await submitAnswer({ componentIdx, core });
+            expect(await feedback(core, componentIdx)).eqls([]);
+            expect((await stateValuesOf(core, componentIdx)).creditAchieved).eq(
+                1,
+            );
+        },
+    );
+
+    it(
+        "marks are in display slots under a shuffle",
+        { tags: ["internal"] },
+        async () => {
+            for (const requestedVariantIndex of [2, 3]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: equal(`showItemFeedback`),
+                    requestedVariantIndex,
+                });
+                const componentIdx = await resolvePathToNodeIdx("s");
+                await partialSort(core, componentIdx);
+                await submitAnswer({ componentIdx, core });
+                const { premiseOrder } = await stateValuesOf(
+                    core,
+                    componentIdx,
+                );
+                expect(await feedback(core, componentIdx)).eqls(
+                    [2, 6]
+                        .map((card) => premiseOrder.indexOf(card) + 1)
+                        .sort((a, b) => a - b),
+                );
+            }
+        },
+    );
+
+    it(
+        "no marks unless showItemFeedback, showCorrectness and not handGraded",
+        { tags: ["internal"] },
+        async () => {
+            for (const attributes of [
+                ``,
+                `showItemFeedback="false"`,
+                `showItemFeedback showCorrectness="false"`,
+                `showItemFeedback handGraded`,
+            ]) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: equal(`${attributes} shuffleOrder="false"`),
+                });
+                const componentIdx = await resolvePathToNodeIdx("s");
+                await partialSort(core, componentIdx);
+                await submitAnswer({ componentIdx, core });
+                const sv = await stateValuesOf(core, componentIdx);
+                expect(sv.numSubmissions, attributes).eq(1);
+                expect(await feedback(core, componentIdx), attributes).eqls([]);
+            }
+        },
+    );
+
+    it(
+        "comes from the submitted piles, and a card hidden at submission is not marked",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <booleanInput name="h" />
     ${equal(`showItemFeedback shuffleOrder="false"`).replace(
         "<card>c</card>",
         `<card hide="$h">c</card>`,
     )}`,
-        });
-        const componentIdx = await resolvePathToNodeIdx("s");
-        await partialSort(core, componentIdx);
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await submitAnswer({ componentIdx, core });
-        let sv = await stateValuesOf(core, componentIdx);
-        // c took no part: its submitted pile is 0, and only a2 is marked
-        expect(sv.submittedResponses).eqls([0, 1, 2, 2, 2, 0]);
-        expect(await feedback(core, componentIdx)).eqls([2]);
-        expect(sv.submittedItemsToCheck).eqls([2]);
+            });
+            const componentIdx = await resolvePathToNodeIdx("s");
+            await partialSort(core, componentIdx);
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await submitAnswer({ componentIdx, core });
+            let sv = await stateValuesOf(core, componentIdx);
+            // c took no part: its submitted pile is 0, and only a2 is marked
+            expect(sv.submittedResponses).eqls([0, 1, 2, 2, 2, 0]);
+            expect(await feedback(core, componentIdx)).eqls([2]);
+            expect(sv.submittedItemsToCheck).eqls([2]);
 
-        // shown again, c is back in pile 2, which clears the marks; the
-        // cards to check still come from what was submitted
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        sv = await stateValuesOf(core, componentIdx);
-        expect(sv.currentResponses).eqls([0, 1, 2, 2, 2, 2]);
-        expect(sv.submittedItemsToCheck).eqls([2]);
-        expect(await feedback(core, componentIdx)).eqls([]);
-    });
+            // shown again, c is back in pile 2, which clears the marks; the
+            // cards to check still come from what was submitted
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            sv = await stateValuesOf(core, componentIdx);
+            expect(sv.currentResponses).eqls([0, 1, 2, 2, 2, 2]);
+            expect(sv.submittedItemsToCheck).eqls([2]);
+            expect(await feedback(core, componentIdx)).eqls([]);
+        },
+    );
 });

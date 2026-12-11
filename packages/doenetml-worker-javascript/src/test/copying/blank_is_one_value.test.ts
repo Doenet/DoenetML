@@ -87,7 +87,7 @@ async function rendererTypeOf(core: Core, name: string) {
 describe("A blank is one value, and logic over it is two-valued (D88) @group2", () => {
     it(
         "a comparison with a blank operand is false, and ≠, which is not =, is true (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -173,7 +173,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
 
     it(
         "a blank operand of a boolean operator is not true (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -310,7 +310,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
 
     it(
         "logic holding a type mix has a blank in its place, and is two-valued (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -342,7 +342,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
 
     it(
         "every negated relation is the negation of its relation, so true with a blank operand (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -454,11 +454,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
     it(
         "a literal number where logic is wanted is a blank in its place (VALUES-1.2, REFERENCES-2.2, D47, D88)",
         {
-            tags: [
-                ...principle("VALUES-1.2", "REFERENCES-2.2"),
-                "changed",
-                "internal",
-            ],
+            tags: [...principle("VALUES-1.2", "REFERENCES-2.2"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -519,7 +515,7 @@ describe("A blank is one value, and logic over it is two-valued (D88) @group2", 
 describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
     it(
         "is true for a blank, false otherwise, and never blank (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -685,7 +681,7 @@ describe("<isBlank> and isblank() (D88 items 5 and 8) @group2", () => {
 
     it(
         "a list, tuple, set, vector, interval or matrix with a blank entry is compared entry by entry, for partial credit (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -982,7 +978,7 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
 
     it(
         "valueOnBlank and valueOnNaN on a number, given a blank and given 0/0 (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1073,7 +1069,7 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
 
     it(
         "an input bound to a tag showing its valueOnBlank writes through (INTERACTION-1.1, VALUES-1.2, D88)",
-        { tags: [...principle("INTERACTION-1.1", "VALUES-1.2"), "internal"] },
+        { tags: principle("INTERACTION-1.1", "VALUES-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `
@@ -1123,10 +1119,7 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
     it(
         "an empty text shows its valueOnBlank, and a bound input writes through and reloads (INTERACTION-1.1, VALUES-1.2, SAVING-2.1, D88)",
         {
-            tags: [
-                ...principle("INTERACTION-1.1", "VALUES-1.2", "SAVING-2.1"),
-                "internal",
-            ],
+            tags: principle("INTERACTION-1.1", "VALUES-1.2", "SAVING-2.1"),
         },
         async () => {
             // a text with no children is blank (empty), so it is
@@ -1202,7 +1195,7 @@ describe("valueOnBlank (D88 item 7) @group2", () => {
 
     it(
         "valueOnBlank holds after a reload (VALUES-1.2, SAVING-2.1, D88)",
-        { tags: [...principle("VALUES-1.2", "SAVING-2.1"), "internal"] },
+        { tags: principle("VALUES-1.2", "SAVING-2.1") },
         async () => {
             const doenetML = `
     <answer name="a"><mathInput name="ami"><label>a</label></mathInput>1</answer>
@@ -1632,11 +1625,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     it(
         "a text answer's response is blank before a submission and the empty string after an empty one (VALUES-1.2, ANSWERS-1.2, D88)",
         {
-            tags: [
-                ...principle("VALUES-1.2", "ANSWERS-1.2"),
-                "changed",
-                "internal",
-            ],
+            tags: [...principle("VALUES-1.2", "ANSWERS-1.2"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -1775,11 +1764,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     it(
         "one response empty is not nothing entered: an award credits when its condition is true (VALUES-1.2, ANSWERS-1.2, D88)",
         {
-            tags: [
-                ...principle("VALUES-1.2", "ANSWERS-1.2"),
-                "changed",
-                "internal",
-            ],
+            tags: [...principle("VALUES-1.2", "ANSWERS-1.2"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -1844,7 +1829,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
 
     it(
         "a change to a response un-submits an answer when its credit reads it, or when it changes whether anything is entered (ANSWERS-1.2, D88)",
-        { tags: [...principle("ANSWERS-1.2"), "internal"] },
+        { tags: principle("ANSWERS-1.2") },
         async () => {
             const core = await createTestCore({
                 doenetML: `

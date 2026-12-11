@@ -58,7 +58,7 @@ describe("Sort tag tests @group4", async () => {
         }
     }
 
-    it("sort numbers and math", { tags: ["internal"] }, async () => {
+    it("sort numbers and math", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -137,7 +137,7 @@ describe("Sort tag tests @group4", async () => {
         },
     );
 
-    it("sort dynamic maths", { tags: ["internal"] }, async () => {
+    it("sort dynamic maths", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>Values to sort: 
@@ -200,12 +200,9 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it(
-        "sort nested lists of numbers and math",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("sort nested lists of numbers and math", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p name="pList"><sort>
     <numberList displayDigits="5">
       <numberList>
@@ -231,29 +228,28 @@ describe("Sort tag tests @group4", async () => {
     </mathList>
   </sort></p>
   `,
-            });
+        });
 
-            const sorted_result = [
-                "-3",
-                "-2/3",
-                "1/e",
-                "log(2)",
-                "sin(2)",
-                "1",
-                "1.4142",
-                "sqrt(3)",
-                "2",
-                "e",
-                "3",
-                "π",
-                "10",
-            ];
+        const sorted_result = [
+            "-3",
+            "-2/3",
+            "1/e",
+            "log(2)",
+            "sin(2)",
+            "1",
+            "1.4142",
+            "sqrt(3)",
+            "2",
+            "e",
+            "3",
+            "π",
+            "10",
+        ];
 
-            await test_sort({ core, resolvePathToNodeIdx, sorted_result });
-        },
-    );
+        await test_sort({ core, resolvePathToNodeIdx, sorted_result });
+    });
 
-    it("sort points", { tags: ["internal"] }, async () => {
+    it("sort points", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="A">(0,1)</point>
@@ -326,7 +322,7 @@ describe("Sort tag tests @group4", async () => {
         await test_sort({ core, resolvePathToNodeIdx, sorted_result });
     });
 
-    it("sort points by component", { tags: ["internal"] }, async () => {
+    it("sort points by component", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <point name="A">(0,5)</point>
@@ -394,7 +390,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort vectors", { tags: ["internal"] }, async () => {
+    it("sort vectors", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <vector name="A" displacement="(0,5)" tail="(5,2)" />
@@ -538,7 +534,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort by prop", { tags: ["internal"] }, async () => {
+    it("sort by prop", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 
@@ -635,7 +631,7 @@ describe("Sort tag tests @group4", async () => {
         });
     });
 
-    it("sort texts", { tags: ["internal"] }, async () => {
+    it("sort texts", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pList"><sort>
@@ -670,7 +666,7 @@ describe("Sort tag tests @group4", async () => {
 
     it(
         "texts, numbers and maths together are an error at load",
-        { tags: [...principle("LISTS-2.5"), "internal"] },
+        { tags: principle("LISTS-2.5") },
         async () => {
             // A `<sort>` takes items of one type (LISTS-2.5, D41): this used to sort
             // them all as text.
@@ -1406,50 +1402,46 @@ describe("Sort tag tests @group4", async () => {
             },
         );
 
-        it(
-            "a changed set of children still recreates",
-            { tags: ["internal"] },
-            async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+        it("a changed set of children still recreates", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
     <sequence name="seq" from="1" to="$n" />
     <sort name="s">$seq</sort>
     <p name="pList">$s</p>
   `,
-                });
+            });
 
-                await test_sort({
-                    core,
-                    resolvePathToNodeIdx,
-                    sorted_result: ["1", "2", "3"],
-                });
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["1", "2", "3"],
+            });
 
-                await updateMathInputValue({
-                    latex: "5",
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
-                });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-                await test_sort({
-                    core,
-                    resolvePathToNodeIdx,
-                    sorted_result: ["1", "2", "3", "4", "5"],
-                });
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["1", "2", "3", "4", "5"],
+            });
 
-                await updateMathInputValue({
-                    latex: "2",
-                    componentIdx: await resolvePathToNodeIdx("n"),
-                    core,
-                });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-                await test_sort({
-                    core,
-                    resolvePathToNodeIdx,
-                    sorted_result: ["1", "2"],
-                });
-            },
-        );
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: ["1", "2"],
+            });
+        });
 
         it(
             "a copy of the sort is reordered with it",
@@ -1595,45 +1587,41 @@ describe("Sort tag tests @group4", async () => {
             },
         );
 
-        it(
-            "a list that empties and refills",
-            { tags: ["internal"] },
-            async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+        it("a list that empties and refills", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="0" />
     <sequence name="seq" from="1" to="$n" />
     <sort name="s">$seq</sort>
     <p name="pList">$s</p>
   `,
+            });
+
+            // Nothing to sort: the composite has no replacements to keep.
+            await test_sort({
+                core,
+                resolvePathToNodeIdx,
+                sorted_result: [],
+            });
+
+            for (const [latex, sorted_result] of [
+                ["3", ["1", "2", "3"]],
+                ["0", []],
+                ["1", ["1"]],
+            ] as [string, string[]][]) {
+                await updateMathInputValue({
+                    latex,
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
                 });
 
-                // Nothing to sort: the composite has no replacements to keep.
                 await test_sort({
                     core,
                     resolvePathToNodeIdx,
-                    sorted_result: [],
+                    sorted_result,
                 });
-
-                for (const [latex, sorted_result] of [
-                    ["3", ["1", "2", "3"]],
-                    ["0", []],
-                    ["1", ["1"]],
-                ] as [string, string[]][]) {
-                    await updateMathInputValue({
-                        latex,
-                        componentIdx: await resolvePathToNodeIdx("n"),
-                        core,
-                    });
-
-                    await test_sort({
-                        core,
-                        resolvePathToNodeIdx,
-                        sorted_result,
-                    });
-                }
-            },
-        );
+            }
+        });
 
         it(
             "values that do not parse as numbers are rearranged like any other",

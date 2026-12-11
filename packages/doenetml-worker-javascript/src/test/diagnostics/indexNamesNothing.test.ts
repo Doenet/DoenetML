@@ -39,8 +39,16 @@ async function shownAndReported(body: string) {
     return { text, warnings, errors, infos, doenetML };
 }
 
-/** Tests whose expectations D75 changed. */
-const changed = [...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"), "changed"];
+/**
+ * Tests whose expectations D75 changed, by what each checks: an error the
+ * DoenetML decides, reported at load (`errorAtLoad`); the info of a tag whose
+ * index names nothing, kept beside an error elsewhere (`infoBesideError`).
+ */
+const errorAtLoad = [
+    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+    "changed",
+];
+const infoBesideError = [...principle("DIAGNOSTICS-2.1"), "changed"];
 
 /**
  * `body` in a paragraph `p`, with any `<number>` or `<repeatForSequence>` the
@@ -159,8 +167,8 @@ describe("An index that names nothing @group4", async () => {
     );
 
     it(
-        "marks the reference the author wrote (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        "marks the reference the author wrote (DIAGNOSTICS-2.4)",
+        { tags: [...principle("DIAGNOSTICS-2.4"), "changed"] },
         async () => {
             const { errors, doenetML } = await shownAndReported(
                 `<p name="p">[$l[0]]</p>`,
@@ -171,8 +179,17 @@ describe("An index that names nothing @group4", async () => {
     );
 
     it(
-        "is the error in an extend or copy attribute, in place of the tag, marked at the reference (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        "is the error in an extend or copy attribute, in place of the tag, marked at the reference (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-1.1",
+                ),
+                "changed",
+            ],
+        },
         async () => {
             // The same reference on a tag is the same error, and the tag is the
             // error, in its place (D75).
@@ -211,7 +228,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "is one error for a property that does not exist, with an index as without (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             // A property the referent's type does not have is a mistake in what
             // the author wrote (DIAGNOSTICS-2.2, #2434 item 1, #2450), and the DoenetML
@@ -310,7 +327,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "is an error for a property a function does not have, in an evaluation (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             // `x` is not a name in the document and `<function>` has no
             // property `x`, so `$$f.x(2)` names a property that does not exist.
@@ -499,7 +516,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "codes a name that names nothing, quoting the whole reference (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             // The resolver's warning used to quote the path only up to its first
             // index, with no code.
@@ -518,7 +535,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "keeps the info of a tag whose child has an error of its own (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: infoBesideError },
         async () => {
             // A warning in what is written in the tag says nothing about its
             // index; one in its reference (`$l[$nothing]`) does. The index is
@@ -541,7 +558,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "keeps the info of a tag with an error in another attribute (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: infoBesideError },
         async () => {
             // Only a warning at the reference the tag is made from says why its
             // index names nothing; `displayDigits="$nothing"` does not.
@@ -560,7 +577,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "reads the reference of a tag whatever the case of its attribute (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             // `Extend` is applied as `extend` for now, with a warning that names
             // are case-sensitive (D51): the warning in its index says why the
@@ -584,7 +601,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "codes a name that names more than one thing (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             const { text, warnings, errors } = await shownAndReported(
                 `<group><text name="t">a</text><text name="t">b</text></group><p name="p">[$t]</p>`,
@@ -599,7 +616,7 @@ describe("An index that names nothing @group4", async () => {
 
     it(
         "codes a name in an extend attribute that names more than one thing, as the error (DIAGNOSTICS-2.1)",
-        { tags: changed },
+        { tags: errorAtLoad },
         async () => {
             // The resolver gives no path for more than one referent, so the
             // reference is quoted from where it is marked, inside the attribute.

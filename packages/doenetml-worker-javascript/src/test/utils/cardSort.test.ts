@@ -213,7 +213,8 @@ const tableRows: {
     },
 ];
 
-describe("calculateCardSortCredit @group4", () => {
+// A unit test of a core module: internal (see AGENTS.md).
+describe("calculateCardSortCredit @group4", { tags: ["internal"] }, () => {
     describe("plan table, matchPartial true", () => {
         for (const row of tableRows) {
             it(row.name, () => {

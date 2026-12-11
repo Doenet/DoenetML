@@ -1,5 +1,6 @@
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { PublicDoenetMLCore } from "../../CoreWorker";
+import { traceInternalRead } from "./trace-internal-reads";
 
 /**
  * The cores the current test made (`createTestCore`), whose errors after
@@ -20,6 +21,11 @@ export function registerTestCore(core: PublicDoenetMLCore) {
 export function takeErrorsReportedAfterLoad(
     core?: PublicDoenetMLCore,
 ): DiagnosticRecord[] {
+    traceInternalRead("takeErrorsReportedAfterLoad");
+    return takeErrors(core);
+}
+
+function takeErrors(core?: PublicDoenetMLCore): DiagnosticRecord[] {
     const cores = core ? [core] : coresOfThisTest;
     const errors: DiagnosticRecord[] = [];
     for (const c of cores) {
@@ -52,7 +58,7 @@ export function checkNoErrorsAfterLoad() {
     for (const core of coresOfThisTest) {
         core.core?.statePersistence.dispose();
     }
-    const errors = takeErrorsReportedAfterLoad();
+    const errors = takeErrors();
     coresOfThisTest.length = 0;
     if (errors.length > 0) {
         throw Error(

@@ -141,32 +141,37 @@ describe("copy and copyWithState @group3", () => {
                 return result;
             }
 
-            it(`${tag}: copy draws its own values, fixed for a variant and kept through a reload; copyWithState keeps the source's`, async () => {
-                for (const variant of [1, 2, 3]) {
-                    const doc = await loaded(doenetML, variant);
-                    const [x, c1, c2, w] = await choices(doc);
-                    expect(c1, `variant ${variant}`).not.eq(x);
-                    expect(c2, `variant ${variant}`).not.eq(x);
-                    expect(c1, `variant ${variant}`).not.eq(c2);
-                    if (!sampler) {
-                        expect(w, `variant ${variant}`).eq(x);
-                    }
+            it(
+                `${tag}: copy draws its own values, fixed for a variant and kept through a reload; copyWithState keeps the source's`,
+                // A `<choiceInput>`'s order is `choiceOrder`, not a property.
+                { tags: value === "text" ? [] : ["internal"] },
+                async () => {
+                    for (const variant of [1, 2, 3]) {
+                        const doc = await loaded(doenetML, variant);
+                        const [x, c1, c2, w] = await choices(doc);
+                        expect(c1, `variant ${variant}`).not.eq(x);
+                        expect(c2, `variant ${variant}`).not.eq(x);
+                        expect(c1, `variant ${variant}`).not.eq(c2);
+                        if (!sampler) {
+                            expect(w, `variant ${variant}`).eq(x);
+                        }
 
-                    // the same for a given variant (a sampler draws anew on
-                    // each load, as its source does)
-                    if (!sampler) {
-                        const again = await loaded(doenetML, variant);
-                        expect(await choices(again)).eqls([x, c1, c2, w]);
-                    }
+                        // the same for a given variant (a sampler draws anew on
+                        // each load, as its source does)
+                        if (!sampler) {
+                            const again = await loaded(doenetML, variant);
+                            expect(await choices(again)).eqls([x, c1, c2, w]);
+                        }
 
-                    // and kept through a reload (a sampler's values are
-                    // drawn anew on a reload, its source's too)
-                    if (!sampler) {
-                        await doc.reload();
-                        expect(await choices(doc)).eqls([x, c1, c2, w]);
+                        // and kept through a reload (a sampler's values are
+                        // drawn anew on a reload, its source's too)
+                        if (!sampler) {
+                            await doc.reload();
+                            expect(await choices(doc)).eqls([x, c1, c2, w]);
+                        }
                     }
-                }
-            });
+                },
+            );
         }
     });
 
@@ -425,11 +430,14 @@ describe("copy and copyWithState @group3", () => {
             given: "d e f g h",
         },
     ]) {
-        it(`copyWithState of a module: a module attribute reaching a nested choice through a ${list} keeps the carried choices`, async () => {
-            // the `exclude` of a `<selectFromSequence>`, a list of the
-            // sequence's type, held at the value the source chose with
-            // (#2477 item 2)
-            const doc = await loaded(`
+        it(
+            `copyWithState of a module: a module attribute reaching a nested choice through a ${list} keeps the carried choices`,
+            { tags: ["internal"] },
+            async () => {
+                // the `exclude` of a `<selectFromSequence>`, a list of the
+                // sequence's type, held at the value the source chose with
+                // (#2477 item 2)
+                const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><${list} name="ex">${written}</${list}></moduleAttributes>
@@ -439,27 +447,31 @@ describe("copy and copyWithState @group3", () => {
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" ex="${given}"/>
 `);
-            expect((await doc.sv("mw.picks")).text).eq(
-                (await doc.sv("m1.picks")).text,
-            );
-            // what it excludes is held at what the source chose with
-            expect((await doc.sv("mw.s")).exclude).eqls(
-                (await doc.sv("m1.s")).exclude,
-            );
-            expect(
-                doc
-                    .diagnostics()
-                    .warnings.filter((w: any) => w.code === "doenet-w0186")
-                    .map((w: any) => w.args.attribute),
-            ).eqls(["ex"]);
-            expect(doc.diagnostics().errors).eqls([]);
-        });
+                expect((await doc.sv("mw.picks")).text).eq(
+                    (await doc.sv("m1.picks")).text,
+                );
+                // what it excludes is held at what the source chose with
+                expect((await doc.sv("mw.s")).exclude).eqls(
+                    (await doc.sv("m1.s")).exclude,
+                );
+                expect(
+                    doc
+                        .diagnostics()
+                        .warnings.filter((w: any) => w.code === "doenet-w0186")
+                        .map((w: any) => w.args.attribute),
+                ).eqls(["ex"]);
+                expect(doc.diagnostics().errors).eqls([]);
+            },
+        );
     }
 
-    it("copyWithState of a module: a module attribute reaching a nested choice through a one-entry list whose entry is written with a space keeps the carried choices", async () => {
-        // `2x` is written `2 x`, which the list rule alone would read as two
-        // entries (#2553 item 3)
-        const doc = await loaded(`
+    it(
+        "copyWithState of a module: a module attribute reaching a nested choice through a one-entry list whose entry is written with a space keeps the carried choices",
+        { tags: ["internal"] },
+        async () => {
+            // `2x` is written `2 x`, which the list rule alone would read as two
+            // entries (#2553 item 3)
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><mathList name="ex">2x</mathList></moduleAttributes>
@@ -469,33 +481,39 @@ describe("copy and copyWithState @group3", () => {
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" ex="3x"/>
 `);
-        expect((await doc.sv("mw.picks")).text).eq(
-            (await doc.sv("m1.picks")).text,
-        );
-        // what it excludes is held at what the source chose with
-        const exclude = (await doc.sv("mw.s")).exclude;
-        expect(exclude.map((e: any) => e.tree)).eqls([["*", 2, "x"]]);
-        expect(exclude.map((e: any) => e.tree)).eqls(
-            (await doc.sv("m1.s")).exclude.map((e: any) => e.tree),
-        );
-        expect(
-            doc
-                .diagnostics()
-                .warnings.filter((w: any) => w.code === "doenet-w0186")
-                .map((w: any) => w.args.attribute),
-        ).eqls(["ex"]);
-        expect(
-            doc.diagnostics().errors.map((e: any) => e.code + " " + e.message),
-        ).eqls([]);
-    });
+            expect((await doc.sv("mw.picks")).text).eq(
+                (await doc.sv("m1.picks")).text,
+            );
+            // what it excludes is held at what the source chose with
+            const exclude = (await doc.sv("mw.s")).exclude;
+            expect(exclude.map((e: any) => e.tree)).eqls([["*", 2, "x"]]);
+            expect(exclude.map((e: any) => e.tree)).eqls(
+                (await doc.sv("m1.s")).exclude.map((e: any) => e.tree),
+            );
+            expect(
+                doc
+                    .diagnostics()
+                    .warnings.filter((w: any) => w.code === "doenet-w0186")
+                    .map((w: any) => w.args.attribute),
+            ).eqls(["ex"]);
+            expect(
+                doc
+                    .diagnostics()
+                    .errors.map((e: any) => e.code + " " + e.message),
+            ).eqls([]);
+        },
+    );
 
-    it("copyWithState of a module: a module attribute reaching a nested choice through a one-entry text list whose entry holds a space keeps the carried choices", async () => {
-        // No text written as a list by the rule reads back as one text entry
-        // holding a space, so the list is held with its entries split at
-        // commas (`_listSplitting`, #2598 item 4). `a b` is not a letter, so
-        // the source excludes nothing; read as two entries, the copy would
-        // exclude `a` and `b`.
-        const doenetML = `
+    it(
+        "copyWithState of a module: a module attribute reaching a nested choice through a one-entry text list whose entry holds a space keeps the carried choices",
+        { tags: ["internal"] },
+        async () => {
+            // No text written as a list by the rule reads back as one text entry
+            // holding a space, so the list is held with its entries split at
+            // commas (`_listSplitting`, #2598 item 4). `a b` is not a letter, so
+            // the source excludes nothing; read as two entries, the copy would
+            // exclude `a` and `b`.
+            const doenetML = `
 <setup>
   <module name="m">
     <moduleAttributes><textList name="ex"><text>a b</text></textList></moduleAttributes>
@@ -505,30 +523,31 @@ describe("copy and copyWithState @group3", () => {
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" ex="c"/>
 `;
-        for (const variant of [1, 2, 3]) {
-            const doc = await loaded(doenetML, variant);
-            async function check() {
-                const source = (await doc.sv("m1.s")).selectedValues;
-                expect([...source].sort()).eqls(["a", "b", "c", "d", "e"]);
-                expect((await doc.sv("mw.s")).selectedValues).eqls(source);
-                // what it excludes is held at what the source chose with
-                expect((await doc.sv("mw.s")).exclude).eqls(
-                    (await doc.sv("m1.s")).exclude,
-                );
-                return source;
+            for (const variant of [1, 2, 3]) {
+                const doc = await loaded(doenetML, variant);
+                async function check() {
+                    const source = (await doc.sv("m1.s")).selectedValues;
+                    expect([...source].sort()).eqls(["a", "b", "c", "d", "e"]);
+                    expect((await doc.sv("mw.s")).selectedValues).eqls(source);
+                    // what it excludes is held at what the source chose with
+                    expect((await doc.sv("mw.s")).exclude).eqls(
+                        (await doc.sv("m1.s")).exclude,
+                    );
+                    return source;
+                }
+                const before = await check();
+                expect(
+                    doc
+                        .diagnostics()
+                        .warnings.filter((w: any) => w.code === "doenet-w0186")
+                        .map((w: any) => w.args.attribute),
+                ).eqls(["ex"]);
+                expect(doc.diagnostics().errors).eqls([]);
+                await doc.reload();
+                expect(await check()).eqls(before);
             }
-            const before = await check();
-            expect(
-                doc
-                    .diagnostics()
-                    .warnings.filter((w: any) => w.code === "doenet-w0186")
-                    .map((w: any) => w.args.attribute),
-            ).eqls(["ex"]);
-            expect(doc.diagnostics().errors).eqls([]);
-            await doc.reload();
-            expect(await check()).eqls(before);
-        }
-    });
+        },
+    );
 
     for (const [form, open, close] of [
         [
@@ -538,11 +557,14 @@ describe("copy and copyWithState @group3", () => {
         ],
         ["repeat", `<repeat name="r" for="x y" valueName="v">`, `</repeat>`],
     ]) {
-        it(`copyWithState of a module: a one-entry text list whose entry holds a space, reaching a choice in a ${form} template, keeps the carried choices`, async () => {
-            // As above, held at what each of the source's iterations chose
-            // with (#2598 item 4): read as written on the copy, `c` would be
-            // excluded.
-            const doenetML = `
+        it(
+            `copyWithState of a module: a one-entry text list whose entry holds a space, reaching a choice in a ${form} template, keeps the carried choices`,
+            { tags: ["internal"] },
+            async () => {
+                // As above, held at what each of the source's iterations chose
+                // with (#2598 item 4): read as written on the copy, `c` would be
+                // excluded.
+                const doenetML = `
 <setup>
   <module name="m">
     <moduleAttributes><textList name="ex"><text>a b</text></textList></moduleAttributes>
@@ -552,28 +574,29 @@ describe("copy and copyWithState @group3", () => {
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" ex="c"/>
 `;
-            const doc = await loaded(doenetML);
-            async function check() {
-                const source = (await doc.sv("m1.picks")).text;
-                expect(source.split(", ").length).eq(10);
-                expect((await doc.sv("mw.picks")).text).eq(source);
-                for (const iter of [1, 2]) {
-                    expect((await doc.sv(`mw.r[${iter}].s`)).exclude).eqls(
-                        (await doc.sv(`m1.r[${iter}].s`)).exclude,
-                    );
+                const doc = await loaded(doenetML);
+                async function check() {
+                    const source = (await doc.sv("m1.picks")).text;
+                    expect(source.split(", ").length).eq(10);
+                    expect((await doc.sv("mw.picks")).text).eq(source);
+                    for (const iter of [1, 2]) {
+                        expect((await doc.sv(`mw.r[${iter}].s`)).exclude).eqls(
+                            (await doc.sv(`m1.r[${iter}].s`)).exclude,
+                        );
+                    }
                 }
-            }
-            await check();
-            expect(
-                doc
-                    .diagnostics()
-                    .warnings.filter((w: any) => w.code === "doenet-w0186")
-                    .map((w: any) => w.args.attribute),
-            ).eqls(["ex"]);
-            expect(doc.diagnostics().errors).eqls([]);
-            await doc.reload();
-            await check();
-        });
+                await check();
+                expect(
+                    doc
+                        .diagnostics()
+                        .warnings.filter((w: any) => w.code === "doenet-w0186")
+                        .map((w: any) => w.args.attribute),
+                ).eqls(["ex"]);
+                expect(doc.diagnostics().errors).eqls([]);
+                await doc.reload();
+                await check();
+            },
+        );
     }
 
     for (const tag of ["selectRandomNumbers", "selectFromSequence"]) {
@@ -865,8 +888,11 @@ ${repeat}
         expect((await doc.sv("w")).value.tree).eq(5);
     });
 
-    it("a copy of a property or a list entry keeps the value it was made with through a reload", async () => {
-        const doc = await loaded(`
+    it(
+        "a copy of a property or a list entry keeps the value it was made with through a reload",
+        { tags: ["internal"] },
+        async () => {
+            const doc = await loaded(`
 <mathInput name="mi" prefill="1"/>
 <mathList name="ml">1 2</mathList>
 <mathInput name="mi2" bindValueTo="$ml[1]"/>
@@ -875,29 +901,34 @@ ${repeat}
 <math name="d" copy="$ml[1]"/>
 <math name="cv" copy="$v"/>
 `);
-        async function check() {
-            expect((await doc.sv("c")).value.tree).eq(1);
-            expect((await doc.sv("d")).value.tree).eq(1);
-            expect((await doc.sv("cv")).value.tree).eq(1);
-        }
-        await check();
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await doc.resolve("mi"),
-            core: doc.core,
-        });
-        await updateMathInputValue({
-            latex: "6",
-            componentIdx: await doc.resolve("mi2"),
-            core: doc.core,
-        });
-        expect((await doc.sv("ml")).maths.map((m: any) => m.tree)).eqls([6, 2]);
-        await check();
-        await doc.reload();
-        expect((await doc.sv("mi")).value.tree).eq(5);
-        expect((await doc.sv("ml")).maths.map((m: any) => m.tree)).eqls([6, 2]);
-        await check();
-    });
+            async function check() {
+                expect((await doc.sv("c")).value.tree).eq(1);
+                expect((await doc.sv("d")).value.tree).eq(1);
+                expect((await doc.sv("cv")).value.tree).eq(1);
+            }
+            await check();
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await doc.resolve("mi"),
+                core: doc.core,
+            });
+            await updateMathInputValue({
+                latex: "6",
+                componentIdx: await doc.resolve("mi2"),
+                core: doc.core,
+            });
+            expect((await doc.sv("ml")).maths.map((m: any) => m.tree)).eqls([
+                6, 2,
+            ]);
+            await check();
+            await doc.reload();
+            expect((await doc.sv("mi")).value.tree).eq(5);
+            expect((await doc.sv("ml")).maths.map((m: any) => m.tree)).eqls([
+                6, 2,
+            ]);
+            await check();
+        },
+    );
 
     for (const repeat of [
         `<repeatForSequence name="r" from="1" to="2" valueName="v">`,
@@ -1160,35 +1191,39 @@ ${repeat}
         expect(doc.diagnostics().errors).eqls([]);
     });
 
-    it("copyWithState: a label or description added to a shuffled choiceInput is allowed", async () => {
-        const doc = await loaded(`
+    it(
+        "copyWithState: a label or description added to a shuffled choiceInput is allowed",
+        { tags: ["internal"] },
+        async () => {
+            const doc = await loaded(`
 <choiceInput name="x" shuffleOrder><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>
 <choiceInput name="w" copyWithState="$x"><label>Pick one</label><description><p>Some choices</p></description><shortDescription>choices</shortDescription></choiceInput>
 `);
-        expect(doc.diagnostics().errors).eqls([]);
-        expect((await doc.sv("w")).label).eq("Pick one");
-        expect((await doc.sv("w")).choiceOrder).eqls(
-            (await doc.sv("x")).choiceOrder,
-        );
+            expect(doc.diagnostics().errors).eqls([]);
+            expect((await doc.sv("w")).label).eq("Pick one");
+            expect((await doc.sv("w")).choiceOrder).eqls(
+                (await doc.sv("x")).choiceOrder,
+            );
 
-        // a choice added with them is still an error, also one written as a
-        // reference. A choice can only be copied (D42), so an extend of one
-        // is its own error too.
-        for (const [added, codes] of [
-            [`<choice>d</choice>`, ["doenet-e0069"]],
-            [`<choice copy="$c"/>`, ["doenet-e0069"]],
-            [`<choice extend="$c"/>`, ["doenet-e0078", "doenet-e0069"]],
-        ]) {
-            const withChoice = await loaded(`
+            // a choice added with them is still an error, also one written as a
+            // reference. A choice can only be copied (D42), so an extend of one
+            // is its own error too.
+            for (const [added, codes] of [
+                [`<choice>d</choice>`, ["doenet-e0069"]],
+                [`<choice copy="$c"/>`, ["doenet-e0069"]],
+                [`<choice extend="$c"/>`, ["doenet-e0078", "doenet-e0069"]],
+            ]) {
+                const withChoice = await loaded(`
 <choiceInput name="x" shuffleOrder><choice name="c">a</choice><choice>b</choice><choice>c</choice></choiceInput>
 <choiceInput name="w" copyWithState="$x"><label>Pick one</label>${added}</choiceInput>
 `);
-            expect(
-                withChoice.diagnostics().errors.map((e: any) => e.code),
-                added as string,
-            ).eqls(codes);
-        }
-    });
+                expect(
+                    withChoice.diagnostics().errors.map((e: any) => e.code),
+                    added as string,
+                ).eqls(codes);
+            }
+        },
+    );
 
     it("copyWithState of a module: a module attribute reaching a choice through a reference's index keeps the carried choices", async () => {
         const doc = await loaded(`
@@ -1614,54 +1649,63 @@ ${repeat}
 });
 
 describe("descendant dependency traversal", () => {
-    it("checks each descendant once for unexpanded composites", async () => {
-        const { DescendantDependency } =
-            await import("../../core/dependencies/childDependencies");
-        const original =
-            DescendantDependency.prototype.gatherUnexpandedComposites;
-        let depth = 0;
-        let visits: number[] = [];
-        let maxRepeatVisits = 0;
-        const spy = vi
-            .spyOn(DescendantDependency.prototype, "gatherUnexpandedComposites")
-            .mockImplementation(function (this: any, ...args: any[]) {
-                if (depth === 0) {
-                    visits = [];
-                }
-                visits.push(args[0].componentIdx);
-                const counts: Record<number, number> = {};
-                for (const v of visits) {
-                    counts[v] = (counts[v] ?? 0) + 1;
-                    maxRepeatVisits = Math.max(maxRepeatVisits, counts[v]);
-                }
-                depth++;
-                try {
-                    return (original as any).apply(this, args);
-                } finally {
-                    depth--;
-                }
-            });
-        try {
-            const nested = (inner: string, n: number): string =>
-                n === 0 ? inner : `<group>${nested(inner, n - 1)}</group>`;
-            const doc = await loaded(`
+    it(
+        "checks each descendant once for unexpanded composites",
+        { tags: ["internal"] },
+        async () => {
+            const { DescendantDependency } =
+                await import("../../core/dependencies/childDependencies");
+            const original =
+                DescendantDependency.prototype.gatherUnexpandedComposites;
+            let depth = 0;
+            let visits: number[] = [];
+            let maxRepeatVisits = 0;
+            const spy = vi
+                .spyOn(
+                    DescendantDependency.prototype,
+                    "gatherUnexpandedComposites",
+                )
+                .mockImplementation(function (this: any, ...args: any[]) {
+                    if (depth === 0) {
+                        visits = [];
+                    }
+                    visits.push(args[0].componentIdx);
+                    const counts: Record<number, number> = {};
+                    for (const v of visits) {
+                        counts[v] = (counts[v] ?? 0) + 1;
+                        maxRepeatVisits = Math.max(maxRepeatVisits, counts[v]);
+                    }
+                    depth++;
+                    try {
+                        return (original as any).apply(this, args);
+                    } finally {
+                        depth--;
+                    }
+                });
+            try {
+                const nested = (inner: string, n: number): string =>
+                    n === 0 ? inner : `<group>${nested(inner, n - 1)}</group>`;
+                const doc = await loaded(`
 <p name="ps"><select name="s">${[...Array(10).keys()]
-                .map((i) => `<option><number>${i}</number></option>`)
-                .join("")}</select></p>
+                    .map((i) => `<option><number>${i}</number></option>`)
+                    .join("")}</select></p>
 <group name="g">${nested(`<p name="picks"><select copy="$s" numToSelect="2"/></p>`, 6)}</group>
 <group name="gc" copy="$g"/>
 <group name="gw" copyWithState="$g"/>
 `);
-            const source = (await doc.sv("g.picks")).text;
-            expect(source.split(", ").length).eq(2);
-            expect((await doc.sv("gc.picks")).text.split(", ").length).eq(2);
-            expect((await doc.sv("gw.picks")).text).eq(source);
-            expect(spy).toHaveBeenCalled();
-            expect(maxRepeatVisits).eq(1);
-        } finally {
-            spy.mockRestore();
-        }
-    });
+                const source = (await doc.sv("g.picks")).text;
+                expect(source.split(", ").length).eq(2);
+                expect((await doc.sv("gc.picks")).text.split(", ").length).eq(
+                    2,
+                );
+                expect((await doc.sv("gw.picks")).text).eq(source);
+                expect(spy).toHaveBeenCalled();
+                expect(maxRepeatVisits).eq(1);
+            } finally {
+                spy.mockRestore();
+            }
+        },
+    );
 });
 
 /**

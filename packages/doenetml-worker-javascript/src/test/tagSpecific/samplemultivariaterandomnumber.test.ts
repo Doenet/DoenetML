@@ -69,68 +69,78 @@ describe("SampleMultivariateRandomNumber tag tests @group4", async () => {
     ];
 
     for (const [numInCategories, numDraws] of distributionCases) {
-        it(`joint distribution for numInCategories=[${numInCategories}], numDraws=${numDraws}`, () => {
-            const rng = seedrandom.alea(
-                `mvh-${numInCategories.join("_")}-${numDraws}`,
-            );
-            const trials = 100000;
-            const observed = new Map<string, number>();
-            let brokenInvariant: string | null = null;
+        it(
+            `joint distribution for numInCategories=[${numInCategories}], numDraws=${numDraws}`,
+            { tags: ["internal"] },
+            () => {
+                const rng = seedrandom.alea(
+                    `mvh-${numInCategories.join("_")}-${numDraws}`,
+                );
+                const trials = 100000;
+                const observed = new Map<string, number>();
+                let brokenInvariant: string | null = null;
 
-            for (let i = 0; i < trials; i++) {
-                const counts = sampleMultivariateHypergeometric({
-                    numInCategories,
-                    numDraws,
-                    rng,
-                });
+                for (let i = 0; i < trials; i++) {
+                    const counts = sampleMultivariateHypergeometric({
+                        numInCategories,
+                        numDraws,
+                        rng,
+                    });
 
-                // Checked with plain conditionals rather than expect() so the
-                // assertion machinery doesn't dominate a 100k-iteration loop.
-                if (brokenInvariant === null) {
-                    if (counts.length !== numInCategories.length) {
-                        brokenInvariant = `[${counts}] has the wrong number of categories`;
-                    }
-                    let sum = 0;
-                    for (let j = 0; j < counts.length; j++) {
-                        sum += counts[j];
-                        if (
-                            !Number.isInteger(counts[j]) ||
-                            counts[j] < 0 ||
-                            counts[j] > numInCategories[j]
-                        ) {
-                            brokenInvariant = `category ${j} of [${counts}] is outside 0..${numInCategories[j]}`;
+                    // Checked with plain conditionals rather than expect() so the
+                    // assertion machinery doesn't dominate a 100k-iteration loop.
+                    if (brokenInvariant === null) {
+                        if (counts.length !== numInCategories.length) {
+                            brokenInvariant = `[${counts}] has the wrong number of categories`;
+                        }
+                        let sum = 0;
+                        for (let j = 0; j < counts.length; j++) {
+                            sum += counts[j];
+                            if (
+                                !Number.isInteger(counts[j]) ||
+                                counts[j] < 0 ||
+                                counts[j] > numInCategories[j]
+                            ) {
+                                brokenInvariant = `category ${j} of [${counts}] is outside 0..${numInCategories[j]}`;
+                            }
+                        }
+                        if (sum !== numDraws) {
+                            brokenInvariant = `[${counts}] sums to ${sum}, not ${numDraws}`;
                         }
                     }
-                    if (sum !== numDraws) {
-                        brokenInvariant = `[${counts}] sums to ${sum}, not ${numDraws}`;
-                    }
+
+                    const key = counts.join(",");
+                    observed.set(key, (observed.get(key) ?? 0) + 1);
                 }
 
-                const key = counts.join(",");
-                observed.set(key, (observed.get(key) ?? 0) + 1);
-            }
+                expect(brokenInvariant).eq(null);
 
-            expect(brokenInvariant).eq(null);
+                let massObserved = 0;
+                let worstDeviation = 0;
+                for (const [key, count] of observed) {
+                    const x = key.split(",").map(Number);
+                    const exact = exactProbability(
+                        numInCategories,
+                        x,
+                        numDraws,
+                    );
+                    worstDeviation = Math.max(
+                        worstDeviation,
+                        Math.abs(count / trials - exact),
+                    );
+                    massObserved += exact;
+                }
 
-            let massObserved = 0;
-            let worstDeviation = 0;
-            for (const [key, count] of observed) {
-                const x = key.split(",").map(Number);
-                const exact = exactProbability(numInCategories, x, numDraws);
-                worstDeviation = Math.max(
-                    worstDeviation,
-                    Math.abs(count / trials - exact),
+                expect(worstDeviation, "worst joint-pmf deviation").lessThan(
+                    0.01,
                 );
-                massObserved += exact;
-            }
-
-            expect(worstDeviation, "worst joint-pmf deviation").lessThan(0.01);
-            // every outcome seen is in the support, and together they are all of it
-            expect(massObserved, "observed outcomes cover the support").closeTo(
-                1,
-                1e-6,
-            );
-        });
+                // every outcome seen is in the support, and together they are all of it
+                expect(
+                    massObserved,
+                    "observed outcomes cover the support",
+                ).closeTo(1, 1e-6);
+            },
+        );
     }
 
     it(
@@ -454,85 +464,89 @@ describe("SampleMultivariateRandomNumber tag tests @group4", async () => {
         }
     });
 
-    it("every situation raises exactly one diagnostic, and a usable one raises none", () => {
-        // Asked of the shared entry point rather than through a document, because
-        // a core deduplicates diagnostics by message: the same explanation sent
-        // twice is indistinguishable there from the same explanation sent once, so
-        // no component-level count can pin down how many were raised.
-        const cases: [
-            {
-                type: string | null;
-                numInCategories: number[];
-                numDraws: number;
-            },
-            string,
-        ][] = [
-            // no distribution named
-            [
-                { type: null, numInCategories: [5, 3, 2], numDraws: 4 },
-                "doenet-w0137",
-            ],
-            // more draws than the population holds
-            [
+    it(
+        "every situation raises exactly one diagnostic, and a usable one raises none",
+        { tags: ["internal"] },
+        () => {
+            // Asked of the shared entry point rather than through a document, because
+            // a core deduplicates diagnostics by message: the same explanation sent
+            // twice is indistinguishable there from the same explanation sent once, so
+            // no component-level count can pin down how many were raised.
+            const cases: [
                 {
+                    type: string | null;
+                    numInCategories: number[];
+                    numDraws: number;
+                },
+                string,
+            ][] = [
+                // no distribution named
+                [
+                    { type: null, numInCategories: [5, 3, 2], numDraws: 4 },
+                    "doenet-w0137",
+                ],
+                // more draws than the population holds
+                [
+                    {
+                        type: "hypergeometric",
+                        numInCategories: [5, 3, 2],
+                        numDraws: 11,
+                    },
+                    "doenet-w0135",
+                ],
+                // Too slow to draw: one category on its own costs 6e6 draws, which
+                // is under the ten-million limit, and only the two such draws the
+                // three categories need between them exceed it — so this is refused
+                // solely because the cost is counted per category.
+                [
+                    {
+                        type: "hypergeometric",
+                        numInCategories: [6000000, 6000000, 6000000],
+                        numDraws: 6000000,
+                    },
+                    "doenet-w0136",
+                ],
+                // slow enough to be worth saying so, but still sampled
+                [
+                    {
+                        type: "hypergeometric",
+                        numInCategories: [3000000, 3000000],
+                        numDraws: 3000000,
+                    },
+                    "doenet-w0133",
+                ],
+            ];
+
+            for (const [parameters, code] of cases) {
+                const diagnostics = multivariateSamplingDiagnostics(parameters);
+                expect(diagnostics.length, code).eq(1);
+                expect(diagnostics[0].code).eq(code);
+            }
+
+            // and parameters with nothing wrong with them say nothing at all
+            expect(
+                multivariateSamplingDiagnostics({
                     type: "hypergeometric",
                     numInCategories: [5, 3, 2],
-                    numDraws: 11,
-                },
-                "doenet-w0135",
-            ],
-            // Too slow to draw: one category on its own costs 6e6 draws, which
-            // is under the ten-million limit, and only the two such draws the
-            // three categories need between them exceed it — so this is refused
-            // solely because the cost is counted per category.
-            [
-                {
+                    numDraws: 4,
+                }),
+            ).eqls([]);
+
+            // Drawing nearly the whole population is as cheap as drawing almost
+            // none of it, since each category draws whichever of the taken and
+            // left-behind groups is smaller — which is why the message for a
+            // refused draw offers raising numDraws as a fix alongside lowering it.
+            // Half this population would need three billion draws and is refused;
+            // all but ten of it needs twenty and is not.
+            expect(
+                multivariateSamplingDiagnostics({
                     type: "hypergeometric",
-                    numInCategories: [6000000, 6000000, 6000000],
-                    numDraws: 6000000,
-                },
-                "doenet-w0136",
-            ],
-            // slow enough to be worth saying so, but still sampled
-            [
-                {
-                    type: "hypergeometric",
-                    numInCategories: [3000000, 3000000],
-                    numDraws: 3000000,
-                },
-                "doenet-w0133",
-            ],
-        ];
-
-        for (const [parameters, code] of cases) {
-            const diagnostics = multivariateSamplingDiagnostics(parameters);
-            expect(diagnostics.length, code).eq(1);
-            expect(diagnostics[0].code).eq(code);
-        }
-
-        // and parameters with nothing wrong with them say nothing at all
-        expect(
-            multivariateSamplingDiagnostics({
-                type: "hypergeometric",
-                numInCategories: [5, 3, 2],
-                numDraws: 4,
-            }),
-        ).eqls([]);
-
-        // Drawing nearly the whole population is as cheap as drawing almost
-        // none of it, since each category draws whichever of the taken and
-        // left-behind groups is smaller — which is why the message for a
-        // refused draw offers raising numDraws as a fix alongside lowering it.
-        // Half this population would need three billion draws and is refused;
-        // all but ten of it needs twenty and is not.
-        expect(
-            multivariateSamplingDiagnostics({
-                type: "hypergeometric",
-                numInCategories: [1000000000, 1000000000, 1000000000],
-                numDraws: 3000000000 - 10,
-            }),
-        ).eqls([]);
-    });
+                    numInCategories: [1000000000, 1000000000, 1000000000],
+                    numDraws: 3000000000 - 10,
+                }),
+            ).eqls([]);
+        },
+    );
 
     it(
         "a population too large to count exactly is refused",
@@ -774,50 +788,56 @@ describe("SampleMultivariateRandomNumber tag tests @group4", async () => {
         }
     });
 
-    it("the sampler refuses a type it has no distribution for", () => {
-        // The `type` attribute rejects an unknown name before a document can reach
-        // the sampler, but the sampler is exported and other code calls it directly.
-        // An unrecognized name has to refuse there too, rather than falling through
-        // to whichever distribution the code happened to try first — otherwise
-        // adding a second distribution to `validValues` without wiring up its
-        // sampler would quietly hand back hypergeometric counts.
-        const rng = seedrandom.alea("refuses-unknown-type");
-        const parameters = { numInCategories: [5, 3, 2], numDraws: 4 };
+    it(
+        "the sampler refuses a type it has no distribution for",
+        { tags: ["internal"] },
+        () => {
+            // The `type` attribute rejects an unknown name before a document can reach
+            // the sampler, but the sampler is exported and other code calls it directly.
+            // An unrecognized name has to refuse there too, rather than falling through
+            // to whichever distribution the code happened to try first — otherwise
+            // adding a second distribution to `validValues` without wiring up its
+            // sampler would quietly hand back hypergeometric counts.
+            const rng = seedrandom.alea("refuses-unknown-type");
+            const parameters = { numInCategories: [5, 3, 2], numDraws: 4 };
 
-        for (const type of [
-            null,
-            "gaussian",
-            // a property every object inherits: reachable through the prototype
-            // chain, so a membership test that walks it would call `Object` here
-            "constructor",
-        ]) {
+            for (const type of [
+                null,
+                "gaussian",
+                // a property every object inherits: reachable through the prototype
+                // chain, so a membership test that walks it would call `Object` here
+                "constructor",
+            ]) {
+                const { sampledValues, diagnostics } =
+                    sampleFromMultivariateDistribution({
+                        ...parameters,
+                        type,
+                        rng,
+                    });
+
+                expect(sampledValues.length, String(type)).eq(3);
+                for (const value of sampledValues) {
+                    expect(Number.isNaN(value), String(type)).eq(true);
+                }
+                expect(
+                    diagnostics.map((d: any) => d.code),
+                    String(type),
+                ).eqls(["doenet-w0137"]);
+            }
+
+            // and the one name it does answer to still draws
             const { sampledValues, diagnostics } =
                 sampleFromMultivariateDistribution({
                     ...parameters,
-                    type,
+                    type: "hypergeometric",
                     rng,
                 });
-
-            expect(sampledValues.length, String(type)).eq(3);
-            for (const value of sampledValues) {
-                expect(Number.isNaN(value), String(type)).eq(true);
-            }
-            expect(
-                diagnostics.map((d: any) => d.code),
-                String(type),
-            ).eqls(["doenet-w0137"]);
-        }
-
-        // and the one name it does answer to still draws
-        const { sampledValues, diagnostics } =
-            sampleFromMultivariateDistribution({
-                ...parameters,
-                type: "hypergeometric",
-                rng,
-            });
-        expect(sampledValues.reduce((a: number, b: number) => a + b, 0)).eq(4);
-        expect(diagnostics).eqls([]);
-    });
+            expect(sampledValues.reduce((a: number, b: number) => a + b, 0)).eq(
+                4,
+            );
+            expect(diagnostics).eqls([]);
+        },
+    );
 
     it(
         "resampling and reloading keep reporting why the parameters are unusable",

@@ -264,82 +264,63 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
         },
     );
 
-    it(
-        "a <row> or <column> copy takes a <point> as the row written alone does",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("a <row> or <column> copy takes a <point> as the row written alone does", async () => {
+        const d = await load(`
 <matrix name="M"><row name="r">1 2</row></matrix>
 <matrix name="M2"><row copy="$r">5 <point>(3,4)</point></row></matrix>
 <matrix name="M3"><row>5 <point>(3,4)</point></row></matrix>
 <matrix name="N"><column name="k">1 2</column></matrix>
 <matrix name="N2"><column copy="$k"><point>(3,4)</point></column></matrix>
 `);
-            const matrix = async (name: string) =>
-                (await d.stateValue(name, "matrix")).map((row: any) =>
-                    row.map((m: any) => m.tree),
-                );
-            // the point is read as the math of its coordinates, an entry
-            expect(await matrix("M2")).eqls([[5, ["vector", 3, 4]]]);
-            expect(await matrix("M2")).eqls(await matrix("M3"));
-            expect(await matrix("N2")).eqls([[["vector", 3, 4]]]);
-            expect(d.diagnostics()).eqls([]);
-        },
-    );
+        const matrix = async (name: string) =>
+            (await d.stateValue(name, "matrix")).map((row: any) =>
+                row.map((m: any) => m.tree),
+            );
+        // the point is read as the math of its coordinates, an entry
+        expect(await matrix("M2")).eqls([[5, ["vector", 3, 4]]]);
+        expect(await matrix("M2")).eqls(await matrix("M3"));
+        expect(await matrix("N2")).eqls([[["vector", 3, 4]]]);
+        expect(d.diagnostics()).eqls([]);
+    });
 
-    it(
-        "a <choiceInput> copy given choices adds them, as before",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("a <choiceInput> copy given choices adds them, as before", async () => {
+        const d = await load(`
 <choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
 <choiceInput name="ci2" copy="$ci"><choice>c</choice></choiceInput>
 `);
-            expect(d.diagnostics()).eqls([]);
-            expect(await d.stateValue("ci2", "choiceTexts")).eqls([
-                "a",
-                "b",
-                "c",
-            ]);
-        },
-    );
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("ci2", "choiceTexts")).eqls(["a", "b", "c"]);
+    });
 });
 
 describe(
     "A child a copy doesn't take is left out (D78 decision 2, DIAGNOSTICS-2.1, #2707 item 2) @group4",
     { tags: principle("DIAGNOSTICS-2.1") },
     () => {
-        it(
-            "a <point> or a <circle> on a copy of a <number>",
-            { tags: ["internal"] },
-            async () => {
-                const d = await load(`
+        it("a <point> or a <circle> on a copy of a <number>", async () => {
+            const d = await load(`
 <number name="n">2</number>
 <number name="c" copy="$n"><point/></number>
 <number name="c2" copy="$n"><circle/></number>
 `);
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<point>`",
-                    "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<circle>`",
-                ]);
-                expect(await d.stateValue("c", "value")).eq(2);
-                expect(await d.stateValue("c2", "value")).eq(2);
-                await d.reload();
-                expect(await d.stateValue("c", "value")).eq(2);
-                expect(await d.stateValue("c2", "value")).eq(2);
-            },
-        );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<point>`",
+                "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<circle>`",
+            ]);
+            expect(await d.stateValue("c", "value")).eq(2);
+            expect(await d.stateValue("c2", "value")).eq(2);
+            await d.reload();
+            expect(await d.stateValue("c", "value")).eq(2);
+            expect(await d.stateValue("c2", "value")).eq(2);
+        });
 
-        it(
-            "a child the tag's sugar or an adapter reads is taken, as on the tag written alone",
-            { tags: ["internal"] },
-            async () => {
-                // A `<number>` or a `<text>` in a `<point>` is a coordinate (the
-                // point's sugar reads its children as math), a `<math>` in a
-                // `<line>` its equation, `$a x` in a `<function>` its formula, a
-                // `<point>` in an `<m>` the math it stands in as: each was dropped
-                // with `w0107`, keeping the source's
-                const d = await load(`
+        it("a child the tag's sugar or an adapter reads is taken, as on the tag written alone", async () => {
+            // A `<number>` or a `<text>` in a `<point>` is a coordinate (the
+            // point's sugar reads its children as math), a `<math>` in a
+            // `<line>` its equation, `$a x` in a `<function>` its formula, a
+            // `<point>` in an `<m>` the math it stands in as: each was dropped
+            // with `w0107`, keeping the source's
+            const d = await load(`
 <number name="a">5</number>
 <point name="P">(1,2)</point>
 <point name="P2" copy="$P"><number>3</number></point>
@@ -353,32 +334,29 @@ describe(
 <m name="m2" copy="$mm"><point>(3,4)</point></m>
 <point name="P5" copy="$P"><circle/></point>
 `);
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<point>`: Found invalid children: `<circle>`",
-                ]);
-                expect((await d.stateValue("P2", "coords")).toString()).eq("3");
-                expect((await d.stateValue("P3", "coords")).toString()).eq(
-                    "(5, 4)",
-                );
-                expect((await d.stateValue("P4", "coords")).toString()).eq(
-                    "(5, 6)",
-                );
-                expect((await d.stateValue("l2", "equation")).toString()).eq(
-                    "y = 2 x",
-                );
-                expect((await d.stateValue("f2", "formula")).toString()).eq(
-                    "5 x",
-                );
-                expect(await d.stateValue("m2", "latex")).eq(
-                    "\\left( 3, 4 \\right)",
-                );
-                // a `<circle>`, which the point written alone doesn't take either,
-                // is left out, and the copy keeps its source's
-                expect((await d.stateValue("P5", "coords")).toString()).eq(
-                    "(1, 2)",
-                );
-            },
-        );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0107: Invalid children for `<point>`: Found invalid children: `<circle>`",
+            ]);
+            expect((await d.stateValue("P2", "coords")).toString()).eq("3");
+            expect((await d.stateValue("P3", "coords")).toString()).eq(
+                "(5, 4)",
+            );
+            expect((await d.stateValue("P4", "coords")).toString()).eq(
+                "(5, 6)",
+            );
+            expect((await d.stateValue("l2", "equation")).toString()).eq(
+                "y = 2 x",
+            );
+            expect((await d.stateValue("f2", "formula")).toString()).eq("5 x");
+            expect(await d.stateValue("m2", "latex")).eq(
+                "\\left( 3, 4 \\right)",
+            );
+            // a `<circle>`, which the point written alone doesn't take either,
+            // is left out, and the copy keeps its source's
+            expect((await d.stateValue("P5", "coords")).toString()).eq(
+                "(1, 2)",
+            );
+        });
 
         it(
             "a vector or math a <bezierControls> copy is given is a control, as on the tag written alone",
@@ -413,11 +391,8 @@ describe(
             },
         );
 
-        it(
-            "a <label> on a copy of a tag that takes no label",
-            { tags: ["internal"] },
-            async () => {
-                const d = await load(`
+        it("a <label> on a copy of a tag that takes no label", async () => {
+            const d = await load(`
 <text name="t">hi</text>
 <text name="c" copy="$t"><label>L</label></text>
 <number name="n">2</number>
@@ -425,26 +400,22 @@ describe(
 <label name="lab">M</label>
 <text name="c3" copy="$t">$lab</text>
 `);
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
-                    "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<label>`",
-                    "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
-                ]);
-                expect(await d.stateValue("c", "value")).eq("hi");
-                expect(await d.stateValue("c2", "value")).eq(2);
-                // a reference to a label too (it was `hiM`)
-                expect(await d.stateValue("c3", "value")).eq("hi");
-            },
-        );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
+                "doenet-w0107: Invalid children for `<number>`: Found invalid children: `<label>`",
+                "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<label>`",
+            ]);
+            expect(await d.stateValue("c", "value")).eq("hi");
+            expect(await d.stateValue("c2", "value")).eq(2);
+            // a reference to a label too (it was `hiM`)
+            expect(await d.stateValue("c3", "value")).eq("hi");
+        });
 
-        it(
-            "a reference to a <point> on a <text> copy reads its coordinates, as written alone; a <point> written there is left out",
-            { tags: ["internal"] },
-            async () => {
-                // a reference to a graphical component reads its value where a
-                // value is read (VALUES-2.2), as `<text>$P</text>` alone does; it was
-                // left out with `w0107`, keeping the source's
-                const d = await load(`
+        it("a reference to a <point> on a <text> copy reads its coordinates, as written alone; a <point> written there is left out", async () => {
+            // a reference to a graphical component reads its value where a
+            // value is read (VALUES-2.2), as `<text>$P</text>` alone does; it was
+            // left out with `w0107`, keeping the source's
+            const d = await load(`
 <point name="P">(8,9)</point>
 <text name="t">hi</text>
 <text name="c" copy="$t">$P</text>
@@ -452,14 +423,13 @@ describe(
 <textInput name="ti2" copy="$ti">$P</textInput>
 <text name="c2" copy="$t"><point>(3,4)</point></text>
 `);
-                expect(d.diagnostics()).eqls([
-                    "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
-                ]);
-                expect(await d.stateValue("c", "value")).eq("(8, 9)");
-                expect(await d.stateValue("ti2", "value")).eq("(8, 9)");
-                expect(await d.stateValue("c2", "value")).eq("hi");
-            },
-        );
+            expect(d.diagnostics()).eqls([
+                "doenet-w0107: Invalid children for `<text>`: Found invalid children: `<point>`",
+            ]);
+            expect(await d.stateValue("c", "value")).eq("(8, 9)");
+            expect(await d.stateValue("ti2", "value")).eq("(8, 9)");
+            expect(await d.stateValue("c2", "value")).eq("hi");
+        });
 
         it(
             "a reference to a <label>, or a component no entry is made from, on a copy of a list",
@@ -688,72 +658,79 @@ describe("A copy of a list adds what the list written alone takes (D71 item 8, D
         Array.isArray(value) ? value.map(entriesOf) : (value?.tree ?? value);
 
     for (const [listType, source] of Object.entries(sources)) {
-        it(`a <${listType}>`, { tags: ["internal"] }, async () => {
-            const cases: string[] = [];
-            let doenetML = `<${listType} name="src">${source}</${listType}>\n`;
-            for (const [kind, written] of Object.entries(children)) {
-                doenetML += written.replace(/^<(\w+)/, `<$1 name="r_${kind}"`);
-                for (const how of ["inline", "ref"]) {
-                    if (how === "inline" && onlyAsReference.has(kind)) {
-                        continue;
+        // Every list but `<intervalList>` holds its entries in a state
+        // variable that is not a property (`maths`, `pointCoords`, …).
+        it(
+            `a <${listType}>`,
+            { tags: listType === "intervalList" ? [] : ["internal"] },
+            async () => {
+                const cases: string[] = [];
+                let doenetML = `<${listType} name="src">${source}</${listType}>\n`;
+                for (const [kind, written] of Object.entries(children)) {
+                    doenetML += written.replace(
+                        /^<(\w+)/,
+                        `<$1 name="r_${kind}"`,
+                    );
+                    for (const how of ["inline", "ref"]) {
+                        if (how === "inline" && onlyAsReference.has(kind)) {
+                            continue;
+                        }
+                        const child = how === "inline" ? written : `$r_${kind}`;
+                        const name = `${kind}_${how}`;
+                        doenetML += `<${listType} name="with_${name}">$src ${child}</${listType}>`;
+                        doenetML += `<${listType} name="alone_${name}">${child}</${listType}>`;
+                        doenetML += `<${listType} name="copy_${name}" copy="$src">${child}</${listType}>\n`;
+                        cases.push(name);
                     }
-                    const child = how === "inline" ? written : `$r_${kind}`;
-                    const name = `${kind}_${how}`;
-                    doenetML += `<${listType} name="with_${name}">$src ${child}</${listType}>`;
-                    doenetML += `<${listType} name="alone_${name}">${child}</${listType}>`;
-                    doenetML += `<${listType} name="copy_${name}" copy="$src">${child}</${listType}>\n`;
-                    cases.push(name);
                 }
-            }
-            const d = await load(doenetML);
-            const variable = Object.keys(
-                (await d.component("src")).stateValues,
-            ).find((name) =>
-                [
-                    "maths",
-                    "numbers",
-                    "texts",
-                    "booleans",
-                    "pointCoords",
-                    "vectorDisplacements",
-                    "intervals",
-                ].includes(name),
-            )!;
-            const entries = async (name: string) =>
-                entriesOf(await d.stateValue(name, variable));
-            const sourceEntries = await entries("src");
-            for (const name of cases) {
-                const copy = await entries(`copy_${name}`);
-                // A `<tupleList>` reads `$src $r` as one product ("Found,
-                // not fixed" in #2783), so there the copy is checked against
-                // the source's entries and the list written alone.
-                const expected =
-                    listType === "tupleList" && name.endsWith("_ref")
-                        ? [
-                              ...sourceEntries,
-                              ...(await entries(`alone_${name}`)),
-                          ]
-                        : await entries(`with_${name}`);
-                expect(copy, `${listType}: ${name}`).eqls(expected);
-                expect(copy.slice(0, sourceEntries.length)).eqls(sourceEntries);
-            }
-        });
+                const d = await load(doenetML);
+                const variable = Object.keys(
+                    (await d.component("src")).stateValues,
+                ).find((name) =>
+                    [
+                        "maths",
+                        "numbers",
+                        "texts",
+                        "booleans",
+                        "pointCoords",
+                        "vectorDisplacements",
+                        "intervals",
+                    ].includes(name),
+                )!;
+                const entries = async (name: string) =>
+                    entriesOf(await d.stateValue(name, variable));
+                const sourceEntries = await entries("src");
+                for (const name of cases) {
+                    const copy = await entries(`copy_${name}`);
+                    // A `<tupleList>` reads `$src $r` as one product ("Found,
+                    // not fixed" in #2783), so there the copy is checked against
+                    // the source's entries and the list written alone.
+                    const expected =
+                        listType === "tupleList" && name.endsWith("_ref")
+                            ? [
+                                  ...sourceEntries,
+                                  ...(await entries(`alone_${name}`)),
+                              ]
+                            : await entries(`with_${name}`);
+                    expect(copy, `${listType}: ${name}`).eqls(expected);
+                    expect(copy.slice(0, sourceEntries.length)).eqls(
+                        sourceEntries,
+                    );
+                }
+            },
+        );
     }
 
-    it(
-        "an input written in a copy of a list is the error it is in the list written alone",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("an input written in a copy of a list is the error it is in the list written alone", async () => {
+        const d = await load(`
 <mathList name="ml">1 2</mathList>
 <mathList name="alone"><textInput/></mathList>
 <mathList name="c" copy="$ml"><textInput/></mathList>
 `);
-            expect(
-                d.errors().filter((e) => e.startsWith("doenet-e0100")),
-            ).toHaveLength(2);
-        },
-    );
+        expect(
+            d.errors().filter((e) => e.startsWith("doenet-e0100")),
+        ).toHaveLength(2);
+    });
 });
 
 describe("A name among the entries a list copy has from its source names them (D71 item 8, #2707 item 3) @group4", () => {
@@ -782,19 +759,15 @@ describe("A name among the entries a list copy has from its source names them (D
         },
     );
 
-    it(
-        "a copy given no entries has its source's, which the name names",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("a copy given no entries has its source's, which the name names", async () => {
+        const d = await load(`
 <mathList name="L"><math name="h">1</math> 2</mathList>
 <mathList copy="$L" name="L3"/>
 <math name="m">$L3.h</math>
 `);
-            expect(d.diagnostics()).eqls([]);
-            expect((await d.stateValue("m", "value")).tree).eq(1);
-        },
-    );
+        expect(d.diagnostics()).eqls([]);
+        expect((await d.stateValue("m", "value")).tree).eq(1);
+    });
 });
 
 describe("An entry of a list copy given entries reads an earlier one (D79, #2707 item 4) @group4", () => {
@@ -829,7 +802,7 @@ describe("An entry of a list copy given entries reads an earlier one (D79, #2707
         },
     );
 
-    it("a real cycle is still one", { tags: ["internal"] }, async () => {
+    it("a real cycle is still one", async () => {
         const d = await load(`
 <numberList name="L">1 2</numberList>
 <numberList name="L2" copy="$L"><number>$L2[3]+1</number></numberList>
@@ -1029,23 +1002,19 @@ describe("A list made from any collection may add entries (D71 item 8) @group4",
         },
     );
 
-    it(
-        "but a collection's own extend given children is an error suggesting such a list",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("but a collection's own extend given children is an error suggesting such a list", async () => {
+        const d = await load(`
 <sequence name="s" length="2"/>
 <sequence extend="$s">3</sequence>
 <p name="P"><math>1</math></p>
 <collect name="c" from="$P" componentType="math"/>
 <collect extend="$c"><math>7</math></collect>
 `);
-            expect(d.errors()).eqls([
-                "doenet-e0057: Children written inside an `extend` of a `<sequence>` would be more items, but a `<sequence>` makes its items itself, and an extend shows the same items as `$s`. To make a list of its items and more, write `<list>$s 3</list>`.",
-                "doenet-e0057: Children written inside an `extend` of a `<collect>` would be more items, but a `<collect>` makes its items itself, and an extend shows the same items as `$c`. To make a list of its items and more, write `<list>$c …</list>`.",
-            ]);
-        },
-    );
+        expect(d.errors()).eqls([
+            "doenet-e0057: Children written inside an `extend` of a `<sequence>` would be more items, but a `<sequence>` makes its items itself, and an extend shows the same items as `$s`. To make a list of its items and more, write `<list>$s 3</list>`.",
+            "doenet-e0057: Children written inside an `extend` of a `<collect>` would be more items, but a `<collect>` makes its items itself, and an extend shows the same items as `$c`. To make a list of its items and more, write `<list>$c …</list>`.",
+        ]);
+    });
 });
 
 describe("A composite written in a value tag is judged as a stand-in (D69, #2707 item 5) @group4", () => {
@@ -1068,17 +1037,13 @@ describe("A composite written in a value tag is judged as a stand-in (D69, #2707
         },
     );
 
-    it(
-        "a <label> a <group> holds, written in a <text>, is its text, as written alone",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("a <label> a <group> holds, written in a <text>, is its text, as written alone", async () => {
+        const d = await load(`
 <text name="t"><group><label>hi</label></group></text>
 `);
-            expect(d.diagnostics()).eqls([]);
-            expect(await d.stateValue("t", "value")).eq("hi");
-        },
-    );
+        expect(d.diagnostics()).eqls([]);
+        expect(await d.stateValue("t", "value")).eq("hi");
+    });
 });
 
 describe(
@@ -1126,7 +1091,7 @@ describe(
 describe("An angle (D78 decision 3, VALUES-1.2, #2707 item 7) @group4", () => {
     it(
         "made from a text holding LaTeX without isLatex is what a math made from it is, missing with an info",
-        { tags: [...principle("VALUES-1.2"), "internal"] },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const d = await load(String.raw`
 <text name="t">\frac{\pi}{2}</text>
@@ -1148,24 +1113,20 @@ describe("An angle (D78 decision 3, VALUES-1.2, #2707 item 7) @group4", () => {
         },
     );
 
-    it(
-        "its degrees after an edit through its radians have no floating-point error",
-        { tags: ["internal"] },
-        async () => {
-            const d = await load(`
+    it("its degrees after an edit through its radians have no floating-point error", async () => {
+        const d = await load(`
 <math name="m">pi/2</math>
 <angle name="a" extend="$m"/>
 <mathInput name="mi">$a.radians</mathInput>
 `);
-            expect((await d.stateValue("a", "degrees")).tree).eq(90);
-            await d.setMath("mi", "\\pi/3");
-            expect((await d.stateValue("a", "degrees")).tree).eq(60);
-            // a measure not in terms of π is still converted as a number
-            await d.setMath("mi", "1");
-            expect((await d.stateValue("a", "degrees")).tree).closeTo(
-                180 / Math.PI,
-                1e-12,
-            );
-        },
-    );
+        expect((await d.stateValue("a", "degrees")).tree).eq(90);
+        await d.setMath("mi", "\\pi/3");
+        expect((await d.stateValue("a", "degrees")).tree).eq(60);
+        // a measure not in terms of π is still converted as a number
+        await d.setMath("mi", "1");
+        expect((await d.stateValue("a", "degrees")).tree).closeTo(
+            180 / Math.PI,
+            1e-12,
+        );
+    });
 });

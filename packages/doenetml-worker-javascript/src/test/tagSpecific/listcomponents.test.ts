@@ -69,87 +69,103 @@ describe("List operator results as children @group4", async () => {
     <number name="nOne"><indexOf target="45">$pop</indexOf></number>
     `;
 
-    it("each kind of parent reads the results as children", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-
-        await expectTexts(core, resolvePathToNodeIdx, {
-            pWhich: "2, 3, 4",
-            pInline: "The draws are in 2, 3, 4.",
-            // in brackets, a list is its items (D82); outside them, a type
-            // mismatch, a blank (D81 item 5)
-            mWhich: "(2, 3, 4)",
-            mExpr: "＿ + 1",
-            mPerm: "(3, 1, 2, 4)",
-            tCum: "30, 75, 87, 147",
-            pText: "3, 1, 2, 4",
-            pSum: "9",
-            pCount: "3",
-            pIndexed: "3",
-            pIndexedBy: "12",
-            pChained: "2, 5, 9",
-            pSort: "1, 2, 3, 4",
-        });
-
-        expect(
-            (await stateValuesOf(core, resolvePathToNodeIdx, "nlWhich"))
-                .numbers,
-        ).eqls([2, 3, 4]);
-        expect(
-            (
-                await stateValuesOf(core, resolvePathToNodeIdx, "mlCum")
-            ).maths.map((x: any) => x.tree),
-        ).eqls([30, 75, 87, 147]);
-        expect(
-            (await stateValuesOf(core, resolvePathToNodeIdx, "P")).xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([30, 75]);
-        // one result reads as one number
-        expect(
-            (await stateValuesOf(core, resolvePathToNodeIdx, "nOne")).value,
-        ).eq(2);
-    });
-
-    it("the children follow the results as their number changes", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
-
-        for (const [n, which, mExpr, sum, count, indexed, chained] of [
-            ["5", "2, 3, 4, 5, 5", "＿ + 1", "19", "5", "3", "2, 5, 9, 14, 19"],
-            ["1", "2", "＿ + 1", "2", "1", "＿", "2"],
-            ["0", "", "＿ + 1", "＿", "＿", "＿", ""],
-            ["2", "2, 3", "＿ + 1", "5", "2", "3", "2, 5"],
-        ]) {
-            await updateMathInputValue({
-                latex: n,
-                componentIdx: await resolvePathToNodeIdx("n"),
-                core,
+    it(
+        "each kind of parent reads the results as children",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
+
             await expectTexts(core, resolvePathToNodeIdx, {
-                pWhich: which,
-                pInline: `The draws are in ${which}.`,
-                mWhich:
-                    which === ""
-                        ? "＿"
-                        : which.includes(",")
-                          ? `(${which})`
-                          : which,
-                mExpr,
-                pSum: sum,
-                pCount: count,
-                pIndexed: indexed,
-                pChained: chained,
+                pWhich: "2, 3, 4",
+                pInline: "The draws are in 2, 3, 4.",
+                // in brackets, a list is its items (D82); outside them, a type
+                // mismatch, a blank (D81 item 5)
+                mWhich: "(2, 3, 4)",
+                mExpr: "＿ + 1",
+                mPerm: "(3, 1, 2, 4)",
+                tCum: "30, 75, 87, 147",
+                pText: "3, 1, 2, 4",
+                pSum: "9",
+                pCount: "3",
+                pIndexed: "3",
+                pIndexedBy: "12",
+                pChained: "2, 5, 9",
+                pSort: "1, 2, 3, 4",
             });
+
             expect(
                 (await stateValuesOf(core, resolvePathToNodeIdx, "nlWhich"))
                     .numbers,
-                n,
-            ).eqls(which === "" ? [] : which.split(", ").map(Number));
-        }
-    });
+            ).eqls([2, 3, 4]);
+            expect(
+                (
+                    await stateValuesOf(core, resolvePathToNodeIdx, "mlCum")
+                ).maths.map((x: any) => x.tree),
+            ).eqls([30, 75, 87, 147]);
+            expect(
+                (await stateValuesOf(core, resolvePathToNodeIdx, "P")).xs.map(
+                    (x: any) => x.tree,
+                ),
+            ).eqls([30, 75]);
+            // one result reads as one number
+            expect(
+                (await stateValuesOf(core, resolvePathToNodeIdx, "nOne")).value,
+            ).eq(2);
+        },
+    );
+
+    it(
+        "the children follow the results as their number changes",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
+
+            for (const [n, which, mExpr, sum, count, indexed, chained] of [
+                [
+                    "5",
+                    "2, 3, 4, 5, 5",
+                    "＿ + 1",
+                    "19",
+                    "5",
+                    "3",
+                    "2, 5, 9, 14, 19",
+                ],
+                ["1", "2", "＿ + 1", "2", "1", "＿", "2"],
+                ["0", "", "＿ + 1", "＿", "＿", "＿", ""],
+                ["2", "2, 3", "＿ + 1", "5", "2", "3", "2, 5"],
+            ]) {
+                await updateMathInputValue({
+                    latex: n,
+                    componentIdx: await resolvePathToNodeIdx("n"),
+                    core,
+                });
+                await expectTexts(core, resolvePathToNodeIdx, {
+                    pWhich: which,
+                    pInline: `The draws are in ${which}.`,
+                    mWhich:
+                        which === ""
+                            ? "＿"
+                            : which.includes(",")
+                              ? `(${which})`
+                              : which,
+                    mExpr,
+                    pSum: sum,
+                    pCount: count,
+                    pIndexed: indexed,
+                    pChained: chained,
+                });
+                expect(
+                    (await stateValuesOf(core, resolvePathToNodeIdx, "nlWhich"))
+                        .numbers,
+                    n,
+                ).eqls(which === "" ? [] : which.split(", ").map(Number));
+            }
+        },
+    );
 
     it("no results inside a math, a text and a sum", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

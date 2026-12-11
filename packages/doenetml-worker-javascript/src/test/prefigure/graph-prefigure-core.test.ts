@@ -435,80 +435,84 @@ describe("Graph prefigure renderer core @group4", () => {
         );
     });
 
-    it("generated annotations-skeleton text resolves for all supported component types", async () => {
-        const cases: Array<{
-            componentDoenetML: string;
-            expectedText: string;
-        }> = [
-            {
-                componentDoenetML: `<point name="p">(2,5)</point>`,
-                expectedText: `A point with x-coordinate 2 and y-coordinate 5.`,
-            },
-            {
-                componentDoenetML: `<line name="ln" through="(0,0) (1,1)" />`,
-                expectedText: `A line.`,
-            },
-            {
-                componentDoenetML: `<lineSegment name="seg" endpoints="(1,2) (3,4)" />`,
-                expectedText: `A line segment from a point with x-coordinate 1 and y-coordinate 2 to a point with x-coordinate 3 and y-coordinate 4.`,
-            },
-            {
-                componentDoenetML: `<ray name="r" endpoint="(1,2)" through="(5,8)" />`,
-                expectedText: `A ray starting at a point with x-coordinate 1 and y-coordinate 2, passing through a point with x-coordinate 5 and y-coordinate 8.`,
-            },
-            {
-                componentDoenetML: `<vector name="v" tail="(1,2)" head="(4,6)" />`,
-                expectedText: `A vector with tail at x-coordinate 1 and y-coordinate 2, and head at x-coordinate 4 and y-coordinate 6.`,
-            },
-            {
-                componentDoenetML: `<circle name="c" center="(0,0)" radius="3" />`,
-                expectedText: `A circle with radius 3 centered at x-coordinate 0 and y-coordinate 0.`,
-            },
-            {
-                componentDoenetML: `<function name="f">x^2</function>`,
-                expectedText: `A function.`,
-            },
-            {
-                componentDoenetML: `<polyline name="pl" vertices="(0,0) (2,0) (1,1)" />`,
-                expectedText: `A polyline with 3 vertices.`,
-            },
-            {
-                componentDoenetML: `<polygon name="poly" vertices="(0,0) (2,0) (1,1)" />`,
-                expectedText: `A polygon with 3 vertices.`,
-            },
-            {
-                componentDoenetML: `<angle name="a" through="(1,0) (0,0) (0,1)" />`,
-                expectedText: `An angle.`,
-            },
-            {
-                componentDoenetML: `<curve name="cv" through="(0,0) (1,2) (2,3)" />`,
-                expectedText: `A curve.`,
-            },
-            {
-                componentDoenetML: `<endpoint name="ep">(1,4)</endpoint>`,
-                expectedText: `An endpoint with x-coordinate 1 and y-coordinate 4.`,
-            },
-            {
-                componentDoenetML: `<equilibriumPoint name="eq">(3,7)</equilibriumPoint>`,
-                expectedText: `An equilibrium point with x-coordinate 3 and y-coordinate 7.`,
-            },
-            {
-                componentDoenetML: `<triangle name="tri" vertices="(0,0) (2,0) (1,1)" />`,
-                expectedText: `A triangle.`,
-            },
-            {
-                componentDoenetML: `<rectangle name="rect" center="(4,0.5)" width="2" height="1" />`,
-                expectedText: `A rectangle of width 2 and height 1.`,
-            },
-        ];
+    it(
+        "generated annotations-skeleton text resolves for all supported component types",
+        { tags: ["internal"] },
+        async () => {
+            const cases: Array<{
+                componentDoenetML: string;
+                expectedText: string;
+            }> = [
+                {
+                    componentDoenetML: `<point name="p">(2,5)</point>`,
+                    expectedText: `A point with x-coordinate 2 and y-coordinate 5.`,
+                },
+                {
+                    componentDoenetML: `<line name="ln" through="(0,0) (1,1)" />`,
+                    expectedText: `A line.`,
+                },
+                {
+                    componentDoenetML: `<lineSegment name="seg" endpoints="(1,2) (3,4)" />`,
+                    expectedText: `A line segment from a point with x-coordinate 1 and y-coordinate 2 to a point with x-coordinate 3 and y-coordinate 4.`,
+                },
+                {
+                    componentDoenetML: `<ray name="r" endpoint="(1,2)" through="(5,8)" />`,
+                    expectedText: `A ray starting at a point with x-coordinate 1 and y-coordinate 2, passing through a point with x-coordinate 5 and y-coordinate 8.`,
+                },
+                {
+                    componentDoenetML: `<vector name="v" tail="(1,2)" head="(4,6)" />`,
+                    expectedText: `A vector with tail at x-coordinate 1 and y-coordinate 2, and head at x-coordinate 4 and y-coordinate 6.`,
+                },
+                {
+                    componentDoenetML: `<circle name="c" center="(0,0)" radius="3" />`,
+                    expectedText: `A circle with radius 3 centered at x-coordinate 0 and y-coordinate 0.`,
+                },
+                {
+                    componentDoenetML: `<function name="f">x^2</function>`,
+                    expectedText: `A function.`,
+                },
+                {
+                    componentDoenetML: `<polyline name="pl" vertices="(0,0) (2,0) (1,1)" />`,
+                    expectedText: `A polyline with 3 vertices.`,
+                },
+                {
+                    componentDoenetML: `<polygon name="poly" vertices="(0,0) (2,0) (1,1)" />`,
+                    expectedText: `A polygon with 3 vertices.`,
+                },
+                {
+                    componentDoenetML: `<angle name="a" through="(1,0) (0,0) (0,1)" />`,
+                    expectedText: `An angle.`,
+                },
+                {
+                    componentDoenetML: `<curve name="cv" through="(0,0) (1,2) (2,3)" />`,
+                    expectedText: `A curve.`,
+                },
+                {
+                    componentDoenetML: `<endpoint name="ep">(1,4)</endpoint>`,
+                    expectedText: `An endpoint with x-coordinate 1 and y-coordinate 4.`,
+                },
+                {
+                    componentDoenetML: `<equilibriumPoint name="eq">(3,7)</equilibriumPoint>`,
+                    expectedText: `An equilibrium point with x-coordinate 3 and y-coordinate 7.`,
+                },
+                {
+                    componentDoenetML: `<triangle name="tri" vertices="(0,0) (2,0) (1,1)" />`,
+                    expectedText: `A triangle.`,
+                },
+                {
+                    componentDoenetML: `<rectangle name="rect" center="(4,0.5)" width="2" height="1" />`,
+                    expectedText: `A rectangle of width 2 and height 1.`,
+                },
+            ];
 
-        for (const c of cases) {
-            await expectGeneratedAnnotationTextResolves(
-                c.componentDoenetML,
-                c.expectedText,
-            );
-        }
-    });
+            for (const c of cases) {
+                await expectGeneratedAnnotationTextResolves(
+                    c.componentDoenetML,
+                    c.expectedText,
+                );
+            }
+        },
+    );
 
     it("serializes speech, sonify, and circular annotation attributes", async () => {
         const prefigureXML = await getPrefigureXML(
@@ -794,16 +798,20 @@ describe("Graph prefigure renderer core @group4", () => {
         },
     );
 
-    it("conceptual ref generation skips collisions", () => {
-        const usedRefs = new Set(["annotation_1", "line-a"]);
-        const { ref, nextCounter } = nextAvailableConceptualAnnotationRef({
-            initialCounter: 1,
-            usedRefs,
-        });
+    it(
+        "conceptual ref generation skips collisions",
+        { tags: ["internal"] },
+        () => {
+            const usedRefs = new Set(["annotation_1", "line-a"]);
+            const { ref, nextCounter } = nextAvailableConceptualAnnotationRef({
+                initialCounter: 1,
+                usedRefs,
+            });
 
-        expect(ref).eq("annotation_2");
-        expect(nextCounter).eq(3);
-    });
+            expect(ref).eq("annotation_2");
+            expect(nextCounter).eq(3);
+        },
+    );
 
     it("annotations on non-prefigure graph emit info and are not rendered", async () => {
         const doenetML =

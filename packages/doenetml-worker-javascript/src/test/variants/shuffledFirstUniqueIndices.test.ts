@@ -70,89 +70,105 @@ function expectSameAsFullArray({
 }
 
 describe("shuffledFirstUniqueIndices @group1", () => {
-    it("matches the full-array shuffle for small numbers of indices, every choice count", () => {
-        for (let numIndices = 1; numIndices <= 12; numIndices++) {
-            for (
-                let numToChoose = 0;
-                numToChoose <= numIndices;
-                numToChoose++
-            ) {
-                for (let seed = 0; seed < 50; seed++) {
-                    expectSameAsFullArray({
-                        numIndices,
-                        numToChoose,
-                        seed: String(seed),
-                    });
+    it(
+        "matches the full-array shuffle for small numbers of indices, every choice count",
+        { tags: ["internal"] },
+        () => {
+            for (let numIndices = 1; numIndices <= 12; numIndices++) {
+                for (
+                    let numToChoose = 0;
+                    numToChoose <= numIndices;
+                    numToChoose++
+                ) {
+                    for (let seed = 0; seed < 50; seed++) {
+                        expectSameAsFullArray({
+                            numIndices,
+                            numToChoose,
+                            seed: String(seed),
+                        });
+                    }
                 }
             }
-        }
-    });
+        },
+    );
 
-    it("matches the full-array shuffle around 100 indices", () => {
-        for (const numIndices of [99, 100, 101, 150, 1000]) {
-            for (const numToChoose of [1, 50, 99, 100]) {
-                if (numToChoose > numIndices) {
-                    continue;
-                }
-                for (let seed = 0; seed < 200; seed++) {
-                    expectSameAsFullArray({
-                        numIndices,
-                        numToChoose,
-                        seed: String(seed),
-                    });
+    it(
+        "matches the full-array shuffle around 100 indices",
+        { tags: ["internal"] },
+        () => {
+            for (const numIndices of [99, 100, 101, 150, 1000]) {
+                for (const numToChoose of [1, 50, 99, 100]) {
+                    if (numToChoose > numIndices) {
+                        continue;
+                    }
+                    for (let seed = 0; seed < 200; seed++) {
+                        expectSameAsFullArray({
+                            numIndices,
+                            numToChoose,
+                            seed: String(seed),
+                        });
+                    }
                 }
             }
-        }
-        // Every index chosen.
-        for (let seed = 0; seed < 200; seed++) {
-            expectSameAsFullArray({
-                numIndices: 100,
-                numToChoose: 100,
-                seed: `all-${seed}`,
-            });
-        }
-    });
-
-    it("matches the full-array shuffle at millions of indices, including the stream the document uses", () => {
-        // 10! and 2 * 10!: a shuffled ten-choice `<choiceInput>`, alone and
-        // beside a `<select>` of two.
-        for (const numIndices of [3_628_800, 7_257_600]) {
-            // `determineVariantsForSection` seeds its shuffle with "0".
-            const seeds = ["0", "1", "17", "seed-a"];
-            for (const seed of seeds) {
+            // Every index chosen.
+            for (let seed = 0; seed < 200; seed++) {
                 expectSameAsFullArray({
-                    numIndices,
+                    numIndices: 100,
                     numToChoose: 100,
-                    seed,
+                    seed: `all-${seed}`,
                 });
             }
-        }
-    });
+        },
+    );
 
-    it("chooses distinct indices in range without building an array of every index", () => {
-        // An array of 10^12 entries cannot be allocated (the full-array
-        // shuffle throws a RangeError), so finishing at all shows the sparse
-        // version never builds one.
-        const numIndices = 1e12;
-        expect(() =>
-            fullArrayShuffle({
+    it(
+        "matches the full-array shuffle at millions of indices, including the stream the document uses",
+        { tags: ["internal"] },
+        () => {
+            // 10! and 2 * 10!: a shuffled ten-choice `<choiceInput>`, alone and
+            // beside a `<select>` of two.
+            for (const numIndices of [3_628_800, 7_257_600]) {
+                // `determineVariantsForSection` seeds its shuffle with "0".
+                const seeds = ["0", "1", "17", "seed-a"];
+                for (const seed of seeds) {
+                    expectSameAsFullArray({
+                        numIndices,
+                        numToChoose: 100,
+                        seed,
+                    });
+                }
+            }
+        },
+    );
+
+    it(
+        "chooses distinct indices in range without building an array of every index",
+        { tags: ["internal"] },
+        () => {
+            // An array of 10^12 entries cannot be allocated (the full-array
+            // shuffle throws a RangeError), so finishing at all shows the sparse
+            // version never builds one.
+            const numIndices = 1e12;
+            expect(() =>
+                fullArrayShuffle({
+                    numIndices,
+                    numToChoose: 1,
+                    rng: seedrandom.alea("0"),
+                }),
+            ).toThrow(RangeError);
+
+            const chosen = shuffledFirstUniqueIndices({
                 numIndices,
-                numToChoose: 1,
+                numToChoose: 100,
                 rng: seedrandom.alea("0"),
-            }),
-        ).toThrow(RangeError);
-
-        const chosen = shuffledFirstUniqueIndices({
-            numIndices,
-            numToChoose: 100,
-            rng: seedrandom.alea("0"),
-        });
-        expect(chosen).toHaveLength(100);
-        expect(new Set(chosen).size).toBe(100);
-        for (const index of chosen) {
-            expect(Number.isInteger(index)).toBe(true);
-            expect(index).toBeGreaterThanOrEqual(1);
-            expect(index).toBeLessThanOrEqual(numIndices);
-        }
-    });
+            });
+            expect(chosen).toHaveLength(100);
+            expect(new Set(chosen).size).toBe(100);
+            for (const index of chosen) {
+                expect(Number.isInteger(index)).toBe(true);
+                expect(index).toBeGreaterThanOrEqual(1);
+                expect(index).toBeLessThanOrEqual(numIndices);
+            }
+        },
+    );
 });

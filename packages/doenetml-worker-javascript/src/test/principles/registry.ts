@@ -36,7 +36,7 @@ export const otherTags = {
     tier2: "checks a Tier 2 principle, a consistency invariant: a new core should hold it",
     tier3: "pins incidental behavior (Tier 3): a rewrite may change it",
     internal:
-        "reads private state (core.core, componentInfoObjects, state variables that are not public properties, census counts), so another core need not pass it",
+        "depends on the JavaScript core's private state (core.core, componentInfoObjects, state variables that are not public properties, an entry's children, the name resolver) or calls or spies on its modules directly, so another core need not pass it",
     rendering: "checks what is rendered, not a principle",
     math: "checks math or feature correctness, not a principle",
     changed:

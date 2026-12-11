@@ -728,58 +728,76 @@ describe("DiagnosticsManager conditions (B33) @group4", () => {
         };
     }
 
-    it("replaces what a condition gave, and withdraws it when it ends", () => {
-        const manager = new DiagnosticsManager({ preliminaryDiagnostics: [] });
-        manager.setConditionDiagnostics(1, "c", [info("a")]);
-        manager.setConditionDiagnostics(1, "c", [info("a")]);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
+    it(
+        "replaces what a condition gave, and withdraws it when it ends",
+        { tags: ["internal"] },
+        () => {
+            const manager = new DiagnosticsManager({
+                preliminaryDiagnostics: [],
+            });
+            manager.setConditionDiagnostics(1, "c", [info("a")]);
+            manager.setConditionDiagnostics(1, "c", [info("a")]);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
 
-        manager.setConditionDiagnostics(1, "c", [info("b")]);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["b"]);
+            manager.setConditionDiagnostics(1, "c", [info("b")]);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["b"]);
 
-        manager.getDiagnostics();
-        manager.setConditionDiagnostics(1, "c", []);
-        expect(manager.diagnostics).eqls([]);
-        expect(manager.hasPendingDiagnostics).eq(true);
-    });
+            manager.getDiagnostics();
+            manager.setConditionDiagnostics(1, "c", []);
+            expect(manager.diagnostics).eqls([]);
+            expect(manager.hasPendingDiagnostics).eq(true);
+        },
+    );
 
-    it("keeps a diagnostic two components hold until neither does", () => {
-        // Two iterations of a repeat made from the same markup report the
-        // same diagnostic at the same place.
-        const manager = new DiagnosticsManager({ preliminaryDiagnostics: [] });
-        manager.setConditionDiagnostics(1, "c", [info("a")]);
-        manager.setConditionDiagnostics(2, "c", [info("a")]);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
+    it(
+        "keeps a diagnostic two components hold until neither does",
+        { tags: ["internal"] },
+        () => {
+            // Two iterations of a repeat made from the same markup report the
+            // same diagnostic at the same place.
+            const manager = new DiagnosticsManager({
+                preliminaryDiagnostics: [],
+            });
+            manager.setConditionDiagnostics(1, "c", [info("a")]);
+            manager.setConditionDiagnostics(2, "c", [info("a")]);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
 
-        manager.setConditionDiagnostics(1, "c", []);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
+            manager.setConditionDiagnostics(1, "c", []);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
 
-        manager.withdrawConditionDiagnostics(2);
-        expect(manager.diagnostics).eqls([]);
-    });
+            manager.withdrawConditionDiagnostics(2);
+            expect(manager.diagnostics).eqls([]);
+        },
+    );
 
-    it("reports a warning a condition gives while its component isn't shown, and keeps it once deleted (#2506)", () => {
-        const manager = new DiagnosticsManager({ preliminaryDiagnostics: [] });
-        const shown = new Set([1, 2]);
-        manager.isShown = (idx) => shown.has(idx);
-        const warning = { ...info("w", 2), type: "warning" as const };
-        manager.setConditionDiagnostics(1, "c", [info("i"), warning]);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["i", "w"]);
+    it(
+        "reports a warning a condition gives while its component isn't shown, and keeps it once deleted (#2506)",
+        { tags: ["internal"] },
+        () => {
+            const manager = new DiagnosticsManager({
+                preliminaryDiagnostics: [],
+            });
+            const shown = new Set([1, 2]);
+            manager.isShown = (idx) => shown.has(idx);
+            const warning = { ...info("w", 2), type: "warning" as const };
+            manager.setConditionDiagnostics(1, "c", [info("i"), warning]);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["i", "w"]);
 
-        // withheld: the info explains nothing shown, the warning stays
-        shown.delete(1);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
+            // withheld: the info explains nothing shown, the warning stays
+            shown.delete(1);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
 
-        // deleted: the warning stays, and is kept once if made again
-        manager.withdrawConditionDiagnostics(1);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
-        manager.setConditionDiagnostics(2, "c", [info("i"), warning]);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w", "i"]);
-        manager.withdrawConditionDiagnostics(2);
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
-    });
+            // deleted: the warning stays, and is kept once if made again
+            manager.withdrawConditionDiagnostics(1);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
+            manager.setConditionDiagnostics(2, "c", [info("i"), warning]);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w", "i"]);
+            manager.withdrawConditionDiagnostics(2);
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
+        },
+    );
 
-    it("keeps a diagnostic also added for good", () => {
+    it("keeps a diagnostic also added for good", { tags: ["internal"] }, () => {
         const manager = new DiagnosticsManager({ preliminaryDiagnostics: [] });
         manager.setConditionDiagnostics(1, "c", [info("a")]);
         manager.addDiagnostic(info("a"));
@@ -787,25 +805,31 @@ describe("DiagnosticsManager conditions (B33) @group4", () => {
         expect(manager.diagnostics.map((d) => d.message)).eqls(["a"]);
     });
 
-    it("decides a watched condition again on refresh, until it says there is nothing to decide", async () => {
-        const manager = new DiagnosticsManager({ preliminaryDiagnostics: [] });
-        let state: "holds" | "ends" | "gone" = "holds";
-        await manager.watchCondition(1, "w", async () =>
-            state === "gone" ? null : state === "holds" ? [info("w")] : [],
-        );
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
+    it(
+        "decides a watched condition again on refresh, until it says there is nothing to decide",
+        { tags: ["internal"] },
+        async () => {
+            const manager = new DiagnosticsManager({
+                preliminaryDiagnostics: [],
+            });
+            let state: "holds" | "ends" | "gone" = "holds";
+            await manager.watchCondition(1, "w", async () =>
+                state === "gone" ? null : state === "holds" ? [info("w")] : [],
+            );
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
 
-        state = "ends";
-        await manager.refreshWatchedConditions();
-        expect(manager.diagnostics).eqls([]);
+            state = "ends";
+            await manager.refreshWatchedConditions();
+            expect(manager.diagnostics).eqls([]);
 
-        state = "holds";
-        await manager.refreshWatchedConditions();
-        expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
+            state = "holds";
+            await manager.refreshWatchedConditions();
+            expect(manager.diagnostics.map((d) => d.message)).eqls(["w"]);
 
-        state = "gone";
-        await manager.refreshWatchedConditions();
-        expect(manager.diagnostics).eqls([]);
-        expect(manager._watchedConditions.size).eq(0);
-    });
+            state = "gone";
+            await manager.refreshWatchedConditions();
+            expect(manager.diagnostics).eqls([]);
+            expect(manager._watchedConditions.size).eq(0);
+        },
+    );
 });

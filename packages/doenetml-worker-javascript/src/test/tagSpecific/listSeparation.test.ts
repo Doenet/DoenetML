@@ -178,7 +178,7 @@ describe("Separating the entries of a list @group4", async () => {
         ).eqls(["x", "y"]);
     });
 
-    it("select options follow the rule", async () => {
+    it("select options follow the rule", { tags: ["internal"] }, async () => {
         const { stateVariables, resolvePathToNodeIdx } = await textsOf(
             `
     <select name="s1" numToSelect="3">x + 1, y, z</select>

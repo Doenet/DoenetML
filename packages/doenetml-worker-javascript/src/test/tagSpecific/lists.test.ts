@@ -86,9 +86,12 @@ describe("List tag tests @group4", async () => {
         },
     );
 
-    it("li publishes its first visible child for list-item alignment", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "li publishes its first visible child for list-item alignment",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">
     <answer name="ans1">
@@ -99,23 +102,27 @@ describe("List tag tests @group4", async () => {
     </answer>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const li1 =
-            stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
-        const ans1 =
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
-        const ci1 =
-            stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
+            const li1 =
+                stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
+            const ans1 =
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
+            const ci1 =
+                stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
 
-        expect(li1.childrenToRenderInlineForListItem[0].componentType).eq(
-            "answer",
-        );
-        expect(ans1.listItemInlineAlignment).eq("flex-start");
-        expect(ci1.renderInlineForListItem).eq(true);
-    });
+            expect(li1.childrenToRenderInlineForListItem[0].componentType).eq(
+                "answer",
+            );
+            expect(ans1.listItemInlineAlignment).eq("flex-start");
+            expect(ci1.renderInlineForListItem).eq(true);
+        },
+    );
 
     // `renderInlineForListItem` has to survive every component that forwards
     // `childrenToRenderInlineForListItem` — the pass-through wrappers and
@@ -129,9 +136,12 @@ describe("List tag tests @group4", async () => {
     // `<div>` — because a signal that has to arrive through every possible
     // wrapper could never be complete: `<li><p>`, `<li><span>` and `<li><em>` do
     // not forward it, and an author can nest a `<choiceInput>` in anything.
-    it("reaches a choiceInput through wrappers and a <sideBySide> panel", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reaches a choiceInput through wrappers and a <sideBySide> panel",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="liDiv">
     <div name="d1">
@@ -179,32 +189,41 @@ describe("List tag tests @group4", async () => {
     </div>
   </task>
 </problem>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const ciDiv =
-            stateVariables[await resolvePathToNodeIdx("ciDiv")].stateValues;
-        const ciQuote =
-            stateVariables[await resolvePathToNodeIdx("ciQuote")].stateValues;
-        const ciSbs =
-            stateVariables[await resolvePathToNodeIdx("ciSbs")].stateValues;
-        const ciTaskDiv =
-            stateVariables[await resolvePathToNodeIdx("ciTaskDiv")].stateValues;
+            const ciDiv =
+                stateVariables[await resolvePathToNodeIdx("ciDiv")].stateValues;
+            const ciQuote =
+                stateVariables[await resolvePathToNodeIdx("ciQuote")]
+                    .stateValues;
+            const ciSbs =
+                stateVariables[await resolvePathToNodeIdx("ciSbs")].stateValues;
+            const ciTaskDiv =
+                stateVariables[await resolvePathToNodeIdx("ciTaskDiv")]
+                    .stateValues;
 
-        expect(ciDiv.renderInlineForListItem).eq(true);
-        expect(ciQuote.renderInlineForListItem).eq(true);
-        expect(ciSbs.renderInlineForListItem).eq(true);
+            expect(ciDiv.renderInlineForListItem).eq(true);
+            expect(ciQuote.renderInlineForListItem).eq(true);
+            expect(ciSbs.renderInlineForListItem).eq(true);
 
-        // A `<problem asList>` section forwards the same signal for its own
-        // `::before`/grid numbering, which is what suppresses the top margin
-        // there too.
-        expect(ciTaskDiv.renderInlineForListItem).eq(true);
-    });
+            // A `<problem asList>` section forwards the same signal for its own
+            // `::before`/grid numbering, which is what suppresses the top margin
+            // there too.
+            expect(ciTaskDiv.renderInlineForListItem).eq(true);
+        },
+    );
 
-    it("li publishes a directly-nested choiceInput (no <answer> wrapper) for list-item alignment", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "li publishes a directly-nested choiceInput (no <answer> wrapper) for list-item alignment",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">
     <choiceInput name="ci1">
@@ -213,19 +232,26 @@ describe("List tag tests @group4", async () => {
     </choiceInput>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const ci1 =
-            stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
+            const ci1 =
+                stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
 
-        expect(ci1.renderInlineForListItem).eq(true);
-    });
+            expect(ci1.renderInlineForListItem).eq(true);
+        },
+    );
 
-    it("does not delegate list-item alignment to a leading blank string", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "does not delegate list-item alignment to a leading blank string",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">
 
@@ -237,25 +263,32 @@ describe("List tag tests @group4", async () => {
     </answer>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const li1 =
-            stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
+            const li1 =
+                stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
 
-        expect(li1.childrenToRenderInlineForListItem[0].componentType).eq(
-            "answer",
-        );
-    });
+            expect(li1.childrenToRenderInlineForListItem[0].componentType).eq(
+                "answer",
+            );
+        },
+    );
 
     // A non-blank leading string counts as the first visible child (it puts
     // text on the screen), so a choiceInput after it is NOT delegated
     // alignment — matching SectioningComponent's own firstVisibleChild
     // semantics (a string can win there too), not a new limitation.
-    it("does not delegate list-item alignment past a leading non-blank string", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "does not delegate list-item alignment past a leading non-blank string",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">Some text
     <answer name="ans1">
@@ -266,21 +299,25 @@ describe("List tag tests @group4", async () => {
     </answer>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const li1 =
-            stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
-        const ans1 =
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
-        const ci1 =
-            stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
+            const li1 =
+                stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
+            const ans1 =
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
+            const ci1 =
+                stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
 
-        expect(li1.childrenToRenderInlineForListItem).eqls([]);
-        expect(ans1.listItemInlineAlignment).eq("none");
-        expect(ci1.renderInlineForListItem).eq(false);
-    });
+            expect(li1.childrenToRenderInlineForListItem).eqls([]);
+            expect(ans1.listItemInlineAlignment).eq("none");
+            expect(ci1.renderInlineForListItem).eq(false);
+        },
+    );
 
     // What `firstChildListItemAlignment` answers is whether the item has to hand
     // the browser a line of its own to draw the native marker on: `"flex-start"`
@@ -366,9 +403,12 @@ describe("List tag tests @group4", async () => {
     // lead) but is drawn below the content whatever its position among the
     // children. Without the forward the graph inside keeps the top margin the
     // item wanted suppressed, and the number sits a margin above the figure.
-    it("a figure leading a list item forwards the signal to its content, not its caption", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a figure leading a list item forwards the signal to its content, not its caption",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="item">
     <figure name="fig">
@@ -377,43 +417,59 @@ describe("List tag tests @group4", async () => {
     </figure>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const stateValuesOf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const stateValuesOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        expect((await stateValuesOf("fig")).renderInlineForListItem).eq(true);
-        expect(
-            (await stateValuesOf("fig")).childrenToRenderInlineForListItem[0]
-                .componentType,
-        ).eq("graph");
-        expect((await stateValuesOf("g")).renderInlineForListItem).eq(true);
-        // That the graph is the forwarded-to child is the statement that the
-        // caption was passed over; a `<caption>` has no
-        // `renderInlineForListItem` of its own to assert on, since it is not one
-        // of the components that consume the signal.
-    });
+            expect((await stateValuesOf("fig")).renderInlineForListItem).eq(
+                true,
+            );
+            expect(
+                (await stateValuesOf("fig"))
+                    .childrenToRenderInlineForListItem[0].componentType,
+            ).eq("graph");
+            expect((await stateValuesOf("g")).renderInlineForListItem).eq(true);
+            // That the graph is the forwarded-to child is the statement that the
+            // caption was passed over; a `<caption>` has no
+            // `renderInlineForListItem` of its own to assert on, since it is not one
+            // of the components that consume the signal.
+        },
+    );
 
-    it("does not delegate list-item alignment when the list item renders nothing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "does not delegate list-item alignment when the list item renders nothing",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1"></li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const li1 =
-            stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
+            const li1 =
+                stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
 
-        expect(li1.childrenToRenderInlineForListItem).eqls([]);
-    });
+            expect(li1.childrenToRenderInlineForListItem).eqls([]);
+        },
+    );
 
-    it("answer does not forward list-item alignment for an inline choiceInput", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "answer does not forward list-item alignment for an inline choiceInput",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">
     <answer name="ans1">
@@ -424,22 +480,29 @@ describe("List tag tests @group4", async () => {
     </answer>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const ans1 =
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
-        const ci1 =
-            stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
+            const ans1 =
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
+            const ci1 =
+                stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
 
-        expect(ans1.listItemInlineAlignment).eq("none");
-        expect(ci1.renderInlineForListItem).eq(false);
-    });
+            expect(ans1.listItemInlineAlignment).eq("none");
+            expect(ci1.renderInlineForListItem).eq(false);
+        },
+    );
 
-    it("does not delegate list-item alignment to an answer/choiceInput that isn't the first child", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "does not delegate list-item alignment to an answer/choiceInput that isn't the first child",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <ol>
   <li name="li1">
     <p name="intro">Some intro text</p>
@@ -451,21 +514,27 @@ describe("List tag tests @group4", async () => {
     </answer>
   </li>
 </ol>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        const li1 =
-            stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
-        const ans1 =
-            stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
-        const ci1 =
-            stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
+            const li1 =
+                stateVariables[await resolvePathToNodeIdx("li1")].stateValues;
+            const ans1 =
+                stateVariables[await resolvePathToNodeIdx("ans1")].stateValues;
+            const ci1 =
+                stateVariables[await resolvePathToNodeIdx("ci1")].stateValues;
 
-        expect(li1.childrenToRenderInlineForListItem[0].componentType).eq("p");
-        expect(ans1.listItemInlineAlignment).eq("none");
-        expect(ci1.renderInlineForListItem).eq(false);
-    });
+            expect(li1.childrenToRenderInlineForListItem[0].componentType).eq(
+                "p",
+            );
+            expect(ans1.listItemInlineAlignment).eq("none");
+            expect(ci1.renderInlineForListItem).eq(false);
+        },
+    );
 
     /**
      * Loads `doenetML` and checks `expected`, a
@@ -680,6 +749,7 @@ describe("List tag tests @group4", async () => {
 
     it.each(leadSelectionRules)(
         "hidden-child lead selection: $rule",
+        { tags: ["internal"] },
         async ({ doenetML, whenHidden, whenShown }) => {
             await expectLeadPlacement(doenetML("hide"), whenHidden, "hidden");
             await expectLeadPlacement(doenetML(""), whenShown, "shown");

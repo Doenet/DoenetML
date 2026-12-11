@@ -69,7 +69,7 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "a list of maths or vectors as newValue writes its points or vectors (ACTIONS-1.3, REFERENCES-2.2)",
         {
-            tags: principle("ACTIONS-1.3", "REFERENCES-2.2"),
+            tags: [...principle("ACTIONS-1.3", "REFERENCES-2.2"), "internal"],
         },
         async () => {
             const { texts, sv, click, diagnostics } = await load(`
@@ -105,7 +105,7 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "an extend of a list whose entries come from elsewhere takes a write of as many (ACTIONS-1.2, REFERENCES-2.3)",
         {
-            tags: principle("ACTIONS-1.2", "REFERENCES-2.3"),
+            tags: [...principle("ACTIONS-1.2", "REFERENCES-2.3"), "internal"],
         },
         async () => {
             const { texts, coords, click, diagnostics } = await load(`
@@ -144,7 +144,7 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "an entry's displacement or coords of another dimension is refused, saying so (DIAGNOSTICS-2.1)",
         {
-            tags: principle("DIAGNOSTICS-2.1"),
+            tags: [...principle("DIAGNOSTICS-2.1"), "internal"],
         },
         async () => {
             const { texts, click, diagnostics } = await load(`
@@ -186,7 +186,7 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "a bare one-coordinate piece is a literal piece of the list (ACTIONS-1.2)",
         {
-            tags: principle("ACTIONS-1.2"),
+            tags: [...principle("ACTIONS-1.2"), "internal"],
         },
         async () => {
             const { texts, click, diagnostics } = await load(`
@@ -219,7 +219,7 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "angle brackets group a list entry, as the others do (LISTS-1.6)",
         {
-            tags: principle("LISTS-1.6"),
+            tags: [...principle("LISTS-1.6"), "internal"],
         },
         async () => {
             const { texts, diagnostics } = await load(`
@@ -352,7 +352,10 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
         it(
             `a whole ${name} beside a fixed point that isn't a number doesn't move (INTERACTION-1.4, INTERACTION-1.1)`,
             {
-                tags: principle("INTERACTION-1.4", "INTERACTION-1.1"),
+                tags: [
+                    ...principle("INTERACTION-1.4", "INTERACTION-1.1"),
+                    "internal",
+                ],
             },
             async () => {
                 for (const F of ["(x,0)", "(1,0)"]) {
@@ -379,7 +382,10 @@ describe("Lists of points and vectors, and dimensions @group4", async () => {
     it(
         "a whole line segment with a blank endpoint doesn't move (INTERACTION-1.4, INTERACTION-1.1)",
         {
-            tags: principle("INTERACTION-1.4", "INTERACTION-1.1"),
+            tags: [
+                ...principle("INTERACTION-1.4", "INTERACTION-1.1"),
+                "internal",
+            ],
         },
         async () => {
             const { core, resolvePathToNodeIdx, sv } = await load(`

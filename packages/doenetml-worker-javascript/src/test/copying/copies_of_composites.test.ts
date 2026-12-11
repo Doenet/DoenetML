@@ -365,7 +365,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a function's or a pattern's formula written on a copy applies, and on an extend is an error",
-        { tags: principle("REFERENCES-1.7") },
+        { tags: [...principle("REFERENCES-1.7"), "internal"] },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<function name="f">x^2</function>
@@ -565,7 +565,7 @@ describe("Children a copy or extend does not use @group3", () => {
 
     it(
         "a curve copy ignores functions beside its through points, and bezier controls without them",
-        { tags: principle("DIAGNOSTICS-2.1") },
+        { tags: [...principle("DIAGNOSTICS-2.1"), "internal"] },
         async () => {
             const { sv, errors, warnings } = await load(
                 `<graph><curve name="c" through="(1,2) (3,4)"/>
