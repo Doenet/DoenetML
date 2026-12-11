@@ -156,6 +156,7 @@ impl Document {
                 true
             }
             Err(e) => {
+                out.rebuild_failure = Some(self.rebuild_failure(&e, &[]));
                 out.rebuild_error = Some(e.to_string());
                 false
             }
