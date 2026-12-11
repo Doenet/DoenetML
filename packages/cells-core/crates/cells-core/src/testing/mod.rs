@@ -4,6 +4,7 @@
 //! interactive cell.
 
 pub mod dast;
+pub mod fuzz;
 pub mod reference;
 pub mod round_trip;
 pub mod spec;
