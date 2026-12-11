@@ -10,7 +10,12 @@ import type {
     FlatPathPart,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { CellsBridge, RendererAction } from "./bridge";
+import {
+    type CellsBridge,
+    type DisplayFlags,
+    type RendererAction,
+    SHOW_EVERYTHING,
+} from "./bridge";
 import {
     type CellsLoadOptions,
     cellsCoreGeneration,
@@ -69,6 +74,8 @@ export class CellsSession {
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
+    /** The host's display flags, which every load's bridge applies. */
+    _display: DisplayFlags = SHOW_EVERYTHING;
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
@@ -77,10 +84,15 @@ export class CellsSession {
      */
     initialize({
         readOnly = false,
+        display = SHOW_EVERYTHING,
         ...options
-    }: Omit<CellsLoadOptions, "seed"> & { readOnly?: boolean }) {
+    }: Omit<CellsLoadOptions, "seed"> & {
+        readOnly?: boolean;
+        display?: DisplayFlags;
+    }) {
         this._load = options;
         this._readOnly = readOnly;
+        this._display = display;
     }
 
     setSource(dast: DastRoot) {
@@ -106,6 +118,7 @@ export class CellsSession {
             this._generation = cellsCoreGeneration();
             if (this._readOnly) bridge.setReadOnly(true);
             bridge.autoSubmit = this._load.autoSubmit ?? false;
+            bridge.display = this._display;
             return bridge.flatDast();
         });
     }

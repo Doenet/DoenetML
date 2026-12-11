@@ -111,6 +111,30 @@ export type RendererAction = {
     args?: Record<string, any>;
 };
 
+/**
+ * The host's display flags (#2937), which the bridge applies by withholding
+ * what they hide from the renderers, not by marking it hidden: a hidden
+ * hint's, feedback's or solution's content is never sent, nor is the
+ * credit that `showCorrectness` false hides.
+ */
+export type DisplayFlags = {
+    showCorrectness: boolean;
+    showFeedback: boolean;
+    showHints: boolean;
+    /** `"none"` withholds every solution; `"displayed"` shows each open,
+     * and it cannot be closed; anything else (`"button"`) leaves a
+     * solution to its reader. */
+    solutionDisplayMode: string;
+};
+
+/** The flags that hide nothing: the JavaScript core's defaults. */
+export const SHOW_EVERYTHING: DisplayFlags = {
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+};
+
 export class CellsBridge {
     /** Check every cell a contract reads against the core's outputs (ADR
      * 0019), every request against its interactive cells (ADR 0018), and
@@ -154,6 +178,47 @@ export class CellsBridge {
      * element acted on is sent back as it is, so a renderer that moved it
      * ahead of the core puts it back (as the current core does). */
     readOnly = false;
+
+    /** The host's display flags: set before the first `flatDast`. */
+    display: DisplayFlags = SHOW_EVERYTHING;
+
+    /** Whether the display flags withhold component `c` of `type`, with
+     * all it holds. A `<feedback>` is a `<conditionalContent>` written as
+     * one. */
+    _withholds(c: number, type: string): boolean {
+        switch (type) {
+            case "conditionalContent":
+                return (
+                    !this.display.showFeedback &&
+                    this.core.written_tag(c) === "feedback"
+                );
+            case "hint":
+                return !this.display.showHints;
+            case "solution":
+                return this.display.solutionDisplayMode === "none";
+            default:
+                return false;
+        }
+    }
+
+    /** An element's props under the display flags: with `showCorrectness`
+     * false, no credit (an answer's, an input's or a check work's), and
+     * nothing just submitted to color; a solution open for good under
+     * `"displayed"`. */
+    _displayProps(type: string, props: Record<string, unknown>) {
+        if (!this.display.showCorrectness && "creditAchieved" in props) {
+            delete props.creditAchieved;
+            if ("justSubmitted" in props) props.justSubmitted = false;
+            props.showCorrectness = false;
+        }
+        if (
+            type === "solution" &&
+            this.display.solutionDisplayMode === "displayed"
+        ) {
+            props.open = true;
+            props.canBeClosed = false;
+        }
+    }
 
     /** The host's `autoSubmit` flag, with which the core submits answers
      * in the tick that changes their responses: such a tick counts as a
@@ -554,6 +619,7 @@ export class CellsBridge {
         } else {
             const contract = CONTRACTS[type];
             const props = contract?.props?.(reads, c, inGraph) ?? {};
+            this._displayProps(type, props);
             // A value in a graph is drawn at its anchor, whatever its type.
             if (inGraph) Object.assign(props, anchorProps(reads, c));
             const children: FlatDastElementContent[] = [];
@@ -687,6 +753,7 @@ export class CellsBridge {
         if (OMITTED.has(type)) return;
         if (contract?.excludeChild?.(this.table, owner, k)) return;
         if (hiddenByHide(this.table, k, (cell) => reads.cell(cell))) return;
+        if (this._withholds(k, type)) return;
         if (type === "case" && reads.num(k, "active") !== 1) return;
         // A step a cascade does not show, a message it does not choose.
         if (reads.revealed(k) === 2) return;

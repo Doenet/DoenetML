@@ -264,6 +264,18 @@ impl Document {
         self.act(comp, "trigger", &[])
     }
 
+    /// The tag the element a component was made from was written with: a
+    /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
+    /// component made from no element (a copy).
+    pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
+        let node = self.components.dast_node[comp.index()];
+        if node == crate::dast::NodeId::NONE {
+            return None;
+        }
+        let id = *self.loaded.written.get(node.index())?;
+        Some(self.strings.get(id))
+    }
+
     /// The text of a literal attribute of the element a component was made
     /// from: presentation the core does not keep as state (a style number,
     /// decimals to display, a width). None for a copy, which has no
