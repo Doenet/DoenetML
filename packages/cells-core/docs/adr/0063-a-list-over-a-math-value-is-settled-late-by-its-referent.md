@@ -46,7 +46,7 @@ done.
    over_value`) and a body with its item, as a repeat-like type has; its
    `extend` is no copy. Over anything else (`<mathList>$ml2</mathList>`)
    it stays the static list it is. The read of the referent's type is
-   recorded, so a box it names boxes the list.
+   recorded, so an error box it names replaces the list with an error box.
 
 2. **A list over a math value is repeat-like.** `structure: Repeat {
    count: numComponents }`, an `item:` per iteration (ADR 0040): its
@@ -109,7 +109,7 @@ done.
   `1/3` shows `1/3`, where the current core's list shows `0.333`; a
   point list's shows its points as a math does.
 - A container copy holding one (`<section extend="$s"/>` of a section
-  with a list over a value) is refused and boxed, as one holding a
+  with a list over a value) is refused and replaced by an error box, as one holding a
   repeat is: a clone has no node to key its count by, and the clones are
   made before the lists settle. The current core copies it.
 - An index by a cell into the list as a component

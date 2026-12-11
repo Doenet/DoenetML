@@ -368,7 +368,7 @@ Settled while implementing phase 3:
   build with `Error::Unchecked`, the load's or a rebuild's, rather than
   compute from NaN. A walk mutated to follow only each operator's first
   input fails `tests/live.rs` that way at load and at rebuild.
-- A seed's source must not be computed (ADR 0013's boxed `prefill`). The
+- A seed's source must not be computed (ADR 0013's `prefill` replaced by an error box). The
   check read the source's cell index; it reads the source's kind now, so
   a seed nothing reads, which has no cell, is checked all the same, and
   the load's errors do not depend on pruning.
