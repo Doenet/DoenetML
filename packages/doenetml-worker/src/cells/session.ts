@@ -67,14 +67,24 @@ export class CellsSession {
     _generation = -1;
     /** What `initialize` asked of every load: the variant and the state. */
     _load: Omit<CellsLoadOptions, "seed"> = {};
+    /** The host's `readOnly` flag, set on every load. */
+    _readOnly = false;
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
      * `saveState` returned, from the next load on. Without a variant, the
      * document loads at seed 0, as it did before there were variants.
      */
-    initialize(options: { variant?: number; state?: string }) {
-        this._load = { ...options };
+    initialize({
+        readOnly = false,
+        ...options
+    }: {
+        variant?: number;
+        state?: string;
+        readOnly?: boolean;
+    }) {
+        this._load = options;
+        this._readOnly = readOnly;
     }
 
     setSource(dast: DastRoot) {
@@ -98,6 +108,7 @@ export class CellsSession {
             const bridge = await loadCellsDocument(dast, options);
             this.bridge = bridge;
             this._generation = cellsCoreGeneration();
+            if (this._readOnly) bridge.setReadOnly(true);
             return bridge.flatDast();
         });
     }
