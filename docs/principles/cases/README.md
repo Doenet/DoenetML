@@ -23,7 +23,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 {
     "principle": ["DIAGNOSTICS-2.2", "DIAGNOSTICS-2.9"],
     "name": "an index from an input out of range is an info that follows the value",
-    "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
+    "doenetML": "<list name=\"l\">1 2 3</list><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
     "expect": {
         "shows": "1, 2, 3 [0] ＿",
         "diagnostics": [{ "level": "info", "marks": "$l[$i]", "code": "doenet-w0104" }]
@@ -32,7 +32,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
         { "do": "typeMath", "name": "i", "value": "2", "expect": { "shows": "1, 2, 3 [2] 2" } }
     ],
     "expectedFailures": {
-        "cells": { "ref": "principles-alignment.md §6.4", "reason": "`<mathList>` is an unknown tag" }
+        "cells": { "ref": "principles-alignment.md §4.3", "reason": "no value-driven diagnostic" }
     }
 }
 ```

@@ -73,7 +73,7 @@
         {
             "principle": ["DIAGNOSTICS-1.1", "DIAGNOSTICS-2.1"],
             "name": "an index from an input is no error: an info that goes when the index names an entry",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\"/><p>$l[$i]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><mathInput name=\"i\"/><p>$l[$i]</p>",
             "expect": {
                 "shows": "1, 2, 3 [] ＿",
                 "diagnostics": [
@@ -96,8 +96,8 @@
             ],
             "expectedFailures": {
                 "cells": {
-                    "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
+                    "ref": "principles-alignment.md §4.3",
+                    "reason": "no value-driven diagnostic: an index from an input out of range reports nothing"
                 }
             }
         },
@@ -311,7 +311,7 @@
         {
             "principle": "DIAGNOSTICS-2.2",
             "name": "an index the DoenetML fixes out of range is a warning",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><number name=\"i\">0</number><p>$l[$i]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><number name=\"i\">0</number><p>$l[$i]</p>",
             "expect": {
                 "shows": "1, 2, 3 0 ＿",
                 "diagnostics": [
@@ -324,15 +324,15 @@
             },
             "expectedFailures": {
                 "cells": {
-                    "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
+                    "ref": "principles-alignment.md §4.3",
+                    "reason": "no value-driven diagnostic: an index the DoenetML fixes out of range reports nothing"
                 }
             }
         },
         {
             "principle": ["DIAGNOSTICS-2.2", "DIAGNOSTICS-2.9"],
             "name": "an index from an input out of range is an info that follows the value",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
             "expect": {
                 "shows": "1, 2, 3 [0] ＿",
                 "diagnostics": [
@@ -370,8 +370,8 @@
             ],
             "expectedFailures": {
                 "cells": {
-                    "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
+                    "ref": "principles-alignment.md §4.3",
+                    "reason": "no value-driven diagnostic: an index from an input out of range reports nothing"
                 }
             }
         },
@@ -428,7 +428,7 @@
         {
             "principle": ["DIAGNOSTICS-2.3", "DIAGNOSTICS-2.7"],
             "name": "a literal index below 1 is an error that says why",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><p>$l[0]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><p>$l[0]</p>",
             "expect": {
                 "diagnostics": [
                     {
@@ -438,12 +438,6 @@
                         "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
-                }
             }
         },
         {
@@ -662,7 +656,7 @@
         {
             "principle": "DIAGNOSTICS-2.6",
             "name": "an info about an index from an input is the same after a reload",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"1\"/><p>$l[$i]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><mathInput name=\"i\" prefill=\"1\"/><p>$l[$i]</p>",
             "expect": {
                 "shows": "1, 2, 3 [1] 1"
             },
@@ -698,8 +692,8 @@
             ],
             "expectedFailures": {
                 "cells": {
-                    "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
+                    "ref": "principles-alignment.md §4.3",
+                    "reason": "no value-driven diagnostic: an index from an input out of range reports nothing"
                 }
             }
         },
@@ -857,7 +851,7 @@
         {
             "principle": "DIAGNOSTICS-2.7",
             "name": "a literal index past an end the DoenetML fixes is an error",
-            "doenetML": "<mathList name=\"l\">1 2 3</mathList><p>$l[5]</p>",
+            "doenetML": "<list name=\"l\">1 2 3</list><p>$l[5]</p>",
             "expect": {
                 "diagnostics": [
                     {
@@ -872,8 +866,8 @@
                     "reason": "a literal index past a fixed end is a silent `＿`"
                 },
                 "cells": {
-                    "ref": "principles-alignment.md §6.4, #3075",
-                    "reason": "`<mathList>` is an unknown tag; with `<list>`, silent"
+                    "ref": "#3075",
+                    "reason": "a literal index past a fixed end is a silent `＿`"
                 }
             }
         },
