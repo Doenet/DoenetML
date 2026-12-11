@@ -21,9 +21,6 @@
 pub(in crate::compile) mod boxes;
 mod choice;
 mod compiled;
-// Constant folding with the standard library's functions, for now: see
-// `fmath`. It is to move to `fmath`, as the operators did.
-#[allow(clippy::disallowed_methods)]
 pub(crate) mod expr;
 mod math;
 pub(in crate::compile) mod names;
