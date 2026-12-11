@@ -2,7 +2,7 @@
  * A move that a newer one of the same kind superseded while it waited is
  * answered with no updates; any other action runs (ADR 0020).
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
@@ -145,6 +145,47 @@ describe("recovery from a trap", () => {
         });
         // The same session loads again, on the new instance.
         const root = await session.load();
+        expect(root.type).toBe("root");
+    });
+});
+
+describe("cores sharing one instance", () => {
+    it("ends a sibling's document when another's trap resets the instance", async () => {
+        const { session: sibling, id } = await open(
+            `<booleanInput name="b"/><boolean copy="$b"/>`,
+        );
+        const { session } = await open(`<p>traps</p>`);
+        const core = session.bridge!.core;
+        expect(() =>
+            session._recovering(() => core.panic_for_test("boom")),
+        ).toThrow(/boom/);
+
+        // The sibling's core belonged to the dropped instance: its next call
+        // says so, and its core is dropped without reaching the new one.
+        const siblingCore = sibling.bridge!.core;
+        const free = vi.spyOn(siblingCore, "free");
+        let thrown: any;
+        try {
+            sibling.dispatch(
+                {
+                    component: "booleanInput",
+                    actionName: "updateBoolean",
+                    componentIdx: id("booleanInput"),
+                    args: { boolean: true },
+                },
+                () => true,
+            );
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toMatch(/restarted/);
+        expect(sibling.bridge).toBeUndefined();
+        sibling.free();
+        expect(free).not.toHaveBeenCalled();
+
+        // It loads again, on the new instance.
+        const root = await sibling.load();
         expect(root.type).toBe("root");
     });
 });

@@ -50,6 +50,12 @@ import { translateJsCoreActionName } from "./jsCoreActionNames";
 // time. See the loading ladder documented in `./wasmLoading.ts`.
 import { resolveWasmInput } from "./wasmLoading";
 import { DOCUMENT_BUILD_ERROR_NAME } from "./documentBuildError";
+import type {
+    CoreAction,
+    CoreInitializeOptions,
+    CoreType,
+    DoenetCoreWorker,
+} from "./coreWorkerInterface";
 
 /**
  * The correct type of `FlatDastRoot`. **This should be used instead of
@@ -177,7 +183,7 @@ function throwAsDocumentBuildError(
     throw error;
 }
 
-export class CoreWorker {
+export class CoreWorker implements DoenetCoreWorker {
     doenetCore?: PublicDoenetMLCore;
     javascriptCore?: PublicDoenetMLCoreJavascript;
     wasm_initialized = false;
@@ -200,6 +206,12 @@ export class CoreWorker {
     _initializationDataReleased = false;
     flags_set = false;
     core_type: "rust" | "javascript" = "rust";
+    /**
+     * The attempt `initialize` named, for the JavaScript core's flat-DAST
+     * path (`returnFlatDastFromJS`), which otherwise builds activity `"a"`,
+     * attempt 1, variant 1.
+     */
+    _attempt: Omit<CoreInitializeOptions, "flags" | "localeData"> = {};
 
     /**
      * Buffer of update batches pushed by the JS core's persistent
@@ -296,8 +308,27 @@ export class CoreWorker {
         }
     }
 
-    setCoreType(core_type: "rust" | "javascript") {
+    setCoreType(core_type: CoreType) {
+        if (core_type === "cells") {
+            throw Error(
+                "The cells core runs in its own worker (cells-worker.js)",
+            );
+        }
         this.core_type = core_type;
+    }
+
+    /**
+     * Set the flags and, when given, the locale, and keep the attempt
+     * (activity, document, attempt number, requested variant) for the
+     * JavaScript core's flat-DAST load. The calls a viewer made before,
+     * `setFlags` and `setLocaleData`, still work on their own.
+     */
+    async initialize({ flags, localeData, ...attempt }: CoreInitializeOptions) {
+        await this.setFlags({ flags });
+        if (localeData) {
+            await this.setLocaleData({ localeData });
+        }
+        this._attempt = attempt;
     }
 
     async setSource(args: { source: string; dast: DastRoot }) {
@@ -659,7 +690,7 @@ export class CoreWorker {
      * variants.
      */
     async returnDast({
-        variantIndex = 1,
+        variantIndex = this._attempt.requestedVariantIndex ?? 1,
     }: { variantIndex?: number } = {}): Promise<FlatDastRootWithErrors> {
         const isProcessingPromise = this.isProcessingPromise;
         let { promise, resolve } = promiseWithResolver();
@@ -767,10 +798,10 @@ export class CoreWorker {
         }
 
         await this.javascriptCore.initializeWorker({
-            activityId: "a",
-            docId: "a",
+            activityId: this._attempt.activityId ?? "a",
+            docId: this._attempt.docId ?? "a",
             requestedVariantIndex: variantIndex,
-            attemptNumber: 1,
+            attemptNumber: this._attempt.attemptNumber ?? 1,
             normalizedRoot,
             addNodesToResolver,
             replaceIndexResolutionsInResolver,
@@ -1065,7 +1096,25 @@ export class CoreWorker {
         }
     }
 
-    async dispatchAction(action: Action): Promise<ActionResponse> {
+    /**
+     * Carry out a renderer action and return the element updates it caused.
+     * The JavaScript core's go through `dispatchActionJavascriptFlat`, which
+     * collects the updates that core pushes and converts them to flat DAST.
+     */
+    async dispatchAction(action: CoreAction): Promise<ActionResponse> {
+        if (this.core_type === "javascript") {
+            const updates = await this.dispatchActionJavascriptFlat({
+                actionName: action.actionName,
+                componentIdx: action.componentIdx,
+                args: action.args ?? {},
+            });
+            const payload: ActionResponse["payload"] = {};
+            for (const [idx, update] of Object.entries(updates)) {
+                payload[Number(idx)] = { type: "elementUpdate", ...update };
+            }
+            return { payload };
+        }
+
         const isProcessingPromise = this.isProcessingPromise;
         let { promise, resolve } = promiseWithResolver();
         this.isProcessingPromise = promise;
@@ -1079,8 +1128,11 @@ export class CoreWorker {
         // TODO: handle case if dispatchAction is called before returnDast
 
         try {
-            let flat_dast_element_updates =
-                this.doenetCore.dispatch_action(action);
+            // The Rust core's binding types its actions as the few it
+            // carries out; it reports any other as an error.
+            let flat_dast_element_updates = this.doenetCore.dispatch_action(
+                action as Action,
+            );
             return flat_dast_element_updates;
         } catch (err) {
             console.error(err);
