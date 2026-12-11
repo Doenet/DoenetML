@@ -1,0 +1,1098 @@
+{
+    "family": "DIAGNOSTICS",
+    "format": "docs/principles/cases/README.md",
+    "cases": [
+        {
+            "principle": ["DIAGNOSTICS-1.1", "DIAGNOSTICS-1.2"],
+            "name": "an error in a case not shown is decided at load, and shows its box at the case's place",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent><case condition=\"$b\"><p>$nothing</p></case></conditionalContent>",
+            "expect": {
+                "shows": "[false] ⟦e0104⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] ⟦e0104⟧",
+                        "diagnostics": [
+                            {
+                                "code": "doenet-e0104",
+                                "level": "error",
+                                "marks": "$nothing"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box at the place of a case not shown"
+                },
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.1",
+            "name": "a selection that can never select is an error in every variant",
+            "doenetML": "<selectFromSequence from=\"1\" to=\"2\" numToSelect=\"3\"/>",
+            "variants": [1, 2, 3],
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0036",
+                        "level": "error",
+                        "marks": "<selectFromSequence from=\"1\" to=\"2\" numToSelect=\"3\"/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3045",
+                    "reason": "`cells-choice-domain` where the principle says `e0036`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.1",
+            "name": "a selection a value can make impossible is an error in every variant",
+            "doenetML": "<selectFromSequence name=\"a\" from=\"1\" to=\"5\"/><selectFromSequence from=\"1\" to=\"$a\" numToSelect=\"3\"/>",
+            "variants": [1, 2, 3],
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0073",
+                        "level": "error",
+                        "marks": "<selectFromSequence from=\"1\" to=\"$a\" numToSelect=\"3\"/>",
+                        "message": "when `$a` = 1, it has 1 value to select 3 from"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3045",
+                    "reason": "`cells-choice-domain` where the principle says `e0073`, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-1.1", "DIAGNOSTICS-2.1"],
+            "name": "an index from an input is no error: an info that goes when the index names an entry",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\"/><p>$l[$i]</p>",
+            "expect": {
+                "shows": "1, 2, 3 [] ＿",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0104",
+                        "level": "info",
+                        "marks": "$l[$i]"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "i",
+                    "value": "2",
+                    "expect": {
+                        "shows": "1, 2, 3 [2] 2"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.4",
+                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.2",
+            "name": "an unknown child shows its box in its place",
+            "doenetML": "<p>3/7<foo/></p>",
+            "expect": {
+                "shows": "3/7⟦e0002⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<foo/>"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.2",
+            "name": "an error in a graph shows its box below the graph",
+            "doenetML": "<graph><point>(1,2)</point><bogus/></graph><p>c</p>",
+            "expect": {
+                "shows": "[graph] ⟦e0002⟧ c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<bogus/>"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.2",
+            "name": "an error in a setup shows its box at the setup's place",
+            "doenetML": "<p>before</p><setup><math>$nothing</math></setup><p>after</p>",
+            "expect": {
+                "shows": "before ⟦e0104⟧ after",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.2",
+            "name": "an answer with an attribute in error works, and a box follows it",
+            "doenetML": "<answer allowedErrorInNumber=\"0.00051\">3/7</answer>",
+            "expect": {
+                "shows": "[answer] ⟦e0004⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0004",
+                        "level": "error",
+                        "marks": "allowedErrorInNumber=\"0.00051\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box after a tag with an attribute in error"
+                },
+                "cells": {
+                    "ref": "ADR 0021, #3075",
+                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-1.2",
+            "name": "an error in a hidden component shows its box at the component's place",
+            "doenetML": "<p>a</p><p hide><foo/></p><p>b</p>",
+            "expect": {
+                "shows": "a ⟦e0002⟧ b",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<foo/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box for an error in a hidden component"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.1",
+            "name": "a reference that names nothing is an error, a box in its place",
+            "doenetML": "<p>$nothing</p>",
+            "expect": {
+                "shows": "⟦e0104⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3"],
+            "name": "an extend of a repeat that changes for is an error that says what to write",
+            "doenetML": "<repeat name=\"r1\" for=\"1 2\" valueName=\"v\"><math>$v</math></repeat><repeat extend=\"$r1\" for=\"3 4\"/>",
+            "expect": {
+                "shows": "1 2 ⟦e0056⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0056",
+                        "level": "error",
+                        "marks": "<repeat extend=\"$r1\" for=\"3 4\"/>",
+                        "message": "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`."
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3045",
+                    "reason": "`cells-banned` for `e0056`, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.1", "DIAGNOSTICS-2.8"],
+            "name": "an attribute ignored for another is a warning at it",
+            "doenetML": "<vector tail=\"(1,2)\" head=\"(3,4)\" displacement=\"(1,1)\"/>",
+            "expect": {
+                "shows": "(1, 1)",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0007",
+                        "level": "warning",
+                        "marks": "head=\"(3,4)\"",
+                        "message": "The `head` attribute is ignored"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "`w0007` marked at the whole tag, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.1",
+            "name": "an attribute written twice is a warning at the one ignored",
+            "doenetML": "<math simplify simplify=\"none\">x+x</math>",
+            "expect": {
+                "shows": "2 x",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0201",
+                        "level": "warning",
+                        "marks": "simplify=\"none\""
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.1", "DIAGNOSTICS-2.9"],
+            "name": "a collect from a case not made is an info that follows the case",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><section name=\"S\"><math>x</math></section></case></conditionalContent><collect from=\"$cc.S\" componentType=\"math\"/>",
+            "expect": {
+                "shows": "[false]",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0072",
+                        "level": "info",
+                        "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {}
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": false,
+                    "expect": {
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0072",
+                                "level": "info",
+                                "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "`cells-not-in-interface`, an error at the `<conditionalContent>`, where the principle says info `w0072`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.2",
+            "name": "an index the DoenetML fixes out of range is a warning",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><number name=\"i\">0</number><p>$l[$i]</p>",
+            "expect": {
+                "shows": "1, 2, 3 0 ＿",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0104",
+                        "level": "warning",
+                        "marks": "$l[$i]"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.4",
+                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.2", "DIAGNOSTICS-2.9"],
+            "name": "an index from an input out of range is an info that follows the value",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
+            "expect": {
+                "shows": "1, 2, 3 [0] ＿",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0104",
+                        "level": "info",
+                        "marks": "$l[$i]"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "i",
+                    "value": "2",
+                    "expect": {
+                        "shows": "1, 2, 3 [2] 2"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "i",
+                    "value": "0",
+                    "expect": {
+                        "shows": "1, 2, 3 [0] ＿",
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0104",
+                                "level": "info",
+                                "marks": "$l[$i]"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.4",
+                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.2",
+            "name": "a sampler the DoenetML makes invalid is a warning",
+            "doenetML": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>",
+            "expect": {
+                "shows": "",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0126",
+                        "level": "warning",
+                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3074",
+                    "reason": "shows `NaN`"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "shows `NaN`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.2",
+            "name": "a sampler an input makes invalid is an info",
+            "doenetML": "<mathInput name=\"s\"/><sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
+            "expect": {
+                "shows": "[]",
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0126",
+                        "level": "info",
+                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3074",
+                    "reason": "shows `NaN`"
+                },
+                "cells": {
+                    "ref": "ADR 0037",
+                    "reason": "a load-time choice reads constants: `cells-choice-not-constant`, an error"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.3", "DIAGNOSTICS-2.7"],
+            "name": "a literal index below 1 is an error that says why",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><p>$l[0]</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$l[0]",
+                        "message": "`$l[0]` names nothing: an index written as a number must be a whole number from 1."
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.4",
+                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.3",
+            "name": "a function reference that names nothing is quoted whole",
+            "doenetML": "<p>$$f(2)</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$$f(2)",
+                        "message": "`$$f(2)` names nothing: no component named `f` can be reached from where it is written."
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.4",
+            "name": "a reference in an extend is marked at the reference",
+            "doenetML": "<math extend=\"$nothing\"/>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.4", "DIAGNOSTICS-2.8"],
+            "name": "an attribute the tag doesn't have is an error at the attribute; the tag is made, a box after it",
+            "doenetML": "<math foo=\"1\">x</math>",
+            "expect": {
+                "shows": "x ⟦e0004⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0004",
+                        "level": "error",
+                        "marks": "foo=\"1\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box after a tag with an attribute in error"
+                },
+                "cells": {
+                    "ref": "ADR 0021, #3075",
+                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.4",
+            "name": "a cycle is marked at the components on it",
+            "doenetML": "<math name=\"a\">$b</math><math name=\"b\">$a</math>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0005",
+                        "level": "error",
+                        "marks": "$b"
+                    },
+                    {
+                        "code": "doenet-e0005",
+                        "level": "error",
+                        "marks": "$a"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "one `e0005`, at the first `<math>`, not at each reference"
+                }
+            }
+        },
+        {
+            "principle": ["DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"],
+            "name": "a reference to a math in error shows a blank and reports nothing more",
+            "doenetML": "<math name=\"m\"><bogus/></math><p>$m</p>",
+            "expect": {
+                "shows": "＿ ⟦e0002⟧ ＿",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<bogus/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2857",
+                    "reason": "an unknown tag inside a math makes the whole math the error"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.4",
+            "name": "a copy of content holding an error shows the box again and reports nothing more",
+            "doenetML": "<p name=\"p\">a<foo/></p>$p",
+            "expect": {
+                "shows": "a⟦e0002⟧ a⟦e0002⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<foo/>"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.5",
+            "name": "an unknown child doesn't stop the rest of the document",
+            "doenetML": "<p>a <bogus/> b</p><p>c</p>",
+            "expect": {
+                "shows": "a ⟦e0002⟧ b c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<bogus/>"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.5",
+            "name": "a reference in error inside a math is a blank there, a box after the math",
+            "doenetML": "<math>1 + $nothing</math><p>c</p>",
+            "expect": {
+                "shows": "1 + ＿ ⟦e0104⟧ c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.5",
+            "name": "a cycle boxes the components on it, and the rest renders",
+            "doenetML": "<math name=\"a\">$b</math><math name=\"b\">$a</math><p>c</p>",
+            "expect": {
+                "shows": "⟦e0005⟧ ⟦e0005⟧ c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0005",
+                        "level": "error",
+                        "marks": "$b"
+                    },
+                    {
+                        "code": "doenet-e0005",
+                        "level": "error",
+                        "marks": "$a"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "one `e0005` and one box; the other math shows `＿`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.5",
+            "name": "a reference in error in an award's attribute: a working answer, then a box",
+            "doenetML": "<answer><award credit=\"$typo\">x</award></answer>",
+            "expect": {
+                "shows": "[answer] ⟦e0104⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$typo"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.5",
+            "name": "an unknown tag inside a math is a blank there, a box after the math",
+            "doenetML": "<math>1 + <bogus/></math><p>c</p>",
+            "expect": {
+                "shows": "1 + ＿ ⟦e0002⟧ c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0002",
+                        "level": "error",
+                        "marks": "<bogus/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2857",
+                    "reason": "an unknown tag inside a math makes the whole math the error"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.6",
+            "name": "an info about an index from an input is the same after a reload",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"1\"/><p>$l[$i]</p>",
+            "expect": {
+                "shows": "1, 2, 3 [1] 1"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "i",
+                    "value": "0",
+                    "expect": {
+                        "shows": "1, 2, 3 [0] ＿",
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0104",
+                                "level": "info",
+                                "marks": "$l[$i]"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "1, 2, 3 [0] ＿",
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0104",
+                                "level": "info",
+                                "marks": "$l[$i]"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.4",
+                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.6",
+            "name": "an info about a sampler an input made invalid is the same after a reload",
+            "doenetML": "<mathInput name=\"s\" prefill=\"1\"/><sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
+            "expect": {},
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "s",
+                    "value": "-1",
+                    "expect": {
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0126",
+                                "level": "info",
+                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "diagnostics": [
+                            {
+                                "code": "doenet-w0126",
+                                "level": "info",
+                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0037",
+                    "reason": "a load-time choice reads constants: `cells-choice-not-constant`, an error"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a typo is an error that says to check the spelling",
+            "doenetML": "<math name=\"mass\">2</math><p>$mas</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$mas",
+                        "message": "Check its spelling, or give the component it should name that name."
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "an ambiguous name is an error",
+            "doenetML": "<section><math name=\"x\">1</math></section><section><math name=\"x\">2</math></section><p>$x</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0105",
+                        "level": "error",
+                        "marks": "$x",
+                        "message": "more than one component has that name where it is written"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "an ambiguous name is `doenet-w0105` at level error, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a property the component doesn't have is an error",
+            "doenetML": "<math name=\"m\">x</math><p>$m.foo</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0106",
+                        "level": "error",
+                        "marks": "$m.foo",
+                        "message": "a `<math>` has no property `foo`"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3045",
+                    "reason": "`cells-unknown-prop` for `e0106`, with the core's own sentence"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a name one branch lacks is an error",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><math name=\"x\">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0093",
+                        "level": "error",
+                        "marks": "$cc.x",
+                        "message": "the `<else>` of `cc` has no `x`"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §3, §4.1",
+                    "reason": "`cells-not-in-interface` for `e0093`, at the `<conditionalContent>`, not the reference"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a name whose type depends on the branch is an error",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><math name=\"x\">1</math></case><else><text name=\"x\">no</text></else></conditionalContent><p>$cc.x</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0094",
+                        "level": "error",
+                        "marks": "$cc.x",
+                        "message": "`x` is a `<math>` in one case of `cc` and a `<text>` in another"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §3, §4.1",
+                    "reason": "`cells-not-in-interface` for `e0094`, at the `<conditionalContent>`, not the reference"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a reference that names nothing on a tag is a box in place of the tag",
+            "doenetML": "<math extend=\"$nothing\"/><p>c</p>",
+            "expect": {
+                "shows": "⟦e0104⟧ c",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0104",
+                        "level": "error",
+                        "marks": "$nothing"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "ADR 0013",
+                    "reason": "`doenet-w0104` at level error; the math is made with `＿` and its box follows it (principles-alignment.md §6.2)"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "an index past the end of a list whose length can change is no error",
+            "doenetML": "<mathInput name=\"n\" prefill=\"2\"/><repeatForSequence name=\"r\" length=\"$n\" valueName=\"v\"><math>$v</math></repeatForSequence><p>$r[3]</p>",
+            "expect": {
+                "shows": "[2] 1 2 ＿"
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "a literal index past an end the DoenetML fixes is an error",
+            "doenetML": "<mathList name=\"l\">1 2 3</mathList><p>$l[5]</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e*",
+                        "level": "error",
+                        "marks": "$l[5]"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2674",
+                    "reason": "a literal index past a fixed end is a silent `＿`"
+                },
+                "cells": {
+                    "ref": "principles-alignment.md §6.4, #3075",
+                    "reason": "`<mathList>` is `e0002`; with `<list>`, silent"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.7",
+            "name": "an index into a group of several is an error",
+            "doenetML": "<group name=\"g\"><math>1</math><math>2</math></group><p>$g[1]</p>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-e*",
+                        "level": "error",
+                        "marks": "$g[1]"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2674",
+                    "reason": "warning `w0188`"
+                },
+                "cells": {
+                    "ref": "#3045",
+                    "reason": "`cells-not-indexable`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.8",
+            "name": "an attribute a copy's tag doesn't have is an error at it",
+            "doenetML": "<math name=\"m\">x</math><math copy=\"$m\" foo=\"1\"/>",
+            "expect": {
+                "shows": "x x ⟦e0004⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0004",
+                        "level": "error",
+                        "marks": "foo=\"1\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box after a tag with an attribute in error"
+                },
+                "cells": {
+                    "ref": "ADR 0021, #3075",
+                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.8",
+            "name": "an attribute a module doesn't declare is an error at it",
+            "doenetML": "<module name=\"m\"><moduleAttributes><math name=\"a\">1</math></moduleAttributes><p>$a</p></module><module extend=\"$m\" b=\"2\"/>",
+            "expect": {
+                "shows": "1 1 ⟦e0004⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0004",
+                        "level": "error",
+                        "marks": "b=\"2\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box after a tag with an attribute in error"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "`<module>` is `e0002`, an unsupported tag"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.8",
+            "name": "a keyword the attribute doesn't take is an error at it; the tag is made without it",
+            "doenetML": "<list type=\"banana\">1 2</list>",
+            "expect": {
+                "shows": "1, 2 ⟦e0099⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e0099",
+                        "level": "error",
+                        "marks": "type=\"banana\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2825",
+                    "reason": "no box after a tag with an attribute in error"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "`e0099` marked at the whole tag"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.8",
+            "name": "an attribute that does nothing in the tag's mode is a warning saying which mode reads it",
+            "doenetML": "<sampleRandomNumbers type=\"uniform\" mean=\"3\"/>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "code": "doenet-w0217",
+                        "level": "warning",
+                        "marks": "mean=\"3\"",
+                        "message": "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §3",
+                    "reason": "refused as `cells-unsupported`, an error, where the principle says warning `w0217`"
+                }
+            }
+        },
+        {
+            "principle": "DIAGNOSTICS-2.8",
+            "name": "an invalid keyword is an error at the attribute; the tag is made without it, a box after it",
+            "doenetML": "<math simplify=\"banana\">x+x</math>",
+            "expect": {
+                "shows": "x + x ⟦e*⟧",
+                "diagnostics": [
+                    {
+                        "code": "doenet-e*",
+                        "level": "error",
+                        "marks": "simplify=\"banana\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3072",
+                    "reason": "info `i0048` at the whole tag"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "`cells-unsupported`: the math is boxed, not made without the attribute"
+                }
+            }
+        }
+    ]
+}
