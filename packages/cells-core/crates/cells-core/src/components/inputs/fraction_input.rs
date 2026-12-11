@@ -166,7 +166,7 @@ fn owned_box(prefill: Option<&ValueChildren>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::FractionInputPart);
     wiring.set_public(part::Props {
         value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]).into(),
-        expr: Source::Leaf(Leaf::GivenMath(tree)).into(),
+        expr: Source::Leaf(Leaf::given_math(tree)).into(),
     });
     Ok(wiring)
 }

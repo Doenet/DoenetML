@@ -1850,7 +1850,7 @@ impl<'c> Builder<'c> {
                         }
                         self.op_inputs.push(slot);
                     }
-                    BuiltSource::Op(PlannedOp::Spec(*spec), start, byte(args.len()))
+                    BuiltSource::Op(PlannedOp::Spec(**spec), start, byte(args.len()))
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {

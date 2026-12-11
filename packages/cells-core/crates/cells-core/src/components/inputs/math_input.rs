@@ -192,7 +192,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         value: evaluated().into(),
-        expr: Source::Leaf(Leaf::GivenMath(tree)).into(),
+        expr: Source::Leaf(Leaf::given_math(tree)).into(),
     });
     Ok(wiring)
 }

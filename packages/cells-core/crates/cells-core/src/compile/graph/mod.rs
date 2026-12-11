@@ -1237,7 +1237,7 @@ impl<'c> Stamp<'c> {
                 Leaf::GivenText(id) => Def::Given(Some(id.map_or(f64::NAN, StrId::to_value))),
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
-                    self.origin = tree.clone().map(MathOrigin::Tree);
+                    self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
                     Def::Given(tree.is_none().then_some(f64::NAN))
                 }
                 Leaf::Const(v) => Def::Const(Some(*v)),
@@ -1290,7 +1290,7 @@ impl<'c> Stamp<'c> {
                         }
                         inputs.push(input);
                     }
-                    Def::Op(GraphOp::Spec(*spec), inputs)
+                    Def::Op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
                 Flow::Math(id) => {

@@ -137,7 +137,7 @@ impl Wire {
     /// `tree`, or blank.
     pub(crate) fn given_math(id: GivenId, tree: Option<Tree<RefId>>) -> Self {
         Wire {
-            source: Source::Leaf(Leaf::GivenMath(tree)),
+            source: Source::Leaf(Leaf::given_math(tree)),
             given: Some(id),
         }
     }

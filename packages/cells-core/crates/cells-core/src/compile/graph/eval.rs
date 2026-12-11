@@ -795,10 +795,12 @@ fn check_sequence(
     let tpl = &c.plans.templates[t.index()];
     let node = tpl.row(e).node;
     let Some((op, args)) = tpl.plan(e).props.iter().find_map(|s| match s {
-        Source::Flow(Flow::Op(
-            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })),
-            args,
-        )) => Some((*op, args)),
+        Source::Flow(Flow::Op(spec, args)) => match **spec {
+            OpSpec::Vec(op @ (VecOp::SequencePick { .. } | VecOp::Draws { .. })) => {
+                Some((op, args))
+            }
+            _ => None,
+        },
         _ => None,
     }) else {
         return Ok(());
