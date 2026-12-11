@@ -445,8 +445,13 @@ export class CellsBridge {
      * or after a rebuild every element, recomputed and compared with what
      * was sent. */
     _afterTick(changed: Uint32Array): Record<number, ElementUpdate> {
-        const error = this.core.last_rebuild_error();
-        if (error) console.error("the cells core's rebuild failed:", error);
+        // A failed rebuild (#3042): the document is as it was before the
+        // tick, and the failure is shown at the input that asked for it,
+        // until the next tick.
+        const failure = this.core.last_rebuild_diagnostic_json();
+        const shownAt = this._setRebuildFailure(
+            failure ? (JSON.parse(failure) as Diagnostic) : null,
+        );
         // The elements this tick recomputes, as they were sent before it.
         const before = new Map<number, Element | undefined>();
         const rebuilt = this.core.last_rebuilt();
@@ -468,7 +473,8 @@ export class CellsBridge {
         } else {
             this.table.sync();
             this._before = before;
-            const affected = new Set<number>();
+            // The elements a failure's box goes in or leaves.
+            const affected = new Set<number>(shownAt);
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
                     affected.add(id);
@@ -485,6 +491,55 @@ export class CellsBridge {
             this._before = null;
         }
         return this._diff(before, rebuilt);
+    }
+
+    /** The last tick's failed rebuild, as a diagnostic, and the component
+     * its box follows: the input whose change was refused. Null when the
+     * last tick's rebuild did not fail. */
+    rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
+
+    /**
+     * Record the tick's failed rebuild, `d` (null when its rebuild did not
+     * fail), and return the elements whose children change: those holding
+     * the box it adds and the box it takes away.
+     */
+    _setRebuildFailure(d: Diagnostic | null): number[] {
+        const owners: number[] = [];
+        if (this.rebuildFailure) {
+            const owner = this._ownerElement(this.rebuildFailure.at);
+            if (owner !== null) owners.push(owner);
+        }
+        this.rebuildFailure = null;
+        if (d && d.node !== undefined) {
+            let at: number | null = null;
+            for (let c = 0; c < this.table.length; c++) {
+                if (this.table.node(c) === d.node) {
+                    at = c;
+                    break;
+                }
+            }
+            if (at !== null) {
+                this.rebuildFailure = { diagnostic: d, at };
+                const owner = this._ownerElement(at);
+                if (owner !== null) owners.push(owner);
+            }
+        }
+        return owners;
+    }
+
+    /** The id of the element whose children show component `c`: its own
+     * element's parent's, through components that stand as their
+     * children. */
+    _ownerElement(c: number): number | null {
+        for (
+            let p = this.table.parent(c);
+            p !== null;
+            p = this.table.parent(p)
+        ) {
+            const id = this._idByComponent.get(p);
+            if (id !== undefined && this._sent.has(id)) return id;
+        }
+        return null;
     }
 
     /** What each element recomputed this tick was before it, kept while a
@@ -719,6 +774,7 @@ export class CellsBridge {
         const boxes = this._boxes.get(child.component);
         if (!boxes) {
             this._childBody(reads, child.component, out, owner);
+            this._pushRebuildFailure(child.component, out);
             return;
         }
         this._pushBoxes(child.component, "before", boxes.before, out);
@@ -728,6 +784,33 @@ export class CellsBridge {
             this._childBody(reads, child.component, out, owner);
         }
         this._pushBoxes(child.component, "after", boxes.after, out);
+        this._pushRebuildFailure(child.component, out);
+    }
+
+    /** The box of the last tick's failed rebuild, after the input whose
+     * change it refused: a warning when the change asked for more than the
+     * core builds, an error otherwise (#3042). */
+    _pushRebuildFailure(at: number, out: FlatDastElementContent[]) {
+        const failure = this.rebuildFailure;
+        if (!failure || failure.at !== at) return;
+        const d = failure.diagnostic;
+        const key = `rebuild:${d.code}:${d.node ?? ""}:${d.message}`;
+        let id = this._idByKey.get(key);
+        if (id === undefined) {
+            id = this._idByKey.size;
+            this._idByKey.set(key, id);
+        }
+        const element = {
+            type: "error",
+            message: d.message,
+            ...(d.kind === "warning" ? { error_type: "warning" } : {}),
+            data: { id },
+        } as Element;
+        if (this._before && !this._before.has(id)) {
+            this._before.set(id, this._sent.get(id));
+        }
+        this._sent.set(id, element);
+        out.push({ id, annotation: "original" });
     }
 
     /** An error element per diagnostic into `out`, by a key that keeps its
