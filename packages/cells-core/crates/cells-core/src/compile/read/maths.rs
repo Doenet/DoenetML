@@ -69,6 +69,14 @@ impl SourceReader<'_> {
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
                 NodeKind::Text => {
+                    // A word spelled as a reference's leaf is refused even
+                    // in text only the engine reads (`Token::Opaque`).
+                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                        return Err(Error::BadMath {
+                            text: spell_math(d, &nodes[..=i]),
+                            reason: crate::sym::engine::reserved_leaf_reason(word),
+                        });
+                    }
                     let mut run = Vec::new();
                     match expr::tokenize(d.str(n), &mut run) {
                         Ok(()) => toks.append(&mut run),

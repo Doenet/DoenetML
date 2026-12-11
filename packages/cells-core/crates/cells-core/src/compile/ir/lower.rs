@@ -155,6 +155,16 @@ impl Lower<'_> {
         Ok(id)
     }
 
+    /// The reference leaf `cellN<k>` stands for. The text is spelled from
+    /// tokens, whose author words never spell a leaf (`expr::tokenize`
+    /// refuses them), so every leaf is one of [`Self::refs`].
+    fn leaf(&self, k: u32) -> Result<RefId, String> {
+        self.refs
+            .get(k as usize)
+            .copied()
+            .ok_or_else(|| format!("no reference {k} in the text"))
+    }
+
     fn expr(&mut self, e: &me::Expr) -> Result<ExprId, String> {
         use me::Expr as E;
         match e {
@@ -162,7 +172,7 @@ impl Lower<'_> {
             E::Sym(s) => {
                 let name = s.name();
                 self.push(match leaf_of(&name) {
-                    Some((k, _)) => Expr::Cell(self.refs[k as usize]),
+                    Some((k, _)) => Expr::Cell(self.leaf(k)?),
                     // π, which the parser reads as a symbol.
                     None if name == "pi" => Expr::Num(std::f64::consts::PI),
                     None => Expr::Sym(name),
@@ -277,7 +287,7 @@ impl Lower<'_> {
         let mut args = Vec::new();
         for name in me::variables(e) {
             args.push(self.push(match leaf_of(&name) {
-                Some((k, _)) => Expr::Cell(self.refs[k as usize]),
+                Some((k, _)) => Expr::Cell(self.leaf(k)?),
                 None => Expr::Sym(name),
             })?);
         }

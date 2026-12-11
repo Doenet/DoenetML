@@ -159,6 +159,19 @@ terms, dropped.
    engine's own limit, and the lowering bounds the depth of the chains it
    builds as the compile's parser did.
 
+6. **No author's or student's word is read as a reference.** A reference is
+   spelled for the engine as a leaf symbol, `cellN<i>` or `cellM<i>`, and
+   the engine reads any such word back as one: `<math>cellM0</math>` read
+   as a reference the math does not have, which panicked
+   (`build/expand/resolve.rs`, found by stream B's fuzzer). No spelling is
+   safe from an author, since the engine reads any word with a digit
+   whole, so a word of that spelling (`cellN` or `cellM` and a digit, not
+   after a letter; `sym::engine::reserved_leaf`) is refused wherever text
+   enters: the compile's tokenizer and a math's own text, with a located
+   `cells-bad-math`, and a student's text (`Engine::parse`,
+   `math_of_text`, `number_of_text`) as invalid input. The lowering maps a
+   leaf only to a reference of its text (`tests/reserved_leaf_names.rs`).
+
 ## Considered options
 
 - **(b) Keep `expr.rs`**, with a differential test against the engine's
@@ -187,8 +200,10 @@ terms, dropped.
   its numeric-ness, where its references sit) is the engine's, so a text the
   compile once read as a product of words (`a implies b`) is the engine's
   logic, sets, angles and integrals.
-- Numeric math reads what the engine reads: `$a**2` is a power, `floor 3.9`
-  and `max(3 17 5-4)` are calls.
+- Numeric math reads what the engine reads: `$a**2` is a power and
+  `floor 3.9` a call. `max(3 17 5-4)` is `max` of one product, which is
+  refused as before. `tests/math-corpus/changed-readings.md` lists every
+  corpus text whose reading changed, beside the JavaScript core's.
 - A trailing sign is part of a symbol to the engine, as in a letter grade
   (`A+`): `2+` is the symbol `2+`, symbolic, where the compile refused it as
   a missing operand. A missing operand elsewhere (`2 + * 3`, `x^()`) is

@@ -5,14 +5,16 @@
 
 use super::*;
 
-/// `text`'s tokens, a leaf `cellN<i>` the reference it spells.
+/// `text`'s tokens, a leaf `cellN<i>` the reference it spells. The
+/// tokenizer refuses an author's word spelled as a leaf, so the leaves are
+/// tokenized under another spelling and made references after.
 fn tokens(text: &str) -> Result<Vec<Token>, String> {
     let mut toks = Vec::new();
-    super::super::expr::tokenize(text, &mut toks)?;
+    super::super::expr::tokenize(&text.replace("cellN", "refQ"), &mut toks)?;
     Ok(toks
         .into_iter()
         .map(|t| match &t {
-            Token::Ident(s) if s.starts_with("cellN") => s[5..]
+            Token::Ident(s) if s.starts_with("refQ") => s[4..]
                 .parse()
                 .map(|i| Token::Cell(RefId::new(i)))
                 .unwrap_or(t),

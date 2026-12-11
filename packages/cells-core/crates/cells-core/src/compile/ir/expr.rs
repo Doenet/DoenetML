@@ -635,6 +635,9 @@ pub(crate) fn number_as_math(text: &str) -> Option<f64> {
 /// Tokenize one run of text. Identifiers are maximal letter runs (`pi` is a
 /// constant, `x`, `ab` are symbols); numbers are decimal literals.
 pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
+    if let Some(word) = crate::sym::engine::reserved_leaf(text) {
+        return Err(crate::sym::engine::reserved_leaf_reason(word));
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
     while i < chars.len() {
