@@ -293,8 +293,16 @@ export class CellsBridge {
 
     /** The element id of the component a name path (`p.q`, `r[2].x`)
      * names, or -1. */
-    resolveName(name: string): number {
-        const c = this.core.resolve_path(name);
+    /** The element id a dotted name resolves to, or -1: from the
+     * document, or, with `origin` (an element id), as the component there
+     * sees it, as a reference written there resolves (#2947). */
+    resolveName(name: string, origin?: number): number {
+        const from =
+            origin === undefined ? undefined : this._componentById.get(origin);
+        const c =
+            from === undefined
+                ? this.core.resolve_path(name)
+                : this.core.resolve_path_from(name, from);
         return this._idByComponent.get(c) ?? -1;
     }
 
