@@ -30,8 +30,9 @@
     "repository": "github:Doenet/DoenetML",
     "wireit": {
         "build:rust": {
-            "command": "npx wasm-pack build crates/cells-wasm --target web --release --out-dir ../../pkg --out-name cells_wasm",
+            "command": "node scripts/build-wasm.mjs",
             "files": [
+                "scripts/build-wasm.mjs",
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
                 "Cargo.toml",

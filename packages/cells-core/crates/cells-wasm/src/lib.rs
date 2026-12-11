@@ -7,6 +7,9 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod panic;
+pub use panic::take_last_panic_message;
+
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
 /// whatever the seed or the counts. A function of the wire-format bytes
@@ -82,7 +85,6 @@ impl Core {
         state: Option<String>,
         variant: Option<f64>,
     ) -> Result<Core, JsError> {
-        console_error_panic_hook::set_once();
         let (mut doc, timings) = Document::load_owned(
             dast,
             LoadOptions {
