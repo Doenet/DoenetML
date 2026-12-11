@@ -127,7 +127,7 @@ impl std::fmt::Display for Divergence {
                     "diagnostics: only lowered {lowered:?}, only symbolic {symbolic:?}"
                 )
             }
-            Divergence::Shown(line) => write!(f, "shown at load:\n{line}"),
+            Divergence::Shown(line) => write!(f, "{}:\n{line}", self.kind()),
             Divergence::Requestable { target, lowered } => write!(
                 f,
                 "requestable only {}: {target}",
@@ -146,7 +146,11 @@ impl std::fmt::Display for Divergence {
                     RequestDiff::Rebuilt(l, s) => {
                         write!(f, "rebuilt lowered {l}, symbolic {s}")
                     }
-                    RequestDiff::Shown(line) => write!(f, "shown after:\n{line}"),
+                    RequestDiff::Shown(line) => write!(
+                        f,
+                        "shown after ({}):\n{line}",
+                        if line.form_only { "form" } else { "value" }
+                    ),
                 }
             }
         }
