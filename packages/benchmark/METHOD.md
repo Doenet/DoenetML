@@ -213,8 +213,9 @@ changes that are each 3% slower. `crates/cells-bench/perf-budgets.json`
 holds a few absolute limits from product goals: the peak heap per element
 of a load (Doenet/DoenetML#3021 halves it, and each step lowers the
 budget), the load of refs at 10,000, and a tick at 10,000 elements against
-a quarter of a 16 ms frame. No run writes the file; it moves only by a
-decision, and `.github/CODEOWNERS` makes its owners review that.
+a quarter of a 16 ms frame. No run writes the file, and it is a file of
+its own so a change to it stands out: a budget moves only by a decision,
+reviewed in the PR's diff like any other change.
 
 **Scaling.** A tick's growth from 10,000 to 40,000 elements, as
 `log(t40 / t10) / log 4`, may not exceed 1.15, and a load's the budget's

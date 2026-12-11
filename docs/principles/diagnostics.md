@@ -6,9 +6,11 @@ is reported.
 Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, author guarantees;
 `DIAGNOSTICS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Every example was run on the JavaScript core (December 2026, at `93c7131d0`). A result reads
-"shows" for what the rendered document shows, "box" for an error box, and `＿` for a blank. A
-diagnostic is given by its code and the text it marks.
+Every example is a case in [cases/diagnostics.json](cases/diagnostics.json), run on the
+JavaScript core and the cells core. A result reads "shows" for what the rendered document shows,
+"box" for an error box, and `＿` for a blank. A diagnostic is given by its level and the text it
+marks. Its code and the words of its message are today's: they illustrate, and a maintainer may
+change them without changing the rule (the Tier 3 note at the end).
 
 ---
 
@@ -28,7 +30,7 @@ missing (VALUES-1.2), with an info, or a warning when the author should write so
 | `<booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>` | `e0104` at `$nothing` at load, though the case isn't shown. Checking `b` adds no error |
 | `<selectFromSequence from="1" to="2" numToSelect="3"/>` | `e0036` at the tag, in every variant |
 | `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | `e0073` at the second tag, in every variant: "when `$a` = 1, it has 1 value to select 3 from" |
-| `<mathList name="l">1 2 3</mathList><mathInput name="i"/><p>$l[$i]</p>` | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info goes |
+| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info goes |
 
 **Exceptions.**
 - An error found at load shows to readers too. The author sees it first.
@@ -101,7 +103,7 @@ A document with a warning has something to fix. A document waiting for its reade
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, a box in its place |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
-| `<mathList name="l">1 2 3</mathList><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
+| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 
 **Exceptions.**
@@ -144,10 +146,10 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathList name="l">1 2 3</mathList><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
-| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
-| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing; **warning** `w0126` at the tag |
-| `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | samples nothing; **info** `w0126` at the tag |
+| `<list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
+| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`); **warning** `w0126` at the tag |
+| `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag |
 
 **Exceptions.**
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
@@ -163,7 +165,8 @@ type has nothing to change, so its diagnostics are infos.
 **Related.** DIAGNOSTICS-2.1, DIAGNOSTICS-2.9, CHOICES-2.1.
 
 **Status.** Known violations: #2506 (an attribute component written as a literal, warnings a
-component decides in content never made), #1499 (`w0181` past the end of a repeat).
+component decides in content never made), #1499 (`w0181` past the end of a repeat), #3074 (a
+sampler that samples nothing shows `NaN`, not `＿`).
 
 ---
 
@@ -178,7 +181,7 @@ an author learns the rule, so it is part of the rule.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathList name="l">1 2 3</mathList><p>$l[0]</p>` | `e0104`: "`$l[0]` names nothing: an index written as a number must be a whole number from 1." |
+| `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104`: "`$l[0]` names nothing: an index written as a number must be a whole number from 1." |
 | `<p>$$f(2)</p>` | `e0104`: "`$$f(2)` names nothing: no component named `f` can be reached from where it is written. …" |
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | `e0056`: "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`." |
 
@@ -191,7 +194,7 @@ messages).
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
 
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
-`copy` attribute; an attribute; or the tag. A cycle is marked at the components on it. An error is
+`copy` attribute; an attribute; or the tag. A cycle is marked at each reference on it. An error is
 reported once, at its cause. A reference to a component in error, or a copy of content holding
 one, shows the blank or the box again but reports nothing more.
 
@@ -252,7 +255,7 @@ cycle after an update, or one where no composite can be singled out, still stops
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
 | `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
 
 **Related.** SAVING-2.1, DIAGNOSTICS-2.9.
@@ -282,17 +285,20 @@ not made yet.
 | `<math name="mass">2</math><p>$mas</p>` | `e0104` at `$mas`: "… Check its spelling, or give the component it should name that name." |
 | `<section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>` | `e0105` at `$x`: "more than one component has that name where it is written" |
 | `<math name="m">x</math><p>$m.foo</p>` | `e0106` at `$m.foo`: "a `<math>` has no property `foo`" |
-| `<mathList name="l">1 2 3</mathList><p>$l[0]</p>` | `e0104` at `$l[0]` |
+| `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
-| `<math extend="$nothing"/><p>c</p>` | `e0104` at `$nothing`, a box in place of the math; then `c` |
-| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error: `＿`, since the length can change |
+| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then a box, then `c`; `e0104` at `$nothing` |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
 
 **Exceptions.**
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
   (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.1).
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
+- **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is
+  there, and gathering nothing while the case isn't shown is a state the document can be in: an
+  info (DIAGNOSTICS-2.1), not an error.
 
 **Why.** An error is for DoenetML that can't do anything reasonable as written. A reference that
 can never give anything is such DoenetML, as much as one whose meaning changes with the branch
@@ -302,7 +308,9 @@ shown.
 
 **Status.** Known violations: #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
-so are the other forms of an index or a name after a property or collection.
+so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is a box in place of
+the math, not the math as `＿` with its box after it. #1499: an index past an end that can change
+is a silent `＿`, with no info.
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
@@ -361,7 +369,7 @@ its component is deleted.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | info `w0104` at `$l[$i]`; typing `2` shows `2` and removes it; typing `0` brings it back, once |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | info `w0104` at `$l[$i]`; typing `2` shows `2` and removes it; typing `0` brings it back, once |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`; checking `b` removes it; unchecking brings it back |
 
 **Exceptions.** A `copy` keeps the diagnostic it was made with, as it keeps what it shows
@@ -376,6 +384,11 @@ only after a reload), #2729 (the editor's diagnostics from load are never decide
 
 ## Tier 3
 
+- **Which code a condition gets, and the words of its message, are not the rule.** The examples
+  give today's, and the cases record them without comparing them. What a principle fixes is
+  whether there is a diagnostic, its level, the text it marks and what the document shows; and, by
+  DIAGNOSTICS-2.3, that the message quotes what the author wrote. A maintainer may change a code or
+  reword a message without a principle changing.
 - **A code's letter is the level it was first raised at.** Each place that reports a code picks
   its level (`packages/i18n/README.md`), so `doenet-w0104` can be an info and `doenet-i0048` a
   warning. A new core may renumber, as long as each condition keeps one code.

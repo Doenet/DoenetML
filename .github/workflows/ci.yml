@@ -454,11 +454,9 @@ jobs:
             - name: Checkout sources
               uses: actions/checkout@v6
 
+            # The toolchain rust-toolchain.toml pins, with rustfmt and clippy.
             - name: Install toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install stable --component rustfmt --component clippy
-                  rustup default stable
+              run: rustup toolchain install
 
             - name: Cargo fmt
               working-directory: ./packages/doenetml-worker-rust

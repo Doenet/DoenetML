@@ -22,6 +22,10 @@ base=${1:?usage: scripts/perf-gate.sh <merge-base>}
 rounds=${PERF_GATE_ROUNDS:-5}
 out=${PERF_GATE_OUT:-$here/target/perf-gate-run}
 rm -rf "$out" && mkdir -p "$out"
+# Both sides with this tree's toolchain (rust-toolchain.toml), the merge
+# base included, which may predate the pin or name another.
+RUSTUP_TOOLCHAIN=$(cd "$root" && rustup show active-toolchain | cut -d' ' -f1)
+export RUSTUP_TOOLCHAIN
 export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_DEBUG=0
 
 # The merge base, with this tree's harness in place of its own, so the two
