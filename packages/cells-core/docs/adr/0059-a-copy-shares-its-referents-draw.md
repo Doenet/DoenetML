@@ -77,7 +77,7 @@ depends on.
   extend="$sh" asList="false"/>` and `<choiceInput extend="$ci1"
   inline/>` show their referents' selections; `<selectFromSequence
   extend="$s" from="1"/>` draws anew.
-- `tests/every_count.rs` holds the rule at eight seeds, for every drawing
+- `tests/repeat_count_sweep.rs` holds the rule at eight seeds, for every drawing
   type, inside and across a repeat (`a_copy_draws_what_its_referent_drew`),
   and its construct `shared-draws` runs the sweep's invariants over the
   aliased draws.

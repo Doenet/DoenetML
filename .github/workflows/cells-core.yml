@@ -23,8 +23,8 @@ on:
             - "docs/principles/cases/**"
             - ".github/workflows/cells-core.yml"
     workflow_dispatch:
-    # Nightly, `every_count` at sixteen seeds and counts 0 to 8
-    # (`CELLS_EVERY_COUNT_WIDE`) over every document and generated fixture.
+    # Nightly, `repeat_count_sweep` at sixteen seeds and counts 0 to 8
+    # (`CELLS_REPEAT_COUNT_SWEEP_WIDE`) over every document and generated fixture.
     schedule:
         - cron: "23 7 * * *"
 
@@ -36,14 +36,14 @@ jobs:
     test:
         name: Cargo test (cells core)
         runs-on: ubuntu-latest
-        # every_count over the fixtures takes about 6 minutes on 4 cores;
+        # repeat_count_sweep over the fixtures takes about 6 minutes on 4 cores;
         # the nightly wide run about eight times that.
         timeout-minutes: ${{ github.event_name == 'schedule' && 180 || 60 }}
         env:
-            # `every_count` fails when the generated fixtures are missing,
+            # `repeat_count_sweep` fails when the generated fixtures are missing,
             # so a run that skipped them cannot pass unnoticed.
             CELLS_REQUIRE_FIXTURES: "1"
-            CELLS_EVERY_COUNT_WIDE: ${{ github.event_name == 'schedule' && '1' || '' }}
+            CELLS_REPEAT_COUNT_SWEEP_WIDE: ${{ github.event_name == 'schedule' && '1' || '' }}
 
         steps:
             - uses: actions/checkout@v6
@@ -65,16 +65,16 @@ jobs:
                   workspaces: packages/cells-core
 
             # The benchmark's generated documents (`fixtures/*.json`), which
-            # `tests/every_count.rs` checks beside the golden set.
+            # `tests/repeat_count_sweep.rs` checks beside the golden set.
             - name: Build the parser and generate the fixtures
               run: npm run fixtures -w @doenet/cells-core
 
             - name: Run the tests
               run: npm test -w @doenet/cells-core
 
-            - name: List the fixtures every_count checked
+            - name: List the fixtures repeat_count_sweep checked
               working-directory: packages/cells-core
-              run: cargo test -p cells-core --test every_count the_generated_fixtures_are_listed -- --nocapture
+              run: cargo test -p cells-core --test repeat_count_sweep the_generated_fixtures_are_listed -- --nocapture
 
             # The public docs (the API, missing_docs denied) are only checked, so
             # they go first and the contributor docs (private items) overwrite them.

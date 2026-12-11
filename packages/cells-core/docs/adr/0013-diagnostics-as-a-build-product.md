@@ -260,7 +260,7 @@ All in `packages/cells-core`, under `cargo test`:
   (made a rule, and enforced, by ADR 0014),
   because every template it can stamp was stamped once at load. The
   rollback of a failed rebuild (`rebuild_error`) stays as a safety net.
-- `tests/every_count.rs` gains the invariant: for every golden document
+- `tests/repeat_count_sweep.rs` gains the invariant: for every golden document
   and fixture, the diagnostics are identical at counts 0 to 4, at four
   seeds, with carried-over state, and after the golden request script.
 - The parity test for hidden components changes its expectation; the

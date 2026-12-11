@@ -336,7 +336,7 @@ otherwise.
    template graph sets it after its walks and records the explaining
    input per writable leaf; nothing reads it yet. Test: at every count
    and seed of every golden document and fixture, nothing a build folds
-   is outside the attribute (`tests/every_count.rs`), and a read the
+   is outside the attribute (`tests/repeat_count_sweep.rs`), and a read the
    attribute calls stable never resolves to the missing referent in any
    build of the sweep; `tests/template_graph.rs` gains documents where
    a hold, a gate, a counted value and an unstable read each decide it.
@@ -409,7 +409,7 @@ above, it is here.
   index and the draw (`ScopeLeaf`), a section's number inside a repeat
   or after a select is held by the graph for one iteration or every
   option at once; the evaluator gives it ⊤ (`ScopeLeaf::Varies`), which
-  `tests/every_count.rs` found.
+  `tests/repeat_count_sweep.rs` found.
 - **Select stand-ins.** The graph reads every option of a select without
   the value mattering; the evaluator ranges a stand-in's port over its
   members' (`TemplateGraph::select_reads`).
@@ -447,7 +447,7 @@ above, it is here.
   and the hold, gate, counted value and unstable read that decide a
   parameter's constancy (through the select's diagnostics rather than in
   `tests/template_graph.rs`), each at eight seeds and against `diagnose`.
-  `tests/every_count.rs` checks that every constant a build makes is
+  `tests/repeat_count_sweep.rs` checks that every constant a build makes is
   marked (`every_constant_a_build_makes_is_one_the_check_marked`) and lies
   in its evaluated range, exactly for a point
   (`every_constant_lies_in_the_range_the_check_evaluated`), over a new

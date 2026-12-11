@@ -225,7 +225,7 @@ at define, which now holds the prefill rule and that step for a loop of
 aliases, and runs no emit; see the last section.) `cycles.rs` went from
 604 to 492 lines. The golden diff against 6e66632 is identical.
 
-`tests/every_count.rs` checks the promise independently of the abstract
+`tests/repeat_count_sweep.rs` checks the promise independently of the abstract
 build: every golden document, `sir` and every generated fixture, plus the
 documents of this ADR and the survey, is loaded at four seeds (one when it
 has no load-time choice), and each repeat is stamped at 0 to 4 iterations,

@@ -272,11 +272,11 @@ Each step lands alone with the golden diff unchanged.
 
 1. **`gate`.** The field, `gate_prop` reading it, `Gate` removed, the
    case and the three walks. Test: `tests/scoring.rs`, `tests/homework.rs`
-   and `tests/every_count.rs` unchanged.
+   and `tests/repeat_count_sweep.rs` unchanged.
 2. **`provides` and `ctx.provided`.** The graph provides its bounds;
    `enclosing_graph_prop` goes. Test: the points' and shapes' specs.
 3. **`item`.** `ItemCtx`; `<repeatForSequence>` declares its item;
-   `sequenceValue` and its role go. Test: `tests/every_count.rs` and the
+   `sequenceValue` and its role go. Test: `tests/repeat_count_sweep.rs` and the
    repeat fixtures; the load cost (`load-diff.sh`) within noise.
 
    Landed 2026-11-24 (`components/decl.rs` `ItemDecl`,

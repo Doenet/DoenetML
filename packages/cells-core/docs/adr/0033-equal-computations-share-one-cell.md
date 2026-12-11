@@ -205,7 +205,7 @@ in every real build, including every rebuild.
   price of a merge missed where a `fixed` copy and its referent compute
   the same value. The cost snapshots make a missed merge visible.
 - The abstract build and every real build merge alike, which
-  `tests/every_count.rs`'s coverage check now tests as it tests the
+  `tests/repeat_count_sweep.rs`'s coverage check now tests as it tests the
   labels: a merge the abstract build lacks and a real build makes is a
   dependency the abstract build does not cover, and fails there rather
   than as a missed cycle.
@@ -228,7 +228,7 @@ Each step lands alone, with the golden diff identical.
    the copy's derived prop writes the shared leaf; `tests/live.rs`
    extended with a shared against an unshared load, given the same
    requests, submits and triggers, agreeing on every live cell;
-   `tests/every_count.rs` unchanged. Rewrite the cost snapshots
+   `tests/repeat_count_sweep.rs` unchanged. Rewrite the cost snapshots
    (`SPEC_UPDATE=1`) and review each fall with the case that caused it.
    Measure with `scripts/golden-diff.sh` (identical) and
    `packages/benchmark/scripts/perf-diff.sh`, with a fixture of extends
@@ -255,7 +255,7 @@ Each step lands alone, with the golden diff identical.
      `later_sources`) never merges, as a counted value never does: in the
      abstract build it stands for instructions that are not equal in
      every iteration.
-   - `build/coverage.rs` and `tests/every_count.rs` are unchanged: a merge
+   - `build/coverage.rs` and `tests/repeat_count_sweep.rs` are unchanged: a merge
      joins two cells that read the same cells, so it adds no dependency
      and makes no cycle (a path through the merged cell was a path through
      one of the two), and the coverage check compares the graphs before

@@ -134,7 +134,7 @@ by its entry (ADR 0017).
 3. Done (2026-11-24): `<matrixInput>`, a sized grid, with ADR 0041 step
    4 (`components/inputs/matrix_input.rs`, its spec, `tests/matrix_input.rs`,
    a `matrix-inputs` and a `bound-matrix-inputs` document in
-   `tests/every_count.rs`). The grid is a repeat over its rows whose item
+   `tests/repeat_count_sweep.rs`). The grid is a repeat over its rows whose item
    is a row, a repeat over its columns whose item is a box (ADR 0040,
    `item:`): outlining makes an item's own body when the item is a
    repeat-like type with an item (`add_item_body`), the item's planning

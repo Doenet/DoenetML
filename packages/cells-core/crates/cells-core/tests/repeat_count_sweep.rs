@@ -9,7 +9,7 @@
 //! sets `CELLS_REQUIRE_FIXTURES`, which makes their absence an error),
 //! [`HOLES`] and [`CONSTRUCTS`] is loaded at four seeds, and each repeat is
 //! stamped and requested at 0 to 4 iterations, one at a time and all
-//! together; with `CELLS_EVERY_COUNT_WIDE` set (the nightly run), at
+//! together; with `CELLS_REPEAT_COUNT_SWEEP_WIDE` set (the nightly run), at
 //! sixteen seeds and 0 to 8 iterations. No build may fail with a cycle, an
 //! unsettled structure, or an error the load did not report.
 
@@ -31,9 +31,9 @@ fn flag(name: &str) -> bool {
     std::env::var(name).is_ok_and(|v| !v.is_empty())
 }
 
-/// Whether the wide run is asked for (`CELLS_EVERY_COUNT_WIDE`).
+/// Whether the wide run is asked for (`CELLS_REPEAT_COUNT_SWEEP_WIDE`).
 fn wide() -> bool {
-    flag("CELLS_EVERY_COUNT_WIDE")
+    flag("CELLS_REPEAT_COUNT_SWEEP_WIDE")
 }
 
 /// The seeds a document that draws is loaded at.
@@ -767,7 +767,7 @@ fn the_generated_fixtures_are_listed() {
         .map(|p| stem(p))
         .collect();
     println!(
-        "every_count checks {} generated fixtures, at seeds {:?} and counts {:?}: {}",
+        "repeat_count_sweep checks {} generated fixtures, at seeds {:?} and counts {:?}: {}",
         names.len(),
         seeds(),
         counts(),

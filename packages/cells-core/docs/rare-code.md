@@ -311,7 +311,7 @@ how many of them each reaches.
 | `document/copies.rs:99` `copy_writes` | 28 | `tests/copy` 28 |
 | `sym/extrema.rs:327` `formula_minima` | 28 | `spec/function_operators` 25, `tests/curve_tapes` 23, `spec/extrema` 3, `spec/piecewise_function` 2 |
 | `compile/stages/outline/answer.rs:472` `add_answer_choice_input` | 27 | `tests/answer_choices` 27, `tests/variants` 26 |
-| `compile/stages/plan/copies.rs:240` `plan_with_extend` | 27 | `tests/copy` 27, `tests/every_count` 18 |
+| `compile/stages/plan/copies.rs:240` `plan_with_extend` | 27 | `tests/copy` 27, `tests/repeat_count_sweep` 18 |
 | `compile/stages/plan/repeat_group.rs:50` `plan_repeat_over_group` | 27 | `tests/named_gaps_copies` 27 |
 | `compile/stages/seal/choice.rs:31` `finish_choices` | 27 | `tests/choice` 26, `tests/copy` 15, `tests/load_errors` 12 |
 | `program/vector.rs:3295` `intersect_lines` | 27 | `spec/intersection` 27, `spec/angle` 21 |
@@ -449,12 +449,12 @@ Reached by no test at all, or by unit tests only.
 
 | test | lines reached |
 |---|---|
-| `tests/every_count::every_write_lands_on_a_cell_the_record_makes_essential` | 27122 |
-| `tests/every_count::every_constant_a_build_makes_is_one_the_check_marked` | 25865 |
-| `tests/every_count::every_constant_lies_in_the_range_the_check_evaluated` | 24748 |
-| `tests/every_count::no_count_closes_a_loop_the_load_did_not_reject` | 24543 |
-| `tests/every_count::a_constant_is_the_same_in_every_build` | 23833 |
-| `tests/every_count::the_template_graph_covers_every_build_of_a_document_without_repeats` | 22294 |
+| `tests/repeat_count_sweep::every_write_lands_on_a_cell_the_record_makes_essential` | 27122 |
+| `tests/repeat_count_sweep::every_constant_a_build_makes_is_one_the_check_marked` | 25865 |
+| `tests/repeat_count_sweep::every_constant_lies_in_the_range_the_check_evaluated` | 24748 |
+| `tests/repeat_count_sweep::no_count_closes_a_loop_the_load_did_not_reject` | 24543 |
+| `tests/repeat_count_sweep::a_constant_is_the_same_in_every_build` | 23833 |
+| `tests/repeat_count_sweep::the_template_graph_covers_every_build_of_a_document_without_repeats` | 22294 |
 | `tests/live::pruning_keeps_every_live_value` | 22165 |
 | `tests/safe_edits::every_edit_called_safe_restores_every_students_work` | 22129 |
 | `tests/live::folding_keeps_every_live_value` | 21543 |

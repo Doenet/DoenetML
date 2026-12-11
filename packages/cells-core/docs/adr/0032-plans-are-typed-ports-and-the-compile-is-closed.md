@@ -411,7 +411,7 @@ anything that needs a port's type before the build.
   work that is the same every time and makes a compile-time fact a
   build-time memo.
 - **Keep the abstract build a build.** It works, and it is tested
-  against real builds at every count (`tests/every_count.rs`). The
+  against real builds at every count (`tests/repeat_count_sweep.rs`). The
   cost is that every analysis is written as bookkeeping inside
   expansion, and the compile cannot answer a question about a document
   without expanding it. Decision 7 is last and separable: everything
@@ -660,7 +660,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
    become port attributes; `build/abstract_build.rs` and the view go.
    The attributes keep ADR 0036's rule: a stamped build reads the IR
    and its attributes, never the abstract analysis's graph.
-   Test: `tests/every_count.rs` and `tests/live.rs`, which check the
+   Test: `tests/repeat_count_sweep.rs` and `tests/live.rs`, which check the
    records against real builds at every count and seed, unchanged.
 
    It lands in six parts, each alone with the golden diff unchanged. The
@@ -700,7 +700,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       the abstract build has, with the same labels
       (`testing::abstract_edges`), on the golden set and every fixture,
       and it covers every stamped build at every count and seed
-      (`tests/every_count.rs`'s `admits`).
+      (`tests/repeat_count_sweep.rs`'s `admits`).
 
       Done, in this form. `compile/graph/` stamps every live template
       once from the plans (`template_graph`): a node per port of every
@@ -737,7 +737,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       an indexed one only through a whole reference, which resets, or a
       collect, which runs before it is placed and gathers nothing (a
       document of its own pins that order). Since the abstract build's
-      graph covers every stamped build (`tests/every_count.rs`), so does
+      graph covers every stamped build (`tests/repeat_count_sweep.rs`), so does
       the template graph. The golden diff is unchanged.
    3. **The cycle and count checks over the graph.** The Tarjan walk
       with its Bellman-Ford per component (ADR 0012), the loop on the
@@ -745,7 +745,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       compile over the template graph; `check_loops`, `check_scc` and
       `check_counts` leave the builder. Test: `tests/cycles.rs`,
       `tests/rebuild_cycles.rs`, the depths of `tests/repeat.rs` and
-      `tests/load_errors.rs`, and `tests/every_count.rs`, unchanged.
+      `tests/load_errors.rs`, and `tests/repeat_count_sweep.rs`, unchanged.
 
       Done, in this form. `compile/graph/cycles.rs` holds the three
       checks, run by the compile over the template graph
@@ -784,7 +784,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       and document-constant classing, the prefill rule and the refuse
       warnings (ADR 0026), as passes that set the ports' attributes.
       Test: `tests/writable.rs`, `tests/live.rs`, `tests/refuse.rs` and
-      the classing checks of `tests/every_count.rs`, unchanged.
+      the classing checks of `tests/repeat_count_sweep.rs`, unchanged.
 
       It lands in four pieces. Define, the walks and the refuse analysis
       read a cell's definition, not only what it reads: which operator,
@@ -917,7 +917,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       removes the abstract build. The input signature still defines
       through the abstract build (step 5), with the cycle check between
       its resolve and its define, and so do the stamped builds' own
-      walks that `tests/live.rs` and `tests/every_count.rs` compare.
+      walks that `tests/live.rs` and `tests/repeat_count_sweep.rs` compare.
       A prefill's error names an unnamed source as the abstract build
       did, by its tag and its index in the abstract build's table, which
       the graph's order of components gives. Over the 570 documents in
@@ -971,9 +971,9 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       boxes; `build/abstract_build.rs`, `View::Abstract` and the fields
       that exist for folding (`later_sources`, `stand_ins`,
       `pick_stand_ins`, `labels`, `counted_slots`, `document_slots`,
-      `Plans::Both`) leave the build, and `tests/every_count.rs` checks
+      `Plans::Both`) leave the build, and `tests/repeat_count_sweep.rs` checks
       every stamped build against the template graph. Test:
-      `tests/diagnostics.rs` and `tests/every_count.rs`, unchanged.
+      `tests/diagnostics.rs` and `tests/repeat_count_sweep.rs`, unchanged.
 
       In two pieces. The first, done: stamping the graph raises what the
       abstract build's resolve raises. The stamping records the first
@@ -1041,7 +1041,7 @@ cheap; 4, 5 and 6 are independent of each other; 7 is last.
       attributes_disagreement, warnings_disagreement,
       define_failures_agree, resolve_failures_agree,
       signature_disagreement}`. Their documents stay:
-      `tests/every_count.rs` takes the construct documents and the
+      `tests/repeat_count_sweep.rs` takes the construct documents and the
       chunked choose, and holds every build of them at every count and
       seed to the template graph's edges (`testing::graph_edges`, in
       place of `abstract_edges`); `tests/template_graph.rs` holds the

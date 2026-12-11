@@ -28,7 +28,7 @@ impl Emit<'_> {
             live: live_slot,
         } = defined;
         // What this build's own walks find, whatever the record says: what
-        // the record is checked against (`tests/live.rs`, `every_count.rs`).
+        // the record is checked against (`tests/live.rs`, `repeat_count_sweep.rs`).
         #[cfg(feature = "testing")]
         let walked_slot = slot_cells.live_slots(&self.x);
         #[cfg(feature = "testing")]
