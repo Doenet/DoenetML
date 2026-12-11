@@ -198,10 +198,12 @@ base with `main`, both with the change's harness, so the two sides differ
 only in the core, and runs them alternately on one machine, five times
 each. A case's load or tick median more than 1.20 or 1.25 times the merge
 base's fails; a tick under 0.05 ms is not compared. Those limits come from
-the noise of the comparison itself: the same build against itself moved by
-up to 11% on a load and 10% on a tick on the cloud container the gate was
-built on, and its first run in CI, a change of the harness alone, is the
-measurement on GitHub's runner (#3098). Both builds are release builds
+the noise of the comparison itself. On GitHub's runner, the first run
+(#3098, a change of the harness alone, so the same core on both sides)
+moved by at most 4% on a load and 1% on a tick; on the cloud container
+the gate was built on, by up to 11% and 10%. The limits leave room for
+the noisier machine, so a run on a laptop means the same as one in CI.
+The job takes about five minutes. Both builds are release builds
 with thin link-time optimization, which builds in about a minute; the
 release profile's single-unit pass would triple that, for a few percent
 both sides lack alike.
