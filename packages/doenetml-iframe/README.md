@@ -616,6 +616,28 @@ for instance when the stored JSON fails to parse — rather than with no state:
 a reply with no state means "nothing saved", and the fresh document reports
 over the stored state as usual.
 
+#### Which core and release wrote a saved state
+
+Saved state is never carried across DoenetML releases, nor between cores.
+An attempt stays on the core and release it started with, and a state
+written by another is refused, never migrated. The cells core, while it is
+being introduced, only starts new attempts. A host that keeps attempts
+running across an upgrade must therefore serve each attempt the release
+that wrote its state.
+
+A state names who wrote it:
+
+- A JavaScript-core state carries `data_format_version` (the saved-state
+  format, `0.8.0` in this release), and no `coreKind`.
+- A cells-core state carries `coreKind: "cells"`, the core's `release`, and
+  `data_format_version: "cells-<v>"`.
+
+A viewer given a state it cannot read (another core's, another release's,
+or an older format) starts the document fresh and says so, as described
+under [A failed restore holds saving](#a-failed-restore-holds-saving).
+Inside this repository, `savedStateOrigin`, `coreKindOfSavedState` and
+`savedStateMismatch` in `@doenet/utils` read these fields.
+
 ### Submitting all answers (`SPLICE.submitAllAnswers`)
 
 Post `{ subject: "SPLICE.submitAllAnswers" }` and the viewer submits every
