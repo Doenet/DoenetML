@@ -84,11 +84,6 @@ fn a_list_in_a_condition_stays_refused() {
     let (code, message) = load_error(r#"<boolean><list>1 2</list> = <list>1 2</list></boolean>"#);
     assert_eq!(code, "cells-unsupported");
     assert!(message.contains("<list>"), "{message}");
-    let (code, message) = load_error(
-        r#"<mathInput name="mi"/><answer><award><when><hasSameFactoring>$mi x^2-1</hasSameFactoring></when></award></answer>"#,
-    );
-    assert_eq!(code, "cells-unsupported");
-    assert!(message.contains("<hasSameFactoring>"), "{message}");
 }
 
 /// A point's coordinates: a named element there is a component of the

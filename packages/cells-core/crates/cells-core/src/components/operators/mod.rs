@@ -45,6 +45,17 @@ pub(crate) mod sort;
 pub(crate) mod sort_indices;
 pub(crate) mod tally;
 
+// math-operators group
+pub(crate) mod convert_set_to_list;
+pub(crate) mod eigen_decomposition;
+pub(crate) mod has_same_factoring;
+pub(crate) mod matches_pattern;
+mod math_operand;
+pub(crate) mod series;
+pub(crate) mod solve_equations;
+pub(crate) mod split;
+pub(crate) mod substitute;
+
 use crate::compile::api::{
     Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
 };

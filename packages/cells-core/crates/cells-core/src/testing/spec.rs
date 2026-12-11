@@ -37,6 +37,9 @@
 //!   (a press is `"trigger"`, a submit `"submitAnswer"`, ADR 0040);
 //!   `act("name", "action", [1, 3])` gives it arguments (a choice input's
 //!   `updateSelectedIndices`, the places chosen).
+//! - `act_text("name", "action", "text")`: an action whose one argument
+//!   is a text, interned as a renderer interns one (a code editor's
+//!   `updateImmediateValue`).
 //! - `diagnostics["code", ..]`: every diagnostic's code, in order. A case
 //!   without it must load without any, so a warning cannot appear unseen.
 //!   The accessibility lint's are left out: they are about the document a
@@ -118,6 +121,9 @@ pub enum Op {
     /// component's action (ADR 0040) with its arguments: a press, a
     /// submit, a selection.
     Act(&'static str, &'static str, Vec<f64>),
+    /// `act_text("name", "action", "text")`: an action whose one argument
+    /// is the text's string id, interned first.
+    ActText(&'static str, &'static str, &'static str),
     /// `diagnostics[..]`: every diagnostic's code, in order.
     Diagnostics(Vec<&'static str>),
 }
@@ -154,6 +160,9 @@ macro_rules! spec_op {
     };
     (act ($name:literal, $action:literal, [$($arg:expr),* $(,)?])) => {
         $crate::testing::spec::Op::Act($name, $action, vec![$(f64::from($arg)),*])
+    };
+    (act_text ($name:literal, $action:literal, $text:literal)) => {
+        $crate::testing::spec::Op::ActText($name, $action, $text)
     };
     (diagnostics [ $($code:literal),* $(,)? ]) => {
         $crate::testing::spec::Op::Diagnostics(vec![$($code),*])
@@ -317,7 +326,7 @@ fn run_case(case: &Case) -> Result<String, String> {
                 }
                 check_reference(&doc, &at)?;
             }
-            Op::Act(name, action, args) => {
+            Op::Act(name, action, _) | Op::ActText(name, action, _) => {
                 for (d, which) in [(&mut doc, ""), (&mut pruned, ", pruned")] {
                     let c = d
                         .resolve_path(name)
@@ -325,7 +334,12 @@ fn run_case(case: &Case) -> Result<String, String> {
                     if d.action(c, action).is_none() {
                         return Err(format!("{at}: {name} has no action {action}"));
                     }
-                    let tick = d.act(c, action, args);
+                    let args = match &case.ops[i] {
+                        Op::ActText(_, _, text) => vec![d.intern(text)],
+                        Op::Act(_, _, args) => args.clone(),
+                        _ => unreachable!(),
+                    };
+                    let tick = d.act(c, action, &args);
                     if let Some(e) = &tick.rebuild_error {
                         return Err(format!("{at}{which}: the rebuild failed: {e}"));
                     }

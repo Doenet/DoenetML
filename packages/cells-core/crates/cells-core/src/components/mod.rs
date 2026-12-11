@@ -25,6 +25,8 @@ pub(crate) mod structure;
 pub(crate) mod test_only;
 pub mod types;
 pub(crate) mod values;
+// chemistry group
+pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
@@ -437,6 +439,112 @@ component_types! {
     NumberedEquation => containers::numbered_equation::DEFINITION,
     /// `<mdn>`: aligned equations, each row numbered (ADR 0044, amended).
     NumberedDisplayMath => containers::numbered_display_math::DEFINITION,
+    // markup-text group
+    /// `<delete>`: text marked deleted.
+    Delete => containers::markup::inline::TAGS["delete"],
+    /// `<insert>`: text marked inserted.
+    Insert => containers::markup::inline::TAGS["insert"],
+    /// `<givenAnswer>`: a solution named an answer.
+    GivenAnswer => containers::blocks::given_answer::DEFINITION,
+    /// `<description>`: a longer description of what holds it.
+    Description => containers::description::DEFINITION,
+    /// `<annotations>`: a graph's annotations for screen readers (ADR 0114).
+    Annotations => containers::annotations::DEFINITION,
+    /// `<annotation>`: one of them (ADR 0114).
+    Annotation => containers::annotation::DEFINITION,
+    /// `<cellBlock>`: a block of a spreadsheet's cells.
+    CellBlock => containers::cell_block::DEFINITION,
+    /// `<lorem>`: placeholder text (ADR 0114).
+    Lorem => structure::lorem::LOREM,
+    /// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
+    DisplayDoenetML => values::display_doenetml::DEFINITION,
+    // parsons group
+    /// `<parsons>`: blocks a student arranges into a solution column.
+    Parsons => inputs::parsons::DEFINITION,
+    /// `<block>`: one block of a `<parsons>`.
+    Block => inputs::parsons::block::DEFINITION,
+    /// `<anyOrder>`: a `<parsons>`' blocks that may come in any order.
+    AnyOrder => inputs::parsons::any_order::DEFINITION,
+    /// `<pretzel>`: problems a student numbers back into order.
+    Pretzel => inputs::pretzel::DEFINITION,
+    /// `_pretzelArranger`: what the parser wraps a `<pretzel>`'s children in.
+    PretzelArranger => inputs::pretzel::arranger::DEFINITION,
+    /// `<problem>` in a `<pretzel>`.
+    PretzelProblem => inputs::pretzel::problem::DEFINITION,
+    /// The box a `<pretzel>`'s problem owns.
+    PretzelResponse => inputs::pretzel::response::DEFINITION,
+    // chemistry group
+    Atom => chemistry::atom::DEFINITION,
+    Ion => chemistry::ion::DEFINITION,
+    IonicCompound => chemistry::ionic_compound::DEFINITION,
+    ElectronConfiguration => chemistry::electron_configuration::DEFINITION,
+    OrbitalDiagram => chemistry::orbital_diagram::DEFINITION,
+    OrbitalDiagramInput => chemistry::orbital_diagram_input::DEFINITION,
+    // math-operators group
+    /// `<solveEquations>`: the numerical solutions of an equation.
+    SolveEquations => operators::solve_equations::DEFINITION,
+    /// `<convertSetToList>`: a set's distinct entries as a list.
+    ConvertSetToList => operators::convert_set_to_list::DEFINITION,
+    /// `<eigenDecomposition>`: a matrix's eigenvalues and eigenvectors.
+    EigenDecomposition => operators::eigen_decomposition::DEFINITION,
+    /// `<hasSameFactoring>`: whether two maths are factored alike.
+    HasSameFactoring => operators::has_same_factoring::DEFINITION,
+    /// `<matchesPattern>`: whether a math matches a pattern.
+    MatchesPattern => operators::matches_pattern::DEFINITION,
+    /// `<substitute>`: a math with a symbol replaced.
+    Substitute => operators::substitute::DEFINITION,
+    /// `<substitute type="text">`: a text with a match replaced.
+    SubstituteText => operators::substitute::text::DEFINITION,
+    Split => operators::split::DEFINITION,
+    Series => operators::series::DEFINITION,
+    // structure-pages group
+    /// `<paginator>`: a block showing one of its children at a time.
+    Paginator => containers::paginator::DEFINITION,
+    /// `<paginatorControls>`: the buttons that turn a paginator's pages.
+    PaginatorControls => containers::paginator::CONTROLS,
+    /// `<animateFromSequence>`: a value stepped through a sequence, a step
+    /// an action the host calls on its clock (ADR 0116).
+    AnimateFromSequence => inputs::animate_from_sequence::DEFINITION,
+    /// `<feedbackDefinition>`: what a feedback code means in its section,
+    /// read when compiled.
+    FeedbackDefinition => values::feedback_definition::DEFINITION,
+    /// `<module>`: a group whose `<moduleAttributes>` declare the
+    /// attributes it, and a copy of it, may write (ADR 0117).
+    Module => containers::module::DEFINITION,
+    /// `<moduleAttributes>`: a module's attributes, each its default.
+    ModuleAttributes => containers::module::ATTRIBUTES,
+    // inputs-ode group
+    /// `<odeSystem>`: a system of first-order ODEs and its numerical
+    /// solution (ADR 0118).
+    OdeSystem => values::ode_system::DEFINITION,
+    /// `<rightHandSide>`: a math that is an equation of an `<odeSystem>`.
+    RightHandSide => values::math::TAGS["rightHandSide"],
+    /// `<codeEditor>`: an editor of text, its edit in progress its
+    /// `immediateValue` until committed (ADR 0118).
+    CodeEditor => inputs::code_editor::DEFINITION,
+    /// `<subsetOfRealsInput>`: a number line on which a subset of the
+    /// reals is marked (ADR 0118).
+    SubsetOfRealsInput => inputs::subset_of_reals_input::DEFINITION,
+    // regions-geometry group
+    /// `<pegboard>`: a lattice of pegs over its graph.
+    Pegboard => geometry::pegboard::DEFINITION,
+    /// `<regionHalfPlane>`: a half-plane a point may be constrained to.
+    RegionHalfPlane => geometry::region_half_plane::DEFINITION,
+    /// `<regionBetweenCurves>`: the region between two functions' graphs.
+    RegionBetweenCurves => geometry::region_between_curves::DEFINITION,
+    /// `<regionBetweenCurveXAxis>`: the region between a function's graph
+    /// and the x-axis.
+    RegionBetweenCurveXAxis => geometry::region_between_curve_x_axis::DEFINITION,
+    /// `<cobwebPolyline>`: a cobweb diagram of iterating a function.
+    CobwebPolyline => geometry::cobweb_polyline::DEFINITION,
+    /// `<periodicSet>`: a periodic set of numbers.
+    PeriodicSet => values::periodic_set::DEFINITION,
+    /// `<chart>`: the data of a chart of one series of values.
+    Chart => values::chart::DEFINITION,
+    /// `<attractToConstraint>` among a point's constraints (ADR 0080).
+    AttractToConstraint => geometry::attract_to_constraint::DEFINITION,
+    /// `<constraintUnion>` among a point's constraints (ADR 0080).
+    ConstraintUnion => geometry::constraint_union::DEFINITION,
     ;
     #[cfg(test)] {
         /// `<testValue>`: planned from its table alone.
@@ -997,8 +1105,18 @@ impl ComponentType {
 
     /// Whether prop `pi` of an element with `n_props` public props is
     /// interactive: marked so in the table, or a point of a list marked
-    /// so.
+    /// so. Of a capped list (ADR 0041 decision 2), only the entries' cells:
+    /// its named sequences and hide sequence are what its planner derives
+    /// (a cobweb's grades and its rows' `hide`).
     pub fn is_interactive_prop(self, n_props: usize, pi: usize) -> bool {
+        let n_table = self.prop_defs().len();
+        if pi >= n_table && self.live_len().is_some() {
+            let shape = self.shape();
+            let entries = shape.width() * shape.list_len(n_props);
+            if pi >= n_table + entries {
+                return false;
+            }
+        }
         self.is_marked(n_props, pi, |d| d.interactive, |l| l.interactive)
     }
 
@@ -1690,7 +1808,16 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // The markup-text group (ADR 0114) added `children_doenetml`, a
+        // `<displayDoenetML>`'s children as DoenetML; the parsons group
+        // added `children_through`, a parsons's blocks read through its
+        // `<anyOrder>`s, and `has_content`, a block warning when it is
+        // empty; the structure-pages group added `child_count`, how
+        // many components the children are (a paginator's pages); the inputs-ode group (ADR 0118) added
+        // `inner_expr`, a child's prop as a math cell (an ODE's right-hand
+        // side), and `children_source`, the children written back as
+        // DoenetML (a code editor's prefill).
+        const PLAN_CTX_METHODS: usize = 71;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

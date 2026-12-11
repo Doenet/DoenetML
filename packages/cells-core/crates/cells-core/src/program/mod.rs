@@ -7,16 +7,19 @@ use crate::index::CellIdx;
 pub mod constrain;
 pub(crate) mod dists;
 mod instr;
+// markup-text group
+pub mod lorem;
 mod ops;
 mod range;
 pub(crate) mod refuse;
 mod scalar;
+pub mod text_ops;
 pub mod texts;
 mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx, ODE_FIXED,
     OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
     SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
@@ -712,6 +715,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 0.0,
             }
         }
+        SymKind::PeriodicSet { kinds } => {
+            // A number input as an expression, a missing one blank.
+            let mut math = |k: usize| {
+                let x = v(k);
+                if x.is_nan() {
+                    engine.blank()
+                } else if texts::kind_at(kinds, k) == texts::KIND_MATH {
+                    Handle::from_value(x)
+                } else {
+                    engine.num(x)
+                }
+            };
+            let (offsets, period) = (math(0), math(1));
+            let (set, redundant) = engine.periodic_set(offsets, period, v(2), v(3));
+            out[0] = set.to_value();
+            out[1] = redundant;
+        }
         SymKind::MathOnBlank => {
             let blank = match handle(v(0)) {
                 Some(h) => engine.is_wholly_blank(h),
@@ -773,6 +793,86 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.fraction_part(h, den).to_value());
         }
         SymKind::SampleTape { .. } => unreachable!("tapes run in step_sym"),
+        // math-operators group
+        SymKind::SolveEquations => {
+            let var = handle(v(1))
+                .and_then(|h| engine.symbols(h))
+                .and_then(|names| names.into_iter().next());
+            let solutions = match (handle(v(0)), var) {
+                (Some(h), Some(var)) => {
+                    crate::sym::solve::solutions(engine.expr(h), &var, [v(2), v(3)], v(4))
+                }
+                _ => math_expressions::Expr::Seq(math_expressions::expr::SeqKind::List, vec![]),
+            };
+            out[0] = engine.store(solutions).to_value();
+        }
+        SymKind::Substitute { post } => {
+            out[0] = match (handle(v(0)), handle(v(1)), handle(v(2))) {
+                (Some(h), Some(m), Some(r)) => {
+                    let h = crate::sym::math_ops::substitute(engine, h, m, r);
+                    post.apply(engine, h).to_value()
+                }
+                _ => v(0),
+            };
+        }
+        SymKind::SetToList => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::set_to_list(engine, h).to_value(),
+                None => v(0),
+            };
+        }
+        SymKind::Eigen => {
+            let e = match handle(v(0)) {
+                Some(h) => crate::sym::eigen::decomposition(engine.expr(h)),
+                None => crate::sym::eigen::decomposition(&math_expressions::Expr::Blank),
+            };
+            out[0] = engine.store(e).to_value();
+        }
+        SymKind::MatchPattern { opts } => {
+            let found = match handle(v(0)) {
+                Some(h) => {
+                    let at = |k: usize| handle(v(k)).map(|p| engine.expr(p));
+                    crate::sym::pattern::matches(engine.expr(h), at(1), at(2), at(3), opts)
+                }
+                None => None,
+            };
+            let matched = found.is_some();
+            let list = math_expressions::Expr::Seq(
+                math_expressions::expr::SeqKind::List,
+                found.unwrap_or_default(),
+            );
+            out[0] = engine.store(list).to_value();
+            out[1] = if matched { 1.0 } else { 0.0 };
+        }
+        SymKind::SameFactoring { opts } => {
+            let var = handle(v(2))
+                .and_then(|h| engine.symbols(h))
+                .and_then(|names| names.into_iter().next())
+                .unwrap_or_else(|| "x".into());
+            out[0] = match (handle(v(0)), handle(v(1))) {
+                (Some(a), Some(b))
+                    if crate::sym::factoring::same_factoring(
+                        engine.expr(a),
+                        engine.expr(b),
+                        &var,
+                        opts,
+                    ) =>
+                {
+                    1.0
+                }
+                _ => 0.0,
+            };
+        }
+        SymKind::OdeSolution { n, k, kinds } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let inputs = crate::sym::ode::Inputs {
+                n: n as usize,
+                kinds,
+                vals: &vals,
+            };
+            out[0] = inputs.solution(engine, k as usize);
+        }
+        SymKind::OdeLatex { .. } => unreachable!("text runs in step_sym"),
         SymKind::Join { .. }
         | SymKind::JoinWith { .. }
         | SymKind::Order { .. }
@@ -788,7 +888,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
-        | SymKind::MathOperator => {
+        | SymKind::MathOperator
+        | SymKind::Lorem
+        | SymKind::Chem { .. }
+        | SymKind::SubstituteText { .. }
+        | SymKind::SplitCount { .. }
+        | SymKind::SplitPiece => {
             unreachable!("text runs in step_sym")
         }
         SymKind::SampleQuadratic => {
@@ -1095,6 +1200,82 @@ fn run_text(
                 0.0
             } else {
                 1.0
+            };
+        }
+        // Placeholder text, interned as a join's (ADR 0114).
+        SymKind::Lorem => {
+            let made = lorem::text(
+                v(0),
+                v(1),
+                v(2),
+                lorem::Bounds {
+                    sentences: (v(3), v(4)),
+                    words: (v(5), v(6)),
+                },
+            );
+            out[0] = match (made, texts) {
+                (None, _) => MISSING,
+                (Some(text), Some(t)) => t.intern(&text),
+                (Some(_), None) => f64::NAN,
+            };
+        }
+        // chemistry group
+        SymKind::Chem { f } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
+        }
+        // math-operators group
+        SymKind::SubstituteText { opts } => {
+            let missing = |k: usize| is_missing(v(k)) || v(k).is_nan();
+            out[0] = if missing(0) || missing(1) || missing(2) {
+                v(0)
+            } else {
+                let text = |k: usize| texts.as_deref().and_then(|t| t.get(v(k))).unwrap_or("");
+                let replaced = text_ops::replace(text(0), text(1), text(2), opts);
+                match texts.as_deref_mut() {
+                    Some(t) => t.intern(&replaced),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::SplitCount { by } => {
+            out[0] = if is_missing(v(0)) || v(0).is_nan() {
+                0.0
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                text_ops::split(text, by).len() as f64
+            };
+        }
+        SymKind::SplitPiece => {
+            let by = text_ops::SplitBy::from_code(v(2));
+            let text = if is_missing(v(0)) || v(0).is_nan() {
+                None
+            } else {
+                texts.as_deref().and_then(|t| t.get(v(0)))
+            };
+            let k = v(1);
+            let piece = text.and_then(|text| {
+                let pieces = text_ops::split(text, by);
+                (k >= 1.0 && k.fract() == 0.0)
+                    .then(|| pieces.into_iter().nth(k as usize - 1))
+                    .flatten()
+            });
+            out[0] = match (piece, texts) {
+                (Some(piece), Some(t)) => t.intern(&piece),
+                _ => MISSING,
+            };
+        }
+        SymKind::OdeLatex { n, kinds } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let latex = crate::sym::ode::Inputs {
+                n: n as usize,
+                kinds,
+                vals: &vals,
+            }
+            .latex(engine);
+            out[0] = match texts {
+                Some(t) => t.intern(&latex),
+                None => f64::NAN,
             };
         }
         _ => unreachable!("not a text operation"),

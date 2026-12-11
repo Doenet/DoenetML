@@ -61,48 +61,68 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// The wiring of a text and its value, before `valueOnBlank`.
 fn plan_value(ctx: &mut PlanCtx<'_, '_>) -> Result<(ElemWiring, Wire)> {
     let children = Attrs::of(ctx.record()).children;
-    let value = match children.value {
-        ChildValue::Blank => Wire::given_text(GivenId::Children(0), ctx.intern("")),
-        ChildValue::Text { id: Some(id), .. } => Wire::given_text(GivenId::Children(0), id),
-        ChildValue::Reference(p) => return Ok(of_reference(ctx, p)),
+    let mut wiring = ElemWiring::of(ComponentType::Text);
+    let value = text_of_children(ctx, &mut wiring, &children, Some(GivenId::Children(0)))?;
+    Ok((wiring, value))
+}
+
+/// The text `children` are, through hidden ports of `wiring`: literal
+/// text (or nothing) its string id, given state as `given` names it, else
+/// a constant; a lone reference another text's value
+/// ([`of_reference`]); text, references and elements joined in the tick,
+/// each element built as a component of the text and read as it shows in
+/// text (ADR 0053, amended). A `<text>`'s value, and the text a
+/// `<substitute type="text">` or a `<split>` reads.
+pub(crate) fn text_of_children(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    children: &ValueChildren,
+    given: Option<GivenId>,
+) -> Result<Wire> {
+    let literal = |id: crate::dast::StrId| match given {
+        Some(given) => Wire::given_text(given, id),
+        None => Source::constant(id.to_value()).into(),
+    };
+    Ok(match children.value {
+        ChildValue::Blank => literal(ctx.intern("")),
+        ChildValue::Text { id: Some(id), .. } => literal(id),
+        ChildValue::Reference(p) => of_reference(ctx, wiring, p),
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
-        ChildValue::Text { id: None, .. } | ChildValue::Math => {
-            let mut wiring = ElemWiring::of(ComponentType::Text);
-            let value = ctx
-                .content_joined(&children, &mut wiring, text_of)?
-                .ok_or_else(mixed)?;
-            return Ok((wiring, value.into()));
-        }
-    };
-    Ok((ElemWiring::of(ComponentType::Text), value))
+        ChildValue::Text { id: None, .. } | ChildValue::Math => ctx
+            .content_joined(children, wiring, text_of)?
+            .ok_or_else(mixed)?
+            .into(),
+    })
 }
 
 /// A text of one reference (ADR 0041 decision 5, ADR 0053): a static
 /// sequence's entries joined with commas (one text entry aliased, as a
 /// text), a value the records say is no text its text, made in the tick;
 /// anything else an alias, as before.
-fn of_reference(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api::RefId) -> (ElemWiring, Wire) {
-    let mut wiring = ElemWiring::of(ComponentType::Text);
+fn of_reference(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: crate::compile::api::RefId,
+) -> Wire {
     let one = ListEntry::Ref(p);
-    let value = match ctx.reference_entries(p) {
+    match ctx.reference_entries(p) {
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             match &entries[..] {
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
                 }
-                _ => super::joined(&mut wiring, entries, kind == Some(ValueKind::Boolean)).into(),
+                _ => super::joined(wiring, entries, kind == Some(ValueKind::Boolean)).into(),
             }
         }
         None => match ctx.entry_kind(&one) {
-            Some(kind) => shown(ctx, &mut wiring, p, kind)
+            Some(kind) => shown(ctx, wiring, p, kind)
                 .unwrap_or_else(|| Source::reference(p))
                 .into(),
             None => Source::reference(p).into(),
         },
-    };
-    (wiring, value)
+    }
 }
 
 /// The text of reference `p` among other content: a static sequence's

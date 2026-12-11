@@ -400,6 +400,19 @@ pub enum ConstrainTarget {
         /// and its `x` the function there. Only a function's may be.
         flipped: bool,
     },
+    /// The point is held in a region between graphs over an interval (a
+    /// `<regionBetweenCurves>`, a `<regionBetweenCurveXAxis>`), by its own
+    /// wiring as a graph is ridden: the target's props
+    /// `boundaryValue1`, `boundaryValue2` and its functions'
+    /// (`components::geometry::region_between_curves`). Decided by
+    /// element, for `flipped`.
+    Region {
+        /// Whether the region is between one function's graph and the
+        /// x-axis, rather than two functions' graphs.
+        x_axis: bool,
+        /// Whether the functions are of `y`, drawn `x = f(y)`.
+        flipped: bool,
+    },
     /// Decided per element, by what its record says it is (ADR 0087): a
     /// `<curve>` that is a function's graph is ridden as the function, a
     /// parametric or Bézier one refused. The function returns the target
@@ -518,6 +531,24 @@ pub enum Role {
     /// The values an answer records as responses beside its inputs (a
     /// `<considerAsResponses>`, ADR 0098).
     ConsiderAsResponses,
+    // parsons group
+    /// One problem of a `<pretzel>`, whose place among its siblings says
+    /// whether a circuit starts at it.
+    PretzelProblem,
+    // structure-pages group
+    /// What a feedback code means in its section, which an award's
+    /// `feedbackCodes` read when compiled (a `<feedbackDefinition>`).
+    FeedbackDefinition,
+    /// A group whose attributes give the content of the components its
+    /// `<moduleAttributes>` holds (a `<module>`, ADR 0117).
+    Module,
+    /// The components that are a module's attributes (a
+    /// `<moduleAttributes>`, ADR 0117).
+    ModuleAttributes,
+    // inputs-ode group
+    /// An equation of an `<odeSystem>` (a `<rightHandSide>`, ADR 0118):
+    /// the system reads each one's expression.
+    RightHandSide,
 }
 
 impl Role {
@@ -546,6 +577,14 @@ impl Role {
         Role::ItemList,
         Role::Group,
         Role::ConsiderAsResponses,
+        // parsons group
+        Role::PretzelProblem,
+        // structure-pages group
+        Role::FeedbackDefinition,
+        Role::Module,
+        Role::ModuleAttributes,
+        // inputs-ode group
+        Role::RightHandSide,
     ];
 }
 
@@ -1299,6 +1338,13 @@ pub struct Flags {
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
     pub joins_elements: bool,
+    /// Its children are DoenetML it shows as text, never made (ADR 0114):
+    /// no lint rule and no unread-attribute check reads inside it (a
+    /// `<displayDoenetML>`).
+    pub shows_source: bool,
+    /// Its content is another document's source, read as text and never
+    /// checked as this document's (a `<codeEditor>`'s, ADR 0118).
+    pub source_content: bool,
 }
 
 /// Where a prop's value comes from: an attribute, the children, an operator

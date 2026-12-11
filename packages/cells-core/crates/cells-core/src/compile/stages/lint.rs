@@ -18,8 +18,9 @@ use crate::diagnostics::Diagnostic;
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     // What the parser marked as an error, a warning or an info (ADR 0096).
     let parsed = dast.parse_errors().iter().map(Diagnostic::parse);
+    let shown = shown_as_source(dast);
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
-        .filter(|&n| dast.kind(n) == NodeKind::Element)
+        .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
             accessibility(dast, n, t).into_iter().chain(
@@ -30,6 +31,28 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(parsed);
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// The elements inside one whose children are source it shows as text
+/// (`shows_source`, a `<displayDoenetML>`), which are never made, so no
+/// rule about made components reads them.
+fn shown_as_source(d: &Dast) -> std::collections::HashSet<NodeId> {
+    fn mark(d: &Dast, n: NodeId, set: &mut std::collections::HashSet<NodeId>) {
+        for &c in d.children(n) {
+            if d.kind(c) == NodeKind::Element && set.insert(c) {
+                mark(d, c, set);
+            }
+        }
+    }
+    let mut set = std::collections::HashSet::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.shows_source)
+        {
+            mark(d, n, &mut set);
+        }
+    }
+    set
 }
 
 fn accessibility(d: &Dast, el: NodeId, component_type: ComponentType) -> Option<Diagnostic> {

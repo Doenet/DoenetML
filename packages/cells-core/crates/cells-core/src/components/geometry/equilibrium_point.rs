@@ -49,6 +49,9 @@ component! {
             AttractToGrid,
             ConstrainToGraph,
             ConstrainToInterior,
+            // regions-geometry group
+            AttractToConstraint,
+            ConstraintUnion,
         ],
     },
     planner: Plan(plan),

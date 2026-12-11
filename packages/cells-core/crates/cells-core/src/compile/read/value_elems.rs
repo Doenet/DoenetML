@@ -155,8 +155,7 @@ impl SourceReader<'_> {
     }
 
     /// Refuse an element inside `<when>` `w_el` that it reads no value of:
-    /// one outlining built none for, and one that would compare lists
-    /// entry by entry (a `<hasSameFactoring>`, decided against).
+    /// one outlining built none for.
     pub(in crate::compile) fn refuse_when_elements(
         &self,
         t: TemplateId,
@@ -167,7 +166,7 @@ impl SourceReader<'_> {
             if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
                 continue;
             }
-            if self.value_elem(t, n).is_none() || d.str(n) == "hasSameFactoring" {
+            if self.value_elem(t, n).is_none() {
                 return Err(Error::Unsupported(format!(
                     "a <{}> inside a <when>",
                     d.str(n)

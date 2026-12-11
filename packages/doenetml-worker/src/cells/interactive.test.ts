@@ -149,6 +149,64 @@ const ARGS: Record<string, Record<string, Record<string, unknown>[]>> = {
             { submitAllAnswers: [{}] },
         ]),
     ),
+    // markup-text group
+    givenAnswer: { revealSolution: [{}], closeSolution: [{}] },
+    // inputs viewer group
+    subsetOfRealsInput: {
+        addPoint: [{ value: 1 }, { value: 4 }],
+        toggleInterval: [{ intervalInd: 1 }],
+        togglePoint: [{ pointInd: 0 }],
+        movePoint: [{ pointInd: 1, value: 3, transient: false }],
+        deletePoint: [{ pointInd: 0 }],
+        setToR: [{}],
+        clear: [{}],
+    },
+    codeEditor: {
+        updateImmediateValue: [{ text: "<p>hi</p>" }],
+        updateValue: [{}],
+    },
+    // pretzel viewer group
+    pretzel: { submitAnswer: [{}] },
+    _pretzelResponse: {
+        updateImmediateValue: [{ text: "2" }],
+        updateValue: [{}],
+    },
+    // parsons viewer group
+    parsons: {
+        updateArrangement: [
+            { order: [2, 0, 1], indents: [0, 0, 1] },
+            { order: [], indents: [] },
+        ],
+    },
+    // structure viewer group
+    paginator: { setPage: [{ number: 2 }] },
+    paginatorControls: { setPage: [{ number: 1 }] },
+    animateFromSequence: {
+        startAnimation: [{}],
+        advanceAnimation: [{}],
+        toggleAnimation: [{}, {}],
+        stopAnimation: [{}],
+    },
+    // graph-regions viewer group
+    cobwebPolyline: {
+        movePolyline: [
+            { pointCoords: { 1: [2, 1] } },
+            { pointCoords: { 0: [1, 0] } },
+        ],
+    },
+    // values viewer group
+    orbitalDiagramInput: {
+        addRow: [{}],
+        removeRow: [{}],
+        addBox: [{}],
+        removeBox: [{}],
+        addUpArrow: [{}],
+        addDownArrow: [{}],
+        removeArrow: [{}],
+        updateRowText: [{ newValue: "2p" }],
+        selectRow: [{ index: 1 }, { index: 0 }],
+        selectBox: [{ index: 1 }, { index: 0 }],
+    },
 };
 
 /** A document with an element of every interactive kind (the removed cells
@@ -185,6 +243,13 @@ const DOC = `
   <equilibriumCurve name="ec" through="(0,1) (2,2)" switchable/>
   <piecewiseFunction name="pw"><function domain="[0,1]">x</function><function>0</function></piecewiseFunction>
   <curve name="pc">(t, t^2)</curve>
+  <regionBetweenCurves name="rbc" boundaryValues="0 2">$f $pw</regionBetweenCurves>
+  <regionBetweenCurveXAxis name="rbx" function="$f" boundaryValues="$n 3"/>
+  <regionHalfPlane name="rhp" boundaryValue="1"/>
+  <point name="inRegion" xs="1 9"><constrainTo>$rbc</constrainTo></point>
+  <point name="attracted" xs="7 3"><attractToConstraint><constraintUnion><constrainTo>$l</constrainTo><constrainToGrid/></constraintUnion></attractToConstraint></point>
+  <pegboard name="pegs" dx="2"/>
+  <cobwebPolyline name="cw" function="$f" initialPoint="(0.5,0)" numPoints="$n"/>
 </graph>
 <p><vector>(1, 2)</vector> <angle through="(1,0) (0,0) (0,1)"/></p>
 <graph name="g2"><point>(0,0)</point><point>(1,1)</point></graph>
@@ -226,6 +291,23 @@ const DOC = `
 <setup><number name="hidden">$n + 2</number></setup>
 <fractionInput name="fi" prefillNumerator="1"/>
 <matrixInput name="mxi" prefill="(1,2)"/>
+<givenAnswer name="ga"><p>given</p></givenAnswer>
+<subsetOfRealsInput name="sri" prefill="(0, 5)"/>
+<codeEditor name="ce" prefill="&lt;p>x&lt;/p>"/>
+<pretzel name="pz" mode="circuit">
+  <problem><statement>1+1</statement><answer>2</answer></problem>
+  <problem><statement>2+1</statement><answer>3</answer></problem>
+  <problem isDistractor><statement>2+2</statement><answer>5</answer></problem>
+</pretzel>
+<parsons name="prs"><block>a</block><anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder><block distractor>d</block></parsons>
+<paginatorControls name="pc" paginator="$pgn"/>
+<paginator name="pgn"><p>page one</p><p>page two</p></paginator>
+<number name="anim">1</number>
+<animateFromSequence name="afs" target="$anim" from="1" to="5"/>
+<module name="mod"><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>
+<orbitalDiagramInput name="odi" prefill="(u,d) (u)" prefillLabel="1s 2s"><label>Diagram</label></orbitalDiagramInput>
+<odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
+<chart type="bar">1 $n</chart>
 `;
 
 /** What the bridge must have requested, as `type.prop`: one per kind of
@@ -273,6 +355,12 @@ const EXPECTED_REQUESTS = [
     "_matrixComponentInput.expr",
     "matrixInput.numRows",
     "matrixInput.numColumns",
+    // markup-text group
+    "givenAnswer.open",
+    // pretzel viewer group
+    "_pretzelResponse.value",
+    // graph-regions viewer group
+    "cobwebPolyline.list[2]",
 ];
 
 /** What the bridge must have read, as `type.prop`: one or more per
@@ -332,6 +420,52 @@ const EXPECTED_READS = [
     "triggerSet.hide",
     "_fractionInputComponent.expr",
     "_matrixComponentInput.expr",
+    // markup-text group
+    "givenAnswer.open",
+    // inputs viewer group
+    "subsetOfRealsInput.points",
+    "subsetOfRealsInput.pointsClosed",
+    "subsetOfRealsInput.intervals",
+    "subsetOfRealsInput.additionalPoints",
+    "subsetOfRealsInput.xMax",
+    "codeEditor.immediateValue",
+    "codeEditor.value",
+    "codeEditor.resultsLocation",
+    // pretzel viewer group
+    "pretzel.credit",
+    "pretzel.maxNumColumns",
+    "pretzel.list[0]",
+    "_pretzelResponse.value",
+    "_pretzelResponse.disabled",
+    // parsons viewer group
+    "parsons.maxIndent",
+    "parsons.layout",
+    "block.solutionRow",
+    "block.solutionIndent",
+    // structure viewer group
+    "paginator.currentPage",
+    "paginatorControls.numPages",
+    "paginatorControls.disabled",
+    "animateFromSequence.animationOn",
+    "animateFromSequence.animationInterval",
+    // graph-regions viewer group
+    "regionBetweenCurves.samples1",
+    "regionBetweenCurves.samples2",
+    "regionBetweenCurves.flipFunctions",
+    "regionBetweenCurveXAxis.haveFunction",
+    "regionBetweenCurveXAxis.samples1",
+    "pegboard.dx",
+    "pegboard.yOffset",
+    "cobwebPolyline.list[0]",
+    "cobwebPolyline.samples",
+    "cobwebPolyline.variable",
+    "cobwebPolyline.draggable",
+    // values viewer group
+    "orbitalDiagramInput.rows",
+    "orbitalDiagramInput.selectedRowIndex",
+    "orbitalDiagramInput.selectedBoxIndex",
+    "odeSystem.latex",
+    "chart.type",
 ];
 
 beforeAll(async () => {
@@ -537,6 +671,118 @@ describe("the bridge requests only interactive cells and reads only outputs", ()
                 expect(props(name).props.open).toBe(open);
             }
         }
+    });
+
+    // pretzel viewer group
+    it("a pretzel lays out its problems, and a numbering is submitted", async () => {
+        const bridge = await loadCellsDocument(
+            normalizeDocumentDast(
+                lezerToDast(`<pretzel name="pz" maxNumColumns="3">
+  <problem name="q1"><statement>one</statement><answer>A1</answer></problem>
+  <problem name="q2"><statement>two</statement><answer>A2</answer></problem>
+  <problem name="d" isDistractor><statement>three</statement><answer>A3</answer></problem>
+  <problem name="q3"><statement>four</statement><answer>A4</answer></problem>
+</pretzel>`),
+            ),
+        );
+        const elements = () => bridge.flatDast().elements as any[];
+        const idOf = (name: string) =>
+            bridge._idByComponent.get(bridge.core.resolve_path(name))!;
+        const pretzel = () => elements()[idOf("pz")];
+        /** The text of an element and those under it. */
+        const text = (id: number | null): string => {
+            if (id === null) return "";
+            return (elements()[id].children as any[])
+                .map((child) =>
+                    typeof child === "string" ? child : text(child.id),
+                )
+                .join("")
+                .trim();
+        };
+        const statements = ["one", "two", "three", "four"];
+        const answers = ["A1", "A2", "A3", "A4"];
+        const props = pretzel().data.props;
+        expect(props).toMatchObject({
+            mode: "pretzel",
+            maxNumColumns: 3,
+            numSubmissions: 0,
+            disabled: false,
+            delegateCheckWork: false,
+        });
+        // Each place: the statement and box of the problem shown there,
+        // beside the answer of the problem before it that is no
+        // distractor (a distractor's own), wrapping around.
+        const shown: number[] = [];
+        for (const place of props.places) {
+            const k = statements.indexOf(text(place.statement));
+            expect(k).toBeGreaterThanOrEqual(0);
+            shown.push(k);
+            const paired = k === 2 ? 2 : k === 0 ? 3 : k === 3 ? 1 : 0;
+            expect(text(place.answer)).toBe(answers[paired]);
+            // The given answer is its content alone, not a solution.
+            expect(elements()[place.answer].name).toBe("span");
+            expect(elements()[place.response].name).toBe("_pretzelResponse");
+        }
+        expect([...shown].sort()).toEqual([0, 1, 2, 3]);
+
+        const type = (place: number, value: string) =>
+            bridge.dispatch({
+                component: "_pretzelResponse",
+                actionName: "updateImmediateValue",
+                componentIdx: pretzel().data.props.places[place].response,
+                args: { text: value },
+            });
+        const submit = () =>
+            bridge.dispatch({
+                component: "pretzel",
+                actionName: "submitAnswer",
+                componentIdx: idOf("pz"),
+                args: {},
+            });
+        // Numbered in order, the distractor marked x.
+        const numbering = ["1", "2", "x", "3"];
+        shown.forEach((k, place) => type(place, numbering[k]));
+        const boxes = pretzel().data.props.places.map(
+            (place: any) => elements()[place.response].data.props.value,
+        );
+        expect(boxes).toEqual(shown.map((k) => numbering[k]));
+        submit();
+        expect(pretzel().data.props).toMatchObject({
+            creditAchieved: 1,
+            numSubmissions: 1,
+            justSubmitted: true,
+        });
+        // A change clears `justSubmitted`; a wrong numbering earns none.
+        type(shown.indexOf(2), "4");
+        expect(pretzel().data.props.justSubmitted).toBe(false);
+        submit();
+        expect(pretzel().data.props).toMatchObject({
+            creditAchieved: 0,
+            numSubmissions: 2,
+            justSubmitted: true,
+        });
+    });
+
+    it("a circuit's first box holds 1 and is disabled", async () => {
+        const bridge = await loadCellsDocument(
+            normalizeDocumentDast(
+                lezerToDast(`<pretzel name="pz" mode="circuit">
+  <problem><statement>one</statement><answer>A1</answer></problem>
+  <problem><statement>two</statement><answer>A2</answer></problem>
+</pretzel>`),
+            ),
+        );
+        const elements = bridge.flatDast().elements as any[];
+        const props =
+            elements[bridge._idByComponent.get(bridge.core.resolve_path("pz"))!]
+                .data.props;
+        expect(props.mode).toBe("circuit");
+        expect(
+            props.places.map((p: any) => elements[p.response].data.props),
+        ).toEqual([
+            { value: "1", disabled: true },
+            { value: "", disabled: false },
+        ]);
     });
 
     const golden = path.join(CELLS_CORE, "crates/cells-bench/golden");

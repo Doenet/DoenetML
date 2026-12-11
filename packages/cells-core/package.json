@@ -34,6 +34,7 @@
             "files": [
                 "crates/**/*.rs",
                 "crates/**/Cargo.toml",
+                "../static-assets/src/data/atom-database.csv",
                 "Cargo.toml",
                 "Cargo.lock"
             ],
@@ -54,6 +55,7 @@
                 "docs/guide/**",
                 "scripts/**",
                 "fixtures/sir.doenet",
+                "../static-assets/src/data/atom-database.csv",
                 "../../docs/principles/cases/*.json",
                 "Cargo.toml",
                 "Cargo.lock"

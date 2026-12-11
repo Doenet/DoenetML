@@ -1,0 +1,6 @@
+with no arguments: an edit is its immediate value until committed: cells 17 · essential 5 · constant 9 · instrs 3 · components 4
+bound to a text input: its immediate value follows the value: cells 21 · essential 6 · constant 11 · instrs 4 · components 5
+prefill: cells 24 · essential 9 · constant 9 · instrs 6 · components 3
+its children are its text, not components, the indentation they share removed: cells 17 · essential 5 · constant 9 · instrs 3 · components 3
+presentation it reads as the current core does: cells 17 · essential 5 · constant 9 · instrs 3 · components 2
+a name in its content names nothing in the document: cells 18 · essential 5 · constant 10 · instrs 3 · components 3

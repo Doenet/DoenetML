@@ -1,0 +1,65 @@
+//! `<lorem>`: placeholder paragraphs, sentences or words, one text per
+//! item, drawn from the document's seed (`lorem.test.ts`).
+
+use crate::spec;
+
+spec! {
+    lorem;
+
+    case "words, sentences and paragraphs, as many as asked" {
+        doenet r#"<p><lorem name="w" generateWords="3"/></p>
+                  <p><lorem name="s" generateSentences="2"/></p>
+                  <lorem name="g" generateParagraphs="1"/>"#;
+        expect {
+            "w.count" = 3, "w.unit" = 0, "s.count" = 2, "s.unit" = 1,
+            "g.count" = 1, "g.unit" = 2,
+            "w[1].value" = "nisi", "w[3].value" = "ullamco",
+            "s[2].value" = "Minim aliquip consectetur culpa labore occaecat.",
+        }
+    }
+
+    case "the count follows a value, and an item keeps its text" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+                  <lorem name="l" generateSentences="$n"/>"#;
+        expect { "l.count" = 2, "l[2].value" = "Officia elit anim aliqua ea cillum ullamco." }
+        request { "n.expr" = "3" }
+        expect { "l.count" = 3, "l[2].value" = "Officia elit anim aliqua ea cillum ullamco.", "l[3].value" = "Mollit laborum laboris cillum ad exercitation adipisicing deserunt." }
+        request { "n.expr" = "x" }
+        expect { "l.count" = 0 }
+    }
+
+    case "the first of paragraphs, sentences and words given counts" {
+        doenet r#"<lorem name="l" generateWords="5" generateParagraphs="2"/>"#;
+        expect { "l.count" = 2, "l.unit" = 2 }
+    }
+
+    case "a count that is no whole number from 1 makes none" {
+        doenet r#"<lorem name="a" generateWords="2.5"/><lorem name="b" generateWords="-1"/>
+                  <lorem name="c"/>"#;
+        expect { "a.count" = 0, "b.count" = 0, "c.count" = 0 }
+    }
+
+    case "a sentence has as many words as its bounds allow" {
+        doenet r#"<lorem name="l" generateSentences="1" minWordsPerSentence="2" maxWordsPerSentence="2"/>"#;
+        expect { "l.minWordsPerSentence" = 2, "l[1].value" = "Ullamco qui." }
+    }
+
+    case "an extend and a clone in a copied paragraph have the same text" {
+        doenet r#"<p name="p"><lorem name="l" generateWords="2"/></p>
+                  <lorem name="m" extend="$l"/>
+                  <p name="q" extend="$p"/>"#;
+        expect { "m[2].value" = "aliqua", "q.l[2].value" = "aliqua" }
+    }
+
+    case "a parameter read from a section's number" {
+        doenet r#"<section/><section name="s"/>
+                  <lorem name="l" generateParagraphs="$s.sectionNumber"/>"#;
+        expect { "l.count" = 2 }
+    }
+
+    case "a bare copy is refused, as a copy of any repeat is" {
+        doenet r#"<lorem name="l" generateWords="2"/><p>$l</p>"#;
+        expect { "l.count" = 2 }
+        diagnostics["cells-uncopyable-type"]
+    }
+}

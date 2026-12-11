@@ -216,6 +216,17 @@ pub enum SymKind {
         /// What it looks for.
         find: crate::program::TextFind,
     },
+    // regions-geometry group
+    /// A `<periodicSet>`'s value from its offsets (input 0: a list, or one
+    /// value), period (input 1) and least and greatest index (inputs 2 and
+    /// 3, numbers): the engine's `discrete_infinite_set`
+    /// ([`crate::sym::Engine::periodic_set`]), then 1 when two offsets
+    /// differ by a multiple of the period. Inputs 0 and 1 may be numbers
+    /// or math cells. No inverse.
+    PeriodicSet {
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
     /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
@@ -470,7 +481,123 @@ pub enum SymKind {
         /// Expanded before it is simplified.
         expand: bool,
     },
+    // markup-text group
+    /// Placeholder text (`<lorem>`, ADR 0114): item input 1 (a whole
+    /// number from 1) of what input 2 says to make (0 a word, 1 a
+    /// sentence, 2 a paragraph), drawn from the seed input 0 (a number in
+    /// `[0, 1)`), with inputs 3 and 4 the least and most sentences of a
+    /// paragraph and 5 and 6 the least and most words of a sentence
+    /// ([`crate::program::lorem`]). A string id, interned as a join's is:
+    /// the same inputs make the same text. Missing for an item or a unit
+    /// that is none of those.
+    Lorem,
+    // chemistry group
+    /// A chemistry lookup or formula (`<atom>`, `<ion>`,
+    /// `<ionicCompound>`, `<electronConfiguration>`, the orbital
+    /// diagrams): what [`crate::sym::chemistry::Chem`] says, a number, a
+    /// string id it interns, or an expression handle. It reads the strings
+    /// and makes text, as a join does (ADR 0053).
+    Chem {
+        /// What it computes.
+        f: crate::sym::chemistry::Chem,
+    },
+    // math-operators group
+    /// Inputs (equation, variable, `minVar`, `maxVar`,
+    /// `numDiscretizationPoints`): the list of the numerical solutions of
+    /// the equation (a math cell) in the variable (a math cell holding a
+    /// symbol), as a `<solveEquations>` searches them
+    /// ([`crate::sym::solve`]); the empty list for no equation.
+    SolveEquations,
+    /// Inputs (math, match, replacement), math cells: the math with the
+    /// symbol `match` holds replaced by the replacement, then `post`: a
+    /// `<substitute>`. The math itself when match or replacement is
+    /// missing, or match is no symbol. Its inverse writes input 0 the
+    /// desired value with the replacement made the match again, when both
+    /// are symbols, the replacement is not in the math and the match not
+    /// in the desired value, as the current core's.
+    Substitute {
+        /// What to do to the result.
+        post: Post,
+    },
+    /// Inputs (text, match, replacement), string ids: the text with every
+    /// match replaced ([`crate::program::text_ops::replace`]): a
+    /// `<substitute type="text">`. The text itself when match or
+    /// replacement is missing. Makes its string.
+    SubstituteText {
+        /// How it finds a match.
+        opts: crate::program::text_ops::ReplaceOpts,
+    },
+    /// Input 0 a math: a set's distinct entries as a list, in order, as
+    /// a `<convertSetToList>`; anything else as it is.
+    SetToList,
+    /// Input 0 a math: the tuple of a numeric square matrix's eigenvalues
+    /// and its eigenvectors, each a list ([`crate::sym::eigen`]), both
+    /// empty for anything else: an `<eigenDecomposition>`.
+    Eigen,
+    /// Inputs (math, pattern, parameters, excluded matches), math cells:
+    /// whether the math matches the pattern ([`crate::sym::pattern`]), and
+    /// the list of what each parameter matched: two outputs, the list
+    /// first (the empty list for no match), then 1 or 0. A
+    /// `<matchesPattern>`.
+    MatchPattern {
+        /// How it matches.
+        opts: crate::sym::PatternOpts,
+    },
+    /// Inputs (math, math, variable), math cells: 1 when the two are
+    /// factored the same way in the variable
+    /// ([`crate::sym::factoring`]), else 0: a `<hasSameFactoring>`.
+    SameFactoring {
+        /// How strictly it compares.
+        opts: crate::sym::FactoringOpts,
+    },
+    /// Input 0 a string id: how many pieces a `<split>` breaks it into
+    /// ([`crate::program::text_ops::split`]); 0 for a missing one.
+    SplitCount {
+        /// How it breaks the text.
+        by: crate::program::text_ops::SplitBy,
+    },
+    /// Inputs (text, index, how): piece `index` (from 1) of the text,
+    /// broken as the code input 2 holds says
+    /// ([`crate::program::text_ops::SplitBy::code`]), a string id it
+    /// makes; missing past the last. A `<split>`'s item, which reads its
+    /// owner's ports alone.
+    SplitPiece,
+    // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
+    // independent variable (a math cell holding a symbol), its initial
+    // value, `chunkSize`, `tolerance`, `maxIterations`,
+    // `hideInitialCondition`, `displayDigits`, `displayDecimals`,
+    // `displaySmallAsZero`, `padZeros` ([`ODE_FIXED`] cells), then `n`
+    // variables (math cells holding symbols), `n` right-hand sides'
+    // expressions (math cells, NaN where a right-hand side is a number),
+    // `n` their values, and `n` initial conditions (numbers or math
+    // cells, evaluated).
+    /// Component `k` (from 0) of the system's numerical solution: a math
+    /// cell holding a marker ([`crate::sym::ode`]) the engine evaluates
+    /// numerically, integrating the system lazily as the current core's
+    /// `numericalSolutions` does.
+    OdeSolution {
+        /// How many equations.
+        n: u8,
+        /// Which component.
+        k: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
+    /// The system's LaTeX (a string id), as the current core's `latex`
+    /// writes it: `\frac{dx}{dt} &=  f\notag`, a line per equation, then,
+    /// unless `hideInitialCondition`, `x(t0) &= x0\notag` per variable,
+    /// each number rounded as the display settings ask.
+    OdeLatex {
+        /// How many equations.
+        n: u8,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+    },
 }
+
+/// How many inputs an ODE system's operators read before its equations'
+/// ([`SymKind::OdeSolution`], [`SymKind::OdeLatex`]).
+pub const ODE_FIXED: usize = 10;
 
 /// What input 1 of a [`SymKind::SubstituteFunction`] says is done to the
 /// substituted expression: bit 0 simplifies, bit 1 expands, as a
@@ -808,6 +935,8 @@ impl SymKind {
             SymKind::Tally { k, .. } => k as usize,
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
+            SymKind::MatchPattern { .. } => 2,
+            SymKind::PeriodicSet { .. } => 2,
             SymKind::Interpolate { n } => {
                 1 + crate::sym::interpolate::PIECE_OUT
                     * crate::sym::interpolate::max_pieces(n as usize)
@@ -830,6 +959,7 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            SymKind::Substitute { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A `<matrix>` of its entries writes each (ADR 0060).
@@ -851,14 +981,26 @@ impl SymKind {
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
                 | SymKind::TextOnBlank
-        )
+                | SymKind::Lorem
+                // math-operators group
+                | SymKind::SubstituteText { .. }
+                | SymKind::SplitPiece
+                | SymKind::OdeLatex { .. }
+        ) || matches!(self, SymKind::Chem { f } if f.makes_text())
     }
 
     /// Whether it is told what each input holds when it is bound
     /// ([`SymKind::typed`]): one that reads text, and a tuple, whose
     /// inputs may be numbers or math cells.
     pub fn reads_kinds(self) -> bool {
-        self.reads_text() || matches!(self, SymKind::Tuple { .. } | SymKind::ListOf { .. })
+        self.reads_text()
+            || matches!(
+                self,
+                SymKind::Tuple { .. }
+                    | SymKind::ListOf { .. }
+                    | SymKind::OdeSolution { .. }
+                    | SymKind::PeriodicSet { .. }
+            )
     }
 
     /// Whether it reads text inputs: a join, an order, a text equality.
@@ -881,6 +1023,14 @@ impl SymKind {
                 | SymKind::LetterNumber
                 | SymKind::LettersLowercase
                 | SymKind::MathOperator
+                // It reads none, but runs where text is made.
+                | SymKind::Lorem
+                | SymKind::Chem { .. }
+                // math-operators group
+                | SymKind::SubstituteText { .. }
+                | SymKind::SplitCount { .. }
+                | SymKind::SplitPiece
+                | SymKind::OdeLatex { .. }
         )
     }
 
@@ -920,10 +1070,22 @@ impl SymKind {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
             },
+            SymKind::PeriodicSet { .. } => SymKind::PeriodicSet {
+                kinds: crate::program::texts::kinds_of(types),
+            },
             SymKind::JoinWith { n, sep, .. } => SymKind::JoinWith {
                 n,
                 kinds: crate::program::texts::kinds_of(types),
                 sep,
+            },
+            SymKind::OdeSolution { n, k, .. } => SymKind::OdeSolution {
+                n,
+                k,
+                kinds: crate::program::texts::kinds_of(types),
+            },
+            SymKind::OdeLatex { n, .. } => SymKind::OdeLatex {
+                n,
+                kinds: crate::program::texts::kinds_of(types),
             },
             k => k,
         }
@@ -957,10 +1119,20 @@ impl SymKind {
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::MathOnBlank
+                // Its first output, the set; the second a number.
+                | SymKind::PeriodicSet { .. }
                 // Its first output, the pieces as one value (ADR 0061),
                 // which an evaluation reads (ADR 0081).
                 | SymKind::Interpolate { .. }
-        )
+                // math-operators group
+                | SymKind::SolveEquations
+                | SymKind::Substitute { .. }
+                | SymKind::SetToList
+                | SymKind::Eigen
+                // Its first output, the matches.
+                | SymKind::MatchPattern { .. }
+                | SymKind::OdeSolution { .. }
+        ) || matches!(self, SymKind::Chem { f } if f.makes_math())
     }
 }
 
@@ -1123,6 +1295,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Letters) => 2,
             OpSpec::Sym(SymKind::LetterNumber) => 1,
             OpSpec::Sym(SymKind::LettersLowercase) => 1,
+            OpSpec::Sym(SymKind::Lorem) => 7,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
             OpSpec::Sym(SymKind::MathOperator) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
@@ -1131,6 +1304,19 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
+            // math-operators group
+            OpSpec::Sym(SymKind::SolveEquations) => 5,
+            OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
+            OpSpec::Sym(SymKind::SetToList | SymKind::Eigen) => 1,
+            OpSpec::Sym(SymKind::MatchPattern { .. }) => 4,
+            OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
+            OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
+            OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
+                ODE_FIXED + 3 * *n as usize
+            }
+            OpSpec::Sym(SymKind::PeriodicSet { .. }) => 4,
             _ => unreachable!(),
         }
     }
@@ -1388,6 +1574,7 @@ mod arity {
             OpSpec::Sym(SymKind::Letters),
             OpSpec::Sym(SymKind::LetterNumber),
             OpSpec::Sym(SymKind::LettersLowercase),
+            OpSpec::Sym(SymKind::Lorem),
             OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
@@ -1401,6 +1588,29 @@ mod arity {
             OpSpec::Sym(SymKind::MathOperator),
             OpSpec::Sym(SymKind::SimplifyAssuming { expand: false }),
             OpSpec::Sym(SymKind::MathOnBlank),
+            // chemistry group
+            OpSpec::Sym(SymKind::Chem {
+                f: crate::sym::chemistry::Chem::Ion(crate::sym::chemistry::IonPart::Text),
+            }),
+            // math-operators group
+            OpSpec::Sym(SymKind::SolveEquations),
+            OpSpec::Sym(SymKind::Substitute { post: Post::None }),
+            OpSpec::Sym(SymKind::SubstituteText {
+                opts: crate::program::text_ops::ReplaceOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SetToList),
+            OpSpec::Sym(SymKind::Eigen),
+            OpSpec::Sym(SymKind::MatchPattern {
+                opts: crate::sym::PatternOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SameFactoring {
+                opts: crate::sym::FactoringOpts::default(),
+            }),
+            OpSpec::Sym(SymKind::SplitCount {
+                by: crate::program::text_ops::SplitBy::Letter,
+            }),
+            OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::PeriodicSet { kinds: 0 }),
             OpSpec::Vec(VecOp::RegularVertex),
             OpSpec::Vec(VecOp::RegularSizes),
             OpSpec::Vec(VecOp::RegularRadius { from: 3 }),
@@ -1409,6 +1619,12 @@ mod arity {
                 last: true,
                 uniform: false,
             }),
+            OpSpec::Sym(SymKind::OdeSolution {
+                n: 1,
+                k: 0,
+                kinds: 0,
+            }),
+            OpSpec::Sym(SymKind::OdeLatex { n: 1, kinds: 0 }),
         ]);
         ops
     }
@@ -1539,12 +1755,28 @@ mod arity {
                     SymKind::TextOnBlank => 72,
                     SymKind::MathOnBlank => 73,
                     SymKind::TextFind { .. } => 74,
+                    SymKind::Lorem => 75,
+                    // chemistry group
+                    SymKind::Chem { .. } => 76,
+                    // math-operators group
+                    SymKind::SolveEquations => 77,
+                    SymKind::Substitute { .. } => 78,
+                    SymKind::SubstituteText { .. } => 79,
+                    SymKind::SetToList => 80,
+                    SymKind::Eigen => 81,
+                    SymKind::MatchPattern { .. } => 82,
+                    SymKind::SameFactoring { .. } => 83,
+                    SymKind::SplitCount { .. } => 84,
+                    SymKind::SplitPiece => 85,
+                    SymKind::OdeSolution { .. } => 86,
+                    SymKind::OdeLatex { .. } => 87,
+                    SymKind::PeriodicSet { .. } => 88,
                 }
             }
             _ => return None,
         })
     }
-    const N_TAGS: usize = 103;
+    const N_TAGS: usize = 117;
 
     // Each operator binds, evaluates and inverts at the arity it declares,
     // so an arity group that disagrees with the operator's arms (an input

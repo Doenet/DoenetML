@@ -62,6 +62,8 @@ const NOT_PLACED = new Set([
     "attractToGrid",
     "constrainToGraph",
     "constrainToInterior",
+    "attractToConstraint",
+    "constraintUnion",
     "bezierControls",
     "controlVectors",
     // A `<list>` settles at load as the typed list of its entries (the
@@ -169,6 +171,27 @@ describe("the cells core rendered to HTML by the prototype's renderers", () => {
         expect(html).toMatch(
             /<div class="para">a <span class="dast-error"[^>]*>[^<]*<\/span> b<\/div>/,
         );
+    });
+
+    // structure viewer group
+    test("a paginator shows its page, with its controls; an animation and a module's attributes show nothing", async () => {
+        const html = await renderSource(
+            `<paginatorControls paginator="$pgn" previousLabel="Back"/>` +
+                `<paginator name="pgn"><p>page one</p><p>page two</p></paginator>` +
+                `<number name="k">1</number>` +
+                `<animateFromSequence target="$k" from="1" to="3"/>` +
+                `<module><moduleAttributes><text name="who">you</text></moduleAttributes><p>Hi $who</p></module>`,
+        );
+        expect(html).toMatch(
+            /<div class="paginator"[^>]*><div class="para">page one<\/div><\/div>/,
+        );
+        expect(html).not.toContain("page two");
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Back<\/button>/);
+        expect(html).toContain("Page 1 of 2");
+        expect(html).toMatch(/<button[^>]*>Next<\/button>/);
+        expect(html).toMatch(/<div class="para">Hi .*you.*<\/div>/);
+        // The module's attribute is shown only where it is referenced.
+        expect(html.match(/you/g)).toHaveLength(1);
     });
 
     // Last: every document above has been rendered.

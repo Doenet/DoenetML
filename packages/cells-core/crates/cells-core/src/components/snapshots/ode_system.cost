@@ -1,0 +1,11 @@
+1D linear system: the solution follows its parameter and initial condition: cells 50 · essential 4 · constant 18 · instrs 28 · components 14
+max iterations and chunk size decide how far it reaches: cells 31 · essential 6 · constant 13 · instrs 12 · components 9
+variables: the solution is missing past t0 while they are not distinct symbols: cells 32 · essential 4 · constant 17 · instrs 11 · components 10
+display digits round its LaTeX: cells 19 · essential 2 · constant 14 · instrs 3 · components 5
+an initial time of its own: cells 33 · essential 2 · constant 17 · instrs 14 · components 10
+hideInitialCondition leaves the initial conditions out of its LaTeX: cells 22 · essential 2 · constant 16 · instrs 4 · components 8
+2D linear system: functions of its solutions: cells 455 · essential 8 · constant 24 · instrs 25 · components 16
+more than three equations: x_1, x_2, ... where variables names none: cells 27 · essential 0 · constant 27 · instrs 0 · components 10
+its right-hand sides and initial conditions, copied: cells 27 · essential 0 · constant 27 · instrs 0 · components 16
+a number right-hand side: cells 25 · essential 0 · constant 25 · instrs 0 · components 6
+warnings: a variable that is the independent variable, two the same: cells 20 · essential 0 · constant 20 · instrs 0 · components 9

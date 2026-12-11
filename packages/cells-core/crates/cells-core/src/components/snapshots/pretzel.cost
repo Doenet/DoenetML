@@ -1,0 +1,11 @@
+a numbering consistent up to an offset earns full credit, once submitted: cells 49 · essential 14 · constant 17 · instrs 17 · components 18
+a distractor is marked x, in any case: cells 49 · essential 14 · constant 17 · instrs 17 · components 18
+a pretzel of distractors alone needs every one marked x: cells 40 · essential 11 · constant 14 · instrs 14 · components 13
+a circuit keeps the first problem first, its box holding 1, and steps by one: cells 38 · essential 11 · constant 14 · instrs 12 · components 16
+a circuit's numbering must step by one, not any offset: cells 49 · essential 14 · constant 19 · instrs 15 · components 18
+a circuit of one problem: cells 31 · essential 8 · constant 15 · instrs 7 · components 8
+the order drawn is a permutation, the same at each load: cells 58 · essential 17 · constant 20 · instrs 20 · components 23
+attempts, a disabled pretzel and a hand-graded one: cells 79 · essential 24 · constant 20 · instrs 33 · components 22
+a section-wide check work submits its pretzels, and scores them: cells 73 · essential 15 · constant 17 · instrs 36 · components 11
+a problem without a statement or an answer: cells 40 · essential 11 · constant 14 · instrs 14 · components 12
+a circuit whose first problem is a distractor: cells 38 · essential 11 · constant 14 · instrs 12 · components 13

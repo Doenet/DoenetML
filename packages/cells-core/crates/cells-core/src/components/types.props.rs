@@ -211,6 +211,9 @@ impl ComponentType {
             | Hint
             | Setup
             | StyleDefinition
+            | FeedbackDefinition
+            | Module
+            | ModuleAttributes
             | StylePalette
             | StyleDefinitions
             | VariantControl
@@ -253,6 +256,13 @@ impl ComponentType {
             | BlockQuote
             | Ol
             | Solution
+            // markup-text group
+            | Delete
+            | Insert
+            | GivenAnswer
+            | Description
+            | Annotations
+            | CellBlock
             | Introduction
             | Conclusion
             | Statement
@@ -286,6 +296,49 @@ impl ComponentType {
             | ConstrainToInterior
             | BezierControls
             | ControlVectors => &[],
+            // parsons group
+            Parsons => &[
+                ("numBlocks", Is(Integer)),
+                ("numBlocksNeeded", Is(Integer)),
+                ("numBlocksInSolution", Is(Integer)),
+                ("shuffle", Is(Boolean)),
+                ("layout", Is(Text)),
+                ("horizontalAlign", Is(Text)),
+                ("indentationGraded", Is(Boolean)),
+                ("maxIndent", Is(Integer)),
+                ("solutionTooShort", Is(Boolean)),
+                ("solutionTooLong", Is(Boolean)),
+                ("correct", Is(Boolean)),
+                ("partialCredit", Is(Number)),
+                ("valueChanged", Is(Boolean)),
+                ("initialOrder", ListOf(Integer)),
+                ("solutionOrder", ListOf(Integer)),
+                ("solutionIndents", ListOf(Integer)),
+            ],
+            Block => &[
+                ("indent", Is(Integer)),
+                ("distractor", Is(Boolean)),
+                ("solutionRow", Is(Integer)),
+                ("solutionIndent", Is(Integer)),
+            ],
+            AnyOrder => &[],
+            Pretzel => &[
+                ("numProblems", Is(Integer)),
+                ("mode", Is(Text)),
+                ("maxNumColumns", Is(Integer)),
+                ("creditAchievedIfSubmit", Is(Number)),
+                ("numIncorrectSubmissions", Is(Integer)),
+                ("responseHasBeenSubmitted", Is(Boolean)),
+                ("handGraded", Is(Boolean)),
+                ("responded", Is(Boolean)),
+                ("problemOrder", ListOf(Integer)),
+                ("answerProblems", ListOf(Integer)),
+                ("currentResponses", ListOf(Text)),
+                ("submittedResponses", ListOf(Text)),
+            ],
+            PretzelArranger => &[("mode", Is(Text))],
+            PretzelProblem => &[("isDistractor", Is(Boolean)), ("response", Is(Text))],
+            PretzelResponse => &[("value", Is(Text))],
             Image => &[
                 ("size", Is(Text)),
                 ("width", Is(Number)),
@@ -363,6 +416,25 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
+            // markup-text group (ADR 0114).
+            Annotation => &[
+                ("speech", Is(Text)),
+                ("sonify", Is(Boolean)),
+                ("circular", Is(Boolean)),
+            ],
+            DisplayDoenetML => &[("value", Is(Text))],
+            Lorem => &[
+                ("minSentencesPerParagraph", Is(Number)),
+                ("maxSentencesPerParagraph", Is(Number)),
+                ("minWordsPerSentence", Is(Number)),
+                ("maxWordsPerSentence", Is(Number)),
+                ("generateParagraphs", Is(Number)),
+                ("generateSentences", Is(Number)),
+                ("generateWords", Is(Number)),
+                // 0 a word, 1 a sentence, 2 a paragraph.
+                ("unit", Code),
+                ("seed", Code),
+            ],
             // Where a link goes and what it shows.
             Ref => &[
                 ("url", Is(Text)),
@@ -383,6 +455,50 @@ impl ComponentType {
                 ("unordered", Is(Boolean)),
             ],
             Interval => &[("value", Is(Math))],
+            // inputs-ode group
+            RightHandSide => &[
+                ("value", Is(Math)),
+                ("entries", ListOf(Math)),
+                ("unordered", Is(Boolean)),
+            ],
+            CodeEditor => &[
+                ("value", Is(Text)),
+                ("immediateValue", Is(Text)),
+                ("immediateEdit", Is(Text)),
+                ("immediateBase", Code),
+                ("valueChanged", Is(Boolean)),
+                ("immediateValueChanged", Is(Boolean)),
+                ("resultsLocation", Is(Text)),
+                ("initialOpenTab", Is(Text)),
+            ],
+            SubsetOfRealsInput => &[
+                ("subsetValue", Is(SubsetOfReals)),
+                ("subsetEntered", Is(Math)),
+                ("points", Is(Math)),
+                ("pointsClosed", Is(Math)),
+                ("intervals", Is(Math)),
+                ("isolatedPoints", Is(Math)),
+                ("additionalPoints", Is(Math)),
+                ("xMin", Is(Number)),
+                ("xMax", Is(Number)),
+                ("dx", Is(Number)),
+            ],
+            OdeSystem => &[
+                ("independentVariable", Is(Math)),
+                ("initialIndependentVariableValue", Is(Number)),
+                ("chunkSize", Is(Number)),
+                ("tolerance", Is(Number)),
+                ("maxIterations", Is(Number)),
+                ("hideInitialCondition", Is(Boolean)),
+                ("numericalSolution", Is(Math)),
+                ("rhs", Is(Math)),
+                ("initialCondition", Is(Math)),
+                ("latex", Is(Text)),
+                ("numericalSolutions", ListOf(Math)),
+                ("rhss", ListOf(Math)),
+                ("initialConditions", ListOf(Math)),
+                ("variables", ListOf(Math)),
+            ],
             Text => &[("value", Is(Text))],
             Boolean | When => &[("value", Is(Boolean))],
             Pluralize => &[("value", Is(Text)), ("basedOnNumber", Is(Number))],
@@ -393,6 +509,39 @@ impl ComponentType {
                 ("argumentNumber", Is(Number)),
             ],
             ExtractMathOperator => &[("value", Is(Text))],
+            // math-operators group
+            SolveEquations => &[
+                ("solutions", Is(Math)),
+                ("numSolutions", Is(Integer)),
+                ("minVar", Is(Number)),
+                ("maxVar", Is(Number)),
+                ("numDiscretizationPoints", Is(Number)),
+            ],
+            EigenDecomposition => &[
+                ("eigenvalues", Is(Math)),
+                ("eigenvectors", Is(Math)),
+                ("numEigenvectors", Is(Integer)),
+            ],
+            HasSameFactoring => &[("value", Is(Boolean))],
+            Substitute => &[("value", Is(Math))],
+            SubstituteText => &[("value", Is(Text))],
+            MatchesPattern => &[
+                ("value", Is(Boolean)),
+                ("patternMatches", Is(Math)),
+                ("numMatches", Is(Integer)),
+            ],
+            ConvertSetToList => &[("value", Is(Math)), ("unordered", Is(Boolean))],
+            Split => &[("original", Is(Text)), ("by", Is(Number))],
+            Series => &[
+                ("values", ListOf(Number)),
+                ("numbers", ListOf(Number)),
+                ("styleNumber", Is(Integer)),
+                ("minimum", Is(Number)),
+                ("quartile1", Is(Number)),
+                ("median", Is(Number)),
+                ("quartile3", Is(Number)),
+                ("maximum", Is(Number)),
+            ],
             Evaluate => &[
                 ("function", Is(Function)),
                 ("input", Is(Math)),
@@ -529,13 +678,23 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                // Its awards' feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
             ],
             Response => &[
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
             ],
-            Award => &[("awarded", Is(Boolean)), ("fractionSatisfied", Is(Number))],
+            Award => &[
+                ("awarded", Is(Boolean)),
+                ("fractionSatisfied", Is(Number)),
+                // Its feedbacks (the structure-pages group).
+                ("feedback", Is(Text)),
+                ("feedbackText", Is(Text)),
+                ("numFeedbacks", Is(Integer)),
+            ],
             UpdateValue => &[
                 // The reference it writes, and a value of its type (D54).
                 ("target", Code),
@@ -789,6 +948,174 @@ impl ComponentType {
                 ("numDraws", Is(Integer)),
                 ("numTrials", Is(Integer)),
                 ("probability", Is(Number)),
+            ],
+
+            // chemistry group
+            Atom => &[
+                ("atomicNumber", Is(Integer)),
+                ("symbol", Is(Text)),
+                ("name", Is(Text)),
+                ("group", Is(Integer)),
+                ("atomicMass", Is(Number)),
+                ("phaseAtSTP", Is(Text)),
+                ("chargeOfCommonIon", Is(Integer)),
+                ("metalCategory", Is(Text)),
+                ("groupName", Is(Text)),
+                ("period", Is(Integer)),
+                ("ionizationEnergy", Is(Number)),
+                ("meltingPoint", Is(Number)),
+                ("boilingPoint", Is(Number)),
+                ("atomicRadius", Is(Integer)),
+                ("density", Is(Number)),
+                ("electronegativity", Is(Number)),
+                ("electronConfiguration", Is(ElectronConfiguration)),
+                ("orbitalDiagram", Is(OrbitalDiagram)),
+                ("math", Is(Math)),
+                ("latex", Is(Text)),
+            ],
+            Ion => &[
+                ("atomicNumber", Is(Integer)),
+                ("charge", Is(Integer)),
+                ("symbol", Is(Text)),
+                ("name", Is(Text)),
+                ("group", Is(Integer)),
+                ("metalCategory", Is(Text)),
+                ("groupName", Is(Text)),
+                ("period", Is(Integer)),
+                ("math", Is(Math)),
+                ("latex", Is(Text)),
+            ],
+            IonicCompound => &[("math", Is(Math)), ("latex", Is(Text))],
+            ElectronConfiguration => &[("value", Is(Math)), ("latex", Is(Text))],
+            OrbitalDiagram => &[("value", Is(Text))],
+            OrbitalDiagramInput => &[
+                ("value", Is(OrbitalDiagram)),
+                ("rows", Is(OrbitalDiagram)),
+                ("selectedRowIndex", Is(Integer)),
+                ("selectedBoxIndex", Is(Integer)),
+                // What it holds, rows of a label and packed boxes.
+                ("grid", Code),
+            ],
+            // structure-pages group
+            Paginator => &[
+                ("numPages", Is(Integer)),
+                ("currentPage", Is(Integer)),
+                ("pageStored", Is(Number)),
+                ("atMostLast", Is(Number)),
+            ],
+            PaginatorControls => &[("numPages", Is(Integer)), ("currentPage", Is(Integer))],
+            AnimateFromSequence => &[
+                ("value", ByElement),
+                ("selectedIndex", Is(Integer)),
+                ("numValues", Is(Integer)),
+                ("animationOn", Is(Boolean)),
+                ("animationInterval", Is(Number)),
+                ("allowAdjustmentsWhileRunning", Is(Boolean)),
+                ("target", Code),
+                ("from", Is(Number)),
+                ("step", Is(Number)),
+                ("exclude1", Is(Number)),
+                ("exclude2", Is(Number)),
+                ("exclude3", Is(Number)),
+                ("exclude4", Is(Number)),
+                ("exclude5", Is(Number)),
+                ("exclude6", Is(Number)),
+                ("exclude7", Is(Number)),
+                ("exclude8", Is(Number)),
+                ("exclude9", Is(Number)),
+                ("exclude10", Is(Number)),
+                ("indexStored", Is(Number)),
+                ("zeroBased", Is(Number)),
+                ("quotient", Is(Number)),
+                ("laps", Is(Number)),
+                ("multiple", Is(Number)),
+                ("entry", Is(Number)),
+                ("letters", Is(Boolean)),
+                ("lowercase", Is(Boolean)),
+                ("hasTarget", Is(Boolean)),
+                ("mode", Code),
+                ("direction", Code),
+            ],
+            // regions-geometry group
+            AttractToConstraint | ConstraintUnion => &[],
+            RegionBetweenCurves => &[
+                ("boundaryValue1", Is(Number)),
+                ("boundaryValue2", Is(Number)),
+                ("boundaryValues", ListOf(Number)),
+                ("function1", Code),
+                ("variable1", Code),
+                ("domainMin1", Is(Number)),
+                ("domainMax1", Is(Number)),
+                ("domainMinClosed1", Is(Boolean)),
+                ("domainMaxClosed1", Is(Boolean)),
+                ("flipFunctions", Is(Boolean)),
+                ("haveFunctions", Is(Boolean)),
+                ("function2", Code),
+                ("variable2", Code),
+                ("domainMin2", Is(Number)),
+                ("domainMax2", Is(Number)),
+                ("domainMinClosed2", Is(Boolean)),
+                ("domainMaxClosed2", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
+                ("samples2", Code),
+            ],
+            RegionBetweenCurveXAxis => &[
+                ("boundaryValue1", Is(Number)),
+                ("boundaryValue2", Is(Number)),
+                ("boundaryValues", ListOf(Number)),
+                ("function1", Code),
+                ("variable1", Code),
+                ("domainMin1", Is(Number)),
+                ("domainMax1", Is(Number)),
+                ("domainMinClosed1", Is(Boolean)),
+                ("domainMaxClosed1", Is(Boolean)),
+                ("haveFunction", Is(Boolean)),
+                // A renderer's run of sampled values, read together.
+                ("samples1", Code),
+            ],
+            RegionHalfPlane => &[
+                ("horizontal", Is(Boolean)),
+                ("boundaryValue", Is(Number)),
+                ("greaterThan", Is(Boolean)),
+            ],
+            PeriodicSet => &[
+                ("value", Is(Math)),
+                ("offsets", Is(Math)),
+                ("numOffsets", Is(Integer)),
+                ("period", Is(Math)),
+                ("minIndex", Is(Number)),
+                ("maxIndex", Is(Number)),
+                ("redundantOffsets", Is(Boolean)),
+            ],
+            Chart => &[
+                ("values", ListOf(Number)),
+                ("numValues", Is(Integer)),
+                ("type", Is(Text)),
+                ("numSeries", Is(Integer)),
+            ],
+            CobwebPolyline => &[
+                ("vertices", ListOf(Point)),
+                ("attractThreshold", Is(Number)),
+                ("lockToSolution", Is(Boolean)),
+                ("numIterationsRequired", Is(Integer)),
+                ("initialPointX1", Is(Number)),
+                ("initialPointX2", Is(Number)),
+                ("initialPoint", Is(Point)),
+                ("numGradedVertices", Is(Integer)),
+                ("numCorrectVertices", Is(Integer)),
+                ("fractionCorrectVertices", Is(Number)),
+                ("numGradedVerticesAdjusted", Is(Integer)),
+                ("fractionCorrectVerticesAdjusted", Is(Number)),
+                ("numIterateValues", Is(Integer)),
+                ("correctVertices", ListOf(Boolean)),
+                ("iterateValues", ListOf(Number)),
+            ],
+            Pegboard => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
             ],
 
             #[cfg(test)]

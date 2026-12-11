@@ -27,6 +27,8 @@ pub struct Engine {
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
+    /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
+    odes: super::ode::Cache,
 }
 
 impl Default for Engine {
@@ -45,6 +47,7 @@ impl Clone for Engine {
             hasher: self.hasher.clone(),
             parser: parser(),
             eq: self.eq.clone(),
+            odes: self.odes.clone(),
         }
     }
 }
@@ -65,6 +68,7 @@ impl Engine {
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
+            odes: super::ode::Cache::default(),
         }
     }
 
@@ -873,6 +877,15 @@ impl Engine {
     /// gives made a vector, as the current core gives a function's
     /// several outputs.
     pub fn substitute_all(&mut self, h: Handle, names: &[String], with: &[Handle]) -> Handle {
+        // An ODE system's solution has no formula: at a number, its value.
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            let x = match with {
+                [x] if !self.is_blank(*x) => self.evaluate(*x, None),
+                _ => f64::NAN,
+            };
+            let y = self.ode_value(h, x);
+            return self.num(y);
+        }
         let subs: HashMap<String, Expr> = names
             .iter()
             .zip(with)
@@ -890,6 +903,13 @@ impl Engine {
     /// when `h` is a tuple or vector, each entry evaluated; NaN where it
     /// has no real value.
     pub fn evaluate_all(&mut self, h: Handle, names: &[String], values: &[f64]) -> Handle {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            let y = match values {
+                [x] => self.ode_value(h, *x),
+                _ => f64::NAN,
+            };
+            return self.num(y);
+        }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
         let at = |e: &Expr| {
             if has_blank(e) {
@@ -926,6 +946,65 @@ impl Engine {
             hs.iter().map(|h| self.exprs[h.index()].clone()).collect(),
         );
         self.push(e)
+    }
+
+    /// A `<periodicSet>`'s value (the current core's `PeriodicSet.js`):
+    /// the union over `offsets` (a list's entries, else the one value) of
+    /// `{offset + k period : min ≤ k ≤ max}`, the engine's
+    /// `discrete_infinite_set` of `(offset, period, min, max)` tuples; the
+    /// blank with no offset, one blank offset or a blank period. Second,
+    /// whether two offsets differ by a multiple of the period, as numbers
+    /// (1 or 0; 0 when the period is no number).
+    pub fn periodic_set(
+        &mut self,
+        offsets: Handle,
+        period: Handle,
+        min: f64,
+        max: f64,
+    ) -> (Handle, f64) {
+        let offsets: Vec<Expr> = match &self.exprs[offsets.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let period_e = self.exprs[period.index()].clone();
+        // Redundant: two offsets whose difference is a multiple of the
+        // period, as numbers.
+        let p = self.evaluate(period, None);
+        let mut redundant = false;
+        if p.is_finite() {
+            let values: Vec<f64> = offsets
+                .iter()
+                .map(|o| {
+                    let h = self.push(o.clone());
+                    self.evaluate(h, None)
+                })
+                .collect();
+            for (i, a) in values.iter().enumerate() {
+                for b in &values[..i] {
+                    let d = a - b;
+                    if d.is_finite() && (d % p).abs() < 1e-10 * p {
+                        redundant = true;
+                    }
+                }
+            }
+        }
+        let blank = offsets.is_empty()
+            || (offsets.len() == 1 && matches!(offsets[0], Expr::Blank))
+            || matches!(period_e, Expr::Blank);
+        if blank {
+            return (self.blank(), f64::from(redundant));
+        }
+        let pieces = offsets
+            .into_iter()
+            .map(|o| {
+                Expr::Seq(
+                    me::expr::SeqKind::Tuple,
+                    vec![o, period_e.clone(), number(min), number(max)],
+                )
+            })
+            .collect();
+        let set = Expr::OtherOp(me::Sym::new("discrete_infinite_set"), pieces);
+        (self.push(set), f64::from(redundant))
     }
 
     /// The tuple of `hs`.
@@ -1114,9 +1193,52 @@ impl Engine {
         self.push(me::set_small_zero(&e, threshold))
     }
 
+    /// The value at `t` of the ODE system's solution `h` is a marker of
+    /// (ADR 0118); NaN when `h` is none.
+    fn ode_value(&mut self, h: Handle, t: f64) -> f64 {
+        match super::ode::of(&self.exprs[h.index()]) {
+            Some((k, system)) => {
+                let system = system.clone();
+                self.odes.value(k, &system, t)
+            }
+            None => f64::NAN,
+        }
+    }
+
+    /// The marker of component `k` of an ODE system (ADR 0118), from its
+    /// parts as [`super::ode::marker`] takes them, the right-hand sides
+    /// each a handle (a math cell's) or a number.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ode_marker(
+        &mut self,
+        k: usize,
+        [t0, chunk, tol, max_iter]: [f64; 4],
+        ind: Option<String>,
+        vars: &[Option<String>],
+        rhs: &[Result<Handle, f64>],
+        x0: &[f64],
+    ) -> Handle {
+        let rhs = rhs
+            .iter()
+            .map(|r| match r {
+                Ok(h) => me::subscripts_to_strings(&self.exprs[h.index()]),
+                Err(v) => number(*v),
+            })
+            .collect();
+        let e = super::ode::marker(k, t0, chunk, tol, max_iter, ind, vars, rhs, x0);
+        self.push(e)
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
-    /// gives NaN.
+    /// gives NaN. An ODE system's solution (ADR 0118) is its value at
+    /// `var`'s.
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            return match var {
+                Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
+                _ => f64::NAN,
+            };
+        }
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
         // (D40, ADR 0046).
@@ -1137,6 +1259,12 @@ impl Engine {
 
     /// Evaluate at many values of one variable (a curve's samples).
     pub fn evaluate_many(&mut self, h: Handle, var: &str, xs: &[f64], out: &mut [f64]) {
+        if super::ode::of(&self.exprs[h.index()]).is_some() {
+            for (o, &x) in out.iter_mut().zip(xs) {
+                *o = self.ode_value(h, x);
+            }
+            return;
+        }
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
         self.real_where_nan(h, var, xs, out);

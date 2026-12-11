@@ -1,0 +1,17 @@
+selection sort: an arrangement, its correctness and its answer's credit: cells 168 · essential 21 · constant 35 · instrs 104 · components 15
+partial credit gives its answer partial credit: cells 67 · essential 10 · constant 23 · instrs 31 · components 8
+an arrangement that is not one is ignored: cells 54 · essential 7 · constant 22 · instrs 23 · components 5
+indents are rounded and held from 0 to maxIndent: cells 43 · essential 5 · constant 21 · instrs 16 · components 4
+maxIndent given, and one that is no integer of at least 1: cells 94 · essential 15 · constant 28 · instrs 48 · components 10
+order only when no block gives an indent: cells 63 · essential 9 · constant 21 · instrs 30 · components 6
+empty rows are kept as gaps between rows and ignored by the grade: cells 54 · essential 7 · constant 22 · instrs 23 · components 5
+horizontal: indentation is not graded: cells 74 · essential 10 · constant 30 · instrs 32 · components 7
+a disabled problem ignores an arrangement: cells 41 · essential 5 · constant 19 · instrs 16 · components 4
+a block's text, indent and distractor: cells 54 · essential 7 · constant 22 · instrs 23 · components 6
+no solution block: cells 30 · essential 3 · constant 18 · instrs 9 · components 3
+a distractor in an anyOrder: cells 56 · essential 7 · constant 24 · instrs 23 · components 6
+nested anyOrder: cells 80 · essential 11 · constant 28 · instrs 37 · components 9
+a block outside a parsons: cells 11 · essential 2 · constant 9 · instrs 0 · components 3
+an anyOrder of one block: cells 56 · essential 7 · constant 24 · instrs 23 · components 6
+one solution block: cells 44 · essential 5 · constant 22 · instrs 16 · components 4
+an empty block: cells 56 · essential 7 · constant 24 · instrs 23 · components 5

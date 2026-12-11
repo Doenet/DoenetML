@@ -245,8 +245,14 @@ export type Contract = {
     name?: (table: CellsTable, c: number, inGraph: boolean) => string;
     props?: (r: Reads, c: number, inGraph: boolean) => Record<string, unknown>;
     /** Leave this child component out of the element's children (a title
-     * drawn from a prop instead). */
-    excludeChild?: (table: CellsTable, c: number, child: number) => boolean;
+     * drawn from a prop instead). `r` records the cells it reads, so the
+     * element is recomputed when one changes (a paginator's page). */
+    excludeChild?: (
+        table: CellsTable,
+        c: number,
+        child: number,
+        r: Reads,
+    ) => boolean;
     /** Only an element's children are in its graph (a graph's own). */
     graph?: boolean;
     /** No children at all, text included: everything the element shows
@@ -724,6 +730,9 @@ const NUMBER_TYPES = new Set([
     "argMax",
     "indexOf",
     "searchSorted",
+    // math-operators group
+    "substitute",
+    "convertSetToList",
 ]);
 
 /** A component's value as LaTeX, where math notation refers to it. */
@@ -1157,6 +1166,207 @@ function flaggedPoint(open: (r: Reads, c: number) => boolean): Contract {
                   }
                 : pointProps(r, c, inGraph),
     };
+}
+
+// chemistry group
+/** A chemistry component drawn as math: the LaTeX its `latex` prop holds,
+ * which the core makes (`\text{Fe}^{2+}`). */
+const CHEMISTRY_MATH: Contract = {
+    name: () => "math",
+    props: (r, c) => ({ latex: r.text(c, "latex"), renderMode: "inline" }),
+    noChildren: true,
+};
+
+/** An orbital diagram's rows, from the JSON the core holds them as; one
+ * empty row for none. */
+function diagramRows(json: string): unknown {
+    try {
+        return JSON.parse(json);
+    } catch {
+        return [{ orbitalText: "", boxes: [] }];
+    }
+}
+
+// inputs viewer group
+/** The number a math tree (as `expr_ast` writes it) stands for: a number,
+ * ±∞ (`{"$": "Inf"}`), a negation or a quotient of numbers; NaN for
+ * anything else. */
+function astNumber(tree: unknown): number {
+    if (typeof tree === "number") return tree;
+    if (tree !== null && typeof tree === "object" && "$" in tree) {
+        const special = (tree as { $: unknown }).$;
+        return special === "Inf"
+            ? Infinity
+            : special === "-Inf"
+              ? -Infinity
+              : NaN;
+    }
+    if (typeof tree === "string") {
+        const t = tree.trim().toLowerCase();
+        if (t === "∞" || t === "infinity") return Infinity;
+        return t === "" ? NaN : Number(t);
+    }
+    if (Array.isArray(tree)) {
+        const [op, ...args] = tree;
+        if (op === "-" && args.length === 1) return -astNumber(args[0]);
+        if (op === "/" && args.length === 2) {
+            return astNumber(args[0]) / astNumber(args[1]);
+        }
+    }
+    return NaN;
+}
+
+/** The entries of the list a math cell holds (one entry alone, as the
+ * core writes a one-entry list), as math trees; none for a blank or a NaN
+ * handle. */
+function mathEntries(r: Reads, c: number, name: string): unknown[] {
+    const cell = r.table.cell(c, name);
+    if (cell === undefined || Number.isNaN(r.cell(cell))) return [];
+    const json = r.table.core.expr_ast(cell);
+    if (!json) return [];
+    let tree: unknown;
+    try {
+        tree = JSON.parse(json);
+    } catch {
+        return [];
+    }
+    if (Array.isArray(tree) && tree[0] === "list") return tree.slice(1);
+    if (tree === BLANK || tree === "") return [];
+    return [tree];
+}
+
+/** A number line's points and the intervals between them, as the current
+ * core's `pointsDisplayed` and `intervalsDisplayed` (the cells core's
+ * `Line::shown`, which its actions index): the subset's points, each in
+ * it or not, with the additional points that end nothing, ascending, and
+ * the interval left of each and right of the last, each in the subset or
+ * not. */
+function numberLine(r: Reads, c: number) {
+    const values = mathEntries(r, c, "points").map(astNumber);
+    const closed = mathEntries(r, c, "pointsClosed");
+    const subsetPoints = values
+        .map((value, i) => ({ value, inSubset: closed[i] === true }))
+        .filter((p) => Number.isFinite(p.value));
+    const intervals = mathEntries(r, c, "intervals").flatMap((iv) => {
+        if (!Array.isArray(iv) || iv[0] !== "interval") return [];
+        const ends = iv[1];
+        if (!Array.isArray(ends) || ends.length < 3) return [];
+        return [[astNumber(ends[1]), astNumber(ends[2])] as [number, number]];
+    });
+    const additional = mathEntries(r, c, "additionalPoints")
+        .map(astNumber)
+        .filter((x) => Number.isFinite(x))
+        .sort((a, b) => a - b);
+
+    const pointsDisplayed: { value: number; inSubset: boolean }[] = [];
+    const intervalsDisplayed: {
+        left: number;
+        right: number;
+        inSubset: boolean;
+    }[] = [];
+    let intervalInd = 0;
+    let addInd = 0;
+    const nextAdd = (i: number) =>
+        i < additional.length ? additional[i] : Infinity;
+    let lastEnd = -Infinity;
+    for (const { value, inSubset: inPoint } of [
+        ...subsetPoints,
+        { value: Infinity, inSubset: false },
+    ]) {
+        const inSubset =
+            intervalInd < intervals.length && intervals[intervalInd][0] < value;
+        while (nextAdd(addInd) < value) {
+            const a = nextAdd(addInd);
+            if (a !== lastEnd) {
+                pointsDisplayed.push({ value: a, inSubset });
+                intervalsDisplayed.push({ left: lastEnd, right: a, inSubset });
+                lastEnd = a;
+            }
+            addInd++;
+        }
+        pointsDisplayed.push({ value, inSubset: inPoint });
+        intervalsDisplayed.push({ left: lastEnd, right: value, inSubset });
+        lastEnd = value;
+        if (inSubset) intervalInd++;
+    }
+    pointsDisplayed.pop();
+    return { pointsDisplayed, intervalsDisplayed };
+}
+
+/** A size attribute as CSS, as the current core's `sizeToCSS` writes one:
+ * a bare number in pixels; null when absent. */
+function sizeAttr(table: CellsTable, c: number, name: string): string | null {
+    const text = table.attr(c, name)?.trim();
+    if (!text) return null;
+    return /^\d+(\.\d+)?$/.test(text) ? `${text}px` : text;
+}
+// graph-regions viewer group
+/** The outline of the region between a function's samples `lower` (or
+ * the axis, `upper` absent being 0) and `upper` over `[b1, b2]`, as the
+ * current core's renderer draws it: forward along the first function,
+ * back along the second, closed; each sample `SAMPLES` evenly from the
+ * lesser end to the greater (the core's `samples1`, `samples2`). A
+ * sample with no value (outside a function's domain) is left out.
+ * `flipped` draws `x = f(y)`. Empty when it has no functions or its
+ * interval is no interval. */
+function regionOutline(
+    r: Reads,
+    c: number,
+    have: boolean,
+    twoFunctions: boolean,
+    flipped: boolean,
+): [number, number][] {
+    const b1 = r.num(c, "boundaryValue1");
+    const b2 = r.num(c, "boundaryValue2");
+    if (!have || !Number.isFinite(b1) || !Number.isFinite(b2)) return [];
+    const n = r.table.core.n_samples();
+    const lo = Math.min(b1, b2);
+    const step = (Math.max(b1, b2) - lo) / (n - 1);
+    const along = (i: number) =>
+        i === n - 1 ? Math.max(b1, b2) : lo + step * i;
+    const first = r.run(c, "samples1", n);
+    const second = twoFunctions
+        ? r.run(c, "samples2", n)
+        : new Array<number>(n).fill(0);
+    const side = (values: number[]) =>
+        values.flatMap((v, i): [number, number][] =>
+            Number.isFinite(v) ? [[along(i), v]] : [],
+        );
+    const outline = [...side(first), ...side(second).reverse()];
+    if (outline.length === 0) return [];
+    outline.push(outline[0]);
+    return flipped ? outline.map(([a, b]) => [b, a]) : outline;
+}
+
+/** A cobweb's vertex cells, `[xCell, yCell]` each, every one it holds
+ * (its list's capacity; ADR 0041 decision 2). */
+export function cobwebVertexCells(
+    table: CellsTable,
+    c: number,
+): [number, number][] {
+    const cells = Array.from(table.core.prop_cells(c, "vertices"));
+    const out: [number, number][] = [];
+    for (let i = 0; i + 1 < cells.length; i += 2) {
+        out.push([cells[i], cells[i + 1]]);
+    }
+    return out;
+}
+
+/** The name a cobweb's vertex `i` is labeled with, after the current
+ * core's renderer: `(x_0, 0)` the initial point, then alternately on the
+ * graph `(x_k, x_{k+1})` and on the diagonal `(x_k, x_k)`. */
+export function cobwebVertexLabel(i: number, variable: string): string {
+    if (i === 0) return `(${variable}_0,0)`;
+    if (i % 2 === 1) {
+        return `(${variable}_{${(i - 1) / 2}}, ${variable}_{${(i + 1) / 2}})`;
+    }
+    return `(${variable}_{${i / 2}}, ${variable}_{${i / 2}})`;
+}
+/** Whether a `<substitute>` is a text one (`type="text"`): its value
+ * holds text. */
+function substitutesText(table: CellsTable, c: number): boolean {
+    const cell = table.cell(c, "value");
+    return cell !== undefined && table.core.cell_holds(cell) === "text";
 }
 
 export const CONTRACTS: Record<string, Contract> = {
@@ -1646,6 +1856,21 @@ export const CONTRACTS: Record<string, Contract> = {
     isInteger: BOOLEAN_OPERATOR,
     isNumber: BOOLEAN_OPERATOR,
     isBetween: BOOLEAN_OPERATOR,
+    // math-operators group: a math with a match replaced, a set's
+    // distinct entries, and two tests; a text substitute is a text.
+    // `<substitute type="text">` is a type of its own whose tag is
+    // `substitute` too, so the two are told apart by what the value holds.
+    substitute: {
+        name: (table, c) => (substitutesText(table, c) ? "text" : "substitute"),
+        props: (r, c, inGraph) =>
+            substitutesText(r.table, c)
+                ? { value: r.text(c, "value") }
+                : OPERATOR_VALUE.props!(r, c, inGraph),
+        noChildren: true,
+    },
+    convertSetToList: OPERATOR_VALUE,
+    hasSameFactoring: BOOLEAN_OPERATOR,
+    matchesPattern: BOOLEAN_OPERATOR,
     // Geometry: rays, vectors, rectangles, regular polygons and angles. A
     // ray and the polygons are drawn only in a graph, and send nothing
     // elsewhere.
@@ -1973,7 +2198,387 @@ export const CONTRACTS: Record<string, Contract> = {
             time: 0,
         }),
     },
+    // markup-text group
+    // Deleted and inserted text: no props, each drawn by its own tag.
+    delete: {},
+    insert: {},
+    // A solution named "Answer" (the current core's `GivenAnswer` extends
+    // `Solution`), revealed by the reader (`revealSolution`).
+    givenAnswer: {
+        name: () => "solution",
+        props: (r, c) => ({
+            open: r.bool(c, "open"),
+            canBeClosed: true,
+            sectionName: "Answer",
+            hide: false,
+        }),
+    },
+    // Its children's DoenetML, drawn as a text (ADR 0114).
+    displayDoenetML: {
+        name: () => "text",
+        props: (r, c) => ({ value: r.text(c, "value") }),
+        noChildren: true,
+    },
+    // Placeholder text: its items are texts, each a paragraph, a sentence
+    // or a word (`unit` 2, 1 or 0; ADR 0114).
+    lorem: {
+        props: (r, c) => ({ paragraphs: r.num(c, "unit") === 2 }),
+    },
+    // chemistry group
+    // An atom, an ion, an ionic compound and an electron configuration are
+    // drawn as math, from the LaTeX the core makes of each.
+    atom: CHEMISTRY_MATH,
+    ion: CHEMISTRY_MATH,
+    ionicCompound: CHEMISTRY_MATH,
+    electronConfiguration: CHEMISTRY_MATH,
+    // A diagram is held as the JSON of its rows, as the current core's
+    // value is.
+    orbitalDiagram: {
+        props: (r, c) => ({ value: diagramRows(r.text(c, "value")) }),
+        noChildren: true,
+    },
+    orbitalDiagramInput: {
+        props: (r, c) => ({
+            ...inputPresentation(r, c),
+            rows: diagramRows(r.text(c, "rows")),
+            selectedRowIndex: r.num(c, "selectedRowIndex"),
+            selectedBoxIndex: r.num(c, "selectedBoxIndex"),
+        }),
+    },
+    // inputs viewer group
+    // A number line (`SubsetOfRealsInput.js`): the points and intervals it
+    // shows, which its actions index, worked out from the subset's parts
+    // as the core's actions work them out; its bounds; and whether its
+    // controls show (`fixed` or `disabled` as written: the core keeps no
+    // flag for either).
+    subsetOfRealsInput: {
+        props: (r, c) => ({
+            ...inputPresentation(r, c),
+            ...numberLine(r, c),
+            xMin: r.num(c, "xMin"),
+            xMax: r.num(c, "xMax"),
+            fixed: flag(r.table, c, "fixed") || flag(r.table, c, "disabled"),
+        }),
+        noChildren: true,
+    },
+    // A code editor (ADR 0118): the edit in progress, the committed value,
+    // and its layout as written. The core runs no DoenetML it holds, so
+    // the renderer shows no results of it.
+    codeEditor: {
+        props: (r, c) => ({
+            immediateValue: r.text(c, "immediateValue"),
+            value: r.text(c, "value"),
+            width: sizeAttr(r.table, c, "width") ?? "100%",
+            height: sizeAttr(r.table, c, "height") ?? "400px",
+            readOnly: flag(r.table, c, "readOnly"),
+            showResults: flag(r.table, c, "showResults"),
+            showFormatter: flag(r.table, c, "showFormatter"),
+            resultsLocation: r.text(c, "resultsLocation"),
+        }),
+        noChildren: true,
+    },
+    // pretzel viewer group
+    // A pretzel: its problems' statements, given answers and boxes are not
+    // its children but named, place by place, in `places`, which the
+    // renderer lays out in a grid of `maxNumColumns` columns; its button
+    // submits the responses, as an answer's does.
+    pretzel: {
+        props: (r, c) => ({
+            places: pretzelPlaces(r, c),
+            mode: r.text(c, "mode"),
+            maxNumColumns: r.num(c, "maxNumColumns"),
+            creditAchieved: r.num(c, "credit"),
+            numSubmissions: r.num(c, "numSubmissions"),
+            justSubmitted: r.bool(c, "justSubmitted"),
+            numAttemptsLeft: r.num(c, "numAttemptsLeft"),
+            disabled: r.bool(c, "disabled"),
+            delegateCheckWork: underCheckWork(r, c),
+        }),
+        noChildren: true,
+    },
+    // A pretzel problem's box: the number a student gives the problem, or
+    // `x` for a distractor.
+    _pretzelResponse: {
+        props: (r, c) => ({
+            value: r.text(c, "value"),
+            disabled: r.bool(c, "disabled"),
+        }),
+        noChildren: true,
+    },
+    // parsons viewer group
+    // A Parsons problem: its blocks, named by element id in the order the
+    // author wrote them (an `<anyOrder>`'s in place), the order the source
+    // column shows them in, and the solution column, each row a block's
+    // place from 1 or 0 for a row left empty, read off the blocks' own
+    // `solutionRow` and `solutionIndent`, as the current core's
+    // `allSolutionOrder` and `allSolutionIndents`.
+    parsons: {
+        props: (r, c) => {
+            const blocks = parsonsBlocks(r.table, c);
+            const n = blocks.length;
+            const cells = r.table.listCells(c);
+            const initialOrder =
+                n > 0 && cells.length === 3 * n
+                    ? cells.slice(0, n).map((cell) => r.cell(cell))
+                    : Array.from({ length: n }, (_, i) => i + 1);
+            const rows = blocks.map((b) => r.num(b, "solutionRow"));
+            const numRows = Math.max(
+                0,
+                ...rows.filter((row) => Number.isInteger(row)),
+            );
+            const allSolutionOrder: number[] = new Array(numRows).fill(0);
+            const allSolutionIndents: number[] = new Array(numRows).fill(0);
+            blocks.forEach((b, k) => {
+                const row = rows[k];
+                if (!Number.isInteger(row) || row < 1) return;
+                allSolutionOrder[row - 1] = k + 1;
+                const indent = r.num(b, "solutionIndent");
+                allSolutionIndents[row - 1] = Number.isFinite(indent)
+                    ? indent
+                    : 0;
+            });
+            const maxIndent = r.num(c, "maxIndent");
+            return {
+                ...inputPresentation(r, c),
+                blocks: blocks.map((b) => r.idOf(b)),
+                initialOrder,
+                allSolutionOrder,
+                allSolutionIndents,
+                indentationGraded: r.bool(c, "indentationGraded"),
+                maxIndent: Number.isFinite(maxIndent) ? maxIndent : 1,
+                layout:
+                    r.text(c, "layout") === "horizontal"
+                        ? "horizontal"
+                        : "vertical",
+                horizontalAlign: r.text(c, "horizontalAlign") || "left",
+                disabled: r.bool(c, "disabled"),
+            };
+        },
+        // Its blocks are named in `blocks`; the renderer draws each in
+        // the column it sits in.
+        noChildren: true,
+    },
+    // A block shows what it holds; its problem places it.
+    block: {},
+    anyOrder: {},
+    // structure viewer group
+    // A paginator shows its `currentPage`-th child component alone, as the
+    // current core's `childIndicesToRender`: the others are left out here,
+    // so a page not shown is not sent (its answers still count in the
+    // core).
+    paginator: {
+        props: (r, c) => ({
+            currentPage: r.num(c, "currentPage"),
+            numPages: r.num(c, "numPages"),
+        }),
+        excludeChild: (table, c, child, r) => {
+            const pages = table
+                .children(c)
+                .flatMap((k) => ("component" in k ? [k.component] : []));
+            return pages.indexOf(child) !== r.num(c, "currentPage") - 1;
+        },
+    },
+    // Its paginator's page and pages, and its labels as written (the
+    // renderer's words when absent, as the current core's localized
+    // defaults).
+    paginatorControls: {
+        props: (r, c) => ({
+            currentPage: r.num(c, "currentPage"),
+            numPages: r.num(c, "numPages"),
+            disabled: r.bool(c, "disabled"),
+            previousLabel: r.table.attr(c, "previousLabel"),
+            nextLabel: r.table.attr(c, "nextLabel"),
+            pageLabel: r.table.attr(c, "pageLabel"),
+        }),
+        noChildren: true,
+    },
+    // Drawn as nothing: its renderer is the clock that calls
+    // `advanceAnimation` every `animationInterval` ms while `animationOn`
+    // holds (ADR 0116).
+    animateFromSequence: {
+        props: (r, c) => ({
+            animationOn: r.bool(c, "animationOn"),
+            animationInterval: r.num(c, "animationInterval"),
+        }),
+        noChildren: true,
+    },
+    // graph-regions viewer group
+    // A region is drawn in a graph as its outline, shaded: the bridge
+    // walks its functions' samples, which the core takes over its
+    // interval.
+    regionBetweenCurves: inGraphOnly({
+        props: (r, c) => ({
+            numericalOutline: regionOutline(
+                r,
+                c,
+                r.bool(c, "haveFunctions"),
+                true,
+                r.bool(c, "flipFunctions"),
+            ),
+        }),
+        noChildren: true,
+    }),
+    regionBetweenCurveXAxis: inGraphOnly({
+        props: (r, c) => ({
+            numericalOutline: regionOutline(
+                r,
+                c,
+                r.bool(c, "haveFunction"),
+                false,
+                false,
+            ),
+        }),
+        noChildren: true,
+    }),
+    // Its lattice: the renderer places the pegs over what the graph shows.
+    pegboard: inGraphOnly({
+        props: (r, c) => ({
+            dx: r.num(c, "dx"),
+            dy: r.num(c, "dy"),
+            xOffset: r.num(c, "xOffset"),
+            yOffset: r.num(c, "yOffset"),
+        }),
+    }),
+    // Its shown vertices, whether a drag may move one, its function's
+    // curve through its samples (none without a function), and each
+    // vertex's label, from its function's variable.
+    cobwebPolyline: inGraphOnly({
+        props: (r, c) => {
+            const n = Math.max(0, r.num(c, "numPoints") || 0);
+            const vertices = cobwebVertexCells(r.table, c)
+                .slice(0, n)
+                .map(([x, y]) => [r.cell(x), r.cell(y)]);
+            const variableCell = r.table.cell(c, "variable");
+            const variable =
+                variableCell !== undefined &&
+                !Number.isNaN(r.cell(variableCell))
+                    ? r.table.core.expr_text(variableCell)
+                    : "x";
+            return {
+                numericalVertices: vertices,
+                draggable: r.bool(c, "draggable"),
+                numericalCurve: CURVE.props!(r, c, true).numericalVertices,
+                vertexLabels: vertices.map((_, i) =>
+                    cobwebVertexLabel(i, variable),
+                ),
+            };
+        },
+        noChildren: true,
+    }),
+    // values viewer group
+    // An ODE system is the display math of its `latex`, the system and
+    // its initial conditions as aligned rows, as the current viewer draws
+    // it (`renderMode` "align"); its right-hand sides and solutions are
+    // what it is made of, never drawn.
+    odeSystem: {
+        name: () => "math",
+        props: (r, c) => ({ latex: r.text(c, "latex"), renderMode: "align" }),
+        noChildren: true,
+    },
+    // A chart: the current viewer draws it with PreFigure, which this
+    // core cannot drive, so it is a table of its values, its children,
+    // named by its type and headed by its `categories` as written. With no
+    // type (the core has warned) nothing is drawn, as the current viewer
+    // draws nothing.
+    chart: {
+        props: (r, c) => ({
+            chartType: r.missing(c, "type") ? null : r.text(c, "type") || null,
+            categories: (r.table.attr(c, "categories") ?? "")
+                .split(/\s+/)
+                .filter((s) => s !== ""),
+            shortDescription: shortDescription(r.table, c),
+        }),
+    },
 };
+
+// pretzel viewer group
+/** What a pretzel shows at each place: the statement and the box of the
+ * problem shown there (`problemOrder`), and the given answer of the
+ * problem whose answer sits beside it (`answerProblems`), each an element
+ * id, or null for a problem without one. */
+function pretzelPlaces(
+    r: Reads,
+    c: number,
+): {
+    statement: number | null;
+    answer: number | null;
+    response: number | null;
+}[] {
+    const table = r.table;
+    const problems = table
+        .children(c)
+        .flatMap((child) =>
+            "component" in child &&
+            table.componentType(child.component) === "_pretzelArranger"
+                ? childrenOfType(table, child.component, "pretzelProblem")
+                : [],
+        );
+    // Its named sequences, `problemOrder`, `answerProblems`,
+    // `currentResponses` and `submittedResponses`, one cell a problem each.
+    const cells = table.listCells(c);
+    const n = problems.length;
+    if (cells.length !== 4 * n) return [];
+    const last = (k: number | undefined, type: string) => {
+        if (k === undefined) return null;
+        const found = childrenOfType(table, k, type);
+        return found.length ? r.idOf(found[found.length - 1]) : null;
+    };
+    return Array.from({ length: n }, (_, i) => {
+        const shown = problems[r.cell(cells[i]) - 1];
+        const paired = problems[r.cell(cells[n + i]) - 1];
+        return {
+            statement: last(shown, "statement"),
+            answer: last(paired, "givenAnswer"),
+            response: last(shown, "_pretzelResponse"),
+        };
+    });
+}
+
+/** Whether a container above `c` has a section-wide check work whose
+ * button submits it (ADR 0097), so it shows none of its own. */
+function underCheckWork(r: Reads, c: number): boolean {
+    for (let p = r.table.parent(c); p !== null; p = r.table.parent(p)) {
+        if (
+            r.table.cell(p, "suppressAnswerSubmitButtons") !== undefined &&
+            r.bool(p, "suppressAnswerSubmitButtons")
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Inside a pretzel, a problem's given answer is its content alone, drawn
+// beside another problem's statement, as the current core's pretzel draws
+// it (a `span` of its content); elsewhere, a solution named "Answer".
+{
+    const givenAnswer = CONTRACTS.givenAnswer;
+    const inPretzel = (table: CellsTable, c: number) => {
+        const p = table.parent(c);
+        return p !== null && table.componentType(p) === "pretzelProblem";
+    };
+    CONTRACTS.givenAnswer = {
+        ...givenAnswer,
+        name: (table, c, inGraph) =>
+            inPretzel(table, c)
+                ? "span"
+                : (givenAnswer.name?.(table, c, inGraph) ?? "givenAnswer"),
+        props: (r, c, inGraph) =>
+            inPretzel(r.table, c) ? {} : givenAnswer.props!(r, c, inGraph),
+    };
+}
+
+/** The `<block>`s of a `<parsons>`, in the order the author wrote them: its
+ * children's and its `<anyOrder>`s', as the core's `blocks_of`. */
+export function parsonsBlocks(table: CellsTable, c: number): number[] {
+    return table.children(c).flatMap((child) => {
+        if (!("component" in child)) return [];
+        const type = table.componentType(child.component);
+        if (type === "block") return [child.component];
+        if (type === "anyOrder") return parsonsBlocks(table, child.component);
+        return [];
+    });
+}
 
 // A container's section-wide check work (ADR 0097), when it is under one
 // or holds one (its answers' own buttons suppressed): whether it shows the
@@ -2063,6 +2668,54 @@ for (const type of ["text", "number", "image"]) {
             ...(props ? props(r, c, inGraph) : {}),
             clickTarget: r.table.core.click_target(c) as boolean,
         }),
+    };
+}
+
+// values viewer group
+// An atom's `orbitalDiagram` and `electronConfiguration` referred to by
+// prop (`$o.orbitalDiagram`) are, to the core, a text and a math value;
+// the current core makes them an `<orbitalDiagram>` and an
+// `<electronConfiguration>` (`Atom.js`), and so are they drawn here: a
+// diagram, and math whose products are spaces (the current core's
+// `ElectronConfiguration` latex). The reference's value cell is the
+// atom's prop cell itself.
+function atomProp(table: CellsTable, c: number): string | null {
+    const owner = table.core.settings_from(c);
+    if (owner === undefined || owner === null) return null;
+    if (table.componentType(owner) !== "atom") return null;
+    const cell = table.cell(c, "value");
+    if (cell === undefined) return null;
+    for (const prop of ["orbitalDiagram", "electronConfiguration"]) {
+        if (table.cell(owner, prop) === cell) return prop;
+    }
+    return null;
+}
+for (const type of ["text", "mathValue"]) {
+    const contract = CONTRACTS[type];
+    CONTRACTS[type] = {
+        ...contract,
+        name: (table, c, inGraph) => {
+            const prop = atomProp(table, c);
+            if (prop === "orbitalDiagram") return "orbitalDiagram";
+            if (prop === "electronConfiguration") return "math";
+            return contract.name?.(table, c, inGraph) ?? table.tag(c);
+        },
+        props: (r, c, inGraph) => {
+            const prop = atomProp(r.table, c);
+            if (prop === "orbitalDiagram") {
+                return { value: diagramRows(r.text(c, "value")) };
+            }
+            if (prop === "electronConfiguration") {
+                return {
+                    latex: r
+                        .exprLatex(c, "value")
+                        .replace(/\\,/g, "")
+                        .replace(/\\cdot/g, "~"),
+                    renderMode: "inline",
+                };
+            }
+            return contract.props?.(r, c, inGraph) ?? {};
+        },
     };
 }
 
@@ -2236,6 +2889,14 @@ export const TRANSPARENT = new Set([
     "sortIndices",
     "tally",
     "binCounts",
+    // markup-text group
+    // A block of a spreadsheet's rows, drawn as the rows.
+    "cellBlock",
+    // math-operators group: a text's pieces, each a text.
+    "split",
+    // structure viewer group
+    // A module is a group, looked through as one (ADR 0117).
+    "module",
 ]);
 
 /** Component types that show what they produce as a list, items
@@ -2277,6 +2938,8 @@ export const LIST_LIKE = new Set([
     "sortIndices",
     "tally",
     "binCounts",
+    // math-operators group: a text's pieces, each a text.
+    "split",
 ]);
 
 /** List-like types whose items are the children of one scope (an
@@ -2316,6 +2979,14 @@ export const BLOCKS = new Set([
     "article",
     "book",
     "page",
+    // markup-text group
+    "givenAnswer",
+    // inputs viewer group
+    "subsetOfRealsInput",
+    "codeEditor",
+    // values viewer group: display math, as an `<md>` is; a chart.
+    "odeSystem",
+    "chart",
 ]);
 
 /** Component types with no view of their own. */
@@ -2342,4 +3013,32 @@ export const OMITTED = new Set([
     "stylePalette",
     // A document's variant settings, read at load (ADR 0085).
     "variantControl",
+    // markup-text group
+    // A long description, as a short one: the prototype draws neither.
+    "description",
+    // A graph's accessibility annotations, which the current core draws
+    // nothing for either.
+    "annotations",
+    "annotation",
+    // structure viewer group
+    // A module's attributes (ADR 0117) and what a feedback code means,
+    // both read at load: neither is drawn, as in the current core.
+    "moduleAttributes",
+    "feedbackDefinition",
+    // graph-regions viewer group
+    // A half-plane a point may be constrained to, drawn nowhere, as in
+    // the current core (no renderer).
+    "regionHalfPlane",
+    // values viewer group
+    // Values the core renders nothing of (`renders: Never`), as the
+    // current viewer draws nothing of them: their references (`$s.solutions`,
+    // `$e.eigenvalues`, `$sr.median`) are drawn by their own types.
+    "solveEquations",
+    "eigenDecomposition",
+    "series",
+    // A periodic set, which the current viewer draws nothing of either
+    // (`PeriodicSet.js` has no renderer): it is compared, not shown. The
+    // LaTeX the engine writes of it (`\operatorname{discrete_infinite_set}`)
+    // is no notation a reader could read.
+    "periodicSet",
 ]);

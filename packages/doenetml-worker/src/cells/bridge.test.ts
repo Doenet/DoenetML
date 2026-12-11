@@ -2797,3 +2797,572 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+// inputs viewer group
+describe("a number line and a code editor", () => {
+    it("shows a number line's points and intervals and carries out its actions", async () => {
+        const bridge = await load(
+            `<subsetOfRealsInput name="s" prefill="(0, 5)" xMin="-4" xMax="6"><label>Draw</label></subsetOfRealsInput>`,
+        );
+        const element = () =>
+            byName(bridge.flatDast(), "subsetOfRealsInput")[0] as any;
+        const act = (actionName: string, args: Record<string, unknown> = {}) =>
+            bridge.dispatch({
+                component: "subsetOfRealsInput",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        const value = () =>
+            bridge.table.core.expr_text(
+                bridge.table.cell(
+                    bridge.core.resolve_path("s"),
+                    "subsetValue",
+                )!,
+            );
+        expect(element().data.props).toMatchObject({
+            label: "Draw",
+            xMin: -4,
+            xMax: 6,
+            fixed: false,
+            pointsDisplayed: [
+                { value: 0, inSubset: false },
+                { value: 5, inSubset: false },
+            ],
+            intervalsDisplayed: [
+                { left: -Infinity, right: 0, inSubset: false },
+                { left: 0, right: 5, inSubset: true },
+                { left: 5, right: Infinity, inSubset: false },
+            ],
+        });
+        // A point inside the interval is an additional point, shown.
+        act("addPoint", { value: 2.2 });
+        expect(element().data.props.pointsDisplayed).toEqual([
+            { value: 0, inSubset: false },
+            { value: 2, inSubset: true },
+            { value: 5, inSubset: false },
+        ]);
+        // Toggled out, it splits the interval.
+        act("togglePoint", { pointInd: 1 });
+        expect(value()).toBe("(0, 2) ∪ (2, 5)");
+        expect(element().data.props.intervalsDisplayed).toEqual([
+            { left: -Infinity, right: 0, inSubset: false },
+            { left: 0, right: 2, inSubset: true },
+            { left: 2, right: 5, inSubset: true },
+            { left: 5, right: Infinity, inSubset: false },
+        ]);
+        act("togglePoint", { pointInd: 0 });
+        act("movePoint", { pointInd: 2, value: 3.6 });
+        act("toggleInterval", { intervalInd: 3 });
+        expect(value()).toBe("[0, 2) ∪ (2, 3.5) ∪ (3.5, ∞)");
+        // Taken in, the point joins the intervals and stays shown.
+        act("togglePoint", { pointInd: 2 });
+        expect(value()).toBe("[0, 2) ∪ (2, ∞)");
+        expect(element().data.props.pointsDisplayed).toEqual([
+            { value: 0, inSubset: true },
+            { value: 2, inSubset: false },
+            { value: 3.5, inSubset: true },
+        ]);
+        act("deletePoint", { pointInd: 1 });
+        expect(value()).toBe("[0, ∞)");
+        act("setToR");
+        expect(value()).toBe("R");
+        expect(element().data.props.intervalsDisplayed).toEqual([
+            { left: -Infinity, right: Infinity, inSubset: true },
+        ]);
+        act("clear");
+        expect(value()).toBe("∅");
+        expect(element().data.props.pointsDisplayed).toEqual([]);
+    });
+
+    it("holds a code editor's edit until it is committed", async () => {
+        const bridge = await load(
+            `<codeEditor name="ce" prefill="&lt;p>a&lt;/p>" height="200" showResults/>`,
+        );
+        const element = () => byName(bridge.flatDast(), "codeEditor")[0] as any;
+        const edit = (actionName: string, args: Record<string, unknown>) =>
+            bridge.dispatch({
+                component: "codeEditor",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>a</p>",
+            value: "<p>a</p>",
+            width: "100%",
+            height: "200px",
+            readOnly: false,
+            showResults: true,
+            resultsLocation: "bottom",
+        });
+        edit("updateImmediateValue", { text: "<p>b</p>" });
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>b</p>",
+            value: "<p>a</p>",
+        });
+        edit("updateValue", {});
+        expect(element().data.props).toMatchObject({
+            immediateValue: "<p>b</p>",
+            value: "<p>b</p>",
+        });
+    });
+});
+// parsons viewer group
+describe("a Parsons problem", () => {
+    it("sends its blocks and columns, and takes an arrangement", async () => {
+        const bridge =
+            await load(`<parsons name="pz" shuffle="false" horizontalAlign="center">
+<block>a</block>
+<anyOrder><block indent="1">b</block><block indent="1">c</block></anyOrder>
+<block distractor>d</block>
+</parsons>
+<answer name="ans"><award><when>$pz.correct</when></award></answer>`);
+        const root = bridge.flatDast();
+        const [pz] = byName(root, "parsons") as any[];
+        const blocks = byName(root, "block") as any[];
+        expect(blocks).toHaveLength(4);
+        expect(pz.data.props).toMatchObject({
+            blocks: blocks.map((b) => b.data.id),
+            initialOrder: [1, 2, 3, 4],
+            allSolutionOrder: [],
+            allSolutionIndents: [],
+            indentationGraded: true,
+            maxIndent: 2,
+            layout: "vertical",
+            horizontalAlign: "center",
+            disabled: false,
+        });
+        expect(pz.children).toEqual([]);
+        const arrange = (order: number[], indents: number[]) =>
+            bridge.dispatch({
+                component: "parsons",
+                actionName: "updateArrangement",
+                componentIdx: pz.data.id,
+                args: { order, indents },
+            });
+        const props = () =>
+            (bridge.flatDast().elements[pz.data.id] as any).data.props;
+        const correct = () =>
+            bridge.table.value(
+                bridge.table.cell(bridge.core.resolve_path("pz"), "correct")!,
+            );
+        // An empty row is kept between blocks; an indent past `maxIndent`
+        // is held to it.
+        arrange([1, 0, 3, 2], [0, 0, 5, 1]);
+        expect(props().allSolutionOrder).toEqual([1, 0, 3, 2]);
+        expect(props().allSolutionIndents).toEqual([0, 0, 2, 1]);
+        arrange([1, 3, 2], [0, 1, 1]);
+        expect(props().allSolutionOrder).toEqual([1, 3, 2]);
+        expect(props().allSolutionIndents).toEqual([0, 1, 1]);
+        expect(correct()).toBe(1);
+        // Rows and indents of different lengths change nothing.
+        arrange([1], []);
+        expect(props().allSolutionOrder).toEqual([1, 3, 2]);
+        arrange([], []);
+        expect(props().allSolutionOrder).toEqual([]);
+    });
+});
+// graph-regions viewer group
+describe("regions, a pegboard and a cobweb in a graph", () => {
+    async function open(source: string) {
+        const bridge = await load(source);
+        const root = bridge.flatDast();
+        const all = (name: string) => byName(root, name);
+        const props = (name: string, i = 0) => (all(name)[i].data as any).props;
+        const send = (
+            component: string,
+            actionName: string,
+            args: object,
+            i = 0,
+        ) =>
+            bridge.dispatch({
+                component,
+                actionName,
+                componentIdx: all(component)[i].data.id,
+                args,
+            }).payload as Record<number, ElementUpdate>;
+        const changed = (
+            payload: Record<number, ElementUpdate>,
+            name: string,
+            i = 0,
+        ) => payload[all(name)[i].data.id]?.changedState as Record<string, any>;
+        return { all, props, send, changed };
+    }
+
+    it("draws a region as its outline, along one function and back along the other", async () => {
+        const { all, props } = await open(`<graph>
+<function name="f">x</function>
+<function name="g">0</function>
+<mathInput name="b" prefill="2"/>
+<regionBetweenCurves boundaryValues="$b 0">$f $g</regionBetweenCurves>
+<regionBetweenCurves boundaryValues="0 2" flipFunctions>$f $g</regionBetweenCurves>
+<regionBetweenCurveXAxis function="$f" boundaryValues="1 3"/>
+<regionBetweenCurveXAxis/>
+</graph>
+<p><regionBetweenCurves>$f $g</regionBetweenCurves></p>`);
+        const outline = props("regionBetweenCurves").numericalOutline;
+        // Forward along f from the lesser end, back along g, closed.
+        expect(outline).toHaveLength(401);
+        expect(outline[0]).toEqual([0, 0]);
+        expect(outline[199]).toEqual([2, 2]);
+        expect(outline[200]).toEqual([2, 0]);
+        expect(outline[399]).toEqual([0, 0]);
+        expect(outline[400]).toEqual([0, 0]);
+        // Flipped: the functions of y.
+        const flipped = props("regionBetweenCurves", 1).numericalOutline;
+        expect(flipped[199]).toEqual([2, 2]);
+        expect(flipped[200]).toEqual([0, 2]);
+        // Down to the axis; nothing without a function.
+        const axis = props("regionBetweenCurveXAxis").numericalOutline;
+        expect(axis[0]).toEqual([1, 1]);
+        expect(axis[199]).toEqual([3, 3]);
+        expect(axis[200]).toEqual([3, 0]);
+        expect(props("regionBetweenCurveXAxis", 1)).toEqual({
+            numericalOutline: [],
+        });
+        // Outside a graph it is drawn nowhere.
+        expect(all("regionBetweenCurves")).toHaveLength(3);
+        expect(props("regionBetweenCurves", 2)).toEqual({});
+    });
+
+    it("follows a region's interval and functions", async () => {
+        const bridge = await load(`<graph>
+<function name="f">x</function>
+<function name="g">0</function>
+<regionBetweenCurves boundaryValues="0 $n">$f $g</regionBetweenCurves>
+</graph>
+<numberInput name="n" value="2"/>`);
+        const root = bridge.flatDast();
+        const region = byName(root, "regionBetweenCurves")[0];
+        const input = byName(root, "numberInput")[0];
+        const { payload } = bridge.dispatch({
+            component: "numberInput",
+            actionName: "updateValue",
+            componentIdx: input.data.id,
+            args: { value: 4 },
+        });
+        const outline = (payload[region.data.id] as any).changedState
+            .numericalOutline;
+        expect(outline[199]).toEqual([4, 4]);
+    });
+
+    it("sends a pegboard's lattice", async () => {
+        const { props } = await open(`<graph>
+<pegboard dx="1" dy="2" xOffset="0.5"/>
+</graph>`);
+        expect(props("pegboard")).toEqual({
+            dx: 1,
+            dy: 2,
+            xOffset: 0.5,
+            yOffset: 0,
+        });
+    });
+
+    it("draws a cobweb with its function's curve, and drags a vertex to where it belongs", async () => {
+        const { props, send, changed } = await open(`<graph>
+<function name="f">x/2</function>
+<cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="$n"/>
+</graph>
+<graph><cobwebPolyline function="$f" initialPoint="(2,0)" numPoints="2" draggable="false"/></graph>
+<numberInput name="n" value="2"/>`);
+        const cobweb = props("cobwebPolyline");
+        expect(cobweb.numericalVertices).toEqual([
+            [2, 0],
+            [0, 0],
+        ]);
+        expect(cobweb.draggable).toBe(true);
+        expect(cobweb.vertexLabels).toEqual(["(x_0,0)", "(x_{0}, x_{1})"]);
+        expect(cobweb.numericalCurve).toHaveLength(200);
+        expect(cobweb.numericalCurve[0]).toEqual([-10, -5]);
+        // Dropped near where it belongs: attracted there.
+        let payload = send("cobwebPolyline", "movePolyline", {
+            pointCoords: { 1: [2.1, 1.2] },
+        });
+        expect(changed(payload, "cobwebPolyline").numericalVertices).toEqual([
+            [2, 0],
+            [2, 1],
+        ]);
+        // Far from it: where it was dropped.
+        payload = send("cobwebPolyline", "movePolyline", {
+            pointCoords: { 1: [4, 4] },
+        });
+        expect(changed(payload, "cobwebPolyline").numericalVertices).toEqual([
+            [2, 0],
+            [4, 4],
+        ]);
+        // One that may not be dragged stays.
+        expect(props("cobwebPolyline", 1).draggable).toBe(false);
+        payload = send(
+            "cobwebPolyline",
+            "movePolyline",
+            { pointCoords: { 1: [2, 1] } },
+            1,
+        );
+        expect(changed(payload, "cobwebPolyline", 1)).toBeUndefined();
+    });
+
+    it("drags a point attracted to a union of constraints, and one held in a region or a half-plane", async () => {
+        const { props, send, changed, all } = await open(`<graph>
+<line name="l">x=y</line>
+<point xs="7 3">
+  <attractToConstraint threshold="0.5">
+    <constraintUnion>
+      <constrainTo>$l</constrainTo>
+      <constrainToGrid dx="2" dy="2"/>
+    </constraintUnion>
+  </attractToConstraint>
+</point>
+<function name="f">4</function>
+<regionBetweenCurveXAxis name="r" function="$f" boundaryValues="1 3"/>
+<point xs="2 9"><constrainTo>$r</constrainTo></point>
+<regionHalfPlane name="h" boundaryValue="1"/>
+<point xs="0 5"><constrainTo>$h</constrainTo></point>
+</graph>`);
+        const coords = (p: any) => [
+            Number(p.x.math_object),
+            Number(p.y.math_object),
+        ];
+        expect(coords(props("point"))).toEqual([7, 3]);
+        // Near the grid point (0, -2): attracted to it.
+        let payload = send("point", "move", { x: 0.2, y: -1.8 });
+        expect(coords(changed(payload, "point"))).toEqual([0, -2]);
+        // Far from every member: where it was dropped.
+        payload = send("point", "move", { x: 5.1, y: 3.1 });
+        expect(coords(changed(payload, "point"))).toEqual([5.1, 3.1]);
+        // Held between the graph and the axis over the interval.
+        expect(coords(props("point", 1))).toEqual([2, 4]);
+        payload = send("point", "move", { x: 9, y: -3 }, 1);
+        expect(coords(changed(payload, "point", 1))).toEqual([3, 0]);
+        // Moved onto the half-plane's edge from outside; the half-plane
+        // itself is drawn nowhere.
+        expect(coords(props("point", 2))).toEqual([1, 5]);
+        expect(all("regionHalfPlane")).toHaveLength(0);
+    });
+});
+// values viewer group
+describe("values, chemistry, markup and math operators", () => {
+    /** What `root` shows under element `id`, compactly: an element as
+     * `<name>` and what its props show, followed by its children, text
+     * as written (blank text left out). */
+    function shown(
+        root: ReturnType<CellsBridge["flatDast"]>,
+        id = 0,
+    ): unknown[] {
+        const e = root.elements[id] as any;
+        return (e.children ?? []).flatMap((c: any) => {
+            if (typeof c === "string") return c.trim() ? [c.trim()] : [];
+            const el = root.elements[c.id] as any;
+            if (el.type !== "element") return [`[${el.type}] ${el.message}`];
+            const p = el.data.props ?? {};
+            const value = p.text ?? p.value ?? p.latex;
+            const head = `<${el.name}>${
+                typeof value === "string"
+                    ? value
+                    : value === undefined
+                      ? ""
+                      : JSON.stringify(value)
+            }`;
+            const kids = shown(root, c.id);
+            return [kids.length ? [head, ...kids] : head];
+        });
+    }
+
+    it("draws an orbital diagram input and carries out its actions", async () => {
+        const bridge =
+            await load(`<orbitalDiagramInput name="o" prefill="(u,d) (u)" prefillLabel="1s 2s"><label>Diagram</label></orbitalDiagramInput>
+<orbitalDiagram name="od" extend="$o"/>`);
+        const element = () =>
+            byName(bridge.flatDast(), "orbitalDiagramInput")[0] as any;
+        const props = () => element().data.props;
+        // Its rows as drawn, the top one first.
+        expect(props()).toMatchObject({
+            label: "Diagram",
+            rows: [
+                { orbitalText: "2s", boxes: ["U"] },
+                { orbitalText: "1s", boxes: ["U", "D"] },
+            ],
+            selectedRowIndex: 0,
+            selectedBoxIndex: 0,
+        });
+        const act = (actionName: string, args: Record<string, unknown> = {}) =>
+            bridge.dispatch({
+                component: "orbitalDiagramInput",
+                actionName,
+                componentIdx: element().data.id,
+                args,
+            });
+        act("selectRow", { index: 1 });
+        act("selectBox", { index: 2 });
+        act("addUpArrow");
+        act("updateRowText", { newValue: "2p" });
+        expect(props()).toMatchObject({
+            rows: [
+                { orbitalText: "2s", boxes: ["U"] },
+                { orbitalText: "2p", boxes: ["U", "DU"] },
+            ],
+            selectedRowIndex: 1,
+            selectedBoxIndex: 2,
+        });
+        act("selectRow", { index: 0 });
+        act("addRow");
+        act("addBox");
+        act("removeArrow");
+        expect(props().rows).toEqual([
+            { orbitalText: "", boxes: [""] },
+            { orbitalText: "2s", boxes: ["U"] },
+            { orbitalText: "2p", boxes: ["U", "DU"] },
+        ]);
+        // The diagram it is, drawn read-only, the first row first.
+        expect(
+            (byName(bridge.flatDast(), "orbitalDiagram")[0] as any).data.props
+                .value,
+        ).toEqual([
+            { orbitalText: "2p", boxes: ["U", "DU"] },
+            { orbitalText: "2s", boxes: ["U"] },
+            { orbitalText: "", boxes: [""] },
+        ]);
+    });
+
+    it("draws an ODE system as display math; solvers, series and periodic sets draw nothing, their references do", async () => {
+        const bridge =
+            await load(`<odeSystem name="ode" variables="x y" initialConditions="1 2"><rightHandSide>y</rightHandSide><rightHandSide>-x</rightHandSide></odeSystem>
+<p><solveEquations name="s" variables="y" minVar="-5" maxVar="5">y^3 = y</solveEquations>$s.solutions; $s.numSolutions</p>
+<p><eigenDecomposition name="e"><matrix><row>2 0</row><row>0 3</row></matrix></eigenDecomposition>$e.eigenvalues; $e.eigenvectors</p>
+<p><series name="sr">41 63 18</series>$sr.median</p>
+<p><periodicSet name="ps" offsets="pi/4 3pi/4" period="pi"/>$ps</p>`);
+        const root = bridge.flatDast();
+        const [ode] = byName(root, "math") as any[];
+        expect(ode.data.props.renderMode).toBe("align");
+        expect(ode.data.props.latex).toMatch(
+            /^\\frac\{dx\}\{dt\} &= +y\\notag\\\\\\frac\{dy\}\{dt\} &= +-x\\notag\\\\x\(0\) &= 1\\notag\\\\y\(0\) &= 2\\notag$/,
+        );
+        // Its right-hand sides are what it is made of, not drawn.
+        expect(ode.children).toEqual([]);
+        expect(shown(root).slice(1)).toEqual([
+            ["<p>", "<math>-1, 0, 1", ";", "<number>3"],
+            [
+                "<p>",
+                "<math>2, 3",
+                ";",
+                "<math>\\left( 1, 0 \\right), \\left( 0, 1 \\right)",
+            ],
+            ["<p>", "<number>41"],
+            // As the current viewer, which has no renderer for it.
+            "<p>",
+        ]);
+    });
+
+    it("draws a chart of a type as its values; of none, nothing", async () => {
+        const bridge =
+            await load(`<chart type=" Bar " categories="A B C" shortDescription="Counts">4 9 2</chart>
+<chart>4 9</chart>`);
+        const root = bridge.flatDast();
+        expect(
+            (byName(root, "chart") as any[]).map((c) => c.data.props),
+        ).toEqual([
+            {
+                chartType: "bar",
+                categories: ["A", "B", "C"],
+                shortDescription: "Counts",
+            },
+            { chartType: null, categories: [], shortDescription: "" },
+        ]);
+        expect(shown(root)[0]).toEqual([
+            "<chart>",
+            "<number>4",
+            "<number>9",
+            "<number>2",
+        ]);
+    });
+
+    it("draws text markup, a given answer, placeholder text and DoenetML as the current viewer does", async () => {
+        const bridge =
+            await load(`<p>Old <delete>gone</delete> new <insert>added</insert>.</p>
+<givenAnswer><p>3</p></givenAnswer>
+<graph><shortDescription>a point</shortDescription><description><p>long</p></description><annotations><annotation ref="$P" text="a point"/></annotations><point name="P">(1,2)</point></graph>
+<spreadsheet><cellBlock><row><cell>a</cell><cell>b</cell></row></cellBlock></spreadsheet>
+<p><lorem generateWords="2"/></p>
+<lorem generateParagraphs="1"/>
+<p><displayDoenetML><math>x+1</math></displayDoenetML></p>`);
+        const root = bridge.flatDast();
+        const [p, answer, graph, tabular, words, paragraphs, source] = shown(
+            root,
+        ) as any[];
+        expect(p).toEqual([
+            "<p>",
+            "Old",
+            ["<delete>", "gone"],
+            "new",
+            ["<insert>", "added"],
+            ".",
+        ]);
+        expect(answer).toEqual(["<solution>", ["<p>", "3"]]);
+        expect((byName(root, "solution")[0] as any).data.props).toMatchObject({
+            sectionName: "Answer",
+            open: false,
+        });
+        // Neither the description nor the annotations are drawn.
+        expect(graph).toEqual(["<graph>", "<point>"]);
+        expect(tabular).toEqual([
+            "<tabular>",
+            ["<row>", ["<cell>", "a"], ["<cell>", "b"]],
+        ]);
+        expect(words[1][0]).toBe("<lorem>");
+        expect(words[1]).toHaveLength(3);
+        expect(paragraphs[0]).toBe("<lorem>");
+        expect(
+            (byName(root, "lorem") as any[]).map((e) => e.data.props),
+        ).toEqual([{ paragraphs: false }, { paragraphs: true }]);
+        expect(source).toEqual(["<p>", "<text><math>x+1</math>"]);
+    });
+
+    it("draws chemistry as math and orbital diagrams, an atom's props as the current core's copies", async () => {
+        const bridge = await load(`<atom name="o" atomicNumber="8"/>
+<p><atom symbol="H"/>, <ion name="i" symbol="Na"/>, <ion symbol="O" charge="-2"/>, $i.name, $o.atomicMass</p>
+<p><ionicCompound><ion symbol="Na"/><ion symbol="Cl"/></ionicCompound></p>
+<p><electronConfiguration>1s^2 2s^2 2p^4</electronConfiguration> $o.electronConfiguration</p>
+<p>$o.orbitalDiagram</p>
+<orbitalDiagram labels="a">(ud, u d, uuu, x) u</orbitalDiagram>`);
+        expect(shown(bridge.flatDast())).toEqual([
+            "<math>\\text{O}",
+            [
+                "<p>",
+                "<math>\\text{H}",
+                ",",
+                "<math>\\text{Na}^+",
+                ",",
+                "<math>\\text{O}^{2-}",
+                ",",
+                "<text>Sodium",
+                ",",
+                "<number>16",
+            ],
+            ["<p>", "<math>\\text{Na} \\text{Cl}"],
+            [
+                "<p>",
+                "<math>1 s^{2} ~ 2 s^{2} ~ 2 p^{4}",
+                "<math>1 s^{2} ~ 2 s^{2} ~ 2 p^{4}",
+            ],
+            [
+                "<p>",
+                '<orbitalDiagram>[{"orbitalText":"1s","boxes":["UD"]},{"orbitalText":"2s","boxes":["UD"]},{"orbitalText":"2p","boxes":["UD","U","U"]}]',
+            ],
+            '<orbitalDiagram>[{"orbitalText":"a","boxes":["UD","UD","UUU",""]},{"orbitalText":"","boxes":["U"]}]',
+        ]);
+    });
+
+    it("draws the math operators: a substitute over math or text, a set's list, two tests, a split", async () => {
+        const bridge =
+            await load(`<p><substitute match="x" replacement="y">x^2+x</substitute>; <substitute type="text" match="cat" replacement="dog">a cat</substitute></p>
+<p><convertSetToList>{1,2,2,3}</convertSetToList></p>
+<p><matchesPattern pattern="()^2">y^2</matchesPattern>, <hasSameFactoring>(x+1)(x+2) <math>(x+2)(x+1)</math></hasSameFactoring></p>
+<p><split name="sp" splitBy="word">one two</split>; $sp[2]</p>`);
+        expect(shown(bridge.flatDast())).toEqual([
+            ["<p>", "<substitute>y^{2} + y", ";", "<text>a dog"],
+            ["<p>", "<convertSetToList>1, 2, 3"],
+            ["<p>", "<matchesPattern>true", ",", "<hasSameFactoring>true"],
+            ["<p>", "<text>one", ",", "<text>two", ";", "<text>two"],
+        ]);
+    });
+});

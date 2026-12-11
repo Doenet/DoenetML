@@ -444,10 +444,28 @@ impl ComponentType {
             | ConstrainToGraph | ConstrainToInterior | BezierControls | ControlVectors
             | FractionInputPart | MatrixInputRow | BoundMatrixInputRow | MatrixInputCell
             | SummaryStatistics => object(),
+            // structure-pages group: a button the host presses on its clock.
+            AnimateFromSequence => object(),
             // A field drawn from its function (ADR 0092).
             SlopeField | VectorField => object(),
             // What an answer records beside its inputs (ADR 0098).
             ConsiderAsResponses => object(),
+            // math-operators group
+            SolveEquations | EigenDecomposition => object(),
+            ConvertSetToList | Substitute => value(&[Math]),
+            SubstituteText => value(&[Text]),
+            HasSameFactoring | MatchesPattern => value(&[Boolean]),
+            // A chart's group of data: its values.
+            Series => ListOf(Number),
+            // Its pieces, each a text, as a repeat's items are typed.
+            Split => ByElement,
+            // inputs-ode group
+            // An ODE system holds its solutions (ADR 0118); a right-hand
+            // side is a math.
+            OdeSystem => object(),
+            RightHandSide => value(&[Math]),
+            CodeEditor => input("value", Text),
+            SubsetOfRealsInput => input("subsetValue", SubsetOfReals),
 
             // Lists (ADR 0041).
             NumberList
@@ -568,7 +586,79 @@ impl ComponentType {
             | Cascade
             | CascadeMessage
             | Image
-            | Video => TypeDecl::Named(Typing::of(Content)),
+            | Video
+            // markup-text group
+            | Delete
+            | Insert
+            | GivenAnswer
+            | Description
+            | Annotations
+            | Annotation
+            | CellBlock
+            // Placeholder text, content: its items are `<text>`s, but
+            // like a repeat's they are no list's entries (ADR 0114).
+            | Lorem => TypeDecl::Named(Typing::of(Content)),
+            // markup-text group: a value of text (ADR 0114).
+            DisplayDoenetML => value(&[Text]),
+
+            // parsons group
+            // A Parsons problem is read through its props, an object (D46);
+            // its blocks are content; an `<anyOrder>` is typed from what is
+            // written in it, as a `<group>`.
+            Parsons => object(),
+            Block => TypeDecl::Named(Typing::of(Content)),
+            AnyOrder => ByElement,
+            // A pretzel is read through its props, as an answer is; its
+            // problems and their given answers are content; a problem's
+            // box is an input's object, as a fraction input's.
+            Pretzel | PretzelResponse => object(),
+            PretzelArranger => ByElement,
+            PretzelProblem => TypeDecl::Named(Typing::of(Content)),
+
+            // chemistry group
+            // An atom and an ion have their name to show (D69 decision 1):
+            // made into a text, that is what they are. An atom is made into
+            // the ion of its element (the current core's adapter): an ion
+            // of its atomic number.
+            Atom => {
+                const ATOM: &[Converts] = &[one_way(Ion)];
+                Named(
+                    Typing::of(Object)
+                        .stands_in(StandsIn::Shows {
+                            prop: "name",
+                            ty: Text,
+                        })
+                        .converts_to(ATOM),
+                )
+            }
+            Ion => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "name",
+                ty: Text,
+            })),
+            // A compound has its formula to show, a math (its one adapter).
+            IonicCompound => Named(Typing::of(Object).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            ElectronConfiguration => value(&[Math]),
+            // A diagram is held as the text of its rows.
+            OrbitalDiagram => value(&[Text]),
+            OrbitalDiagramInput => input("value", OrbitalDiagram),
+
+            // structure-pages group
+            Paginator
+            | PaginatorControls
+            | FeedbackDefinition
+            | Module
+            | ModuleAttributes => TypeDecl::Named(Typing::of(Content)),
+
+            // regions-geometry group
+            Pegboard | AttractToConstraint | ConstraintUnion | RegionHalfPlane => object(),
+            RegionBetweenCurves | RegionBetweenCurveXAxis | CobwebPolyline => object(),
+            // Built on `<math>`, as `<interval>` is.
+            PeriodicSet => value(&[Math]),
+            // Its values a list, as a `<numberList>`'s, drawn by no renderer.
+            Chart => ListOf(Number),
 
             #[cfg(test)]
             TestValue | TestShape | TestList => object(),
@@ -662,6 +752,10 @@ impl Conversion {
             // Entries 1 and 2 of a math holding its entries (ADR 0064 §1),
             // which outlining checks are two.
             (C::Math, C::Point | C::Vector) => "entries",
+            // chemistry group
+            // The ion of an atom's element: its atomic number, which the
+            // ion reads as its `atomicNumber`.
+            (C::Atom, C::Ion) => "atomicNumber",
             _ => return None,
         };
         x_type.resolve_prop(prop).is_some().then_some(prop)

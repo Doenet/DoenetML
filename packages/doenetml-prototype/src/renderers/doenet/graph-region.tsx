@@ -1,0 +1,47 @@
+import React from "react";
+import type * as JSG from "jsxgraph";
+import { BasicComponent } from "../types";
+import { GraphContext } from "./graph";
+import {
+    isPoints,
+    refresh,
+    useGraphObjects,
+} from "./jsxgraph/use-graph-objects";
+import { look } from "./jsxgraph/look";
+
+type RegionData = {
+    props: {
+        /** Its outline, closed: along one function, back along the other
+         * (or the x-axis). Empty when it has no functions to be between. */
+        numericalOutline: [number, number][];
+    };
+};
+
+/**
+ * A region between two functions' graphs, or between one and the x-axis
+ * (`<regionBetweenCurves>`, `<regionBetweenCurveXAxis>`): its outline
+ * shaded, as the current viewer draws it. It is not dragged.
+ */
+export const RegionInGraph: BasicComponent<RegionData> = ({ node }) => {
+    const board = React.useContext(GraphContext);
+
+    useGraphObjects(board, node.data.props, {
+        ready: ({ numericalOutline }) => isPoints(numericalOutline),
+        create: (board) => {
+            const region: JSG.Curve = board.create("curve", [[], []], {
+                ...look.line(),
+                fillOpacity: 0.3,
+                highlightFillOpacity: 0.3,
+                highlight: false,
+                fixed: true,
+            });
+            return { objects: [region], region };
+        },
+        update: ({ region }, { numericalOutline }) => {
+            region.dataX = numericalOutline.map(([x]) => x);
+            region.dataY = numericalOutline.map(([, y]) => y);
+            refresh(region);
+        },
+    });
+    return null;
+};

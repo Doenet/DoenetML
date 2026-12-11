@@ -1,0 +1,25 @@
+//! `<electronConfiguration>`: a math written as an electron
+//! configuration, as the current core's `ElectronConfiguration.js`.
+
+use crate::spec;
+
+spec! {
+    electron_configuration;
+
+    case "its text and its LaTeX" {
+        doenet r#"<electronConfiguration name="e">1s^2 2s^2 2p^3</electronConfiguration>"#;
+        expect {
+            "e.text" = "1s² 2s² 2p³",
+            "e.latex" = "1 s^{2} ~ 2 s^{2} ~ 2 p^{3}",
+        }
+    }
+
+    case "an atom's follows the atom" {
+        doenet r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+                  <atom name="a" atomicNumber="$n"/>
+                  <electronConfiguration name="e" extend="$a.electronConfiguration"/>"#;
+        expect { "e.text" = "1s¹" }
+        request { "n.value" = 3 }
+        expect { "e.text" = "1s² 2s¹" }
+    }
+}

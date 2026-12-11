@@ -337,9 +337,18 @@ impl Arenas {
         // A node planned twice (an extend's attribute, read again by its
         // planner) warns once.
         // A code of the current core's infos (`doenet-i…`) is reported as
-        // one (an angle between three lines, ADR 0080).
+        // one (an angle between three lines, ADR 0080), and one of its
+        // errors (`doenet-e…`) as an error.
         let mut d = if code.starts_with("doenet-i") {
             Diagnostic::info(code, Some(node), message.into())
+        } else if code.starts_with("doenet-e") {
+            // A code of the current core's errors (`doenet-e…`): a mistake
+            // the DoenetML proves in an element built all the same (D75; a
+            // circuit pretzel's first problem a distractor).
+            Diagnostic {
+                kind: crate::diagnostics::Kind::Error,
+                ..Diagnostic::warning(code, Some(node), message.into())
+            }
         } else {
             Diagnostic::warning(code, Some(node), message.into())
         };
