@@ -62,6 +62,8 @@ const NOT_PLACED = new Set([
     "attractToGrid",
     "constrainToGraph",
     "constrainToInterior",
+    "attractToConstraint",
+    "constraintUnion",
     "bezierControls",
     "controlVectors",
     // A `<list>` settles at load as the typed list of its entries (the

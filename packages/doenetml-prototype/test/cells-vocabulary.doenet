@@ -340,6 +340,12 @@
     <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
+    <point>(4,4)<constraints><attractToConstraint><constraintUnion><constrainTo>$c</constrainTo><constrainToGrid /></constraintUnion></attractToConstraint></constraints></point>
+    <regionBetweenCurves boundaryValues="0 1">$f <function>x</function></regionBetweenCurves>
+    <regionBetweenCurveXAxis function="$f" boundaryValues="1 2" />
+    <regionHalfPlane boundaryValue="-2" />
+    <pegboard dx="2" />
+    <cobwebPolyline function="$f" initialPoint="(0.5,0)" numPoints="3" />
 </graph>
 <!-- pretzel viewer group -->
 <pretzel mode="circuit" maxNumColumns="3">
@@ -376,4 +382,7 @@
         <periodicSet offsets="1" period="2"/></p>
     <odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
     <chart type="bar" categories="A B" shortDescription="Two bars">4 9</chart>
+    <!-- inputs viewer group -->
+    <subsetOfRealsInput prefill="(0, 1)" />
+    <codeEditor prefill="&lt;p>a&lt;/p>" />
 </section>
