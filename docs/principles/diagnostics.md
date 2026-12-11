@@ -148,7 +148,6 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 | `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
 | `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing; **warning** `w0126` at the tag |
 | `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | samples nothing; **info** `w0126` at the tag |
-| `<slider type="banana"/>` | a number slider; **warning** `i0048`: "Invalid value `banana` for attribute `type`, using value `number`" |
 
 **Exceptions.**
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
@@ -312,6 +311,9 @@ so are the other forms of an index or a name after a property or collection.
   written plainly or with `copy`, `copyWithState` or `extend`. The tag is made as if the attribute
   weren't written, and a box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
   declare is the same.
+- **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
+  where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
+  tag doesn't have: the tag is made as if it weren't written, and a box follows it.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -324,19 +326,25 @@ so are the other forms of an index or a name after a property or collection.
 | `<math foo="1">x</math>` | shows `x`; `e0004` at `foo="1"` |
 | `<math name="m">x</math><math copy="$m" foo="1"/>` | shows `x` twice; `e0004` at `foo="1"` |
 | `<module name="m"><moduleAttributes><math name="a">1</math></moduleAttributes><p>$a</p></module><module extend="$m" b="2"/>` | the module is shown twice; `e0004` at `b="2"` |
+| `<list type="banana">1 2</list>` | a list of maths, `1, 2`, typed from what it holds; `e0099` at `type="banana"` |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
 | `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
 
-**Exceptions.** An attribute the tag has, written with a value it can't read, is not settled:
-`<list type="banana">` is error `e0099`, `<math simplify="banana">` is warning `i0048` with the
-default used, and `<number displayDigits="abc">` is silent (#3072).
+**Exceptions.** A value that comes from a reference that can change is judged as the document
+runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
+`<number displayDigits="$n">` with `n` from an input is not an error.
 
-**Why.** An attribute the tag doesn't have can do nothing reasonable, so it is an error. Making the
+**Why.** An attribute the tag doesn't have, or a value it can't read, can do nothing reasonable,
+so it is an error: a misspelled keyword is the same mistake as a misspelled attribute, and as easy
+to miss when the tag still works. Making the
 tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
 
-**Status.** Holds, except the box (DIAGNOSTICS-1.2, #2825). Open: #3072.
+**Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
+`<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
+`type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
+silent), #2825 (no box after a tag with an attribute in error).
 
 ---
 
