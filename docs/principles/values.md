@@ -84,7 +84,7 @@ index from an input, `selectedIndex` before a choice is made, `$ans.submittedRes
 submission. Such a reference is *missing*. Any component can be missing, and a tag whose source is
 missing is missing too (REFERENCES-1.1). A reference the DoenetML proves can never name anything (a typo,
 a property the component doesn't have, an index into a group of several) is not missing but an
-error at load (D75, DIAGNOSTICS-2.1).
+error at load (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1).
 - **(Tier 1)** A reference to one thing (a name, an index, a property, an iteration or a pick)
   gives that thing, or a missing value. A reference to a collection (a list, a repeat, a collect)
   or to a `<group>` gives its members, possibly none. That is the only way a reference shows
@@ -125,7 +125,7 @@ Evidence: `T/copying/value_references.test.ts`, the "references with nothing to 
   `$f.minima`) give their members, possibly none. A bare `$g` shows what the group holds, but a
   property after a group of several names nothing (LISTS-2.4, D41).
 
-Since D75 (**done by #2855**), `$nothing` in the examples below, a name no component has, is an
+Since DIAGNOSTICS-2.7 (**done by #2855**), `$nothing` in the examples below, a name no component has, is an
 error at load (`e0104`); they hold for a reference that names nothing for now, such as an index
 past the end from a value (`$l[$i]`).
 

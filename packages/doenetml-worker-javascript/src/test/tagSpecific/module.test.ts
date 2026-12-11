@@ -2227,7 +2227,7 @@ ${moduleDefinition}
                     const { core } = await createTestCore({ doenetML });
 
                     // ambiguous whatever the document does: the error at load
-                    // (D75), a warning before
+                    // (DIAGNOSTICS-2.7), a warning before
                     const { errors, warnings } = getDiagnosticsByType(core);
                     expect(warnings, outer).eqls([]);
                     expect(

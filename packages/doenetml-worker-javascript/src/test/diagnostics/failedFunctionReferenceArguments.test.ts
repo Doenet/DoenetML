@@ -27,7 +27,7 @@ async function shownAndReported(doenetML: string, names = ["p"]) {
 }
 
 // The function reference names nothing, so it is an error at load, in its
-// place (D75, `doenet-e0104`), and so is an ambiguous `$m` (`doenet-e0105`);
+// place (DIAGNOSTICS-2.7, `doenet-e0104`), and so is an ambiguous `$m` (`doenet-e0105`);
 // the arguments are made all the same.
 const tags = [...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"), "changed"];
 

@@ -6,377 +6,374 @@ is reported.
 Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, author guarantees;
 `DIAGNOSTICS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example was run on the JavaScript core (December 2026, at `93c7131d0`). A result reads
+"shows" for what the rendered document shows, "box" for an error box, and `＿` for a blank. A
+diagnostic is given by its code and the text it marks.
 
 ---
 
 ### DIAGNOSTICS-1.1: an error is decided at load, from the DoenetML alone
-An error is decided when the document loads, from what the author wrote. It never comes from
-values (inputs, references, the active case), from the reader's actions, or from the variant
-(random choices, `requestedVariantIndex`). Two guarantees follow:
-1. **No error appears while a reader works.** The set of errors is fixed once the document has
-   loaded. An error the author sees at load, a reader sees at load too, and that is acceptable.
-2. **Every variant has the same errors.** The variant is not part of the DoenetML, so it cannot
-   change what is an error. An author who sees no error in one variant sees none in any.
 
-A problem that depends on values or the variant is not an error. The component is missing
-(VALUES-1.2, D37) and the rest renders (DIAGNOSTICS-2.5). It gives an info, or a warning when the author should
-write something else (DIAGNOSTICS-2.2).
+**Rule.** Whether a document has an error, and which, is decided when it loads, from what the
+author wrote. Values (inputs, references, the case shown), the reader's actions and the variant
+never add or remove an error. So no error appears while a reader works, and every variant has the
+same errors. Only what is written counts: `numToSelect="3"` decides an error, a `$n` whose value is
+3 doesn't. A problem that depends on values or the variant is not an error: the component is
+missing (VALUES-1.2), with an info, or a warning when the author should write something else
+(DIAGNOSTICS-2.2).
 
-**How it is guaranteed:**
-- **Only load-time code reports an error:** the resolver, `W/utils/dast/typeChangeAtLoad.ts` and
-  the DoenetML conversion. An error-level report after load is a bug. In development and tests
-  it is an assertion. In production it is reported as a warning, so the reader sees no error.
-- **A load-time check reads only the DoenetML and its literals**, never a state variable's
-  value. That is why REFERENCES-2.2 says "`numToSelect` written as `1`" rather than "whose value is 1".
-- **No variant sweep.** D39 decided that a sweep over today's variants is only a regression aid,
-  not the guarantee, so none was built (#2491). Variant independence comes from the two rules
-  above, and for selections from CHOICES-1.2.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>` | `e0104` at `$nothing` at load, though the case isn't shown. Checking `b` adds no error |
+| `<selectFromSequence from="1" to="2" numToSelect="3"/>` | `e0036` at the tag, in every variant |
+| `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | `e0073` at the second tag, in every variant: "when `$a` = 1, it has 1 value to select 3 from" |
+| `<mathList name="l">1 2 3</mathList><mathInput name="i"/><p>$l[$i]</p>` | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info goes |
 
-**Done by #2491:** `DiagnosticsManager.markLoaded()`, called at the end of `Core.generateDast`,
-records what was reported by then. A new error after it is handled by `errorsAfterLoad`:
-- **`"assert"`** (the default under Vitest, and in Node with `NODE_ENV=development`): reported and
-  recorded. A setup file (`T/setupErrorsAfterLoad.ts`) fails any test whose document leaves one,
-  unless the test takes them with `takeErrorsReportedAfterLoad()`;
-- **`"warn"`** (the default in a browser): reported as a warning, and an `_error` component made
-  after load becomes a `_missing` one (`＿`). A reload decides it at load, where it is an error
-  again (DIAGNOSTICS-2.6), but only for content that is already a bug.
+**Exceptions.**
+- An error found at load shows to readers too. The author sees it first.
+- A selection that can't select in some variant is an error in every variant (CHOICES-2.5); one
+  that a value decides is proven at load, as in the third example.
 
-The load-time checks of D22, D26, D32 and D36 follow it already, since each reads only the
-DoenetML.
+**Why.** An author who loads a document and sees no error must be able to trust that no reader, in
+any variant, will meet one.
 
-**Done by #2458:** an error decided from the DoenetML is reported at load wherever its content
-is, also in a case not yet true, an iteration not yet made or an option not picked, and the same
-error is kept once when the content is made (`T/diagnostics/errorsDecidedAtLoad.test.ts`). That
-covers a tag's type errors there (`fixedTypeError` and `reportTypeChangesAtLoad` in
-`typeChangeAtLoad.ts`), a bare reference of mixed types (`e0094`), a tag extending the
-`<conditionalContent>` holding it (`e0005`), and a conversion error such as an unknown tag
-(`e0002`).
+**Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.2, VALUES-1.2, CHOICES-1.2, CHOICES-2.5.
 
-**Known violations** (#2463). Each is now a warning with `＿` in production, and a test that
-reaches it takes its error explicitly:
-- **fixed by #2507** (closing #2493): an extend that would change what it extends
-  (`e0056`–`e0061`), a `<select>` whose literals can't select (`e0035`), a scalar tag of a
-  written list (`e0064`, counting entries by LISTS-1.6), and `<module extend="$q"/>` of a non-module
-  (`e0065`) are decided at load wherever their content is. Each decision reads only exact
-  literals and is marked on the component (`extendErrorsAtLoad`, `choiceErrorAtLoad`,
-  `typeChangeAtLoad`); run time reports the mark, so load and run time give the same error, kept
-  once. Load marks only errors, so a miss falls back to run time. A scalar tag of a list whose
-  `maxNumber` is a value is missing with an info, never an error;
-- **left to run time** by #2507, so they can still error after load in content made later:
-  `numToSelect` written as an expression, `withReplacement=""`, a list made from another list,
-  `<math>` entries and entries holding an error, `mergeMathLists`, `maxNumber` written as an
-  expression, a composite or index source that isn't one written tag, and `<module extend="$t"/>`
-  where `t` is a name inside a case or holds an error;
-- **fixed by #2555:** the choice errors of `<select>`, `<selectFromSequence>` and
-  `<selectPrimeNumbers>` that a value decides are proven at load (CHOICES-2.5): `e0073` in every
-  variant. A parameter reaching what can change, or a sampler, is `e0070` at load since #2511.
-  **Left** (#2563), still an error in some variants only:
-  - a `<selectRandomNumbers>` reading another selection;
-  - a failing selection with constant parameters in a `<select>` option, in the variants that
-    pick it;
-  - a `copy` of a selection with parameters of its own;
-  - the 70% rule (`e0044`/`e0051`);
-- fixed by #2542: a sequence extend through an index or a property threw, or gave a spurious
-  `e0005`; it is `doenet-e0071` at load (REFERENCES-2.2);
-- **fixed by #2471 and #2513:** reference cycles are `e0005` at load over every branch and
-  variant (B32, B40, #2430, #2473), including through a property, an input's starting value, an
-  attribute a composite is made from, an index, a name every branch declares, a `<p>` and a
-  `copy` in what it is of. The shapes NAMES-1.7 listed are `e0005` at load through the backstop
-  since #2625;
-- **fixed by #2468:** choice errors that depended on the variant or on values. A requested
-  variant's choices are taken as given (`e0037`–`e0040`, `e0048`–`e0050` are retired). #2468 made
-  a failure a value decides an info, with the selection missing. #2555 removed that info: every
-  selection failure is an error, proven at load where a value decides it (above). #2511 retired the fluke codes `e0052`/`e0053` and `coprime`'s
-  `i0057`: a selection never fails by chance (CHOICES-2.4);
-- state-variable cycles that throw (D14) through what #2513 doesn't cover: a property or
-  attribute not in its tables, `$$f($n)`, an index into a `<repeat>` in its own template (#2515).
-  Since #2625 (D57) each is `e0005` when the load reaches it;
-- exceptions during interaction (DIAGNOSTICS-2.5). B36's on reload was fixed by #2481.
+**Status.** Known violations: #2563 (selections that still error in some variants only), #3071
+(errors still decided as the document runs, in content made after load).
 
 ### DIAGNOSTICS-1.2: every error shows as a box in the document
-An error is meant to be obvious, so that an author fixes every error before the document is used.
-So **each error shows as an error box in the rendered document**, where the author wrote its
-cause, not only in the diagnostics list (decided December 2026, on review of #2780). DIAGNOSTICS-2.5 keeps
-what can still be shown; DIAGNOSTICS-1.2 adds that the error is shown too:
-- **A tag with an attribute in error** (`e0004` and other errors in an attribute's value) is made
-  without it (D76 item 5) **and** an error box follows the tag:
-  `<answer allowedErrorInNumber="0.00051">3/7</answer>` is a working answer with the box after it.
-- **A child in error** shows its box in place of the child (`<p>3/7<foo/></p>`); in a tag that
-  can't show a child's error inside it (a `<math>`, an `<answer>`'s sugar, a graphical object), the
-  box follows the tag, as #2780 does below a `<graph>`. One error is one box.
-- **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
-  option not selected) still shows a box: at the nearest place in the rendered document, which is
-  where the content would be (the `<setup>`'s own place, the hidden component's, the
-  `<conditionalContent>`'s). DIAGNOSTICS-1.1 decides such errors at load, so the box is there from the
-  start.
-- Warnings and infos stay in the diagnostics list only (DIAGNOSTICS-2.1: the document works as written).
 
-**Known violations** (#2825): an attribute in error shows no box (since #2780: the tag is made
-without it, and the error is only in the list), also on a graphical object in a `<graph>`; an
-unknown child of an `<answer>` makes the whole answer several error components (four for one
-`e0002`) and leaves its `<mathInput>`, and of a `<math>` two; an error in a case not shown makes no
-error component.
+**Rule.** An error is meant to be obvious, so that an author fixes every error before the document
+is used. Each error shows as an error box in the rendered document, where the author wrote its
+cause, not only in the diagnostics list. One error is one box. Warnings and infos are in the
+diagnostics list only.
+- **A child in error** shows its box in place of the child.
+- **In a tag that can't show a child's error inside it** (a `<math>`, a list, an `<answer>`, a
+  graphical object), the box follows the tag, or is drawn below a `<graph>`.
+- **A tag with an attribute in error** is made without the attribute (DIAGNOSTICS-2.8), and a box
+  follows the tag.
+- **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
+  option not selected) shows its box where that content would be: the `<setup>`'s own place, the
+  hidden component's, the `<conditionalContent>`'s. DIAGNOSTICS-1.1 decides such errors at load,
+  so the box is there from the start.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p>3/7<foo/></p>` | shows `3/7` and a box in the `<p>`, `e0002` at `<foo/>` |
+| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, a box below it, then `c` |
+| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, a box, `after`; `e0104` at `$nothing` |
+| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then a box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
+
+**Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no box.
+
+**Why.** An error only in a list an author may not open can go unnoticed, as a misspelled attribute
+does when the tag still works.
+
+**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
+
+**Status.** Known violations: #2825. Of the examples, the answer shows no box; so does an error in
+a hidden component or a case not shown.
 
 ---
 
 ## Levels
 
 ### DIAGNOSTICS-2.1: a diagnostic's level says what the author should do
-- **Error:** the DoenetML is invalid or cannot be honored as written. Something is not rendered,
-  or is replaced by the error. The author must change it. Examples:
-  - an extend that changes what a tag makes (REFERENCES-1.9, `doenet-e0056`–`e0061`);
-  - an unrelated type change (REFERENCES-2.2), and a tag whose type the DoenetML doesn't guarantee
-    (REFERENCES-1.1, D36, D37);
-  - a cycle (NAMES-1.7);
-  - **a reference the DoenetML proves can never give anything** (D75): a name with no referent
-    (a typo), an ambiguous name, a property the component doesn't have, a literal `$l[0]`, an
-    index into a group of several, a name after a collection, a name or index whose meaning
-    depends on the branch shown (D74). There is nothing reasonable to show. The branch cases are
-    errors since #2679 (`e0093`–`e0095`). A name with no referent, an ambiguous name, a property
-    the tag of its component doesn't have and a literal index below 1 are errors, bare or on a
-    tag (`e0104`–`e0106`), **done by #2855** (part of #2674): shown in place where the parent can
-    show an error, and otherwise after the outermost tag holding it that can't (a `<math>`, a
-    list, an `<answer>`, a `<feedback>` or table cell holding the `<p>`), which is made with a
-    blank in the reference's place. **Known violation** (#2674):
-    the others (an index into a group of several, a property after one, a name after a
-    collection, a literal index past a fixed end, an index after a property's value, a step
-    after a property's value or an index) are warnings today, shown as a blank.
-- **Error, too: an attribute the tag doesn't have** (`doenet-e0004`), in every form, on a `copy`,
-  `copyWithState` or `extend` too (D76). **Done by #2726** (`w0187` retired; a `<module>` attribute it doesn't declare too).
-  **In every form the error sits at the attribute, and the tag is made as if it weren't
-  written** (decided December 2026, #2738 item 1; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5): `<math foo="1">x</math>`
-  shows `x`. **Done by #2780** (closing #2738) for a tag written plainly as well as for a copy.
-- **Warning:** the DoenetML is valid, but almost certainly not what was meant, or does nothing.
-  The author should change it. Examples:
-  - an attribute ignored in deference to another (overspecified: `w0007`, `w0202`; written
-    twice: `w0201`), and one the tag has that does nothing as written (D76; `doenet-w0217`,
-    saying which mode reads it, done by #2726 for the samplers and `<chart>`);
-  - a size it can't read (`doenet-w0218`), past 100% (`w0220`), or in `em` (`w0219`), ignored
-    or read as the message says (#2726);
-  - a tag placed where no parent uses it (`w0107`, D66 decision 4), also when a composite put it
-    there, unless it is referenced whole elsewhere, as a definition (#2726; the editor half is
-    #1886);
-  - a deprecated form;
-  - a `copyWithState` whose nested choices kept the source's, and a `copyWithState` of a URI,
-    which has no state to carry (D33).
-- **Info:** the DoenetML is valid, and with the values it has now, part of it is missing (a blank)
-  or degenerate. The diagnostic only explains why, so that the author is not confused.
-  Nothing needs to change. Examples:
-  - an index that names nothing at the moment;
-  - a construction from a blank input;
-  - a collect from content that is not shown;
-  - a value that does not convert to the tag written (`doenet-i0053`);
-  - a list of texts whose brackets don't balance, read with them ignored (`doenet-i0058`,
-    LISTS-1.6).
 
-A warning in a document means something should be fixed. A document that is waiting for the
-reader has none.
+**Rule.**
+- **Error:** the DoenetML is invalid, or can't be honored as written. Something is not made, or is
+  replaced by the error. The author must change it.
+- **Warning:** the DoenetML is valid, but almost certainly not what was meant, or part of it does
+  nothing. The author should change it.
+- **Info:** the DoenetML is valid, and with the values it has now, part of it is missing (`＿`) or
+  degenerate. The info only explains why, so that the author isn't confused. Nothing needs to
+  change.
 
-Accessibility diagnostics (`doenet-a…`) are a category of their own, and this rule does not
-cover them.
+A document with a warning has something to fix. A document waiting for its reader has none.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p>$nothing</p>` | error `e0104` at `$nothing`: a box in the `<p>` |
+| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, a box in its place |
+| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
+| `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
+| `<mathList name="l">1 2 3</mathList><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
+
+**Exceptions.**
+- Where an error is reported and how it shows: DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5.
+- Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
+- Accessibility diagnostics (`doenet-a…`) are a category of their own; this rule doesn't cover
+  them.
+
+**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.7, DIAGNOSTICS-2.8.
+
+**Status.** Holds.
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
-One code can be reported at different levels. The code's letter records what it was first raised
-as, and each call site picks the level (`packages/i18n/README.md`).
+
+**Rule.** The same condition can be reported at different levels, so the level is decided where
+it is reported, not by its code.
 - **From what the author wrote** (literals, the structure of the document), a condition is a
-  mistake: a warning or an error. `$l[0]` is a warning.
-- **From values that can change** (inputs, references, which case or option is active, a random
-  choice), it is an info. `$l[$i]` with `i` = 0 is an info.
+  mistake: a warning, or an error by DIAGNOSTICS-2.1.
+- **From a value that can change**, it is an info. Finding the condition only as the document runs
+  doesn't make it an info: a `copyWithState` whose nested choices kept the source's is a warning,
+  since the author should write `copy` (COPIES-1.3).
 
-Run-time detection alone does not make a diagnostic an info. D33's warning about a
-`copyWithState`'s nested choices is found only at run time, but stays a warning, because the
-author should write `copy` instead.
-
-**Done by #2495** (closing #2422): every warning call site was classified as authored,
-value-driven or both. Where one check covers both, the level is decided by where the offending
-value comes from. No codes changed. Value-driven conditions now give infos: `w0104` for
-`$l[$i]` with `i` from an input, `w0100`, `w0027`, `w0040`, `w0126` and the other sampling,
-geometry, chart and function codes, `w0072` for a collect from a case whose condition can
-change, and `w0043` for an action's target that holds nothing now. `$l[$i]` of a literal `i`
-stays a warning.
-
-**What "can change" means (Tier 2).** One definition, also used by D39's CHOICES-2.1. A value can
-change when it is, or reads:
-- an input, an answer, a slider, or a random choice;
-- **anything the reader can write to:** what a `bindValueTo` references; an input's value child
+**A value can change** when it is, or reads:
+- an input, an answer, a slider or a random choice;
+- anything the reader can write to: what a `bindValueTo` references; an input's value child
   (`<mathInput>$a</mathInput>` writes `a`; `prefill` and a label don't); the target of
-  `<updateValue>`, `<animateFromSequence>` or `<callAction>`; everything in a `<graph>` that
-  isn't fixed, with what it references, except that a component whose only location is its
-  `anchor` (a `<number>`, `<math>`, `<m>`, `<text>`, `<label>`, `<image>`, an input or a button)
-  is dragged only to place it, which writes its `anchor` (and what a written `anchor`
-  references), not its value (#2576); a `<spreadsheet>` that isn't fixed. `fixed` (and
-  `fixLocation` for a location) stops a write;
-- state a reader sets by an action (opening a hint, solution or section; playing a video);
+  `<updateValue>`, `<animateFromSequence>` or `<callAction>`; everything in a `<graph>` that isn't
+  fixed, with what it references; a `<spreadsheet>` that isn't fixed. `fixed` (and `fixLocation`
+  for a location) stops a write. A `<number>`, `<math>`, `<m>`, `<text>`, `<label>`, `<image>`,
+  input or button whose only location is its `anchor` is dragged only to place it, which writes
+  the `anchor`, not its value;
+- state a reader sets by an action (opening a hint, a solution or a section; playing a video);
 - what a composite makes, when its choice can change (a case's `condition`, a repeat's `for`).
 
-What is written in place is the author's even when a reader can drag it; the write index is
-consulted only for what a reference reaches. Code: `buildReaderWritableIndex` in
-`W/utils/readerWritable.ts`, `canChange` in `W/utils/decidedByDoenetML.ts`, and the
-`decidedByDoenetML` and `contentDecidedByDoenetML` dependencies. The approximations lean to
-info: a whole write target's subtree counts as writable, `fixed="$b"` counts as not fixed, a
-`fixed="false"` under a fixed ancestor counts as writable, and a reference from inside a graph
-that isn't fixed is writable. New ways a reader can write must be added to the index.
+What is written in place is the author's, even when a reader can drag it: only what a reference
+reaches is judged by what can change. Only the attributes of the value decide the level: a style,
+display or rounding attribute, `hide` or `fixed` written with a changing value
+(`<number displayDigits="$n">`) leaves a warning a warning.
 
-**Known violations:**
-- `doenet-w0181`, past the end of a repeat whose count is a value, on a bare reference
-  (postponed to the new core; #1499, #2281); `w0125` and the per-descendant PreFigure codes
-  (`w0085`, `w0099`, `w0170`, `w0172`) keep their level;
-- **fixed by #2547** (#2506 items 1, 4, and 2–3 in part):
-  - a restored `<selectRandomNumbers>` reports what its parameters give; `w0072` comes back when a
-    case goes inactive again (an inactive source collects nothing, as on a reload); `resample()`
-    and a tag of an iteration that isn't there were already right;
-  - an authored warning in a case, option or iteration is a warning, not an info: `canChange`
-    passes through the composites that hold written content (`writtenInPlaceCanChange`), and a
-    value in a template stays an info;
-  - an authored warning given as a condition stays once its component has been shown;
-  - `i0048` for an invalid **primitive** attribute is a warning (`<slider type="banana"/>`);
-  - only attributes of the value decide the level (`ATTRIBUTES_NOT_OF_THE_VALUE`: style, display
-    and rounding attributes, `hide`, `fixed`, …), so `<number displayDigits="$n">` is a warning;
-  - `w0181`/`w0188` follow the value when the index or the case shown comes from one (infos), and
-    stay warnings when the DoenetML decides them;
-- **left** (#2506): a warning a component decides (`w0027`, `w0144`, sampling, geometry and chart
-  codes) in content never made isn't reported until shown (CHOICES-2.8; it needs content built without
-  showing it, as the cells core does); `i0048` for an attribute **component** written as a literal
-  (`<sampleRandomNumbers type="banana">`) stays an info, since a reader can write to it;
-  `ATTRIBUTES_NOT_OF_THE_VALUE` is a denylist, so an attribute it doesn't list still decides the
-  level, leaning to info.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathList name="l">1 2 3</mathList><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
+| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
+| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing; **warning** `w0126` at the tag |
+| `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | samples nothing; **info** `w0126` at the tag |
+| `<slider type="banana"/>` | a number slider; **warning** `i0048`: "Invalid value `banana` for attribute `type`, using value `number`" |
 
-**A value-driven diagnostic tracks the value.** It follows from DIAGNOSTICS-2.1 and DIAGNOSTICS-2.2: an info
-explains why nothing shows now, so it appears when the condition starts and goes away when it
-ends. While the condition holds there is one of it. Done by #2444 (B33, closing #2442):
-- a component reports what a condition gives now (`setConditionDiagnostics` in
-  `DiagnosticsManager`), and `[]` withdraws it. A condition that nothing re-evaluates is watched
-  (`watchCondition`) and decided again before each renderer update;
-- a diagnostic is shown only while its component is shown, so not inside content a composite
-  withholds, such as a case that isn't chosen. Content hidden with `hide` still counts as shown;
-- a diagnostic is withdrawn when its component is deleted;
-- **a `copy` keeps the diagnostic it was made with**, as it keeps what it shows (COPIES-1.2), through
-  a reload too.
+**Exceptions.**
+- **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
+  what is written there is still the author's.
+- **When it isn't clear whether a value can change, the level leans to info.** A false info costs
+  less than a false warning on a document that is fine. So a whole write target's subtree counts
+  as writable, `fixed="$b"` counts as not fixed, and a reference from inside a graph that isn't
+  fixed counts as writable.
 
-**Known violations:** `doenet-w0181`, past the end of a repeat that shrank, is still decided in
-`RefResolutionDependency` and reported only after a reload (#1499). Since #2495 a state-variable
-definition can return `conditionDiagnostics`, so the chart, counting and list-index call sites
-follow their values too. **Fixed by #2724** (part of #958): `<intersection>`'s `w0055` (more than
-two items) was made in `calculateReplacementChanges` and never withdrawn; it is now a condition
-diagnostic, decided again with the replacements, and its level follows DIAGNOSTICS-2.2 (an info when an
-item can come to be other content or comes from a composite whose count can change, a warning
-when the items are written). No other composite makes a diagnostic from a value of its own there.
-**Left:** the editor's `initialDiagnostics` are never decided again (#2729).
+**Why.** A warning asks the author to change something. A document that waits for its reader to
+type has nothing to change, so its diagnostics are infos.
 
-Decided in D35.
+**Related.** DIAGNOSTICS-2.1, DIAGNOSTICS-2.9, CHOICES-2.1.
+
+**Status.** Known violations: #2506 (an attribute component written as a literal, warnings a
+component decides in content never made), #1499 (`w0181` past the end of a repeat).
 
 ---
 
 ## What a diagnostic says, and where
 
 ### DIAGNOSTICS-2.3: a diagnostic names what the author wrote
-- A reference is quoted whole, as written: `$l[0]`, not `$l`, and `$$f(2)` (#2410, #2419).
-- Tags and attributes are the author's, not internal ones (`_copy`, `_repeatValueList`, `s[2]`).
-- An error says why and what to write instead. D32's extend errors are the model: "A `<repeat>`
-  makes its content from `for`. An `extend` shows the same content as `$r2`, so it can't change
-  `for`. … To make a new `<repeat>` with a different `for`, use `copy`." The message is how
-  authors learn the rule, so it is part of the rule.
 
-**Known violations:**
-- `<p name="p" copy="$p"/>` reports an internal `<_copy>` (NAMES-1.7);
-- fixed by #2542: `<repeat for="">` gave an uncoded "Invalid empty attribute for"; an empty attribute
-  that needs a value is now `doenet-e0072`.
+**Rule.** A diagnostic quotes a reference whole, as written, and names the author's tags and
+attributes, never internal ones. An error says why, and what to write instead. Its message is how
+an author learns the rule, so it is part of the rule.
 
-Since #2482 a function reference is quoted whole after an index (`$$f[2](2)`), and a missing
-function's arguments are resolved for their own diagnostics: `$$f($a)` reports both (#2434).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathList name="l">1 2 3</mathList><p>$l[0]</p>` | `e0104`: "`$l[0]` names nothing: an index written as a number must be a whole number from 1." |
+| `<p>$$f(2)</p>` | `e0104`: "`$$f(2)` names nothing: no component named `f` can be reached from where it is written. …" |
+| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | `e0056`: "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`." |
 
-### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote the cause
-A reference's diagnostic is marked at the reference, also inside an `extend` or `copy`
-attribute (#2410). An extend's error is marked on the extend (#2409). A cycle is marked at the
-components involved, not reported as one message with no location (D14, #2418).
+**Related.** DIAGNOSTICS-2.4.
 
-Since #2482 (closing #2449, B38), a reference to a component in error reports nothing more: the
-error is reported once, at its cause, also at run time when a case holding it becomes active. A
-copy of a component holding an error shows it without reporting it again.
+**Status.** Known violations: #2854 (`w0203` says a `<mathList>` holds numbers; `w0193`'s,
+`e0095`'s and `w0191`'s advice in some options), #2857 (the article in `e0106`'s and `w0200`'s
+messages).
+
+### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
+
+**Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
+`copy` attribute; an attribute; or the tag. A cycle is marked at the components on it. An error is
+reported once, at its cause. A reference to a component in error, or a copy of content holding
+one, shows the blank or the box again but reports nothing more.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math extend="$nothing"/>` | `e0104` at `$nothing` |
+| `<math foo="1">x</math>` | `e0004` at `foo="1"` |
+| `<math name="a">$b</math><math name="b">$a</math>` | two `e0005`, at `$b` and at `$a` |
+| `<math name="m"><bogus/></math><p>$m</p>` | one `e0002`, at `<bogus/>`; the `<p>` shows `＿` |
+| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the box |
+
+**Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
+
+**Status.** Open: #2857 (whether a tag made with a blank for a reference in error also reports what
+the blank does to it).
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
-The component in error shows the error in its place, or beside it when what it can still show is
-shown (DIAGNOSTICS-1.2: every error shows as a box). The rest of the document
-renders. A reference to a component in error is missing (VALUES-1.2): it shows a blank `＿`, and
-reports nothing more. The error is reported once, at its cause (DIAGNOSTICS-2.4, #2449).
 
-**Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
-`<feedback>` or table cell holding a `<p>`), the tag is made with a blank in the error's place, and
-the error is shown once, right after the outermost such tag, in the nearest tag that can show it,
-or below a `<graph>`. Content made in its parent's place (a case, an option, a repeat's template,
-a `<group>`) shows it where it is made, so a case not shown shows nothing until it is, though the
-error is reported at load (DIAGNOSTICS-1.1). Decided December 2026 on review of #2855, which does it for
-`e0104`–`e0106`. **Known violation** (#2857): other errors there (`<bogus/>`, `e0093`, `e0100`)
-still make the whole tag the error.
+**Rule.** The component in error shows its box in its place, or beside what it can still show
+(DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
+missing (VALUES-1.2) and shows `＿`.
+- **Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
+  `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
+  the box follows the outermost such tag, in the nearest tag that can show it, or below a
+  `<graph>`.
+- **Content made in its parent's place** (a case, an option, a repeat's template, a `<group>`)
+  shows its box where it is made.
+- **A cycle**, found at load or by the load's backstop, is `e0005` at a component on it, and the
+  rest renders (NAMES-1.7).
 
-**Known violations:**
-- **fixed by #2625** (D57): a state-variable cycle thrown while the document loads is rebuilt as
-  `e0005` at one authored node, and the rest renders; since #2639 (D61), up to five independent
-  cycles at load. **Left:** a cycle after an update or first reached after load still stops the
-  document (D14, NAMES-1.7, for the cells core);
-- a loop where no composite can be singled out still stops the document (#2425);
-- **fixed by #2780** (#2738 item 2): an unknown tag (or any child in error) inside a `<graph>` or
-  `<point>` made the whole graph or point the error; the graph is drawn and shows the error below
-  it. **Left (#2857):** a `<bogus/>` in a graph's `<annotations>` or `<legend>` still makes the
-  whole `<annotations>` or `<legend>` the error, dropping its other children;
-- **fixed by #2724:** `<constrainToAngles>` and `<attractToAngles>` stopped the document at load
-  (never ported to the current core); they now work, with a `center` attribute for the old
-  `<point>` child (#1957). `<collaborateGroups>`, `<collaborateGroupSetup>`, the inputs'
-  `collaborateGroups` attribute and `<randomizedTextList>` are deleted, so they are `e0002`/`e0004`
-  and the rest loads (#1958, #1959). A math operator with a complex `<number>`
-  (`<sum><number>2+3i</number></sum>`) computes as it does for the same `<math>`s (#2207). **Left
-  (#2729):** angle constraints on a curve's control vectors, and `°` in a math. The two are not
-  documented until they are verified in a `<curve>` with Bézier controls (decided December 2026);
-- **fixed by #2574** (closing #2536): an unknown name in `variantsToInclude` or
-  `variantsToExclude` is ignored with **`doenet-e0079`** at the attribute, and the document loads
-  with the other names (every variant, if `variantsToInclude` names none). A name past the unique
-  variants is not a variant. **Fixed by #2610** (closing #2579, D47 decision 1): `<variantControl>`
-  never stops the document. Valid names that exclude every variant are **`doenet-e0087`** (every
-  variant is included); a repeated name in `variantNames` is **`doenet-e0086`** (the first is
-  kept); an empty `variantsToInclude` is `e0072` (ignored); a reference in any of its attributes
-  is **`doenet-e0085`** (the reference is ignored, the text beside it kept); a `<problem>`'s
-  `<variantControl>` is followed, with unique variants, whether or not the document's variants
-  are unique. **Fixed by #2616:** `numVariants=""` is `e0072` (ignored), and a `<variantControl>`
-  made with `extend`, `copy` or `copyWithState` is **`doenet-e0088`**. **Fixed by #2635:**
-  `numVariants="abc"` is **`doenet-e0089`** (not a number, ignored); a numeric character
-  reference in any attribute (`&#x33;`) is decoded; a reference to a `<variantControl>` (`$vc`,
-  `$vc.numVariants`) names nothing, with **`doenet-w0199`** saying it shows nothing and its
-  attributes can't be read. `<lorem generateParagraphs="$s.sectionNumber"/>` is no longer a false
-  `e0005`. **Fixed by #2640:** `e0065` for `<text extend="$vc"/>` no longer advises writing `$vc`;
-- **fixed by #2641:** an attribute read at load written with a reference (`sortByProp="$t"`,
-  `<sort type="$t">`) on a tag made with `extend`, `copy` or `copyWithState` stopped the document;
-  it is now **`doenet-e0090`** at the attribute, and the rest loads. An attribute with no value
-  there (`e0072`) is caught the same way, though still marked at the tag (#2647);
-- **fixed by #2573:** a reference to a component in error reports nothing more (no `w0104` for
-  `$x.bar` of an `_error`);
-- **fixed by #2609:** a document with millions of unique variants loads in any variant (it ran out
-  of memory in variant 2: each unique variant is now computed at its index, not by listing every
-  one before it); a composite after a section reading the section's `sectionNumber`
-  (`<selectRandomNumbers mean="$s.sectionNumber"/>`, `<sequence to=…>`), and a tag extending a
-  section's number written before the section, load (a number depends only on what comes before
-  it); an `<updateValue>` on a `<textInput>` without `type` no longer throws (the update is still
-  silent: D54, #2607);
-- **fixed by #2618** (#2614 items 1–2): a `<document>` with an attribute it doesn't have loads,
-  with `e0004` (or `e0003`) at the attribute, which is ignored; a composite before a section can
-  read the section's number when, by the DoenetML, it can make no section, and a genuine cycle is
-  `e0005` at load (NAMES-1.7). Since #2625 (D57) a cycle the check misses is rebuilt as `e0005`, and
-  since #2639 (D61) the section-number edges give no false `e0005`;
-- fixed: `bindValueTo` of a `<subsetOfRealsInput>` (B24, #2484), `<text extend="$cc"/>` of
-  bare-text cases (B23, #2447), and a reload restoring a value to a component of another type
-  (B36, #2481).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p>a <bogus/> b</p><p>c</p>` | `a`, a box, `b`; then `c` |
+| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, a box after the math, then `c`; `e0104` at `$nothing` |
+| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two boxes, then `c`; `e0005` at `$b` and at `$a` |
+| `<answer><award credit="$typo">x</award></answer>` | a working answer, then a box; `e0104` at `$typo` |
+
+**Exceptions.** What the rest of a tag does with `＿` in an attribute (the credit
+`<award credit="$typo">` gives, whether `hide="$typo"` hides) is not specified: the error must be
+fixed, so no test depends on it.
+
+**Why.** One mistake shouldn't hide the rest of the document from an author who is fixing it, or
+from a reader.
+
+**Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
+
+**Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
+the whole tag the error: `<math>1 + <bogus/></math>` is one box; a `<bogus/>` in a graph's
+`<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
+cycle after an update, or one where no composite can be singled out, still stops the document).
 
 ### DIAGNOSTICS-2.6: the diagnostics are the same after a reload
-A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
 
-**Known violations:**
-- an authored warning that a component decides, once shown and then hidden, is kept, but a reload
-  with it hidden doesn't report it (#2506; it goes with CHOICES-2.8 at load);
-- an index past the end of a repeat that shrank adds a diagnostic only after a reload (#1499).
-  Under DIAGNOSTICS-2.2 it is an info, reported the same way before and after. On a tag it is info
-  `doenet-i0054` since #2447, which follows the index. A bare reference still has the late
-  `w0181`: its info was postponed to the new core (#2281), because deciding it again after every
-  update cost too much (REFERENCES-1.1);
-- a copy that made nothing is not held in a save, so a reload can report a different info for
-  why it shows nothing, when its source's case changed (B37, from #2443).
+**Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
+| `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
+
+**Related.** SAVING-2.1, DIAGNOSTICS-2.9.
+
+**Status.** Known violations: #2506 (a warning a component decides, shown and then hidden, isn't
+reported after a reload with it hidden), #1499 (an index past the end of a repeat that shrank),
+#3071 (a copy that made nothing can explain why with another info after a reload).
+
+---
+
+## Which conditions are errors
+
+### DIAGNOSTICS-2.7: a reference the DoenetML proves can never give anything is an error
+
+**Rule.** A reference that, by the DoenetML alone, can never give anything is an error at the
+reference, decided at load, bare or on a tag. That covers a name with no referent (a typo), an
+ambiguous name, a property the component doesn't have, a literal index below 1 or past an end the
+DoenetML fixes, an index into a group of several, a name or property after a collection, and a
+name or index whose meaning depends on the branch shown (CHOICES-1.5). A reference that may give
+something as the document runs is missing instead, with an info or a warning (DIAGNOSTICS-2.2): an
+index past the end of a list whose length can change, an index from an input, a case or iteration
+not made yet.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math name="mass">2</math><p>$mas</p>` | `e0104` at `$mas`: "… Check its spelling, or give the component it should name that name." |
+| `<section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>` | `e0105` at `$x`: "more than one component has that name where it is written" |
+| `<math name="m">x</math><p>$m.foo</p>` | `e0106` at `$m.foo`: "a `<math>` has no property `foo`" |
+| `<mathList name="l">1 2 3</mathList><p>$l[0]</p>` | `e0104` at `$l[0]` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
+| the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
+| `<math extend="$nothing"/><p>c</p>` | `e0104` at `$nothing`, a box in place of the math; then `c` |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error: `＿`, since the length can change |
+
+**Exceptions.**
+- Wrong content inside a tag that is still made is not covered: an invalid child is a warning
+  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.1).
+- Where the load can't tell, the reference stays a warning or an info: a false error is worse than
+  a missed one.
+
+**Why.** An error is for DoenetML that can't do anything reasonable as written. A reference that
+can never give anything is such DoenetML, as much as one whose meaning changes with the branch
+shown.
+
+**Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.1, VALUES-1.2, NAMES-1.2, NAMES-1.3, CHOICES-1.5, LISTS-1.3.
+
+**Status.** Known violations: #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
+is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
+so are the other forms of an index or a name after a property or collection.
+
+### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
+
+**Rule.**
+- **An attribute the tag doesn't have** is error `e0004` at the attribute, whether the tag is
+  written plainly or with `copy`, `copyWithState` or `extend`. The tag is made as if the attribute
+  weren't written, and a box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
+  declare is the same.
+- **An attribute ignored in deference to another** is a warning at the ignored one: one that
+  overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
+- **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
+  warning saying which mode reads it (`w0217`), never silence.
+- **An attribute an `extend` can't apply** follows REFERENCES-1.9.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<math foo="1">x</math>` | shows `x`; `e0004` at `foo="1"` |
+| `<math name="m">x</math><math copy="$m" foo="1"/>` | shows `x` twice; `e0004` at `foo="1"` |
+| `<module name="m"><moduleAttributes><math name="a">1</math></moduleAttributes><p>$a</p></module><module extend="$m" b="2"/>` | the module is shown twice; `e0004` at `b="2"` |
+| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
+| `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
+
+**Exceptions.** An attribute the tag has, written with a value it can't read, is not settled:
+`<list type="banana">` is error `e0099`, `<math simplify="banana">` is warning `i0048` with the
+default used, and `<number displayDigits="abc">` is silent (#3072).
+
+**Why.** An attribute the tag doesn't have can do nothing reasonable, so it is an error. Making the
+tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
+
+**Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5, REFERENCES-1.9, COPIES-1.9.
+
+**Status.** Holds, except the box (DIAGNOSTICS-1.2, #2825). Open: #3072.
+
+---
+
+## Diagnostics over time
+
+### DIAGNOSTICS-2.9: a diagnostic about a value follows the value
+
+**Rule.** An info explains why nothing shows now, so it appears when its condition starts and goes
+away when the condition ends. While the condition holds there is one of it. A diagnostic is
+reported only while its component is shown, so not inside content a composite withholds, such as a
+case that isn't chosen; content hidden with `hide` still counts as shown. A diagnostic goes when
+its component is deleted.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathList name="l">1 2 3</mathList><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | info `w0104` at `$l[$i]`; typing `2` shows `2` and removes it; typing `0` brings it back, once |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`; checking `b` removes it; unchecking brings it back |
+
+**Exceptions.** A `copy` keeps the diagnostic it was made with, as it keeps what it shows
+(COPIES-1.1), through a reload too.
+
+**Related.** DIAGNOSTICS-2.2, DIAGNOSTICS-2.6, COPIES-1.1.
+
+**Status.** Known violations: #1499 (`w0181`, past the end of a repeat that shrank, is reported
+only after a reload), #2729 (the editor's diagnostics from load are never decided again).
+
+---
+
+## Tier 3
+
+- **A code's letter is the level it was first raised at.** Each place that reports a code picks
+  its level (`packages/i18n/README.md`), so `doenet-w0104` can be an info and `doenet-i0048` a
+  warning. A new core may renumber, as long as each condition keeps one code.
+- **A load that would stop on a cycle is rebuilt** with one more component on the cycle made
+  `e0005`, up to five times, and only then stops. The cap is the JavaScript core's; the rule
+  is DIAGNOSTICS-2.5.
+- **An error the JavaScript core reports after load** fails a test (`errorsAfterLoad`), and in
+  production is reported as a warning, with `＿` in place of the component. It is how the core
+  enforces DIAGNOSTICS-1.1 on itself, not a behavior an author sees.

@@ -30,7 +30,7 @@
  *   Of what a composite reads to expand, only what decides how many
  *   components it makes is an edge, not what chooses which case it shows
  *   (a `condition`): such a cycle can only flip a case, so it is left to
- *   the run time and the load backstop (D61 decision 1, `countEdges` in
+ *   the run time and the load backstop (DIAGNOSTICS-2.5, `countEdges` in
  *   `referenceCycles.ts`).
  *
  * Both read the one mark, so what the numbering waits for when the document

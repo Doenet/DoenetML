@@ -1,6 +1,6 @@
 /**
  * How many entries a list the author writes (`<mathList>1 2</mathList>`)
- * holds, as far as the DoenetML decides it (DIAGNOSTICS-1.1, D38, #2463). It decides
+ * holds, as far as the DoenetML decides it (DIAGNOSTICS-1.1, #2463). It decides
  * whether a scalar tag made from the list (`<math extend="$ml"/>`), which
  * needs it to hold one entry, is an error (`doenet-e0064`):
  *

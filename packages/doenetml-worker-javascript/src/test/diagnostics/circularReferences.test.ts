@@ -33,7 +33,7 @@ vi.mock("hyperformula");
  * `utils/dast/referenceCycles.ts`): an index into a composite or a list of
  * values (`$a[1]`) reads what it is made from, its attributes, so the
  * reference in the attribute is an error, `doenet-e0005`, where it is
- * written, and the rest of the document renders (D14, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
+ * written, and the rest of the document renders (DIAGNOSTICS-2.5, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  *
  * The shapes are gathered here rather than spread over the component suites
  * because none of them is about the component: they all fail at the same step
@@ -193,7 +193,7 @@ function errorsAt(core: any) {
  * found when the document loads, from the references the resolver resolved
  * (`utils/dast/referenceCycles.ts`): it is an error, `doenet-e0005`, at
  * where the reference is written, one at each reference on the cycle, and
- * the rest of the document renders (D14, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
+ * the rest of the document renders (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  *
  * So is a cycle through an input's `prefill` (#2473).
  *
@@ -343,7 +343,7 @@ describe("Circular references through children and extend @group2", async () => 
 /**
  * Reference cycles are decided when the document loads, from what is written
  * in every branch, so the same errors are there before and after a reader
- * changes which branch is shown (DIAGNOSTICS-1.1, D38). Doenet/DoenetML#2439 and the
+ * changes which branch is shown (DIAGNOSTICS-1.1). Doenet/DoenetML#2439 and the
  * state-variable cycles of #2463.
  */
 describe("Reference cycles decided at load @group2", async () => {
@@ -793,7 +793,7 @@ describe("Reference cycles decided at load @group2", async () => {
  * only when it was reached; each is now decided when the document loads, an
  * error at each reference on the cycle, whether or not the branch holding it
  * is shown, while the rest renders, and nothing new appears when a reader
- * changes the case (D14, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-1.1).
+ * changes the case (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-1.1).
  */
 describe("Cycles through a property, an attribute, an index or a branch name, decided at load @group2", async () => {
     it(
@@ -2092,7 +2092,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
 });
 
 /**
- * Doenet/DoenetML#2654 items 1–3, decided at load (D14, NAMES-1.7, DIAGNOSTICS-2.5,
+ * Doenet/DoenetML#2654 items 1–3, decided at load (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.5,
  * DIAGNOSTICS-1.1).
  */
 describe("Cycles through what a container holds, through fixed, and a copy in its own label @group2", async () => {
@@ -2507,7 +2507,7 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
 
 /**
  * Cycles the load-time check does not find yet. Each stopped the document
- * when it was reached; since D57 (#2623 item 1), one reached as the document
+ * when it was reached; since DIAGNOSTICS-2.5 (#2623 item 1), one reached as the document
  * loads is caught by the run-time backstop (`loadCycleBlame.ts`), and the
  * reference that closes it is `doenet-e0005` where it is written, with the
  * rest rendered. A number reading a property of itself that is not listed
@@ -4109,7 +4109,7 @@ describe(
 /**
  * An index into a list holding a list (a `<sequence>`, a reference to a
  * list), and the entries counted at load (Doenet/DoenetML#2699 items 1–2),
- * found by the load check itself: with the run time's backstop off (D57), a
+ * found by the load check itself: with the run time's backstop off (DIAGNOSTICS-2.5), a
  * cycle it missed would stop the document.
  */
 describe("An index into a list holding a list, decided at load @group2", async () => {
@@ -4215,7 +4215,7 @@ describe("An index into a list holding a list, decided at load @group2", async (
     // An entry of a text list read as a math (a math input's prefill) is
     // read through the maths of every entry, which the load check does not
     // see (Doenet/DoenetML#2699, its comment's item 7): the cycle through
-    // the input is found when the document runs (D57). With a sequence
+    // the input is found when the document runs (DIAGNOSTICS-2.5). With a sequence
     // among the children, the load check read the whole list before the
     // list placed an entry by the counts of the children before it.
     it("a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input, is found when the document runs", async () => {

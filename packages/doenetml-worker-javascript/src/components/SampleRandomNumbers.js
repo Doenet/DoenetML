@@ -158,7 +158,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
 
         // Each parameter below is read only by the distributions it names in
         // `appliesOnlyWhen`; written with another `type`, it does nothing, and
-        // is warned of at load (`doenet-w0217`, D76). They are the parameters
+        // is warned of at load (`doenet-w0217`, DIAGNOSTICS-2.8). They are the parameters
         // `sampleFromRandomNumbers` and the moments read for each type.
         attributes.type = {
             highlighted: true,

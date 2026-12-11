@@ -1,5 +1,5 @@
 /**
- * Reference cycles decided at load, from the DoenetML alone (D14, NAMES-1.7,
+ * Reference cycles decided at load, from the DoenetML alone (DIAGNOSTICS-2.5, NAMES-1.7,
  * DIAGNOSTICS-1.1). A reference whose value depends, through what is written, on the
  * reference itself is a circular dependency: the reference is an error
  * (`doenet-e0005`) at where it is written, and the rest of the document
@@ -154,7 +154,7 @@
  *   composite (`expansionEdges`) is to what its count is made from
  *   (`countEdges`: what it is made from but what only chooses a case, the
  *   `condition` of a `<conditionalContent>` or a `<case>` and the
- *   `selectWeight` of an `<option>`, D61 decision 1), to the index
+ *   `selectWeight` of an `<option>`, DIAGNOSTICS-2.5), to the index
  *   of a reference and the expansion of what it is of (and, for an item of
  *   a repeat or a select, `$r[1]`, of the composites written in the item,
  *   though not to its values), to the expansion of
@@ -173,7 +173,7 @@
  * dependency when the document ran before the cycle was decided at load: a
  * property or attribute not listed is not an edge, and a cycle through it is
  * still reported when it is reached: at load, by the run-time backstop, which
- * builds the document again with one node on it as `doenet-e0005` (D57,
+ * builds the document again with one node on it as `doenet-e0005` (DIAGNOSTICS-2.5,
  * `loadCycleBlame.ts`), and after load, by stopping the document.
  *
  * Every reference in a strongly connected part of that graph with an edge
@@ -196,14 +196,14 @@
  * reported when it is reached, as above (Doenet/DoenetML#2515).
  *
  * The edges from a reference to a section's number are a prediction of what
- * the run time waits for. D57 makes it an optimization: a cycle it misses is
+ * the run time waits for. DIAGNOSTICS-2.5 makes it an optimization: a cycle it misses is
  * caught by the backstop, so it should err toward a missing edge rather than
  * an extra one, which is a false `doenet-e0005`. A cycle through what a
  * composite counts (`<repeatForSequence to="$s.sectionNumber">`) runs away
  * without throwing, so only the edge stops it; a cycle through what chooses
  * a case can only flip it, so it has no edge, and the run time settles,
  * reports a loop at the composite, or throws and the backstop catches it
- * (D61 decision 1). A generated test checks it against the run time
+ * (DIAGNOSTICS-2.5). A generated test checks it against the run time
  * (`T/diagnostics/sectionNumberingDifferential.test.ts`, with
  * `setSectionNumberEdges`).
  */
@@ -254,7 +254,7 @@ let sectionNumberEdgesOn = true;
  * Turn on or off the edges from a reference to a section's number to what
  * its numbering waits for, returning what it was. For tests only: the
  * generated differential test runs a document with them off, so the run
- * time alone decides whether it is a cycle (D57).
+ * time alone decides whether it is a cycle (DIAGNOSTICS-2.5).
  */
 export function setSectionNumberEdges(on: boolean): boolean {
     const was = sectionNumberEdgesOn;
@@ -740,7 +740,7 @@ const BRANCH_ATTRIBUTES_READ: Record<string, string[]> = {
  * them: the `condition` of a `<conditionalContent>` (the sugar for one
  * case). Lower case. With the attributes of its branches
  * (`BRANCH_ATTRIBUTES_READ`), they are not read by its count (`countEdges`,
- * D61 decision 1).
+ * DIAGNOSTICS-2.5).
  */
 const CASE_CHOICE_ATTRIBUTES: Record<string, string[]> = {
     conditionalContent: ["condition"],
@@ -811,7 +811,7 @@ function referenceOf(copy: SerializedComponent) {
 
 /**
  * What a load that stopped on a circular dependency blamed, for the rebuild
- * (D57, `blameLoadCycle`): the authored node blamed and the authored nodes
+ * (DIAGNOSTICS-2.5, `blameLoadCycle`): the authored node blamed and the authored nodes
  * on the cycle. `made` is set to the component the cycle check made the
  * error.
  */
@@ -844,7 +844,7 @@ export function breakReferenceCycles({
     branchReads?: Map<SerializedComponent, BranchRead>;
     /**
      * What each load that stopped on a circular dependency blamed, when it
-     * is rebuilt (D57, D61 decision 2, `blameLoadCycle`), in the order
+     * is rebuilt (DIAGNOSTICS-2.5, `blameLoadCycle`), in the order
      * blamed, each made `doenet-e0005` as though found on a cycle, whatever
      * its type.
      */
@@ -1049,7 +1049,7 @@ export function breakReferenceCycles({
     /**
      * The first reference to the number of a section in `onCycle`, in
      * document order, among the components `onCycle` and the references
-     * written in their attributes (D57, rule 1), if there is one. Of a
+     * written in their attributes (DIAGNOSTICS-2.5, rule 1), if there is one. Of a
      * component whose state variables on the cycle are known
      * (`variablesOnCycle`), only the attributes the cycle runs through, those
      * with a state variable on it (`a`, or `__a_…` of an expression
@@ -1346,7 +1346,7 @@ export function breakReferenceCycles({
      * The node for what the count of the composite `idx` is made from
      * (`countEdges`): how many components its expansion makes, which the
      * number of a section after it waits for, apart from which of its cases
-     * is shown (D61 decision 1). Negative, apart from the other nodes.
+     * is shown (DIAGNOSTICS-2.5). Negative, apart from the other nodes.
      */
     const COUNT = 3 * RESPONSES;
     function countNode(idx: number) {
@@ -1905,9 +1905,9 @@ export function breakReferenceCycles({
      * not known (`<sequence length="$n"/>`) is an edge for every entry: it
      * decides where the entries after it are, may hold the entry, and the
      * list's size, which every entry is read through, reads it. After it, a
-     * child is the entry only for some counts, so is no edge (D75.3, DIAGNOSTICS-1.1:
+     * child is the entry only for some counts, so is no edge (DIAGNOSTICS-2.7, DIAGNOSTICS-1.1:
      * a false `e0005` is worse than a missed one). Such a cycle, when the
-     * document loads, is found by the load's backstop (D57); a `<textList>`
+     * document loads, is found by the load's backstop (DIAGNOSTICS-2.5); a `<textList>`
      * that reads every child when it runs (Doenet/DoenetML#2699 item 7) is
      * found there too.
      *
@@ -2985,7 +2985,7 @@ export function breakReferenceCycles({
      * one of them can only flip a case, so the number of a section waiting
      * for the composite has no edge to it: the run time settles, reports a
      * loop at the composite, or throws, and the load backstop catches it
-     * (D61 decision 1). A cycle through a count (a `<repeatForSequence>`'s
+     * (DIAGNOSTICS-2.5). A cycle through a count (a `<repeatForSequence>`'s
      * `to`, a `<repeat>`'s `for`, a `<select>`'s `numToSelect`) can run away
      * without throwing, so only this edge stops it.
      */
@@ -3232,7 +3232,7 @@ export function breakReferenceCycles({
                     // valid beside `<textList name="t"><text>$x</text>
                     // b</textList>` when `n` is 2. Which entry is decided only
                     // then, so this is no edge; the cycle when `n` is 1 is
-                    // found when it is reached (D57: a missed edge, not a
+                    // found when it is reached (DIAGNOSTICS-2.5: a missed edge, not a
                     // false `e0005`).
                     return [];
                 }
@@ -3834,10 +3834,10 @@ export function breakReferenceCycles({
         }
     }
 
-    // What a load that stopped on a circular dependency blamed (D57). First,
+    // What a load that stopped on a circular dependency blamed (DIAGNOSTICS-2.5). First,
     // a reference to the number of a section on the cycle, itself on the
     // cycle or written in an attribute of a node on it, the first in
-    // document order (D57's rule 1): one written in an attribute
+    // document order (DIAGNOSTICS-2.5's rule 1): one written in an attribute
     // (`hide="$s.sectionNumber=1"`) is compiled into an expression after this
     // check, so the run time's cycle names the component it is in, not it.
     // Else the node blamed, or, if it is no

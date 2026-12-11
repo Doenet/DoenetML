@@ -401,7 +401,7 @@ describe("Every property's type is decided at load (D45) @group4", () => {
 <graph name="g" grid="1 2"/>
 <p name="p">$g.grid</p>
 `);
-        // a property its tag doesn't have: the error at load (D75)
+        // a property its tag doesn't have: the error at load (DIAGNOSTICS-2.7)
         expect(d.warnings).eqls([]);
         expect(d.errors).eqls([
             "doenet-e0106: `$g.grid` names nothing: a `<graph>` has no property `grid`.",

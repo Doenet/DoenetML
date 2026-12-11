@@ -879,8 +879,8 @@ describe("Warning Tests @group4", async () => {
             let diagnosticsByType = getDiagnosticsByType(core);
 
             // `$__s` names nothing, decided by the DoenetML: the error at the
-            // reference (D75), a blank in its place in the attribute, so the
-            // collect is made, with no source, as the first (D76 decision 5,
+            // reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so the
+            // collect is made, with no source, as the first (DIAGNOSTICS-2.8,
             // DIAGNOSTICS-2.5)
             expect(diagnosticsByType.errors.length).eq(1);
             expect(diagnosticsByType.warnings.length).eq(2);

@@ -196,7 +196,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
                 ["p1", "p2", "p3", "p4", "p5"],
             );
             // `$P` names nothing that can be reached from where it is written,
-            // which the DoenetML alone decides: the error, in its place (D75)
+            // which the DoenetML alone decides: the error, in its place (DIAGNOSTICS-2.7)
             expect(texts).eqls({
                 p1: "＿",
                 p2: "1",

@@ -31,7 +31,7 @@ vi.mock("hyperformula");
  *   reported (`doenet-w0100`), as `$n[1]` and `$t[1]` are. So does an index
  *   past the dimensions of any value: `$P[1][1]`, `$M[1][2][3]` (#2438).
  * - An index below 1 written as a number is the error `doenet-e0104` at
- *   load, in its place (D75); past the end is silent (#1499).
+ *   load, in its place (DIAGNOSTICS-2.7); past the end is silent (#1499).
  * - Indices pass through the entries of a list (`$pl[2][1]`).
  * - A `<spreadsheet>` is selected through `cells` (`doenet-w0182`).
  */
@@ -459,11 +459,16 @@ describe("An index into a value with entries @group4", async () => {
 
     it(
         "does not read the entries by a name of their own (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // The entries are reached only by an index, as for any property
             // that is not public: a property the component does not have, which
-            // is the error at load, in its place (#2450, D75).
+            // is the error at load, in its place (#2450, DIAGNOSTICS-2.7).
             for (const reference of [
                 "$mt.__valueEntries",
                 "$mt.__valueEntry1",
@@ -484,7 +489,12 @@ describe("An index into a value with entries @group4", async () => {
 
     it(
         "names nothing below 1, quoting the whole reference (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             for (const reference of ["$mt[0]", "$n[0]", "$t[0]", "$M[0]"]) {
                 const { text, warnings, errors, infos } =

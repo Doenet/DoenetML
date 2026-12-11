@@ -3285,7 +3285,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a run-time reference to a missing component is one empty response", async () => {
                 // `$r[1].m.value` is a reference a copy makes at run time
                 // (`fixedReferent`); its referent `m` is missing (D37: an
-                // index past the end, from a value, D75 item 2), so it
+                // index past the end, from a value, DIAGNOSTICS-2.7), so it
                 // is recorded as a missing boolean, `false`, as `<boolean/>`
                 // is (D52 decision 1). What it names is known only as the
                 // document runs, so the answer's types aren't decided
@@ -3314,7 +3314,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 { tags: [...principle("ANSWERS-1.2"), "changed"] },
                 async () => {
                     // A missing tag (D37; here an index past the end, from a
-                    // value, which may name something later, D75 item 2;
+                    // value, which may name something later, DIAGNOSTICS-2.7;
                     // `$nothing` is an error at load) holds `<T/>`'s value (`false` for a
                     // `<boolean>`), and is recorded as a missing value of its
                     // type (D52 decision 1), as a value reference with nothing to

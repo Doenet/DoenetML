@@ -1304,7 +1304,7 @@ matrix-math-child-ignored = { $reason ->
        *[several] A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.
     }
 
-# Retired (D76, #2675): an attribute the component does not have, written on
+# Retired (DIAGNOSTICS-2.8, #2675): an attribute the component does not have, written on
 # a component with `copy`, `copyWithState` or `extend`, is now the error
 # `attribute-invalid-for-component`, as written without one. Kept so the code
 # keeps its message.
@@ -1636,8 +1636,8 @@ list-math-child-with-commas = { $where ->
         }; for one value such as a tuple, put it in brackets.
     }
 
-# A `<list>`'s `type` names no type of list (D76: an invalid attribute value is
-# an error; D83). The `type` is ignored and the list's type is decided from
+# A `<list>`'s `type` names no type of list: an error here (D83; #3072 asks
+# about other attributes' values). The `type` is ignored and the list's type is decided from
 # what it holds, as if no `type` were written. $type is what the author wrote,
 # and $allowed the keywords a list's type may be (the value types and
 # `content`), each already in double quotes and joined; the tag of an object
@@ -2225,7 +2225,7 @@ list-item-type-unknown = The type of { $kind ->
        *[reference] `{ $item }`
     } can't be read when the document loads, so this `<list>`, which has no `type`, is read as a list of maths. If its items are values, write `type` to say which, such as `<list type="text">`.
 
-## Attributes that do nothing as written (D76)
+## Attributes that do nothing as written (DIAGNOSTICS-2.8)
 
 # An attribute the tag has, written where the tag's mode doesn't read it
 # (`mean` on `<sampleRandomNumbers type="uniform">`). $attribute and $mode are
@@ -3577,7 +3577,7 @@ reference-name-type-changes-with-branch = `{ $reference }` can't be used: `{ $na
 
 # An index into a `<select>` written with no options (`$s[1]`, bare or on a
 # tag): it never picks anything, whatever the variant, so the reference can
-# never give anything (D75), an error at load in its place. $name is the
+# never give anything (DIAGNOSTICS-2.7), an error at load in its place. $name is the
 # select's name when $hasName is `true`. $reference is the reference as
 # written, with its `$`.
 
@@ -3591,7 +3591,7 @@ reference-index-into-select-of-no-options = `{ $reference }` can't be used: { $h
 # or one given only inside a repeat or a select, reached through an index),
 # or a literal index in it is not a whole number from 1 ($kind
 # `index`, `$l[0]`). The DoenetML alone shows it can never name anything
-# (D75), so it is an error at load, shown in its place, bare or on a tag.
+# (DIAGNOSTICS-2.7), so it is an error at load, shown in its place, bare or on a tag.
 # $reference is the reference as written, with its `$`. $suggestion is a name
 # of the document it differs from only in case, when $hasSuggestion is
 # `true`; $name and $suggestion stay as written.
@@ -3605,7 +3605,7 @@ reference-names-nothing = `{ $reference }` names nothing: { $kind ->
     }
 
 # A reference whose name names more than one component where it is written:
-# the DoenetML alone shows it can never name one (D75), so it is an error at
+# the DoenetML alone shows it can never name one (DIAGNOSTICS-2.7), so it is an error at
 # load, shown in its place. $reference is the reference as written, with its
 # `$`.
 
@@ -3613,7 +3613,7 @@ reference-names-several = `{ $reference }` names nothing: more than one componen
 
 # A property the component a reference names does not have, where the tag of
 # that component is written in the DoenetML (`$m.bogus` of a `<math>`, or
-# `$c.creditAchieved` of a `<cascade>`): it can never name anything (D75), so
+# `$c.creditAchieved` of a `<cascade>`): it can never name anything (DIAGNOSTICS-2.7), so
 # it is an error at load, shown in its place, bare or on a tag.
 # $reference is the reference as written, with its `$`; $componentType the tag
 # name and $property the property as written, which stay as written.

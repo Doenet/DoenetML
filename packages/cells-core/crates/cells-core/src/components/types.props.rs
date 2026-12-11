@@ -811,7 +811,7 @@ impl PropType {
     /// The type of `[k]` on a value of this type (ADR 0076 §6): an entry of
     /// a list; a coordinate of a point or a vector; an entry of a math,
     /// itself a math. `None` for a type with no entries (a scalar index is
-    /// an error at load, D75).
+    /// an error at load, DIAGNOSTICS-2.7).
     pub fn entry(self) -> Option<PropType> {
         match self {
             ListOf(t) => Some(Is(t)),

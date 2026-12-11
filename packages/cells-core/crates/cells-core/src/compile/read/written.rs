@@ -1,6 +1,6 @@
 //! Well-formedness on written entries (ADR 0105 §3): a literal index into
 //! an element written with its entries names one of them, or is an error
-//! at load (`cells-no-entry`, D75).
+//! at load (`cells-no-entry`, DIAGNOSTICS-2.7).
 //!
 //! This is a check, not an analysis. It reads two literals the author
 //! wrote, the element's own text and the index, and no fact about a value:
@@ -45,7 +45,7 @@ impl SourceReader<'_> {
 
     /// An error when `index` is a written literal that names none of the
     /// `n` entries element `e` is written with, or holds in cells of its
-    /// own (D75). An index that is not a literal is never one.
+    /// own (DIAGNOSTICS-2.7). An index that is not a literal is never one.
     pub(in crate::compile) fn entry_written(
         &self,
         index: &IndexPlan,

@@ -176,7 +176,12 @@ describe("An index after a property @group4", async () => {
 
     it(
         "a line has no coords, and a math no tuple, which name nothing, an error at load (NAMES-1.3, DIAGNOSTICS-2.1)",
-        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("NAMES-1.3", "DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const { diagnostics } = await check([
                 ["$l.coords[1]", ""],

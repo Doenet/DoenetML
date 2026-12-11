@@ -584,7 +584,11 @@ describe("Document tag tests @group4", async () => {
         "an attribute a document doesn't have is an error at the attribute, and the document loads",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                ...principle(
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.8",
+                ),
                 "internal",
             ],
         },

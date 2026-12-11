@@ -229,7 +229,12 @@ describe("content words follow the document locale @group4", () => {
 
         it(
             "keeps the pre-localization value out of an author's reach, an error at load (DIAGNOSTICS-2.1)",
-            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+            {
+                tags: [
+                    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                    "changed",
+                ],
+            },
             async () => {
                 // The attribute writes to `submitLabelPreLocalize` so the derived
                 // definition can tell an unspecified attribute from a specified
@@ -240,7 +245,7 @@ describe("content words follow the document locale @group4", () => {
             <text name="raw" extend="$a.submitLabelPreLocalize" />
             `;
                 // A property its source's tag does not have is an error at load,
-                // in place of the tag (D75).
+                // in place of the tag (DIAGNOSTICS-2.7).
                 const { core } = await createTestCore({ doenetML: doc });
                 expect(
                     getDiagnosticsByType(core).errors.map(

@@ -1902,7 +1902,7 @@ describe("Label tag tests @group2", async () => {
         async () => {
             // `$tis[$five]` names nothing now and may later, so it is the
             // warning; `$missing`, which names nothing whatever the document does,
-            // is an error at load (D75)
+            // is an error at load (DIAGNOSTICS-2.7)
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <number name="five">5</number>

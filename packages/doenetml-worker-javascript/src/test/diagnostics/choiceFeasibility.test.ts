@@ -783,15 +783,16 @@ describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
                     "DIAGNOSTICS-2.1",
                     "DIAGNOSTICS-2.4",
                     "DIAGNOSTICS-1.1",
+                    "DIAGNOSTICS-2.7",
                 ),
                 "changed",
             ],
         },
         async () => {
             // `$nothing` names nothing in every variant: an error at load
-            // (`doenet-e0104`, D75), at the reference, with a blank in its
+            // (`doenet-e0104`, DIAGNOSTICS-2.7), at the reference, with a blank in its
             // place, so the choice is made and judged with the blank, as with
-            // the attribute written empty (D76 decision 5, DIAGNOSTICS-2.5). Written
+            // the attribute written empty (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5). Written
             // empty (`to=""`), what the choice can select is decided by the
             // DoenetML, so a failure is the choice's own error, not an info.
             // (Two errors for one cause, as on main with the warning: found,

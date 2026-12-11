@@ -1,6 +1,6 @@
 /**
  * Whether part of a component is decided by the DoenetML alone, rather than
- * by values that can change (D35, D38).
+ * by values that can change (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1).
  *
  * DIAGNOSTICS-2.2: a diagnostic's level follows where its condition comes from. A
  * condition caused by what the author wrote (literals, the structure of the

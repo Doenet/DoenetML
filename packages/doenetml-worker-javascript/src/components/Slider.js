@@ -114,7 +114,7 @@ export default class Slider extends BaseComponent {
         // `from`, `to` and `step` give the values of a slider of numbers; one
         // of texts takes its values from its children, so written with
         // `type="text"` they do nothing, and are warned of at load
-        // (`doenet-w0217`, D76).
+        // (`doenet-w0217`, DIAGNOSTICS-2.8).
         attributes.from = {
             appliesOnlyWhen: { attribute: "type", values: ["number"] },
             description: "Minimum value of the slider's range.",

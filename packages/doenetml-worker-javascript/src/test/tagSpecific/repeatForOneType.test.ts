@@ -200,7 +200,7 @@ describe("a repeat's for holds one type @group4", () => {
                 ["p"],
             );
             // (`$d.text` named a property a `<div>` doesn't have, now the error
-            // at load, D75; what is read here is beside the point.)
+            // at load, DIAGNOSTICS-2.7; what is read here is beside the point.)
             expect(result.errors).eqls([]);
         },
     );
@@ -306,7 +306,7 @@ describe("a repeat's for holds one type @group4", () => {
                 ["p1", "p3", "p4", "p5", "p6"],
             );
             // (A reference that names nothing, a blank item, was one too; it is
-            // now the error in its place, D75.)
+            // now the error in its place, DIAGNOSTICS-2.7.)
             expect(unplacedToo.texts).eqls({
                 p1: "[], [], [], []",
                 p3: "[], []",

@@ -63,11 +63,11 @@
  * items of more than one type (LISTS-2.5), or, with `type` written, an item of
  * another type.
  *
- * An attribute that the list of the decided type doesn't take (D76), such
+ * An attribute that the list of the decided type doesn't take (DIAGNOSTICS-2.8), such
  * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
- * the list is made as if it weren't written (D76 decision 5).
+ * the list is made as if it weren't written (DIAGNOSTICS-2.8).
  *
- * A `type` naming no type of list is an error (`doenet-e0099`, D76), and
+ * A `type` naming no type of list is an error (`doenet-e0099`, DIAGNOSTICS-2.8), and
  * is ignored: the type is decided from the items. So are `integer`,
  * suggesting `type="number"`, a content tag (`p`, `section`), suggesting
  * `type="content"`, and a tag that is neither a value type nor an object
@@ -375,7 +375,7 @@ export function decideListTypesAtLoad({
     /**
      * An attribute `name` of `list` that the list of its decided type
      * doesn't take (one of `taken`) is `doenet-e0004` at the attribute, and
-     * the list is made as if it weren't written (D76 decision 5).
+     * the list is made as if it weren't written (DIAGNOSTICS-2.8).
      */
     function attributeNotTaken(
         list: SerializedComponent,
@@ -607,7 +607,7 @@ export function decideListTypesAtLoad({
     /**
      * Whether `child` is a reference to a property that the component it
      * names doesn't have (`$x.nothere`), which is its own diagnostic
-     * (`doenet-w0104`, D75).
+     * (`doenet-w0104`, DIAGNOSTICS-2.7).
      */
     function namesNoProperty(child: SerializedComponent) {
         if (
@@ -863,7 +863,7 @@ export function decideListTypesAtLoad({
      * text beside its items is only to separate them (commas and blanks,
      * which are left out), else it is an item of another type, `e0076`; an
      * attribute other than those every component has and `asList` is
-     * `e0004` (D76); and content is shown one item after another (`asList`
+     * `e0004` (DIAGNOSTICS-2.8); and content is shown one item after another (`asList`
      * false, unless written, D46 part 1 item 12). With no `found`, an
      * empty `<list>` taking the kind of the collection it is written in,
      * whose first item is `kindOf`: it keeps that kind
@@ -1310,7 +1310,7 @@ export function decideListTypesAtLoad({
                     admits: (item) => reader.typeOf(item) === "content",
                 };
             } else {
-                // an invalid attribute value is an error (D76); the list
+                // an invalid attribute value is an error here (#3072); the list
                 // still decides its type from what it holds
                 diagnostics.push(
                     codedDiagnostic({

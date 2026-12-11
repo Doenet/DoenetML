@@ -432,7 +432,7 @@ ${SOURCES.select.doenetML.replace('name="x"', 'name="s"')}
 
             const diagnosticsByType = getDiagnosticsByType(core);
             // `valueName="w"` is not taken (`doenet-e0056`), so `$w` names
-            // nothing whatever the document does: the error in its place (D75; a
+            // nothing whatever the document does: the error in its place (DIAGNOSTICS-2.7; a
             // warning before)
             expect(diagnosticsByType.errors.map((error) => error.code)).eqls([
                 "doenet-e0104",
@@ -568,7 +568,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         ).eqls(["a", "a", "after"]);
     });
 
-    it("an attribute a <module> does not declare is an error on its extend, as it is not a module attribute (D76)", async () => {
+    it("an attribute a <module> does not declare is an error on its extend, as it is not a module attribute (DIAGNOSTICS-2.8)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
 <module extend="$m" name="e" displayDigits="3" />

@@ -40,7 +40,7 @@ function takeErrors(core?: PublicDoenetMLCore): DiagnosticRecord[] {
 
 /**
  * Fail if a core the test made reported an error after load, and forget the
- * cores. An error is decided at load, from the DoenetML alone (DIAGNOSTICS-1.1, D38),
+ * cores. An error is decided at load, from the DoenetML alone (DIAGNOSTICS-1.1),
  * so one reported after it is a bug: in production it is a warning, and its
  * component is missing.
  *

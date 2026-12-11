@@ -4146,14 +4146,18 @@ describe("Function Operator tag tests @group1", async () => {
         "handle no child (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
                 "internal",
             ],
         },
         async () => {
             // `$nothing` names nothing, decided by the DoenetML: the error
-            // (D75). The derivative, which can't show it, is made with a
+            // (DIAGNOSTICS-2.7). The derivative, which can't show it, is made with a
             // blank, as before, and the error is shown after it in the
             // paragraph (DIAGNOSTICS-2.5).
             let { core, resolvePathToNodeIdx } = await createTestCore({

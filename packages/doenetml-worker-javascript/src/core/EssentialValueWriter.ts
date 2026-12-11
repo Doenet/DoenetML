@@ -1206,7 +1206,7 @@ export class EssentialValueWriter {
                     if (!this.core.diagnosticsManager.loaded) {
                         // While the document loads, a loop is a cycle the
                         // load rebuilds around, blaming one of the
-                        // composites still looping (D57, `blameLoadCycle`).
+                        // composites still looping (DIAGNOSTICS-2.5, `blameLoadCycle`).
                         throw new CircularDependencyError(
                             message,
                             stillQueued.map(

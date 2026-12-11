@@ -65,7 +65,7 @@ pub(crate) enum Step {
     /// A reference that names nothing (no referent, an ambiguous name, a
     /// property the referent's type does not have): it is the missing
     /// value, with an error where it is written that boxes nothing (ADR
-    /// 0046, D75). The one step
+    /// 0046, DIAGNOSTICS-2.7). The one step
     /// of its plan.
     Nothing,
 }

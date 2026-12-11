@@ -1,5 +1,5 @@
 /**
- * The run-time backstop for cycles at load (D57, D14, NAMES-1.7, #2623 item 1).
+ * The run-time backstop for cycles at load (DIAGNOSTICS-2.5, NAMES-1.7, #2623 item 1).
  *
  * The load-time cycle checks (`breakReferenceCycles`, with the section
  * numbering edges of `sectionNumberingAtLoad.ts`) predict what the run time
@@ -10,7 +10,7 @@
  * through the load check's own error path (`breakReferenceCycles`'s
  * `loadCycles`). The rest renders. A rebuild that stops on another cycle is
  * rebuilt again, keeping the nodes already blamed and blaming one more, up
- * to five rebuilds (D61 decision 2), so independent cycles are each an
+ * to five rebuilds (DIAGNOSTICS-2.5), so independent cycles are each an
  * error.
  *
  * The node blamed is, among the authored nodes on the cycle:

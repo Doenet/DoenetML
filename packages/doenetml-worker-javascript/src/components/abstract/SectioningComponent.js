@@ -1861,7 +1861,7 @@ export class UnnumberedSectioningComponent extends SectioningComponent {
     // An unnumbered section (`<proof>`) has no number to include, so it
     // has no `includeAutoNumber` or `includeAutoNumberIfNoTitle`: written,
     // either is an attribute it doesn't have, `doenet-e0004`, rather than
-    // one silently ignored (D76, #164).
+    // one silently ignored (DIAGNOSTICS-2.8, #164).
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
         delete attributes.includeAutoNumber;

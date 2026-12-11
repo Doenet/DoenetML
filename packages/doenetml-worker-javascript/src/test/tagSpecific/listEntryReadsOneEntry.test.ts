@@ -378,10 +378,15 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "a property the entry doesn't have names nothing, as on the entry written alone (#2699) (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // On the entry written alone, the DoenetML proves it names nothing:
-            // the error at load, in its place (D75). After an index, the load
+            // the error at load, in its place (DIAGNOSTICS-2.7). After an index, the load
             // check doesn't yet follow the entry's type, so it is the warning
             // still (#2674 lists it as remaining).
             for (const property of ["xs", "Text", "nothing"]) {

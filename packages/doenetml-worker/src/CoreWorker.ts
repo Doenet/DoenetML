@@ -510,7 +510,7 @@ export class CoreWorker {
                 doenetCore.delete_nodes_from_resolver(node_list);
             }
             // so that a load stopping on a circular dependency is rebuilt from
-            // the resolver as it was before (D57)
+            // the resolver as it was before (DIAGNOSTICS-2.5)
             function saveResolver() {
                 doenetCore.save_resolver();
             }
@@ -770,7 +770,7 @@ export class CoreWorker {
             doenetCore.delete_nodes_from_resolver(node_list);
         }
         // so that a load stopping on a circular dependency is rebuilt from
-        // the resolver as it was before (D57)
+        // the resolver as it was before (DIAGNOSTICS-2.5)
         function saveResolver() {
             doenetCore.save_resolver();
         }

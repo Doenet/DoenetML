@@ -1315,7 +1315,7 @@ export function checkNamesAfterCollectionsAtLoad({
                           itemItself,
                       ) ?? reference),
         };
-        // After a `<list>`, a new tag, it is an error (D75: the DoenetML
+        // After a `<list>`, a new tag, it is an error (DIAGNOSTICS-2.7: the DoenetML
         // proves it gives nothing); after the typed tags, and a property
         // holding several values, a warning for now. It names nothing (a
         // blank, or a missing tag) either way.

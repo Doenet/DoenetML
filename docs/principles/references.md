@@ -55,7 +55,7 @@ hold nothing, the tag is missing while it does:
 
 | Cause | Diagnostic | While it lasts |
 |---|---|---|
-| no referent, an ambiguous name, a property the type doesn't have, a literal index below 1 | the same error as the bare reference (`e0104`–`e0106`, D75, **done by #2855**); the cases of #2674 still open keep the warning (`w0104`, `w0181`) | missing, for good, shown as the error where its parent can show one, else with the error after the tag holding it (with the warning for the cases still open) |
+| no referent, an ambiguous name, a property the type doesn't have, a literal index below 1 | the same error as the bare reference (`e0104`–`e0106`, DIAGNOSTICS-2.7, **done by #2855**); the cases of #2674 still open keep the warning (`w0104`, `w0181`) | missing, for good, shown as the error where its parent can show one, else with the error after the tag holding it (with the warning for the cases still open) |
 | a name or index D74's every-branch rule rejects | the same error as the bare reference (`e0093`–`e0095`, since #2679) | in error |
 | no case active, a `<conditionalContent>` with no `<else>`, a case or option holding nothing | info | missing while no case holds one |
 | an index that names nothing because of its value | info `i0054` | missing until it names one |
@@ -720,7 +720,7 @@ the document renders.
   `for`. To make a new `<repeat>` with a different `for`, use `copy`."
 - **Still warnings:** `doenet-w0168` and `doenet-w0169` remain for composites and lists outside
   the list above. **An attribute a module neither has nor declares** is `e0004` in every form
-  since #2726 (D76 wins over the earlier warning): a module has no `displayDigits`, so it can't
+  since #2726 (DIAGNOSTICS-2.8 wins over the earlier warning): a module has no `displayDigits`, so it can't
   take effect there.
 - **Done by #2672** (closing #2668; D71): children inside an extend of a value or an object are
   `e0057`, suggesting `<math>$m+1</math>` for a value, a `<boolean>` joining them with `and`/`or`,
@@ -901,7 +901,7 @@ through extend and copy at depths 1–3.
 | `module.test.ts:1474`, `:1505` (module attributes named `constructor`, `toString`, `link`) | Robustness against prototype maps and `_copy` attribute collisions |
 | `utils/copy.test.ts` (whole file) | Unit test of an internal fallback. Keep one integration test of "a reference to a point in its own label shows its value" |
 | `warningsInfos.test.ts` w0168/w0169 exemptions for `_copy`'s own attributes | Artifacts of the `_copy` encoding |
-| `circularReferences.test.ts:27-67` `rejects.toThrow` | Pins "the document fails to load" as the failure mode (D14) |
+| `circularReferences.test.ts:27-67` `rejects.toThrow` | Pins "the document fails to load" as the failure mode (DIAGNOSTICS-2.5) |
 
 ## The critical tests for names, references and copies
 

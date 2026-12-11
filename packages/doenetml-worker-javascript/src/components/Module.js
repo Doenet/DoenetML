@@ -40,7 +40,7 @@ export default class Module extends Group {
  * An attribute written on a `<module>`, plainly or on a `copy` or
  * `copyWithState` of one, that is neither the module's own nor one its
  * `<moduleAttributes>` declares, is the error `doenet-e0004` at the
- * attribute (D76), as on any other tag, and does nothing. (One declared in
+ * attribute (DIAGNOSTICS-2.8), as on any other tag, and does nothing. (One declared in
  * another case still sets it for now, with `doenet-w0197`, which
  * `<moduleAttributes>` reports.) An `extend` reports its own
  * (`extendIgnoresAttributesAndChildren` in `Copy.js`), as it shows the same

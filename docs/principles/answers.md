@@ -95,7 +95,7 @@ took the source's). **Left** (#2754): a copy's own hidden `<label>` should leave
 unlabeled; it falls through to the source's. **Fixed by #2658** (D70): a boolean answer no longer credits "false" for plain text
 whose operand the boolean–number rule blanks (`<award>$b = 1</award>`) or that names nothing: the
 logic is missing, and a missing value equals nothing. **Under D88** (December 2026) such logic is
-`false` again, two-valued; a broken reference is caught at load by D75 (an error), and a blank
+`false` again, two-valued; a broken reference is caught at load by DIAGNOSTICS-2.7 (an error), and a blank
 response still earns nothing.
 
 ### ANSWERS-1.4: `maxNumAttempts` and `disableAfterCorrect` stop submission
@@ -134,7 +134,7 @@ agrees with the score (wrapping zero-weight answers in a section makes no differ
 
 **`weight` reports the weight a section carries** (done by #2805): 0 when it doesn't aggregate
 or has nothing to weigh, as `fixed` reports the effective value; a `weight` written on a container
-that doesn't aggregate does nothing, so it gets a warning (`doenet-w0254`, D76 item 3), an info
+that doesn't aggregate does nothing, so it gets a warning (`doenet-w0254`, DIAGNOSTICS-2.8), an info
 when a value decides `aggregateScores` or `sectionWideCheckWork` (DIAGNOSTICS-2.2), withdrawn when the
 container comes to aggregate. An aggregating container with nothing to weigh gets no diagnostic:
 its answers may not be shown yet, and a prose step of a cascade is routine. Breaking, rare:

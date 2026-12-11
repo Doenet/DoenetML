@@ -15,9 +15,9 @@ REFERENCES-1.9, ACTIONS-1.3, INTERACTION-1.1 and DIAGNOSTICS-2.1 around those de
 matter for this core:
 
 - **More is an error at load.** A reference the DoenetML proves names
-  nothing is an error (D75), and so is a reference whose meaning depends
+  nothing is an error (DIAGNOSTICS-2.7), and so is a reference whose meaning depends
   on the branch shown (D74). So are an attribute the tag doesn't have
-  (D76), children inside an extend of a value or an object (D71), a
+  (DIAGNOSTICS-2.8), children inside an extend of a value or an object (D71), a
   written input where a value is read (REFERENCES-1.3, `e0100`), and a top-level
   comma in a math (D81).
 - **Types are stricter.** A text is never a boolean (D68), and a
@@ -44,7 +44,7 @@ entry (the list plan, steps 1 and 2; D46 part 1, D81). The type rows of
 §2 were probed again and are fixed (§2).
 
 §6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAGNOSTICS-1.2,
-and the amendments to D65 (item 10), D76 (item 5) and D89. It was probed
+and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and D89. It was probed
 at `ade3cc06`. D88 reverses D70, so §2's row 12 and §3's D70 row now
 conform; §6 says which other rows it changes.
 
@@ -68,8 +68,8 @@ So a text that aliased a number joined to `Text`. ADR 0064's migration
 now decides each such read while planning, from what the referent is
 (`ref_value_kind`), on every path these probes reach.
 
-Three ADRs differed from a decided principle (§4): ADR 0046 against D75
-and D70, ADR 0021's boxing against D76.5, and the typed lists with
+Three ADRs differed from a decided principle (§4): ADR 0046 against DIAGNOSTICS-2.7
+and D70, ADR 0021's boxing against DIAGNOSTICS-2.8, and the typed lists with
 `mergeMathLists` against D46 part 1 and D81. The first two now follow the
 principles, and the ADRs are amended (§6.2).
 
@@ -98,7 +98,7 @@ and a plain `<mathInput>` refuses one typed (D81 items 1 and 3).
 | 8 | `<number extend="$n">5</number>` of 2; `<math extend="$m">+1</math>` of `x`; `<point extend="$P">(3,4)</point>`; `<number extend="$n"><label>L</label></number>` | `5`; `1`; `(3, 4)`; accepted | `e0057`, suggesting `<math>$m+1</math>` or `copy` (D71, REFERENCES-1.9) | children of a value or object extend replace its content |
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (D81.1); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (LISTS-1.6) | ADR 0041 decision 9 (§4) |
-| 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (D75); ADR 0046 itself says a warning | the literal-index path reports nothing |
+| 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (DIAGNOSTICS-2.7); ADR 0046 itself says a warning | the literal-index path reports nothing |
 | 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms since D88** (reverses D70): `false`, `true` | ADR 0046 follows D40, which D88.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
 | 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REFERENCES-1.3, D46 part 2 item 1) | `<math>`, `<boolean>` and `<point>` already refuse one |
 
@@ -130,8 +130,8 @@ answer. "Departs" means a different answer.
 | D72 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as D72.2 says |
 | D73 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
 | D74 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is boxed, not the reader. An index into branches is refused as a warning, where D74.2 reaches in when the branches qualify and is `e0095` when not |
-| D75 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what D75 asks (DIAGNOSTICS-2.5); the level is not |
-| D76 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it boxes the element: `<math foo="1">x</math>` shows nothing, where D76.5 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
+| DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
+| DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it boxes the element: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | D77 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); D77 wants one `e0065` naming `<group>$m</group>` |
 | D78 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
 | D79 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
@@ -207,16 +207,16 @@ expression, extends of a select or a conditionalContent).
 
 ### 4.3 Decisions first
 
-- **ADR 0046 against D75 and D70.** ADR 0046 made a reference that names
+- **ADR 0046 against DIAGNOSTICS-2.7 and D70.** ADR 0046 made a reference that names
   nothing a warning and a comparison with a blank false, following D37 and
-  D40; D75 and D70 revise both. D75 keeps the blank in the reference's
+  D40; DIAGNOSTICS-2.7 and D70 revise both. DIAGNOSTICS-2.7 keeps the blank in the reference's
   place (DIAGNOSTICS-2.5), which the core already does, so only the level changes.
   But `DiagnosticKind::Error` here means "the element did not build". An
   error that leaves its element built needs that meaning amended, or a
   kind of its own. D70 is S once decided, and the test that pins `false`
   changes with it.
-- **ADR 0021 against D76.5.** An attribute nothing reads boxes its
-  element, so a feature this core lacks is never silently ignored. D76.5
+- **ADR 0021 against DIAGNOSTICS-2.8.** An attribute nothing reads boxes its
+  element, so a feature this core lacks is never silently ignored. DIAGNOSTICS-2.8
   makes the tag without an attribute the tag doesn't have. The two can
   split: an attribute the tag doesn't have (`e0004`) is dropped and
   reported, and one the tag has but this core doesn't read yet keeps
@@ -233,12 +233,12 @@ expression, extends of a select or a conditionalContent).
 
 ## 5. Feedback to the principles documents
 
-- **D14 and NAMES-1.7.** `diagnostics.md` still lists, under "Left", a cycle
+- **DIAGNOSTICS-2.5 and NAMES-1.7.** `diagnostics.md` still lists, under "Left", a cycle
   after an update or first reached after load stopping the document "for
   the cells core". That is not so: every count is checked at load, a
   cycle boxes its component and the rest renders, and no cycle can appear
   after an update. The line can go.
-- **D75.3, "proves".** The cells core decides every count at load (ADR
+- **DIAGNOSTICS-2.7, "proves".** The cells core decides every count at load (ADR
   0012, ADR 0041), so it can prove more than the JavaScript core, such as
   `$l[5]` of a literal list. The principles could say that a core proving more reports more errors, and
   that this is conformance, not a difference.
@@ -278,16 +278,16 @@ a text input a when reads is a response, as a math input is.
 
 ### 6.2 Departures with a diagnostic, or in presentation
 
-All fixed except one property, following D88.4 and D75 where they
+All fixed except one property, following D88.4 and DIAGNOSTICS-2.7 where they
 differ from ADR 0046 and ADR 0013 (both amended):
 
-- **D75 and D88.4, diagnostic levels** (`7d99481b4`). A reference that
+- **DIAGNOSTICS-2.7 and D88.4, diagnostic levels** (`7d99481b4`). A reference that
   names nothing (`$zz`, `extend="$zz"`, a literal index below 1 or past
   a fixed end) is an error at the reference, the element still made
   (DIAGNOSTICS-2.5). An author's math that does not parse (`<math>@</math>`,
   `x="1+"`, `<number>1+</number>`) is a warning, and its value `＿`. An
   attribute nothing reads is an error, and the tag is made without it
-  (D76.5).
+  (DIAGNOSTICS-2.8).
 - **DIAGNOSTICS-1.2, error boxes** (`611b1e319`). Every error shows as a box:
   in place of a reference that names nothing, after a tag whose
   attribute is in error, after a math or a graph that cannot hold one,
@@ -372,7 +372,7 @@ No decision needed:
 8. **Coverage, left:** `<list type="vector">` (D90), `xs` as a property of a
    vector and a point (D65 item 10).
 
-**Done.** ~~Decisions first: D88.4 and D75 make an unparsable math a warning and a
+**Done.** ~~Decisions first: D88.4 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;
 they belong with §4.3's first item.~~ Followed, as the principles say;
 ADR 0046 and ADR 0013 are amended.

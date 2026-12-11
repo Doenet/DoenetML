@@ -1,7 +1,7 @@
 /**
  * The errors of an `extend` that would change what its source makes (D32,
  * `extendChangesContentErrors` in `Copy.js`), decided when the document
- * loads, from the DoenetML alone (DIAGNOSTICS-1.1, D38, #2463).
+ * loads, from the DoenetML alone (DIAGNOSTICS-1.1, #2463).
  *
  * They read only what the author wrote: the tag the extend is written as,
  * the attributes and children written on it, and the tag it extends. So they

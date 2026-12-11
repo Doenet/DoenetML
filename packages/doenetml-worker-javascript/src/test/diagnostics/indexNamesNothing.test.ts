@@ -15,7 +15,7 @@ vi.mock("hyperformula");
  *
  * - An index below 1 names nothing whatever the length. Written as a number
  *   right after a name (`$l[0]`), the DoenetML alone decides it, so it is the
- *   error `doenet-e0104` at load, in its place (D75). Any other is one
+ *   error `doenet-e0104` at load, in its place (DIAGNOSTICS-2.7). Any other is one
  *   warning, `doenet-w0104` (an info if the index can change), quoting the
  *   whole reference: an index from a value, or one after a property
  *   (`$P.xs[0]`), which is resolved as the document runs (#2674 lists it as
@@ -40,7 +40,7 @@ async function shownAndReported(body: string) {
 }
 
 /**
- * Tests whose expectations D75 changed, by what each checks: an error the
+ * Tests whose expectations DIAGNOSTICS-2.7 changed, by what each checks: an error the
  * DoenetML decides, reported at load (`errorAtLoad`); the info of a tag whose
  * index names nothing, kept beside an error elsewhere (`infoBesideError`).
  */
@@ -70,6 +70,7 @@ describe("An index that names nothing @group4", async () => {
                     "DIAGNOSTICS-2.1",
                     "DIAGNOSTICS-2.2",
                     "DIAGNOSTICS-1.1",
+                    "DIAGNOSTICS-2.7",
                 ),
                 "changed",
             ],
@@ -79,7 +80,7 @@ describe("An index that names nothing @group4", async () => {
                 body: string;
                 reference: string;
                 canChange?: boolean;
-                /** Decided by the DoenetML alone: the error at load (D75). */
+                /** Decided by the DoenetML alone: the error at load (DIAGNOSTICS-2.7). */
                 atLoad?: boolean;
             }[] = [
                 { body: `[$l[0]]`, reference: "$l[0]", atLoad: true },
@@ -186,13 +187,14 @@ describe("An index that names nothing @group4", async () => {
                     "DIAGNOSTICS-2.1",
                     "DIAGNOSTICS-2.4",
                     "DIAGNOSTICS-1.1",
+                    "DIAGNOSTICS-2.7",
                 ),
                 "changed",
             ],
         },
         async () => {
             // The same reference on a tag is the same error, and the tag is the
-            // error, in its place (D75).
+            // error, in its place (DIAGNOSTICS-2.7).
             for (const attribute of ["extend", "copy"]) {
                 const { text, warnings, errors, doenetML } =
                     await shownAndReported(
@@ -233,7 +235,7 @@ describe("An index that names nothing @group4", async () => {
             // A property the referent's type does not have is a mistake in what
             // the author wrote (DIAGNOSTICS-2.2, #2434 item 1, #2450), and the DoenetML
             // alone decides it, so it is one `doenet-e0106` at load, in its place
-            // (D75), quoting the reference, whatever index follows it: the index
+            // (DIAGNOSTICS-2.7), quoting the reference, whatever index follows it: the index
             // is applied only to a property that exists.
             for (const { body, reference } of [
                 { body: `[$n.nonexistent]`, reference: "$n.nonexistent" },
@@ -621,7 +623,7 @@ describe("An index that names nothing @group4", async () => {
             // The resolver gives no path for more than one referent, so the
             // reference is quoted from where it is marked, inside the attribute.
             // On a tag it is the same error, and the tag is the error, in its
-            // place (D75).
+            // place (DIAGNOSTICS-2.7).
             const { text, errors, warnings, doenetML } = await shownAndReported(
                 `<group><text name="t">a</text><text name="t">b</text></group><p name="p"><text extend="$t" /></p>`,
             );

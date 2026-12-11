@@ -7,7 +7,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * DIAGNOSTICS-1.1 (D38, #2463): an error is decided when the document loads, so an
+ * DIAGNOSTICS-1.1 (DIAGNOSTICS-1.1, #2463): an error is decided when the document loads, so an
  * error reported after load is a bug. `DiagnosticsManager` marks the end of
  * load; after it, an error is an assertion in development and tests (the
  * test harness fails a test that leaves one), and a warning in production.

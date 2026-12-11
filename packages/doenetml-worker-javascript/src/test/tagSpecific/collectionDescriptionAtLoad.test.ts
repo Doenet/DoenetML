@@ -146,7 +146,7 @@ ${repeat}`);
 
     it(
         "a name in every branch is a collection only when it is one, in a list made from it as in a list holding it (D74 amendment, LISTS-1.3, LISTS-2.4)",
-        { tags: principle("LISTS-1.3", "LISTS-2.4") },
+        { tags: principle("LISTS-1.3", "LISTS-2.4", "DIAGNOSTICS-2.7") },
         async () => {
             // a `<group>`, a `<conditionalContent>` and a one-pick `<select>`
             // are not collections (LISTS-2.4, D72): they stand for what they hold.

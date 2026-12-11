@@ -1607,7 +1607,7 @@ describe("Graph tag tests @group2", async () => {
 
             // Its type would follow its value (a text or a list of numbers), so
             // it is not a property until someone asks for it (D45 decision 4):
-            // a property a `<graph>` doesn't have, the error at load (D75).
+            // a property a `<graph>` doesn't have, the error at load (DIAGNOSTICS-2.7).
             expect(
                 stateVariables[await resolvePathToNodeIdx("p")].stateValues
                     .text,

@@ -296,7 +296,7 @@ describe("Attributes of an extend or copy of a list @group4", () => {
     });
 
     // Found when the document loads, at each extend on the cycle, and the
-    // rest of the document renders (D14, `utils/dast/referenceCycles.ts`).
+    // rest of the document renders (DIAGNOSTICS-2.5, `utils/dast/referenceCycles.ts`).
     it("an extend of a list that names itself is reported as circular", async () => {
         for (const [doenetML, columns] of [
             [`<mathList name="a" extend="$a">1</mathList>`, ["1-44"]],

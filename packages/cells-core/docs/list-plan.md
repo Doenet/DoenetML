@@ -107,7 +107,7 @@ Each step leaves the suite passing.
    settles as `ComponentType::ItemList` (`components/values/item_list.rs`,
    role `ItemList`): shown as a `<group>` is, its tag the renderer's;
    `numItems` its count of items; `$l[k]` with a literal `k` its `k`-th
-   element child, `cells-no-entry` past them (D75). Content beside a
+   element child, `cells-no-entry` past them (DIAGNOSTICS-2.7). Content beside a
    value is `doenet-e0076`. Not yet: an index only the run decides, an
    item written as a reference (`<list>$a1 $a2</list>`), a list of
    components in a list flattened (LISTS-2.5), a `<sort>` or `<shuffle>` of

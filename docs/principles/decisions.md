@@ -531,23 +531,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D14. Cycles are always a located diagnostic, and the rest of the document still renders
 
-**Today:**
-- Composite cycles give a diagnostic, and the document loads.
-- State-variable cycles throw. The document fails to load, and the message can name an internal
-  `<_copy>`.
-- Since #2148, `<number name="i">$l[$i]</number>` stops the document. It used to give `NaN` with
-  a diagnostic.
-
-**Recommendation.** Every cycle is an error on the authored component, and the rest renders.
-This is also the direction of ADRs 0013 and 0014.
-
-**Status:** composite cycles since early; reference cycles found at load since #2471/#2513;
-every cycle thrown while the document loads since #2625 (D57), up to five independent ones since
-#2639 (D61). Left: a cycle after an update, or first reached after load (for the cells core).
-
-**Tests that change:** the `rejects.toThrow` assertions in
-`T/diagnostics/circularReferences.test.ts:27-67`, `:722`, `:755`, and
-`value_references.test.ts:596`.
+**Folded into DIAGNOSTICS-2.5 (a cycle is `e0005` at a component on it, and the rest renders) and NAMES-1.7. Left: #3071, #2854.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D15. Make inversion uniform, and say when it fails
 
@@ -1909,63 +1893,7 @@ notation, or else in the reader's".
 
 ## D35. What error, warning and info mean (decided, Tier 2)
 
-**Decided.** The principles are DIAGNOSTICS-2.1 and DIAGNOSTICS-2.2 in [diagnostics.md](diagnostics.md). The audit of
-every warning call site is #2422.
-
-**Today** no principle says which level a diagnostic should have. The code's letter (`e`, `w`, `i`)
-records what it was first raised as, and each call site picks the level it reports
-(`packages/i18n/README.md`). Many warnings fire for valid DoenetML whose values, at that moment,
-give nothing to show. **[probe]** on main, built from `7c2bb1f`:
-
-| Document | Diagnostic |
-|---|---|
-| `$l[$i]` while `<mathInput name="i">` is blank or 0 | warning `doenet-w0104` |
-| `<circle through="($a,1) (2,3) (4,1)"/>` while `a` is blank | warning `doenet-w0027` |
-| `<function through="($a,1) (2,3)"/>` while `a` is blank | warning `doenet-w0040` |
-| `<sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` while `s` is blank | warning `doenet-w0126` |
-| `<collect from="$cc.S"/>` while the case holding `S` is not active | warning `doenet-w0072` |
-| `$r[2].q` after a reload with one iteration (#1499) | warning `doenet-w0104`, not shown before the reload |
-
-Each of these is a document waiting for the reader. None needs to be fixed.
-
-**Principle.** A diagnostic's level says what the author should do about it:
-- **error:** the DoenetML is invalid or cannot be honored as written. Something is not rendered,
-  or is replaced by the error. The author must change it. Examples: D32's extend errors, an
-  unrelated type change (D26), a cycle (NAMES-1.7).
-- **warning:** the DoenetML is valid but almost certainly not what was meant, or does nothing.
-  The author should change it. Examples: an attribute that is ignored, a deprecated form, an
-  ambiguous name (`doenet-w0105`), a literal `$l[0]`, and D33's warning that a `copyWithState`'s nested
-  choices kept the source's.
-- **info:** the DoenetML is valid, and with the values it has now, part of it shows nothing or
-  something degenerate. The diagnostic only explains why, so that the author is not confused.
-  Nothing needs to change. Examples: an index that names nothing at the moment, a construction
-  from a blank input, a collect from content not shown, a type change that does not match the
-  active case (D26).
-
-**The same code can have different levels.** The level depends on where the condition comes
-from, not on the code:
-- **from what the author wrote** (literals, the structure of the document), the condition is a
-  mistake: a warning, or an error. `$l[0]` is a warning.
-- **from values that can change** (inputs, references, which case or option is active, a random
-  choice), it is an info. `$l[$i]` with `i` = 0 is an info.
-
-Run-time detection alone does not make a diagnostic an info. D33's nested choice stays a warning,
-although it is found only at run time, because the author should write `copy` instead.
-
-**What follows:**
-- **#1499** becomes simpler. An index past the end that can change is an info, reported the same
-  way before and after a reload (SAVING-2.1). Whether the length can change no longer decides
-  between a warning and silence.
-- **Infos should not crowd the editor.** An info belongs where the author looks for it, such as
-  next to the component that shows nothing, not as a count in the warning tally. That is a
-  question for the editor's display, not for the core.
-- **An audit:** go through the warning codes and mark each call site as authored or value-driven.
-  The geometry, sampling, function and chart warnings (`w0027`–`w0037`, `w0040`–`w0042`,
-  `w0126`–`w0136`, `w0144`–`w0159` and others) are the likely value-driven ones.
-
-**Tests that change:** tests that assert these warnings for value-driven conditions. They expect
-an info instead. The codes stay the same.
-
+**Folded into DIAGNOSTICS-2.1 (what each level means) and DIAGNOSTICS-2.2 (the level follows where the condition comes from). Left: #2506, #1499.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D36. A tag you write makes that tag (decided, Tier 1; revises D26)
 
@@ -2298,25 +2226,7 @@ Most of the plumbing exists for value references, and can be made general:
 
 ## D38. Errors are decided at load, the same for every variant (decided, Tier 1)
 
-**Decided.** DIAGNOSTICS-1.1 states it. The implementation is #2463: the end-of-load assertion is done by
-#2491, moving the remaining errors to load by #2507 (closing #2493); cycles by #2471 and #2513
-(closing #2473), with the shapes left in #2515.
-
-**Today** nothing stops an error from appearing while a reader works, or from appearing in some
-variants only. Errors are drawn in the document, so a reader sees them. **[examples]**
-`<group extend="$cc.x"/>` reports `doenet-e0005` only after the case changes (#2453), and
-`<selectFromSequence to="$a" numToSelect="3"/>` with a random `a` errors only in the variants
-where `a` is below 3.
-
-**Rule:** an error is decided at load from the DoenetML alone, never from values, the reader's
-actions or the variant. A problem that depends on them is missing (D37) with an info, or a
-warning when the author should write something else (DIAGNOSTICS-2.2).
-
-**Guarantee:** only load-time code may report an error. After load, an error-level report is an
-assertion in development and tests, and a warning in production. A variant-sweep test helper
-checks that a document's errors are the same across variants.
-
-**Not changed:** an error found at load is shown to readers too. The author sees it first.
+**Folded into DIAGNOSTICS-1.1. Left: #2563, #3071.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D39. No variant is broken by a selection (decided, Tier 1)
 
@@ -3405,26 +3315,7 @@ never true, silently (#2623 item 8).
 
 ## D57. A circular dependency thrown while the document loads becomes a located `e0005` (decided, Tier 2; November 2026; done by #2625)
 
-The load-time cycle checks (#2471, #2513, #2618) predict what the run time waits for, and some
-shapes they miss still stop the whole document with "Circular dependency" (#2623 item 1; D14's main
-known violation).
-
-**Decided** (#2618's approach (c), then (a)):
-1. When `CircularDependencyError` is thrown while the document loads, the core catches it once.
-   - It blames one authored node on the cycle: the reference to a section's number if there is one,
-     else the first composite in document order (DIAGNOSTICS-2.4).
-   - It rebuilds with that node as `e0005`, through the load check's error path.
-   - The rest of the document renders (D14, NAMES-1.7).
-2. The load-time prediction becomes an optimization. It should err toward missing an edge (the
-   backstop catches it) rather than adding one (a false `e0005`). **Amended by #2625's finding:**
-   this doesn't hold for an edge to a composite whose count the number changes
-   (`<repeatForSequence to="$s.sectionNumber">`). That cycle runs away without throwing, so only
-   the edge stops it. Edges stay for those; an edge to a case that can only flip is dropped
-   (D61 decision 1).
-3. A generated differential test pins the numbering check against the run time. It runs each
-   generated document with the number edges on and off, and CI runs a fixed sample.
-4. **Still a known violation:** a cycle that appears only after an update still stops the
-   document. Shapes the prediction misses may give variant-dependent outcomes (against #2471).
+**Folded into DIAGNOSTICS-2.5; the backstop itself is a Tier 3 note in diagnostics.md. Left: #3071.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D58. Ordering a text against a number is a type mix (decided, Tier 1; November 2026)
 
@@ -3493,18 +3384,7 @@ all-lowercase compound, not only the names above. A new compound name is camelCa
 
 ## D61. Decisions from the review of #2625 (decided, November 2026)
 
-1. **A section's number gets a load-time edge only to a composite whose count it can change**
-   (#2633 item 1). That means a `<repeatForSequence>`'s `from`/`to`/`length`, a `<sequence>`'s, a
-   `<repeat>`'s `for`, a `<select>`'s `numToSelect`, and anything else that makes a section a variable
-   number of times. Such a cycle runs away without throwing, so only the edge stops it (D57
-   decision 2, amended). A cycle through a `condition` or a case can only flip a case, so it gets no
-   edge: the run time settles, reports a loop at the composite, or throws and the load backstop
-   catches it. This removes the false `e0005`s #2625's differential test found (`KNOWN_FALSE_ERRORS`).
-2. **The load backstop repeats, with a cap** (#2633 item 2; amends D57 decision 1's "once"; done by
-   #2639, with decision 1). Each
-   rebuild keeps the nodes already blamed and blames one more, up to 5 rebuilds. So two independent
-   cycles at load are each `e0005`. Past the cap, the document stops as before. Only documents that
-   would otherwise stop pay for the extra loads.
+**Folded into DIAGNOSTICS-2.5 and NAMES-1.7.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D62. Decisions from the review of #2628 (decided, November 2026)
 
@@ -4058,85 +3938,11 @@ comparison (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1). **Left** (#2745): that warning, n
 
 ## D75. A reference the DoenetML proves can never give anything is an error (decided, November 2026)
 
-**Why.** D74 made a reference whose meaning depends on the branch shown an error. That left an odd
-order: `$cc.x` with `x` in one branch, which works some of the time, was an error, while
-`$g[1]` of a group of several, which never works, was a warning. An error is for DoenetML that can't
-do anything reasonable as written; a reference that the DoenetML proves can never give anything is
-such DoenetML. Chosen after community feedback, over keeping D37's warnings for these.
-
-**Decided:**
-1. **An error at load, at the reference, bare or on a tag, shown in its place (DIAGNOSTICS-2.5):** every
-   reference the DoenetML alone proves can never give anything. Examples, with today's codes:
-   - a name with no referent, a typo (`w0104`), keeping its "Did you mean" suggestion (DIAGNOSTICS-2.3);
-   - an ambiguous name (`w0105`);
-   - a property the component doesn't have (`w0104`), and an index that can't apply
-     (`w0100`, `$n.value[1]`);
-   - a literal index below 1 (`$l[0]`), and a literal index past an end fixed by the DoenetML;
-   - an index into a group or wrapper of several (`w0188`, `w0191`), a property after one
-     (`w0193`);
-   - a name or property after a collection (`w0200`, D59), a name after a repeat's value that the
-     items lack (`w0183`/`w0184`);
-   - a name or index whose meaning depends on the branch shown (D74);
-   - `$choice` inside a `<choiceInput>` (`w0210`), a reference to a `<variantControl>` (`w0199`),
-     a `<callAction>` target naming nothing (`w0211`), a `sortByProp` naming no property
-     (`w0198`).
-2. **Still missing (a blank), with a warning or an info as now:** a reference that may name
-   something as the document runs: an index past the end of a list or repeat whose length can
-   change, an index from an input or other changing value, a case or iteration not made yet,
-   `selectedIndex` before a choice, `$ans.submittedResponse` before a submission.
-3. **What decides "proves":** the load-time checks (DIAGNOSTICS-1.1). Where they can't tell, the
-   reference stays a warning or info: a false error is worse than a missed one.
-4. Content in a case not shown is checked too (DIAGNOSTICS-1.1), so the error is the same in every state.
-5. **Not covered: wrong content inside a tag that is still made.** An invalid child is a warning
-   (`w0107`): the parent is made and the child left out. A type mix in content is the same kind
-   of thing, so it stays a warning with a blank in its place (D47): `<math><boolean>true</boolean>
-   +1</math>` and `<math>$b+1</math>` both give `＿ + 1` with `w0203`, as the two forms are
-   equivalent (VALUES-1.1). So do award content that can never earn credit (`w0205`) and an ignored
-   attribute. A tag that can't be made at all (`<math extend="$b"/>`, REFERENCES-2.2) is already an error.
-
-Revises D37 item 6 and the part of D37 that reverted #2447's errors for `w0104`/`w0105` on a tag.
-Implementation: #2674 (PR 66). **Done in part by #2855:** a name with no referent, an ambiguous
-name, a property the tag of its component doesn't have and a literal index below 1 (`e0104`–
-`e0106`); the other examples of item 1 remain warnings (#2674). **Decided on review of #2855:**
-the tag holding a reference in error is made as before, with a blank in the reference's place, in
-its content and in an attribute; the error is shown in the reference's place, or after the outermost tag that can't
-show it (DIAGNOSTICS-2.5). What the rest of the tag then does (what credit `<award credit="$typo">`
-gives, whether `hide="$typo"` hides) is not specified: the error is loud and the author must fix
-it, so no test or principle depends on it. Leftovers #2857.
+**Folded into DIAGNOSTICS-2.7 (the errors) and DIAGNOSTICS-2.5 (a tag holding one is made with a blank). Left: #2674, #2857.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D76. An invalid attribute is an error; an attribute ignored in deference to another is a warning (decided, November 2026)
 
-**Why.** DIAGNOSTICS-2.1 gave "an attribute that is ignored" as a warning, and its example was one the tag
-doesn't have, written on a `copy`, `copyWithState` or `extend` (`w0187`, #2482). The same
-attribute written on the tag plainly is the error `e0004`. On `main`, `<math foo="1">` is `e0004`
-while `<math copy="$m" foo="1"/>` is `w0187`, and an attribute the tag has that does nothing as
-written (`mean` on a uniform `<sampleRandomNumbers>`, `<proof includeAutoNumber>`) is silent.
-
-**Decided:**
-1. **An attribute the tag doesn't have is an error** (`e0004`), in every form: written plainly,
-   and on a `copy`, `copyWithState` or `extend`. `w0187` goes. It can do nothing reasonable as
-   written (DIAGNOSTICS-2.1, D75).
-2. **An attribute ignored in deference to another is a warning:** overspecification (`<vector>`'s
-   `head` beside `tail` and `displacement`, `w0007`; content `coords` overrides, `w0202`) and an
-   attribute written twice (`w0201`, D62).
-3. **An attribute the tag has that does nothing as written** (a mode it doesn't apply to, such as
-   `mean` on a uniform sampler) is a warning saying it is ignored, not silence (DIAGNOSTICS-2.1). One that
-   does nothing on any tag (`<proof>`'s `includeAutoNumber`, #164) is removed, so it is invalid:
-   item 1.
-4. An attribute an extend can't apply follows REFERENCES-1.9 (`e0056` on the tags whose content is made).
-5. **The error sits at the attribute, and the tag is made without it**, in every form (done by
-   #2780, which also keeps a graph or point drawing when a child is in error, showing the error
-   below the graph; decided
-   December 2026, #2738 item 1): DIAGNOSTICS-2.4 puts an error at its cause, and DIAGNOSTICS-2.5 keeps what can be
-   shown. `<math foo="1">x</math>` shows `x`, with `e0004` at `foo`. A module's undeclared
-   attribute too. **Amended (December 2026, on review of #2780; DIAGNOSTICS-1.2):** the error is also
-   shown: an error box follows the tag, so `<math foo="1">x</math>` shows `x` and then the box.
-   Every error shows as a box in the rendered document, so an author can't miss it (#2825).
-
-Implementation: **done by #2726** (PR 51b, closing #2675, #164): `w0187` retired, a module's
-undeclared attribute `e0004`, the new `doenet-w0217` for an attribute its mode doesn't read,
-`w0007`/`w0005` naming what decides the value. Leftovers #2738 (where a plain tag's `e0004`
-sits; the checks on a copy).
+**Folded into DIAGNOSTICS-2.8 (the attribute rules) and DIAGNOSTICS-1.2 (the box). Left: #2825.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D77. A `<group>` is made only from a composite (decided, November 2026, in #2670's review)
 

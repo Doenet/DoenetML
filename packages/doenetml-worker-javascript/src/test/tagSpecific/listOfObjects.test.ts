@@ -301,7 +301,7 @@ describe("list of objects or content tests @group3", async () => {
     <p name="p2">$l.atomicNumber</p>
     `);
             expect(await textOf("p")).eq("true");
-            // names nothing, an error after a `<list>` (D75, D-E of PR 69)
+            // names nothing, an error after a `<list>` (DIAGNOSTICS-2.7, D-E of PR 69)
             expect(await textOf("p2")).eq("＿");
             expect(codes(diagnostics.errors)).eqls(["doenet-w0200"]);
             expect(diagnostics.errors[0].message).contains(
@@ -339,16 +339,20 @@ describe("list of objects or content tests @group3", async () => {
         expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
     });
 
-    it("an attribute of a typed list on a list of objects is e0004", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "an attribute of a typed list on a list of objects is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l" displayDigits="3"><atom symbol="H"/></list></p>
     <p name="p2"><list name="l2" asList="false"><atom symbol="H"/><atom symbol="C"/></list></p>
     `);
-        // made as if it weren't written (D76 decision 5)
-        expect(await textOf("p")).eq("H");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
-        expect(await textOf("p2")).eq("HC");
-    });
+            // made as if it weren't written (DIAGNOSTICS-2.8)
+            expect(await textOf("p")).eq("H");
+            expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
+            expect(await textOf("p2")).eq("HC");
+        },
+    );
 
     it("a list of maths whose pieces are runs of letters suggests type text", async () => {
         const { textOf, diagnostics } = await load(`

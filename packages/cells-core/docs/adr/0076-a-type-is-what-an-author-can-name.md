@@ -13,7 +13,7 @@ types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5 (D45), REFERENCES-2.2
 (D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, D54, D55, D58, D68 and
-D75.
+DIAGNOSTICS-2.7.
 
 ## Context
 
@@ -145,7 +145,7 @@ What a mismatch does is the place's kind, not the pair's:
   nothing can be put there (REFERENCES-2.2, `doenet-e0065`, `e0062`, `e0063`).
 - **A value arriving where another type is wanted** (`<boolean>$n</boolean>`,
   `hide="$n"`, `<math>$b+1</math>`) is the missing value in its place,
-  with a warning: the place is still made (D47, D75 decision 5,
+  with a warning: the place is still made (D47, DIAGNOSTICS-2.7,
   `doenet-w0203`, `w0204`).
 
 ### 5. A composite's type
@@ -177,7 +177,7 @@ iteration are typed from what is written in them.
 - Into **a value with entries** (ADR 0064 §2): an entry, a math or a
   number as the type declares. How many it has is a refinement.
 - Into **a scalar type** (`$n[1]` of a `<number>`): an error at load
-  (D75, `doenet-w0100`'s case).
+  (DIAGNOSTICS-2.7, `doenet-w0100`'s case).
 
 ### 7. Declarations
 
@@ -234,7 +234,7 @@ cell holding 0 or 1; a math: a number cell or a handle; a text: a string
 id). The seal's pass keeps its fixpoint and now only chooses among them.
 
 A refinement may produce one kind of author diagnostic: **an error that
-a reference can never give anything** (D75), where the DoenetML proves
+a reference can never give anything** (DIAGNOSTICS-2.7), where the DoenetML proves
 it. `$ms[1]` of `<math name="ms">5</math>` and `$mt[4]` of
 `<math name="mt">(1,2,3)</math>` are legal by type and are errors by
 refinement. Where the DoenetML does not prove it (`$mi[4]` of a
@@ -285,7 +285,7 @@ be carried back to them:
   table, which D46 already had to state.
 - **Entry count in the type** (`Math[2]`). Rejected: every rule gains a
   known-length and an unknown-length case, and what it would catch is
-  D75's error, which a refinement gives.
+  DIAGNOSTICS-2.7's error, which a refinement gives.
 - **A tuple index decided by the source** (`[$k]` where `k` is
   `<number>2</number>`). Rejected: the typing stage would evaluate
   values. The core's *constant* (ADR 0028) is too wide for it besides: a
@@ -495,7 +495,7 @@ Each step leaves the tests passing.
    submitted copy a text (types.md's `<when>$mi = x and
    $ti = hi</when>`); an award with content there is still refused. Open: an answer's responses as a tuple, and §6's
    literal index into one, since no `submittedResponses` exists yet.
-7. The seal's assertion (§9), and D75's errors from refinements.
+7. The seal's assertion (§9), and DIAGNOSTICS-2.7's errors from refinements.
    **Done** (2026-11-25). The seal's type pass asserts in debug builds
    that each table prop is held as text exactly when its type is a text,
    the missing value aside (`PropType::held_as_text`); the suite is its

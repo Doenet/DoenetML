@@ -1059,7 +1059,7 @@ impl<'c> Builder<'c> {
                     RefChildPlan::Ref(plan) => {
                         // Type is unknown until the reference resolves;
                         // the root stands in. One that names nothing keeps
-                        // its node, where its error's box goes (D75,
+                        // its node, where its error's box goes (DIAGNOSTICS-2.7,
                         // DIAGNOSTICS-1.2).
                         let node = if self.compiled.plans.refs[plan.index()].names_nothing() {
                             rc.node

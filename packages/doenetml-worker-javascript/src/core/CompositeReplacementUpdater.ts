@@ -1447,7 +1447,7 @@ export class CompositeReplacementUpdater {
             // `addBlockersFromChangedReplacements` is deliberately *outside*
             // the guard. It reaches `addBlocker`, whose cycle check throws
             // the `CircularDependencyError` that reports a cycle (#387): at
-            // load, the document is built again around it (D57); after load,
+            // load, the document is built again around it (DIAGNOSTICS-2.5); after load,
             // the document stops.
             // Catching that here would turn a reported cycle into a document
             // that carries on resolving one.

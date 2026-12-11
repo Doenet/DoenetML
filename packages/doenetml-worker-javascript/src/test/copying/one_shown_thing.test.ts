@@ -264,7 +264,12 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
 
     it(
         "an index after it is decided at load from its source's options (D74)",
-        { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
+        {
+            tags: [
+                ...principle("REFERENCES-1.9", "COPIES-1.1", "DIAGNOSTICS-2.7"),
+                "internal",
+            ],
+        },
         async () => {
             for (const how of ["extend", "copy"]) {
                 const d = await load(
@@ -280,26 +285,34 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
         },
     );
 
-    it("a name some option lacks, or of different types, is named after it, not its source", async () => {
-        const d = await load(
-            `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p name="p1">$s2.x</p><p name="p2">$s2.y</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-e0094: `$s2.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-            "doenet-e0093: `$s2.y` can't be used: option 2 of `s2` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
-        ]);
-    });
+    it(
+        "a name some option lacks, or of different types, is named after it, not its source",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const d = await load(
+                `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><p name="p1">$s2.x</p><p name="p2">$s2.y</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-e0094: `$s2.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                "doenet-e0093: `$s2.y` can't be used: option 2 of `s2` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
+            ]);
+        },
+    );
 
-    it("through a copy with no name, it is named after the nearest copy with one, or its source", async () => {
-        const d = await load(
-            `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><group name="g">$s</group><group name="h"><group extend="$s2"/></group><p name="p1">$g.x</p><p name="p2">$g.y</p><p name="p3">$h.x</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-e0094: `$g.x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-            "doenet-e0093: `$g.y` can't be used: option 2 of `s` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
-            "doenet-e0094: `$h.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-        ]);
-    });
+    it(
+        "through a copy with no name, it is named after the nearest copy with one, or its source",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const d = await load(
+                `<select name="s"><option><math name="x">1</math><math name="y">2</math></option><option><text name="x">t</text></option></select><select name="s2" extend="$s"/><group name="g">$s</group><group name="h"><group extend="$s2"/></group><p name="p1">$g.x</p><p name="p2">$g.y</p><p name="p3">$h.x</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-e0094: `$g.x` can't be used: `x` is a `<math>` in one option of `s` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                "doenet-e0093: `$g.y` can't be used: option 2 of `s` has no `y`, so what it names would change with what is shown. Give it one, or use a name every option has.",
+                "doenet-e0094: `$h.x` can't be used: `x` is a `<math>` in one option of `s2` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+            ]);
+        },
+    );
 
     it(
         "a copy picking several of one picking one is still a collection",
@@ -321,7 +334,7 @@ describe(
     () => {
         it(
             "an index after it is read at load as reaching into the pick",
-            { tags: ["internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
             async () => {
                 const d = await load(
                     `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><text>hi</text></option></select><select name="s2" copy="$s" numToSelect="1"/><p name="p1">$s2[1]</p><point name="P" extend="$s2[1]"/>`,
@@ -412,7 +425,7 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (D7
         );
         expect(d.diagnostics()).eqls([
             // an index right into a select with no options is an error at
-            // load (D75); through a group holding it, it is still a warning
+            // load (DIAGNOSTICS-2.7); through a group holding it, it is still a warning
             "doenet-e0103: `$s[1]` can't be used: `s` is a `<select>` with no options, so it never picks anything and an index into it names nothing. Give it options, or remove the reference.",
             "doenet-w0181: `$g[1]`: the `<select>` made no picks.",
             "doenet-w0181: `$h[1]`: the `<select>` made no picks.",
@@ -425,7 +438,7 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (D7
 describe("A reference whose meaning depends on the branch shown is an error (D74) @group4", () => {
     it(
         "a name missing from a branch, bare or on a tag, in place of the reference",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `${cc('<math name="x">1</math>', "<text>hi</text>")}<p name="p">$cc.x</p><math name="e" extend="$cc.x"/>`,
@@ -442,19 +455,23 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
         },
     );
 
-    it("a name of different types, bare, in place of the reference", async () => {
-        const d = await load(
-            `${cc('<math name="x">1</math>', '<text name="x">hi</text>')}<p name="p">$cc.x</p>`,
-        );
-        expect(d.diagnostics()).eqls([
-            "doenet-e0094: `$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-        ]);
-        expect(await d.text("p")).eq("");
-    });
+    it(
+        "a name of different types, bare, in place of the reference",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const d = await load(
+                `${cc('<math name="x">1</math>', '<text name="x">hi</text>')}<p name="p">$cc.x</p>`,
+            );
+            expect(d.diagnostics()).eqls([
+                "doenet-e0094: `$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+            ]);
+            expect(await d.text("p")).eq("");
+        },
+    );
 
     it(
         "an index after a conditionalContent of a case holding several",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `${cc("<math>1</math><math>2</math>", "<math>3</math>")}<p name="p">$cc[1]</p><math name="e" extend="$cc[1]"/>`,
@@ -473,7 +490,7 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
 
     it(
         "an index after a conditionalContent of components of different types",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `${cc("<math>(1,2)</math>", "<text>hi</text>")}<p name="p">$cc[2]</p><math name="e" extend="$cc[2]"/>`,
@@ -485,19 +502,23 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
         },
     );
 
-    it("an index after a one-pick select, in every variant", async () => {
-        const doenetML = `<select name="s"><option><math>(1,2)</math></option><option><math>3</math><math>4</math></option></select><p name="p">$s[1]</p>`;
-        for (const variant of [1, 2, 3, 4]) {
-            const d = await load(doenetML, variant);
-            expect(d.diagnostics()).eqls([
-                "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. To use a component inside, give it a name in each and refer to it by that name.",
-            ]);
-        }
-    });
+    it(
+        "an index after a one-pick select, in every variant",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const doenetML = `<select name="s"><option><math>(1,2)</math></option><option><math>3</math><math>4</math></option></select><p name="p">$s[1]</p>`;
+            for (const variant of [1, 2, 3, 4]) {
+                const d = await load(doenetML, variant);
+                expect(d.diagnostics()).eqls([
+                    "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 2 holds several. To use a component inside, give it a name in each and refer to it by that name.",
+                ]);
+            }
+        },
+    );
 
     it(
         "an index after one named in each branch or item, decided from all of them",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             // `cc` is named in each option of `s` (and of `s2`, which picks
             // several), in each case of `outer`, and in the item of `r`: an
@@ -527,17 +548,21 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
         },
     );
 
-    it("an index after one named in an option copied into each option", async () => {
-        // both options are copies of `o`, which holds `cc` once
-        const d = await load(
-            `<booleanInput name="b"/><option name="o"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>(3,4)</math></else></conditionalContent></option><select name="s"><option copy="$o"/><option copy="$o"/></select><p name="p">$s.cc[1]</p>`,
-        );
-        expect(d.codes()).eqls(["doenet-e0095"]);
-    });
+    it(
+        "an index after one named in an option copied into each option",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            // both options are copies of `o`, which holds `cc` once
+            const d = await load(
+                `<booleanInput name="b"/><option name="o"><conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>(3,4)</math></else></conditionalContent></option><select name="s"><option copy="$o"/><option copy="$o"/></select><p name="p">$s.cc[1]</p>`,
+            );
+            expect(d.codes()).eqls(["doenet-e0095"]);
+        },
+    );
 
     it(
         "an index after one named through another that shows one, decided from each of their branches",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             // `cc` is named in each option of an `s` named in each case of
             // `outer` (and of `m2`, a copy, and in a repeat's item, and in a
@@ -568,7 +593,7 @@ describe("A reference whose meaning depends on the branch shown is an error (D74
 
     it(
         "an index after one with an else written with copy, decided at load",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `<conditionalContent name="c0"><case condition="false"><math>1</math></case><else name="e"><math>1</math><math>2</math></else></conditionalContent><conditionalContent name="c1"><case condition="false"><math>1</math></case><else name="e2"><math>(5,6)</math></else></conditionalContent><conditionalContent name="cc"><case condition="false"><math>3</math></case><else copy="$e"/></conditionalContent><conditionalContent name="cc2"><case condition="false"><math>3</math></case><else copy="$e2"/></conditionalContent><p name="p">$cc[1]</p><p name="p2">$cc2[1]</p><math name="m2" extend="$cc2[1]"/>`,
@@ -652,7 +677,7 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
 
     it(
         "collections of different item types still differ",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `${branches(repeatOfMaths, `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`)}<p name="p1">$cc.x</p>`,
@@ -665,38 +690,42 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
         },
     );
 
-    it("collections of one tag and different item types differ too", async () => {
-        const repeatOfTexts = `<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>`;
-        const selectOf = (tag: string) =>
-            `<select name="x" numToSelect="2"><option><${tag}>a</${tag}></option><option><${tag}>b</${tag}></option></select>`;
-        for (const [a, b] of [
-            [repeatOfMaths, repeatOfTexts],
-            [selectOf("math"), selectOf("text")],
-        ]) {
-            const d = await load(
-                `${branches(a, b)}<p name="p1">$cc.x</p><p name="p2">$cc.x[1]</p><p name="p3">$cc.x.numItems</p>`,
-            );
-            const expected = (reference: string) =>
-                `doenet-e0094: \`${reference}\` can't be used: \`x\` holds \`<math>\` items in one case of \`cc\` and \`<text>\` items in another, so the type of its items would change with what is shown. Use the same type, or different names.`;
-            // decided at load; `numItems` is of each collection, a number
-            expect(d.diagnostics()).eqls([
-                expected("$cc.x"),
-                expected("$cc.x[1]"),
-            ]);
-            expect(await d.text("p1")).eq("");
-            expect(await d.text("p3")).eq("2");
-            await d.setBoolean("b", true);
-            expect(await d.text("p1")).eq("");
-            expect(d.diagnostics()).eqls([
-                expected("$cc.x"),
-                expected("$cc.x[1]"),
-            ]);
-        }
-    });
+    it(
+        "collections of one tag and different item types differ too",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const repeatOfTexts = `<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>`;
+            const selectOf = (tag: string) =>
+                `<select name="x" numToSelect="2"><option><${tag}>a</${tag}></option><option><${tag}>b</${tag}></option></select>`;
+            for (const [a, b] of [
+                [repeatOfMaths, repeatOfTexts],
+                [selectOf("math"), selectOf("text")],
+            ]) {
+                const d = await load(
+                    `${branches(a, b)}<p name="p1">$cc.x</p><p name="p2">$cc.x[1]</p><p name="p3">$cc.x.numItems</p>`,
+                );
+                const expected = (reference: string) =>
+                    `doenet-e0094: \`${reference}\` can't be used: \`x\` holds \`<math>\` items in one case of \`cc\` and \`<text>\` items in another, so the type of its items would change with what is shown. Use the same type, or different names.`;
+                // decided at load; `numItems` is of each collection, a number
+                expect(d.diagnostics()).eqls([
+                    expected("$cc.x"),
+                    expected("$cc.x[1]"),
+                ]);
+                expect(await d.text("p1")).eq("");
+                expect(await d.text("p3")).eq("2");
+                await d.setBoolean("b", true);
+                expect(await d.text("p1")).eq("");
+                expect(d.diagnostics()).eqls([
+                    expected("$cc.x"),
+                    expected("$cc.x[1]"),
+                ]);
+            }
+        },
+    );
 
     it(
         "of different item types, a property of an item differs, and one of the collection is compared by tags",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const repeatOfTexts = `<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>`;
             const selectOfTexts = `<select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select>`;
@@ -745,7 +774,7 @@ describe("The every-branch rule through an iteration or a copy (D74) @group4", (
     ] as const) {
         it(
             `a name of different types through ${how}`,
-            { tags: ["internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
             async () => {
                 const d = await load(doc(`<text name="r">t</text>`, ref));
                 expect(await d.typeOf("m")).eq("_error");
@@ -758,7 +787,7 @@ describe("The every-branch rule through an iteration or a copy (D74) @group4", (
 
         it(
             `a name some case lacks through ${how}`,
-            { tags: ["internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
             async () => {
                 const d = await load(doc(`<math name="q">2</math>`, ref));
                 expect(await d.typeOf("m")).eq("_error");
@@ -778,7 +807,7 @@ describe("The every-branch rule through an iteration or a copy (D74) @group4", (
 
     it(
         "a name some option of a one-pick select lacks through an iteration",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `<repeat name="outer" for="1" valueName="v"><select name="s"><option><math name="r">1</math></option><option><math name="q">2</math></option></select></repeat><p name="p1">$outer[1].s.r</p><p name="p2"><math name="m" extend="$outer[1].s.r"/></p>`,

@@ -197,7 +197,7 @@ fn interaction_1_2_equal_literal_maths_are_written_apart() {
     );
 }
 
-/// DIAGNOSTICS-2.5, D76 item 5: an error does not stop the rest of the document. An
+/// DIAGNOSTICS-2.5, DIAGNOSTICS-2.8: an error does not stop the rest of the document. An
 /// attribute nothing reads is an error, and the tag, here the root, is
 /// made without it.
 #[test]
@@ -212,7 +212,7 @@ fn diagnostics_2_5_an_unread_attribute_on_the_document_is_an_error_and_ignored()
     assert_eq!(d.kind, DiagnosticKind::Error);
 }
 
-/// DIAGNOSTICS-2.5, NAMES-1.7 (D14): a cycle is an error on a component it runs
+/// DIAGNOSTICS-2.5, NAMES-1.7 (DIAGNOSTICS-2.5): a cycle is an error on a component it runs
 /// through, which is boxed; the rest of the document renders.
 #[test]
 fn diagnostics_2_5_a_cycle_boxes_its_component_and_the_rest_renders() {
@@ -231,7 +231,7 @@ fn diagnostics_2_5_a_cycle_boxes_its_component_and_the_rest_renders() {
     assert!(cycle.node.is_some(), "located where the author wrote it");
 }
 
-/// VALUES-1.2, D75: a reference that names nothing (an unknown name, an
+/// VALUES-1.2, DIAGNOSTICS-2.7: a reference that names nothing (an unknown name, an
 /// ambiguous one, a property the type does not have) is an error at the
 /// reference, and the element it is in still builds, holding the missing
 /// value (DIAGNOSTICS-2.5).
@@ -826,7 +826,7 @@ fn d47_a_boolean_is_no_operand_of_an_operator_over_numbers() {
     assert_eq!(warned(&doc, "doenet-w0203"), 2);
 }
 
-/// D75, ADR 0076 §9: an index the DoenetML proves can never name an
+/// DIAGNOSTICS-2.7, ADR 0076 §9: an index the DoenetML proves can never name an
 /// entry is an error at load: past a point's two coordinates, past a
 /// written tuple's entries, into a math written with none. One the
 /// DoenetML does not prove (a math input's, a computed index) is the

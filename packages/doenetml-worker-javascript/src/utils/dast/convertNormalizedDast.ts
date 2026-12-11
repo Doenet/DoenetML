@@ -225,7 +225,7 @@ function hasIndexBelowOne(path: any[] | null | undefined): boolean {
  * `doenet-w0104` (it names nothing) or `doenet-w0105` (it names more than one
  * thing). The resolver reads only the DoenetML, so such a reference can never
  * name anything, whatever the document does: an error at load, at the
- * reference (D75, DIAGNOSTICS-2.1, DIAGNOSTICS-1.1), `doenet-e0104` or `doenet-e0105`, shown
+ * reference (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1, DIAGNOSTICS-1.1), `doenet-e0104` or `doenet-e0105`, shown
  * in its place. A name given to none suggests a name of the document it
  * differs from only in case (`documentNames`, D51, DIAGNOSTICS-2.3). A reference the
  * worker resolves itself, once what it goes through is made, keeps the
@@ -278,7 +278,7 @@ function unresolvedReferenceError(
 /**
  * Whether a reference the resolver could not resolve, which it marked
  * `doenet-w0104`, may still name something as far as the load check can
- * tell (D75 item 3), so that it stays the warning, a blank in its place
+ * tell (DIAGNOSTICS-2.7), so that it stays the warning, a blank in its place
  * (D37). The resolver gives `doenet-w0104` too when an index passes, through
  * a group of one, to a reference whose tag it can't tell (`$g[1]` of `<group
  * name="g">$x</group>` while `$x` names nothing, or names `$g[1]` again):
@@ -353,7 +353,7 @@ export async function normalizedDastToSerializedComponents(
         resolvePath?: ResolvePath;
         /**
          * What each load that stopped on a circular dependency blamed, when
-         * the document is rebuilt (D57, D61 decision 2, `blameLoadCycle`):
+         * the document is rebuilt (DIAGNOSTICS-2.5, `blameLoadCycle`):
          * each made `doenet-e0005` by the cycle check
          * (`breakReferenceCycles`).
          */
@@ -377,7 +377,7 @@ export async function normalizedDastToSerializedComponents(
      * attribute that names nothing, or more than one thing: the tag is then
      * missing (D37), whatever it adds. The placeholder is replaced by the
      * missing tag (`missingTag`). With the error for the reference, when it
-     * is one (D75, `unresolvedReferenceError`), which is shown beside the
+     * is one (DIAGNOSTICS-2.7, `unresolvedReferenceError`), which is shown beside the
      * missing tag (`showReferenceErrorsAtLoad`); with nothing, when it may
      * still name something (`mayNameSomething`), which keeps its warning.
      */
@@ -387,7 +387,7 @@ export async function normalizedDastToSerializedComponents(
     >();
 
     /**
-     * The error for each reference that is an error at load (D75), by the
+     * The error for each reference that is an error at load (DIAGNOSTICS-2.7), by the
      * index of the blank in its place, for `showReferenceErrorsAtLoad`.
      */
     const referenceErrors = new Map<number, DiagnosticRecord>();
@@ -667,7 +667,7 @@ export async function normalizedDastToSerializedComponents(
             );
         // An attribute the tag does not have is the error `doenet-e0004` at
         // the attribute, and ignored, as on an `extend` or `copy` that names
-        // something (D76), whatever the tag is missing as.
+        // something (DIAGNOSTICS-2.8), whatever the tag is missing as.
         reportAttributesTheTagDoesNotHave({
             component: {
                 componentType,
@@ -790,7 +790,7 @@ export async function normalizedDastToSerializedComponents(
                         // unresolved, is missing (D37), under its own index
                         // and name, so a reference to it reads as missing,
                         // and the error, if it is one, is shown beside it
-                        // (D75, `showReferenceErrorsAtLoad`).
+                        // (DIAGNOSTICS-2.7, `showReferenceErrorsAtLoad`).
                         const diagnostic =
                             missingInPlaceOfTag.get(inPlaceOfTag);
                         if (diagnostic) {
@@ -894,7 +894,7 @@ export async function normalizedDastToSerializedComponents(
                             });
                         } else {
                             // A reference the resolver could not resolve:
-                            // an error (D75, `unresolvedReferenceError`),
+                            // an error (DIAGNOSTICS-2.7, `unresolvedReferenceError`),
                             // unless it may still name something
                             // (`mayNameSomething`), which keeps its warning.
                             const mayName = mayNameSomething(
@@ -972,7 +972,7 @@ export async function normalizedDastToSerializedComponents(
                         // thing (`ref_expand.rs`, which marks it as an
                         // error, as the attribute failed): the tag is
                         // missing (`missingTag`), with the error the same
-                        // reference written bare gives (D75), or its
+                        // reference written bare gives (DIAGNOSTICS-2.7), or its
                         // warning, if it may still name something
                         // (`mayNameSomething`).
                         const diagnostic = mayNameSomething(node, documentNames)
@@ -1571,7 +1571,7 @@ export async function normalizedDastToSerializedComponents(
 
     // A reference that depends on itself, through what is written in every
     // branch, is a circular dependency, an error at load in place of the
-    // reference (D14, DIAGNOSTICS-1.1). After the type check, whose own circular
+    // reference (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1). After the type check, whose own circular
     // dependency (a tag extending the `<conditionalContent>` holding it) it
     // leaves to that check, and before the value references, while each
     // reference is still a `_copy`.
@@ -1604,7 +1604,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // Each reference that is an error at load (D75) is a blank in its
+    // Each reference that is an error at load (DIAGNOSTICS-2.7) is a blank in its
     // place, so what holds it is made, as before; its error is shown in
     // the nearest tag that can show one, after the tag holding it (DIAGNOSTICS-2.5).
     // Once every reference in error is found, the property ones just above,
@@ -2504,7 +2504,7 @@ export function expandAllUnflattenedAttributes({
         } else {
             // An attribute the tag doesn't have is the error `doenet-e0004`
             // at the attribute, and the tag is made as if it weren't
-            // written, in every form (D76 decision 5; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5):
+            // written, in every form (DIAGNOSTICS-2.8; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5):
             // `<math foo="1">x</math>` shows `x`, as on a `copy` or `extend`
             // (`convertToCopy.ts`).
             const attribute = unflattenedAttributes[attr];
@@ -2535,7 +2535,7 @@ export function expandAllUnflattenedAttributes({
         }
     }
     // An attribute the tag's mode as written doesn't read (`mean` on a
-    // uniform `<sampleRandomNumbers>`) is a warning at the attribute (D76).
+    // uniform `<sampleRandomNumbers>`) is a warning at the attribute (DIAGNOSTICS-2.8).
     diagnostics.push(
         ...attributesIgnoredInModeDiagnostics({
             unflattenedAttributes,

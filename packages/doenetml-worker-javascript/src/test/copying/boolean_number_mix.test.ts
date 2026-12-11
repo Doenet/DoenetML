@@ -10,8 +10,8 @@ import {
 /**
  * Lists to read past the end of, by an index from a value: a reference that
  * names nothing now, and might as the document runs, so it is a blank with no
- * error (D75 item 2). (`$nothing`, which names nothing whatever the document
- * does, is the error in its place, D75 item 1.)
+ * error (DIAGNOSTICS-2.7). (`$nothing`, which names nothing whatever the document
+ * does, is the error in its place, DIAGNOSTICS-2.7.)
  */
 const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
 

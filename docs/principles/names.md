@@ -342,7 +342,7 @@ written inside the tag, and a child added inside a copy saw the copied content f
 `<module name="g" xmin="$a">` with a `<number name="a">` inside it finds that `a`. When the attribute
 names the module's own attribute (`xmin="$xmin"`), it would depend on itself, and gives error
 `doenet-e0055`. The module attribute keeps its own value, and the rest of the document renders.
-Two forms are still a circular dependency that stops the document (D14): a self-reference
+Two forms are still a circular dependency that stops the document (DIAGNOSTICS-2.5): a self-reference
 through another component (`xmin="$p"` with `<number name="p">$xmin</number>` inside), and
 `xmin="$m4.xmin"` on `<module copy="$g" name="m4">`.
 
@@ -400,7 +400,7 @@ These are reported as circular dependencies, and loading never hangs:
 - a self-referential attribute;
 - mutually recursive texts.
 
-Today there are two failure modes ([decisions.md](decisions.md), D14):
+Today there are two failure modes (DIAGNOSTICS-2.5):
 - Composite cycles report a diagnostic, and the rest of the document loads.
 - State-variable cycles throw. The whole document fails to load, and
   `<p name="p" copy="$p"/>` reports an internal `<_copy>` (**[probe]**).
@@ -467,7 +467,7 @@ the values of what it holds. A cycle through it is `e0005` at the reference, and
 <section name="s"/>
 ```
 
-**Done by #2625** (D57, #2623 item 1): a circular dependency thrown while the document loads is
+**Done by #2625** (DIAGNOSTICS-2.5, #2623 item 1): a circular dependency thrown while the document loads is
 caught once. One authored node on the cycle is blamed (a reference to a section's number on the
 cycle, else the first reference or composite, else the first component written), and the
 document is rebuilt with it as `e0005`; the rest renders. Every shape the load check missed now
@@ -477,7 +477,7 @@ inside the group it collects from, and the seven shapes #2515 listed (`$n.hide` 
 in `P`, `$l.slope` in a line through a point reading it, …). A generated differential test pins
 the section-number check against the run time (`sectionNumberingDifferential.test.ts`).
 
-**Done by #2639** (D61, closing #2633):
+**Done by #2639** (DIAGNOSTICS-2.5, closing #2633):
 - a section's number has a load-time edge only to what a composite *counts* (a
   `<repeatForSequence>`'s `from`/`to`/`length`, a `<repeat>`'s `for`, a `<select>`'s
   `numToSelect`). A `condition` or `selectWeight` that can only choose a case gets no edge: the
@@ -490,7 +490,7 @@ the section-number check against the run time (`sectionNumberingDifferential.tes
 
 **Known violations:** a cycle that appears only after an update, or that the load never reaches
 (a hidden point reading its own coordinate in a repeat, read later), still stops the document
-(D14, for the cells core); so does a sixth independent cycle at load. In
+(DIAGNOSTICS-2.5, for the cells core); so does a sixth independent cycle at load. In
 `<group name="g" hide="$g.hidden"><number name="n" hide="$n.hidden"/></group>` only `$n.hidden` is
 reported.
 
@@ -505,7 +505,7 @@ Known violations:
   valid); an input prefilled from the list entry it makes; a branch condition reading a name its
   container declares; an index into a `<shuffle>`/`<sort>` in its own children; a list-form
   `<collect>` inside its own source;
-- **now `e0005` at load through the load backstop** (#2625, D57; checked after #2639): a shape
+- **now `e0005` at load through the load backstop** (#2625, DIAGNOSTICS-2.5; checked after #2639): a shape
   whose points read the shape (`$p.vertex1`, `$l.slope`, `$a.radians`, `$P.x` in `P`, a point
   constrained to a line through it), `$n.hide` in `n`, and a non-literal index into a composite in
   its own content (`$r[$n]`). Left for the cells core: a composite-form `<collect>` in its own
