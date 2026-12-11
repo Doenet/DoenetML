@@ -92,6 +92,10 @@ export type CellsLoadOptions = {
     /** The host's `autoSubmit` flag: an answer submits as its response
      * changes. */
     autoSubmit?: boolean;
+    /** False to compute every prop of every component, as a debug dump
+     * reads them, not only those a renderer or a grader reads (true by
+     * default). */
+    prune?: boolean;
 };
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
@@ -103,6 +107,7 @@ export async function loadCellsDocument(
         state,
         maxNumAttempts,
         autoSubmit,
+        prune,
     }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
@@ -112,7 +117,7 @@ export async function loadCellsDocument(
     const core = new Core(
         bytes,
         seed,
-        undefined,
+        prune,
         state,
         variant,
         maxNumAttempts,

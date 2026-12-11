@@ -64,6 +64,18 @@ export type ElementUpdate = FlatDastElementUpdate & {
  * bridge turning its changed cells into updates. */
 export type TickTiming = { core: number; bridge: number };
 
+/** One component in the debug dump (#2948), as the JavaScript core's
+ * `returnAllStateVariables` lists one: its props' values by name in
+ * `stateValues`, and its children, a component by its index and text as
+ * itself. */
+export type CellsComponentDump = {
+    componentIdx: number;
+    componentType: string;
+    componentName: string | null;
+    stateValues: Record<string, unknown>;
+    activeChildren: (number | string)[];
+};
+
 /** Where a load's time went in the worker, in ms. */
 export type LoadTiming = {
     /** The DAST encoded for the core. */
@@ -416,6 +428,55 @@ export class CellsBridge {
 
     /** The document's credit and each answer's, in document order: their
      * `creditAchieved` props. */
+    /**
+     * Every component and the value of each of its props, for a developer
+     * (#2948): a number as itself, text as its string, math as its LaTeX,
+     * a missing value as null, and a list prop (a polygon's vertices) as
+     * the values of its cells under `list`. A math's expression is its
+     * `expr`. A prop the load pruned, which nothing reads, holds no value
+     * (NaN, or null for text and math); a load with `prune` false
+     * (`CellsSession.allStateVariables`) computes them all.
+     */
+    stateVariables(): Record<number, CellsComponentDump> {
+        const t = this.table;
+        t.sync();
+        const value = (cell: number): unknown => {
+            if (t.isMissing(cell)) return null;
+            const v = t.value(cell);
+            switch (this.core.cell_holds(cell)) {
+                case "text":
+                    return Number.isNaN(v) ? null : t.string(v);
+                case "math":
+                    return Number.isNaN(v) ? null : this.core.expr_latex(cell);
+                default:
+                    return v;
+            }
+        };
+        const out: Record<number, CellsComponentDump> = {};
+        for (let c = 0; c < t.length; c++) {
+            const stateValues: Record<string, unknown> = {};
+            for (const name of t.propNames(c)) {
+                const cell = t.cell(c, name);
+                if (cell === undefined || cell === NONE) continue;
+                stateValues[name] = value(cell);
+            }
+            const list = t.listCells(c).filter((cell) => cell !== NONE);
+            if (list.length > 0) stateValues.list = list.map(value);
+            out[c] = {
+                componentIdx: c,
+                componentType: t.componentType(c),
+                componentName: t.name(c),
+                stateValues,
+                activeChildren: t
+                    .children(c)
+                    .map((child) =>
+                        "component" in child ? child.component : child.text,
+                    ),
+            };
+        }
+        return out;
+    }
+
     credits(): { score: number; answerCredits: number[] } {
         this.table.sync();
         const credit = (c: number) => {
