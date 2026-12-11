@@ -55,7 +55,10 @@ import type {
     CoreAction,
     CoreInitializeOptions,
     CoreType,
+    DocumentStructure,
     DoenetCoreWorker,
+    GeneratedVariant,
+    ScoreAndStateReport,
 } from "./coreWorkerInterface";
 
 /**
@@ -217,6 +220,22 @@ export class CoreWorker implements DoenetCoreWorker {
      * attempt 1, variant 1.
      */
     _attempt: Omit<CoreInitializeOptions, "flags" | "localeData"> = {};
+
+    /**
+     * The host's callbacks for the JavaScript core's flat-DAST path
+     * (`setStateReporter`, `setEventSender`, `setSolutionViewRequester`).
+     * The viewer of the 0.7 packages hands its own to
+     * `generateJavascriptDast` instead.
+     */
+    _reporter: ((report: ScoreAndStateReport) => unknown) | undefined;
+    _sendEvent: ((event: unknown) => unknown) | undefined;
+    _requestSolutionView:
+        ((componentIdx: number) => Promise<{ allowView: boolean }>) | undefined;
+    /** What the flat-DAST load of the JavaScript core reported of the
+     * document's variants and structure. */
+    _flatJsLoaded:
+        | { generatedVariant: GeneratedVariant; structure: DocumentStructure }
+        | undefined;
 
     /**
      * Buffer of update batches pushed by the JS core's persistent
@@ -802,7 +821,8 @@ export class CoreWorker implements DoenetCoreWorker {
             doenetCore.release_saved_resolver();
         }
 
-        await this.javascriptCore.initializeWorker({
+        this._flatJsLoaded = undefined;
+        const initialized = await this.javascriptCore.initializeWorker({
             activityId: this._attempt.activityId ?? "a",
             docId: this._attempt.docId ?? "a",
             requestedVariantIndex: variantIndex,
@@ -853,15 +873,24 @@ export class CoreWorker implements DoenetCoreWorker {
             }
         };
 
-        // No-op stubs for callbacks that aren't needed in non-interactive contexts
-        // (e.g. pretext export). The core requires these to be functions.
-        const reportScoreAndStateCallback = (_args: any) => {};
+        // The host's callbacks where it set them, else no-op stubs (a
+        // non-interactive context, e.g. pretext export): the core requires
+        // these to be functions. A report the core marks `pending` mirrors
+        // what it is still holding back, which a host does not save.
+        const reportScoreAndStateCallback = (args: any) => {
+            if (args?.pending) return;
+            this._reporter?.({ score: args.score, state: args.state });
+        };
         const requestAnimationFrame = (_args: any) => {};
         const cancelAnimationFrame = (_args: any) => {};
         const copyToClipboard = (_args: any) => {};
-        const sendEvent = (_args: any) => {};
-        const requestSolutionView = (_args: any) =>
-            Promise.resolve({ allowView: true });
+        const sendEvent = (event: any) => {
+            this._sendEvent?.(event);
+        };
+        const requestSolutionView = (componentIdx: number) =>
+            this._requestSolutionView
+                ? this._requestSolutionView(componentIdx)
+                : Promise.resolve({ allowView: true });
 
         const coreResult = await this.javascriptCore.createCoreGenerateDast(
             args,
@@ -886,6 +915,28 @@ export class CoreWorker implements DoenetCoreWorker {
         }
 
         const documentToRender = coreResult.coreInfo.documentToRender;
+
+        const { activityId, docId } = this._attempt;
+        this._flatJsLoaded = {
+            generatedVariant: {
+                // Plain JSON: a math value in it crosses as its serialized
+                // form, which `serializedComponentsReviver` revives.
+                variantInfo: JSON.parse(
+                    coreResult.coreInfo.generatedVariantString,
+                ),
+                allPossibleVariants: coreResult.coreInfo.allPossibleVariants,
+                activityId,
+                docId,
+            },
+            structure: {
+                activityId,
+                docId,
+                args: {
+                    allPossibleVariants: initialized?.allPossibleVariants,
+                    baseComponentCounts: initialized?.baseComponentCounts,
+                },
+            },
+        };
 
         // Retain the maps that `flatDastUpdateFromJS` needs (element-type lookup
         // for fixups and the `ref` referent lookup), seeded with the document
@@ -1248,6 +1299,35 @@ export class CoreWorker implements DoenetCoreWorker {
 
     // Turn on or off recording of the visibility of document components,
     // depending if the document itself is visible
+    setStateReporter(
+        reporter: ((report: ScoreAndStateReport) => unknown) | null,
+    ) {
+        this._reporter = reporter ?? undefined;
+    }
+
+    setEventSender(send: ((event: unknown) => unknown) | null) {
+        this._sendEvent = send ?? undefined;
+    }
+
+    setSolutionViewRequester(
+        request:
+            ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
+    ) {
+        this._requestSolutionView = request ?? undefined;
+    }
+
+    /** The JavaScript core's, after a flat-DAST load; the Rust core
+     * reports none. */
+    async generatedVariant(): Promise<GeneratedVariant | null> {
+        return this._flatJsLoaded?.generatedVariant ?? null;
+    }
+
+    /** The JavaScript core's, after a flat-DAST load; the Rust core
+     * reports none. */
+    async documentStructure(): Promise<DocumentStructure | null> {
+        return this._flatJsLoaded?.structure ?? null;
+    }
+
     handleVisibilityChange(documentIsVisible: boolean) {
         if (this.javascriptCore) {
             this.javascriptCore.handleVisibilityChange(documentIsVisible);
