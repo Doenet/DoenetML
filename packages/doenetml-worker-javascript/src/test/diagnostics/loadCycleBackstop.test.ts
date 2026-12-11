@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", vi.fn());
 vi.mock("hyperformula");
 
 /**
- * The run-time backstop for cycles at load (D57, D14, NAMES-1.7, #2623 item 1).
+ * The run-time backstop for cycles at load (DIAGNOSTICS-2.5, NAMES-1.7, #2623 item 1).
  * A circular dependency the load-time checks don't predict, thrown while the
  * document loads, is blamed on one authored node on the cycle, and the
  * document is built again with that node as `doenet-e0005`. The rest
@@ -262,7 +262,7 @@ ${copy}
     // In a chain of copies, the reference that writes the attribute the
     // cycle runs through is blamed, not one in the middle of the chain,
     // which doesn't break the cycle (#2633 item 3). Blaming `n` stopped the
-    // document; with the backstop repeating (D61 decision 2), `n` and `j`
+    // document; with the backstop repeating (DIAGNOSTICS-2.5), `n` and `j`
     // were false errors beside `m`.
     it(
         "in a chain of copies, blames the copy that writes the attribute",
@@ -512,7 +512,7 @@ $r2[2].q
     }
 
     // The load is rebuilt again for each cycle it meets, keeping the nodes
-    // already blamed (D61 decision 2): independent cycles are each
+    // already blamed (DIAGNOSTICS-2.5): independent cycles are each
     // `doenet-e0005`, and the rest renders.
     it(
         "two and three independent cycles are each blamed",
@@ -535,7 +535,7 @@ $cc.hidden
     );
 
     // Five rebuilds, so five independent cycles load; a sixth stops the
-    // document, as before the backstop (D61 decision 2).
+    // document, as before the backstop (DIAGNOSTICS-2.5).
     it("past five rebuilds, the document stops", async () => {
         const cycles = (count: number) =>
             Array.from(

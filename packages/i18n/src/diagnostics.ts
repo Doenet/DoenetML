@@ -510,7 +510,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // source makes (#2404).
         "doenet-w0178",
         // A select takes the choices a requested variant gives as given, and
-        // never chooses again, so none of these can arise (#2389, D38).
+        // never chooses again, so none of these can arise (#2389, DIAGNOSTICS-1.1).
         "doenet-e0037",
         "doenet-e0038",
         "doenet-e0039",
@@ -542,7 +542,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-w0183",
         "doenet-w0184",
         // An attribute a tag doesn't have is the error `e0004` on a `copy`,
-        // `copyWithState` or `extend` too, as written plainly (D76, #2675).
+        // `copyWithState` or `extend` too, as written plainly (DIAGNOSTICS-2.8, #2675).
         "doenet-w0187",
     ]);
 

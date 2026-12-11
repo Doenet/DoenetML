@@ -580,7 +580,7 @@ ${select}
 ${select}
 `);
                 expect(variants.length).eq(100);
-                // and the reference names nothing, an error of its own (D75)
+                // and the reference names nothing, an error of its own (DIAGNOSTICS-2.7)
                 expect(errors.map((e) => e.code)).eqls([
                     "doenet-e0104",
                     "doenet-e0088",

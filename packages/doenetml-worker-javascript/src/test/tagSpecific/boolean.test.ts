@@ -1324,7 +1324,7 @@ describe("Boolean tag tests @group1", async () => {
     `,
             });
             // (A reference that names nothing whatever the document does is
-            // the error in its place, D75; one past the end of a list names
+            // the error in its place, DIAGNOSTICS-2.7; one past the end of a list names
             // nothing now.)
             // A blank (an empty math, something that names nothing) equals
             // nothing, so `=` with one is false and `!=`, which is `not =`, is

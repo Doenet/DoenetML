@@ -109,7 +109,7 @@ fn a_placed_text_response_renders_its_text() {
 }
 
 // An answer whose input carries an attribute nothing reads: the attribute
-// is an error, and the input is made without it (D76 item 5), so the
+// is an error, and the input is made without it (DIAGNOSTICS-2.8), so the
 // answer works; never a panic in the check (once a debug assertion in
 // `TemplateGraph::port`, when the input was boxed).
 #[test]

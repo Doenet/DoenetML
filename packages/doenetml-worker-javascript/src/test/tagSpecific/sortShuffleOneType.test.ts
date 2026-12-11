@@ -418,7 +418,7 @@ describe("sort and shuffle take one type @group4", () => {
         { tags: principle("VALUES-1.2", "LISTS-2.2") },
         async () => {
             // A blank: an index past the end (`$nothing` is now the error in
-            // its place, D75).
+            // its place, DIAGNOSTICS-2.7).
             const result = await bothBuilds({
                 doenetML: `<mathList name="l">1 2</mathList><number name="five">5</number>
             <numberList name="a">2 $l[$five] 1</numberList>

@@ -18,7 +18,7 @@ vi.mock("hyperformula");
  * - an old attribute spelling differs from the new one only in case, so for
  *   one release it is applied with `doenet-w0197`, as any attribute in
  *   another case is;
- * - an old property spelling names nothing, an error at load (`doenet-e0106`, D75), with the new
+ * - an old property spelling names nothing, an error at load (`doenet-e0106`, DIAGNOSTICS-2.7), with the new
  *   one suggested.
  */
 async function load(doenetML: string) {
@@ -368,7 +368,11 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3"),
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
             ],
         },
@@ -395,7 +399,12 @@ describe("Compound names are camelCase (D60) @group4", async () => {
 
     it(
         "an entry in another case is suggested on the array name the author was writing (DIAGNOSTICS-2.3)",
-        { tags: [...principle("DIAGNOSTICS-2.3"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.3", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
             // array `rhss`, which has the alias `rightHandSides`.

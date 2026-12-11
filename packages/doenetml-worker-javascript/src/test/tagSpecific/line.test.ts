@@ -1848,7 +1848,7 @@ describe("Line tag tests @group3", async () => {
             ).eq("\uff3f");
 
             // `$invalid1` names nothing, decided by the DoenetML: the error at
-            // the reference (D75, DIAGNOSTICS-2.1). The line, which can't show it, is
+            // the reference (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1). The line, which can't show it, is
             // made with a blank, as before, and the graph shows the error
             // below its board (DIAGNOSTICS-2.5).
             expect(
@@ -1930,8 +1930,8 @@ describe("Line tag tests @group3", async () => {
             ).eq("\uff3f");
 
             // `$invalid2` names nothing, decided by the DoenetML: the error at
-            // the reference (D75), a blank in its place in the attribute, so
-            // the line is made with a blank equation (D76 decision 5, DIAGNOSTICS-2.5)
+            // the reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so
+            // the line is made with a blank equation (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5)
             expect(
                 stateVariables[await resolvePathToNodeIdx("l5")].stateValues
                     .equation.tree,

@@ -13,7 +13,7 @@ type ConditionEntry = {
 /**
  * What happens to an error reported after the document has loaded
  * ({@link DiagnosticsManager.markLoaded}), which DIAGNOSTICS-1.1 forbids: an error is
- * decided at load, from the DoenetML alone (D38, #2463).
+ * decided at load, from the DoenetML alone (DIAGNOSTICS-1.1, #2463).
  *
  * - `"assert"`, in tests, or in Node in development
  *   ({@link defaultErrorsAfterLoad}): it is reported as an error, and

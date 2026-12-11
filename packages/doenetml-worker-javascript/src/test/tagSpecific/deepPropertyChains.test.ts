@@ -13,7 +13,7 @@ vi.mock("hyperformula");
  * each step after a property is a property of the value so far, so
  * `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex` is
  * (PROPERTIES-1.1, NAMES-1.3). A list's own properties still come first (D59), and a
- * step that names nothing gets the warning a single property gets (D75).
+ * step that names nothing gets the warning a single property gets (DIAGNOSTICS-2.7).
  */
 describe("Deep property chains @group4", async () => {
     /**
@@ -198,16 +198,20 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a step of a chain that names nothing gets the diagnostic a single property gets, naming the reference (D75, DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        "a step of a chain that names nothing gets the diagnostic a single property gets, naming the reference (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3"),
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
             ],
         },
         async () => {
             // A first step the point's tag doesn't have is the error at load
-            // (D75). A step after a property's value, or after an index, is
+            // (DIAGNOSTICS-2.7). A step after a property's value, or after an index, is
             // not checked at load yet, so it stays the warning (#2674).
             const diagnostics = await check([
                 ["$Q.bad", ""],
@@ -629,7 +633,7 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a step an item lacks is a warning while the run-time index before it selects nothing, as the DoenetML decides it (D75, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        "a step an item lacks is a warning while the run-time index before it selects nothing, as the DoenetML decides it (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
         { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics } = await load(`

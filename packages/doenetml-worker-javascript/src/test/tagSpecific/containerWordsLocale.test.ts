@@ -296,7 +296,12 @@ describe("container words follow the document locale @group4", () => {
 
         it(
             "keeps the pre-localization value out of an author's reach, an error at load (DIAGNOSTICS-2.1)",
-            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+            {
+                tags: [
+                    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                    "changed",
+                ],
+            },
             async () => {
                 // The attribute writes to `nextLabelPreLocalize` so the derived
                 // definition can tell an unspecified attribute from a specified
@@ -311,7 +316,7 @@ describe("container words follow the document locale @group4", () => {
                 // `label` is the control: a `raw` that is not reached says
                 // something about reachability only if a reference that should
                 // resolve does. A property its source's tag does not have is an
-                // error at load, in place of the tag (D75).
+                // error at load, in place of the tag (DIAGNOSTICS-2.7).
                 expect(await values(doc, ["label"], "value")).toEqual({
                     label: "Onward",
                 });

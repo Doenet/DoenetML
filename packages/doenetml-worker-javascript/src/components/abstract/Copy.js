@@ -5253,7 +5253,7 @@ export async function replacementFromProp({
             // A step of a chain that names nothing (`$Q.bad.x`, and `bad` of
             // `$Q.x.bad.y`, read on the math `$Q.x` gives) gets the warning
             // and suggestion a single property gets (`$Q.bad`,
-            // `reportMissingProperty`; D19, D75), naming the reference as
+            // `reportMissingProperty`; D19, DIAGNOSTICS-2.7), naming the reference as
             // written. What follows a composite may be a name it does not
             // hold now (`pathStartsWithProperty` unset), reported as before.
             else if (
@@ -11448,7 +11448,7 @@ function extendIgnoresAttributesAndChildren({
     // A `<module>`'s extend gets here only with attributes its
     // `<moduleAttributes>` don't declare (one it declares is `e0060`, in
     // `extendChangesContentErrors`): an attribute the module doesn't have,
-    // `e0004` (D76), as on a module written plainly or copied (`Module.js`).
+    // `e0004` (DIAGNOSTICS-2.8), as on a module written plainly or copied (`Module.js`).
     const isModule =
         replacementType === "module" ||
         replacementClass.prototype instanceof

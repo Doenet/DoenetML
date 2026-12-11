@@ -7,6 +7,7 @@ import {
     convertToErrorComponent,
     errorComponentState,
 } from "../../utils/dast/errors";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -27,7 +28,7 @@ vi.mock("hyperformula");
 describe("a thrown error keeps its code @group4", () => {
     it(
         "carries the code and arguments onto the `_error` it becomes",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.8"), "internal"] },
         () => {
             const thrown = new DiagnosticError({
                 code: "doenet-e0004",
@@ -234,25 +235,29 @@ describe("the code survives the whole trip through the component @group4", () =>
         expect(invalidType[0].message).eq("Invalid component type: `<apple>`");
     });
 
-    it("reaches the record for an attribute in another case, with its suggestion", async () => {
-        // Two identical attribute names never reach the worker (the parser
-        // folds them). One that differs in case is another attribute, as
-        // names are case-sensitive (D51): `NAME` is not `name`, so it is not
-        // a repeat of it.
-        const { core } = await createTestCore({
-            doenetML: `<p name="a" NAME="b">Hello</p>`,
-        });
+    it(
+        "reaches the record for an attribute in another case, with its suggestion",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            // Two identical attribute names never reach the worker (the parser
+            // folds them). One that differs in case is another attribute, as
+            // names are case-sensitive (D51): `NAME` is not `name`, so it is not
+            // a repeat of it.
+            const { core } = await createTestCore({
+                doenetML: `<p name="a" NAME="b">Hello</p>`,
+            });
 
-        const { errors } = getDiagnosticsByType(core);
-        expect(errors.map((error) => error.code)).eqls(["doenet-e0004"]);
-        expect(errors[0].args).eqls({
-            attribute: "NAME",
-            componentType: "p",
-            suggestion: "name",
-            hasSuggestion: "true",
-        });
-        expect(errors[0].message).eq(
-            'Invalid attribute "NAME" for a component of type `<p>`. Did you mean "name"?',
-        );
-    });
+            const { errors } = getDiagnosticsByType(core);
+            expect(errors.map((error) => error.code)).eqls(["doenet-e0004"]);
+            expect(errors[0].args).eqls({
+                attribute: "NAME",
+                componentType: "p",
+                suggestion: "name",
+                hasSuggestion: "true",
+            });
+            expect(errors[0].message).eq(
+                'Invalid attribute "NAME" for a component of type `<p>`. Did you mean "name"?',
+            );
+        },
+    );
 });

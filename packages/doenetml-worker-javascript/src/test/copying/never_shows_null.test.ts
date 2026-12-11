@@ -117,7 +117,7 @@ describe("Never shows null (D40) @group3", () => {
             // the width and height defaults of `<subsetOfRealsInput>` read
             // `undefined%` (#2460). `$P.scales` held an array declared a number,
             // which a number entry once crashed on; it is no longer a property,
-            // so names nothing, the error in its place (D75), and a slider's
+            // so names nothing, the error in its place (DIAGNOSTICS-2.7), and a slider's
             // `items` is a list (#2545)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

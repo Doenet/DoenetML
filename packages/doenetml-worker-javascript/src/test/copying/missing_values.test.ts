@@ -16,8 +16,8 @@ import {
 /**
  * Lists to read past the end of, by an index from a value: a reference that
  * names nothing now, and might as the document runs, so it is missing with
- * no error (D75 item 2). (`$nothing`, which names nothing whatever the
- * document does, is the error in its place, D75 item 1.)
+ * no error (DIAGNOSTICS-2.7). (`$nothing`, which names nothing whatever the
+ * document does, is the error in its place, DIAGNOSTICS-2.7.)
  */
 const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
 
@@ -74,13 +74,17 @@ function rendererTypesOf(core: any, componentIdx: number) {
 
 describe("Missing values and missing tags (D37) @group2", () => {
     // A source that names nothing whatever the document does is the error,
-    // in place of the tag (D75); a source that names nothing now makes the
+    // in place of the tag (DIAGNOSTICS-2.7); a source that names nothing now makes the
     // tag missing (below).
     it(
         "is the error in place of a tag whose source names nothing, whatever it adds (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
                 "internal",
             ],
@@ -121,7 +125,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
 
     it(
         "gives the bare form the same error in its place (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const bare = await shownAndReported(`<p name="p">[$nothing]</p>`);
             const tag = await shownAndReported(
@@ -141,7 +150,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         "shows a missing paragraph as a blank, without its children",
         { tags: ["internal"] },
         async () => {
-            // an index past the end names nothing now (D75 item 2)
+            // an index past the end names nothing now (DIAGNOSTICS-2.7)
             const { core, resolvePathToNodeIdx, warnings, errors } =
                 await shownAndReported(
                     `<repeatForSequence name="r" length="2" valueName="v"><p>$v</p></repeatForSequence><section name="sec"><p name="p2" extend="$r[5]">note</p></section><p name="p">x</p>`,
@@ -197,7 +206,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
 
     it(
         "reports a property the type doesn't have as the error in its place, bare or tag (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const { text, warnings, errors } = await shownAndReported(
                 `<number name="n">3</number><p name="p">[$n.nonexistent][<number extend="$n.nonexistent"/>]</p>`,
@@ -380,7 +394,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             // One that names nothing whatever the document does is the
-            // error (D75), shown after the operator, which is made with a
+            // error (DIAGNOSTICS-2.7), shown after the operator, which is made with a
             // blank, as before (DIAGNOSTICS-2.5).
             const { text, warnings } = await shownAndReported(`
     <mathList name="l">1</mathList><booleanList name="bl">true</booleanList>
@@ -613,7 +627,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         const pairs: [string, string, string, string[]][] = [
             ["$l[$i]", "math", "＿", ["I doenet-i0054"]],
             ["$l[5]", "math", "＿", ["I doenet-i0054"]],
-            // a literal index below 1 is the error, in its place (D75)
+            // a literal index below 1 is the error, in its place (DIAGNOSTICS-2.7)
             ["$l[0]", "math", "", ["E"]],
             ["$r[$i].m", "math", "＿", ["I doenet-i0054"]],
             ["$r[3].m", "math", "＿", ["I doenet-i0054"]],
@@ -2111,7 +2125,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     // A missing operand of a boolean operator is not true (D88), so `not`
     // of it and `or` with true hold. With `$nothing`, every one of these gave
-    // no credit; `$nothing` is now the error at load (D75), and a blank that
+    // no credit; `$nothing` is now the error at load (DIAGNOSTICS-2.7), and a blank that
     // the document decides gives what is pinned here, as on main for it.
     // `!=` with a blank gives no credit, though D88 item 3 says a negated
     // relation with a blank operand is true: listed in #2674's PR as found,
@@ -2989,110 +3003,114 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         },
     );
 
-    it("warns at load of content the attributes override entirely, and only then (D49)", async () => {
-        async function warningsOf(doenetML: string) {
-            const { core } = await createTestCore({
-                doenetML: `<graph>${doenetML}</graph>`,
-            });
-            return warningCodes(core).filter((code) => code === "w0202");
-        }
-        // every coordinate given by the attributes
-        for (const doenetML of [
-            `<point x="3" y="4">(5,6)</point>`,
-            `<point x="3" y="4" z="5">(5,6)</point>`,
-            `<point x="3">(5)</point>`,
-            `<point coords="(3,4)">(5,6)</point>`,
-            `<point coords="(3,4)">$noMath[$two]</point>`,
-            `<point coords="(3,4)"><point>(5,6)</point></point>`,
-            `<vector displacement="(3,4)">(5,6)</vector>`,
-            `<vector displacement="(3,4)">$noMath[$two]</vector>`,
-            `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
-            `<point coords="(3,4)"> <a/> 5</point>`,
-            // a vector takes the point's order (D67)
-            `<vector x="3" y="4">(5,6)</vector>`,
-            `<vector x="3">(5)</vector>`,
-            // a written `xs` gives the whole value (D67)
-            `<point xs="3 4">(5,6)</point>`,
-            `<point xs="3 4">$noMath[$two]</point>`,
-            `<point xs="3 4"><point>(5,6)</point></point>`,
-            `<vector xs="3 4">(5,6)</vector>`,
-            `<vector xs="3 4"><point>(5,6)</point></vector>`,
-            // content that isn't a tuple, of one coordinate (#2655)
-            `<point x="1">5</point>`,
-            `<point x="1" y="2">2x</point>`,
-            `<vector x="1">5</vector>`,
-            // or whose number of coordinates is decided as its value is,
-            // a value the DoenetML decides (D49 decision 3, DIAGNOSTICS-2.2; #2737)
-            `<point x="1"><math>5</math></point>`,
-            `<vector x="1"><math>5</math></vector>`,
-            // or a vector in angle brackets (#2737)
-            `<point x="1" y="2">⟨5,6⟩</point>`,
-            `<vector x="1" y="2">⟨5,6⟩</vector>`,
-        ]) {
-            expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
-        }
-        // the content gives a coordinate that is used, or how many it gives
-        // isn't known at load
-        for (const doenetML of [
-            `<point x="3">(5,6)</point>`,
-            `<point x="3" y="4">(5,6,7)</point>`,
-            `<point x="3" z="5">(5,6,7)</point>`,
-            `<point coords="(5,6)" x="3"/>`,
-            `<point>(5,6)</point>`,
-            `<point x="3" y="4">$noMath[$two]</point>`,
-            `<point x="3" y="4"><point>(5,6,7)</point></point>`,
-            `<vector x="3">(5,6)</vector>`,
-            `<vector x="3" y="4">$noMath[$two]</vector>`,
-            `<vector head="(1,2)" tail="(3,4)">$noMath[$two]</vector>`,
-            // content that isn't a tuple and gives a coordinate the
-            // attributes don't
-            `<point x="1">(1,2)+(3,4)</point>`,
-            `<point x="1"><math>(5,6)</math></point>`,
-            `<point x="1">⟨5,6⟩</point>`,
-            `<point y="1">5</point>`,
-            `<point>5</point>`,
-            `<vector y="1">5</vector>`,
-            `<vector displacement="(3,4)"/>`,
-            // content that is only an error, which reports itself: an
-            // unclosed tag, or an invalid one
-            `<point coords="(4,5)"\n`,
-            `<vector displacement="(4,5)"\n`,
-            `<point coords="(3,4)"> <a/> </point>`,
-            `<vector displacement="(3,4)"><a/></vector>`,
-        ]) {
-            expect(await warningsOf(doenetML), doenetML).eqls([]);
-        }
-        // the message names what overrides the content
-        const messages = {
-            [`<point coords="(3,4)">(5,6)</point>`]:
-                "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
-            [`<vector displacement="(3,4)">(5,6)</vector>`]:
-                "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.",
-            [`<point x="3" y="4">(5,6)</point>`]:
-                "Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
-            [`<point x="3">(5)</point>`]:
-                "Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`.",
-            [`<point xs="3 4">(5,6)</point>`]:
-                "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
-            [`<vector xs="3 4">(5,6)</vector>`]:
-                "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
-            [`<vector x="3" y="4">(5,6)</vector>`]:
-                "Every coordinate the content of this `<vector>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
-            [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
-                "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
-        };
-        for (const [doenetML, message] of Object.entries(messages)) {
-            const { core } = await createTestCore({
-                doenetML: `<graph>${doenetML}</graph>`,
-            });
-            expect(
-                getDiagnosticsByType(core)
-                    .warnings.filter((d: any) => d.code === "doenet-w0202")
-                    .map((d) => d.message),
-                doenetML,
-            ).eqls([message]);
-        }
-    });
+    it(
+        "warns at load of content the attributes override entirely, and only then (D49)",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            async function warningsOf(doenetML: string) {
+                const { core } = await createTestCore({
+                    doenetML: `<graph>${doenetML}</graph>`,
+                });
+                return warningCodes(core).filter((code) => code === "w0202");
+            }
+            // every coordinate given by the attributes
+            for (const doenetML of [
+                `<point x="3" y="4">(5,6)</point>`,
+                `<point x="3" y="4" z="5">(5,6)</point>`,
+                `<point x="3">(5)</point>`,
+                `<point coords="(3,4)">(5,6)</point>`,
+                `<point coords="(3,4)">$noMath[$two]</point>`,
+                `<point coords="(3,4)"><point>(5,6)</point></point>`,
+                `<vector displacement="(3,4)">(5,6)</vector>`,
+                `<vector displacement="(3,4)">$noMath[$two]</vector>`,
+                `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
+                `<point coords="(3,4)"> <a/> 5</point>`,
+                // a vector takes the point's order (D67)
+                `<vector x="3" y="4">(5,6)</vector>`,
+                `<vector x="3">(5)</vector>`,
+                // a written `xs` gives the whole value (D67)
+                `<point xs="3 4">(5,6)</point>`,
+                `<point xs="3 4">$noMath[$two]</point>`,
+                `<point xs="3 4"><point>(5,6)</point></point>`,
+                `<vector xs="3 4">(5,6)</vector>`,
+                `<vector xs="3 4"><point>(5,6)</point></vector>`,
+                // content that isn't a tuple, of one coordinate (#2655)
+                `<point x="1">5</point>`,
+                `<point x="1" y="2">2x</point>`,
+                `<vector x="1">5</vector>`,
+                // or whose number of coordinates is decided as its value is,
+                // a value the DoenetML decides (D49 decision 3, DIAGNOSTICS-2.2; #2737)
+                `<point x="1"><math>5</math></point>`,
+                `<vector x="1"><math>5</math></vector>`,
+                // or a vector in angle brackets (#2737)
+                `<point x="1" y="2">⟨5,6⟩</point>`,
+                `<vector x="1" y="2">⟨5,6⟩</vector>`,
+            ]) {
+                expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
+            }
+            // the content gives a coordinate that is used, or how many it gives
+            // isn't known at load
+            for (const doenetML of [
+                `<point x="3">(5,6)</point>`,
+                `<point x="3" y="4">(5,6,7)</point>`,
+                `<point x="3" z="5">(5,6,7)</point>`,
+                `<point coords="(5,6)" x="3"/>`,
+                `<point>(5,6)</point>`,
+                `<point x="3" y="4">$noMath[$two]</point>`,
+                `<point x="3" y="4"><point>(5,6,7)</point></point>`,
+                `<vector x="3">(5,6)</vector>`,
+                `<vector x="3" y="4">$noMath[$two]</vector>`,
+                `<vector head="(1,2)" tail="(3,4)">$noMath[$two]</vector>`,
+                // content that isn't a tuple and gives a coordinate the
+                // attributes don't
+                `<point x="1">(1,2)+(3,4)</point>`,
+                `<point x="1"><math>(5,6)</math></point>`,
+                `<point x="1">⟨5,6⟩</point>`,
+                `<point y="1">5</point>`,
+                `<point>5</point>`,
+                `<vector y="1">5</vector>`,
+                `<vector displacement="(3,4)"/>`,
+                // content that is only an error, which reports itself: an
+                // unclosed tag, or an invalid one
+                `<point coords="(4,5)"\n`,
+                `<vector displacement="(4,5)"\n`,
+                `<point coords="(3,4)"> <a/> </point>`,
+                `<vector displacement="(3,4)"><a/></vector>`,
+            ]) {
+                expect(await warningsOf(doenetML), doenetML).eqls([]);
+            }
+            // the message names what overrides the content
+            const messages = {
+                [`<point coords="(3,4)">(5,6)</point>`]:
+                    "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
+                [`<vector displacement="(3,4)">(5,6)</vector>`]:
+                    "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.",
+                [`<point x="3" y="4">(5,6)</point>`]:
+                    "Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
+                [`<point x="3">(5)</point>`]:
+                    "Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`.",
+                [`<point xs="3 4">(5,6)</point>`]:
+                    "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
+                [`<vector xs="3 4">(5,6)</vector>`]:
+                    "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
+                [`<vector x="3" y="4">(5,6)</vector>`]:
+                    "Every coordinate the content of this `<vector>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
+                [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
+                    "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
+            };
+            for (const [doenetML, message] of Object.entries(messages)) {
+                const { core } = await createTestCore({
+                    doenetML: `<graph>${doenetML}</graph>`,
+                });
+                expect(
+                    getDiagnosticsByType(core)
+                        .warnings.filter((d: any) => d.code === "doenet-w0202")
+                        .map((d) => d.message),
+                    doenetML,
+                ).eqls([message]);
+            }
+        },
+    );
 
     it(
         "gives a point or vector its written coords or displacement over its content, whatever form the content takes (D49)",
@@ -3423,7 +3441,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             // A copy made as a shadow (an iteration, a case) in a `<math>` once
             // made a `_missing`, which couldn't be written through (#2596).
             // `$nothing` names nothing whatever the document does, so it is the
-            // error at load, in place of the math, there as outside (D75), with
+            // error at load, in place of the math, there as outside (DIAGNOSTICS-2.7), with
             // one error for each reference written, a case not shown included.
             const { core } = await createTestCore({
                 doenetML: `

@@ -207,7 +207,7 @@ describe("A requested variant's choices are taken as given @group4", async () =>
  * is the select's own error, in every variant. A failure a value decides
  * that the load-time check doesn't cover (a variant name with no option
  * among options a random index copies) is still a missing selection with an
- * info (D38, DIAGNOSTICS-1.1).
+ * info (DIAGNOSTICS-1.1).
  */
 describe("A selection that a value decides can't be made @group4", async () => {
     const variantIndices = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -531,7 +531,7 @@ describe("A selection that couldn't be made, given back @group4", async () => {
 
 /**
  * Errors decided by the DoenetML aren't hidden, or made to appear, by a value
- * or the variant (D38, DIAGNOSTICS-1.1).
+ * or the variant (DIAGNOSTICS-1.1).
  */
 describe("Errors the DoenetML decides, beside ones a value decides @group4", async () => {
     it(
@@ -893,7 +893,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
 });
 
 /**
- * A reference decides a selection as what it names does (D39 CHOICES-2.1, D38,
+ * A reference decides a selection as what it names does (D39 CHOICES-2.1, DIAGNOSTICS-1.1,
  * DIAGNOSTICS-1.1): a reference to a component that cannot change, such as a
  * `<number>` written as a literal, is decided by the DoenetML, so a
  * selection it makes impossible is an error when the document loads, in

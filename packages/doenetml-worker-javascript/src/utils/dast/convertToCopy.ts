@@ -48,7 +48,7 @@ function unlinkedCopyAttributes(
 /**
  * Report each attribute written on a tag with `copy`, `copyWithState` or
  * `extend` that the tag does not have, and drop it. It is the error
- * `doenet-e0004`, as on a tag written without one (D76, DIAGNOSTICS-2.1): it can do
+ * `doenet-e0004`, as on a tag written without one (DIAGNOSTICS-2.8, DIAGNOSTICS-2.1): it can do
  * nothing as written. It is marked at the attribute, and the rest of the tag
  * is made as written (DIAGNOSTICS-2.5): the component is still shown, as what it
  * copies. It is decided here, from the tag the author wrote, so that it is

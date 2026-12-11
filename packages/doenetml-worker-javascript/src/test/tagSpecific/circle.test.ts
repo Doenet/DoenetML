@@ -6533,7 +6533,7 @@ $c7.radius
         { tags: ["internal"] },
         async () => {
             // (`$nothing` named nothing here, which is now the error in its
-            // place, D75: an index from a value past the end names nothing now.)
+            // place, DIAGNOSTICS-2.7: an index from a value past the end names nothing now.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <pointList name="pl">(1,2) (3,4)</pointList><number name="five">5</number>

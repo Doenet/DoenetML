@@ -3499,9 +3499,9 @@ describe("Collect tag tests @group4", async () => {
             );
 
             // `$nothing` names nothing whatever the document does: the error at
-            // load, at the reference (D75), a blank in its place in the
-            // attribute, so the collect is made, with no source (D76
-            // decision 5, DIAGNOSTICS-2.5)
+            // load, at the reference (DIAGNOSTICS-2.7), a blank in its place in the
+            // attribute, so the collect is made, with no source (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
             expect(diagnosticsByType.errors.length).eq(1);
             expect(diagnosticsByType.errors[0].message).contain(
                 "`$nothing` names nothing",

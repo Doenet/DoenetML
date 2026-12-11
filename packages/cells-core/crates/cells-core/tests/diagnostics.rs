@@ -125,7 +125,7 @@ fn a_repeat_body_at_count_zero_is_still_diagnosed() {
 }
 
 /// An attribute nothing in the core reads is an error, and its element is
-/// made without it (D76 item 5); the error names the attribute, and
+/// made without it (DIAGNOSTICS-2.8); the error names the attribute, and
 /// `diagnose` reports the same one.
 #[test]
 fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
@@ -151,7 +151,7 @@ fn an_attribute_nothing_reads_is_an_error_and_the_tag_is_made_without_it() {
 }
 
 /// An author's `<document>` with such an attribute: the attribute is an
-/// error and ignored (D76 item 5, DIAGNOSTICS-2.5), and the document loads with
+/// error and ignored (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5), and the document loads with
 /// its content (once a panic in the check's and the build's aggregates).
 #[test]
 fn a_document_with_an_attribute_nothing_reads_loads() {
@@ -663,7 +663,7 @@ fn what_sits_in_a_boxed_graph_is_boxed_with_it() {
 /// (ADR 0022): the container is an ancestor, and its box is the
 /// element's. Boxed when sealing, the container is outlined as a box when
 /// compiling again, so what was under it is gone: a reference to it names
-/// nothing (D75).
+/// nothing (DIAGNOSTICS-2.7).
 #[test]
 fn what_inherits_a_boxed_containers_fixed_is_boxed_with_it() {
     let src = r#"<point name="f"/>

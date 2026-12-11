@@ -152,7 +152,7 @@ pub enum Error {
     )]
     NotIndexable(String),
     /// A literal index that names none of the entries its referent is
-    /// written with: the reference can never give anything (D75; a
+    /// written with: the reference can never give anything (DIAGNOSTICS-2.7; a
     /// well-formedness check, ADR 0105 §3).
     #[error("'${display}[{entry}]' can never give anything: {referent} {has}")]
     NoEntry {

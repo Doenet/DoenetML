@@ -3337,10 +3337,10 @@ describe("Sectioning tag tests @group3", async () => {
     // genuine cycle. Not waiting would number the section before the
     // sections the composite makes, and the count would run away. It stopped
     // the document; it is `doenet-e0005` at the reference, and the rest
-    // renders (#2614 item 2, NAMES-1.7, D14). A cycle through what a composite
+    // renders (#2614 item 2, NAMES-1.7, DIAGNOSTICS-2.5). A cycle through what a composite
     // counts is found at load; one through a `condition`, which can only
     // flip a case, is left to the run time, and the load backstop blames the
-    // reference when it throws (D61 decision 1, D57).
+    // reference when it throws (DIAGNOSTICS-2.5).
     it(
         "a composite before a section that reads the section's number and may make a section: an error at the reference",
         { tags: ["tier3"] },
@@ -3490,9 +3490,9 @@ describe("Sectioning tag tests @group3", async () => {
     );
 
     // A cycle through the `condition` of a case can only flip the case, so
-    // the load check has no edge for it (D61 decision 1): the run time
+    // the load check has no edge for it (DIAGNOSTICS-2.5): the run time
     // settles, or reports the loop at the composite, and the rest renders.
-    // Before D61, each was `doenet-e0005` at the reference, found at load,
+    // Before DIAGNOSTICS-2.5, each was `doenet-e0005` at the reference, found at load,
     // which was false where the run time settles.
     it("a case before a section whose condition reads the section's number: left to the run time", async () => {
         for (const [doenetML, sectionNumber, errorAt] of [

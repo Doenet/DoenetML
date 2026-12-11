@@ -71,7 +71,7 @@ Two more labels appear:
 
 Every principle has the same parts, in this order. The ids and families are in place (December
 2026); the principles take this form one family at a time, as the decisions behind them are folded
-in:
+in. [diagnostics.md](diagnostics.md) is the first in this form:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -173,7 +173,7 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      Wrap it instead, `<math>$cc</math>`, or index it, `$x[1]`.
    - something that isn't there right now shows as a blank, `＿`, written bare or as a tag: an
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
-     name anything, such as a typo, is an error (D75). Only what is empty shows nothing: an
+     name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
      empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
      with no case shown (D73). A blank never equals anything, so it never earns
      credit. (VALUES-1.2, D37)

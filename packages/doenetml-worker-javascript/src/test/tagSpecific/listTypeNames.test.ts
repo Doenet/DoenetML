@@ -435,14 +435,18 @@ describe("the type a <list> names (D83) @group3", async () => {
         expect(errors[3].message).eq(repeatMessage);
     });
 
-    it("an attribute a list of objects doesn't take is e0004, and type is not one", async () => {
-        const { component, diagnostics } = await load(`
+    it(
+        "an attribute a list of objects doesn't take is e0004, and type is not one",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const { component, diagnostics } = await load(`
     <list name="l1" type="atom" asList="false"><atom symbol="H" /></list>
     <list name="l2" type="atom" displayDigits="3"><atom symbol="H" /></list>
     `);
-        expect((await component("l1")).componentType).eq("list");
-        // made as if it weren't written (D76 decision 5)
-        expect((await component("l2")).componentType).eq("list");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
-    });
+            expect((await component("l1")).componentType).eq("list");
+            // made as if it weren't written (DIAGNOSTICS-2.8)
+            expect((await component("l2")).componentType).eq("list");
+            expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
+        },
+    );
 });

@@ -2840,7 +2840,7 @@ describe("Unlinked Copying Tests @group4", async () => {
         expect(link).eqls(await outcome("blink"));
         expect(link.values).eqls({ c: "(1, 2)", e: "(3, 4)", mc: "custom" });
         // written plainly, on the copy and on the extend: each an error
-        // (D76)
+        // (DIAGNOSTICS-2.8)
         expect(link.errors).eqls([
             'Invalid attribute "ATTR" for a component of type `<point>`.',
             'Invalid attribute "ATTR" for a component of type `<point>`.',

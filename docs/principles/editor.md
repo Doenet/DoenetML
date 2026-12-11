@@ -77,7 +77,7 @@ docs and diagnostics do ("Words kept out of author-facing text", in `decisions.m
 - Information from source 3 comes from the viewer's last run, until the cells core makes running
   fast.
 - While a new answer is being worked out, the editor keeps the last answer for parts of the
-  document the edit didn't change. It never falls back to a generic answer that is wrong (D75.3:
+  document the edit didn't change. It never falls back to a generic answer that is wrong (DIAGNOSTICS-2.7:
   a false error is worse than a missed one).
 - **Text that is invalid only while being typed** (#2842):
   - a diagnostic for the unfinished tag or reference at the cursor waits until typing pauses or

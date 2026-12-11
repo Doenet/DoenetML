@@ -2,7 +2,7 @@
 //! index names an entry when it is an integer from 1 to the count, and
 //! otherwise the missing value; a cell may be the index wherever a
 //! literal may. A literal past the entries an element is written with is
-//! an error at load: the reference can never give anything (D75, ADR 0105
+//! an error at load: the reference can never give anything (DIAGNOSTICS-2.7, ADR 0105
 //! §3).
 
 mod common;
@@ -17,7 +17,7 @@ fn nan(doc: &cells_core::Document, name: &str) -> bool {
 /// Step 1's document: `$P[$k]` on a two-dimensional point reads the
 /// chosen coordinate, or the missing value past them; `$P[3]`, `$P[0]`,
 /// `$P[-1]` and `$P[2.5]`, which can never name one, are errors at load
-/// (D75).
+/// (DIAGNOSTICS-2.7).
 #[test]
 fn a_point_is_a_sequence_of_its_coordinates() {
     let mut doc = load(

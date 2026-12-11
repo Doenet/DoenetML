@@ -3,7 +3,7 @@
 Status: accepted 2026-11-23. Supersedes ADR 0013's rule that an unknown
 reference is an error on its element, and ADR 0041's reading of a missing
 entry as the empty value of its type (its "Indexing" item in Context).
-Amended 2026-12-09 by the principles' D75 and D88 item 4: a reference the
+Amended 2026-12-09 by the principles' DIAGNOSTICS-2.7 and D88 item 4: a reference the
 DoenetML proves names nothing (no referent, an ambiguous name, a property
 or index the referent lacks, a literal index below 1 or past an end the
 DoenetML fixes) is an **error** at the reference, not a warning. It still

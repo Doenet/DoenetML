@@ -4866,7 +4866,7 @@ Enter any letter:
     // boolean is never blank, so `not $l[2]` is true, full credit (D88).
     // The blank is an index past the end of a list, which names nothing now
     // (`$nothing`, which names nothing whatever the document does, is the
-    // error in its place, D75).
+    // error in its place, DIAGNOSTICS-2.7).
     it(
         "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, D88)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
@@ -9922,7 +9922,7 @@ What is the derivative of <function name="f">x^2</function>?
             expect(await value("colorResolved")).eq("false");
             expect(await value("showResolved")).eq("false");
             // A tag written with `extend` of a property its source's tag does
-            // not have is the error `doenet-e0106` at load, in its place (D75).
+            // not have is the error `doenet-e0106` at load, in its place (DIAGNOSTICS-2.7).
             expect(
                 getDiagnosticsByType(core).errors.map((e) => [
                     e.code,
@@ -10717,14 +10717,18 @@ What is the derivative of <function name="f">x^2</function>?
         "invalid forAnswer ignored (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
             ],
         },
         async () => {
             // A `forAnswer` naming nothing is the error at load, at the
-            // reference (D75); the input is made, with a blank in its place,
-            // so it is for no answer (D76 decision 5, DIAGNOSTICS-2.5).
+            // reference (DIAGNOSTICS-2.7); the input is made, with a blank in its place,
+            // so it is for no answer (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5).
             {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `<mathInput name="mi1" forAnswer="$ansDoesNotExist" /><p name="p">rest</p>`,

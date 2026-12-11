@@ -34,7 +34,7 @@ type Step = {
 };
 
 /**
- * Show the error of each reference that is an error at load (D75: a name
+ * Show the error of each reference that is an error at load (DIAGNOSTICS-2.7: a name
  * no component has or several have, `doenet-e0104`/`doenet-e0105`, a
  * property the tag of its component doesn't have, `doenet-e0106`), which
  * the load left as a blank in its place, by the blank's index in
@@ -42,7 +42,7 @@ type Step = {
  *
  * A tag that can't show an error among its children (a `<math>`, a list, a
  * `<line>`, an `<answer>` and its `<award>`, a `<point>`) is not made the
- * error: it is made with the blank, as before D75, and the error is shown
+ * error: it is made with the blank, as before DIAGNOSTICS-2.7, and the error is shown
  * once, right after the outermost such tag, in the nearest tag that shows
  * it (`canDisplayChildErrors`: a `<p>`, a section, the document), and
  * that no tag above would be made the error for (`stepMadeError`: a `<p>`

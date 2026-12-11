@@ -1535,7 +1535,7 @@ describe("Conditional content tag tests @group2", async () => {
             );
 
             // `$nada` names nothing whatever the document does, so it is the
-            // error in its place, made with the case (D75)
+            // error in its place, made with the case (DIAGNOSTICS-2.7)
             const activeChildren =
                 stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
             expect(activeChildren).eqls([

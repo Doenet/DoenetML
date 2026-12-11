@@ -114,7 +114,11 @@ describe(
             "is ambiguous with the same name beside the conditionalContent, an error (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)",
             {
                 tags: [
-                    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+                    ...principle(
+                        "DIAGNOSTICS-2.1",
+                        "DIAGNOSTICS-1.1",
+                        "DIAGNOSTICS-2.7",
+                    ),
                     "changed",
                 ],
             },
@@ -122,7 +126,7 @@ describe(
                 const { text, diagnostics } = await setUp(
                     `<math name="x">9</math>${sameTypeCases}<p name="p">[$x][$cc.x]</p>`,
                 );
-                // ambiguous whatever is shown, so the error in its place (D75)
+                // ambiguous whatever is shown, so the error in its place (DIAGNOSTICS-2.7)
                 expect(await text()).eq("[][2]");
                 expect(codes(diagnostics.warnings)).eqls([]);
                 expect(codes(diagnostics.errors)).eqls(["doenet-e0105"]);
@@ -130,29 +134,33 @@ describe(
             },
         );
 
-        it("is an error for a name of different types, as on a tag", async () => {
-            // A mix of types is an error whether the reference is bare or a tag
-            // (`<math extend="$x"/>` is `doenet-e0094` too): the error is shown in
-            // place of the reference.
-            const { text, toggle, diagnostics } = await setUp(`
+        it(
+            "is an error for a name of different types, as on a tag",
+            { tags: principle("DIAGNOSTICS-2.7") },
+            async () => {
+                // A mix of types is an error whether the reference is bare or a tag
+                // (`<math extend="$x"/>` is `doenet-e0094` too): the error is shown in
+                // place of the reference.
+                const { text, toggle, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><math name="x">1</math></case>
     <else><text name="x">t</text></else>
 </conditionalContent>
 <p name="p">[$x][$cc.x]</p>`);
-            expect(await text()).eq("[][]");
-            await toggle(true);
-            expect(await text()).eq("[][]");
-            expect(codes(diagnostics.errors)).eqls([
-                "doenet-e0094",
-                "doenet-e0094",
-            ]);
-            expect(diagnostics.warnings).eqls([]);
-            expect(diagnostics.errors.map((w) => w.message)).eqls([
-                "`$x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-                "`$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-            ]);
-        });
+                expect(await text()).eq("[][]");
+                await toggle(true);
+                expect(await text()).eq("[][]");
+                expect(codes(diagnostics.errors)).eqls([
+                    "doenet-e0094",
+                    "doenet-e0094",
+                ]);
+                expect(diagnostics.warnings).eqls([]);
+                expect(diagnostics.errors.map((w) => w.message)).eqls([
+                    "`$x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                    "`$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                ]);
+            },
+        );
 
         it("is an error for a name a branch lacks", async () => {
             const { text, toggle, diagnostics } = await setUp(`
@@ -533,7 +541,7 @@ describe(
     <option><math name="x">1</math></option>
 </select>
 <p name="p">[$x][$s[1].x][$s[2].x]</p>`);
-                // `$x` names nothing whatever is picked: the error in its place (D75)
+                // `$x` names nothing whatever is picked: the error in its place (DIAGNOSTICS-2.7)
                 expect(await text()).eq("[][1][1]");
                 expect(codes(diagnostics.warnings)).eqls([]);
                 expect(codes(diagnostics.errors)).eqls(["doenet-e0104"]);

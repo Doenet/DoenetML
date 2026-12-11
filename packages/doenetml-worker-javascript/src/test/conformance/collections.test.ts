@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 /**
  * The collection conformance matrix (#2712 item 1): every source of several
  * things × every behavior, each cell a small piece of DoenetML and what the
- * principles (LISTS-1.3..5, REFERENCES-2.2, D46, D64, D75, D77, D81, D82) say it gives.
+ * principles (LISTS-1.3..5, REFERENCES-2.2, D46, D64, DIAGNOSTICS-2.7, D77, D81, D82) say it gives.
  *
  * How to read it:
  * - A **source** (a column) is a collection: a `<list>` of values or of
@@ -69,7 +69,7 @@ type Source = {
      * ("holds at most one component"). Left out where the principles don't
      * decide it (a list of one or none, and a sort or shuffle of none). */
     scalarOfFew?: "e0064" | "item";
-    /** Its count may not be proved at load (D75 item 3), so a literal index
+    /** Its count may not be proved at load (DIAGNOSTICS-2.7), so a literal index
      * past the end isn't checked as an error. */
     countNotProved?: boolean;
 };
@@ -231,7 +231,7 @@ const SOURCES: Source[] = [
     },
     {
         label: `<list extend="$cc.r"/>`,
-        // its count comes through a `<conditionalContent>`, which D75 item 2
+        // its count comes through a `<conditionalContent>`, which DIAGNOSTICS-2.7
         // leaves missing unless the load checks prove the case shown
         countNotProved: true,
         define: (n) =>
@@ -322,7 +322,7 @@ type Cell = {
     notBlank?: boolean;
     /** A reference the DoenetML proves names nothing: besides `codes`
      * (today's warning), a second test checks that it is an error at load
-     * (D75 item 1, #2674). */
+     * (DIAGNOSTICS-2.7, #2674). */
     provenNothing?: boolean;
 };
 
@@ -367,7 +367,7 @@ function collectionCells({
         codes: null,
     });
     // The count is fixed by the DoenetML for every source here but one
-    // (`countNotProved`), so it is an error at load (D75 item 1, "a literal
+    // (`countNotProved`), so it is an error at load (DIAGNOSTICS-2.7, "a literal
     // index past an end fixed by the DoenetML").
     if (!source.countNotProved) {
         cells.push({
@@ -460,7 +460,7 @@ function collectionCells({
 
     // a property after it is its own (LISTS-2.3, D59): an item's names nothing,
     // with `w0200` suggesting an index, for every count (LISTS-1.3). The
-    // DoenetML proves it, so it is to be an error at load (D75 item 1).
+    // DoenetML proves it, so it is to be an error at load (DIAGNOSTICS-2.7).
     cells.push({
         row: "an item's property after it",
         doenetML: `<p name="prop_${id}">${ref}.${source.property}</p>`,
@@ -665,7 +665,7 @@ function itemCells({
 
     // an index after it reaches an entry of its value; a scalar has none
     // (D-index table, D80 item 2: `w0100`, "this value has no entries"),
-    // which the DoenetML proves, so it is to be an error (D75 item 1).
+    // which the DoenetML proves, so it is to be an error (DIAGNOSTICS-2.7).
     // Whether an interval's value has entries isn't decided (D27 names
     // tuples, vectors, matrices and lists), so it isn't checked.
     if (type !== "interval") {
@@ -797,14 +797,14 @@ type Column = {
  */
 function gapOf(source: Source, column: Column, cell: Cell): string | null {
     const row = cell.row;
-    // D75 item 1: a literal index past an end fixed by the DoenetML is an
+    // DIAGNOSTICS-2.7: a literal index past an end fixed by the DoenetML is an
     // error at load. Today it is missing with no error, for every source
     // (#2674, PR 66 of #2509).
     if (
         column.kind !== "index" &&
         row === "index past the end is an error at load"
     ) {
-        return "D75: past the end is not an error";
+        return "DIAGNOSTICS-2.7: past the end is not an error";
     }
     return null;
 }
@@ -1102,11 +1102,11 @@ for (const source of SOURCES) {
                         },
                     );
                     if (cell.provenNothing) {
-                        // D75 item 1: a reference the DoenetML proves names
+                        // DIAGNOSTICS-2.7: a reference the DoenetML proves names
                         // nothing is an error at load, with an error code of its
                         // own (#2674). Today it is the warning above.
                         it.fails(
-                            `${title} is an error at load [gap: D75: a reference proved to name nothing is not an error of its own code]`,
+                            `${title} is an error at load [gap: DIAGNOSTICS-2.7: a reference proved to name nothing is not an error of its own code]`,
                             { tags: principle("DIAGNOSTICS-1.1") },
                             () => {
                                 const records =

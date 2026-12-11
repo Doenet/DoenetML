@@ -34,7 +34,7 @@ async function load(doenetML: string) {
 }
 
 /**
- * D76 decision 5 (#2738 item 1): an attribute the tag doesn't have is the
+ * DIAGNOSTICS-2.8 (#2738 item 1): an attribute the tag doesn't have is the
  * error `doenet-e0004` at the attribute, and the tag is made as if it
  * weren't written, in every form, written plainly too (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
  */
@@ -76,7 +76,7 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
 
     it(
         "on a module, plainly, copied or extended, is at the attribute (#2738 item 3)",
-        { tags: principle("DIAGNOSTICS-2.4") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.8") },
         async () => {
             const source = `<module name="mod"><moduleAttributes><text name="t">a</text></moduleAttributes><p>$t</p></module>`;
             for (const doenetML of [
@@ -97,7 +97,7 @@ describe("An attribute the tag doesn't have, written plainly @group4", () => {
 
     it(
         "a module attribute named like the module's own is marked at that child",
-        { tags: principle("DIAGNOSTICS-2.4") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.8") },
         async () => {
             // `doenet-w0075` is marked inside the `<moduleAttributes>`' tag, so
             // it keeps its place as the `e0004` does; before, it was moved to

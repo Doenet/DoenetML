@@ -1399,7 +1399,7 @@ export default class Core {
      * (`ProcessQueue`), never during an update. Each input is committed on
      * its own: an error committing one is logged, and the others are still
      * committed (#2614 item 6). A cycle is not caught: at load, the
-     * document is built again around it (D57, `rebuildAroundLoadCycle`);
+     * document is built again around it (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`);
      * after load, it stops the document, as anywhere else. Skipped: an input withheld (committed when
      * shown again), and an input showing the edit of the input being edited,
      * with the same source (`sourceOfInput`): the input itself, what it
@@ -1750,7 +1750,7 @@ export default class Core {
 
     /**
      * This core's load stopped on a circular dependency, and the document is
-     * being built again by another (D57, `rebuildAroundLoadCycle`): stop
+     * being built again by another (DIAGNOSTICS-2.5, `rebuildAroundLoadCycle`): stop
      * what this one started without saving anything, as nothing it made was
      * shown.
      */

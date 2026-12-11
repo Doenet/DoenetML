@@ -111,7 +111,7 @@ export type TypeChangeAtLoadError = {
     args: Record<string, string | number>;
     /**
      * Reported as an error, though of a code otherwise a warning: a name or
-     * property after a `<list>` that names nothing (D75).
+     * property after a `<list>` that names nothing (DIAGNOSTICS-2.7).
      */
     error?: boolean;
 };
@@ -468,7 +468,7 @@ export function valueTypeKey(type: string) {
  * The item type of a collection whose items the load can't read
  * (`collectionItemType`): the every-branch rule can't check it to be the same
  * in every branch, which is a warning at load, not an error (the D74
- * amendment, #2745 item 1; D75.3).
+ * amendment, #2745 item 1; DIAGNOSTICS-2.7).
  */
 const UNREADABLE_ITEM_TYPE = "(unreadable)";
 
@@ -621,7 +621,7 @@ export function typeChangeAtLoadDiagnostic({
     // A reference that names nothing gives a missing tag, with the warning
     // the same reference written bare gives (D37); only a type is an error.
     // (After a `<list>`, a name or property that names nothing is an error,
-    // D75, `namesAfterCollectionsAtLoad.ts`.)
+    // DIAGNOSTICS-2.7, `namesAfterCollectionsAtLoad.ts`.)
     const level: "warning" | "error" =
         MISSING_AT_LOAD_CODES.has(mark.code) && !mark.error
             ? "warning"
@@ -729,7 +729,7 @@ export function reportTypeChangesAtLoad({
             // (`propertyNotOnComponent`): a blank in its place, as a name
             // that names nothing is (`convertNormalizedDast.ts`), and the
             // error shown where what holds it can show one
-            // (`showReferenceErrorsAtLoad`; D75, DIAGNOSTICS-2.5).
+            // (`showReferenceErrorsAtLoad`; DIAGNOSTICS-2.7, DIAGNOSTICS-2.5).
             const ref: any = unwrapSource(copy.extending as any);
             const key = Object.keys(copy.extending as any)[0];
             copy.extending = {
@@ -3179,7 +3179,7 @@ export function checkTypeChangesAtLoad({
         ) {
             // A `<sort>` or `<shuffle>` holds the entries of a property of
             // several values (`<sort>$P.xs</sort>`, LISTS-2.5): items of its
-            // type, not one it can't compare (#2745, D75.3)
+            // type, not one it can't compare (#2745, DIAGNOSTICS-2.7)
             return readingAs({ typedRepeats: true, entries: true }, () =>
                 itemTypeRead(component),
             );
@@ -3490,7 +3490,7 @@ export function checkTypeChangesAtLoad({
                     // Its value or index (`valueName`, `indexName`, a
                     // `_placeholder` in the repeat's setup), whose type is
                     // not read here: not compared, never a false `e0093`
-                    // (D75.3)
+                    // (DIAGNOSTICS-2.7)
                     const inSetup: VisibleDeclaration[] = [];
                     visibleDeclarations(
                         (component.children ?? []).filter(
@@ -3739,7 +3739,7 @@ export function checkTypeChangesAtLoad({
             // Collections whose item types are alike, or can't be read
             // (`itemTypeUnreadable`): their tags are not compared (the D74
             // amendment), nor, for one whose item type can't be read, is a
-            // tag compared in its place (#2745 item 1, D75.3)
+            // tag compared in its place (#2745 item 1, DIAGNOSTICS-2.7)
             const collectionsAlike = allCollections && readableAlike;
             // (a nested branch container's too, `unreadableBelow`, whose
             // `itemType` is that of the ones it read)
@@ -4211,7 +4211,7 @@ export function checkTypeChangesAtLoad({
             // only some of their tags have (`$cc.x.selectedIndices` of a
             // `<select>` in one case and a `<repeat>` in another) is missing
             // in the others, so what it names changes with what is shown
-            // (D74, D75). One none has names nothing (`doenet-w0200`).
+            // (D74, DIAGNOSTICS-2.7). One none has names nothing (`doenet-w0200`).
             const has = declared.collectionTags.map((tag) =>
                 isComposite(tag.tag)
                     ? [...ownPropertiesOfComposite(allClasses[tag.tag])].some(
@@ -5021,7 +5021,7 @@ export function checkTypeChangesAtLoad({
          * `unknownIsNamed` does, and only when the first name is written
          * somewhere in the container or in what a copy in it copies
          * (`writtenWithin`), not only elsewhere in the document: a false
-         * error is worse than a missed one (D75.3).
+         * error is worse than a missed one (DIAGNOSTICS-2.7).
          */
         const namedThrough = (
             container: SerializedComponent,
@@ -5929,7 +5929,7 @@ export function checkTypeChangesAtLoad({
      * tag: a tag written in the document (plainly, or with `extend` or
      * `copy`), not a composite, whose class no attribute decides. It can
      * never name anything, whatever the document does, so it is an error at
-     * load (D75, `doenet-e0106`), with the property in the case the tag has
+     * load (DIAGNOSTICS-2.7, `doenet-e0106`), with the property in the case the tag has
      * it suggested (D51, DIAGNOSTICS-2.3). `undefined` otherwise, where what the
      * reference reaches is decided as the document runs, which reports a
      * property none of it has (`doenet-w0104` in `Copy.js`): a composite, a
@@ -5995,7 +5995,7 @@ export function checkTypeChangesAtLoad({
             // An alias the tag declares is read as the document runs even
             // when what it stands for is not public (`$v.value`, the alias
             // of a vector's `displacementCoords`): a false error is worse
-            // than a missed one (D75 item 3).
+            // than a missed one (DIAGNOSTICS-2.7).
             Object.hasOwn(
                 componentInfoObjects.publicStateVariableInfo[componentType!]
                     ?.aliases ?? {},
@@ -7617,7 +7617,7 @@ export function checkTypeChangesAtLoad({
     /**
      * An index into a `<select>` written with no options (`$s[1]`, bare or
      * on a tag) names nothing whatever the variant, as nothing can give it
-     * an option: an error at load, at the reference (`doenet-e0103`, D75,
+     * an option: an error at load, at the reference (`doenet-e0103`, DIAGNOSTICS-2.7,
      * #2745 item 6). It was the info `doenet-i0054` on a tag ("names
      * nothing now") and a late `doenet-w0181` bare. A select written with
      * `copy` or `extend`, or with anything in it, is not decided here.

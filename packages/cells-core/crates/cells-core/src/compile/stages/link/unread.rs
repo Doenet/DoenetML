@@ -1,5 +1,5 @@
 //! The unread-attribute check, run when linking. An attribute nothing read
-//! is an error at its tag, and the tag is made without it (D76 item 5,
+//! is an error at its tag, and the tag is made without it (DIAGNOSTICS-2.8,
 //! DIAGNOSTICS-1.2): nothing read it, so the element planned is that tag. A layout
 //! attribute written with a reference is refused, and its element boxed
 //! in place, like any failure.
@@ -8,7 +8,7 @@ use super::Linking;
 use crate::compile::*;
 
 /// Linking, unread attributes: an error for each attribute nothing read
-/// (ADR 0021, as amended by D76 item 5).
+/// (ADR 0021, as amended by DIAGNOSTICS-2.8).
 impl Linking<'_, '_> {
     /// The errors of every attribute, outside every box, nothing read
     /// while planning, returned for the document's list: each element is

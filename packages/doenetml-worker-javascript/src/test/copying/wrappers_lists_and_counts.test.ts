@@ -864,12 +864,16 @@ describe("A tag that makes its own content is made only from a reference that al
         ]);
     });
 
-    it("a name some case lacks is e0093, as before", async () => {
-        const d = await load(
-            `${cc(rA, `<math>1</math>`)}<repeat name="r2" extend="$cc.r"/>`,
-        );
-        expect(d.errorCodes()).eqls(["doenet-e0093"]);
-    });
+    it(
+        "a name some case lacks is e0093, as before",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const d = await load(
+                `${cc(rA, `<math>1</math>`)}<repeat name="r2" extend="$cc.r"/>`,
+            );
+            expect(d.errorCodes()).eqls(["doenet-e0093"]);
+        },
+    );
 
     const allowed: [string, string, string, string][] = [
         ["$r", rA, "$r", "a1, a2, a3"],

@@ -66,7 +66,7 @@ impl Core {
     /// The worker saves it before the document loads: a load that stops on a
     /// circular dependency is rebuilt, and the nodes the first load added
     /// (what its composites made) must not be in the resolver the second
-    /// load starts from (D57).
+    /// load starts from (DIAGNOSTICS-2.5).
     pub fn save_resolver(&mut self) {
         self.saved_resolver = self.resolver.clone();
     }

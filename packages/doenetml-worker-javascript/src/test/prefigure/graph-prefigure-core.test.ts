@@ -588,10 +588,15 @@ describe("Graph prefigure renderer core @group4", () => {
 
     it(
         "a ref naming nothing omits the annotation and is the error at load (DIAGNOSTICS-2.1)",
-        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // `$missing` names nothing whatever the document does: an error
-            // at load, at the reference (a warning before D75); the annotation
+            // at load, at the reference (a warning before DIAGNOSTICS-2.7); the annotation
             // is made with a blank `ref`, and omitted with its own warning, as
             // before
             const doenetML = prefigureGraph(
@@ -765,9 +770,9 @@ describe("Graph prefigure renderer core @group4", () => {
 
     it(
         "keeps valid annotation siblings when one sibling ref is invalid (DIAGNOSTICS-2.5)",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-2.7") },
         async () => {
-            // (a sibling whose ref names nothing at all is an error at load, D75,
+            // (a sibling whose ref names nothing at all is an error at load, DIAGNOSTICS-2.7,
             // at the reference; the annotation is made and omitted, so its
             // siblings are kept, DIAGNOSTICS-2.5)
             const doenetML = prefigureGraph(

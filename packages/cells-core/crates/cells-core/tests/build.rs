@@ -205,7 +205,7 @@ fn error_cases() {
     // An element that cannot be built is an `_error` component carrying
     // its diagnostic; the rest of the document loads (ADR 0013).
     let code = |src: &str| load_error(src).0;
-    // A reference that names nothing is an error at the reference (D75),
+    // A reference that names nothing is an error at the reference (DIAGNOSTICS-2.7),
     // and the missing value (ADR 0046): the element builds, no box.
     let names_nothing = |src: &str| {
         let doc = load(src).unwrap();

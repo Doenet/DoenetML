@@ -269,47 +269,51 @@ describe("list tag tests @group3", async () => {
         );
     });
 
-    it("an attribute the list's type doesn't take is e0004", async () => {
-        const doenetML = `
+    it(
+        "an attribute the list's type doesn't take is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const doenetML = `
     <p name="p1"><list name="l1" type="text" displayDigits="3">a b</list></p>
     <p name="p2"><list name="l2" type="number" splitSymbols="false">1 2</list></p>
     <list name="l3" draggable>1 2</list>
     <list name="l4" displayDigits="3">1 2</list>
     `;
-        const { component, diagnostics, textOf } = await load(doenetML);
-        // each is made as if the attribute weren't written (D76 decision 5)
-        expect((await component("l1")).componentType).eq("textList");
-        expect((await component("l2")).componentType).eq("numberList");
-        expect((await component("l3")).componentType).eq("mathList");
-        expect((await component("l4")).componentType).eq("mathList");
-        expect(codes(diagnostics.errors)).eqls([
-            "doenet-e0004",
-            "doenet-e0004",
-            "doenet-e0004",
-        ]);
-        // `draggable` is no attribute of any list, so is found first, as
-        // the tag's attributes are read
-        expect(diagnostics.errors.map((e) => e.message).sort()).eqls([
-            'Invalid attribute "displayDigits" for a component of type `<list>`.',
-            'Invalid attribute "draggable" for a component of type `<list>`.',
-            'Invalid attribute "splitSymbols" for a component of type `<list>`.',
-        ]);
-        // each at the attribute
-        expect(
-            diagnostics.errors
-                .map((e) =>
-                    doenetML.substring(
-                        e.position!.start.offset!,
-                        e.position!.end.offset!,
-                    ),
-                )
-                .sort(),
-        ).eqls([`displayDigits="3"`, `draggable`, `splitSymbols="false"`]);
-        expect(await textOf("p1")).eq("a, b");
-        expect(await textOf("p2")).eq("1, 2");
-    });
+            const { component, diagnostics, textOf } = await load(doenetML);
+            // each is made as if the attribute weren't written (DIAGNOSTICS-2.8)
+            expect((await component("l1")).componentType).eq("textList");
+            expect((await component("l2")).componentType).eq("numberList");
+            expect((await component("l3")).componentType).eq("mathList");
+            expect((await component("l4")).componentType).eq("mathList");
+            expect(codes(diagnostics.errors)).eqls([
+                "doenet-e0004",
+                "doenet-e0004",
+                "doenet-e0004",
+            ]);
+            // `draggable` is no attribute of any list, so is found first, as
+            // the tag's attributes are read
+            expect(diagnostics.errors.map((e) => e.message).sort()).eqls([
+                'Invalid attribute "displayDigits" for a component of type `<list>`.',
+                'Invalid attribute "draggable" for a component of type `<list>`.',
+                'Invalid attribute "splitSymbols" for a component of type `<list>`.',
+            ]);
+            // each at the attribute
+            expect(
+                diagnostics.errors
+                    .map((e) =>
+                        doenetML.substring(
+                            e.position!.start.offset!,
+                            e.position!.end.offset!,
+                        ),
+                    )
+                    .sort(),
+            ).eqls([`displayDigits="3"`, `draggable`, `splitSymbols="false"`]);
+            expect(await textOf("p1")).eq("a, b");
+            expect(await textOf("p2")).eq("1, 2");
+        },
+    );
 
-    // D76: an invalid attribute value is an error. The list still decides
+    // An invalid attribute value is an error here (#3072 asks about the others). The list still decides
     // its type from what it holds. (An object tag, as `line`, is a type,
     // D83: `listTypeNames.test.ts`.)
     it("a type in another case is applied with a warning, one naming no type is an error and ignored", async () => {
@@ -823,7 +827,7 @@ describe("list tag tests @group3", async () => {
         },
     );
 
-    // R4 (DIAGNOSTICS-1.1, D75.3): the load check reads the counts the DoenetML
+    // R4 (DIAGNOSTICS-1.1, DIAGNOSTICS-2.7): the load check reads the counts the DoenetML
     // decides, so an entry reading another after a nested list, a sequence,
     // a repeat or a reference to a list is not a false `e0005`.
     it(

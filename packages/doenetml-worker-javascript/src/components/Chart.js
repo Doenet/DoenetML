@@ -138,7 +138,7 @@ export default class Chart extends BlockComponent {
         // missing.
         // An attribute that only some types draw with says which in
         // `appliesOnlyWhen`: written on a chart of another type, it does
-        // nothing, and is warned of at load (`doenet-w0217`, D76). A histogram
+        // nothing, and is warned of at load (`doenet-w0217`, DIAGNOSTICS-2.8). A histogram
         // reports a `barWidth` itself (`doenet-w0161`), with its reason.
         attributes.type = {
             groupName: "marks",

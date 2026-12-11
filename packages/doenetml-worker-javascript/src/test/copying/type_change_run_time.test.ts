@@ -764,7 +764,7 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
         async () => {
             // Each names nothing whatever the document does, so each is the error
-            // at load, in place of the tag (D75; warnings with a blank before).
+            // at load, in place of the tag (DIAGNOSTICS-2.7; warnings with a blank before).
             const d = await setup(`
 <group><text name="t">a</text><text name="t">b</text></group>
 <section name="sec"><title>A</title></section>
@@ -847,7 +847,7 @@ describe("A reference written as a tag of a composite is decided when the docume
             expect(await d.replacedBy("p1")).eqls(["text"]);
             // What a composite holds may change, so `$g.nothing` stays a warning;
             // a `<number>` has no `nothing` whatever the document does, so
-            // `$n.nothing` is the error (D75): the list, which can't show it,
+            // `$n.nothing` is the error (DIAGNOSTICS-2.7): the list, which can't show it,
             // is made with a blank, as before, and the error is shown after
             // it (DIAGNOSTICS-2.5)
             expect(await d.texts(["p1", "p2", "m3", "p4"])).eqls({

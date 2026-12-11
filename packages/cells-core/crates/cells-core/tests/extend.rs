@@ -663,7 +663,7 @@ fn an_extend_that_names_nothing_extends_nothing() {
            <text name="u" extend="$R.notAProp">u</text>"#,
     )
     .unwrap();
-    // Each is an error at its reference (D75) that boxes nothing.
+    // Each is an error at its reference (DIAGNOSTICS-2.7) that boxes nothing.
     let errors = doc
         .diagnostics()
         .iter()

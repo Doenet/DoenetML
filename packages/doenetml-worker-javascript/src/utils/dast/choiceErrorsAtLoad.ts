@@ -1,6 +1,6 @@
 /**
  * The error of a `<select>` that its literals keep from selecting, decided
- * when the document loads (DIAGNOSTICS-1.1, D38, #2463): `doenet-e0035`, more to
+ * when the document loads (DIAGNOSTICS-1.1, #2463): `doenet-e0035`, more to
  * select without replacement than the options written in it.
  *
  * Such a select fails in every variant. It reports the error when it is

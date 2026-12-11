@@ -46,7 +46,7 @@ impl<'a> Planning<'a> {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
         // A literal index past an end the DoenetML fixes names nothing
-        // in any state: an error where it is written (D75). One below 1
+        // in any state: an error where it is written (DIAGNOSTICS-2.7). One below 1
         // is reported where the reference is planned.
         if splice == Splice::Nothing {
             let plan = &self.ar.refs[p.index()];

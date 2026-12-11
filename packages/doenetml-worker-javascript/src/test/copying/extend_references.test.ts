@@ -1319,7 +1319,7 @@ describe("Extend and references tests @group2", async () => {
                 true,
             );
             // Each reference names nothing whatever the document does: the
-            // error at load (D75). The paragraph shows it in its place; a
+            // error at load (DIAGNOSTICS-2.7). The paragraph shows it in its place; a
             // text, a math or a boolean, which can't show an error, is made
             // with a blank there, as before, and the error is shown after it
             // in the paragraph (DIAGNOSTICS-2.5).
@@ -3301,7 +3301,7 @@ describe("Extend and references tests @group2", async () => {
         },
         async () => {
             // A tag whose reference names nothing whatever the document does is
-            // the error at load, in its place, without its children (D75); a
+            // the error at load, in its place, without its children (DIAGNOSTICS-2.7); a
             // reference to one of them reads it as missing (DIAGNOSTICS-2.5).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4712,7 +4712,7 @@ describe("Extend and references tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("p7")].stateValues
                     .text,
             ).eq("y of P: 3");
-            // a property a point doesn't have: the error, in its place (D75)
+            // a property a point doesn't have: the error, in its place (DIAGNOSTICS-2.7)
             expect(
                 stateVariables[await resolvePathToNodeIdx("p8")].stateValues
                     .text,
@@ -6832,7 +6832,7 @@ describe("Extend and references tests @group2", async () => {
         async () => {
             // A property its source's tag does not have names nothing whatever
             // the document does, so the tag is the error at load, in its place
-            // (D75), and the rest is made.
+            // (DIAGNOSTICS-2.7), and the rest is made.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <p name="p">Hello</p>
@@ -6981,7 +6981,7 @@ describe("Extend and references tests @group2", async () => {
             async () => {
                 // Two elements in brackets sharing a name are as ambiguous as two
                 // ordinary children sharing one, and report identically: the
-                // error at load (D75).
+                // error at load (DIAGNOSTICS-2.7).
                 const { diagnostics } = await textOf(`
     <numberList name="myList">100 300 200 50</numberList>
     <p>$myList[<number name="d">1</number>]</p>
@@ -7056,7 +7056,7 @@ describe("Extend and references tests @group2", async () => {
     <p name="p1">$myList[$(x)[<number>1</number>]]</p>
             `);
                 expect(typeof text).eq("string");
-                // `x` names nothing: the error at load (D75)
+                // `x` names nothing: the error at load (DIAGNOSTICS-2.7)
                 expect(diagnostics.errors.map((e: any) => e.code)).eqls([
                     "doenet-e0104",
                 ]);
@@ -7190,8 +7190,8 @@ describe("Extend and references tests @group2", async () => {
     <numberList name="myList">100 300 200 50</numberList>
     <p name="p1">$myList[<number bogusAttr="1">2</number>]</p>
             `);
-            // The number is made as if the attribute weren't written (D76
-            // decision 5), so the index reads it.
+            // The number is made as if the attribute weren't written (DIAGNOSTICS-2.8),
+            // so the index reads it.
             expect(text).eq("300");
             expect(diagnostics.errors.length).eq(1);
             expect(diagnostics.errors[0].message).contain(
@@ -7962,7 +7962,7 @@ describe("Extend and references tests @group2", async () => {
                 });
 
                 // `$h` is ambiguous between `S.h` and the outer `h`, as it would
-                // be beside the copy: the error at load, in its place (D75)
+                // be beside the copy: the error at load, in its place (DIAGNOSTICS-2.7)
                 const diagnosticsByType = getDiagnosticsByType(core);
                 expect(diagnosticsByType.warnings).eqls([]);
                 expect(

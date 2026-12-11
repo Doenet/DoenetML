@@ -374,7 +374,7 @@ impl<'a> SourceReader<'a> {
     ) -> Result<RefId> {
         match self.plan_ref_naming(ar, t, scope, m) {
             // A reference that names nothing is an error where it is
-            // written (D75), and missing: the element it is in still
+            // written (DIAGNOSTICS-2.7), and missing: the element it is in still
             // builds, the blank in its place (DIAGNOSTICS-2.5, VALUES-1.2; ADR 0046).
             Err(e) if is_names_nothing(&e) => {
                 ar.error_at(m, &e);
@@ -389,7 +389,7 @@ impl<'a> SourceReader<'a> {
             }
             Ok(r) => {
                 // A literal index below 1 can never name anything: an
-                // error where it is written (D75), and the reference
+                // error where it is written (DIAGNOSTICS-2.7), and the reference
                 // reads the blank as it is.
                 let plan = &ar.refs[r.index()];
                 let below_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k < 1);
@@ -1051,7 +1051,7 @@ impl<'a> SourceReader<'a> {
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     // A literal index past the entries it is written
-                    // with (D75, ADR 0105 §3).
+                    // with (DIAGNOSTICS-2.7, ADR 0105 §3).
                     if prop.is_none()
                         && let Some(n) = self.written_entries(cur_t, e)
                     {
@@ -1133,7 +1133,7 @@ impl<'a> SourceReader<'a> {
                     let parts_of = dsel.parts();
                     // As many entries as its text has (a math held as a
                     // tuple), else its parts (a point's two): a literal
-                    // past them can never give anything (D75).
+                    // past them can never give anything (DIAGNOSTICS-2.7).
                     let n = self.written_entries(cur_t, e).unwrap_or(parts_of.len());
                     self.entry_written(&index, n, cur_t, e, display)?;
                     // A literal in range is that coordinate; any other
@@ -1200,7 +1200,7 @@ impl<'a> SourceReader<'a> {
                             steps = plan.steps.clone();
                             at = At::Elem(x);
                         }
-                        // Past its items (D75).
+                        // Past its items (DIAGNOSTICS-2.7).
                         _ => {
                             return Err(Error::NoEntry {
                                 display: display.to_string(),
@@ -1683,7 +1683,7 @@ impl<'a> SourceReader<'a> {
     /// An entry of the entries element `e` of template `t` holds, by
     /// `index`: the prop that is the named sequence `entries`, its index an
     /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is
-    /// an error (D75).
+    /// an error (DIAGNOSTICS-2.7).
     fn held_entry(
         &self,
         index: IndexPlan,
@@ -1767,7 +1767,7 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Whether planning a reference failed because it names nothing, which is an
-/// error at the reference that boxes nothing, and the missing value (D75,
+/// error at the reference that boxes nothing, and the missing value (DIAGNOSTICS-2.7,
 /// ADR 0046): a name no
 /// component has or several share, a property or an index the referent
 /// does not have.

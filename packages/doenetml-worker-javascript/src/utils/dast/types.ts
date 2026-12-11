@@ -396,7 +396,7 @@ export type AttributeDefinition<T> = {
      * The attribute is read only in some modes of its component: when
      * `attribute` (`type`) is one of `values` (lower case). Written where the
      * DoenetML gives another mode, it does nothing, and is warned of at load
-     * (`doenet-w0217`, D76, `attributesIgnoredInModeAtLoad.ts`).
+     * (`doenet-w0217`, DIAGNOSTICS-2.8, `attributesIgnoredInModeAtLoad.ts`).
      */
     appliesOnlyWhen?: { attribute: string; values: string[] };
     /** Create an attribute of type "component" with componentType `createComponentOfType` */

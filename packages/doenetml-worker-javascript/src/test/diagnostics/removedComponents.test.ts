@@ -54,18 +54,22 @@ describe(
             );
         });
 
-        it("collaborateGroups on an input is an invalid attribute", async () => {
-            const { errors } = await loadAndCheck(
-                `<textInput name="ti" collaborateGroups="1 2" />`,
-                "doenet-e0004",
-            );
-            expect(errors[0].message).contains("collaborateGroups");
+        it(
+            "collaborateGroups on an input is an invalid attribute",
+            { tags: principle("DIAGNOSTICS-2.8") },
+            async () => {
+                const { errors } = await loadAndCheck(
+                    `<textInput name="ti" collaborateGroups="1 2" />`,
+                    "doenet-e0004",
+                );
+                expect(errors[0].message).contains("collaborateGroups");
 
-            await loadAndCheck(
-                `<booleanInput name="bi" collaborateGroups="1 2" />`,
-                "doenet-e0004",
-            );
-        });
+                await loadAndCheck(
+                    `<booleanInput name="bi" collaborateGroups="1 2" />`,
+                    "doenet-e0004",
+                );
+            },
+        );
 
         // `<constraints>` was a legacy wrapper whose constraints a point moved
         // into itself. Constraints are written directly in the point.

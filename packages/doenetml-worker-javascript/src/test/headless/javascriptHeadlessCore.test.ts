@@ -261,7 +261,7 @@ describe("JavaScript headless core @group4", () => {
         async () => {
             const core = await create(
                 // `$l[$z]`, an index below 1 from a value, is a warning; one
-                // written as a number would be an error at load (D75)
+                // written as a number would be an error at load (DIAGNOSTICS-2.7)
                 `<answer>x</answer><mathInput name="a" /><mathList name="l">x</mathList><number name="z">0</number><p>$l[$z]</p><bogus/>`,
             );
             const types = new Set(

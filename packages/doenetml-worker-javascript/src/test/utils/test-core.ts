@@ -78,7 +78,7 @@ type CreateTestCoreOptions = {
     updateRenderersCallback?: (args: any) => void;
     /**
      * How the host saves and puts back the resolver, for a load that stops
-     * on a circular dependency to be rebuilt (D57): `"saved"`, the default,
+     * on a circular dependency to be rebuilt (DIAGNOSTICS-2.5): `"saved"`, the default,
      * as the worker does; `"none"`, a host that gives no way to (the backstop
      * is then off); `"restoreFails"`, a host whose `restoreResolver` finds
      * nothing saved. Ignored by the Rust-core stand-in.
@@ -234,7 +234,7 @@ async function createTestCoreJavascript({
         rustCore.delete_nodes_from_resolver(node_list);
     }
     // so that a load stopping on a circular dependency is rebuilt from
-    // the resolver as it was before (D57)
+    // the resolver as it was before (DIAGNOSTICS-2.5)
     function saveResolver() {
         rustCore.save_resolver();
     }

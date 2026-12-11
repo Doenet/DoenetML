@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A diagnostic's level follows where its condition comes from (D35, DIAGNOSTICS-2.1,
+ * A diagnostic's level follows where its condition comes from (DIAGNOSTICS-2.2, DIAGNOSTICS-2.1,
  * DIAGNOSTICS-2.2, #2422): a warning when what the author wrote causes it, and an
  * info when a value that can change does (an input, a reference, the active
  * case), which appears and goes away with the value (B33). These are the
@@ -222,9 +222,9 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // a case whose condition is written as `false` can't become
             // active, so its source is missing by the DoenetML: a warning
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference (D75), a blank in its place in the attribute, so
+            // the reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so
             // the collect is made and collects nothing, as from no source
-            // (D76 decision 5, DIAGNOSTICS-2.5)
+            // (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 3 },
             ]);
@@ -315,9 +315,9 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // until every state variable is asked for, as here
             await refresh();
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference (D75), a blank in its place in the attribute, so
-            // the action is made, with a target that holds nothing (D76
-            // decision 5, DIAGNOSTICS-2.5)
+            // the reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so
+            // the action is made, with a target that holds nothing (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 2 },
             ]);

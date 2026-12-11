@@ -947,7 +947,7 @@ describe("An index into what a conditionalContent shows is type-checked at load 
 
     it(
         "cases holding a text and a math are an error at load",
-        { tags: ["internal"] },
+        { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
         async () => {
             const d = await load(
                 `${cc("<text>hi</text>", "<math>(1,2)</math>")}<math name="e" extend="$cc[1]"/>`,
@@ -1060,29 +1060,33 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
         expect(one.errorCodes()).eqls(["doenet-e0064"]);
     });
 
-    it("a list in one case only is what a case holds", async () => {
-        // the other case shows one math, so `$cc` does not always hold 3
-        const c = await load(
-            `${list}<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent><math name="e" extend="$cc"/>`,
-        );
-        expect(c.diagnostics()).eqls([
-            "doenet-e0064: A `<math>` can be made from `$cc` only when it always holds one component, and a case of the `<conditionalContent>` holds 3. To read what it holds as one value, write `<math>$cc</math>`.",
-        ]);
-        const s = await load(
-            `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s"/>`,
-        );
-        expect(s.diagnostics()).eqls([
-            "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
-        ]);
-        // An index after the select reaches into its pick (D72): a
-        // `<mathList>` in one option and a `<math>` in another (D74).
-        const si = await load(
-            `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
-        );
-        expect(si.diagnostics()).eqls([
-            "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<mathList>` and another a `<math>`. Hold one type in each.",
-        ]);
-    });
+    it(
+        "a list in one case only is what a case holds",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            // the other case shows one math, so `$cc` does not always hold 3
+            const c = await load(
+                `${list}<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent><math name="e" extend="$cc"/>`,
+            );
+            expect(c.diagnostics()).eqls([
+                "doenet-e0064: A `<math>` can be made from `$cc` only when it always holds one component, and a case of the `<conditionalContent>` holds 3. To read what it holds as one value, write `<math>$cc</math>`.",
+            ]);
+            const s = await load(
+                `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s"/>`,
+            );
+            expect(s.diagnostics()).eqls([
+                "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
+            ]);
+            // An index after the select reaches into its pick (D72): a
+            // `<mathList>` in one option and a `<math>` in another (D74).
+            const si = await load(
+                `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
+            );
+            expect(si.diagnostics()).eqls([
+                "doenet-e0095: `$s[1]` can't be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<mathList>` and another a `<math>`. Hold one type in each.",
+            ]);
+        },
+    );
 
     it(
         "is reported at load in a case that is not true yet (DIAGNOSTICS-1.1)",

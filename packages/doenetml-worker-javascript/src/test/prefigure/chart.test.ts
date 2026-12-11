@@ -120,16 +120,20 @@ describe("chart prefigure tests @group4", async () => {
             "a type naming nothing is the error at load, and the chart is made (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
             {
                 tags: [
-                    ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                    ...principle(
+                        "DIAGNOSTICS-2.1",
+                        "DIAGNOSTICS-2.5",
+                        "DIAGNOSTICS-2.7",
+                    ),
                     "changed",
                 ],
             },
             async () => {
                 // `$nope` names nothing whatever the document does, so it is
                 // an error at load, at the reference, not a type that supplies
-                // nothing (an info before D75). The chart is made with a blank
-                // in its place, which names no chart, so it draws nothing (D76
-                // decision 5, DIAGNOSTICS-2.5).
+                // nothing (an info before DIAGNOSTICS-2.7). The chart is made with a blank
+                // in its place, which names no chart, so it draws nothing (DIAGNOSTICS-2.8,
+                // DIAGNOSTICS-2.5).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `<chart name="c" type="$nope"><number>4</number></chart>`,
                 });

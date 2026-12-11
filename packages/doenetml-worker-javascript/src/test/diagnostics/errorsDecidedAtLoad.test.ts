@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * DIAGNOSTICS-1.1 (D38): an error is decided when the document loads, from the
+ * DIAGNOSTICS-1.1 (DIAGNOSTICS-1.1): an error is decided when the document loads, from the
  * DoenetML alone, so no error appears while a reader works. Each document
  * below has content that is made only after an interaction (a case that is
  * not true yet, an iteration of a repeat whose length starts at 0), with an
@@ -656,7 +656,7 @@ describe(
  * have (`doenet-e0004`).
  */
 describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4", () => {
-    // A reference that can never name anything is an error at load (D75),
+    // A reference that can never name anything is an error at load (DIAGNOSTICS-2.7),
     // the same in every case, option and iteration template, picked or not
     // (DIAGNOSTICS-1.1).
     const errorsIn: [string, string, string, string][] = [
@@ -716,7 +716,7 @@ describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4"
     }
 
     // What the load can't prove names nothing stays a warning: a false error
-    // is worse than a missed one (D75 items 2 and 3). Never an error, in
+    // is worse than a missed one (DIAGNOSTICS-2.7). Never an error, in
     // every case, option and iteration template, picked or not (DIAGNOSTICS-1.1).
     const warningsIn: [string, string, string, string[], string[]][] = [
         [
@@ -801,7 +801,7 @@ describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4"
         { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             // `value` of a `<vector>` is an alias: not an error at load, as
-            // a false error is worse than a missed one (D75 item 3)
+            // a false error is worse than a missed one (DIAGNOSTICS-2.7)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<vector name="vec" displacement="(5,6)"/><p name="p">$vec.value[2]</p>`,
             });
@@ -819,7 +819,13 @@ describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4"
 
     it(
         "an attribute an extend doesn't have is an error, decided at load",
-        { tags: principle("CHOICES-2.8", "DIAGNOSTICS-1.1") },
+        {
+            tags: principle(
+                "CHOICES-2.8",
+                "DIAGNOSTICS-1.1",
+                "DIAGNOSTICS-2.8",
+            ),
+        },
         async () => {
             const outside = `<math name="m1">1</math>`;
             const content = `<text extend="$m1" bar="1"/>`;
@@ -863,10 +869,10 @@ describe("Warnings decided at load, in content made later (CHOICES-2.8) @group4"
 });
 
 /**
- * A reference that is an error at load (D75), written in an attribute: the
+ * A reference that is an error at load (DIAGNOSTICS-2.7), written in an attribute: the
  * error is at the reference, and the tag is made, with a blank in the
  * reference's place, as a tag with an attribute it doesn't have is made
- * (D76 decision 5; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). An attribute can't show an error, and
+ * (DIAGNOSTICS-2.8; DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). An attribute can't show an error, and
  * the tag isn't in error, so it isn't the error in its place.
  */
 describe("A reference that is an error, in an attribute @group4", () => {
@@ -1002,7 +1008,12 @@ describe("A reference that is an error, in an attribute @group4", () => {
 
     it(
         "a label's `for` in a graph, which the label ignores, leaves the label (DIAGNOSTICS-2.5)",
-        { tags: [...principle("DIAGNOSTICS-2.5"), "changed"] },
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const doenetML = `<graph><label name="l" for="$typo">hi</label></graph>`;
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1025,7 +1036,11 @@ describe("A reference that is an error, in an attribute @group4", () => {
         "in a case not shown and an iteration not made, is reported at load, and the tag is made when shown (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-1.1"),
+                ...principle(
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-1.1",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
             ],
         },
@@ -1086,7 +1101,7 @@ describe("A reference that is an error, in an attribute @group4", () => {
 describe("A reference that is an error, in a tag that can't show an error @group4", () => {
     // A `<math>`, a list, a `<line>`, an `<answer>` and its `<award>` can't
     // show an error among their children. The tag is made, with a blank in
-    // the reference's place, as before D75, and the error, reported at the
+    // the reference's place, as before DIAGNOSTICS-2.7, and the error, reported at the
     // reference, is shown once, after the outermost such tag, in the nearest
     // tag that shows it (a `<p>`, the document), or below a `<graph>` (DIAGNOSTICS-2.5).
 
@@ -1328,6 +1343,7 @@ describe("A reference that is an error, in a tag that can't show an error @group
                     "DIAGNOSTICS-2.1",
                     "DIAGNOSTICS-2.5",
                     "DIAGNOSTICS-1.1",
+                    "DIAGNOSTICS-2.7",
                 ),
                 "changed",
                 "internal",
@@ -1405,7 +1421,11 @@ describe("A reference that is an error, in a tag that can't show an error @group
         "a copy of the paragraph shows the error again, reported once (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5)",
         {
             tags: [
-                ...principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.5"),
+                ...principle(
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.7",
+                ),
                 "changed",
                 "internal",
             ],

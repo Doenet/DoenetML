@@ -29,7 +29,7 @@ import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
  * The attributes are what the schema shows for `<list>`: every attribute
  * any typed list takes, with `type`. A `<list>` of objects or content takes
  * only the attributes every component has, and `asList`: the others are
- * `doenet-e0004` at load (D76).
+ * `doenet-e0004` at load (DIAGNOSTICS-2.8).
  */
 export default class List extends Shuffle {
     static componentType = "list";

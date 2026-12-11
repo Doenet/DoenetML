@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A diagnostic's level follows where its condition comes from (D35, DIAGNOSTICS-2.1,
+ * A diagnostic's level follows where its condition comes from (DIAGNOSTICS-2.2, DIAGNOSTICS-2.1,
  * DIAGNOSTICS-2.2, #2422): a warning when what the author wrote causes it, and an
  * info when a value that can change does, which appears and goes away with
  * the value (B33). The graphical and mathematical components.

@@ -404,7 +404,7 @@ describe(
     { tags: principle("VALUES-1.2") },
     () => {
         // (References that name nothing whatever the document does are the
-        // error at load, in their place, D75: these name nothing now.)
+        // error at load, in their place, DIAGNOSTICS-2.7: these name nothing now.)
         it.each([
             [
                 "two references",

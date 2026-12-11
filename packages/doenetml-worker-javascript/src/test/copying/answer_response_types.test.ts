@@ -188,7 +188,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ans.submittedResponses</p>
 `,
             });
-            // the responses are a record, reached by name (D84, D75)
+            // the responses are a record, reached by name (D84, DIAGNOSTICS-2.7)
             expect(errors(core)).eqls([
                 'doenet-w0188: `$ans.currentResponses[2]` names nothing: an `<answer>`\'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, name its input, such as `name="x"`, and write `$ans.currentResponses.x`.',
             ]);
@@ -463,7 +463,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             // the blank `＿`, a math a blank math, a number `NaN`, and a boolean,
             // which has no blank, `false`, as `<boolean/>` is. An index past the
             // end of a list, from a value, names nothing now and may name
-            // something later, so it is the list's type, missing (D75 item 2): a
+            // something later, so it is the list's type, missing (DIAGNOSTICS-2.7): a
             // reference that names nothing whatever the document does is an error
             // at load instead.
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -756,7 +756,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
     );
 
     it(
-        "a response naming no property of a component is the error at load (DIAGNOSTICS-2.1, D75)",
+        "a response naming no property of a component is the error at load (DIAGNOSTICS-2.1, DIAGNOSTICS-2.7)",
         { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { core } = await createTestCore({
@@ -770,7 +770,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             // `$t.foo` and `$P.X` name nothing whatever the document does: a
             // `<text>` has no `foo` and a `<point>` no `X`. Each is the error at
             // load, in its place, keeping its suggestion (DIAGNOSTICS-2.3); it was a
-            // response recorded as a blank math before D75.
+            // response recorded as a blank math before DIAGNOSTICS-2.7.
             expect(errors(core)).eqls([
                 "doenet-e0106: `$t.foo` names nothing: a `<text>` has no property `foo`.",
                 "doenet-e0106: `$P.X` names nothing: a `<point>` has no property `X`. Did you mean `$P.x`?",

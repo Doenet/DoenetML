@@ -748,7 +748,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
     `);
                 // the entries' internal names (`__xsEntry`) are not
                 // numbered names for authors, as `$v.x1` and `$P.x1` are: a
-                // property a `<vector>` doesn't have, the error at load (D75)
+                // property a `<vector>` doesn't have, the error at load (DIAGNOSTICS-2.7)
                 expect(await text("p1")).eq("");
                 expect(await text("p3")).eq("3");
                 expect(codes()).toEqual(["doenet-e0106"]);

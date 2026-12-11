@@ -19,14 +19,14 @@ use crate::diagnostics::Kind;
 #[serde(rename_all = "lowercase")]
 pub enum BoxPlace {
     /// Instead of the component: a reference that names nothing, in
-    /// prose (D75, DIAGNOSTICS-2.5).
+    /// prose (DIAGNOSTICS-2.7, DIAGNOSTICS-2.5).
     Instead,
     /// Before the component, which is shown as it is: content that isn't
     /// shown now (a `<setup>`, a hidden component, a case not chosen),
     /// whose place the box marks.
     Before,
-    /// After the component: the tag with an attribute in error (D76 item
-    /// 5), or one that can't show a box inside it (a `<math>`, a graph).
+    /// After the component: the tag with an attribute in error (DIAGNOSTICS-2.8),
+    /// or one that can't show a box inside it (a `<math>`, a graph).
     After,
 }
 

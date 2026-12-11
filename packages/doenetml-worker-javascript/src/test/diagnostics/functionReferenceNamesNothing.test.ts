@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * A function reference whose name names nothing, or more than one thing
  * (#2419), is reported as the same failure of a plain reference is: the
- * error `doenet-e0104` or `doenet-e0105` at load, in its place (D75),
+ * error `doenet-e0104` or `doenet-e0105` at load, in its place (DIAGNOSTICS-2.7),
  * quoting the whole function reference as written, arguments included, and
  * marked there. A `<math>` holding it is the error too. A function reference
  * in an attribute is reported the same way. In the parenthesized form
@@ -138,7 +138,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<point name="P" x="$$f(2)" y="3" /><p name="p">$P</p>`,
                     // in an attribute: the point is made, with a blank in
-                    // the reference's place (D76 decision 5, DIAGNOSTICS-2.5)
+                    // the reference's place (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5)
                     text: "(＿, 3)",
                     code: "doenet-e0104",
                     reference: "$$f(2)",
@@ -310,7 +310,7 @@ describe("A function reference that names nothing @group4", async () => {
                 {
                     doenetML: `<point name="P" x="$$f($a)" y="3" /><p name="p">$P</p>`,
                     // in an attribute: the point is made, with a blank in
-                    // the reference's place (D76 decision 5, DIAGNOSTICS-2.5)
+                    // the reference's place (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5)
                     text: "(＿, 3)",
                     references: ["$$f($a)", "$a"],
                 },

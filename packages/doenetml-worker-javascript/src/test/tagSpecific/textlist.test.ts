@@ -623,7 +623,7 @@ describe("TextList tag tests @group3", async () => {
     it("textList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which
         // names nothing whatever the document does, is the error in its
-        // place, D75) entry (D40), which equals nothing, so the
+        // place, DIAGNOSTICS-2.7) entry (D40), which equals nothing, so the
         // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
