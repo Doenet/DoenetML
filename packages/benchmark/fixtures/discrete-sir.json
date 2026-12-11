@@ -1,0 +1,21 @@
+{
+    "name": "discrete-sir",
+    "tier": "real",
+    "mechanism": "simulation: <functionIterates> makes 200 iterates of a vector, and four repeats over them make three polylines and a spreadsheet; the infection rate is a math input",
+    "source": {
+        "path": "packages/doenetml-worker-javascript/src/test/perf/fixtures/discrete-sir.doenet"
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "a",
+            "value": "0.2"
+        },
+        {
+            "action": "updateValue",
+            "target": "a",
+            "value": "0.1"
+        }
+    ],
+    "notes": "The JS core's slow-document fixture (its perf README), kept as its author wrote it. Typing a new infection rate recomputes every iterate, point and cell; the JS harness drags the unnamed initial point instead, which a manifest cannot name."
+}

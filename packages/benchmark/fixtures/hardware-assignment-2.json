@@ -1,0 +1,10 @@
+{
+    "name": "hardware-assignment-2",
+    "tier": "real",
+    "mechanism": "binary and hexadecimal conversion problems: many math and text inputs with answers, values drawn in <setup>",
+    "source": {
+        "path": "packages/doenetml-worker-javascript/src/test/perf/fixtures/hardware-assignment-2.doenet"
+    },
+    "steps": [],
+    "notes": "Author-reported slow document (Doenet/DoenetML#2101). Load only: its inputs reuse the names dec, hex and bin in one scope, so none has a unique name path. It loads with 34 error components in the JS core, the author's (see the JS perf fixtures' README)."
+}

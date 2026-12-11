@@ -110,7 +110,10 @@ The generator is `src/generate.mjs`. The text is cached in
 `fixtures/generated/`, not committed.
 
 The real documents (`fixtures/*.json`: `homework`, `lesson`, `sir`,
-`venn`) are not ranked: they are for the coverage page and the budgets,
+`venn`; the JS core's slow documents `discrete-sir`,
+`unit-circle-labeling`, `measures-of-spread`, `hardware-assignment-2`,
+`dot-plot-4` and `dot-plot-drag-50`; and `textbook`, the homework page in
+50 sections, 600 problems) are not ranked: they are for the coverage page and the budgets,
 where what matters is whether a core can run them and how they feel.
 
 ## What is measured

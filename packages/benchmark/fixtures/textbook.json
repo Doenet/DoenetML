@@ -1,0 +1,29 @@
+{
+    "name": "textbook",
+    "tier": "real",
+    "mechanism": "a textbook-sized page: the homework page's twelve problems in 50 sections, 600 problems with math inputs and answers",
+    "source": {
+        "homework": 50
+    },
+    "steps": [
+        {
+            "action": "updateValue",
+            "target": "set1.p3.mi",
+            "value": "2x"
+        },
+        {
+            "action": "submitAnswer",
+            "target": "set1.p3.ans"
+        },
+        {
+            "action": "updateValue",
+            "target": "set1.p3.mi",
+            "value": "x"
+        },
+        {
+            "action": "submitAnswer",
+            "target": "set1.p3.ans"
+        }
+    ],
+    "notes": "homework-x50 (homeworkFixture in src/fixtures.mjs): the title once, the problems and the score in each of 50 sections named set1 to set50. Alternates a correct and an incorrect response on the first section's problem 3, as homework does."
+}
