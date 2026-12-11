@@ -69,10 +69,11 @@ jobs:
     # - time against the merge base: both built here with the change's
     #   harness and timed alternately, so no timing baseline is committed
     #   and none drifts;
-    # - fixed budgets (crates/cells-bench/perf-budgets.json, owned in
-    #   .github/CODEOWNERS) and the 10k-to-40k scaling.
-    # The toolchain is pinned: the counts depend on the standard library's
-    # allocations, so moving the pin updates the counts file with it.
+    # - fixed budgets (crates/cells-bench/perf-budgets.json, which no run
+    #   writes) and the 10k-to-40k scaling.
+    # The toolchain is rust-toolchain.toml's: the counts depend on the
+    # standard library's allocations, so moving the pin updates the counts
+    # file with it.
     # About five minutes: two builds, then five rounds of each side.
     perf-gate:
         name: Performance gate (cells core)
@@ -83,11 +84,9 @@ jobs:
               with:
                   fetch-depth: 0
 
+            # The toolchain rust-toolchain.toml pins.
             - name: Install Rust toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install 1.97.0
-                  rustup default 1.97.0
+              run: rustup toolchain install
             - name: Cache Cargo
               uses: Swatinem/rust-cache@v2
               with:
