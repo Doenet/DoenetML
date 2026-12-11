@@ -1,52 +1,131 @@
-//! CI's performance gate for the cells core: counts first, wall time only
-//! where it is stable.
+//! CI's performance gate for the cells core (Doenet/DoenetML#3020), in
+//! three parts, none of which drifts the way a committed timing baseline
+//! does. `scripts/perf-gate.sh` runs them; `packages/benchmark/METHOD.md`
+//! says why each is what it is.
 //!
-//! For each case of `CASES` (a shape and a size of `cells_bench::shapes`),
-//! loads the document and drags its point back and forth, and records:
+//! - **Exact counts** (`--counts`): for each case of `CASES`, the cells,
+//!   the instructions and the cells a tick changes, and from a counting
+//!   allocator the bytes and allocations of a load, its peak heap, the
+//!   heap the loaded document keeps, and the bytes a tick allocates. They
+//!   are the same on every run of the same code with the same toolchain,
+//!   so `--check-counts` fails on any difference from
+//!   `perf-gate-counts.json`, up or down: a change of cost updates the file
+//!   in the same PR, where review sees it, and an improvement is locked in
+//!   at once.
+//! - **Time against the merge base** (`--time`, then `--compare`): the
+//!   change and its merge base with `main`, built side by side with this
+//!   same harness, run alternately on one machine; each case's load and
+//!   tick medians compared, within the limits below, which the measured
+//!   noise of that comparison sets. Nothing about time is committed.
+//! - **Fixed budgets** (`perf-budgets.json`): absolute limits from product
+//!   goals, which catch what no single comparison can see (twenty changes
+//!   each 3% slower). They are edited by hand, by a decision, and never
+//!   written by a run.
 //!
-//! - the **counts**, which are deterministic: cells, instructions, and the
-//!   cells a tick changes;
-//! - the **wall times**, each as a multiple of the run's own **floor**: the
-//!   median time of a fixed workload (`floor_workload`: an array, a hash
-//!   map, a sort) measured between the cases, so a slower or busier machine
-//!   moves the floor and the cases together;
-//! - the **scaling exponent** of the load and of the tick from 10,000 to
-//!   40,000 elements, `log(t40 / t10) / log 4`, which does not depend on
-//!   the machine at all: 1 is linear, 2 quadratic.
+//! And the scaling of load and tick from 10,000 to 40,000 elements, which
+//! needs no baseline at all: a tick above n^1.15, or a load above its
+//! limit in the budgets, fails.
 //!
-//! Against a baseline (`--check <file>`), it fails when
-//!
-//! - a count grows by more than 5% (or shrinks by more than 5%: a change
-//!   that removes work updates the baseline, so the next regression is
-//!   measured from there);
-//! - a load takes more than 1.3 times its baseline, or a tick more than
-//!   1.5 times, both relative to the floor;
-//! - a tick's scaling exponent is above 1.15, or a load's above both 1.15
-//!   and its baseline exponent plus 0.2. Loads are superlinear today
-//!   (Doenet/DoenetML#3021, about n^1.2 to n^1.4 between 10,000 and 40,000),
-//!   so the load's limit holds them where they are until that is fixed.
-//!
-//! A time under twice the timer's resolution is not compared; nor is a
-//! tick under 20 µs, whose median moves by more than the limit between
-//! runs on a shared machine.
-//!
-//!   cargo run --release -p cells-bench --example perf_gate -- --out=now.json
-//!   cargo run --release -p cells-bench --example perf_gate -- --check=perf-gate-baseline.json
-//!
-//! `--out` writes the measurement, the next baseline when one is wanted.
-//! `--rounds=N` (default 3) runs every case N times, interleaved, and keeps
-//! each measure's median over the rounds.
+//!   perf_gate --counts=<out.json>
+//!   perf_gate --check-counts=<baseline.json> [--counts=<out.json>]
+//!   perf_gate --time=<out.json>
+//!   perf_gate --compare --base=<a.json,...> --change=<b.json,...>
+//!             --budgets=<perf-budgets.json> --counts-of=<counts.json>
 
-use std::collections::{BTreeMap, HashMap};
-use std::hint::black_box;
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
-use cells_bench::shapes::{cell, load, shape};
-use cells_core::Request;
+use cells_bench::shapes::{Shape, cell, shape};
+use cells_core::testing::dast::{Element, Node, build, el};
+use cells_core::{CellIdx, Document, LoadOptions, Request};
 use serde_json::{Value, json};
 
-/// The cases: a shape at a size. Every shape at 40,000 is also at 10,000,
-/// for its scaling exponent.
+/// The heap, counted: every allocation goes through the system allocator
+/// and these counters, which `Since` reads around a load or a tick.
+struct Counting;
+
+static ALLOCATED: AtomicU64 = AtomicU64::new(0);
+static ALLOCS: AtomicU64 = AtomicU64::new(0);
+static LIVE: AtomicU64 = AtomicU64::new(0);
+static PEAK: AtomicU64 = AtomicU64::new(0);
+
+fn grew(size: usize) {
+    ALLOCATED.fetch_add(size as u64, Relaxed);
+    ALLOCS.fetch_add(1, Relaxed);
+    let live = LIVE.fetch_add(size as u64, Relaxed) + size as u64;
+    PEAK.fetch_max(live, Relaxed);
+}
+
+// SAFETY: every call is forwarded to `System` unchanged; the counters only
+// observe.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        let p = unsafe { System.alloc(layout) };
+        if !p.is_null() {
+            grew(layout.size());
+        }
+        p
+    }
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        let p = unsafe { System.alloc_zeroed(layout) };
+        if !p.is_null() {
+            grew(layout.size());
+        }
+        p
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) };
+        LIVE.fetch_sub(layout.size() as u64, Relaxed);
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        let p = unsafe { System.realloc(ptr, layout, new_size) };
+        if !p.is_null() {
+            LIVE.fetch_sub(layout.size() as u64, Relaxed);
+            grew(new_size);
+        }
+        p
+    }
+}
+
+#[global_allocator]
+static GLOBAL: Counting = Counting;
+
+/// The heap's counters from a starting point: what was allocated since,
+/// in bytes and in allocations, the peak of the live heap above where it
+/// started, and what is still live.
+struct Since {
+    allocated: u64,
+    allocs: u64,
+    live: u64,
+}
+
+impl Since {
+    fn now() -> Since {
+        let live = LIVE.load(Relaxed);
+        PEAK.store(live, Relaxed);
+        Since {
+            allocated: ALLOCATED.load(Relaxed),
+            allocs: ALLOCS.load(Relaxed),
+            live,
+        }
+    }
+    fn allocated(&self) -> u64 {
+        ALLOCATED.load(Relaxed) - self.allocated
+    }
+    fn allocs(&self) -> u64 {
+        ALLOCS.load(Relaxed) - self.allocs
+    }
+    fn peak(&self) -> u64 {
+        PEAK.load(Relaxed) - self.live
+    }
+    fn kept(&self) -> u64 {
+        LIVE.load(Relaxed).saturating_sub(self.live)
+    }
+}
+
+/// The cases: a shape of `cells_bench::shapes` at a size. A shape at
+/// 40,000 is also at 10,000, for its scaling.
 const CASES: &[(&str, usize)] = &[
     ("depth", 1000),
     ("depth", 10000),
@@ -62,103 +141,124 @@ const CASES: &[(&str, usize)] = &[
     ("poly", 10000),
     ("symbolic", 1000),
 ];
-/// Loads per case and round; the median is kept.
-const LOADS: usize = 5;
-/// Timed ticks per case and round, after 3 warm-up ticks.
+/// Loads per case in a timing run; the median is kept.
+const LOADS: usize = 3;
+/// Timed ticks per case in a timing run, after 3 warm-up ticks.
 const TICKS: usize = 41;
 
-const COUNT_LIMIT: f64 = 1.05;
-const LOAD_LIMIT: f64 = 1.3;
-const TICK_LIMIT: f64 = 1.5;
-const EXPONENT_LIMIT: f64 = 1.15;
-const LOAD_EXPONENT_SLACK: f64 = 0.2;
-/// A tick shorter than this is too noisy to gate on time.
-const MIN_TICK_MS: f64 = 0.02;
+/// A change's median over the merge base's, beyond which `--compare`
+/// fails: a load, a tick. Set from the noise of the comparison itself
+/// (METHOD.md, "The performance gate").
+const LOAD_RATIO: f64 = 1.20;
+const TICK_RATIO: f64 = 1.25;
+/// A tick shorter than this is not compared: its median moves by more
+/// than the limit between runs.
+const MIN_TICK_MS: f64 = 0.05;
+/// A tick's scaling from 10,000 to 40,000 elements.
+const TICK_EXPONENT: f64 = 1.15;
 
 fn median(mut v: Vec<f64>) -> f64 {
     v.sort_by(f64::total_cmp);
     v[v.len() / 2]
 }
 
-/// The floor: a fixed workload of the kinds a load does (allocate, hash,
-/// sort), about 10 ms on a current machine. Its median of 7.
-fn floor_ms() -> f64 {
-    median(
-        (0..7)
-            .map(|_| {
-                let t = Instant::now();
-                floor_workload();
-                t.elapsed().as_secs_f64() * 1e3
-            })
-            .collect(),
-    )
+fn key(name: &str, n: usize) -> String {
+    format!("{name}-{n}")
 }
 
-fn floor_workload() {
-    let n = 200_000u64;
-    let mut v: Vec<u64> = (0..n)
-        .map(|i| i.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 20)
-        .collect();
-    let mut m: HashMap<u64, u64> = HashMap::with_capacity(16);
-    for (i, &x) in v.iter().enumerate() {
-        *m.entry(x % 50_021).or_default() += i as u64;
-    }
-    v.sort_unstable();
-    let s: Vec<String> = v.iter().step_by(16).map(|x| x.to_string()).collect();
-    black_box((m.len(), s.len(), v[v.len() / 2]));
-}
-
-/// One case, once: counts and times in ms.
-fn measure(name: &str, n: usize) -> BTreeMap<&'static str, f64> {
+/// Shape `name` at size `n`, and its document element; a load builds the
+/// DAST from it first, outside what is counted and timed.
+fn shaped(name: &str, n: usize) -> (Shape, Element) {
     let s = shape(name, n).unwrap_or_else(|| panic!("no shape {name}"));
-    let mut loads = Vec::new();
-    let mut doc = None;
-    for _ in 0..LOADS {
-        let e = s.elements.clone();
-        let t = Instant::now();
-        let d = load(e);
-        loads.push(t.elapsed().as_secs_f64() * 1e3);
-        if let Some(old) = doc.replace(d) {
-            drop(old);
-        }
-    }
-    let mut doc = doc.unwrap();
-    let drag = cell(&doc, s.drag);
-    // The shape computes what it says.
-    let (check, values) = &s.check;
+    let doc = s
+        .elements
+        .iter()
+        .cloned()
+        .fold(el("document"), |d, e| d.child(e));
+    (s, doc)
+}
+
+/// Drag the shape's point to its check value and check what it computes;
+/// the document is then ready to tick.
+fn check(doc: &mut Document, s: &Shape, what: &str) -> CellIdx {
+    let drag = cell(doc, s.drag);
+    let (value, values) = &s.check;
     doc.request(&[Request {
         cell: drag,
-        value: *check,
+        value: *value,
     }]);
     for (path, v) in values {
-        let got = doc.cells[cell(&doc, path).index()];
-        assert_eq!(got, *v, "{name}-{n}: {path}");
+        let got = doc.cells[cell(doc, path).index()];
+        assert_eq!(got, *v, "{what}: {path}");
     }
-    let mut ticks = Vec::new();
+    drag
+}
+
+/// One case's exact counts.
+fn counts(name: &str, n: usize) -> Value {
+    let (s, element) = shaped(name, n);
+    let d = build([Node::from(element)]);
+    let at = Since::now();
+    let mut doc = Document::load_dast(d, LoadOptions::default()).unwrap().0;
+    let (load_bytes, load_allocs, load_peak, kept) =
+        (at.allocated(), at.allocs(), at.peak(), at.kept());
+    let drag = check(&mut doc, &s, &key(name, n));
+    // Two warm-up ticks, then one each way, counted.
     let mut changed = 0;
-    let mut x = 2.0;
-    for k in 0..TICKS + 3 {
-        let req = [Request {
+    let mut tick_bytes = 0;
+    for (k, x) in [2.0, 3.0, 2.0, 3.0].into_iter().enumerate() {
+        let at = Since::now();
+        let t = doc.request(&[Request {
             cell: drag,
             value: x,
-        }];
+        }]);
+        assert!(!t.changed.is_empty() && !t.rebuilt);
+        if k >= 2 {
+            changed = changed.max(t.changed.len());
+            tick_bytes = tick_bytes.max(at.allocated());
+        }
+    }
+    json!({
+        "cells": doc.cells.len(),
+        "instructions": doc.program.len(),
+        "changed": changed,
+        "load_bytes": load_bytes,
+        "load_allocs": load_allocs,
+        "load_peak_bytes": load_peak,
+        "kept_bytes": kept,
+        "tick_bytes": tick_bytes,
+    })
+}
+
+/// One case's times in ms: the median load (from the DAST) and the median
+/// tick.
+fn time(name: &str, n: usize) -> Value {
+    let mut loads = Vec::new();
+    let mut last = None;
+    for _ in 0..LOADS {
+        let (s, element) = shaped(name, n);
+        let d = build([Node::from(element)]);
         let t = Instant::now();
-        let tick = doc.request(&req);
-        let dt = t.elapsed().as_secs_f64() * 1e3;
-        assert!(!tick.changed.is_empty() && !tick.rebuilt);
-        changed = tick.changed.len();
+        let doc = Document::load_dast(d, LoadOptions::default()).unwrap().0;
+        loads.push(t.elapsed().as_secs_f64() * 1e3);
+        last = Some((doc, s));
+    }
+    let (mut doc, s) = last.unwrap();
+    let drag = check(&mut doc, &s, &key(name, n));
+    let mut ticks = Vec::new();
+    let mut x = 2.0;
+    for k in 0..TICKS + 3 {
+        let t = Instant::now();
+        doc.request(&[Request {
+            cell: drag,
+            value: x,
+        }]);
         if k >= 3 {
-            ticks.push(dt);
+            ticks.push(t.elapsed().as_secs_f64() * 1e3);
         }
         x = if x == 2.0 { 3.0 } else { 2.0 };
     }
-    BTreeMap::from([
-        ("cells", doc.cells.len() as f64),
-        ("instructions", doc.program.len() as f64),
-        ("changed", changed as f64),
-        ("load_ms", median(loads)),
-        ("tick_ms", median(ticks)),
-    ])
+    json!({ "load_ms": median(loads), "tick_ms": median(ticks) })
 }
 
 fn arg(name: &str) -> Option<String> {
@@ -167,171 +267,216 @@ fn arg(name: &str) -> Option<String> {
         .find_map(|a| a.strip_prefix(&format!("--{name}=")).map(String::from))
 }
 
-fn key(name: &str, n: usize) -> String {
-    format!("{name}-{n}")
+fn flag(name: &str) -> bool {
+    std::env::args().skip(1).any(|a| a == format!("--{name}"))
 }
 
-/// The run: every case `rounds` times, interleaved, with the floor
-/// measured before each case; each measure's median over the rounds.
-fn run(rounds: usize) -> Value {
-    let mut floors = Vec::new();
-    let mut per: BTreeMap<String, Vec<BTreeMap<&str, f64>>> = BTreeMap::new();
-    for round in 0..rounds {
-        for &(name, n) in CASES {
-            floors.push(floor_ms());
-            let m = measure(name, n);
-            eprintln!(
-                "round {}: {:<16} load {:>9.2} ms  tick {:>9.4} ms",
-                round + 1,
-                key(name, n),
-                m["load_ms"],
-                m["tick_ms"]
-            );
-            per.entry(key(name, n)).or_default().push(m);
+fn read(path: &str) -> Value {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+fn write(path: &str, v: &Value) {
+    std::fs::write(path, serde_json::to_string_pretty(v).unwrap() + "\n").unwrap();
+}
+
+/// Append `text` to the job's summary, when there is one.
+fn summary(text: &str) {
+    if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
+        let mut s = std::fs::read_to_string(&path).unwrap_or_default();
+        s += text;
+        s += "\n";
+        std::fs::write(&path, s).unwrap();
+    }
+}
+
+/// Print the result, and exit 1 when something is over its limit.
+fn finish(title: &str, table: &str, fails: &[String], advice: &str) {
+    println!("## {title}\n\n{table}");
+    summary(&format!("## {title}\n\n{table}"));
+    if fails.is_empty() {
+        println!("Within every limit.\n");
+        summary("Within every limit.\n");
+        return;
+    }
+    let list: String = fails.iter().map(|f| format!("- ❌ {f}\n")).collect();
+    println!("{list}\n{advice}");
+    summary(&format!("{list}\n{advice}\n"));
+    std::process::exit(1);
+}
+
+const COUNT_FIELDS: &[&str] = &[
+    "cells",
+    "instructions",
+    "changed",
+    "load_bytes",
+    "load_allocs",
+    "load_peak_bytes",
+    "kept_bytes",
+    "tick_bytes",
+];
+
+/// The counts of every case.
+fn all_counts() -> Value {
+    let mut cases = serde_json::Map::new();
+    for &(name, n) in CASES {
+        cases.insert(key(name, n), counts(name, n));
+    }
+    json!({ "cases": cases })
+}
+
+/// `--check-counts`: any difference from the baseline fails.
+fn check_counts(now: &Value, base: &Value) {
+    let mut fails = Vec::new();
+    let mut table = String::from("| case | measure | baseline | now |\n|---|---|---:|---:|\n");
+    for (k, c) in now["cases"].as_object().unwrap() {
+        for &f in COUNT_FIELDS {
+            let (x, y) = (&c[f], &base["cases"][k][f]);
+            if x != y {
+                fails.push(format!("{k}: {f} {y} → {x}"));
+                table += &format!("| {k} | {f} | {y} | {x} |\n");
+            }
         }
     }
-    let floor = median(floors);
-    let mut cases = serde_json::Map::new();
-    for (k, ms) in &per {
-        let get = |f: &str| median(ms.iter().map(|m| m[f]).collect());
-        cases.insert(
-            k.clone(),
-            json!({
-                "cells": get("cells"),
-                "instructions": get("instructions"),
-                "changed": get("changed"),
-                "load_ms": get("load_ms"),
-                "tick_ms": get("tick_ms"),
-                "load": get("load_ms") / floor,
-                "tick": get("tick_ms") / floor,
-            }),
+    if fails.is_empty() {
+        table = format!(
+            "Every count of the {} cases equals `perf-gate-counts.json`.\n",
+            now["cases"].as_object().unwrap().len()
         );
     }
-    let mut exponents = serde_json::Map::new();
-    for &(name, n) in CASES.iter().filter(|c| c.1 == 40000) {
-        let (a, b) = (&cases[&key(name, 10000)], &cases[&key(name, n)]);
-        let e = |f: &str| (b[f].as_f64().unwrap() / a[f].as_f64().unwrap()).ln() / 4f64.ln();
-        exponents.insert(
-            name.to_string(),
-            json!({ "load": e("load_ms"), "tick": e("tick_ms") }),
-        );
-    }
-    json!({
-        "floor_ms": floor,
-        "rounds": rounds,
-        "cases": cases,
-        "exponents": exponents,
-    })
+    finish(
+        "Cells core: exact counts",
+        &table,
+        &fails,
+        "These counts are the same on every run of the same code and toolchain. A change that \
+         moves one, up or down, updates `crates/cells-bench/perf-gate-counts.json` in the same \
+         PR (`perf_gate --counts=crates/cells-bench/perf-gate-counts.json`), where review sees \
+         the difference.",
+    );
 }
 
-/// The failures of `now` against `base`, and a table of every comparison.
-fn compare(now: &Value, base: &Value) -> (Vec<String>, String) {
+/// `--compare`: the change's timing runs against the merge base's, the
+/// fixed budgets, and the scaling.
+fn compare(base: &[Value], change: &[Value], budgets: &Value, counts: &Value) {
+    let med = |runs: &[Value], k: &str, f: &str| {
+        median(runs.iter().map(|r| r[k][f].as_f64().unwrap()).collect())
+    };
     let mut fails = Vec::new();
     let mut table = String::from(
-        "| case | cells | instructions | changed | load ÷ floor (base → now) | ratio | tick ÷ floor (base → now) | ratio |\n|---|---:|---:|---:|---|---:|---|---:|\n",
+        "| case | load, base → change (ms) | ratio | tick, base → change (ms) | ratio |\n\
+         |---|---|---:|---|---:|\n",
     );
-    let f = |v: &Value, k: &str| v[k].as_f64().unwrap_or(f64::NAN);
-    for (k, c) in now["cases"].as_object().unwrap() {
-        let b = &base["cases"][k];
-        if b.is_null() {
-            table += &format!("| {k} | new case, no baseline | | | | | | |\n");
-            continue;
-        }
-        let mut counts = Vec::new();
-        for count in ["cells", "instructions", "changed"] {
-            let (x, y) = (f(c, count), f(b, count));
-            let r = x / y;
-            if !(1.0 / COUNT_LIMIT..=COUNT_LIMIT).contains(&r) {
-                fails.push(format!(
-                    "{k}: {count} {y} → {x} ({r:.3}×, limit ±{:.0}%)",
-                    (COUNT_LIMIT - 1.0) * 100.0
-                ));
-            }
-            counts.push(if x == y {
-                format!("{x}")
-            } else {
-                format!("{y} → {x}")
-            });
-        }
-        let lr = f(c, "load") / f(b, "load");
-        if lr > LOAD_LIMIT {
+    for &(name, n) in CASES {
+        let k = key(name, n);
+        let (lb, lc) = (med(base, &k, "load_ms"), med(change, &k, "load_ms"));
+        let (tb, tc) = (med(base, &k, "tick_ms"), med(change, &k, "tick_ms"));
+        let (lr, tr) = (lc / lb, tc / tb);
+        if lr > LOAD_RATIO {
             fails.push(format!(
-                "{k}: load {lr:.2}× its baseline (limit {LOAD_LIMIT}×)"
+                "{k}: load {lr:.2}× the merge base's (limit {LOAD_RATIO}×)"
             ));
         }
-        let timed = f(c, "tick_ms") >= MIN_TICK_MS && f(b, "tick_ms") >= MIN_TICK_MS;
-        let tr = f(c, "tick") / f(b, "tick");
-        if timed && tr > TICK_LIMIT {
+        let timed = tb >= MIN_TICK_MS && tc >= MIN_TICK_MS;
+        if timed && tr > TICK_RATIO {
             fails.push(format!(
-                "{k}: tick {tr:.2}× its baseline (limit {TICK_LIMIT}×)"
+                "{k}: tick {tr:.2}× the merge base's (limit {TICK_RATIO}×)"
             ));
         }
         table += &format!(
-            "| {k} | {} | {:.1} → {:.1} | {lr:.2} | {:.4} → {:.4} | {}{tr:.2} |\n",
-            counts.join(" | "),
-            f(b, "load"),
-            f(c, "load"),
-            f(b, "tick"),
-            f(c, "tick"),
-            if timed { "" } else { "(untimed) " },
+            "| {k} | {lb:.1} → {lc:.1} | {lr:.2} | {tb:.3} → {tc:.3} | {}{tr:.2} |\n",
+            if timed { "" } else { "(untimed) " }
         );
     }
-    table += "\n| shape | load exponent (base → now) | limit | tick exponent (base → now) | limit |\n|---|---|---:|---|---:|\n";
-    for (name, e) in now["exponents"].as_object().unwrap() {
-        let be = &base["exponents"][name];
-        let load_limit = EXPONENT_LIMIT.max(f(be, "load") + LOAD_EXPONENT_SLACK);
-        let (le, te) = (f(e, "load"), f(e, "tick"));
+    // The scaling, of the change alone.
+    table += "\n| shape | load scaling, 10k → 40k | limit | tick scaling | limit |\n\
+              |---|---:|---:|---:|---:|\n";
+    let load_limit = budgets["load_exponent"].as_f64().unwrap();
+    for &(name, n) in CASES.iter().filter(|c| c.1 == 40000) {
+        let e = |f: &str| {
+            (med(change, &key(name, n), f) / med(change, &key(name, 10000), f)).ln() / 4f64.ln()
+        };
+        let (le, te) = (e("load_ms"), e("tick_ms"));
         if le > load_limit {
             fails.push(format!(
-                "{name}: load scales as n^{le:.2} from 10,000 to 40,000 (limit {load_limit:.2})"
+                "{name}: load scales as n^{le:.2} (limit {load_limit})"
             ));
         }
-        if te > EXPONENT_LIMIT {
+        if te > TICK_EXPONENT {
             fails.push(format!(
-                "{name}: tick scales as n^{te:.2} from 10,000 to 40,000 (limit {EXPONENT_LIMIT})"
+                "{name}: tick scales as n^{te:.2} (limit {TICK_EXPONENT})"
             ));
         }
-        table += &format!(
-            "| {name} | {:.2} → {le:.2} | {load_limit:.2} | {:.2} → {te:.2} | {EXPONENT_LIMIT} |\n",
-            f(be, "load"),
-            f(be, "tick"),
-        );
+        table += &format!("| {name} | {le:.2} | {load_limit} | {te:.2} | {TICK_EXPONENT} |\n");
     }
-    (fails, table)
+    // The fixed budgets.
+    table += "\n| budget | now | limit |\n|---|---:|---:|\n";
+    for (k, limit) in budgets["peak_heap_bytes_per_element"].as_object().unwrap() {
+        let n: f64 = k.rsplit('-').next().unwrap().parse().unwrap();
+        let per = counts["cases"][k]["load_peak_bytes"].as_f64().unwrap() / n;
+        let limit = limit.as_f64().unwrap();
+        if per > limit {
+            fails.push(format!(
+                "{k}: peak heap {per:.0} bytes per element (budget {limit})"
+            ));
+        }
+        table += &format!("| {k}, peak heap per element (bytes) | {per:.0} | {limit} |\n");
+    }
+    for field in ["load_ms", "tick_ms"] {
+        for (k, limit) in budgets[field].as_object().unwrap() {
+            let now = med(change, k, field);
+            let limit = limit.as_f64().unwrap();
+            if now > limit {
+                fails.push(format!("{k}: {field} {now:.2} (budget {limit})"));
+            }
+            table += &format!("| {k}, {field} | {now:.2} | {limit} |\n");
+        }
+    }
+    finish(
+        &format!(
+            "Cells core: time against the merge base ({} runs each)",
+            change.len()
+        ),
+        &table,
+        &fails,
+        "A change slower than its merge base, or one scaling above its limit, is a regression \
+         to fix. A budget (`crates/cells-bench/perf-budgets.json`) moves only by a decision, \
+         reviewed by its owners, never to make a run pass.",
+    );
 }
 
 fn main() {
-    let rounds = arg("rounds").map_or(3, |r| r.parse().unwrap());
-    let now = run(rounds);
-    if let Some(out) = arg("out") {
-        std::fs::write(&out, serde_json::to_string_pretty(&now).unwrap() + "\n").unwrap();
-    }
-    eprintln!("floor: {:.2} ms", now["floor_ms"].as_f64().unwrap());
-    let Some(base) = arg("check") else {
-        println!("{}", serde_json::to_string_pretty(&now).unwrap());
-        return;
-    };
-    let base: Value = serde_json::from_str(&std::fs::read_to_string(&base).unwrap()).unwrap();
-    let (fails, table) = compare(&now, &base);
-    println!("{table}");
-    if let Ok(summary) = std::env::var("GITHUB_STEP_SUMMARY") {
-        let mut s = std::fs::read_to_string(&summary).unwrap_or_default();
-        s += &format!("## Cells core performance gate\n\n{table}\n");
-        for f in &fails {
-            s += &format!("- ❌ {f}\n");
+    if let Some(path) = arg("check-counts") {
+        let now = all_counts();
+        if let Some(out) = arg("counts") {
+            write(&out, &now);
         }
-        std::fs::write(&summary, s).unwrap();
+        check_counts(&now, &read(&path));
+    } else if let Some(out) = arg("counts") {
+        write(&out, &all_counts());
+    } else if let Some(out) = arg("time") {
+        let mut cases = serde_json::Map::new();
+        for &(name, n) in CASES {
+            cases.insert(key(name, n), time(name, n));
+        }
+        write(&out, &Value::Object(cases));
+    } else if flag("compare") {
+        let runs = |a: &str| -> Vec<Value> {
+            arg(a)
+                .unwrap_or_else(|| panic!("--{a}"))
+                .split(',')
+                .map(read)
+                .collect()
+        };
+        compare(
+            &runs("base"),
+            &runs("change"),
+            &read(&arg("budgets").expect("--budgets")),
+            &read(&arg("counts-of").expect("--counts-of")),
+        );
+    } else {
+        eprintln!(
+            "perf_gate: --counts, --check-counts, --time or --compare (see the file's header)"
+        );
+        std::process::exit(2);
     }
-    if fails.is_empty() {
-        println!("Every count, time and exponent is within its limit.");
-        return;
-    }
-    println!("Over the limit:");
-    for f in &fails {
-        println!("- {f}");
-    }
-    println!(
-        "\nA deliberate change of cost updates the baseline: run with --out=<baseline> and commit it, saying why in the commit."
-    );
-    std::process::exit(1);
 }
