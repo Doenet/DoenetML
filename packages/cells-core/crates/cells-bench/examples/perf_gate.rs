@@ -443,7 +443,7 @@ fn compare(base: &[Value], change: &[Value], budgets: &Value, counts: &Value) {
         &fails,
         "A change slower than its merge base, or one scaling above its limit, is a regression \
          to fix. A budget (`crates/cells-bench/perf-budgets.json`) moves only by a decision, \
-         reviewed by its owners, never to make a run pass.",
+         reviewed in the PR's diff, never to make a run pass.",
     );
 }
 
