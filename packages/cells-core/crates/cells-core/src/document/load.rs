@@ -72,6 +72,17 @@ impl LoadOptions {
         return true;
     }
 
+    /// The options a compile depends on (`compile_cache`).
+    pub(crate) fn compile_key(&self) -> super::compile_cache::CompileKey {
+        super::compile_cache::CompileKey {
+            checks: self.checks(),
+            classifies: self.classifies(),
+            prune: self.prune,
+            folds: self.folds(),
+            shares: self.shares(),
+        }
+    }
+
     /// Whether builds class value slots by the walk: always, outside tests.
     fn classifies(&self) -> bool {
         #[cfg(feature = "testing")]
@@ -207,14 +218,30 @@ impl Document {
 
     /// `load` taking the wire-format bytes, which it frees once the DAST is
     /// read, before the compile.
+    ///
+    /// A source this thread has compiled before, under the same options,
+    /// takes that compile, and skips both the read and the compile; its
+    /// bytes are then kept with the compile instead of freed. The cache
+    /// keeps a few sources; [`crate::set_compile_cache_capacity`] and
+    /// [`crate::clear_compile_cache`] control it.
     pub fn load_owned(
         bytes: Vec<u8>,
         options: LoadOptions,
     ) -> crate::Result<(Document, LoadTimings)> {
-        Self::load_with(options, move || {
+        let key = options.compile_key();
+        Self::load_compiled_with(options, move || {
+            if let Some(compiled) = super::compile_cache::get(&bytes, key) {
+                let _s = crate::trace::span("compile cached");
+                return Ok(compiled);
+            }
             let dast = deserialize(&bytes)?;
-            drop(bytes);
-            Ok(dast)
+            if !super::compile_cache::enabled() {
+                drop(bytes);
+                return Self::compile(dast, &options);
+            }
+            let compiled = Self::compile(dast, &options)?;
+            super::compile_cache::put(bytes, key, compiled.clone());
+            Ok(compiled)
         })
     }
 
@@ -229,10 +256,19 @@ impl Document {
         options: LoadOptions,
         dast: impl FnOnce() -> crate::Result<Dast>,
     ) -> crate::Result<(Document, LoadTimings)> {
+        Self::load_compiled_with(options, || Self::compile(dast()?, &options))
+    }
+
+    /// A load from a compile, recording its spans: the compile from
+    /// `compiled`, then build until the structure settles.
+    fn load_compiled_with(
+        options: LoadOptions,
+        compiled: impl FnOnce() -> crate::Result<Arc<crate::compile::Compiled>>,
+    ) -> crate::Result<(Document, LoadTimings)> {
         crate::trace::start();
         let loaded = (|| {
             let _s = crate::trace::span("load");
-            Self::settle_load(dast()?, options)
+            Self::settle_load(compiled()?, options)
         })();
         let spans = crate::trace::finish();
         crate::profile::dump(&spans);
@@ -242,23 +278,29 @@ impl Document {
 
     /// Compile, then build until the structure settles; with the document,
     /// its structural depth as the check bounded it.
-    fn settle_load(dast: Dast, options: LoadOptions) -> crate::Result<(Document, u32)> {
+    /// Compile `dast` once (ADR 0015); every pass is a build of that
+    /// compile.
+    fn compile(dast: Dast, options: &LoadOptions) -> crate::Result<Arc<crate::compile::Compiled>> {
+        let _s = crate::trace::span("compile");
+        let crate::compile::CompileOutput { compiled } = crate::compile::compile(
+            dast,
+            options.checks(),
+            options.classifies(),
+            options.prune,
+            options.folds(),
+            options.shares(),
+        )?;
+        Ok(compiled)
+    }
+
+    fn settle_load(
+        compiled: Arc<crate::compile::Compiled>,
+        options: LoadOptions,
+    ) -> crate::Result<(Document, u32)> {
         let mut session = Session {
             #[cfg(feature = "testing")]
             sample_with_engine: options.sample_with_engine,
             ..Session::new(options.seed)
-        };
-        // Compile once (ADR 0015); every pass is a build of that compile.
-        let crate::compile::CompileOutput { compiled } = {
-            let _s = crate::trace::span("compile");
-            crate::compile::compile(
-                dast,
-                options.checks(),
-                options.classifies(),
-                options.prune,
-                options.folds(),
-                options.shares(),
-            )?
         };
         // The variant asked for: its seed is the document's (ADR 0085).
         if let Some(requested) = options.variant {
