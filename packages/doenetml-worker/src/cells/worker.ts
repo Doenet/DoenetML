@@ -23,8 +23,10 @@ import type {
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
 import type { DisplayFlags } from "./bridge";
+import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
+    localStateKey,
     type CellsScoreAndState,
     type StateRefusal,
     readInitialState,
@@ -34,6 +36,13 @@ import {
 /** How long after a tick its state is reported, unless another tick comes
  * first: as the JavaScript core debounces its saves. */
 export const STATE_REPORT_DELAY_MS = 1000;
+
+/** Where local state is kept (`allowLocalState`): IndexedDB, as the
+ * JavaScript core keeps its own. Replaceable, for a test. */
+export const localStateStore: {
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown): Promise<void>;
+} = { get: idbGet, set: idbSet };
 
 /** The host's display flags, each showing unless the host says otherwise,
  * as the JavaScript core's defaults do. */
@@ -77,6 +86,12 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     _lastReported: string | undefined;
     /** What became of `initialize`'s `initialState`. */
     _restore: "none" | "restored" | StateRefusal = "none";
+    /** The host's `allowSaveState` and `allowLocalState`: whether reports
+     * go to the host, and whether they are kept locally too. */
+    _saveState = true;
+    _localState = false;
+    /** Whether the state the load restores was kept locally. */
+    _fromLocal = false;
     /** Calls run one at a time, in the order they arrive. */
     _queue: Promise<unknown> = Promise.resolve();
 
@@ -113,10 +128,23 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         docId,
         attemptNumber,
     }: CoreInitializeOptions) {
-        return this._run(() => {
+        return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
+            this._saveState = flags.allowSaveState !== false;
+            this._localState = flags.allowLocalState === true;
             let state: string | undefined;
-            if (initialState == null) {
+            // As the JavaScript viewer: the state kept locally first, then
+            // the host's, which `allowLoadState` false refuses to load. A
+            // local state that does not read is ignored, unannounced.
+            const local = this._localState
+                ? readInitialState(await this._readLocal())
+                : undefined;
+            this._fromLocal = false;
+            if (local && "state" in local) {
+                state = local.state;
+                this._restore = "restored";
+                this._fromLocal = true;
+            } else if (initialState == null || flags.allowLoadState === false) {
                 this._restore = "none";
             } else {
                 const read = readInitialState(initialState);
@@ -143,13 +171,26 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
-     * Whether the load restored `initialize`'s `initialState`: `"none"`
-     * when there was none, else `"restored"` or why it was refused
-     * (another core's, another release's, not a report), for the viewer
-     * to tell the reader their saved work could not be loaded.
+     * Whether the load restored a saved state: `"none"` when there was
+     * none, else `"restored"` or why the host's `initialState` was refused
+     * (another core's, another release's, not a report, or one the core
+     * could not follow into the document as it now is), for the viewer to
+     * tell the reader their saved work could not be loaded. A local state
+     * that cannot be restored is ignored, as the JavaScript viewer ignores
+     * its own, and the load then reports `"none"`.
      */
     stateRestore() {
         return this._run(() => this._restore);
+    }
+
+    /** The state kept locally for this attempt; undefined when there is
+     * none, or no store to read (a worker without IndexedDB). */
+    async _readLocal(): Promise<unknown> {
+        try {
+            return await localStateStore.get(localStateKey(this._attempt));
+        } catch {
+            return undefined;
+        }
     }
 
     /**
@@ -169,6 +210,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(async () => {
             this._cancelReport();
             const root = await this._cells.load(args?.variantIndex);
+            if (this._cells.unrestorable !== null) {
+                this._restore = this._fromLocal ? "none" : "unrestorable";
+            }
             this._lastReported = this._cells.saveState();
             return root;
         });
@@ -222,9 +266,21 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             answerCredits: [],
             ...this._cells.credits(),
         };
-        Promise.resolve(this._reporter?.(report)).catch((err) =>
-            console.error("the cells worker's state reporter failed", err),
-        );
+        if (this._saveState) {
+            Promise.resolve(this._reporter?.(report)).catch((err) =>
+                console.error("the cells worker's state reporter failed", err),
+            );
+        }
+        if (this._localState) {
+            localStateStore
+                .set(localStateKey(this._attempt), report.state)
+                .catch((err) =>
+                    console.warn(
+                        "the cells worker could not keep its state",
+                        err,
+                    ),
+                );
+        }
         return true;
     }
 
