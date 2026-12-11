@@ -43,7 +43,10 @@ trace-only run replaces the machine's previous one (`METHOD.md`).
 Options: `--cores=javascript,cells` (default all three), and
 `--fixtures=depth,rebuild-1000,homework`, a list of fixture names or whole
 shapes. `BENCH_SIZES=10,100` replaces the sizes, to check the harness
-quickly; such a run is not one to keep.
+quickly; such a run is not one to keep. `BENCH_NOTES` puts a note in the
+run's manifest and under each page's title: what the machine is (a cloud
+container shared with other work, a laptop on battery), anything else
+that ran beside the run.
 
 The driver, `src/run.mjs`, measures each core's adapter floor, then every
 fixture across the cores in turn, each in its own process running
