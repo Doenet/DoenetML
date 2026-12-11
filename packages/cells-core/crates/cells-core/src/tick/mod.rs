@@ -34,6 +34,11 @@ pub struct TickOutcome {
     /// is as it was before the tick, `changed` is empty and `dropped`
     /// holds every request of the tick.
     pub rebuild_error: Option<String>,
+    /// The failed rebuild as a diagnostic, for a renderer to show where
+    /// the change was refused (#3042): a warning at the input whose
+    /// request asked for the structure (the size budget, `cells-too-large`),
+    /// or an error when the core failed (`cells-unchecked`, a core bug).
+    pub rebuild_failure: Option<crate::Diagnostic>,
     /// How many build passes the rebuild took to settle; 0 without one.
     pub rebuild_passes: u32,
     /// How many follow-up ticks it ran: a button pressed because a

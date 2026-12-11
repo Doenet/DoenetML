@@ -64,6 +64,8 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
+    /// The last tick's failed rebuild as a diagnostic, as JSON.
+    last_rebuild_diagnostic: Option<String>,
     /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
     last_warnings: String,
 }
@@ -110,6 +112,7 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
+            last_rebuild_diagnostic: None,
             last_warnings: "[]".into(),
         })
     }
@@ -511,6 +514,9 @@ impl Core {
         let tick = tick(&mut self.doc);
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
+        self.last_rebuild_diagnostic = tick
+            .rebuild_failure
+            .map(|d| serde_json::to_string(&d).unwrap_or_default());
         self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
@@ -591,6 +597,16 @@ impl Core {
 
     pub fn last_rebuild_error(&self) -> Option<String> {
         self.last_rebuild_error.clone()
+    }
+
+    /// The last tick's failed rebuild as a diagnostic, in JSON as
+    /// `diagnostics_json` writes each (`kind`, `code`, `message`, `node`):
+    /// a warning at the input whose change was refused when it asked for
+    /// more than the core builds (`cells-too-large`), an error otherwise
+    /// (a core bug). `None` when the last tick's rebuild did not fail. The
+    /// document is as it was before the tick.
+    pub fn last_rebuild_diagnostic_json(&self) -> Option<String> {
+        self.last_rebuild_diagnostic.clone()
     }
 
     /// The last tick's warnings as the document ran, a JSON array of

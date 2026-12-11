@@ -244,6 +244,7 @@ impl Document {
                                 cell: p.cells[0],
                                 value: p.values[0],
                             }));
+                        tick.rebuild_failure = Some(self.rebuild_failure(&e, &tick.dropped));
                         tick.rebuild_error = Some(e.to_string());
                     }
                 }
