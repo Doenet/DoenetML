@@ -2,6 +2,8 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { EditorViewer } from "../src/index";
 import type { CoreType } from "../src/index";
+import { store } from "../src/state/store";
+import { getWorker } from "../src/state/redux-slices/core/thunks";
 import "./main.css";
 
 // @ts-ignore
@@ -40,6 +42,60 @@ function resetSource() {
 function getInitialCoreType(): CoreType {
     const param = new URLSearchParams(window.location.search).get("core");
     return param === "javascript" || param === "cells" ? param : "rust";
+}
+
+/**
+ * Every component and its values, from the worker's
+ * `returnAllStateVariables` (#2948): with "every prop", the cells core
+ * computes the props nothing reads too. A value with no JSON form (NaN, an
+ * infinity) is written as its name.
+ */
+function StateVariables({ coreType }: { coreType: CoreType }) {
+    const [dump, setDump] = React.useState<string | null>(null);
+    const [unpruned, setUnpruned] = React.useState(false);
+
+    async function refresh() {
+        const worker = getWorker(store.getState());
+        if (!worker) {
+            setDump("No core loaded yet.");
+            return;
+        }
+        try {
+            const all = await worker.returnAllStateVariables(false, unpruned);
+            setDump(
+                JSON.stringify(
+                    all,
+                    (_key, v) =>
+                        typeof v === "number" && !Number.isFinite(v)
+                            ? String(v)
+                            : v,
+                    1,
+                ),
+            );
+        } catch (e) {
+            setDump(`Could not read the state variables: ${e}`);
+        }
+    }
+
+    return (
+        <details className="dev-state-variables">
+            <summary>State variables</summary>
+            <div className="dev-state-variables-toolbar">
+                <button onClick={refresh}>Refresh</button>
+                {coreType === "cells" ? (
+                    <label>
+                        <input
+                            type="checkbox"
+                            checked={unpruned}
+                            onChange={(e) => setUnpruned(e.target.checked)}
+                        />
+                        every prop
+                    </label>
+                ) : null}
+            </div>
+            {dump !== null ? <pre>{dump}</pre> : null}
+        </details>
+    );
 }
 
 const root = createRoot(document.getElementById("root")!);
@@ -102,6 +158,7 @@ function App() {
                     onChange={saveSource}
                 />
             </div>
+            <StateVariables coreType={coreType} />
         </div>
     );
 }

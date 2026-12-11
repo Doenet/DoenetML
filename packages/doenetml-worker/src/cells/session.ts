@@ -12,6 +12,7 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import {
     type CellsBridge,
+    type CellsComponentDump,
     type DisplayFlags,
     type RendererAction,
     SHOW_EVERYTHING,
@@ -130,6 +131,7 @@ export class CellsSession {
             ...this._load,
             variant: variantIndex ?? this._load.variant,
         };
+        this._loadedWith = options;
         this.unrestorable = null;
         return this._recovering(async () => {
             let bridge: CellsBridge;
@@ -326,6 +328,39 @@ export class CellsSession {
      * component the document holds at its top level
      * (`baseComponentCounts`).
      */
+    /** The options the document last loaded with, for a second load of
+     * it (`allStateVariables`). */
+    _loadedWith: CellsLoadOptions = {};
+
+    /**
+     * Every component's props, for a developer (`CellsBridge.stateVariables`,
+     * #2948). The loaded document computes only what a renderer or a
+     * grader reads; with `unpruned`, a second core loads the document with
+     * every prop computed, at the state the loaded one is in, and is freed
+     * after: the loaded document is left as it is.
+     */
+    async allStateVariables(
+        unpruned = false,
+    ): Promise<Record<number, CellsComponentDump>> {
+        const bridge = this.bridge;
+        const dast = this._dast;
+        if (!bridge || !dast) return {};
+        if (!unpruned) return this._recovering(() => bridge.stateVariables());
+        const state = this.saveState();
+        return this._recovering(async () => {
+            const full = await loadCellsDocument(dast, {
+                ...this._loadedWith,
+                state,
+                prune: false,
+            });
+            try {
+                return full.stateVariables();
+            } finally {
+                full.core.free();
+            }
+        });
+    }
+
     variantInfo(): CellsVariantInfo | null {
         const bridge = this.bridge;
         if (!bridge) return null;
