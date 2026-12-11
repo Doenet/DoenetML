@@ -1176,6 +1176,11 @@ impl PlanCtx<'_, '_> {
         self.p.check_work_ancestor(self.t, self.e, name)
     }
 
+    /// The host's cap on submissions (`HostSettings::max_num_attempts`).
+    pub(crate) fn host_attempts_cap(&self) -> Option<f64> {
+        self.p.host.max_num_attempts
+    }
+
     /// The element's place, from 1, among its parent's children whose
     /// type plays `role` (a `<choice>` among its input's, ADR 0077); None
     /// when its parent is not in its template. A dependency in the tree

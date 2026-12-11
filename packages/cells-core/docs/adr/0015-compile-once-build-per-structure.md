@@ -450,3 +450,16 @@ takes `&mut self`, since it adds to the engine. Cloning a document now
 copies its engine, which rebuilds the parser, where it used to share it:
 only tests clone a document. No behavior changed: the golden dump is
 identical.
+
+## Amendment: a host's cap is an input of the compile, 2026-12-11
+
+The compile depends on the source, the seed and one more input: what a
+host sets at load that a planner reads (`HostSettings`, from
+`LoadOptions`). It holds the host's `maxNumAttempts` flag (#2937, with
+#2498's semantics), which each answer's and each section-wide check
+work's limit is planned under: the smaller of the author's limit and the
+cap, as one more instruction. The diagnostics and the version comparison
+are about the source and plan without it. The host's other behavior
+flags are the document's, not the compile's: `readOnly` refuses every
+tick, and `autoSubmit` submits in the tick that changes a response. The
+display flags are the worker's (its bridge withholds what they hide).

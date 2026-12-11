@@ -393,6 +393,12 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
+        // Under the host's cap (#2498).
+        let max = crate::components::containers::check_work::capped_max(
+            wiring,
+            max,
+            self.host.max_num_attempts,
+        );
         // Whether it was ever submitted.
         let ever = wiring.hidden(Source::op(
             OpSpec::Lt,
