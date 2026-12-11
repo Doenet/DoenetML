@@ -24,6 +24,7 @@ import type {
     NodeList,
 } from "@doenet/doenetml-worker-rust";
 import type { DastRoot } from "@doenet/parser";
+import type { DiagnosticRecord } from "@doenet/utils";
 import type { LocaleData } from "@doenet/i18n";
 import {
     CancelAnimationFrame,
@@ -63,6 +64,10 @@ import type {
  */
 export interface FlatDastRootWithErrors extends Omit<FlatDastRoot, "elements"> {
     elements: (DastError | FlatDastElement)[];
+    /** The document's diagnostics, each with its code, the values that
+     * fill its message in, and its position, for a viewer to render in
+     * `uiLocale`. The cells core sends them; the others do not yet. */
+    diagnostics?: DiagnosticRecord[];
 }
 
 /**

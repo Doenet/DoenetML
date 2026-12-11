@@ -11,6 +11,7 @@ import { Provider } from "react-redux";
 import { store } from "../state/store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
+import { DiagnosticsList } from "./components/diagnostics-list";
 import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { ButtonGroup } from "./components/ui/button-group";
@@ -32,6 +33,9 @@ export type EditorViewerProps = {
     coreType?: CoreType;
     /** Called whenever the source in the editor changes. */
     onChange?: (source: string) => void;
+    /** The language of the editor's chrome, in which diagnostics are
+     * shown. */
+    uiLocale?: string;
 };
 
 /**
@@ -41,6 +45,7 @@ export function EditorViewer({
     doenetML = "",
     coreType = "rust",
     onChange,
+    uiLocale = "en",
 }: EditorViewerProps) {
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
@@ -169,6 +174,7 @@ export function EditorViewer({
                                         }}
                                     />
                                 </div>
+                                <DiagnosticsList uiLocale={uiLocale} />
                                 <div className="editor-panel-footer">
                                     <Dropdown>
                                         <ButtonGroup>
