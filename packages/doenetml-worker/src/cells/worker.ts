@@ -24,7 +24,7 @@ import type {
 import { CellsSession } from "./session";
 import {
     type CellsAttempt,
-    type CellsStateReport,
+    type CellsScoreAndState,
     type StateRefusal,
     readInitialState,
     stateReport,
@@ -39,7 +39,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /** Who the reports are about, from `initialize`. */
     _attempt: CellsAttempt = {};
     /** Where state reports go (`setStateReporter`). */
-    _reporter: ((report: CellsStateReport) => unknown) | undefined;
+    _reporter: ((report: CellsScoreAndState) => unknown) | undefined;
     _reportTimer: ReturnType<typeof setTimeout> | null = null;
     /** The state last reported (or loaded), so an unchanged one is not
      * reported again. */
@@ -112,13 +112,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
-     * Send every state report to `reporter`: a function the main thread
-     * passes as a `Comlink.proxy`. A report follows the ticks that change
-     * the state, `STATE_REPORT_DELAY_MS` after the last of them, and at
-     * once after a submission, `flushState`, `saveImmediately` and
-     * `terminate`.
+     * Send every report of state and score to `reporter`: a function the
+     * main thread passes as a `Comlink.proxy`. A report follows the ticks
+     * that change the state, `STATE_REPORT_DELAY_MS` after the last of them,
+     * and comes at once after every submission, `flushState`,
+     * `saveImmediately` and `terminate`.
      */
-    setStateReporter(reporter: ((report: CellsStateReport) => unknown) | null) {
+    setStateReporter(
+        reporter: ((report: CellsScoreAndState) => unknown) | null,
+    ) {
         this._reporter = reporter ?? undefined;
     }
 
@@ -173,7 +175,12 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         if (state === undefined) return false;
         if (!onSubmission && state === this._lastReported) return true;
         this._lastReported = state;
-        const report = stateReport(state, this._attempt, onSubmission);
+        const report: CellsScoreAndState = {
+            state: stateReport(state, this._attempt, onSubmission),
+            score: 0,
+            answerCredits: [],
+            ...this._cells.credits(),
+        };
         Promise.resolve(this._reporter?.(report)).catch((err) =>
             console.error("the cells worker's state reporter failed", err),
         );

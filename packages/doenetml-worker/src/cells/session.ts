@@ -223,6 +223,13 @@ export class CellsSession {
         return this._recovering(() => bridge.core.save_state());
     }
 
+    /** The document's credit and each answer's (`CellsBridge.credits`). */
+    credits(): { score: number; answerCredits: number[] } | undefined {
+        const bridge = this.bridge;
+        if (!bridge) return undefined;
+        return this._recovering(() => bridge.credits());
+    }
+
     /** The variant the document loaded as (ADR 0085), `null` for a load
      * at a seed. */
     variant(): CellsVariant | null {

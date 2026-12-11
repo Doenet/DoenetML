@@ -8,7 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { initCellsCore } from "./loadCellsCore";
-import type { CellsStateReport } from "./stateReport";
+import type { CellsScoreAndState, CellsStateReport } from "./stateReport";
+import { createJavascriptHeadlessCore } from "@doenet/doenetml-worker-javascript/headless";
 
 vi.hoisted(() => {
     // `worker.ts` exposes an instance over Comlink as it loads, which in a
@@ -87,7 +88,7 @@ describe("initializing the cells worker", () => {
         const source = `<booleanInput name="b"/><boolean>$b</boolean>`;
         const worker = await start(source);
         const reports: CellsStateReport[] = [];
-        worker.setStateReporter((r) => reports.push(r));
+        worker.setStateReporter((r) => reports.push(r.state));
         await worker.initialize({
             flags: FLAGS,
             activityId: "act",
@@ -146,7 +147,7 @@ describe("state reports", () => {
     async function loaded() {
         const worker = await start(SOURCE);
         const reports: CellsStateReport[] = [];
-        worker.setStateReporter((r) => reports.push(r));
+        worker.setStateReporter((r) => reports.push(r.state));
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
         return { worker, root, reports };
@@ -221,5 +222,78 @@ describe("state reports", () => {
             ) as any;
             expect(input.data.props.immediateValue).toBe(false);
         }
+    });
+});
+
+describe("score reports", () => {
+    // Two answers, the first weighing twice the second; each awards full
+    // credit when its boolean input is checked.
+    const SOURCE = `<answer name="a" weight="2"><award><when>$b</when></award></answer>
+<booleanInput name="b"/>
+<answer name="c"><award><when>$e</when></award></answer>
+<booleanInput name="e"/>`;
+
+    it("reports the document's credit as the JavaScript core does, on every submission", async () => {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const inputs = (root.elements as any[]).filter(
+            (e) => e?.name === "booleanInput",
+        );
+        await worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: inputs[0].data.id,
+            args: { boolean: true },
+        });
+        // Checking is not submitting: the credit stays where it was (#3009).
+        await worker.flushState();
+        expect(reports[reports.length - 1]).toMatchObject({
+            score: 0,
+            answerCredits: [0, 0],
+        });
+
+        await worker.submitAllAnswers();
+        const submitted = reports[reports.length - 1]!;
+        expect(submitted.state.onSubmission).toBe(true);
+        expect(submitted.answerCredits).toEqual([1, 0]);
+
+        // A submission reports even when nothing else changed.
+        const before = reports.length;
+        await worker.submitAllAnswers();
+        expect(reports.length).toBe(before + 1);
+
+        // The JavaScript core, given the same responses.
+        const core = await createJavascriptHeadlessCore({
+            doenetML: SOURCE,
+            wasm: fs.readFileSync(
+                path.resolve(
+                    __dirname,
+                    "../../../doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                ),
+            ),
+        });
+        const idx = async (name: string) => {
+            const r = await core.resolvePath(name);
+            if (r.status !== "resolved") throw Error(name);
+            return r.component.componentIdx;
+        };
+        await core.dispatchAction({
+            componentIdx: await idx("b"),
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        for (const answer of ["a", "c"]) {
+            await core.dispatchAction({
+                componentIdx: await idx(answer),
+                actionName: "submitAnswer",
+            });
+        }
+        const expected = (await core.getDocumentCredit()).stored.creditAchieved;
+        await core.terminate();
+        expect(expected).toBeCloseTo(2 / 3);
+        expect(submitted.score).toBeCloseTo(expected);
     });
 });
