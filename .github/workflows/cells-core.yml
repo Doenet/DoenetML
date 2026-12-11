@@ -61,3 +61,46 @@ jobs:
               run: |
                   npm run doc:public -w @doenet/cells-core
                   npm run doc -w @doenet/cells-core
+
+    # The performance gate (Doenet/DoenetML#3020): crates/cells-bench/
+    # examples/perf_gate.rs loads and drags six shapes at 1,000 and 10,000
+    # elements, two of them at 40,000 too, against
+    # crates/cells-bench/perf-gate-baseline.json.
+    # Counts (cells, instructions, cells a tick changes) are gated first;
+    # times only as multiples of the run's own floor (a fixed workload timed
+    # between the cases), and the scaling from 10,000 to 40,000, which does
+    # not depend on the machine, catches an O(n²) whatever the runner. About
+    # a minute after the build. The measurement is uploaded: a deliberate
+    # change of cost commits it as the new baseline.
+    perf-gate:
+        name: Performance gate (cells core)
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Install Rust toolchain
+              run: |
+                  rustup set profile minimal
+                  rustup toolchain install stable
+                  rustup default stable
+            - name: Cache Cargo
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: packages/cells-core
+                  key: perf-gate
+
+            - name: Build the gate
+              working-directory: packages/cells-core
+              run: cargo build --release -p cells-bench --example perf_gate
+
+            - name: Run the gate against the baseline
+              working-directory: packages/cells-core
+              run: target/release/examples/perf_gate --check=crates/cells-bench/perf-gate-baseline.json --out=perf-gate-now.json
+
+            - name: Upload the measurement
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: perf-gate-measurement
+                  path: packages/cells-core/perf-gate-now.json
