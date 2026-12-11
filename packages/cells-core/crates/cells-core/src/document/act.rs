@@ -360,6 +360,46 @@ impl Document {
         out
     }
 
+    /// The input that owns `cell`: the component holding it, or the
+    /// nearest of its ancestors that is an input (a matrix input's box is
+    /// its matrix input's), which a renderer shows a message at.
+    fn input_owning(&self, cell: crate::CellIdx) -> Option<CompIdx> {
+        use crate::components::Needs;
+        let owner =
+            CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&cell))?;
+        let mut c = Some(owner);
+        while let Some(k) = c {
+            if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                return Some(k);
+            }
+            c = self.parent(k);
+        }
+        Some(owner)
+    }
+
+    /// A rebuild that failed with `error` as a diagnostic at the input of
+    /// the first of `refused`, the requests it dropped (#3042): a warning
+    /// when the change asked for more than the core builds (the document
+    /// goes on as it was), else an error, which is a core bug.
+    pub(crate) fn rebuild_failure(
+        &self,
+        error: &crate::Error,
+        refused: &[Request],
+    ) -> crate::Diagnostic {
+        let input = refused.iter().find_map(|r| self.input_owning(r.cell));
+        let node = input
+            .map(|c| self.components.dast_node[c.index()])
+            .filter(|n| !n.is_none());
+        let message = format!("A change was refused, and the document was left as it was: {error}");
+        match error {
+            crate::Error::TooLarge(_) => crate::Diagnostic::warning(error.code(), node, message),
+            _ => crate::Diagnostic {
+                message,
+                ..crate::Diagnostic::error(node, error)
+            },
+        }
+    }
+
     /// The inputs `requests` change, each as having acted (ADR 0094, a
     /// student's change of an input is the input's action): the component
     /// owning a requested cell whose value the request changes, or the
@@ -509,6 +549,7 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     out.rebuild_passes += tick.rebuild_passes;
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;
+        out.rebuild_failure = tick.rebuild_failure;
     }
     if out.rebuilt || tick.rebuilt {
         out.rebuilt = true;
