@@ -70,8 +70,9 @@ struct Candidate {
     inputs: Vec<Node>,
     /// The element whose port it is (a local candidate), to rewrite.
     at: Option<(ElemId, Port)>,
-    /// The hold of its element: two ports merge only under one hold.
-    hold: HoldKey,
+    /// The hold of its element, by number (`holds` in `Share::template`):
+    /// two ports merge only under one hold.
+    hold: u32,
 }
 
 /// An element's hold, comparable: per flag, set always, a reference
@@ -166,17 +167,20 @@ struct Nodes {
     /// takes no part.
     base: Vec<u32>,
     ids: FxMap<Node, u32>,
-    nodes: Vec<Node>,
+    /// How many nodes have a number. A local node's number is its
+    /// element's base plus its port, so nothing stores the nodes
+    /// themselves.
+    len: u32,
     uf: UnionFind,
     opaque: u32,
 }
 
 impl Nodes {
-    fn new(base: Vec<u32>, n_local: u32, locals: Vec<Node>) -> Self {
+    fn new(base: Vec<u32>, n_local: u32) -> Self {
         Nodes {
             base,
             ids: FxMap::default(),
-            nodes: locals,
+            len: n_local,
             uf: UnionFind((0..n_local).collect()),
             opaque: 0,
         }
@@ -191,9 +195,9 @@ impl Nodes {
         if let Some(&i) = self.ids.get(&n) {
             return i;
         }
-        let i = self.nodes.len() as u32;
+        let i = self.len;
+        self.len += 1;
         self.ids.insert(n, i);
-        self.nodes.push(n);
         self.uf.0.push(i);
         i
     }
@@ -462,21 +466,28 @@ impl Share<'_> {
     ) {
         let n_elems = self.c.templates[t.index()].elems.len();
         let mut base = vec![u32::MAX; n_elems];
-        let mut locals: Vec<Node> = Vec::new();
+        let mut n_local = 0u32;
         for e in ElemId::below(n_elems) {
             if self.takes_part(t, e) {
-                base[e.index()] = locals.len() as u32;
+                base[e.index()] = n_local;
                 let n_ports = self.c.templates[t.index()].tables.plans[e.index()]
                     .props
                     .len();
-                locals.extend((0..n_ports).map(|k| Node::Local(e.get(), k as u8)));
+                n_local += n_ports as u32;
             }
         }
-        let n_local = locals.len() as u32;
-        let mut nodes = Nodes::new(base, n_local, locals);
+        let mut nodes = Nodes::new(base, n_local);
         // What each node carries by its declaration and type, by number.
         let mut carried: Vec<Carried> = vec![Carried::default(); n_local as usize];
         let mut cands: Vec<Candidate> = Vec::new();
+        // Each hold, by number: an element's ports share its hold, so each
+        // element's is numbered once rather than carried by every
+        // candidate.
+        let mut holds: FxMap<HoldKey, u32> = FxMap::default();
+        let mut hold_number = |hold: HoldKey| {
+            let n = holds.len() as u32;
+            *holds.entry(hold).or_insert(n)
+        };
         // The referents seen through a path: each of their ports is what
         // `Ref(path, Port(k))` names, and the reference that names it.
         let mut via: FxMap<Node, RefId> = FxMap::default();
@@ -490,6 +501,7 @@ impl Share<'_> {
             if hold.0.iter().any(|(f, _)| *f != HoldFlagKey::Always) {
                 continue;
             }
+            let hold = hold_number(hold);
             let rc = self.refs.class(&self.c.refs, p.path);
             let at = |k: usize| Node::Ext(rc, SelKey::Port(k as u8));
             let props = &self.c.templates[p.rt.index()].tables.plans[p.re.index()].props;
@@ -530,7 +542,7 @@ impl Share<'_> {
                                 spec,
                                 inputs,
                                 at: None,
-                                hold: hold.clone(),
+                                hold,
                             });
                         }
                     }
@@ -542,7 +554,7 @@ impl Share<'_> {
             if !self.takes_part(t, e) {
                 continue;
             }
-            let hold = self.hold(t, e);
+            let hold = hold_number(self.hold(t, e));
             let n_ports = self.c.templates[t.index()].tables.plans[e.index()]
                 .props
                 .len();
@@ -570,7 +582,7 @@ impl Share<'_> {
                         spec,
                         inputs,
                         at: Some((e, Port::table(k))),
-                        hold: hold.clone(),
+                        hold,
                     });
                 }
             }
@@ -583,7 +595,7 @@ impl Share<'_> {
             .map(|c| c.inputs.iter().map(|&n| nodes.id(n)).collect())
             .collect();
         let cand_id: Vec<u32> = cands.iter().map(|c| nodes.id(c.node)).collect();
-        carried.resize(nodes.nodes.len(), Carried::default());
+        carried.resize(nodes.len as usize, Carried::default());
         // Each class's carried bits, by its root after the aliases.
         let mut class: Vec<Carried> = vec![Carried::default(); carried.len()];
         for (i, &bits) in carried.iter().enumerate() {
@@ -600,14 +612,6 @@ impl Share<'_> {
                     .push((k, cand_id[ci]));
             }
         }
-        // Each hold, by number.
-        let mut holds: FxMap<HoldKey, u32> = FxMap::default();
-        let hold_id: Vec<u32> = (cands.iter())
-            .map(|c| {
-                let n = holds.len() as u32;
-                *holds.entry(c.hold.clone()).or_insert(n)
-            })
-            .collect();
         // Each class's defining candidate, by root.
         const NO: u32 = u32::MAX;
         let mut def: Vec<u32> = vec![NO; class.len()];
@@ -634,7 +638,13 @@ impl Share<'_> {
                     .map(|&(k, o)| (k, class[nodes.uf.find(o) as usize]))
                     .collect();
                 out_sig.sort_unstable_by_key(|o| o.0);
-                let key = (cands[ci].what, ins, class[r as usize], hold_id[ci], out_sig);
+                let key = (
+                    cands[ci].what,
+                    ins,
+                    class[r as usize],
+                    cands[ci].hold,
+                    out_sig,
+                );
                 let members = buckets.entry(key).or_default();
                 let found = members
                     .iter()

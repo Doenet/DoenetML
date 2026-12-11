@@ -319,10 +319,21 @@ const COUNT_FIELDS: &[&str] = &[
     "tick_bytes",
 ];
 
+/// The cases to run: every case, or those `PERF_GATE_CASES` names
+/// (`refs-10000,depth-1000`), to profile one.
+fn selected_cases() -> impl Iterator<Item = &'static (&'static str, usize)> {
+    let only: Option<Vec<String>> = std::env::var("PERF_GATE_CASES")
+        .ok()
+        .map(|v| v.split(',').map(String::from).collect());
+    CASES
+        .iter()
+        .filter(move |c| only.as_ref().is_none_or(|o| o.contains(&key(c.0, c.1))))
+}
+
 /// The counts of every case.
 fn all_counts() -> Value {
     let mut cases = serde_json::Map::new();
-    for &(name, n) in CASES {
+    for &(name, n) in selected_cases() {
         cases.insert(key(name, n), counts(name, n));
     }
     json!({ "cases": cases })
@@ -458,7 +469,7 @@ fn main() {
         write(&out, &all_counts());
     } else if let Some(out) = arg("time") {
         let mut cases = serde_json::Map::new();
-        for &(name, n) in CASES {
+        for &(name, n) in selected_cases() {
             cases.insert(key(name, n), time(name, n));
         }
         write(&out, &Value::Object(cases));
