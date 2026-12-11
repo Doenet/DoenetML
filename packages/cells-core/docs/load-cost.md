@@ -21,7 +21,10 @@ far, and where its time goes.
 - `LoadTimings::spans` (`document/load.rs`) splits one load into the
   compile's stages, its check (`check`, with the template graph's
   stamping and checks) and each build's expand, resolve,
-  define, emit and schedule.
+  define, emit and schedule. `CELLS_SPANS=1 load_cost` prints, with each
+  load, the median of the stages the table below reads: the compile and,
+  within it, the plan and the check; the builds and, within them, the
+  emit; the schedule.
 
 An ADR that changes the compile or the build records `load-diff.sh`
 beside `tick-diff.sh`. A load of one shape at 10,000 elements varies by

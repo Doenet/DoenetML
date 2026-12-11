@@ -14,8 +14,11 @@ a flat `f64` slice. No incremental graph editing, no tombstones, no
 re-scheduling of partial programs. The build compiles each template once and
 stamps it per iteration through dense per-scope tables, at about a quarter of
 a microsecond per component, so a document with 10,000 iterations (60,000
-components) rebuilds in about 16 ms natively; the measured curve is in
-`RESULTS.md`.
+components) rebuilds in about 16 ms natively. The benchmark's `rebuild`
+shape measures the curve, the drag setting a repeat's length between n and
+n - 1 at 1,000, 10,000 and 100,000 (the cap): its rows in the comparison
+page of a committed run (`packages/benchmark/results/`, the newest
+`2026-12-11-claude-cloud-*`), and in the browser on its budgets page.
 
 ## Considered options
 

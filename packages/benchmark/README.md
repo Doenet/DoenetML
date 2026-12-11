@@ -117,7 +117,12 @@ implement one `window.__bench` protocol (`load`, `locate`, `position`,
 | `load_breakdown` | `cells-prototype` only: the worker's share of the load, split into `encode`, `core` and `bridge`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 If this machine's Playwright is newer than its installed browsers, set
-`BENCH_CHROMIUM` to an installed executable.
+`BENCH_CHROMIUM` to an installed executable. On a machine whose network does not
+reach jsDelivr's npm CDN, where the prototype viewer fetches MathJax,
+`BENCH_NPM_MIRROR=<dir>` answers those requests from
+`<dir>/<package>@<version>/`, each package's npm tarball unpacked there
+(`mathjax@4.1.0`, `@mathjax/mathjax-newcm-font@4.1.0`); say so in
+`BENCH_NOTES`.
 
 `src/bundle.mjs` measures everything a page fetches to render a document,
 raw and brotli (quality 11), into the run's `bundle.json`: the JS core's
