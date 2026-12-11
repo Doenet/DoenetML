@@ -113,8 +113,7 @@ describe("an item type that can't be read at load is a warning", () => {
 
     it(
         "a collect beside a math is still an error: one is no collection",
-        DIAG4,
-        { tags: principle("DIAGNOSTICS-2.7") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.7") },
         async () => {
             await expectBoth(
                 group +
@@ -135,8 +134,7 @@ describe("an item type that can't be read at load is a warning", () => {
 
     it(
         "one in a nested case does not hide items of another type",
-        DIAG4,
-        { tags: principle("DIAGNOSTICS-2.7") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.7") },
         async () => {
             // the nested `<conditionalContent>` holds repeats of an unreadable
             // type and of maths; the maths still differ from the texts
@@ -244,8 +242,7 @@ describe("what the warning suggests makes the items readable", () => {
 
     it(
         "a repeat's written type that differs from another branch is an error",
-        DIAG4,
-        { tags: principle("DIAGNOSTICS-2.7") },
+        { tags: principle("DIAGNOSTICS-2.4", "DIAGNOSTICS-2.7") },
         async () => {
             await expectBoth(
                 group +
