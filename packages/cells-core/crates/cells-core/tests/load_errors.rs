@@ -122,6 +122,29 @@ fn a_referent_past_the_count_is_missing_not_an_error() {
     assert_eq!(doc.cells[x.index()], 1.0);
 }
 
+// A bare reference to a whole iteration reads its one component; where
+// that is an error box, it reads the missing value, as a reference to a
+// box outside a repeat does. The error is reported once, at the box, and
+// the load and a growth both succeed.
+#[test]
+fn a_whole_iteration_of_a_box_reads_the_missing_value() {
+    let src = r#"<numberInput name="n" value="3"/>
+<repeatForSequence name="r" length="$n"><boolean>1=<point>$q</point></boolean></repeatForSequence>
+<boolean name="b">$r[2]</boolean>"#;
+    let mut doc = load(src).unwrap();
+    let boxed = errors(&doc);
+    assert!(
+        !boxed.is_empty()
+            && boxed
+                .iter()
+                .all(|e| e.contains("a reference inside math must name one cell")),
+        "{boxed:?}"
+    );
+    let t = set(&mut doc, "n", "value", 4.0);
+    assert!(t.rebuild_error.is_none(), "{:?}", t.rebuild_error);
+    assert_eq!(errors(&doc), boxed);
+}
+
 // The abstract build runs in every load, its loop checks aside
 // (`check_cycles`), so an error a growth would otherwise find, the
 // whole-pick rule, is reported at load at every seed, and no build after

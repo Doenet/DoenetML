@@ -260,6 +260,13 @@ impl<'c> Builder<'c> {
             other => self.single_component(other, plan)?,
         };
         let component_type = self.components.component_type[comp.index()];
+        // An error box has no props: what reads one reads the missing
+        // value, as the template graph check takes it (`targets_of` there).
+        // The failure is reported where the box was made.
+        if component_type.plays(Role::Refused) {
+            let s = self.missing_slot();
+            return Ok(vec![s; expected.unwrap_or(1)]);
+        }
         // The port as the plan resolved it (ADR 0032, decision 5), or the
         // type's default when the plan names none.
         let sel = match prop {
