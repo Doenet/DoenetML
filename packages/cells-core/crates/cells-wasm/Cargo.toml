@@ -14,6 +14,11 @@ wasm-bindgen = "0.2"
 serde_json.workspace = true
 console_error_panic_hook = "0.1"
 
+[features]
+# `trap_for_test`, an export that panics, for the worker's test of what
+# follows a trap (#3038). Never in a shipped build.
+test-trap = []
+
 [dev-dependencies]
 # The binding's own test parses DoenetML through the core's test helpers.
 cells-core = { path = "../cells-core", features = ["testing"] }

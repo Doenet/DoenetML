@@ -7,6 +7,33 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod panic_hook;
+
+/// The message of the most recent panic in this worker, if one happened
+/// since the last call, which clears it (#3038). A panic reaches JavaScript
+/// as `RuntimeError: unreachable`; the worker calls this after one to
+/// report what broke, then drops the trapped instance without `free()` and
+/// instantiates the module afresh.
+///
+/// A free function, not a method of [`Core`]: the export that trapped took
+/// `&mut self`, and the trap left that borrow held, so any method of the
+/// same core would throw "recursive use of an object detected" instead.
+#[wasm_bindgen]
+pub fn take_last_panic_message() -> Option<String> {
+    panic_hook::take()
+}
+
+/// Panic, so a test can see a real trap and what follows it: the message
+/// [`take_last_panic_message`] gives, and a fresh instance loading the next
+/// document. Only in a build with the `test-trap` feature; a shipped build
+/// has no export that panics on purpose (ADR 0114).
+#[cfg(feature = "test-trap")]
+#[wasm_bindgen]
+pub fn trap_for_test(message: &str) {
+    panic_hook::install();
+    panic!("{message}");
+}
+
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
 /// whatever the seed or the counts. A function of the wire-format bytes
@@ -15,6 +42,7 @@ use wasm_bindgen::prelude::*;
 /// whole document), and `level` and `args` where the kind has them.
 #[wasm_bindgen]
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
+    panic_hook::install();
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&cells_core::diagnose(&dast)).unwrap())
 }
@@ -29,6 +57,7 @@ pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
 /// this release, which makes the edit not safe for attempts pinned to it.
 #[wasm_bindgen]
 pub fn compare_versions_json(old: &[u8], new: &[u8], renames: &str) -> Result<String, JsError> {
+    panic_hook::install();
     let err = |e: cells_core::Error| JsError::new(&e.to_string());
     let old = cells_core::dast::load(old).map_err(err)?;
     let new = cells_core::dast::load(new).map_err(err)?;
@@ -82,7 +111,7 @@ impl Core {
         state: Option<String>,
         variant: Option<f64>,
     ) -> Result<Core, JsError> {
-        console_error_panic_hook::set_once();
+        panic_hook::install();
         let (mut doc, timings) = Document::load_owned(
             dast,
             LoadOptions {
