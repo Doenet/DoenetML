@@ -24,7 +24,12 @@ The suite answers, in order of weight:
 
 Two questions belong elsewhere. Whether a change made one core slower is
 `scripts/perf-diff.sh` (base against working tree, one core, nothing
-committed) and each core's own benches. A one-off architecture question
+committed) and each core's own benches. For the cells core CI asks it of
+every change: `crates/cells-bench/examples/perf_gate.rs` in
+`packages/cells-core`, run by `.github/workflows/cells-core.yml` against a
+committed baseline, gates the counts of cells, instructions and cells a
+tick changes, the load and tick times as multiples of a floor timed in the
+same run, and the scaling of both from 10,000 to 40,000 elements. A one-off architecture question
 gets a sweep written for it, kept with the code or ADR it answers, and
 deleted afterwards.
 
