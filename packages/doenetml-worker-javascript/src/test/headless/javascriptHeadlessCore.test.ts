@@ -280,6 +280,49 @@ describe("JavaScript headless core @group4", () => {
     );
 
     it(
+        "gives the flat DAST as the document stands after a drag step",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                `<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>`,
+            );
+            const idxOf = async (name: string) => {
+                const resolved = await core.resolvePath(name);
+                if (resolved.status !== "resolved") {
+                    throw Error(`${name} not resolved`);
+                }
+                return resolved.component.componentIdx;
+            };
+            const P = await idxOf("P");
+            const p = await idxOf("p");
+            // A drag step: its dependents' renderer updates wait for the
+            // drag to go quiet.
+            await core.dispatchAction({
+                componentIdx: P,
+                actionName: "movePoint",
+                args: { x: 5, y: 7, transient: true },
+            });
+            const dast = await core.getFlatDast();
+            const byId = (id: number) =>
+                dast.elements.find(
+                    (element) =>
+                        element?.type === "element" && element.data.id === id,
+                );
+            const paragraph = byId(p);
+            const child =
+                paragraph?.type === "element" ? paragraph.children[0] : null;
+            const reference =
+                child && typeof child === "object" && "id" in child
+                    ? byId(child.id as number)
+                    : undefined;
+            expect(
+                reference?.type === "element" && reference.data.props?.latex,
+            ).toBe("5");
+            await core.terminate();
+        },
+    );
+
+    it(
         "restores a saved state, stored values as stored and credit recomputed",
         { tags: ["internal"] },
         async () => {

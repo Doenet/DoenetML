@@ -87,11 +87,15 @@ export async function createCellsHeadlessCoreFactory({
     };
 }
 
+/** A property as the schema describes it: its type (`""` where the schema
+ * gives none, as for a `<slider>`'s `value`) and whether it is an array. */
+type PropertyType = { type: string; isArray: boolean };
+
 /** Properties by component type: the schema's `properties`, the public
  * state variables of DoenetML, with each one's type. */
-let propertiesByType: Map<string, Map<string, string>> | null = null;
+let propertiesByType: Map<string, Map<string, PropertyType>> | null = null;
 
-function propertiesOf(componentType: string): Map<string, string> {
+function propertiesOf(componentType: string): Map<string, PropertyType> {
     if (!propertiesByType) {
         propertiesByType = new Map(
             doenetSchema.elements.map((element: any) => [
@@ -99,7 +103,7 @@ function propertiesOf(componentType: string): Map<string, string> {
                 new Map(
                     (element.properties ?? []).map((p: any) => [
                         p.name,
-                        p.type,
+                        { type: p.type ?? "", isArray: p.isArray === true },
                     ]),
                 ),
             ]),
@@ -181,8 +185,13 @@ async function createCellsHeadlessCore(
 
     /** A prop's value, read as the schema types it: a boolean as true or
      * false, a text as its string, a math as its text, a number as itself;
-     * a list prop, or one of several cells, as an array of them. */
-    function readProp(c: number, name: string, type: string): unknown {
+     * an array property (`isArray`, a list type, a point), or a prop of
+     * several cells, as an array of them, even of one. */
+    function readProp(
+        c: number,
+        name: string,
+        { type, isArray }: PropertyType,
+    ): unknown {
         // A math's value is a number when the core made it one, and else
         // the expression in its `expr` cell (ADR 0043), as its renderer
         // shows it (`mathLatex` in `./contracts.ts`).
@@ -212,7 +221,10 @@ async function createCellsHeadlessCore(
             if (type === "boolean") return Number.isNaN(v) ? null : v !== 0;
             return v;
         };
-        return cells.length === 1 && !type.endsWith("List") && type !== "point"
+        return cells.length === 1 &&
+            !isArray &&
+            !type.endsWith("List") &&
+            type !== "point"
             ? one(cells[0])
             : cells.map(one);
     }
@@ -251,7 +263,11 @@ async function createCellsHeadlessCore(
         async dispatchAction({ componentIdx, actionName, args = {} }) {
             const c = componentOf(componentIdx);
             // The bridge resolves the renderer action and runs the tick; an
-            // action it has no entry for throws (`strict`).
+            // action it has no entry for throws (`strict`). An action that
+            // changes nothing (a text input's `updateValue`) runs no tick,
+            // and the core's last tick's outcome is then an earlier
+            // action's: the bridge's tick timings tell whether one ran.
+            bridge.takeTimings();
             bridge.dispatch(
                 {
                     component: table.componentType(c),
@@ -261,6 +277,9 @@ async function createCellsHeadlessCore(
                 },
                 { strict: true },
             );
+            if (bridge.takeTimings().ticks.length === 0) {
+                return { refusedChanges: [] };
+            }
             const rebuildError = core.last_rebuild_error();
             if (rebuildError) {
                 throw Error(
@@ -312,9 +331,9 @@ async function createCellsHeadlessCore(
             for (const name of propertyNames) {
                 // Only a property (a public state variable, by the schema)
                 // is read; the core's other props are its own.
-                const type = properties.get(name);
-                if (type === undefined) continue;
-                const value = readProp(c, name, type);
+                const property = properties.get(name);
+                if (property === undefined) continue;
+                const value = readProp(c, name, property);
                 if (value !== undefined) values[name] = value;
             }
             return values;

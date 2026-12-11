@@ -427,6 +427,11 @@ export async function createJavascriptHeadlessCore({
             if (terminated) {
                 throw Error("This headless core has been terminated.");
             }
+            // A drag step (`transient`) sends its dependents' renderer
+            // updates only once the drag goes quiet; send them now, so the
+            // tree is the document as it stands. With nothing waiting, this
+            // does nothing.
+            await core.flushPendingRenderers();
             return flatDastNow() as HeadlessFlatDast;
         },
 

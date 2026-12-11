@@ -74,6 +74,45 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("reads a property the schema gives no type, and an array property of one entry as an array", async () => {
+        const core = await factory.create({
+            doenetML: `<slider name="s" from="0" to="10" /><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>`,
+        });
+        const s = await componentIdx(core, "s");
+        const ci = await componentIdx(core, "ci");
+        await core.dispatchAction({
+            componentIdx: s,
+            actionName: "changeValue",
+            args: { value: 3 },
+        });
+        await core.dispatchAction({
+            componentIdx: ci,
+            actionName: "updateSelectedIndices",
+            args: { selectedIndices: [2] },
+        });
+        expect(await core.readProperties(s, ["value"])).toEqual({ value: 3 });
+        expect(
+            await core.readProperties(ci, ["selectedValue", "selectedIndex"]),
+        ).toEqual({ selectedValue: "b", selectedIndex: 2 });
+        await core.terminate();
+
+        // `selectedValues` is an array property (`isArray` in the schema):
+        // of an input with one choice it is an array of one.
+        const one = await factory.create({
+            doenetML: `<choiceInput name="ci"><choice>a</choice></choiceInput>`,
+        });
+        const ci1 = await componentIdx(one, "ci");
+        await one.dispatchAction({
+            componentIdx: ci1,
+            actionName: "updateSelectedIndices",
+            args: { selectedIndices: [1] },
+        });
+        expect(await one.readProperties(ci1, ["selectedValues"])).toEqual({
+            selectedValues: ["a"],
+        });
+        await one.terminate();
+    });
+
     it("gives the document as flat DAST", async () => {
         const core = await factory.create({
             doenetML: `<p><text name="t">hello</text></p>`,
@@ -96,6 +135,26 @@ describe("cells headless core", () => {
         expect(error!.position).toBeDefined();
         const { start, end } = error!.position!;
         expect(doenetML.slice(start.offset, end.offset)).toBe("$nothing");
+        await core.terminate();
+    });
+
+    it("reports a tick's warning once, though a later action runs no tick", async () => {
+        const core = await factory.create({
+            doenetML: `<text name="t" fixed>a</text><updateValue name="u" target="$t" newValue="b" type="text" /><textInput name="ti" />`,
+        });
+        const warnings = async () =>
+            (await core.getDiagnostics()).filter((d) => d.type === "warning");
+        await core.dispatchAction({
+            componentIdx: await componentIdx(core, "u"),
+            actionName: "updateValue",
+        });
+        expect(await warnings()).toHaveLength(1);
+        // A text input's `updateValue` changes nothing on the cells core.
+        await core.dispatchAction({
+            componentIdx: await componentIdx(core, "ti"),
+            actionName: "updateValue",
+        });
+        expect(await warnings()).toHaveLength(1);
         await core.terminate();
     });
 
