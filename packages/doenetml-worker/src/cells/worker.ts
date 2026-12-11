@@ -468,7 +468,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         origin: number;
         skipParentSearch: boolean;
     }): Promise<RefResolution> {
-        return this._run(() => this._cells.resolvePath(args.path.path));
+        return this._run(() =>
+            this._cells.resolvePath(args.path.path, args.origin),
+        );
     }
 
     submitAllAnswers() {

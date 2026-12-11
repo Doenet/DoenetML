@@ -2820,3 +2820,40 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+describe("refs and navigation (#2947)", () => {
+    it("links each ref to the element the core resolved it to", async () => {
+        const bridge = await load(`<repeatForSequence name="r" length="3">
+<section name="sec"><p>body</p></section>
+<p><ref to="$sec"/></p></repeatForSequence>
+<men name="e1">x</men>
+<p><ref to="$r[2].sec"/> <ref to="$e1"/> <ref to="https://doenet.org">site</ref> <ref to="$nope">none</ref></p>`);
+        const root = bridge.flatDast();
+        const sections = byName(root, "division").map((e) => e.data.id);
+        const refs = byName(root, "ref");
+        const target = (i: number) => (refs[i].data as any).props.targetId;
+        expect(sections).toHaveLength(3);
+        expect(new Set(sections).size).toBe(3);
+        // A ref in a repeat's iteration links to that iteration's section
+        // (the core's `tests/ref_target.rs` checks it is the one whose
+        // title it shows).
+        expect([0, 1, 2].map(target)).toEqual(sections);
+        // An indexed path names that iteration's section; a numbered
+        // equation is linked to as itself.
+        expect(target(3)).toBe(sections[1]);
+        expect(target(4)).toBe(bridge.resolveName("e1"));
+        // The worker's `resolvePath` with an origin resolves as the ref
+        // does.
+        [0, 1, 2].forEach((i) => {
+            expect(bridge.resolveName("sec", refs[i].data.id)).toBe(
+                sections[i],
+            );
+        });
+        // An address links out; a name that names nothing links nowhere.
+        expect((refs[5].data as any).props).toMatchObject({
+            url: "https://doenet.org",
+            targetId: null,
+        });
+        expect(target(6)).toBeNull();
+    });
+});
