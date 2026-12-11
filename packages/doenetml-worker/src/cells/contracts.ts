@@ -318,6 +318,8 @@ function ownSetting(
  * not write (ADR 0071); then, for a copy of a prop, the prop's owner and
  * its referents (ADR 0107), as the core's text reads them. */
 function settingsChain(table: CellsTable, c: number): number[] {
+    const known = table.settingsChains.get(c);
+    if (known) return known;
     const chain: number[] = [];
     const from = (start: number | null | undefined) => {
         for (let k = start ?? null; k !== null; k = table.referent(k)) {
@@ -332,6 +334,7 @@ function settingsChain(table: CellsTable, c: number): number[] {
         if (owner !== undefined && owner !== null) break;
     }
     from(owner);
+    table.settingsChains.set(c, chain);
     return chain;
 }
 

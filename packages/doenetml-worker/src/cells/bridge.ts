@@ -1001,7 +1001,21 @@ export class CellsBridge {
     }
 
     _setDeps(id: number, deps: Set<number>) {
-        for (const cell of this._deps.get(id) ?? []) {
+        const old = this._deps.get(id);
+        // A tick that recomputes an element mostly finds it reading what it
+        // read before (#2931).
+        if (old && old.length === deps.size) {
+            let same = true;
+            let i = 0;
+            for (const cell of deps) {
+                if (old[i++] !== cell) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) return;
+        }
+        for (const cell of old ?? []) {
             this._readers.get(cell)?.delete(id);
         }
         const list = [...deps];
