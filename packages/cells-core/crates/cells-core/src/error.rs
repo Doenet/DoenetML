@@ -246,6 +246,13 @@ pub enum Error {
     /// `<select>` or an index after an interface name.
     #[error("not allowed: {0}")]
     Banned(String),
+    /// The document would be larger than the core builds: more components
+    /// or cells than its size budget (`limits::MAX_COMPONENTS`,
+    /// `limits::MAX_CELLS`), from a repeat of many iterations, at load or
+    /// at a count a student asks for. The message names the repeat and the
+    /// size.
+    #[error("{0}")]
+    TooLarge(String),
     /// A build after the load hit an error the load's checks should have caught
     /// (a core bug).
     #[error(
