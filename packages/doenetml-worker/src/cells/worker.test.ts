@@ -297,3 +297,49 @@ describe("score reports", () => {
         expect(submitted.score).toBeCloseTo(expected);
     });
 });
+
+describe("the host's readOnly flag", () => {
+    it("refuses a drag and sends the point back where it was", async () => {
+        const worker = await start(
+            `<graph><point name="p">(1,2)</point></graph>`,
+        );
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: { ...FLAGS, readOnly: true } });
+        const root = await worker.returnDast();
+        const point = (root.elements as any[]).find((e) => e?.name === "point");
+        const before = point.data.props;
+        const response = await worker.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: point.data.id,
+            args: { x: 5, y: 7 },
+        });
+        expect(response.payload[point.data.id]).toEqual({
+            type: "elementUpdate",
+            changedState: before,
+        });
+        expect(await worker.flushState()).toBe(true);
+        expect(reports).toHaveLength(0);
+
+        // The same document, writable, takes the drag.
+        const writable = await start(
+            `<graph><point name="p">(1,2)</point></graph>`,
+        );
+        await writable.initialize({ flags: FLAGS });
+        const root2 = await writable.returnDast();
+        const point2 = (root2.elements as any[]).find(
+            (e) => e?.name === "point",
+        );
+        const moved = await writable.dispatchAction({
+            component: "point",
+            actionName: "move",
+            componentIdx: point2.data.id,
+            args: { x: 5, y: 7 },
+        });
+        expect(moved.payload[point2.data.id]).not.toEqual({
+            type: "elementUpdate",
+            changedState: point2.data.props,
+        });
+    });
+});
