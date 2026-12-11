@@ -154,7 +154,7 @@ per cell. It has three steps:
    function taking the classes as an argument) replace the five
    `if folds` in `finish`. The `testing` feature's check that the record
    agrees with a stamped build's own walk (`Live::walked`,
-   `walked_essential_slots`, `tests/live.rs`, `tests/repeat_count_sweep.rs`)
+   `walked_essential_slots`, `tests/live.rs`, `tests/load_check_is_sound.rs`)
    calls the walks on the stamped build explicitly, as it does now behind
    the feature flag.
 

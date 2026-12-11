@@ -272,7 +272,7 @@ step 1 lower than before.
    `sticky_members`, `push_text`'s hiding, both `aggregate.rs` files,
    the signature's seeds and `count_prop`. The two `aggregate.rs` walks
    read the same declarations. Test: `tests/scoring.rs`, `tests/homework.rs`
-   and `tests/repeat_count_sweep.rs` unchanged.
+   and `tests/load_check_is_sound.rs` unchanged.
    Done, as `StructureKind` (the build already has a `Structure`), read
    through `ComponentType::structure_kind`, `count_prop` and `gate_prop`.
    Departures: `Transparent` carries an optional `choice`, the prop a

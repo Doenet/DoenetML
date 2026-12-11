@@ -308,7 +308,7 @@ holds is *held*.
   by its value, as it hashes a fixed cell today; a folded cell hashes as
   a constant, not as its instruction. A graph's literal bounds read the
   constant range.
-- `tests/repeat_count_sweep.rs` checks the definition: at every count and seed,
+- `tests/load_check_is_sound.rs` checks the definition: at every count and seed,
   every constant of a (scope, template slot) has the same value in every
   build that stamps it; `tests/constants.rs` checks that the pool keeps its
   cells across rebuilds.
@@ -330,7 +330,7 @@ after each.
    change; the measured `simplify` cost leaves the rebuild. *Done
    2026-10-30*; see below.
 2. **Counted values become derived.** A collect's count, a section's
-   number and a section's credit as in step 1. The `repeat_count_sweep.rs` check
+   number and a section's credit as in step 1. The `load_check_is_sound.rs` check
    above, which fails before this phase on a section after a repeat.
    *Done 2026-10-30*; see below.
 3. **Rename** (step 5), code and docs, with no behavior change. *Done
@@ -383,7 +383,7 @@ Settled while implementing phase 2:
   (`Compiled::counted`) and the copy replace "as the abstract build wires
   it".
 - The check is `a_constant_is_the_same_in_every_build` in
-  `tests/repeat_count_sweep.rs`. Each build records, for tests, what every live
+  `tests/load_check_is_sound.rs`. Each build records, for tests, what every live
   template slot's own source makes it (`Structure::slot_classes`); every
   document with a repeat is built at counts 0 to 4 and back in one
   session, and a slot that is a constant in one build must be the same

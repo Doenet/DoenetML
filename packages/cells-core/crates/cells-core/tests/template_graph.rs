@@ -4,7 +4,7 @@
 //! template graph was held to the abstract build it replaced, on these and
 //! every other document, and agreed: the refuse warnings, the prefill rule
 //! and the elements that cannot be built. What the graph reads of every
-//! build is `tests/repeat_count_sweep.rs`'s.
+//! build is `tests/load_check_is_sound.rs`'s.
 
 use cells_core::testing::par_map;
 use cells_core::testing::test_utils::dast_json;

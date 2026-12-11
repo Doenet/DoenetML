@@ -291,7 +291,7 @@ into a bound input grows it.
 - One JavaScript test changes if the cores are to agree: the index that is
   rounded (`value_references.test.ts:333`). Every other rule above is one
   the JavaScript suites already pin.
-- `tests/repeat_count_sweep.rs` extends to every structural sequence, not only
+- `tests/load_check_is_sound.rs` extends to every structural sequence, not only
   repeats; a capped sequence is checked at every live length up to its cap.
 
 ## Migration
@@ -306,7 +306,7 @@ otherwise.
    the chosen coordinate.
 
    *Done 2026-11-10* (`tests/sequence.rs`, and an `entries` document in
-   `tests/repeat_count_sweep.rs`; the golden diff is identical). A reference plan
+   `tests/load_check_is_sound.rs`; the golden diff is identical). A reference plan
    ends in *entry steps* (`EntryIndex`, `compile/ir/refs.rs`): `[k]` on
    the cells its port holds, taken one at a time for a coordinate and two
    at a time for a list's point. A build (`Builder::port_targets`) and
@@ -370,7 +370,7 @@ otherwise.
    `<text>` of the same until entries are rows (step 3). A choose holds
    what its branches hold, so `$tl[$k]` and `$r[$k].t.value` show as
    text, not as a string id. Tested by the three types' specs, `tests/sequence.rs` and a
-   `value-lists` document in `tests/repeat_count_sweep.rs`; the golden diff is
+   `value-lists` document in `tests/load_check_is_sound.rs`; the golden diff is
    identical.
 
    *Piece 2, done 2026-11-23.* What a reference contributes among a
@@ -415,7 +415,7 @@ otherwise.
      an operator reads one operand per entry.
 
    Tested by the specs, `tests/value_lists.rs` and a `nested-value-lists`
-   document in `tests/repeat_count_sweep.rs`. Departures:
+   document in `tests/load_check_is_sound.rs`. Departures:
 
    - `mergeMathLists` splits only a literal `<math>` child: its items are
      the list's own pieces, so a write through one lands on the list, not
@@ -628,7 +628,7 @@ otherwise.
      commas (an iteration's children one item), unless `asList="false"`
      or an item holds a block, as the bridge draws them; `hide` on either
      `<sequence>` hides it from its text and the bridge.
-   - `tests/repeat_count_sweep.rs` builds a `structural-sequences` document at
+   - `tests/load_check_is_sound.rs` builds a `structural-sequences` document at
      every count; its range check of constants holds a repeat whose
      count is a constant at that count (`builds_at_reachable`), since a
      forced count past it is no build a session makes and puts an

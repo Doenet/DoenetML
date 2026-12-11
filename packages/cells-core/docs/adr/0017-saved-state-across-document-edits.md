@@ -244,7 +244,7 @@ fail which condition, tied to their nodes, so the editor can show them.
 
 The check may be conservative: a "not safe" edit may harm no one (an
 input every student left alone). It must never be optimistic, and that is
-tested, as `tests/repeat_count_sweep.rs` tests the cycle check against the
+tested, as `tests/load_check_is_sound.rs` tests the cycle check against the
 abstract build: `tests/safe_edits.rs` takes every golden document and
 fixture, applies generated edits to it (literals, formulas, defaults,
 bounds, inserted, removed and renamed elements, added inputs), and runs

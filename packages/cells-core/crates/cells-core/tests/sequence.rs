@@ -156,7 +156,7 @@ fn an_index_between_iterations_names_nothing() {
 }
 
 /// Entries inside a repeat whose iterations a cell index also chooses
-/// among: `repeat_count_sweep.rs` holds every build of this document to the
+/// among: `load_check_is_sound.rs` holds every build of this document to the
 /// template graph.
 #[test]
 fn entries_inside_a_repeat_follow_the_count() {

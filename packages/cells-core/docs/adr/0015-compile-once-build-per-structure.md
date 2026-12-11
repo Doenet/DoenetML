@@ -314,7 +314,7 @@ a `Failure`, a fact about the source; the compile turns one into a
 diagnostic, and the build can only turn it into a `BuildError`. A load and a
 rebuild convert it into the crate's `Error`, so their API is unchanged. An
 unsettled structure stays the rebuild's own error, since a single build
-cannot fail that way. `tests/repeat_count_sweep.rs` fails on any `BuildError`; it
+cannot fail that way. `tests/load_check_is_sound.rs` fails on any `BuildError`; it
 used to let some failures end its stamping silently.
 
 **What each stage takes from the other.** The build reads, from the

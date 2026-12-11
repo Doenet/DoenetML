@@ -76,7 +76,7 @@ With boxes fixed at load, every build compiles to the same templates and
 slot offsets, so an element's essential values keep their keys across
 rebuilds without any remapping.
 
-`tests/repeat_count_sweep.rs` holds the promise over every golden document and
+`tests/load_check_is_sound.rs` holds the promise over every golden document and
 fixture: each is built at counts 0 to 4 for each repeat and at four
 seeds, as a later build with the load's boxes, and driven there by
 requests; an `Unchecked` anywhere fails the test. Each such build, and each
@@ -92,7 +92,7 @@ Ask whether its answer can differ between two instances of the same
 source. If not, it belongs in compile or may stay where it is. If so, make
 the abstract build see every instance: give the abstract build a stand-in,
 or make the instance-dependent case the missing referent. Then add the
-construct to `tests/load_errors.rs` and let `repeat_count_sweep` run.
+construct to `tests/load_errors.rs` and let `load_check_is_sound` run.
 
 ## Cost
 

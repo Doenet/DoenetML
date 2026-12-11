@@ -222,7 +222,7 @@ goals overlap the group's most.
 | 59 | `spec/intersection` | `program/vector.rs` 59 | math entries 0.03 |
 | 55 | `spec/circle`, `spec/graph`, `spec/line`, `spec/ray`, … (23) | `build/expand/mod.rs` 34, `program/mod.rs` 9, `build/slot_cells.rs` 8 | cycle check 0.23 |
 | 55 | `spec/sample_multivariate_random_number` | `program/vector.rs` 54, `components/mod.rs` 1 | load-time constants 0.03 |
-| 55 | `spec/sample_prime_numbers`, `spec/select_prime_numbers`, `tests/repeat_count_sweep` | `program/vector.rs` 55 | distributions 0.17 |
+| 55 | `spec/sample_prime_numbers`, `spec/select_prime_numbers`, `tests/load_check_is_sound` | `program/vector.rs` 55 | distributions 0.17 |
 | 54 | `tests/dynamic_sequences`, `tests/inlined_evaluations`, `tests/list`, `tests/named_gaps_copies`, … (10) | `document/table.rs` 54 | function iterates 0.40 |
 | 52 | `spec/matrix_input`, `tests/copy`, `tests/iterates`, `tests/load_errors`, … (5) | `build/emit.rs` 35, `build/define.rs` 9, `build/slot_cells.rs` 8 | writable classing 0.13 |
 | 52 | `spec/curve`, `spec/function_operators`, `tests/function_macros`, `tests/inlined_evaluations`, … (8) | `program/mod.rs` 43, `program/instr.rs` 9 | inlined evaluations 0.25 |
@@ -245,7 +245,7 @@ goals overlap the group's most.
 | 32 | `spec/intersection`, `tests/dynamic_sequences` | `program/vector.rs` 29, `compile/ir/wiring.rs` 3 | subsets of reals 0.13 |
 | 32 | `spec/sort`, `spec/sort_indices`, `tests/list` | `compile/stages/plan/ctx.rs` 32 | math entries 0.09 |
 | 31 | `tests/dast_builder` | `compile/stages/plan/mod.rs` 13, `compile/stages/outline/mod.rs` 8, `compile/ir/record.rs` 7 | binary wire format 0.25 |
-| 31 | `spec/select_from_sequence`, `tests/copy`, `tests/repeat_count_sweep`, `tests/homework`, … (7) | `program/vector.rs` 31 | load-time constants 0.20 |
+| 31 | `spec/select_from_sequence`, `tests/copy`, `tests/load_check_is_sound`, `tests/homework`, … (7) | `program/vector.rs` 31 | load-time constants 0.20 |
 | 29 | `spec/circle`, `spec/curve`, `spec/field`, `spec/function_operators`, … (28) | `compile/ir/record.rs` 29 | point constraints 0.29 |
 | 29 | `spec/curve`, `spec/function_operators`, `spec/interpolate`, `spec/piecewise_function`, … (11) | `program/mod.rs` 29 | functions 0.48 |
 | 29 | `spec/call_action`, `spec/sample_random_numbers`, `spec/select_random_numbers` | `program/vector.rs` 29 | distributions 0.40 |
