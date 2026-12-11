@@ -1,0 +1,202 @@
+# Math text is parsed once, by the engine, and lowered
+
+Status: proposed 2026-12-11. Amends ADR 0005 (numeric math lowers to
+operators: the "hand parser" it names goes), ADR 0011 (one symbolic engine:
+"the remaining parser to unify" is unified) and ADR 0083 (math text is read as
+the current core reads it: the compile no longer reads it a second way).
+Issue #3049.
+
+## Context
+
+The compile reads every math text itself (`compile/ir/expr.rs`, a tokenizer
+and a recursive-descent parser, ADR 0005) to:
+
+1. find the `$ref`s inside it;
+2. decide once whether it is numeric or symbolic (ADR 0043);
+3. lower numeric math to plain, invertible operators (`3$a + 2` is `Scale`
+   then `Offset`, so a drag writes back through it);
+4. give geometry the linear coefficients of an equation (`<line>`).
+
+The symbolic engine (math-expressions, ADR 0011) reads the same text again
+wherever the math is symbolic, and ADR 0083 sends text outside the compile's
+grammar to it (`Token::Opaque`, `Expr::Written`). So the core reads math text
+twice, with two grammars, and the two can disagree; ADR 0011 rejected keeping
+a parser of the core's own for just that reason, but kept this one. Its own
+bugs are the core's to fix: 3,000 nested parentheses overflowed the stack
+(#3035), which PR #3086 bounded with depth limits in this parser and by
+keeping too-deep text from the engine, whose `flatten` recurses through a long
+chain.
+
+### What the compile's parser buys
+
+Measured on the parent of this ADR's implementation (`claude/cells-3035-math-depth`,
+native release build, one core of the session's container).
+
+**Load time.** The per-phase profile (`CELLS_BUILD_PROFILE`, its `parse`
+tally) of a load:
+
+| document | load | the compile's parsing | texts parsed |
+|---|---|---|---|
+| `fixtures/sir.doenet` | 18.5 ms | 30 µs | 12 |
+| benchmark `homework` | 2.7 ms | 29 µs | 15 |
+| benchmark `lesson` | 2.1 ms | 18 µs | 10 |
+| benchmark `venn` (`memory-bench-doc.xml`) | 5.1 ms | 49 µs | 59 |
+| shape `depth`, 10,000 | 169 ms | 7.3 ms | 10,000 |
+| shape `coords`, 10,000 | 271 ms | 20 ms | 20,000 |
+| shape `poly`, 10,000 | 298 ms | 12 ms | 10,000 |
+| shape `refs`, 10,000 | 378 ms | 7.6 ms | 10,000 |
+
+(Load is `cells-bench`'s `load_cost`, the median of 5 to 9 loads; the
+parse column is from one profiled load, whose timers inflate it.) Parsing is under
+1% of a real document's load and 3–6% of a generated one's.
+
+**Per text.** Two corpora (`crates/cells-core/tests/math-corpus/`): every
+distinct text the compile's parser met in `cargo test --workspace` (1,530
+of 23,744 parses; the depth tests' texts of over 3,000 characters left
+out), and the 1,237 texts of the `<math>`, `<number>`, `<point>`,
+`<vector>` and `<coords>` elements of the JavaScript worker's tests, each
+`$ref` spelled as a leaf. Each text parsed 50 times
+(`compile/ir/expr_measure.spec.rs`, `expr_measure_corpora`):
+
+| corpus | parser | p50 | p90 | p99 |
+|---|---|---|---|---|
+| the core's tests | compile (`tokenize` + `Parser`) | 0.32 µs | 0.64 µs | 4.1 µs |
+| | engine (`Engine::parse_tree`) | 2.3 µs | 4.4 µs | 19 µs |
+| the JavaScript tests | compile | 0.31 µs | 0.74 µs | 1.6 µs |
+| | engine | 2.2 µs | 6.6 µs | 15 µs |
+
+The engine is about seven times slower per text, some 2 µs more.
+Constructing its parser (`TextToAst::new`) costs 14 µs, six parses, so a
+compile has to keep one. Parsing every text with the engine would add
+under 0.2 ms to the real documents above and 20–40 ms (10–15%) to the
+10,000-element shapes, before any caching of repeated text.
+
+**Memory.** None to speak of: the parse arena (`Arena<RefId>`) is what the
+plans, the build and the template graph read, whichever parser fills it, and
+the engine's trees are dropped once lowered.
+
+**Lowering and inversion.** Nothing downstream reads the compile's parser:
+numeric-or-symbolic (`Arena::is_numeric`), the reference leaves
+(`cell_leaves`), the lowering to operators and their inversion
+(`build/expand/math.rs`, `compile/graph/math.rs`), linear coefficients
+(`linear_coeffs`) and vector arithmetic (`read/vector_math.rs`) all read the
+arena. Whatever fills the arena the same way keeps them.
+
+**Where the two readings disagree.** Of the 1,530 texts of the core's tests,
+40 parse differently (one parser refuses what the other reads, or one calls
+numeric what the other calls symbolic); of the 1,237 JavaScript texts, 88:
+
+- *The compile reads words as a product of symbols* (48 JavaScript texts):
+  `a implies b`, `not a`, `x elementof R`, `angle ABC`, `vec a`, `60 deg`,
+  `int f(x) dx`, `sin(90 deg)` are `a·implies·b` and the like to the compile,
+  logic, sets, an angle, a vector, degrees and an integral to the engine.
+  Each is symbolic either way, so the engine reads a `<math>`'s text in the
+  end; but the compile's reading of its structure (its entries, its
+  references' positions) is the wrong one.
+- *The compile refuses what the engine reads*: `$a**2` (a power), `floor 3.9`
+  (a call without parentheses), `max(3 17 5-4)`, `round($a, 1)`,
+  `min($a)`, and missing operands (`2+`, `x^()`), which the engine reads as
+  the blank and ADR 0083 already gives to the engine in a `<math>`'s own text.
+- *The engine refuses what the compile reads*: deeper nesting (the engine
+  stops at 64 frames of its recursion, which is 11 nested brackets or calls;
+  the compile at 128 levels since #3086), `clamp(…)` (DoenetML's function, which the engine does
+  not know and splits into letters), and `x_3 / x_2 + x_1 x_4`, which the
+  engine parses (a subscript is its `Index`) but the core's builder tree
+  (`sym::Tree`) has no node for.
+
+**Depth in the engine.** On a 1 MB stack (wasm32's), native release build:
+nesting of brackets, signs, powers and calls is refused by the engine's
+parser ("too deeply nested"), never overflowing: 11 nested brackets or calls
+parse, 12 do not. A chain is not bounded: a sum, a product or a
+juxtaposition of 2,000 terms overflows the stack (1,000 pass), a
+juxtaposition while parsing, a sum or product when the binary chain the
+parser builds is flattened (`Engine::parse_tree` flattens) or, past 10,000
+terms, dropped.
+
+## Decision
+
+1. **The engine is the one parser of math text.** Every math text the compile
+   reads is parsed by math-expressions (the engine's text parser, with
+   DoenetML's applied functions and the compile's own, `clamp`), its
+   references spelled as leaves (`cellN<plan>`), as the engine already reads a
+   symbolic math's text. One parser serves a whole compile.
+2. **The compile lowers the engine's tree into its parse arena**
+   (`compile/ir/lower.rs`), which keeps everything downstream:
+   - a number, a free symbol and a reference leaf are themselves; `pi` is π
+     and `e` stays the symbol the lowering reads as Euler's number (ADR 0083);
+   - a sum or product of several terms (the engine's, flattened) is the
+     left-to-right chain of binary operators the compile's parser made
+     (`a - b`, a term negated, is a `Sub`), so the operators a numeric math
+     lowers to, and their inverses, are those of before;
+   - a power, a quotient and a negation are themselves; a call to a function
+     the lowering knows (`Func`) is a `Call` when its arguments are as many as
+     it takes, as before;
+   - a value with entries (a tuple, a list, an interval, a set, a matrix) is
+     a `Shape`;
+   - anything else the engine reads (a relation, logic, a call to another
+     function, an integral, an angle) is `Written`: math only the engine
+     reads, over its references, always symbolic (ADR 0083 decision 2).
+   Text the engine parses only by filling a missing operand with the blank
+   (`2+`) is an error where it was, and the engine's where ADR 0083 made it
+   so (a `<math>`'s own text).
+3. **Numeric or symbolic, references, lowering, inversion and linear
+   coefficients are unchanged**: they read the arena, as before.
+4. **The compile's grammar goes**: `Parser` and its depth limits. The
+   tokenizer stays as a lexer that splits text where the compile needs
+   structure before any parse (a point list's items, an interval's
+   endpoints, a condition's operands, an equation's sides); it decides
+   nothing about what a piece means, which the engine parses. A later change
+   may split structure from the engine's tree instead and delete it too.
+5. **Depth is the engine's, but for a chain** (`MAX_MATH_DEPTH`): text whose
+   sum, product or juxtaposition runs to more terms at one level than the
+   core walks is refused before it reaches the engine
+   (`sym::workarounds::longest_chain`), a seam to delete once math-expressions
+   builds a long sum without recursing through it
+   (`docs/math-expressions-requests.md`, item 4). Nesting is bounded by the
+   engine's own limit, and the lowering bounds the depth of the chains it
+   builds as the compile's parser did.
+
+## Considered options
+
+- **(b) Keep `expr.rs`**, with a differential test against the engine's
+  parser over a corpus of math text. Rejected: the measurements show no cost
+  that pays for two grammars. The compile's parser is under 1% of a real
+  document's load; the engine's slower parse adds under 0.2 ms there, and
+  a tenth to a generated document of 10,000 elements, which caching can
+  take back. A differential test would have to pin every disagreement above as
+  accepted or fix it in the compile's parser, which is the work of writing
+  a second engine parser by hand and keeping it in step.
+- **Lower from the engine's handle** (import the parse into the engine and
+  walk its expression) rather than its builder tree. Rejected: the tree
+  (`sym::Tree`) is the engine's export the core already converts both ways,
+  and a parse the compile only reads need not be stored.
+- **Cache parses by text.** A real document parses a few dozen texts, but
+  a generated one parses one per element, mostly the same text over other
+  references (`$n3 + 1`, `$n4 + 1`). Text spelled with its references
+  numbered by position (`cellN0 + 1`) repeats, and is parsed once a
+  compile; the implementing PR measures whether that is needed.
+
+## Consequences
+
+- One reading of math text. The compile's structure of a math (its entries,
+  its numeric-ness, where its references sit) is the engine's, so a text the
+  compile once read as a product of words (`a implies b`) is the engine's
+  logic, sets, angles and integrals.
+- Numeric math reads what the engine reads: `$a**2` is a power, `floor 3.9`
+  and `max(3 17 5-4)` are calls.
+- Nesting deeper than the engine's limit (11 brackets or calls, where the
+  compile allowed 128) is refused with the engine's reason. Outside the depth
+  tests, the deepest nesting in the core's test corpus is 8 (one text) and in
+  the JavaScript tests' 5. The current core, on the JavaScript engine, has no
+  such limit; raising it is item 5 of `docs/math-expressions-requests.md`.
+- A text the engine parses to what the builder tree cannot hold
+  (`x_3 / x_2 + x_1 x_4`, a subscript) is `Written`, symbolic, as ADR 0083
+  made constant relations.
+- Load: see the implementing PR, which measures the same documents again.
+
+## Migration
+
+The implementation follows in its own PR, stacked on this one. The
+per-text and depth measurements are `compile/ir/expr_measure.spec.rs`
+(ignored tests), which the implementation deletes with the parser it
+measures; the corpora stay, for the lowering's tests.
