@@ -16,6 +16,15 @@ import { CellsBridge } from "./bridge";
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
 
 let memoryPromise: Promise<WebAssembly.Memory> | null = null;
+/** How many times the instance was reset (`resetCellsCore`): a core loaded
+ * under an earlier count belongs to a dropped instance. */
+let generation = 0;
+
+/** The current instance's count of resets; a session keeps the one its core
+ * was loaded under. */
+export function cellsCoreGeneration() {
+    return generation;
+}
 
 /** Instantiate the cells core's wasm, once; `wasm` overrides where it comes
  * from (the bytes, in a test). */
@@ -48,6 +57,7 @@ export function initCellsCore(
 export function resetCellsCore() {
     if (!memoryPromise) return;
     __wbg_reset_state();
+    generation++;
     // `init` answers with the current instance once there is one.
     memoryPromise = init().then((output) => output.memory);
 }
