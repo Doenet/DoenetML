@@ -27,6 +27,31 @@ pub struct Engine {
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
+    /// The symbolic steps' results carried from one build to the next.
+    carry: Carry,
+}
+
+/// What a build's symbolic steps computed, kept for the next build (#3024).
+/// A rebuild (ADR 0004) makes a new program with a new memo, so without it
+/// every symbolic step runs again at the rebuild, though most read the
+/// same values as before: a fold of an iteration's own expression, a
+/// `<math>` over a point the rebuild did not move. A step is a function of
+/// its kind and its input values alone (handles are stable: the engine
+/// only grows), so its outputs are keyed by those.
+///
+/// It is open only while a build settles (`document::load::settle`): a
+/// tick's steps neither read nor fill it. It holds the last settled
+/// build's results and the open build's, and a build that settles keeps
+/// only its own, so it never holds more than two builds' worth.
+#[derive(Debug, Clone, Default)]
+struct Carry {
+    open: bool,
+    /// The last settled build's results, by step key.
+    last: HashMap<Box<[u8]>, Box<[f64]>>,
+    /// The open build's.
+    this: HashMap<Box<[u8]>, Box<[f64]>>,
+    /// Each template's canonical form ([`Engine::template_key`]).
+    canonical: HashMap<Handle, Handle>,
 }
 
 impl Default for Engine {
@@ -45,6 +70,7 @@ impl Clone for Engine {
             hasher: self.hasher.clone(),
             parser: parser(),
             eq: self.eq.clone(),
+            carry: self.carry.clone(),
         }
     }
 }
@@ -65,7 +91,95 @@ impl Engine {
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
+            carry: Carry::default(),
         }
+    }
+
+    /// Start carrying symbolic results: a build is about to run.
+    pub(crate) fn open_carry(&mut self) {
+        self.carry.open = true;
+        self.carry.this.clear();
+    }
+
+    /// Stop carrying: the build settled (`keep`), and its results are the
+    /// ones the next build reads; or it failed, and the last settled
+    /// build's stay.
+    pub(crate) fn close_carry(&mut self, keep: bool) {
+        self.carry.open = false;
+        // A template is the build's own (its leaves are its cells), so no
+        // later build instantiates one of this build's again.
+        self.carry.canonical.clear();
+        if keep {
+            self.carry.last = std::mem::take(&mut self.carry.this);
+        } else {
+            self.carry.this.clear();
+        }
+    }
+
+    /// Whether a build is carrying symbolic results.
+    #[inline]
+    pub(crate) fn carrying(&self) -> bool {
+        self.carry.open
+    }
+
+    /// The outputs a step with key `key` gave, this build or the last,
+    /// written to `out`; false when neither ran it. Kept for the next
+    /// build when found.
+    pub(crate) fn carried(&mut self, key: &[u8], out: &mut [f64]) -> bool {
+        let carry = &mut self.carry;
+        let found = carry.this.get(key).or_else(|| carry.last.get(key));
+        match found {
+            Some(v) if v.len() == out.len() => {
+                out.copy_from_slice(v);
+                if !carry.this.contains_key(key) {
+                    let v = v.clone();
+                    carry.this.insert(key.into(), v);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Append to `key` what instantiating `template` over `cells` depends
+    /// on: the template with each cell leaf renamed by its position among
+    /// the template's leaves, and the leaves' values in that order. A
+    /// template names its leaves by cell index, so the same written
+    /// expression is a new template in every iteration and every build;
+    /// two that differ only in which cells they read share a key, and give
+    /// the same expression from the same values.
+    pub(crate) fn template_key(&mut self, template: Handle, cells: &[f64], key: &mut Vec<u8>) {
+        let leaves = self
+            .leaves
+            .entry(template)
+            .or_insert_with(|| cell_leaves(&self.exprs[template.index()]))
+            .clone();
+        let canonical = match self.carry.canonical.get(&template) {
+            Some(&c) => c,
+            None => {
+                let subs: HashMap<String, Expr> = leaves
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &(cell, math))| {
+                        (leaf_name(cell, math), Expr::sym(&leaf_name(k as u32, math)))
+                    })
+                    .collect();
+                let e = me::substitute(&self.exprs[template.index()], &subs);
+                let c = self.push(e);
+                self.carry.canonical.insert(template, c);
+                c
+            }
+        };
+        key.extend_from_slice(&(canonical.index() as u64).to_le_bytes());
+        for &(cell, _) in &leaves {
+            key.extend_from_slice(&cells[cell as usize].to_bits().to_le_bytes());
+        }
+    }
+
+    /// Keep the outputs a step with key `key` gave, for the rest of this
+    /// build and the next.
+    pub(crate) fn carry(&mut self, key: Box<[u8]>, out: &[f64]) {
+        self.carry.this.insert(key, out.into());
     }
 
     /// Store `e`, or find it: the handle of an equal expression already
