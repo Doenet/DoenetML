@@ -93,10 +93,17 @@ impl Document {
         tick.dropped.extend(refused);
         let mut finite_groups: Vec<Vec<PointRequest>> = Vec::with_capacity(groups.len());
         for g in groups {
+            // As a lone request is: an infinite ask, a cell no input's, or
+            // a value the cell cannot hold (a number asked of a math cell,
+            // which a later read would take for an expression's handle).
             let refused = |p: &PointRequest| {
                 p.values.iter().any(|v| v.is_infinite())
                     || (checked && !p.cells.iter().all(|&c| self.is_interactive(c)))
                     || p.cells.iter().any(|&c| self.is_refused(c))
+                    || p.cells
+                        .iter()
+                        .zip(p.values)
+                        .any(|(&c, v)| !self.can_hold(c, v))
             };
             if g.iter().any(refused) {
                 tick.dropped.extend(g.iter().map(|p| Request {

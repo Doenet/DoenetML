@@ -30,7 +30,7 @@ error estimate.</p>
 <p>Try it yourself. Drag the point <m>P</m> along the curve to move the point of
 tangency, and move the point <m>x</m> on the axis to choose where to approximate.</p>
 
-<graph name="g" xmin="-0.5" xmax="9" ymin="-0.5" ymax="3.5" size="medium">
+<graph name="g" xMin="-0.5" xMax="9" yMin="-0.5" yMax="3.5" size="medium">
   <function name="f">sqrt(x)</function>
   <point name="P" x="4" y="2" styleNumber="2"><constrainTo>$f</constrainTo></point>
   <point name="X" x="4.1" y="0"><constrainTo><line>y=0</line></constrainTo></point>

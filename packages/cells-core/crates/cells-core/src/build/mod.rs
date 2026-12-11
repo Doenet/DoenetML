@@ -86,10 +86,15 @@ impl crate::sym::Leaf for SlotId {
 
 use expand::*;
 
-/// What can go wrong in a build: only that the compile missed something,
-/// a core bug. Never an author's error.
+/// What can go wrong in a build: that it would be larger than the core
+/// builds, at counts the compile could not bound, or that the compile
+/// missed something, a core bug. Never another author's error.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BuildError {
+    /// The structure at these counts is over the size budget
+    /// ([`Error::TooLarge`]).
+    #[error("{0}")]
+    TooLarge(String),
     /// Something the compile's check passed failed: an element, or the
     /// schedule, which found a cycle.
     #[error(
@@ -101,6 +106,7 @@ pub enum BuildError {
 impl From<BuildError> for Error {
     fn from(e: BuildError) -> Error {
         match e {
+            BuildError::TooLarge(s) => Error::TooLarge(s),
             BuildError::Unchecked(s) => Error::Unchecked(s),
         }
     }
@@ -129,7 +135,10 @@ pub fn build(
         crate::trace::count("components", u.components.len());
         Ok(u)
     })();
-    built.map_err(|f: Failure| BuildError::Unchecked(f.error.to_string()))
+    built.map_err(|f: Failure| match f.error {
+        Error::TooLarge(s) => BuildError::TooLarge(s),
+        e => BuildError::Unchecked(e.to_string()),
+    })
 }
 
 /// Which slot defines each cell and which component owns each slot: what

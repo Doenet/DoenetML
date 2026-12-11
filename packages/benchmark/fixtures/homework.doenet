@@ -54,7 +54,7 @@ available on the harder problems.</p>
 
 <problem name="p9"><title>Reading a graph</title>
   <p>Drag the point <m>P</m> to the place on the parabola where the tangent line is horizontal.</p>
-  <graph name="g" size="small" xmin="-4" xmax="4" ymin="-3" ymax="5">
+  <graph name="g" size="small" xMin="-4" xMax="4" yMin="-3" yMax="5">
     <function name="h">x^2 - 2x</function>
     <point name="P" x="2" y="0"><constrainTo>$h</constrainTo></point>
   </graph>
