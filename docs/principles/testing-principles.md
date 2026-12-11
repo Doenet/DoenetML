@@ -297,6 +297,26 @@ does not count them. The common shapes are:
 - unit tests of internal helpers;
 - tests that state their own behavior is undesired, such as #246.
 
+### 2.6 Principle cases, run on both cores
+
+Each family's examples are written as cases in one JSON file, `docs/principles/cases/<family>.json`
+(format in [cases/README.md](cases/README.md)). The same file is run on the JavaScript core
+(`src/test/principles/cases.test.ts`, one Vitest test per case, tagged with its principles) and
+on the cells core (`packages/cells-core/crates/cells-core/tests/principle_cases.rs`). A case
+lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
+run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
+(#3076).
+
+The same rules apply when a family's examples become cases, and again when the existing tests are
+converted to the cells core:
+- **A diagnostic is checked by its level and the text it marks**, and by what the document shows.
+  Its code and its message's words are not compared: a maintainer may change them without a
+  principle changing. A case may check that a message quotes what the author wrote
+  (DIAGNOSTICS-2.3).
+- **A list is written with `<list>`** (with `type` where needed), never the typed list tags
+  (`<mathList>`, `<numberList>`, …), which are being phased out, unless the case is about such a
+  tag.
+
 ## 3. Keeping the principles true as DoenetML grows
 
 - **Design docs.** Each principle has an id, a statement, a tier, examples, exceptions, tests and
