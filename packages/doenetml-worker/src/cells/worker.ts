@@ -22,9 +22,30 @@ import type {
     DoenetCoreWorker,
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
+import {
+    type CellsAttempt,
+    type CellsStateReport,
+    type StateRefusal,
+    readInitialState,
+    stateReport,
+} from "./stateReport";
+
+/** How long after a tick its state is reported, unless another tick comes
+ * first: as the JavaScript core debounces its saves. */
+export const STATE_REPORT_DELAY_MS = 1000;
 
 export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
+    /** Who the reports are about, from `initialize`. */
+    _attempt: CellsAttempt = {};
+    /** Where state reports go (`setStateReporter`). */
+    _reporter: ((report: CellsStateReport) => unknown) | undefined;
+    _reportTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The state last reported (or loaded), so an unchanged one is not
+     * reported again. */
+    _lastReported: string | undefined;
+    /** What became of `initialize`'s `initialState`. */
+    _restore: "none" | "restored" | StateRefusal = "none";
     /** Calls run one at a time, in the order they arrive. */
     _queue: Promise<unknown> = Promise.resolve();
 
@@ -51,22 +72,112 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * no flags or locale yet; the activity, document and attempt number
      * name the state a later save reports.
      */
-    initialize({ requestedVariantIndex, initialState }: CoreInitializeOptions) {
-        return this._run(() =>
-            this._cells.initialize({
-                variant: requestedVariantIndex,
-                state: initialState,
-            }),
-        );
+    initialize({
+        requestedVariantIndex,
+        initialState,
+        activityId,
+        docId,
+        attemptNumber,
+    }: CoreInitializeOptions) {
+        return this._run(() => {
+            this._attempt = { activityId, docId, attemptNumber };
+            let state: string | undefined;
+            if (initialState == null) {
+                this._restore = "none";
+            } else {
+                const read = readInitialState(initialState);
+                if ("refused" in read) {
+                    // Never applied: the document loads fresh.
+                    console.warn(
+                        `the cells worker did not restore the saved state: ${read.refused}`,
+                    );
+                    this._restore = read.refused;
+                } else {
+                    state = read.state;
+                    this._restore = "restored";
+                }
+            }
+            this._cells.initialize({ variant: requestedVariantIndex, state });
+        });
+    }
+
+    /**
+     * Whether the load restored `initialize`'s `initialState`: `"none"`
+     * when there was none, else `"restored"` or why it was refused
+     * (another core's, another release's, not a report), for the viewer
+     * to tell the reader their saved work could not be loaded.
+     */
+    stateRestore() {
+        return this._run(() => this._restore);
+    }
+
+    /**
+     * Send every state report to `reporter`: a function the main thread
+     * passes as a `Comlink.proxy`. A report follows the ticks that change
+     * the state, `STATE_REPORT_DELAY_MS` after the last of them, and at
+     * once after a submission, `flushState`, `saveImmediately` and
+     * `terminate`.
+     */
+    setStateReporter(reporter: ((report: CellsStateReport) => unknown) | null) {
+        this._reporter = reporter ?? undefined;
     }
 
     returnDast(args?: { variantIndex?: number }) {
-        return this._run(() => this._cells.load(args?.variantIndex));
+        return this._run(async () => {
+            this._cancelReport();
+            const root = await this._cells.load(args?.variantIndex);
+            this._lastReported = this._cells.saveState();
+            return root;
+        });
     }
 
     dispatchAction(action: CoreAction): Promise<ActionResponse> {
         const current = this._cells.claim(action);
-        return this._run(() => this._cells.dispatch(action, current));
+        return this._run(() => {
+            const response = this._cells.dispatch(action, current);
+            this._afterTick(this._cells.bridge?.lastActionSubmitted ?? false);
+            return response;
+        });
+    }
+
+    /** Report the state now after a submission, else soon. */
+    _afterTick(submitted: boolean) {
+        if (submitted) {
+            this._report(true);
+            return;
+        }
+        this._cancelReport();
+        this._reportTimer = setTimeout(() => {
+            this._reportTimer = null;
+            this._run(() => this._report(false)).catch((err) =>
+                console.error("the cells worker could not report", err),
+            );
+        }, STATE_REPORT_DELAY_MS);
+    }
+
+    _cancelReport() {
+        if (this._reportTimer !== null) {
+            clearTimeout(this._reportTimer);
+            this._reportTimer = null;
+        }
+    }
+
+    /**
+     * Report the state, unless it is what was last reported and no
+     * submission prompted the report. Whether a document is loaded, so
+     * there is state to report.
+     */
+    _report(onSubmission: boolean): boolean {
+        this._cancelReport();
+        const state = this._cells.saveState();
+        if (state === undefined) return false;
+        if (!onSubmission && state === this._lastReported) return true;
+        this._lastReported = state;
+        const report = stateReport(state, this._attempt, onSubmission);
+        Promise.resolve(this._reporter?.(report)).catch((err) =>
+            console.error("the cells worker's state reporter failed", err),
+        );
+        return true;
     }
 
     resolvePath(args: {
@@ -78,7 +189,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     submitAllAnswers() {
-        return this._run(() => this._cells.submitAllAnswers());
+        return this._run(() => {
+            const response = this._cells.submitAllAnswers();
+            this._report(true);
+            return response;
+        });
     }
 
     /** For the benchmark: where the load and the ticks since the last call
@@ -87,13 +202,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._cells.timings());
     }
 
-    /** The cells core reports no state yet: nothing to save or flush. */
-    saveImmediately() {
-        return this._run(() => {});
+    /** Report any change not yet reported, now. */
+    async saveImmediately() {
+        await this._run(() => this._report(false));
     }
 
+    /** Report any change not yet reported, now; whether a document is
+     * loaded, so a host can tell there was state to keep. */
     flushState() {
-        return this._run(() => false);
+        return this._run(() => this._report(false));
     }
 
     handleVisibilityChange(_documentIsVisible: boolean) {}
@@ -134,8 +251,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         }
     }
 
+    /** Report what changed since the last report, then free the
+     * document. */
     async terminate() {
-        await this._run(() => this._cells.free());
+        await this._run(() => {
+            if (this._reportTimer !== null) this._report(false);
+            this._cells.free();
+        });
         if (!this._isHostedCore) {
             close();
         }
