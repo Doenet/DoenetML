@@ -2,12 +2,21 @@
 //! that nothing reclaims (Doenet/DoenetML#3022). Session memory only grows
 //! today: every distinct value a symbolic `<math>` takes is a new
 //! expression in the engine, and every text a `<textInput>` is given is a
-//! new runtime string. Each test drives one of them and holds the growth
-//! to a ceiling just above today's, so a change that grows it further
-//! fails here, and the change that reclaims it (#3023) lowers the ceiling.
+//! new runtime string.
+//!
+//! The counts are exact and recorded in `long_session.json` beside this
+//! file: a change that moves one, up or down, fails here until the file is
+//! rewritten in the same change (`SPEC_UPDATE=1`, as the components' cost
+//! snapshots are), so the difference shows in its diff. There is no
+//! ceiling: what the counts should be is #3023's to set, as a fixed
+//! assertion of its own (retained strings that do not grow with the
+//! keystrokes).
 //!
 //! The wasm side, linear memory over the same drives and over reloads in
 //! one instance, is `scripts/wasm-memory.mjs --session`.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 use cells_core::Request;
 use cells_core::testing::test_utils::load;
@@ -21,6 +30,37 @@ fn cell(doc: &cells_core::Document, path: &str) -> cells_core::CellIdx {
     let (comp, prop) = path.split_once('.').unwrap();
     let c = doc.resolve_path(comp).unwrap();
     doc.prop_cells(c, prop).unwrap()[0]
+}
+
+fn recorded_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/long_session.json")
+}
+
+/// Compare `now` with what `long_session.json` records under `test`, or
+/// record it with `SPEC_UPDATE=1`.
+fn check(test: &str, now: BTreeMap<&str, usize>) {
+    // The tests share the file, so one reads and rewrites it at a time.
+    static FILE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _file = FILE.lock().unwrap_or_else(|e| e.into_inner());
+    let path = recorded_path();
+    let mut all: BTreeMap<String, BTreeMap<String, usize>> = std::fs::read_to_string(&path)
+        .ok()
+        .map(|t| serde_json::from_str(&t).unwrap())
+        .unwrap_or_default();
+    let now: BTreeMap<String, usize> = now.into_iter().map(|(k, v)| (k.into(), v)).collect();
+    if std::env::var_os("SPEC_UPDATE").is_some() {
+        all.insert(test.into(), now);
+        std::fs::write(&path, serde_json::to_string_pretty(&all).unwrap() + "\n").unwrap();
+        return;
+    }
+    let recorded = all.get(test).unwrap_or_else(|| {
+        panic!("{test} has nothing recorded in {path:?}: run with SPEC_UPDATE=1 to record it")
+    });
+    assert_eq!(
+        &now, recorded,
+        "{test}: the session's counts changed from what {path:?} records. If the change is \
+         intended, rerun with SPEC_UPDATE=1 and commit the new file with it."
+    );
 }
 
 /// Drags a point 10,000 times, to a new place each time, under one
@@ -42,13 +82,14 @@ fn symbolic_drags() {
         }]);
         assert!(!t.changed.is_empty());
     }
-    let grew = doc.math.engine.len() - loaded;
-    eprintln!("symbolic drags: engine {loaded} after load, +{grew} after {DRAGS} drags");
-    // Today: one expression per distinct drag (10,000). #3023's goal is
-    // under twice the engine after load.
-    assert!(
-        grew <= DRAGS + DRAGS / 20,
-        "the engine grew by {grew} expressions over {DRAGS} drags"
+    // Today: one expression per distinct drag.
+    check(
+        "symbolic_drags",
+        BTreeMap::from([
+            ("drags", DRAGS),
+            ("engine_after_load", loaded),
+            ("engine_after_drags", doc.math.engine.len()),
+        ]),
     );
 }
 
@@ -77,19 +118,19 @@ fn text_input_keystrokes() {
             value: v,
         }]);
     }
-    let strings = doc.session.runtime_strings.len() - strings;
-    let bytes = runtime_string_bytes(&doc) - bytes;
-    eprintln!("textInput keystrokes: +{strings} strings, +{bytes} bytes after {KEYS} keystrokes");
     // Today every prefix is interned once (the `<text>` echoes the same
-    // string): 5,000 strings, and bytes quadratic in the typed length,
-    // n(n + 1)/2 = 12,502,500. #3023's goal is under 1 MB.
-    let quadratic = KEYS * (KEYS + 1) / 2;
-    assert!(
-        bytes <= quadratic + quadratic / 20,
-        "the runtime strings grew by {bytes} bytes over {KEYS} keystrokes"
-    );
-    assert!(
-        strings <= KEYS + KEYS / 20,
-        "{strings} strings over {KEYS} keystrokes"
+    // string): bytes quadratic in the typed length, n(n + 1)/2.
+    check(
+        "text_input_keystrokes",
+        BTreeMap::from([
+            ("keystrokes", KEYS),
+            ("strings_after_load", strings),
+            ("string_bytes_after_load", bytes),
+            (
+                "strings_after_keystrokes",
+                doc.session.runtime_strings.len(),
+            ),
+            ("string_bytes_after_keystrokes", runtime_string_bytes(&doc)),
+        ]),
     );
 }

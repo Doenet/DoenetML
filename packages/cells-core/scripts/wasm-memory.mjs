@@ -15,14 +15,16 @@
 // `<textInput>` echoed by a `<text>`, each prefix interned and requested
 // as the bridge does. Linear memory never shrinks, so a drive's growth
 // shows only above the peak of the ones before it: they run from the
-// smallest peak to the largest. After each it prints the linear memory and the runtime
-// string table's bytes as JSON. With `--check` it fails when one is over
-// its ceiling in `scripts/wasm-memory-session.json`. Session memory only
-// grows today, so the ceilings sit just above today's numbers: a change
-// that grows it fails, and one that reclaims it (#3023) lowers them.
+// smallest peak to the largest. It prints linear memory after each drive
+// and the runtime strings' bytes. With `--check` it fails when a measure
+// differs, up or down, from what `scripts/wasm-memory-session.json`
+// records, in 64 KiB pages for linear memory, or when the 100th load of
+// sir holds more than the first; `SPEC_UPDATE=1` records the measures, so
+// a change shows in its diff. There are no ceilings: what the session
+// should hold is #3023's to set, as a fixed assertion of its own.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -107,23 +109,48 @@ if (args[0] === "--session") {
         ].join("\n"),
     );
     console.log(JSON.stringify(out));
+    // Exact results, in 64 KiB pages for linear memory: the toolchain is
+    // pinned (rust-toolchain.toml), so the same source gives the same
+    // wasm and the same pages. SPEC_UPDATE=1 records them.
+    const PAGE = 65536;
+    const recorded = {
+        pages_at_start: out.start / PAGE,
+        pages_symbolic_loaded: out.symbolic_loaded / PAGE,
+        pages_after_drags: out.symbolic_drags / PAGE,
+        pages_after_one_load_of_sir: out.reload_first / PAGE,
+        pages_after_keystrokes: out.keystrokes / PAGE,
+        keystroke_string_bytes: out.keystroke_string_bytes,
+    };
+    const file = resolve(here, "wasm-memory-session.json");
+    if (process.env.SPEC_UPDATE) {
+        const kept = JSON.parse(readFileSync(file, "utf8"));
+        kept.recorded = recorded;
+        writeFileSync(file, JSON.stringify(kept, null, 4) + "\n");
+        console.log(`recorded in ${file}`);
+    }
     if (args.includes("--check")) {
-        const { ceilings } = JSON.parse(
-            readFileSync(resolve(here, "wasm-memory-session.json"), "utf8"),
-        );
-        const over = Object.entries(ceilings).filter(
-            ([k, max]) => !(out[k] <= max),
-        );
-        // A load that leaks: the 100th leaves more than the first.
-        const leak = out.reloads - out.reload_first;
-        if (leak > 2 ** 20)
-            over.push([`reloads - reload_first (${leak})`, 2 ** 20]);
-        for (const [k, max] of over)
-            console.error(
-                `✗ ${k}: ${out[k] ?? ""} bytes, over its ceiling ${max}`,
+        const failures = [];
+        // An invariant, not a record: a load whose core is freed leaves
+        // nothing behind, so the 100th load of sir holds exactly the
+        // memory of the first.
+        if (out.reloads !== out.reload_first)
+            failures.push(
+                `the ${RELOADS}th load of sir holds ${out.reloads - out.reload_first} bytes more than the first: a load leaks`,
             );
-        if (over.length) process.exit(1);
-        console.log("Every measure is within its ceiling.");
+        const want = JSON.parse(readFileSync(file, "utf8")).recorded;
+        for (const [k, v] of Object.entries(recorded))
+            if (want[k] !== v)
+                failures.push(`${k}: ${want[k]} recorded, ${v} now`);
+        for (const f of failures) console.error(`✗ ${f}`);
+        if (failures.length) {
+            console.error(
+                "The session's memory changed. If the change is intended, rerun with SPEC_UPDATE=1 and commit scripts/wasm-memory-session.json with it.",
+            );
+            process.exit(1);
+        }
+        console.log(
+            "Every measure is as recorded, and the reloads leave nothing.",
+        );
     }
 } else if (args[0] === "--child") {
     const [, pkg, file] = args;
