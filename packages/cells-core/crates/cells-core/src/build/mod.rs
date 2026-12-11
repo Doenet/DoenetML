@@ -207,7 +207,7 @@ pub struct BuildOutput {
 pub(crate) struct Live {
     pub(crate) cells: Vec<u64>,
     /// The same by this build's own walk, whatever the record says.
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     pub(crate) walked: Vec<u64>,
 }
 

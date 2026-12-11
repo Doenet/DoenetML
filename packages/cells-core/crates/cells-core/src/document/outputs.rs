@@ -74,7 +74,7 @@ impl Built {
 
     /// Every cell this build's own walk finds live, whatever the compile's
     /// record says: what the record is checked against.
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     pub fn live_cells_walked(&self) -> Vec<CellIdx> {
         CellIdx::below(self.cells.len())
             .filter(|&c| bit(&self.live.walked, c))
