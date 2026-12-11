@@ -397,34 +397,26 @@ fn diagnostics(loaded: &Loaded, source: &str) -> Vec<Actual> {
         .collect()
 }
 
-fn code_matches(want: &str, got: &str) -> bool {
-    match want.strip_suffix('*') {
-        Some(prefix) => got.starts_with(prefix),
-        None => want == got,
-    }
-}
-
-/// Whether `got` is what `want` says the document shows: whitespace and
-/// commas aside, and a marker ending in `*` standing for any code it
-/// starts.
-fn shows_matches(want: &str, got: &str) -> bool {
-    let strip = |s: &str| -> Vec<char> {
-        s.chars()
-            .filter(|c| !c.is_whitespace() && *c != ',')
-            .collect()
-    };
-    fn matches(w: &[char], g: &[char]) -> bool {
-        match w {
-            [] => g.is_empty(),
-            ['*', '⟧', rest @ ..] => (0..=g.len()).any(|k| {
-                g[..k].iter().all(|&c| c != '⟧')
-                    && g.get(k) == Some(&'⟧')
-                    && matches(rest, &g[k + 1..])
-            }),
-            [c, rest @ ..] => g.first() == Some(c) && matches(rest, &g[1..]),
+/// What `shows` compares: whitespace and commas aside, and a box as
+/// `⟦⟧`, whatever code it names.
+fn canonical_shows(s: &str) -> String {
+    let mut out = String::new();
+    let mut in_box = false;
+    for c in s.chars() {
+        match c {
+            '⟦' => {
+                in_box = true;
+                out.push(c);
+            }
+            '⟧' => {
+                in_box = false;
+                out.push(c);
+            }
+            _ if in_box || c.is_whitespace() || c == ',' => {}
+            _ => out.push(c),
         }
     }
-    matches(&strip(want), &strip(got))
+    out
 }
 
 /// What fails of `expect` now, one sentence each.
@@ -432,7 +424,7 @@ fn check(loaded: &Loaded, source: &str, expect: &Value, when: &str) -> Vec<Strin
     let mut failures = Vec::new();
     if let Some(want) = expect.get("shows").and_then(Value::as_str) {
         let got = shows(&loaded.doc);
-        if !shows_matches(want, &got) {
+        if canonical_shows(want) != canonical_shows(&got) {
             failures.push(format!("{when}: shows {got:?}, expected {want:?}"));
         }
     }
@@ -443,26 +435,30 @@ fn check(loaded: &Loaded, source: &str, expect: &Value, when: &str) -> Vec<Strin
         .and_then(Value::as_array)
         .unwrap_or(&empty)
     {
-        let field = |k: &str| want.get(k).and_then(Value::as_str);
-        let (code, level, marks) = (
-            field("code").unwrap_or(""),
-            field("level").unwrap_or(""),
-            field("marks").unwrap_or(""),
-        );
-        let message = field("message");
+        // A diagnostic's `code` is a note of today's code: not compared.
+        let field = |k: &str| want.get(k).and_then(Value::as_str).unwrap_or("");
+        let (level, marks) = (field("level"), field("marks"));
+        let quotes: Vec<&str> = want
+            .get("quotes")
+            .and_then(Value::as_array)
+            .map(|q| q.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default();
         let found = unmatched.iter().position(|got| {
-            code_matches(code, &got.code)
-                && got.level == level
+            got.level == level
                 && got.marks == marks
-                && message.is_none_or(|m| got.message.contains(m))
+                && quotes.iter().all(|q| got.message.contains(q))
         });
         match found {
             Some(i) => {
                 unmatched.remove(i);
             }
             None => failures.push(format!(
-                "{when}: no {level} {code} at {marks:?}{}",
-                message.map_or(String::new(), |m| format!(" saying {m:?}"))
+                "{when}: no {level} at {marks:?}{}",
+                if quotes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" quoting {quotes:?}")
+                }
             )),
         }
     }

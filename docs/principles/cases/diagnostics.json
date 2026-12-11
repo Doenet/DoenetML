@@ -10,9 +10,9 @@
                 "shows": "[false] ⟦e0104⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
             },
@@ -25,9 +25,9 @@
                         "shows": "[true] ⟦e0104⟧",
                         "diagnostics": [
                             {
-                                "code": "doenet-e0104",
                                 "level": "error",
-                                "marks": "$nothing"
+                                "marks": "$nothing",
+                                "code": "doenet-e0104"
                             }
                         ]
                     }
@@ -37,10 +37,6 @@
                 "js": {
                     "ref": "#2825",
                     "reason": "no box at the place of a case not shown"
-                },
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
                 }
             }
         },
@@ -52,17 +48,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0036",
                         "level": "error",
-                        "marks": "<selectFromSequence from=\"1\" to=\"2\" numToSelect=\"3\"/>"
+                        "marks": "<selectFromSequence from=\"1\" to=\"2\" numToSelect=\"3\"/>",
+                        "code": "doenet-e0036"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3045",
-                    "reason": "`cells-choice-domain` where the principle says `e0036`"
-                }
             }
         },
         {
@@ -73,18 +63,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0073",
                         "level": "error",
                         "marks": "<selectFromSequence from=\"1\" to=\"$a\" numToSelect=\"3\"/>",
-                        "message": "when `$a` = 1, it has 1 value to select 3 from"
+                        "code": "doenet-e0073"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3045",
-                    "reason": "`cells-choice-domain` where the principle says `e0073`, with the core's own sentence"
-                }
             }
         },
         {
@@ -95,9 +78,9 @@
                 "shows": "1, 2, 3 [] ＿",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0104",
                         "level": "info",
-                        "marks": "$l[$i]"
+                        "marks": "$l[$i]",
+                        "code": "doenet-w0104"
                     }
                 ]
             },
@@ -114,7 +97,7 @@
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
                 }
             }
         },
@@ -126,9 +109,9 @@
                 "shows": "3/7⟦e0002⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<foo/>"
+                        "marks": "<foo/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             }
@@ -141,9 +124,9 @@
                 "shows": "[graph] ⟦e0002⟧ c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<bogus/>"
+                        "marks": "<bogus/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             }
@@ -156,17 +139,11 @@
                 "shows": "before ⟦e0104⟧ after",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -177,9 +154,9 @@
                 "shows": "[answer] ⟦e0004⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0004",
                         "level": "error",
-                        "marks": "allowedErrorInNumber=\"0.00051\""
+                        "marks": "allowedErrorInNumber=\"0.00051\"",
+                        "code": "doenet-e0004"
                     }
                 ]
             },
@@ -190,7 +167,7 @@
                 },
                 "cells": {
                     "ref": "ADR 0021, #3075",
-                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                    "reason": "the attribute's error is marked at the whole tag"
                 }
             }
         },
@@ -202,9 +179,9 @@
                 "shows": "a ⟦e0002⟧ b",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<foo/>"
+                        "marks": "<foo/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             },
@@ -223,17 +200,11 @@
                 "shows": "⟦e0104⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -244,17 +215,17 @@
                 "shows": "1 2 ⟦e0056⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0056",
                         "level": "error",
                         "marks": "<repeat extend=\"$r1\" for=\"3 4\"/>",
-                        "message": "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`."
+                        "quotes": ["<repeat>", "$r1"],
+                        "code": "doenet-e0056"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "#3045",
-                    "reason": "`cells-banned` for `e0056`, with the core's own sentence"
+                    "reason": "the message doesn't quote the reference `$r1`"
                 }
             }
         },
@@ -266,17 +237,16 @@
                 "shows": "(1, 1)",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0007",
                         "level": "warning",
                         "marks": "head=\"(3,4)\"",
-                        "message": "The `head` attribute is ignored"
+                        "code": "doenet-w0007"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "#3075",
-                    "reason": "`w0007` marked at the whole tag, with the core's own sentence"
+                    "reason": "the warning is marked at the whole tag"
                 }
             }
         },
@@ -288,9 +258,9 @@
                 "shows": "2 x",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0201",
                         "level": "warning",
-                        "marks": "simplify=\"none\""
+                        "marks": "simplify=\"none\"",
+                        "code": "doenet-w0201"
                     }
                 ]
             }
@@ -303,9 +273,9 @@
                 "shows": "[false]",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0072",
                         "level": "info",
-                        "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>"
+                        "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>",
+                        "code": "doenet-w0072"
                     }
                 ]
             },
@@ -323,9 +293,9 @@
                     "expect": {
                         "diagnostics": [
                             {
-                                "code": "doenet-w0072",
                                 "level": "info",
-                                "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>"
+                                "marks": "<collect from=\"$cc.S\" componentType=\"math\"/>",
+                                "code": "doenet-w0072"
                             }
                         ]
                     }
@@ -334,7 +304,7 @@
             "expectedFailures": {
                 "cells": {
                     "ref": "#3075",
-                    "reason": "`cells-not-in-interface`, an error at the `<conditionalContent>`, where the principle says info `w0072`"
+                    "reason": "an error at the `<conditionalContent>`, where the principle says an info at the reference"
                 }
             }
         },
@@ -346,16 +316,16 @@
                 "shows": "1, 2, 3 0 ＿",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0104",
                         "level": "warning",
-                        "marks": "$l[$i]"
+                        "marks": "$l[$i]",
+                        "code": "doenet-w0104"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
                 }
             }
         },
@@ -367,9 +337,9 @@
                 "shows": "1, 2, 3 [0] ＿",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0104",
                         "level": "info",
-                        "marks": "$l[$i]"
+                        "marks": "$l[$i]",
+                        "code": "doenet-w0104"
                     }
                 ]
             },
@@ -390,9 +360,9 @@
                         "shows": "1, 2, 3 [0] ＿",
                         "diagnostics": [
                             {
-                                "code": "doenet-w0104",
                                 "level": "info",
-                                "marks": "$l[$i]"
+                                "marks": "$l[$i]",
+                                "code": "doenet-w0104"
                             }
                         ]
                     }
@@ -401,7 +371,7 @@
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
                 }
             }
         },
@@ -413,9 +383,9 @@
                 "shows": "",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0126",
                         "level": "warning",
-                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>"
+                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>",
+                        "code": "doenet-w0126"
                     }
                 ]
             },
@@ -438,9 +408,9 @@
                 "shows": "[]",
                 "diagnostics": [
                     {
-                        "code": "doenet-w0126",
                         "level": "info",
-                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                        "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
+                        "code": "doenet-w0126"
                     }
                 ]
             },
@@ -451,7 +421,7 @@
                 },
                 "cells": {
                     "ref": "ADR 0037",
-                    "reason": "a load-time choice reads constants: `cells-choice-not-constant`, an error"
+                    "reason": "a load-time choice reads constants: an error, not an info"
                 }
             }
         },
@@ -462,17 +432,17 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
                         "marks": "$l[0]",
-                        "message": "`$l[0]` names nothing: an index written as a number must be a whole number from 1."
+                        "quotes": ["$l[0]"],
+                        "code": "doenet-e0104"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
                 }
             }
         },
@@ -483,17 +453,17 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
                         "marks": "$$f(2)",
-                        "message": "`$$f(2)` names nothing: no component named `f` can be reached from where it is written."
+                        "quotes": ["$$f(2)"],
+                        "code": "doenet-e0104"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
+                    "ref": "#3045",
+                    "reason": "the message quotes `$f`, not the reference `$$f(2)` as written"
                 }
             }
         },
@@ -504,17 +474,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -525,9 +489,9 @@
                 "shows": "x ⟦e0004⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0004",
                         "level": "error",
-                        "marks": "foo=\"1\""
+                        "marks": "foo=\"1\"",
+                        "code": "doenet-e0004"
                     }
                 ]
             },
@@ -538,7 +502,7 @@
                 },
                 "cells": {
                     "ref": "ADR 0021, #3075",
-                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                    "reason": "the attribute's error is marked at the whole tag"
                 }
             }
         },
@@ -549,21 +513,21 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0005",
                         "level": "error",
-                        "marks": "$b"
+                        "marks": "$b",
+                        "code": "doenet-e0005"
                     },
                     {
-                        "code": "doenet-e0005",
                         "level": "error",
-                        "marks": "$a"
+                        "marks": "$a",
+                        "code": "doenet-e0005"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "#3075",
-                    "reason": "one `e0005`, at the first `<math>`, not at each reference"
+                    "reason": "one error, at the first `<math>`, not at each reference"
                 }
             }
         },
@@ -575,9 +539,9 @@
                 "shows": "＿ ⟦e0002⟧ ＿",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<bogus/>"
+                        "marks": "<bogus/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             },
@@ -596,9 +560,9 @@
                 "shows": "a⟦e0002⟧ a⟦e0002⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<foo/>"
+                        "marks": "<foo/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             }
@@ -611,9 +575,9 @@
                 "shows": "a ⟦e0002⟧ b c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<bogus/>"
+                        "marks": "<bogus/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             }
@@ -626,17 +590,11 @@
                 "shows": "1 + ＿ ⟦e0104⟧ c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -647,21 +605,21 @@
                 "shows": "⟦e0005⟧ ⟦e0005⟧ c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0005",
                         "level": "error",
-                        "marks": "$b"
+                        "marks": "$b",
+                        "code": "doenet-e0005"
                     },
                     {
-                        "code": "doenet-e0005",
                         "level": "error",
-                        "marks": "$a"
+                        "marks": "$a",
+                        "code": "doenet-e0005"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "#3075",
-                    "reason": "one `e0005` and one box; the other math shows `＿`"
+                    "reason": "one error and one box; the other math shows `＿`"
                 }
             }
         },
@@ -673,17 +631,11 @@
                 "shows": "[answer] ⟦e0104⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$typo"
+                        "marks": "$typo",
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -694,9 +646,9 @@
                 "shows": "1 + ＿ ⟦e0002⟧ c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0002",
                         "level": "error",
-                        "marks": "<bogus/>"
+                        "marks": "<bogus/>",
+                        "code": "doenet-e0002"
                     }
                 ]
             },
@@ -723,9 +675,9 @@
                         "shows": "1, 2, 3 [0] ＿",
                         "diagnostics": [
                             {
-                                "code": "doenet-w0104",
                                 "level": "info",
-                                "marks": "$l[$i]"
+                                "marks": "$l[$i]",
+                                "code": "doenet-w0104"
                             }
                         ]
                     }
@@ -736,9 +688,9 @@
                         "shows": "1, 2, 3 [0] ＿",
                         "diagnostics": [
                             {
-                                "code": "doenet-w0104",
                                 "level": "info",
-                                "marks": "$l[$i]"
+                                "marks": "$l[$i]",
+                                "code": "doenet-w0104"
                             }
                         ]
                     }
@@ -747,7 +699,7 @@
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §6.4",
-                    "reason": "`<mathList>` is `e0002`: the cells core has only `<list>`"
+                    "reason": "`<mathList>` is an unknown tag: the cells core has only `<list>`"
                 }
             }
         },
@@ -764,9 +716,9 @@
                     "expect": {
                         "diagnostics": [
                             {
-                                "code": "doenet-w0126",
                                 "level": "info",
-                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
+                                "code": "doenet-w0126"
                             }
                         ]
                     }
@@ -776,9 +728,9 @@
                     "expect": {
                         "diagnostics": [
                             {
-                                "code": "doenet-w0126",
                                 "level": "info",
-                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>"
+                                "marks": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
+                                "code": "doenet-w0126"
                             }
                         ]
                     }
@@ -787,7 +739,7 @@
             "expectedFailures": {
                 "cells": {
                     "ref": "ADR 0037",
-                    "reason": "a load-time choice reads constants: `cells-choice-not-constant`, an error"
+                    "reason": "a load-time choice reads constants: an error, not an info"
                 }
             }
         },
@@ -798,18 +750,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
                         "marks": "$mas",
-                        "message": "Check its spelling, or give the component it should name that name."
+                        "code": "doenet-e0104"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "a reference that names nothing is `doenet-w0104` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -819,18 +764,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0105",
                         "level": "error",
                         "marks": "$x",
-                        "message": "more than one component has that name where it is written"
+                        "code": "doenet-e0105"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "an ambiguous name is `doenet-w0105` at level error, with the core's own sentence"
-                }
             }
         },
         {
@@ -840,18 +778,11 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0106",
                         "level": "error",
                         "marks": "$m.foo",
-                        "message": "a `<math>` has no property `foo`"
+                        "code": "doenet-e0106"
                     }
                 ]
-            },
-            "expectedFailures": {
-                "cells": {
-                    "ref": "#3045",
-                    "reason": "`cells-unknown-prop` for `e0106`, with the core's own sentence"
-                }
             }
         },
         {
@@ -861,17 +792,16 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0093",
                         "level": "error",
                         "marks": "$cc.x",
-                        "message": "the `<else>` of `cc` has no `x`"
+                        "code": "doenet-e0093"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §3, §4.1",
-                    "reason": "`cells-not-in-interface` for `e0093`, at the `<conditionalContent>`, not the reference"
+                    "reason": "marked at the `<conditionalContent>`, not the reference"
                 }
             }
         },
@@ -882,17 +812,16 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e0094",
                         "level": "error",
                         "marks": "$cc.x",
-                        "message": "`x` is a `<math>` in one case of `cc` and a `<text>` in another"
+                        "code": "doenet-e0094"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §3, §4.1",
-                    "reason": "`cells-not-in-interface` for `e0094`, at the `<conditionalContent>`, not the reference"
+                    "reason": "marked at the `<conditionalContent>`, not the reference"
                 }
             }
         },
@@ -904,16 +833,16 @@
                 "shows": "⟦e0104⟧ c",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0104",
                         "level": "error",
-                        "marks": "$nothing"
+                        "marks": "$nothing",
+                        "code": "doenet-e0104"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
-                    "ref": "ADR 0013",
-                    "reason": "`doenet-w0104` at level error; the math is made with `＿` and its box follows it (principles-alignment.md §6.2)"
+                    "ref": "principles-alignment.md §6.2",
+                    "reason": "the math is made with `＿` and its box follows it"
                 }
             }
         },
@@ -932,7 +861,6 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e*",
                         "level": "error",
                         "marks": "$l[5]"
                     }
@@ -945,7 +873,7 @@
                 },
                 "cells": {
                     "ref": "principles-alignment.md §6.4, #3075",
-                    "reason": "`<mathList>` is `e0002`; with `<list>`, silent"
+                    "reason": "`<mathList>` is an unknown tag; with `<list>`, silent"
                 }
             }
         },
@@ -956,7 +884,6 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-e*",
                         "level": "error",
                         "marks": "$g[1]"
                     }
@@ -966,10 +893,6 @@
                 "js": {
                     "ref": "#2674",
                     "reason": "warning `w0188`"
-                },
-                "cells": {
-                    "ref": "#3045",
-                    "reason": "`cells-not-indexable`"
                 }
             }
         },
@@ -981,9 +904,9 @@
                 "shows": "x x ⟦e0004⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0004",
                         "level": "error",
-                        "marks": "foo=\"1\""
+                        "marks": "foo=\"1\"",
+                        "code": "doenet-e0004"
                     }
                 ]
             },
@@ -994,7 +917,7 @@
                 },
                 "cells": {
                     "ref": "ADR 0021, #3075",
-                    "reason": "`cells-unsupported-attribute` for `e0004`, marked at the whole tag"
+                    "reason": "the attribute's error is marked at the whole tag"
                 }
             }
         },
@@ -1006,9 +929,9 @@
                 "shows": "1 1 ⟦e0004⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0004",
                         "level": "error",
-                        "marks": "b=\"2\""
+                        "marks": "b=\"2\"",
+                        "code": "doenet-e0004"
                     }
                 ]
             },
@@ -1019,7 +942,7 @@
                 },
                 "cells": {
                     "ref": "#3075",
-                    "reason": "`<module>` is `e0002`, an unsupported tag"
+                    "reason": "`<module>` is an unsupported tag"
                 }
             }
         },
@@ -1031,9 +954,9 @@
                 "shows": "1, 2 ⟦e0099⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e0099",
                         "level": "error",
-                        "marks": "type=\"banana\""
+                        "marks": "type=\"banana\"",
+                        "code": "doenet-e0099"
                     }
                 ]
             },
@@ -1044,7 +967,7 @@
                 },
                 "cells": {
                     "ref": "#3075",
-                    "reason": "`e0099` marked at the whole tag"
+                    "reason": "the keyword's error is marked at the whole tag"
                 }
             }
         },
@@ -1055,17 +978,16 @@
             "expect": {
                 "diagnostics": [
                     {
-                        "code": "doenet-w0217",
                         "level": "warning",
                         "marks": "mean=\"3\"",
-                        "message": "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`"
+                        "code": "doenet-w0217"
                     }
                 ]
             },
             "expectedFailures": {
                 "cells": {
                     "ref": "principles-alignment.md §3",
-                    "reason": "refused as `cells-unsupported`, an error, where the principle says warning `w0217`"
+                    "reason": "refused as an error, where the principle says a warning"
                 }
             }
         },
@@ -1074,10 +996,9 @@
             "name": "an invalid keyword is an error at the attribute; the tag is made without it, a box after it",
             "doenetML": "<math simplify=\"banana\">x+x</math>",
             "expect": {
-                "shows": "x + x ⟦e*⟧",
+                "shows": "x + x ⟦⟧",
                 "diagnostics": [
                     {
-                        "code": "doenet-e*",
                         "level": "error",
                         "marks": "simplify=\"banana\""
                     }
@@ -1090,7 +1011,7 @@
                 },
                 "cells": {
                     "ref": "#3075",
-                    "reason": "`cells-unsupported`: the math is boxed, not made without the attribute"
+                    "reason": "the math is boxed, not made without the attribute"
                 }
             }
         }

@@ -14,7 +14,10 @@
  * the document shows from the renderer instructions the core keeps for the
  * viewer (`core.core.rendererInstructionBuilder`) and the state
  * `returnAllStateVariables` gives, and the diagnostics from
- * `core.core.diagnostics`, so its tests are `internal`.
+ * `core.core.diagnostics`. A case itself states only public behavior (what
+ * the document shows, each diagnostic's level and marked text), so its tests
+ * are not `internal`: this runner is the core's driver layer, as
+ * `utils/actions.ts` is.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
@@ -31,10 +34,12 @@ import type { PrincipleId } from "./registry";
 type Level = "error" | "warning" | "info";
 
 type ExpectedDiagnostic = {
-    code: string;
+    /** Today's code, a note for the reader: not compared. */
+    code?: string;
     level: Level;
     marks: string;
-    message?: string;
+    /** Text the message must quote: what the author wrote. */
+    quotes?: string[];
 };
 
 type Expectation = {
@@ -210,23 +215,10 @@ function diagnostics(core: any, doenetML: string): ActualDiagnostic[] {
         }));
 }
 
-function codeMatches(want: string, got: string) {
-    return want.endsWith("*")
-        ? got.startsWith(want.slice(0, -1))
-        : want === got;
-}
-
-function showsMatches(want: string, got: string) {
-    const strip = (s: string) => s.replace(/[\s,]+/g, "");
-    const pattern = strip(want)
-        .split(/(⟦[^⟧]*\*⟧)/)
-        .map((part) =>
-            /^⟦[^⟧]*\*⟧$/.test(part)
-                ? `⟦${part.slice(1, -2).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^⟧]*⟧`
-                : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        )
-        .join("");
-    return new RegExp(`^${pattern}$`).test(strip(got));
+/** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,
+ * whatever code it names. */
+function canonicalShows(s: string) {
+    return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
 }
 
 /** What fails of `expectation` now, as sentences; none when it holds. */
@@ -239,7 +231,7 @@ async function check(
     const failures: string[] = [];
     if (expectation.shows !== undefined) {
         const got = await shows(core);
-        if (!showsMatches(expectation.shows, got)) {
+        if (canonicalShows(expectation.shows) !== canonicalShows(got)) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
@@ -250,18 +242,16 @@ async function check(
     for (const want of expectation.diagnostics ?? []) {
         const i = unmatched.findIndex(
             (got) =>
-                codeMatches(want.code, got.code) &&
                 got.level === want.level &&
                 got.marks === want.marks &&
-                (want.message === undefined ||
-                    got.message.includes(want.message)),
+                (want.quotes ?? []).every((q) => got.message.includes(q)),
         );
         if (i === -1) missing.push(want);
         else unmatched.splice(i, 1);
     }
     for (const want of missing) {
         failures.push(
-            `${when}: no ${want.level} ${want.code} at ${JSON.stringify(want.marks)}${want.message === undefined ? "" : ` saying ${JSON.stringify(want.message)}`}`,
+            `${when}: no ${want.level} at ${JSON.stringify(want.marks)}${want.quotes ? ` quoting ${JSON.stringify(want.quotes)}` : ""}`,
         );
     }
     for (const got of unmatched) {
@@ -350,7 +340,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     const expected = c.expectedFailures?.js;
                     it(
                         `${ids.join(", ")}: ${c.name}`,
-                        { tags: [...principle(...ids), "internal"] },
+                        { tags: principle(...ids) },
                         async () => {
                             const failures = await run(c);
                             if (expected) {

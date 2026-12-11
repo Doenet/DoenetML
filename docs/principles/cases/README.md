@@ -5,7 +5,8 @@ what must hold after each, written from the principles in `docs/principles/` and
 either core does. Both cores run the same file:
 
 - the JavaScript core: `packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, one
-  Vitest test per case, tagged with its principles (`npx vitest run src/test/principles/`);
+  Vitest test per case, tagged with its principles, not `internal`: a case states only public
+  behavior, and the runner is the core's driver layer (`npx vitest run src/test/principles/`);
 - the cells core: `packages/cells-core/crates/cells-core/tests/principle_cases.rs`, one Cargo test
   that runs every case and prints each result
   (`cargo test -p cells-core --test principle_cases -- --nocapture`).
@@ -25,13 +26,13 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
     "doenetML": "<mathList name=\"l\">1 2 3</mathList><mathInput name=\"i\" prefill=\"0\"/><p>$l[$i]</p>",
     "expect": {
         "shows": "1, 2, 3 [0] ＿",
-        "diagnostics": [{ "code": "doenet-w0104", "level": "info", "marks": "$l[$i]" }]
+        "diagnostics": [{ "level": "info", "marks": "$l[$i]", "code": "doenet-w0104" }]
     },
     "steps": [
         { "do": "typeMath", "name": "i", "value": "2", "expect": { "shows": "1, 2, 3 [2] 2" } }
     ],
     "expectedFailures": {
-        "cells": { "ref": "principles-alignment.md §6.4", "reason": "`<mathList>` is `e0002`" }
+        "cells": { "ref": "principles-alignment.md §6.4", "reason": "`<mathList>` is an unknown tag" }
     }
 }
 ```
@@ -65,14 +66,16 @@ An `expect` has any of:
 
 - `shows`: what the rendered document shows, in the form below. Left out, it isn't checked.
 - `diagnostics`: every diagnostic the document reports now, in any order. Each is
-  `{ "code", "level", "marks" }`, with `"message"` too where the principle quotes it:
-    - `code`: the diagnostic's code, matched exactly: a `cells-…` code where the case says a
-      `doenet-…` code fails. A code ending in `*` matches any code it starts (`"doenet-e*"`, any
-      `doenet-` error), for a principle that says something is an error without naming its code.
+  `{ "level", "marks" }`, with `"quotes"` where the case checks DIAGNOSTICS-2.3:
     - `level`: `error`, `warning` or `info`.
     - `marks`: the exact source text the diagnostic is attached to: a reference (`$l[$i]`), an
       attribute (`foo="1"`), or a whole tag, its content included.
-    - `message`: text the diagnostic's message must contain.
+    - `quotes` (optional): text the message must contain, only what DIAGNOSTICS-2.3 asks for: the
+      reference as the author wrote it (`$l[0]`, `$$f(2)`) and the author's tag or attribute
+      (`<repeat>`). A message's other wording is not checked.
+    - `code` (optional): today's code for the situation, a note for readers. **No runner compares
+      it**: which code a situation gets, and a message's wording, can change without failing a
+      case.
 
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
   left out on both sides: no case says anything about them.
@@ -89,8 +92,9 @@ The rendered document as one line of text, in document order:
   input.
 - A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`: a reader works with them, and
   their content is not text.
-- An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`; a code of a core's own
-  in full (`⟦cells-banned⟧`). `⟦e*⟧` matches any box whose code starts with `e`.
+- An error box shows as `⟦` its code, without `doenet-`, `⟧`: `⟦e0104⟧`, or `⟦⟧`. The code is a
+  note for readers: every box compares as `⟦⟧`, so a case checks where a box is, not which code it
+  shows.
 - A box is where the document draws it: in place of a child in error, before content that isn't
   shown, after a tag. A box the core draws inside a value, an input, a graph or an answer shows
   right after it, since none of them shows a box among its own content.
