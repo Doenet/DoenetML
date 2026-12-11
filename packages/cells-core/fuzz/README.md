@@ -1,0 +1,57 @@
+# Fuzzing the cells core
+
+Four [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets feed the
+core what comes from outside it. Each must end in a document, an error or a
+diagnostic: never a panic, a stack overflow or an allocation trap, any of
+which ends the wasm instance.
+
+| Target          | Input                                                                  |
+| --------------- | ---------------------------------------------------------------------- |
+| `load_json`     | DAST JSON, as a host hands it to the loader                            |
+| `load_binary`   | the binary wire format (`CDST`)                                        |
+| `math_text`     | math text, in a `<math>`, a `<number>` and an attribute                |
+| `load_and_tick` | a document (binary or JSON), then a student's requests, submits, presses and a save restored |
+
+Each target is a function of `cells_core::testing::fuzz` and runs on a 1 MB
+stack, wasm32's.
+
+## Run
+
+Nightly Rust and cargo-fuzz:
+
+```sh
+rustup toolchain install nightly
+cargo install cargo-fuzz --locked
+cd packages/cells-core
+cargo +nightly fuzz run -O load_and_tick fuzz/corpus/load_and_tick fuzz/seeds/load_and_tick -- \
+    -max_total_time=600 -timeout=10 -rss_limit_mb=2048 -max_len=262144
+```
+
+The first directory collects what the run finds (ignored by git); the second
+is the committed seed corpus. CI runs every target nightly
+(`.github/workflows/cells-core-fuzz.yml`): twenty minutes for each
+document target, ten for math text, whose coverage levels off sooner.
+
+## Reproduce a crash
+
+A crash is written to `fuzz/artifacts/<target>/crash-<hash>`; the nightly
+job uploads it as an artifact. To reproduce it:
+
+```sh
+cargo +nightly fuzz run -O <target> fuzz/artifacts/<target>/crash-<hash>
+cargo +nightly fuzz tmin -O <target> fuzz/artifacts/<target>/crash-<hash>   # minimize it
+```
+
+or, on stable Rust, copy it into `fuzz/regressions/<target>/` and run
+`cargo test -p cells-core --test fuzz_regressions`, which replays every file
+there and every seed. Once fixed, keep the minimized input in
+`fuzz/regressions/<target>/` under a name that says what it was, so it
+stays fixed.
+
+## Seeds
+
+`fuzz/seeds/` holds every golden document, `sir.doenet` and a small
+document of each `cells-docgen` shape, in each target's format, and
+hand-written math text. Regenerate the document seeds with
+`scripts/fuzz-seeds.sh` (it needs the parser built) after a change to the
+golden set or the generator.

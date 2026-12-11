@@ -1,0 +1,47 @@
+# The cells core's fuzz targets (cargo-fuzz, nightly Rust): see README.md.
+[package]
+name = "cells-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "AGPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+cells-core = { path = "../crates/cells-core", features = ["testing"] }
+
+# A workspace of its own: the fuzz build needs nightly and libFuzzer, which
+# the core's workspace must not.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "load_json"
+path = "fuzz_targets/load_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "load_binary"
+path = "fuzz_targets/load_binary.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "math_text"
+path = "fuzz_targets/math_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "load_and_tick"
+path = "fuzz_targets/load_and_tick.rs"
+test = false
+doc = false
+bench = false

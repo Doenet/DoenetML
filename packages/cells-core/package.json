@@ -54,6 +54,8 @@
                 "docs/guide/**",
                 "scripts/**",
                 "fixtures/sir.doenet",
+                "fuzz/seeds/**",
+                "fuzz/regressions/**",
                 "../../docs/principles/cases/*.json",
                 "Cargo.toml",
                 "Cargo.lock"

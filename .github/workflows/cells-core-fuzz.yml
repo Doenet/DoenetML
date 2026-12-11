@@ -1,0 +1,78 @@
+name: Cells core fuzz
+
+# The cells core's fuzz targets (packages/cells-core/fuzz, cargo-fuzz),
+# nightly and on demand. Not on pull requests: every pull request replays
+# each crash found so far and each seed (tests/fuzz_regressions.rs, in the
+# Cells core workflow) in under a second.
+#
+# Why it earns CI time: the targets feed the core what a host or a student
+# can (bytes of either wire format, math text, a student's acts), and a
+# panic, stack overflow or allocation trap on any of them ends the wasm
+# instance. Unlike a sweep over a fixed corpus, a fuzzer finds more the
+# longer it runs: in the first runs, coverage of the three document targets
+# was still rising steadily at ten minutes, and math text levelled off at
+# five; crashes turned up in minutes one to six. So each document target
+# runs twenty minutes and math text ten. A crash found uploads its input
+# as an artifact; reproduce it as packages/cells-core/fuzz/README.md says.
+
+on:
+    schedule:
+        - cron: "41 6 * * *"
+    workflow_dispatch:
+        inputs:
+            seconds:
+                description: "Seconds to run each target (default: 1200, math text 600)"
+                default: ""
+
+jobs:
+    fuzz:
+        name: Fuzz ${{ matrix.target }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { target: load_json, seconds: 1200 }
+                    - { target: load_binary, seconds: 1200 }
+                    - { target: load_and_tick, seconds: 1200 }
+                    - { target: math_text, seconds: 600 }
+        defaults:
+            run:
+                working-directory: packages/cells-core
+
+        steps:
+            - uses: actions/checkout@v6
+
+            - name: Install nightly Rust and cargo-fuzz
+              run: |
+                  rustup set profile minimal
+                  rustup toolchain install nightly
+                  cargo +nightly install cargo-fuzz --locked
+            - name: Cache Cargo
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: packages/cells-core/fuzz
+            # What earlier runs found, so each run starts where the last
+            # one stopped.
+            - name: Restore the corpus
+              uses: actions/cache@v5
+              with:
+                  path: packages/cells-core/fuzz/corpus/${{ matrix.target }}
+                  key: cells-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
+                  restore-keys: cells-fuzz-corpus-${{ matrix.target }}-
+
+            - name: Fuzz
+              run: |
+                  mkdir -p fuzz/corpus/${{ matrix.target }}
+                  cargo +nightly fuzz run -O ${{ matrix.target }} \
+                      fuzz/corpus/${{ matrix.target }} fuzz/seeds/${{ matrix.target }} -- \
+                      -max_total_time=${{ inputs.seconds || matrix.seconds }} \
+                      -timeout=10 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
+
+            - name: Upload the crash
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: cells-fuzz-${{ matrix.target }}-crash
+                  path: packages/cells-core/fuzz/artifacts/${{ matrix.target }}/
