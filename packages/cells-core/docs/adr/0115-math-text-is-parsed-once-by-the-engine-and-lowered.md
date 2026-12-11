@@ -53,17 +53,17 @@ parse column is from one profiled load, whose timers inflate it.) Parsing is und
 **Per text.** Two corpora (`crates/cells-core/tests/math-corpus/`): every
 distinct text the compile's parser met in `cargo test --workspace` (1,530
 of 23,744 parses; the depth tests' texts of over 3,000 characters left
-out), and the 1,237 texts of the `<math>`, `<number>`, `<point>`,
+out), and the 1,238 texts of the `<math>`, `<number>`, `<point>`,
 `<vector>` and `<coords>` elements of the JavaScript worker's tests, each
 `$ref` spelled as a leaf. Each text parsed 50 times
 (`compile/ir/expr_measure.spec.rs`, `expr_measure_corpora`):
 
 | corpus | parser | p50 | p90 | p99 |
 |---|---|---|---|---|
-| the core's tests | compile (`tokenize` + `Parser`) | 0.32 µs | 0.64 µs | 4.1 µs |
-| | engine (`Engine::parse_tree`) | 2.3 µs | 4.4 µs | 19 µs |
-| the JavaScript tests | compile | 0.31 µs | 0.74 µs | 1.6 µs |
-| | engine | 2.2 µs | 6.6 µs | 15 µs |
+| the core's tests | compile (`tokenize` + `Parser`) | 0.33 µs | 0.62 µs | 2.7 µs |
+| | engine (`Engine::parse_tree`) | 2.3 µs | 4.2 µs | 17 µs |
+| the JavaScript tests | compile | 0.31 µs | 0.69 µs | 1.2 µs |
+| | engine | 2.1 µs | 5.4 µs | 11 µs |
 
 The engine is about seven times slower per text, some 2 µs more.
 Constructing its parser (`TextToAst::new`) costs 14 µs, six parses, so a
@@ -84,7 +84,7 @@ arena. Whatever fills the arena the same way keeps them.
 
 **Where the two readings disagree.** Of the 1,530 texts of the core's tests,
 40 parse differently (one parser refuses what the other reads, or one calls
-numeric what the other calls symbolic); of the 1,237 JavaScript texts, 88:
+numeric what the other calls symbolic); of the 1,238 JavaScript texts, 92:
 
 - *The compile reads words as a product of symbols* (48 JavaScript texts):
   `a implies b`, `not a`, `x elementof R`, `angle ABC`, `vec a`, `60 deg`,
@@ -184,6 +184,10 @@ terms, dropped.
   logic, sets, angles and integrals.
 - Numeric math reads what the engine reads: `$a**2` is a power, `floor 3.9`
   and `max(3 17 5-4)` are calls.
+- A trailing sign is part of a symbol to the engine, as in a letter grade
+  (`A+`): `2+` is the symbol `2+`, symbolic, where the compile refused it as
+  a missing operand. A missing operand elsewhere (`2 + * 3`, `x^()`) is
+  still refused outside a `<math>`'s own text.
 - Nesting deeper than the engine's limit (11 brackets or calls, where the
   compile allowed 128) is refused with the engine's reason. Outside the depth
   tests, the deepest nesting in the core's test corpus is 8 (one text) and in
