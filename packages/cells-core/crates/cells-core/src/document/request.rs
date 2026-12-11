@@ -71,6 +71,20 @@ impl Document {
         self.read_only = read_only;
     }
 
+    /// Submit answers as their responses change, as the host's
+    /// `autoSubmit` flag does: after a tick that changes an answer's
+    /// response to other than what it last submitted, the answer is
+    /// submitted, in the same tick. The current core waits a second for
+    /// more changes first; a grade is the same.
+    pub fn set_auto_submit(&mut self, auto_submit: bool) {
+        self.auto_submit = auto_submit;
+    }
+
+    /// Whether answers submit themselves (`set_auto_submit`).
+    pub fn auto_submit(&self) -> bool {
+        self.auto_submit
+    }
+
     /// Whether the document is read only (`set_read_only`).
     pub fn read_only(&self) -> bool {
         self.read_only

@@ -1690,7 +1690,9 @@ mod tests {
         // mix (D68).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
-        const PLAN_CTX_METHODS: usize = 65;
+        // #2937 added `host_attempts_cap`, the host's `maxNumAttempts`
+        // flag, which a section-wide check work's limit is under.
+        const PLAN_CTX_METHODS: usize = 66;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

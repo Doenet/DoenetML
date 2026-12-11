@@ -34,6 +34,22 @@ import {
  * first: as the JavaScript core debounces its saves. */
 export const STATE_REPORT_DELAY_MS = 1000;
 
+/**
+ * The host's `maxNumAttempts` flag as a number, as the JavaScript core reads
+ * it (#2498): a number or a numeric string caps; `null`, `undefined`, an
+ * empty or non-numeric string cap nothing. The core rounds a fraction down
+ * and takes a negative number as 0.
+ */
+export function attemptsCap(flag: unknown): number | undefined {
+    const n =
+        typeof flag === "number"
+            ? flag
+            : typeof flag === "string" && flag.trim() !== ""
+              ? Number(flag)
+              : NaN;
+    return Number.isNaN(n) ? undefined : n;
+}
+
 export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
     /** Who the reports are about, from `initialize`. */
@@ -69,9 +85,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     /**
      * The variant to load as, the state to restore, and the host's flags.
-     * Of the flags, the cells core takes `readOnly` so far (#2937); it takes
-     * no locale yet. The activity, document and attempt number name the
-     * state a later save reports.
+     * Of the flags, the core takes `readOnly`, `autoSubmit` and
+     * `maxNumAttempts`. It takes no locale yet. The activity, document and
+     * attempt number name the state a later save reports.
      */
     initialize({
         flags,
@@ -103,6 +119,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 variant: requestedVariantIndex,
                 state,
                 readOnly: flags.readOnly === true,
+                autoSubmit: flags.autoSubmit === true,
+                maxNumAttempts: attemptsCap(flags.maxNumAttempts),
             });
         });
     }

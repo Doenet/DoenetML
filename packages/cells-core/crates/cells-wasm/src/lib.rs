@@ -77,7 +77,8 @@ impl Core {
     /// With `state`, `save_state`'s JSON, the document comes back where the
     /// session left it. With `variant`, a variant index as the current
     /// core's `requestedVariantIndex` takes it, the document loads as that
-    /// variant (ADR 0085), whose seed replaces `seed`.
+    /// variant (ADR 0085), whose seed replaces `seed`. `max_num_attempts`
+    /// and `auto_submit` are the host's flags (`LoadOptions`).
     #[wasm_bindgen(constructor)]
     pub fn new(
         dast: Vec<u8>,
@@ -85,6 +86,8 @@ impl Core {
         prune: Option<bool>,
         state: Option<String>,
         variant: Option<f64>,
+        max_num_attempts: Option<f64>,
+        auto_submit: Option<bool>,
     ) -> Result<Core, JsError> {
         let (mut doc, timings) = Document::load_owned(
             dast,
@@ -92,6 +95,8 @@ impl Core {
                 seed: seed.unwrap_or(0.0) as u64,
                 prune: prune.unwrap_or(true),
                 variant,
+                max_num_attempts,
+                auto_submit: auto_submit.unwrap_or(false),
                 ..Default::default()
             },
         )

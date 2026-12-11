@@ -77,6 +77,8 @@ pub struct Document {
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
     read_only: bool,
+    /// The host's `autoSubmit` flag (`set_auto_submit`).
+    auto_submit: bool,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -288,6 +290,7 @@ impl Document {
             loaded,
             recompute: Recompute::default(),
             read_only: false,
+            auto_submit: false,
         }
     }
 

@@ -118,6 +118,18 @@ pub(crate) struct CompileOutput {
 /// For tests, `check_cycles` off skips the cycle and count checks, and
 /// with them the structural depth, and `classify` off makes every port
 /// writable, so every value slot is essential.
+/// What a host sets at load that the compile plans: beside the source and
+/// the seed, the one input a compile has (ADR 0015). A host flag the
+/// planners read; the diagnostics and the version comparison, which are
+/// about the source, plan without one.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct HostSettings {
+    /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
+    /// and each section-wide check work allows at most this many
+    /// submissions; None for no cap.
+    pub(crate) max_num_attempts: Option<f64>,
+}
+
 pub(crate) fn compile(
     dast: Dast,
     check_cycles: bool,
@@ -125,6 +137,7 @@ pub(crate) fn compile(
     prune: bool,
     fold: bool,
     share: bool,
+    host: HostSettings,
 ) -> Result<CompileOutput> {
     let mut list = {
         let _s = crate::trace::span("lint");
@@ -134,7 +147,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, |dast, plans| {
+    let (plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -178,9 +191,15 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
-    if let Ok((_, warnings)) = plan_and_check(dast, &mut list, true, |dast, plans| {
-        stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
-    }) {
+    if let Ok((_, warnings)) = plan_and_check(
+        dast,
+        &mut list,
+        true,
+        HostSettings::default(),
+        |dast, plans| {
+            stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
+        },
+    ) {
         list.extend(warnings);
     }
     crate::diagnostics::sort(&mut list);
@@ -194,15 +213,21 @@ pub(crate) fn signature_renamed(
     dast: &Dast,
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
-    let (_, signature) = plan_and_check(dast, &mut Vec::new(), true, |dast, plans| {
-        let compiled = CompiledRef { dast, plans };
-        let mut g = graph::template_graph_with_parents(compiled)?;
-        graph::check_cycles(&g, compiled)?;
-        let defined = graph::define(&mut g, compiled)?;
-        let mut constants = graph::Constants::new(&g, &defined, compiled);
-        let picks = graph::check_choices(&g, &mut constants, compiled)?;
-        Ok(graph::sign(&g, &defined, compiled, &picks, rename))
-    })?;
+    let (_, signature) = plan_and_check(
+        dast,
+        &mut Vec::new(),
+        true,
+        HostSettings::default(),
+        |dast, plans| {
+            let compiled = CompiledRef { dast, plans };
+            let mut g = graph::template_graph_with_parents(compiled)?;
+            graph::check_cycles(&g, compiled)?;
+            let defined = graph::define(&mut g, compiled)?;
+            let mut constants = graph::Constants::new(&g, &defined, compiled);
+            let picks = graph::check_choices(&g, &mut constants, compiled)?;
+            Ok(graph::sign(&g, &defined, compiled, &picks, rename))
+        },
+    )?;
     Ok(signature)
 }
 
@@ -232,6 +257,7 @@ fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
+    host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::new();
@@ -253,7 +279,7 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share);
+            let planned = Compiler::compile(dast, &boxed, share, host);
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -329,6 +355,7 @@ impl Compiler {
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
         share: bool,
+        host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
@@ -364,6 +391,7 @@ impl Compiler {
             ar,
             boxes,
             work,
+            host,
         );
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Link);

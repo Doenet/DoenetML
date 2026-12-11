@@ -78,11 +78,7 @@ export class CellsSession {
     initialize({
         readOnly = false,
         ...options
-    }: {
-        variant?: number;
-        state?: string;
-        readOnly?: boolean;
-    }) {
+    }: Omit<CellsLoadOptions, "seed"> & { readOnly?: boolean }) {
         this._load = options;
         this._readOnly = readOnly;
     }
@@ -109,6 +105,7 @@ export class CellsSession {
             this.bridge = bridge;
             this._generation = cellsCoreGeneration();
             if (this._readOnly) bridge.setReadOnly(true);
+            bridge.autoSubmit = this._load.autoSubmit ?? false;
             return bridge.flatDast();
         });
     }

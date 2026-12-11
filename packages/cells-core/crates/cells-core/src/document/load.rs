@@ -44,9 +44,29 @@ pub struct LoadOptions {
     /// into one: on by default. Only with the `testing` feature.
     #[cfg(feature = "testing")]
     pub share: bool,
+    /// The host's `maxNumAttempts` flag (#2498): each answer, and each
+    /// container with section-wide check work, allows the smaller of this
+    /// and the author's `maxNumAttempts`, so the flag only lowers a limit.
+    /// A fraction rounds down and a negative number counts as 0; None, NaN
+    /// and infinity cap nothing.
+    pub max_num_attempts: Option<f64>,
+    /// The host's `autoSubmit` flag: a tick that changes what an answer
+    /// would be submitted with submits it, in the same tick
+    /// (`Document::set_auto_submit`).
+    pub auto_submit: bool,
 }
 
 impl LoadOptions {
+    /// The host's cap on submissions as the planners take it
+    /// (`max_num_attempts`, normalized).
+    fn host(&self) -> crate::compile::HostSettings {
+        let max_num_attempts = self
+            .max_num_attempts
+            .filter(|m| !m.is_nan() && *m != f64::INFINITY)
+            .map(|m| m.floor().max(0.0));
+        crate::compile::HostSettings { max_num_attempts }
+    }
+
     /// Whether the compile's check runs: always, outside tests.
     fn checks(&self) -> bool {
         #[cfg(feature = "testing")]
@@ -99,6 +119,8 @@ impl Default for LoadOptions {
             fold: true,
             #[cfg(feature = "testing")]
             share: true,
+            max_num_attempts: None,
+            auto_submit: false,
         }
     }
 }
@@ -258,6 +280,7 @@ impl Document {
                 options.prune,
                 options.folds(),
                 options.shares(),
+                options.host(),
             )?
         };
         // The variant asked for: its seed is the document's (ADR 0085).
@@ -271,6 +294,7 @@ impl Document {
         let mut math = MathStore::default();
         let (built, session, _) = settle(&compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
+        doc.set_auto_submit(options.auto_submit);
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
