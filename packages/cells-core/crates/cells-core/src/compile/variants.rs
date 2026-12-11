@@ -1013,9 +1013,19 @@ impl<'a> Analysis<'a> {
             Some((n_options, exclude, num_to_select, with_replacement, from, step)) => {
                 let left = (n_options - exclude.len() as u64) as f64;
                 let count = if with_replacement || num_to_select == 1 {
-                    left.powi(num_to_select as i32)
+                    // Past `i32::MAX` the power is 0, 1 or infinite as it is there.
+                    left.powi(num_to_select.min(i32::MAX as u32) as i32)
                 } else {
-                    (0..num_to_select).map(|i| left - i as f64).product()
+                    // The falling product, stopped once it is 0 or infinite:
+                    // `numToSelect` may be any `u32`, a billion factors.
+                    let mut count = 1.0;
+                    for i in 0..num_to_select {
+                        count *= left - i as f64;
+                        if !(count.is_finite() && count > 0.0) {
+                            break;
+                        }
+                    }
+                    count
                 };
                 (
                     VKind::Sequence {
