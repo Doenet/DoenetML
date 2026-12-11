@@ -66,6 +66,9 @@ pub enum Divergence {
 /// The first line of the shown state where the two loads differ.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Line {
+    /// Whether every value agrees and only how one is written differs
+    /// (`5` against `3 * 1 + 2`).
+    pub form_only: bool,
     /// The lowered load's line (empty when it has none there).
     pub lowered: String,
     /// The symbolic load's line.
@@ -89,7 +92,8 @@ impl Divergence {
         match self {
             Divergence::Load { .. } => "load",
             Divergence::Diagnostics { .. } => "diagnostics",
-            Divergence::Shown(_) => "shown at load",
+            Divergence::Shown(l) if l.form_only => "shown at load: form",
+            Divergence::Shown(_) => "shown at load: value",
             Divergence::Requestable { .. } => "requestable",
             Divergence::Request {
                 what: RequestDiff::Dropped(..),
@@ -100,9 +104,13 @@ impl Divergence {
                 ..
             } => "request rebuilt",
             Divergence::Request {
+                what: RequestDiff::Shown(l),
+                ..
+            } if l.form_only => "request shown: form",
+            Divergence::Request {
                 what: RequestDiff::Shown(_),
                 ..
-            } => "request shown",
+            } => "request shown: value",
         }
     }
 }
@@ -203,11 +211,15 @@ pub fn compare_with(json: &[u8], requests: bool) -> Vec<Divergence> {
             symbolic: os,
         });
     }
-    if let Some(line) = first_difference(&shown(&lowered), &shown(&symbolic)) {
+    let (at_l, at_s) = (Shown::of(&lowered), Shown::of(&symbolic));
+    if let Some(line) = difference(&at_l, &at_s, &Masked::default()) {
         out.push(Divergence::Shown(line));
     }
     if requests {
-        compare_requests(&lowered, &symbolic, &mut out);
+        // What differs at load would differ after every request: a request
+        // diverges when it makes something else differ.
+        let masked = Masked::of(&at_l, &at_s);
+        compare_requests(&lowered, &symbolic, &masked, &mut out);
     }
     out
 }
@@ -217,11 +229,27 @@ fn named_targets(doc: &Document) -> BTreeMap<String, Vec<CellIdx>> {
     let paths: BTreeMap<CompIdx, String> = tree(doc).into_iter().map(|(p, c)| (c, p)).collect();
     targets(doc)
         .into_iter()
+        // An expression is requested by typing, which `typed` asks as a
+        // student does, not as a number.
+        .filter(|(_, row, _)| {
+            row.rsplit(' ')
+                .next()
+                .is_none_or(|prop| expr_value(prop).is_none())
+        })
+        // A constant cell may be shared with an interactive prop (one
+        // cell per constant), so it is marked interactive for every prop
+        // that holds it; no request changes it.
+        .filter(|(_, _, cells)| !cells.iter().all(|&c| doc.is_const(c)))
         .filter_map(|(c, row, cells)| Some((format!("{} {row}", paths.get(&c)?), cells)))
         .collect()
 }
 
-fn compare_requests(lowered: &Document, symbolic: &Document, out: &mut Vec<Divergence>) {
+fn compare_requests(
+    lowered: &Document,
+    symbolic: &Document,
+    masked: &Masked,
+    out: &mut Vec<Divergence>,
+) {
     let (tl, ts) = (named_targets(lowered), named_targets(symbolic));
     for (target, _) in tl.iter().filter(|(t, _)| !ts.contains_key(*t)) {
         out.push(Divergence::Requestable {
@@ -251,7 +279,7 @@ fn compare_requests(lowered: &Document, symbolic: &Document, out: &mut Vec<Diver
             } else if l.0 != s.0 {
                 Some(RequestDiff::Dropped(l.0, s.0))
             } else {
-                first_difference(&l.2, &s.2).map(RequestDiff::Shown)
+                difference(&l.2, &s.2, masked).map(RequestDiff::Shown)
             };
             if let Some(what) = what {
                 out.push(Divergence::Request {
@@ -262,11 +290,65 @@ fn compare_requests(lowered: &Document, symbolic: &Document, out: &mut Vec<Diver
             }
         }
     }
+    // Typing into each math input, as the bridge sends it.
+    let inputs = |doc: &Document| -> BTreeMap<String, CompIdx> {
+        tree(doc)
+            .into_iter()
+            .filter(|&(_, c)| doc.component_type(c).tag() == "mathInput")
+            .collect()
+    };
+    let (il, is) = (inputs(lowered), inputs(symbolic));
+    for (path, &cl) in &il {
+        let Some(&cs) = is.get(path) else { continue };
+        for &v in &SCALARS {
+            let (l, s) = (typed(lowered, cl, v), typed(symbolic, cs, v));
+            let what = match (&l, &s) {
+                (None, None) => None,
+                (Some(l), Some(s)) if l.1 != s.1 => Some(RequestDiff::Rebuilt(l.1, s.1)),
+                (Some(l), Some(s)) if l.0 != s.0 => Some(RequestDiff::Dropped(l.0, s.0)),
+                (Some(l), Some(s)) => difference(&l.2, &s.2, masked).map(RequestDiff::Shown),
+                // One cannot be typed into: as dropped.
+                (l, s) => Some(RequestDiff::Dropped(l.is_none(), s.is_none())),
+            };
+            if let Some(what) = what {
+                out.push(Divergence::Request {
+                    target: format!("{path} mathInput typed"),
+                    asked: vec![v],
+                    what,
+                });
+            }
+        }
+    }
+}
+
+/// Type the number `v` into math input `c` on a copy of `base`, as the
+/// bridge does (`mathInput.updateValue` in
+/// `packages/doenetml-worker/src/cells/actions.ts`): the number on its
+/// value when its expression is no math cell or is constant, else the
+/// parsed expression on its expression. None when it has no such props
+/// or the text does not parse.
+fn typed(base: &Document, c: CompIdx, v: f64) -> Option<(bool, bool, Shown)> {
+    let mut doc = base.clone();
+    let expr = doc.prop_cells(c, "expr")?.first().copied()?;
+    let request =
+        if doc.value_types.get(expr.index()) != Some(&ValueType::Math) || doc.is_const(expr) {
+            Request {
+                cell: doc.prop_cells(c, "value")?.first().copied()?,
+                value: v,
+            }
+        } else {
+            Request {
+                cell: expr,
+                value: doc.parse_math_for(c, &format!("{v}")).ok()?,
+            }
+        };
+    let tick = doc.request(&[request]);
+    Some((!tick.dropped.is_empty(), tick.rebuilt, Shown::of(&doc)))
 }
 
 /// Ask `want` of `cells` on a copy of `base`: whether the tick dropped a
 /// request, whether it rebuilt, and the shown state after.
-fn ask(base: &Document, cells: &[CellIdx], want: &[f64]) -> (bool, bool, Vec<String>) {
+fn ask(base: &Document, cells: &[CellIdx], want: &[f64]) -> (bool, bool, Shown) {
     let mut doc = base.clone();
     let tick = match *cells {
         [x, y] => doc.request_points(&[PointRequest {
@@ -278,17 +360,71 @@ fn ask(base: &Document, cells: &[CellIdx], want: &[f64]) -> (bool, bool, Vec<Str
             value: want[0],
         }]),
     };
-    (!tick.dropped.is_empty(), tick.rebuilt, shown(&doc))
+    (!tick.dropped.is_empty(), tick.rebuilt, Shown::of(&doc))
 }
 
-fn first_difference(a: &[String], b: &[String]) -> Option<Line> {
+/// The shown state twice: by value, every number as the number it is,
+/// and by form, a value shown through its expression as written.
+pub struct Shown {
+    /// Each value as a number.
+    pub values: Vec<String>,
+    /// Each value as the renderer writes it.
+    pub forms: Vec<String>,
+}
+
+impl Shown {
+    /// The shown state of `doc`.
+    pub fn of(doc: &Document) -> Shown {
+        Shown {
+            values: shown(doc, false),
+            forms: shown(doc, true),
+        }
+    }
+}
+
+/// The first line where `a` and `b` differ: by value, or else by form.
+fn difference(a: &Shown, b: &Shown, masked: &Masked) -> Option<Line> {
+    first_difference(&a.values, &b.values, false, masked)
+        .or_else(|| first_difference(&a.forms, &b.forms, true, masked))
+}
+
+/// The lines, by their component's path (or `text`), that differ at load.
+#[derive(Default)]
+struct Masked(std::collections::HashSet<String>);
+
+impl Masked {
+    fn of(a: &Shown, b: &Shown) -> Masked {
+        let mut keys = std::collections::HashSet::new();
+        for (x, y) in [(&a.values, &b.values), (&a.forms, &b.forms)] {
+            for i in 0..x.len().max(y.len()) {
+                let (l, r) = (x.get(i), y.get(i));
+                if l != r {
+                    keys.extend(l.map(|l| key(l)));
+                    keys.extend(r.map(|r| key(r)));
+                }
+            }
+        }
+        Masked(keys)
+    }
+}
+
+/// A shown line's component path, or `text` for the document's text.
+fn key(line: &str) -> String {
+    line.split(' ').next().unwrap_or_default().to_string()
+}
+
+fn first_difference(a: &[String], b: &[String], form_only: bool, masked: &Masked) -> Option<Line> {
     let n = a.len().max(b.len());
     (0..n).find_map(|i| {
         let (x, y) = (
             a.get(i).cloned().unwrap_or_default(),
             b.get(i).cloned().unwrap_or_default(),
         );
+        if masked.0.contains(&key(&x)) || masked.0.contains(&key(&y)) {
+            return None;
+        }
         (x != y).then_some(Line {
+            form_only,
             lowered: x,
             symbolic: y,
         })
@@ -319,9 +455,11 @@ pub fn tree(doc: &Document) -> Vec<(String, CompIdx)> {
 }
 
 /// What a student sees, one line per rendered component: its rendered
-/// props and scores as shown, and its text children; then the document's
-/// text.
-pub fn shown(doc: &Document) -> Vec<String> {
+/// props and scores, and its text children; then the document's text.
+/// With `forms`, a value shown through its expression is written as the
+/// renderer writes it, the expression when its cell holds one; without,
+/// as its number.
+pub fn shown(doc: &Document, forms: bool) -> Vec<String> {
     let rendered = doc.rendered_components();
     let mut out = Vec::new();
     for (path, c) in tree(doc) {
@@ -329,19 +467,41 @@ pub fn shown(doc: &Document) -> Vec<String> {
         let cells = doc.comp_cells(c);
         let mut line = format!("{path} <{}>", ty.tag());
         let mut any = false;
+        let names: Vec<String> = (0..cells.len())
+            .map(|pi| {
+                doc.components
+                    .shape(c)
+                    .prop_name(cells.len(), pi)
+                    .map(|s| s.to_string())
+                    .unwrap_or_else(|| pi.to_string())
+            })
+            .collect();
         for (pi, &cell) in cells.iter().enumerate() {
             let is_rendered = rendered[c.index()] && ty.is_rendered_prop(cells.len(), pi);
             if !is_rendered && !ty.is_score_prop(pi) {
                 continue;
             }
+            // A value shown through its expression is written once, as
+            // the renderer shows it (`mathLatex`, `exprOrNumberLatex`):
+            // the expression when its cell holds one, else the number.
+            if expr_value(&names[pi]).is_some_and(|v| names.contains(&v)) {
+                continue;
+            }
             any = true;
-            let name = doc
-                .components
-                .shape(c)
-                .prop_name(cells.len(), pi)
-                .map(|s| s.to_string())
-                .unwrap_or_else(|| pi.to_string());
-            let _ = write!(line, " {name}={}", show_cell(doc, cell));
+            let shown = match names
+                .iter()
+                .position(|n| expr_value(n).as_ref() == Some(&names[pi]))
+            {
+                Some(ei)
+                    if forms
+                        && doc.value_types.get(cells[ei].index()) == Some(&ValueType::Math)
+                        && !doc.cells[cells[ei].index()].is_nan() =>
+                {
+                    show_cell(doc, cells[ei])
+                }
+                _ => show_cell(doc, cell),
+            };
+            let _ = write!(line, " {}={shown}", names[pi]);
         }
         if rendered[c.index()] {
             for ch in doc.children(c) {
@@ -355,8 +515,22 @@ pub fn shown(doc: &Document) -> Vec<String> {
             out.push(line);
         }
     }
-    out.push(format!("text {:?}", doc.rendered_text(doc.root)));
+    // The document's text writes each value as the renderer does.
+    if forms {
+        out.push(format!("text {:?}", doc.rendered_text(doc.root)));
+    }
     out
+}
+
+/// The value prop an expression prop is shown in place of: `expr` for
+/// `value`, `radiansExpr` for `radians`.
+fn expr_value(name: &str) -> Option<String> {
+    if name == "expr" {
+        return Some("value".into());
+    }
+    name.strip_suffix("Expr")
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
 }
 
 /// A cell as shown: a math cell's text, a text's string, a number; a number
