@@ -9,6 +9,14 @@
 //! acted in the tick, is pressed as a tick of its own, in document order,
 //! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
 
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -43,6 +51,10 @@ pub struct ActionView<'d> {
     fired: &'d RefCell<Vec<(CompIdx, Event)>>,
 }
 
+#[allow(
+    clippy::indexing_slicing,
+    reason = "`prop` is a position in the component type's table, as the type's own action code names it, and every component an action reads is one of the document's"
+)]
 impl ActionView<'_> {
     /// The current value of prop `prop` (a position in the type's table).
     pub fn value(&self, prop: usize) -> f64 {
@@ -240,7 +252,12 @@ impl Document {
         // Read before the tick, which may rebuild and number the
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
-        let node = self.components.dast_node[comp.index()];
+        let node = self
+            .components
+            .dast_node
+            .get(comp.index())
+            .copied()
+            .unwrap_or(NodeId::NONE);
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         // An `<updateValue>` whose write its target can't take changes
         // nothing, which it says (D85 item 3, `doenet-w0223`).
@@ -337,6 +354,10 @@ impl Document {
     }
 
     /// A component's key across rebuilds.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "`c` and each of its parents are components of the document"
+    )]
     fn key(&self, c: CompIdx) -> Key {
         let scope = self.components.scope[c.index()];
         let (mut k, mut place, mut width) = (c, 0u64, 1u64);
@@ -370,6 +391,10 @@ impl Document {
     }
 
     /// Whether each pressed component's condition holds now.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "a pressed component is one of the document's, and `when` is a prop of its type's table"
+    )]
     fn conditions(&self) -> HashMap<Key, bool> {
         self.pressed
             .iter()
@@ -385,6 +410,10 @@ impl Document {
     /// condition was false `before` it and holds now (one not there before
     /// it, a new iteration's, was not false), and those waiting on an
     /// event in `fired`.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "a link's attribute is a position in its component type's attribute table, as the build recorded it"
+    )]
     fn follow_ups(&self, before: &HashMap<Key, bool>, fired: &HashSet<(Key, Event)>) -> Vec<Key> {
         let now = self.conditions();
         let mut out: Vec<CompIdx> = self
@@ -468,6 +497,10 @@ impl Document {
     /// attribute it does not ignore (`triggerWhenObjectsClicked`, unless it
     /// has a `triggerWhen` or sits in a `<triggerSet>`), as the current
     /// core's `clickTarget` says.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "a link's attribute is a position in its component type's attribute table, as the build recorded it"
+    )]
     pub fn click_target(&self, comp: CompIdx) -> bool {
         let pressed: HashSet<CompIdx> = self.pressed.iter().copied().collect();
         self.components.links.iter().any(|&(c, attr, named)| {
