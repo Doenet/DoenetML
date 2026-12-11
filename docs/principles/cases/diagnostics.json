@@ -377,10 +377,10 @@
         },
         {
             "principle": "DIAGNOSTICS-2.2",
-            "name": "a sampler the DoenetML makes invalid is a warning",
+            "name": "a sampler the DoenetML makes invalid is a warning, and its sample is a blank",
             "doenetML": "<sampleRandomNumbers type=\"gaussian\" standardDeviation=\"-1\"/>",
             "expect": {
-                "shows": "",
+                "shows": "＿",
                 "diagnostics": [
                     {
                         "level": "warning",
@@ -402,10 +402,10 @@
         },
         {
             "principle": "DIAGNOSTICS-2.2",
-            "name": "a sampler an input makes invalid is an info",
+            "name": "a sampler an input makes invalid is an info, and its sample is a blank",
             "doenetML": "<mathInput name=\"s\"/><sampleRandomNumbers type=\"gaussian\" standardDeviation=\"$s\"/>",
             "expect": {
-                "shows": "[]",
+                "shows": "[] ＿",
                 "diagnostics": [
                     {
                         "level": "info",
@@ -821,10 +821,10 @@
         },
         {
             "principle": "DIAGNOSTICS-2.7",
-            "name": "a reference that names nothing on a tag is a box in place of the tag",
+            "name": "a reference that names nothing on a tag: the tag is made with a blank, and its box follows it",
             "doenetML": "<math extend=\"$nothing\"/><p>c</p>",
             "expect": {
-                "shows": "⟦e0104⟧ c",
+                "shows": "＿ ⟦e0104⟧ c",
                 "diagnostics": [
                     {
                         "level": "error",
@@ -834,18 +834,34 @@
                 ]
             },
             "expectedFailures": {
-                "cells": {
-                    "ref": "principles-alignment.md §6.2",
-                    "reason": "the math is made with `＿` and its box follows it"
+                "js": {
+                    "ref": "#2674",
+                    "reason": "a box in place of the math, not the math as `＿` with its box after it"
                 }
             }
         },
         {
             "principle": "DIAGNOSTICS-2.7",
-            "name": "an index past the end of a list whose length can change is no error",
+            "name": "an index past the end of a list whose length can change is an info, not an error",
             "doenetML": "<mathInput name=\"n\" prefill=\"2\"/><repeatForSequence name=\"r\" length=\"$n\" valueName=\"v\"><math>$v</math></repeatForSequence><p>$r[3]</p>",
             "expect": {
-                "shows": "[2] 1 2 ＿"
+                "shows": "[2] 1 2 ＿",
+                "diagnostics": [
+                    {
+                        "level": "info",
+                        "marks": "$r[3]"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1499",
+                    "reason": "no info: an index past an end that can change is silent"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "no info: an index past an end that can change is silent"
+                }
             }
         },
         {
