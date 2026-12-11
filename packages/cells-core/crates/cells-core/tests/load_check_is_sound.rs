@@ -929,6 +929,8 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
                 Err(BuildError::Unchecked(e)) => {
                     panic!("{what}: an error the load did not report: {e}")
                 }
+                // The counts here are small: no document is near the budget.
+                Err(BuildError::TooLarge(e)) => panic!("{what}: over the size budget: {e}"),
             };
             doc.recompute();
             settled = true;
