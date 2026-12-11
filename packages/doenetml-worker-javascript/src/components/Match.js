@@ -29,18 +29,23 @@ export default class Match extends Group {
         const result = await super.createSerializedReplacements(args);
         const matchGroup = args.component.componentIdx;
 
+        const isType = (repl, baseComponentType) =>
+            args.componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: repl.componentType,
+                baseComponentType,
+            });
+
         // A `<match>` with several responses is reported by the `<matching>`,
         // which also sees responses made by a composite inside the match.
         let numResponses = 0;
         for (const repl of result.replacements ?? []) {
             if (
                 typeof repl !== "object" ||
-                (repl.componentType !== "premise" &&
-                    repl.componentType !== "response")
+                (!isType(repl, "premise") && !isType(repl, "response"))
             ) {
                 continue;
             }
-            if (repl.componentType === "response") {
+            if (isType(repl, "response")) {
                 numResponses++;
                 if (numResponses > 1) {
                     continue;

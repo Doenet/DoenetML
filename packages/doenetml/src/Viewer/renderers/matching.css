@@ -82,6 +82,7 @@
     }
 
     .matching-card-dragging {
+        position: relative;
         cursor: grabbing;
         z-index: 10;
         outline: 2px solid var(--canvasText);
@@ -277,6 +278,58 @@
         margin: 0;
         padding: 4px 6px;
         font-style: italic;
+    }
+
+    /* Open mode (cardSort). A pile is named by its number and first card. */
+    .matching-pile-name {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-weight: bold;
+        overflow-wrap: anywhere;
+    }
+
+    /* The zone that starts a new pile is marked by a dashed border and its
+       text, not by color. */
+    .matching-new-pile {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 2.5em;
+        border: 2px dashed var(--canvasText);
+        font-style: italic;
+    }
+
+    /* The text cue inside a drop target, beside its 3 px outline. */
+    .matching-drop-hint {
+        flex: 0 0 auto;
+        display: inline-block;
+        margin-inline-start: auto;
+        padding: 0 4px;
+        border: 1px solid currentColor;
+        border-radius: var(--mainBorderRadius);
+        font-size: 0.9em;
+        font-weight: bold;
+        font-style: normal;
+    }
+
+    .matching-not-placed {
+        margin: 0 0 6px;
+        font-weight: bold;
+    }
+
+    /* Item feedback: an icon and text, so the mark is not color alone. */
+    .matching-feedback {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 4px;
+        border: 1px solid currentColor;
+        border-radius: var(--mainBorderRadius);
+        font-size: 0.9em;
+        font-weight: bold;
     }
 
     .matching-actions {

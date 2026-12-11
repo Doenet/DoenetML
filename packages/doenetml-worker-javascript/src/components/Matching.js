@@ -101,7 +101,7 @@ export function innermostRange(ranges, ind, wanted) {
  * The authored index of the item at display slot `slot` of `order`, or
  * `undefined` for a slot that is not a whole number in range.
  */
-function slotToIndex(slot, order) {
+export function slotToIndex(slot, order) {
     if (!Number.isInteger(slot) || slot < 1 || slot > order.length) {
         return undefined;
     }
@@ -160,6 +160,16 @@ export default class Matching extends BlockScoredComponent {
             highlighted: true,
             description:
                 "Whether the premises and the responses are each displayed in an order randomized per variant. When false they appear in the order written.",
+        };
+
+        attributes.showItemFeedback = {
+            createPrimitiveOfType: "boolean",
+            createStateVariable: "showItemFeedback",
+            defaultValue: false,
+            public: true,
+            highlighted: true,
+            description:
+                "Whether, after Check Work, to mark each item that needs another look (without saying where it goes). Marks clear as soon as anything is moved.",
         };
 
         attributes.allowMultipleMatches = {
@@ -221,6 +231,9 @@ export default class Matching extends BlockScoredComponent {
 
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
+
+        // The tag the diagnostics name: `matching`, or a subclass's.
+        const componentType = this.componentType;
 
         Object.assign(
             stateVariableDefinitions,
@@ -294,7 +307,7 @@ export default class Matching extends BlockScoredComponent {
                             type: "accessibility",
                             level: 1,
                             code: "doenet-a0003",
-                            args: { component: "matching" },
+                            args: { component: componentType },
                         }),
                     );
                 }
@@ -318,7 +331,7 @@ export default class Matching extends BlockScoredComponent {
                     includeAllChildren: true,
                 },
             }),
-            definition({ dependencyValues }) {
+            definition({ dependencyValues, componentInfoObjects }) {
                 // Every child is sent to the renderer, which places only the
                 // premises and responses (by their slot child indices) and
                 // the description. The positions found here are positions in
@@ -333,12 +346,19 @@ export default class Matching extends BlockScoredComponent {
                         ? child.componentType
                         : undefined,
                 );
+                // By inheritance, so a `<card>` counts as a premise.
+                const isType = (type, baseComponentType) =>
+                    typeof type === "string" &&
+                    componentInfoObjects.isInheritedComponentType({
+                        inheritedComponentType: type,
+                        baseComponentType,
+                    });
                 const descriptionChildInd = types.lastIndexOf("description");
                 const premiseChildIndices = types.flatMap((type, ind) =>
-                    type === "premise" ? [ind] : [],
+                    isType(type, "premise") ? [ind] : [],
                 );
                 const responseChildIndices = types.flatMap((type, ind) =>
-                    type === "response" ? [ind] : [],
+                    isType(type, "response") ? [ind] : [],
                 );
 
                 return {
@@ -462,6 +482,7 @@ export default class Matching extends BlockScoredComponent {
                         codedDiagnostic({
                             type: "warning",
                             code: "doenet-w0241",
+                            args: { component: componentType },
                         }),
                     );
                 }
@@ -866,7 +887,7 @@ export default class Matching extends BlockScoredComponent {
                         codedDiagnostic({
                             type: "info",
                             code: "doenet-i0007",
-                            args: { component: "matching" },
+                            args: { component: componentType },
                         }),
                     );
                 }
@@ -1249,6 +1270,119 @@ export default class Matching extends BlockScoredComponent {
             },
         };
 
+        // The premises to mark "Check this item" after Check Work, by
+        // authored index, from the submitted responses only: each matched
+        // premise whose score is below 1, i.e. whose submitted response
+        // indices are not exactly its correct ones. Indices, not texts, so
+        // two responses with the same text, or with no text, are told
+        // apart. An unmatched premise is never marked: that would tell
+        // which premises are distractors. `<cardSort>` overrides this.
+        stateVariableDefinitions.submittedItemsToCheck = {
+            returnDependencies: () => ({
+                submittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedResponses",
+                },
+                correctMatches: {
+                    dependencyType: "stateVariable",
+                    variableName: "correctMatches",
+                },
+                activePremiseIndices: {
+                    dependencyType: "stateVariable",
+                    variableName: "activePremiseIndices",
+                },
+            }),
+            definition({ dependencyValues }) {
+                const { submittedResponses, correctMatches } = dependencyValues;
+                const sorted = (list) => [...list].sort((a, b) => a - b);
+                const submittedItemsToCheck = [];
+                if (submittedResponses.length === correctMatches.length) {
+                    for (const p of dependencyValues.activePremiseIndices) {
+                        const submitted = submittedResponses[p - 1];
+                        if (
+                            !Array.isArray(submitted) ||
+                            submitted.length === 0
+                        ) {
+                            continue;
+                        }
+                        const given = sorted(submitted);
+                        const correct = sorted(correctMatches[p - 1] ?? []);
+                        if (
+                            given.length !== correct.length ||
+                            given.some((r, ind) => r !== correct[ind])
+                        ) {
+                            submittedItemsToCheck.push(p);
+                        }
+                    }
+                }
+                return { setValue: { submittedItemsToCheck } };
+            },
+        };
+
+        // The renderer's item feedback: the display slots of the premises
+        // to mark, and how many. Empty unless `showItemFeedback`,
+        // `showCorrectness`, not `handGraded`, a submission exists and
+        // nothing has changed since (`justSubmitted`), so any move clears
+        // every mark.
+        stateVariableDefinitions.itemFeedback = {
+            forRenderer: true,
+            additionalStateVariablesDefined: [
+                { variableName: "numItemFeedback", forRenderer: true },
+            ],
+            returnDependencies: () => ({
+                showItemFeedback: {
+                    dependencyType: "stateVariable",
+                    variableName: "showItemFeedback",
+                },
+                showCorrectness: {
+                    dependencyType: "stateVariable",
+                    variableName: "showCorrectness",
+                },
+                handGraded: {
+                    dependencyType: "stateVariable",
+                    variableName: "handGraded",
+                },
+                numSubmissions: {
+                    dependencyType: "stateVariable",
+                    variableName: "numSubmissions",
+                },
+                justSubmitted: {
+                    dependencyType: "stateVariable",
+                    variableName: "justSubmitted",
+                },
+                premiseOrder: {
+                    dependencyType: "stateVariable",
+                    variableName: "premiseOrder",
+                },
+                submittedItemsToCheck: {
+                    dependencyType: "stateVariable",
+                    variableName: "submittedItemsToCheck",
+                },
+            }),
+            definition({ dependencyValues }) {
+                let itemFeedback = [];
+                if (
+                    dependencyValues.showItemFeedback &&
+                    dependencyValues.showCorrectness &&
+                    !dependencyValues.handGraded &&
+                    dependencyValues.numSubmissions > 0 &&
+                    dependencyValues.justSubmitted
+                ) {
+                    const { premiseOrder } = dependencyValues;
+                    itemFeedback = dependencyValues.submittedItemsToCheck
+                        .map((p) => premiseOrder.indexOf(p) + 1)
+                        .filter((slot) => slot > 0)
+                        .sort((a, b) => a - b);
+                }
+                return {
+                    setValue: {
+                        itemFeedback,
+                        numItemFeedback: itemFeedback.length,
+                    },
+                };
+            },
+        };
+
         stateVariableDefinitions.showCheckWork = {
             forRenderer: true,
             returnDependencies: () => ({
@@ -1489,16 +1623,24 @@ export default class Matching extends BlockScoredComponent {
         let numPremises = 0;
         let numResponses = 0;
 
+        // By inheritance, so a `<card>` counts as a premise and a `<pile>`
+        // as a `<match>`.
+        const isType = (child, baseComponentType) =>
+            componentInfoObjects.isInheritedComponentType({
+                inheritedComponentType: child.componentType,
+                baseComponentType,
+            });
+
         function visit(children, insideMatch) {
             for (const child of children ?? []) {
                 if (typeof child === "string") {
                     continue;
                 }
-                if (child.componentType === "premise") {
+                if (isType(child, "premise")) {
                     numPremises++;
-                } else if (child.componentType === "response") {
+                } else if (isType(child, "response")) {
                     numResponses++;
-                } else if (child.componentType === "match" && !insideMatch) {
+                } else if (isType(child, "match") && !insideMatch) {
                     if (!visit(child.children, true)) {
                         return false;
                     }

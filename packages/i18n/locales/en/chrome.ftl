@@ -174,6 +174,65 @@ matching-pending-check-blocked = Items with a choice that isn't applied yet: { $
 # The accessible name of the list of items placed under the match with
 # letter badge $letter.
 matching-placed-list-label = Items matched to { $letter }
+# Item feedback after Check Work (only when the author turns it on): a mark
+# inside each matched item that needs another look. It never says where the
+# item goes. -item-name is how a marked item is named on its controls; $item
+# is the item's text, followed by the mark (matching-feedback-check-item).
+matching-feedback-check-item = Check this item
+matching-feedback-item-name = { $item } (Check this item)
+# Announced after Check Work; $count is the number of marked items.
+# Written with the number last, so that no language needs a plural form.
+matching-feedback-summary = Items marked Check this item: { $count }.
+
+## The controls of a `<cardSort>`, where the reader sorts cards into piles of
+## their own making. The piles have no labels: each is named by its number
+## and its first card. $card and $onto are the plain text of a card, $number a
+## pile's number, and $list the heading of the cards not yet in a pile
+## (author-set, "Cards" by default).
+cardsort-default-name = Sort the cards
+# Names a card whose content has no text (an image or a graph); $number is the
+# number shown on the card.
+cardsort-card-fallback = card { $number }
+cardsort-instructions = Every card must go in a pile. A card that goes with no other gets a pile of its own. Drag a card onto another card, onto a pile or onto New pile, or choose a pile in the list on the card and press Move.
+# Shown only when the author asks for it; $count is the number of piles in
+# the correct sorting. Written with the number last, so that no language needs
+# a plural form.
+cardsort-num-piles-hint = Number of piles to make: { $count }.
+# A pile's name, used in its heading, in the lists of piles and in
+# announcements. $card is the pile's first card (cut at 40 characters) and
+# $more the number of its other cards.
+cardsort-pile-name =
+    { $more ->
+        [0] Pile { $number }: { $card }
+       *[other] Pile { $number }: { $card } and { $more } more
+    }
+# Options in the list on each card.
+cardsort-option-pool = { $list } (no pile)
+cardsort-option-new-pile = New pile
+# The drop zone, always the last of the piles, that starts a new pile.
+cardsort-new-pile-zone = New pile
+# Shown inside whatever a dragged card would be dropped on.
+cardsort-drop-hint = Drop here
+cardsort-remove = Put { $card } back in { $list }
+cardsort-pool-empty = All cards are in piles.
+# Shown and announced after Check Work while cards are left out of every pile.
+# $count is how many; written with the number last, so that no language needs
+# a plural form.
+cardsort-not-placed = Cards not in a pile: { $count }.
+cardsort-announce-moved = { $card } put in { $pile }.
+cardsort-announce-new-pile = { $card } put in a new pile, Pile { $number }.
+cardsort-announce-new-pile-with = { $card } and { $onto } put in a new pile, Pile { $number }.
+cardsort-announce-returned = { $card } returned to { $list }.
+# Appended to the message about a move that left a pile with no cards.
+cardsort-announce-pile-removed = Pile { $number } is empty and was removed.
+cardsort-announce-reset = All cards returned to { $list }.
+cardsort-feedback-check-card = Check this card
+# How a marked card is named on its controls; $card is the card's text,
+# followed by the mark (cardsort-feedback-check-card).
+cardsort-feedback-card-name = { $card } (Check this card)
+# Announced after Check Work; $count is the number of marked cards.
+# Written with the number last, so that no language needs a plural form.
+cardsort-feedback-summary = Cards marked Check this card: { $count }.
 
 # Caption above the table a `<summaryStatistics>` renders. It used to name the
 # data column being summarized; the statistics now come from values written in

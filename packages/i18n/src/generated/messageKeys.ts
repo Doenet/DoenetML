@@ -77,6 +77,30 @@ export type MessageKey =
     | "matching-pending-move"
     | "matching-pending-check-blocked"
     | "matching-placed-list-label"
+    | "matching-feedback-check-item"
+    | "matching-feedback-item-name"
+    | "matching-feedback-summary"
+    | "cardsort-default-name"
+    | "cardsort-card-fallback"
+    | "cardsort-instructions"
+    | "cardsort-num-piles-hint"
+    | "cardsort-pile-name"
+    | "cardsort-option-pool"
+    | "cardsort-option-new-pile"
+    | "cardsort-new-pile-zone"
+    | "cardsort-drop-hint"
+    | "cardsort-remove"
+    | "cardsort-pool-empty"
+    | "cardsort-not-placed"
+    | "cardsort-announce-moved"
+    | "cardsort-announce-new-pile"
+    | "cardsort-announce-new-pile-with"
+    | "cardsort-announce-returned"
+    | "cardsort-announce-pile-removed"
+    | "cardsort-announce-reset"
+    | "cardsort-feedback-check-card"
+    | "cardsort-feedback-card-name"
+    | "cardsort-feedback-summary"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -176,6 +200,8 @@ export type MessageKey =
     | "answer-submit-label-no-correctness"
     | "matching-premises-label"
     | "matching-responses-label"
+    | "cardsort-pool-label"
+    | "cardsort-piles-label"
     | "section-name.activity"
     | "section-name.aside"
     | "section-name.cascade"
@@ -495,6 +521,13 @@ export type MessageKey =
     | "matching-group-multiple-responses"
     | "matching-nested-match"
     | "matching-all-premises-hidden"
+    | "cardsort-no-cards"
+    | "cardsort-no-piles"
+    | "cardsort-empty-pile"
+    | "cardsort-non-card-in-pile"
+    | "cardsort-nested-pile"
+    | "cardsort-indistinguishable-cards"
+    | "cardsort-response-in-pile"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -901,6 +934,30 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-pending-move",
     "matching-pending-check-blocked",
     "matching-placed-list-label",
+    "matching-feedback-check-item",
+    "matching-feedback-item-name",
+    "matching-feedback-summary",
+    "cardsort-default-name",
+    "cardsort-card-fallback",
+    "cardsort-instructions",
+    "cardsort-num-piles-hint",
+    "cardsort-pile-name",
+    "cardsort-option-pool",
+    "cardsort-option-new-pile",
+    "cardsort-new-pile-zone",
+    "cardsort-drop-hint",
+    "cardsort-remove",
+    "cardsort-pool-empty",
+    "cardsort-not-placed",
+    "cardsort-announce-moved",
+    "cardsort-announce-new-pile",
+    "cardsort-announce-new-pile-with",
+    "cardsort-announce-returned",
+    "cardsort-announce-pile-removed",
+    "cardsort-announce-reset",
+    "cardsort-feedback-check-card",
+    "cardsort-feedback-card-name",
+    "cardsort-feedback-summary",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",
@@ -1000,6 +1057,8 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "answer-submit-label-no-correctness",
     "matching-premises-label",
     "matching-responses-label",
+    "cardsort-pool-label",
+    "cardsort-piles-label",
     "section-name.activity",
     "section-name.aside",
     "section-name.cascade",
@@ -1319,6 +1378,13 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "matching-group-multiple-responses",
     "matching-nested-match",
     "matching-all-premises-hidden",
+    "cardsort-no-cards",
+    "cardsort-no-piles",
+    "cardsort-empty-pile",
+    "cardsort-non-card-in-pile",
+    "cardsort-nested-pile",
+    "cardsort-indistinguishable-cards",
+    "cardsort-response-in-pile",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",
