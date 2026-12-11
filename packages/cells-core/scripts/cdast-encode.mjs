@@ -22,7 +22,69 @@
 // (`crates/cells-core/tests/wire.rs`). Node ids feed `<select>`'s choice, so
 // the numbering is part of a document's behaviour.
 
-export function encodeDast(dast) {
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+
+/** The length of `s` in UTF-8, as `TextEncoder` writes it (a lone surrogate
+ * as U+FFFD, three bytes). */
+function utf8Length(s) {
+    let len = 0;
+    for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        if (c < 0x80) len += 1;
+        else if (c < 0x800) len += 2;
+        else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+            const d = s.charCodeAt(i + 1);
+            if (d >= 0xdc00 && d <= 0xdfff) {
+                len += 4;
+                i++;
+            } else len += 3;
+        } else len += 3;
+    }
+    return len;
+}
+
+/** A column of the wire format: a typed array that grows as it is
+ * pushed to, so a document of 10,000 elements makes a few dozen arrays
+ * rather than one per value (#3026). */
+class Column {
+    constructor(Type = Uint32Array) {
+        this.a = new Type(256);
+        this.length = 0;
+    }
+    push(v) {
+        if (this.length === this.a.length) {
+            const grown = new this.a.constructor(this.a.length * 2);
+            grown.set(this.a);
+            this.a = grown;
+        }
+        this.a[this.length++] = v;
+    }
+    /** The values pushed. */
+    view() {
+        return this.a.subarray(0, this.length);
+    }
+}
+
+/** Thrown by a walk under `refuseParserErrors` at the first error node. */
+const PARSER_ERROR = Symbol("parser error");
+
+/**
+ * The binary wire format of `dast`. The format carries no parser error
+ * node's message (`Dast`'s `parse_errors`, ADR 0096), so a DAST holding one
+ * loads with less from it than from JSON: under `refuseParserErrors` the
+ * walk stops at the first such node and returns `null`, for the caller to
+ * send JSON instead.
+ */
+export function encodeDast(dast, { refuseParserErrors = false } = {}) {
+    try {
+        return encode(dast, refuseParserErrors);
+    } catch (e) {
+        if (e === PARSER_ERROR) return null;
+        throw e;
+    }
+}
+
+function encode(dast, refuseParserErrors) {
     const strings = [];
     const intern = new Map();
     const str = (s) => {
@@ -34,22 +96,23 @@ export function encodeDast(dast) {
         }
         return id;
     };
-    const kind = [],
-        nstr = [],
-        aStart = [],
-        aCount = [],
-        cStart = [],
-        cCount = [];
-    const attrName = [],
-        attrCStart = [],
-        attrCCount = [];
-    const children = [],
-        path = [],
-        pathIStart = [],
-        pathICount = [],
-        idxCStart = [],
-        idxCCount = [];
+    const kind = new Column(Uint8Array),
+        nstr = new Column(),
+        aStart = new Column(),
+        aCount = new Column(),
+        cStart = new Column(),
+        cCount = new Column();
+    const attrName = new Column(),
+        attrCStart = new Column(),
+        attrCCount = new Column();
+    const children = new Column(),
+        path = new Column(),
+        pathIStart = new Column(),
+        pathICount = new Column(),
+        idxCStart = new Column(),
+        idxCCount = new Column();
 
+    const stack = [];
     function pushNode(k, s) {
         kind.push(k);
         nstr.push(s);
@@ -60,16 +123,16 @@ export function encodeDast(dast) {
         return kind.length - 1;
     }
     function setChildren(id, kids) {
-        cStart[id] = children.length;
-        cCount[id] = kids.length;
+        cStart.a[id] = children.length;
+        cCount.a[id] = kids.length;
         for (const k of kids) children.push(k);
     }
     /** An element of the tag `name`, after its attributes' children and
      * its children. */
     function writeElement(name, attrs, kids) {
         const id = pushNode(0, name);
-        aStart[id] = attrName.length;
-        aCount[id] = attrs.length;
+        aStart.a[id] = attrName.length;
+        aCount.a[id] = attrs.length;
         for (const [name, attrKids] of attrs) {
             attrName.push(name);
             attrCStart.push(children.length);
@@ -90,8 +153,8 @@ export function encodeDast(dast) {
     /** A macro of `parts`, after their index nodes. */
     function writeMacro(parts) {
         const id = pushNode(2, 0);
-        aStart[id] = path.length;
-        aCount[id] = parts.length;
+        aStart.a[id] = path.length;
+        aCount.a[id] = parts.length;
         for (const p of parts) {
             path.push(p.name);
             pathIStart.push(idxCStart.length);
@@ -111,12 +174,57 @@ export function encodeDast(dast) {
                 // its children, and the element itself last (its id after theirs);
                 // the attribute ranges are recorded after the recursion so each
                 // element's attributes stay contiguous.
+                // The ids pass through `stack`, not an array per element
+                // (#3026): each attribute's name and child count, then its
+                // children's ids, then the element's children's ids. A
+                // nested element pushes above them and leaves the stack as
+                // it found it.
                 const name = str(n.name ?? "");
-                const attrs = Object.entries(n.attributes ?? {}).map(
-                    ([name, a]) => [str(name), (a.children ?? []).map(node)],
-                );
-                const kids = (n.children ?? []).map(node);
-                return writeElement(name, attrs, kids);
+                const base = stack.length;
+                let nAttrs = 0;
+                const attributes = n.attributes;
+                if (attributes) {
+                    for (const key in attributes) {
+                        const header = stack.length;
+                        stack.push(str(key), 0);
+                        const attrKids = attributes[key].children;
+                        if (attrKids) {
+                            for (let i = 0; i < attrKids.length; i++) {
+                                stack.push(node(attrKids[i]));
+                            }
+                        }
+                        stack[header + 1] = stack.length - header - 2;
+                        nAttrs++;
+                    }
+                }
+                const kidsStart = stack.length;
+                const kids = n.children;
+                if (kids) {
+                    for (let i = 0; i < kids.length; i++) {
+                        stack.push(node(kids[i]));
+                    }
+                }
+                const id = pushNode(0, name);
+                aStart.a[id] = attrName.length;
+                aCount.a[id] = nAttrs;
+                let p = base;
+                for (let k = 0; k < nAttrs; k++) {
+                    const count = stack[p + 1];
+                    attrName.push(stack[p]);
+                    attrCStart.push(children.length);
+                    attrCCount.push(count);
+                    for (let j = 0; j < count; j++) {
+                        children.push(stack[p + 2 + j]);
+                    }
+                    p += 2 + count;
+                }
+                cStart.a[id] = children.length;
+                cCount.a[id] = stack.length - kidsStart;
+                for (let j = kidsStart; j < stack.length; j++) {
+                    children.push(stack[j]);
+                }
+                stack.length = base;
+                return id;
             }
             case "text":
                 return pushNode(1, str(n.value ?? ""));
@@ -144,6 +252,9 @@ export function encodeDast(dast) {
                 return writeElement(name, attrs, []);
             }
             default: {
+                if (refuseParserErrors && n.type === "error") {
+                    throw PARSER_ERROR;
+                }
                 // Other nodes carry no string, but `Dast::from_json` interns any
                 // `name` or `value` it meets, so the tables stay identical.
                 if (typeof n.name === "string") str(n.name);
@@ -155,14 +266,15 @@ export function encodeDast(dast) {
     const root = pushNode(0, str(""));
     setChildren(root, (dast.children ?? []).map(node));
 
-    const enc = new TextEncoder();
-    const encoded = strings.map((s) => enc.encode(s));
+    // The strings' UTF-8 lengths, then the strings themselves encoded in
+    // one call into their place in the buffer: a `TextEncoder.encode` per
+    // string cost more than everything else at 10,000 elements (#3026).
     const offsets = new Uint32Array(strings.length + 1);
     let total = 0;
-    encoded.forEach((b, i) => {
+    for (let i = 0; i < strings.length; i++) {
         offsets[i] = total;
-        total += b.length;
-    });
+        total += utf8Length(strings[i]);
+    }
     offsets[strings.length] = total;
     const pad4 = (n) => (n + 3) & ~3;
     const n = kind.length;
@@ -178,37 +290,47 @@ export function encodeDast(dast) {
         path.length * 4 * 3 +
         idxCStart.length * 4 * 2;
     const buf = new ArrayBuffer(size);
-    const dv = new DataView(buf);
     const u8 = new Uint8Array(buf);
-    let pos = 0;
-    u8.set([0x43, 0x44, 0x53, 0x54], 0);
-    pos = 4; // "CDST"
-    for (const v of [
-        2,
-        strings.length,
-        total,
-        n,
-        attrName.length,
-        children.length,
-        path.length,
-        idxCStart.length,
-    ]) {
-        dv.setUint32(pos, v, true);
-        pos += 4;
-    }
-    const putU32s = (arr) => {
-        for (let i = 0; i < arr.length; i++) {
-            dv.setUint32(pos, arr[i], true);
-            pos += 4;
+    // Every u32 run starts at a multiple of 4, so a `Uint32Array` over the
+    // buffer writes it, in the host's byte order: little-endian, as the
+    // wire format is, on every wasm host. A `DataView` writes it elsewhere.
+    const u32 = new Uint32Array(buf, 0, size >> 2);
+    const dv = new DataView(buf);
+    const put = (arr, at) => {
+        if (LITTLE_ENDIAN) {
+            u32.set(arr, at >> 2);
+        } else {
+            for (let i = 0; i < arr.length; i++) {
+                dv.setUint32(at + 4 * i, arr[i], true);
+            }
         }
     };
-    putU32s(offsets);
-    for (const b of encoded) {
-        u8.set(b, pos);
-        pos += b.length;
+    u8.set([0x43, 0x44, 0x53, 0x54], 0); // "CDST"
+    put(
+        [
+            2,
+            strings.length,
+            total,
+            n,
+            attrName.length,
+            children.length,
+            path.length,
+            idxCStart.length,
+        ],
+        4,
+    );
+    let pos = 36;
+    put(offsets, pos);
+    pos += offsets.byteLength;
+    const written = new TextEncoder().encodeInto(
+        strings.join(""),
+        u8.subarray(pos, pos + total),
+    ).written;
+    if (written !== total) {
+        throw Error("the strings did not encode to their measured length");
     }
-    pos = pad4(pos);
-    u8.set(kind, pos);
+    pos = pad4(pos + total);
+    u8.set(kind.view(), pos);
     pos = pad4(pos + n);
     for (const arr of [
         nstr,
@@ -225,7 +347,9 @@ export function encodeDast(dast) {
         pathICount,
         idxCStart,
         idxCCount,
-    ])
-        putU32s(arr);
+    ]) {
+        put(arr.view(), pos);
+        pos += arr.length * 4;
+    }
     return u8;
 }
