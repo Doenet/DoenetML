@@ -7,7 +7,7 @@ import { levelFromSource } from "../utils/decidedByDoenetML";
 import { evaluateToNumber, isNumericConstant } from "../utils/math";
 
 /**
- * The iterates of a function: a collection (COLL-1, D41 decision 5), so a
+ * The iterates of a function: a collection (LISTS-1.3, D41 decision 5), so a
  * list component (`ValueListComponent`) of maths, shown as its iterates
  * separated by commas. `$fi[2]` is the second iterate, a property after it
  * applies to each iterate, and `numItems` is the number of iterates.
@@ -78,7 +78,7 @@ export default class FunctionIterates extends ValueListComponent {
                 },
                 // whether the function is written in the DoenetML, so one
                 // whose inputs and outputs don't match is a warning, or comes
-                // from values that can change, so it is an info (DIAG-2)
+                // from values that can change, so it is an info (DIAGNOSTICS-2.2)
                 functionDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
                     attributeNames: ["function"],

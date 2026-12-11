@@ -768,7 +768,7 @@ export default class Line extends GraphicalComponent {
                         // whether the equation is written in the DoenetML,
                         // so one that is not linear is a warning, or comes
                         // from values that can change, so it is an info
-                        // (DIAG-2)
+                        // (DIAGNOSTICS-2.2)
                         equationDecidedByDoenetML: {
                             dependencyType: "decidedByDoenetML",
                             attributeNames: ["equation", "variables"],
@@ -1378,7 +1378,7 @@ export default class Line extends GraphicalComponent {
                 if (stateValues.equationIdentity === null) {
                     // whether the points are written in the DoenetML, so a
                     // line they don't determine is a warning, or come from
-                    // values that can change, so it is an info (DIAG-2)
+                    // values that can change, so it is an info (DIAGNOSTICS-2.2)
                     dependencies.pointsDecidedByDoenetML = {
                         dependencyType: "decidedByDoenetML",
                         attributeNames: [

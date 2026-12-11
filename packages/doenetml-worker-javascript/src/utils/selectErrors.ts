@@ -48,12 +48,12 @@ export type SelectErrorState = {
 
 /**
  * The pair for a select that cannot select. A failure to select is always an
- * error (D39, SEL-5): what a select chooses from is either decided by the
+ * error (D39, CHOICES-2.5): what a select chooses from is either decided by the
  * DoenetML, the same in every variant, or proven at load to allow a
  * selection over every value it can take (`choiceFeasibilityAtLoad.ts`), and
- * it never changes (SEL-1). So a select that fails after the document has
+ * it never changes (CHOICES-2.1). So a select that fails after the document has
  * loaded is a bug, a failure the load-time check missed, and is handled as
- * any error after load is (DIAG-7, `errorsAfterLoad`): an assertion in tests,
+ * any error after load is (DIAGNOSTICS-1.1, `errorsAfterLoad`): an assertion in tests,
  * a warning with a blank in a browser.
  *
  * Takes the code as a named property rather than positionally: `lint:i18n`
@@ -353,7 +353,7 @@ const NO_DRAW = Symbol("a probe selection does not draw");
  * every variant, in place of the choices. The probe stops at the first
  * draw, so a failure must be found before any draw (`doenet-e0045` of a
  * `<selectFromSequence>`, and whether any valid combination exists,
- * `validCombinations.ts`). A select never fails by drawing (SEL-4).
+ * `validCombinations.ts`). A select never fails by drawing (CHOICES-2.4).
  *
  * @param rngKey The dependency `select` draws from.
  * @param takeRequested The selection result for nonempty `requested`.

@@ -4457,7 +4457,7 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "change point dimensions",
-        { tags: [...principle("INT-1"), "internal"] },
+        { tags: [...principle("INTERACTION-1.1"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4793,7 +4793,7 @@ describe("Point tag tests @group4", async () => {
 
             // can't decrease dimension from inverse direction: the edit snaps
             // back, rather than keeping the coordinates past those typed
-            // (INT-1, D85 item 6)
+            // (INTERACTION-1.1, D85 item 6)
             await updateMathInputValue({
                 componentIdx: await resolvePathToNodeIdx("coords1b"),
                 latex: "(u,v)",
@@ -4828,7 +4828,7 @@ describe("Point tag tests @group4", async () => {
             await check_items(["p", "q"]);
 
             // can't increase dimension from inverse direction: the edit snaps
-            // back, rather than keeping the first coordinates typed (INT-1,
+            // back, rather than keeping the first coordinates typed (INTERACTION-1.1,
             // D85 item 6)
             await updateMathInputValue({
                 componentIdx: await resolvePathToNodeIdx("coords1b"),
@@ -5495,7 +5495,7 @@ describe("Point tag tests @group4", async () => {
         ).eqls([7]);
     });
 
-    it("display digits propagates", { tags: ["internal"] }, async () => {
+    it("display digits propagates", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="pP"><point displayDigits="2" name="P">(32.252609, 0.0672854, 5)</point></p>

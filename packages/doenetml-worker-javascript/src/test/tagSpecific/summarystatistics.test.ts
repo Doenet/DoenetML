@@ -341,22 +341,29 @@ describe("summaryStatistics tag tests @group4", async () => {
             ]);
         });
 
-        it("honors a named selection, in the canonical order", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "honors a named selection, in the canonical order",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="median mean">
       <number>1</number><number>2</number>
     </summaryStatistics>
     `);
 
-            // The order is the one the statistics are declared in, not the
-            // order they were asked for, so two documents asking for the same
-            // set read the same way.
-            expect(sv.statisticsToDisplay).eqls(["mean", "median"]);
-            // The renderer keeps no list of its own: it draws one column per
-            // key of `summaryStatistics`, in the order it finds them, so that
-            // order is what the reader sees.
-            expect(Object.keys(sv.summaryStatistics)).eqls(["mean", "median"]);
-        });
+                // The order is the one the statistics are declared in, not the
+                // order they were asked for, so two documents asking for the same
+                // set read the same way.
+                expect(sv.statisticsToDisplay).eqls(["mean", "median"]);
+                // The renderer keeps no list of its own: it draws one column per
+                // key of `summaryStatistics`, in the order it finds them, so that
+                // order is what the reader sees.
+                expect(Object.keys(sv.summaryStatistics)).eqls([
+                    "mean",
+                    "median",
+                ]);
+            },
+        );
 
         it("adds to the default selection rather than replacing it", async () => {
             const sv = await statisticsOf(`
@@ -420,41 +427,49 @@ describe("summaryStatistics tag tests @group4", async () => {
             ]);
         });
 
-        it("shows every statistic for `all`", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "shows every statistic for `all`",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="all">
       <number>1</number><number>2</number><number>6</number>
     </summaryStatistics>
     `);
 
-            expect(sv.statisticsToDisplay).toContain("variance");
-            expect(sv.statisticsToDisplay).toContain("range");
-            expect(sv.statisticsToDisplay).toContain("sum");
+                expect(sv.statisticsToDisplay).toContain("variance");
+                expect(sv.statisticsToDisplay).toContain("range");
+                expect(sv.statisticsToDisplay).toContain("sum");
 
-            // `summaryStatistics` is what the table renders, so its entries are
-            // display strings; the numbers themselves are the public
-            // properties beside it.
-            expect(sv.summaryStatistics.sum).eq("9");
-            expect(sv.summaryStatistics.range).eq("5");
-            expect(sv.sum).eq(9);
-            expect(sv.range).eq(5);
-        });
+                // `summaryStatistics` is what the table renders, so its entries are
+                // display strings; the numbers themselves are the public
+                // properties beside it.
+                expect(sv.summaryStatistics.sum).eq("9");
+                expect(sv.summaryStatistics.range).eq("5");
+                expect(sv.sum).eq(9);
+                expect(sv.range).eq(5);
+            },
+        );
 
-        it("rounds the displayed values but not the count", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "rounds the displayed values but not the count",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="mean" displayDigits="3">
       <number>1</number><number>2</number><number>2</number>
     </summaryStatistics>
     `);
 
-            expect(sv.summaryStatistics.mean).eq("1.67");
-            // The state variable keeps full precision; what an author sees
-            // from `$s.mean` is rounded, since the reference carries the
-            // same display setting the table does.
-            expect(sv.mean).closeTo(5 / 3, 1e-12);
-        });
+                expect(sv.summaryStatistics.mean).eq("1.67");
+                // The state variable keeps full precision; what an author sees
+                // from `$s.mean` is rounded, since the reference carries the
+                // same display setting the table does.
+                expect(sv.mean).closeTo(5 / 3, 1e-12);
+            },
+        );
 
-        it("never rounds the count", async () => {
+        it("never rounds the count", { tags: ["internal"] }, async () => {
             // A count is an exact tally: rounded to two significant digits,
             // 123 observations would be reported as 120.
             const sv = await statisticsOf(`
@@ -466,53 +481,69 @@ describe("summaryStatistics tag tests @group4", async () => {
             expect(sv.summaryStatistics.count).eq(123);
         });
 
-        it("honors displayDecimals as well as displayDigits", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "honors displayDecimals as well as displayDigits",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="mean" displayDecimals="4">
       <number>1</number><number>2</number><number>2</number>
     </summaryStatistics>
     `);
 
-            expect(sv.summaryStatistics.mean).eq("1.6667");
-        });
+                expect(sv.summaryStatistics.mean).eq("1.6667");
+            },
+        );
 
-        it("pads the displayed values when asked to", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "pads the displayed values when asked to",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="mean sum" displayDecimals="3" padZeros>
       <number>1</number><number>2</number>
     </summaryStatistics>
     `);
 
-            // `padZeros` and `avoidScientificNotation` are settings of how the
-            // rounded number is written out rather than of the rounding, so
-            // they have to reach the table separately.
-            expect(sv.summaryStatistics.mean).eq("1.500");
-            expect(sv.summaryStatistics.sum).eq("3.000");
-        });
+                // `padZeros` and `avoidScientificNotation` are settings of how the
+                // rounded number is written out rather than of the rounding, so
+                // they have to reach the table separately.
+                expect(sv.summaryStatistics.mean).eq("1.500");
+                expect(sv.summaryStatistics.sum).eq("3.000");
+            },
+        );
 
-        it("writes a small value out in full when asked to", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "writes a small value out in full when asked to",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="mean" avoidScientificNotation>
       <number>0.000000123</number>
     </summaryStatistics>
     `);
 
-            expect(sv.summaryStatistics.mean).eq("0.000000123");
-        });
+                expect(sv.summaryStatistics.mean).eq("0.000000123");
+            },
+        );
 
-        it("shows a small value as zero when asked to", async () => {
-            const sv = await statisticsOf(`
+        it(
+            "shows a small value as zero when asked to",
+            { tags: ["internal"] },
+            async () => {
+                const sv = await statisticsOf(`
     <summaryStatistics name="s" statisticsToDisplay="minimum maximum" displaySmallAsZero="1E-6">
       <number>0.000000123</number><number>5</number>
     </summaryStatistics>
     `);
 
-            // The threshold is a rounding setting rather than a writing-out
-            // one, so unlike the two above it reaches the table through
-            // `roundForDisplay`. Only the minimum falls under it.
-            expect(sv.summaryStatistics.minimum).eq("0");
-            expect(sv.summaryStatistics.maximum).eq("5");
-        });
+                // The threshold is a rounding setting rather than a writing-out
+                // one, so unlike the two above it reaches the table through
+                // `roundForDisplay`. Only the minimum falls under it.
+                expect(sv.summaryStatistics.minimum).eq("0");
+                expect(sv.summaryStatistics.maximum).eq("5");
+            },
+        );
     });
 
     describe("statistics as properties", async () => {

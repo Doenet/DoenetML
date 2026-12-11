@@ -15,12 +15,9 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 describe("Angle tag tests @group4", async () => {
-    it(
-        "angle determined by three points, 45-45-90 triangle",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle determined by three points, 45-45-90 triangle", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <math extend="$angle1.angle" name="angle2" />
   <p>Angle again: <angle extend="$angle1" name="angle3" /></p>
 
@@ -34,83 +31,82 @@ describe("Angle tag tests @group4", async () => {
     <angle name="angle1" through="$P1 $P2 $P3" chooseReflexAngle="allowed" />
   </graph>
   `,
-            });
+        });
 
-            async function check_items(angle: number, ps: number[][]) {
-                let stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
+        async function check_items(angle: number, ps: number[][]) {
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("angle1")]
-                        .stateValues.radians.tree,
-                ).closeTo(angle, 1e-12);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("angle2")]
-                        .stateValues.value.tree,
-                ).closeTo(angle, 1e-12);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("angle3")]
-                        .stateValues.radians.tree,
-                ).closeTo(angle, 1e-12);
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("angle1")
-                    ].stateValues.points.map((v) => v.map((x) => x.tree)),
-                ).eqls(ps);
-            }
+            expect(
+                stateVariables[await resolvePathToNodeIdx("angle1")].stateValues
+                    .radians.tree,
+            ).closeTo(angle, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("angle2")].stateValues
+                    .value.tree,
+            ).closeTo(angle, 1e-12);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("angle3")].stateValues
+                    .radians.tree,
+            ).closeTo(angle, 1e-12);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("angle1")
+                ].stateValues.points.map((v) => v.map((x) => x.tree)),
+            ).eqls(ps);
+        }
 
-            let ps = [
-                [2, 2],
-                [2, 4],
-                [4, 2],
-            ];
+        let ps = [
+            [2, 2],
+            [2, 4],
+            [4, 2],
+        ];
 
-            await check_items(Math.PI / 4, ps);
+        await check_items(Math.PI / 4, ps);
 
-            await updateMathInputValue({
-                latex: "4",
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: "4",
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            ps[0] = [4, 4];
-            await check_items((7 * Math.PI) / 4, ps);
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("mi1"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        ps[0] = [4, 4];
+        await check_items((7 * Math.PI) / 4, ps);
 
-            await updateMathInputValue({
-                latex: "0",
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: "2",
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            ps[0] = [0, 2];
-            await check_items(Math.PI / 2, ps);
+        await updateMathInputValue({
+            latex: "0",
+            componentIdx: await resolvePathToNodeIdx("mi1"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "2",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        ps[0] = [0, 2];
+        await check_items(Math.PI / 2, ps);
 
-            await updateMathInputValue({
-                latex: "4",
-                componentIdx: await resolvePathToNodeIdx("mi1"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: "6",
-                componentIdx: await resolvePathToNodeIdx("mi2"),
-                core,
-            });
-            ps[0] = [4, 6];
-            await check_items((3 * Math.PI) / 2, ps);
-        },
-    );
+        await updateMathInputValue({
+            latex: "4",
+            componentIdx: await resolvePathToNodeIdx("mi1"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "6",
+            componentIdx: await resolvePathToNodeIdx("mi2"),
+            core,
+        });
+        ps[0] = [4, 6];
+        await check_items((3 * Math.PI) / 2, ps);
+    });
 
-    it("angle determined by two lines", { tags: ["internal"] }, async () => {
+    it("angle determined by two lines", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <math extend="$angle1.angle" name="angle2" />
@@ -262,7 +258,7 @@ describe("Angle tag tests @group4", async () => {
         expect(diagnosticsByType.infos[0].position.end.column).eq(41);
     });
 
-    it("parallel and undefined lines", { tags: ["internal"] }, async () => {
+    it("parallel and undefined lines", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="mi1" prefill="3"/>
@@ -336,7 +332,7 @@ describe("Angle tag tests @group4", async () => {
         await check_items("＿");
     });
 
-    it("changing radius", { tags: ["internal"] }, async () => {
+    it("changing radius", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="mi1" />
@@ -404,7 +400,7 @@ describe("Angle tag tests @group4", async () => {
         await check_items(1, 4);
     });
 
-    it("systematically vary angle", { tags: ["internal"] }, async () => {
+    it("systematically vary angle", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <mathInput name="theta" />
@@ -628,11 +624,14 @@ describe("Angle tag tests @group4", async () => {
         await check_rightangle(core, resolvePathToNodeIdx);
     });
 
-    it("an angle between one line whose measure is missing is blank, and comes back", async () => {
-        // A `radians` with no value left the angle with only its third point,
-        // which stopped the document from loading.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an angle between one line whose measure is missing is blank, and comes back",
+        { tags: ["internal"] },
+        async () => {
+            // A `radians` with no value left the angle with only its third point,
+            // which stopped the document from loading.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <numberList name="l">1</numberList>
 <mathInput name="i" prefill="5"/>
 <graph>
@@ -642,38 +641,39 @@ describe("Angle tag tests @group4", async () => {
 </graph>
 <p name="p">$a.radians, $b.radians</p>
 `,
-        });
+            });
 
-        async function check(radians: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                    .text,
-            ).eq(`${radians}, ＿`);
-            const a =
-                stateVariables[await resolvePathToNodeIdx("a")].stateValues;
-            expect(a.numericalPoints[1]).eqls([0, 0]);
-        }
+            async function check(radians: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                        .text,
+                ).eq(`${radians}, ＿`);
+                const a =
+                    stateVariables[await resolvePathToNodeIdx("a")].stateValues;
+                expect(a.numericalPoints[1]).eqls([0, 0]);
+            }
 
-        await check("＿");
+            await check("＿");
 
-        await updateMathInputValue({
-            latex: "1",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check("1");
+            await updateMathInputValue({
+                latex: "1",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check("1");
 
-        await updateMathInputValue({
-            latex: "2",
-            componentIdx: await resolvePathToNodeIdx("i"),
-            core,
-        });
-        await check("＿");
-    });
+            await updateMathInputValue({
+                latex: "2",
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
+            });
+            await check("＿");
+        },
+    );
 
     async function check_alphaangle(
         core: PublicDoenetMLCore,
@@ -1112,7 +1112,7 @@ describe("Angle tag tests @group4", async () => {
         }
     }
 
-    it("angle through 1 point", { tags: ["internal"] }, async () => {
+    it("angle through 1 point", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1130,55 +1130,47 @@ describe("Angle tag tests @group4", async () => {
         });
     });
 
-    it(
-        "angle through 1 point, specify radians",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle through 1 point, specify radians", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Desired radians: <mathInput name="desiredRadians" prefill="pi/3" /></p>
   <graph>
     <point name="A">(3,5)</point>
     <angle name="angle1" through="$A" radians="$desiredRadians" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_through_points({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 3],
-                radiansName: "desiredRadians",
-                numPoints: 1,
-            });
-        },
-    );
+        await test_angle_through_points({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 3],
+            radiansName: "desiredRadians",
+            numPoints: 1,
+        });
+    });
 
-    it(
-        "angle through 1 point, specify degrees",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle through 1 point, specify degrees", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Desired degrees: <mathInput name="desiredDegrees" prefill="90" /></p>
   <graph>
     <point name="A">(3,5)</point>
     <angle name="angle1" through="$A" degrees="$desiredDegrees" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_through_points({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 2],
-                degreesName: "desiredDegrees",
-                numPoints: 1,
-            });
-        },
-    );
+        await test_angle_through_points({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 2],
+            degreesName: "desiredDegrees",
+            numPoints: 1,
+        });
+    });
 
-    it("angle through 2 points", { tags: ["internal"] }, async () => {
+    it("angle through 2 points", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <graph>
@@ -1197,12 +1189,9 @@ describe("Angle tag tests @group4", async () => {
         });
     });
 
-    it(
-        "angle through 2 points, specify radians",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle through 2 points, specify radians", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Desired radians: <mathInput name="desiredRadians" prefill="pi/3" /></p>
   <graph>
     <point name="A">(3,5)</point>
@@ -1210,24 +1199,20 @@ describe("Angle tag tests @group4", async () => {
     <angle name="angle1" through="$A $B" radians="$desiredRadians" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_through_points({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 3],
-                radiansName: "desiredRadians",
-                numPoints: 2,
-            });
-        },
-    );
+        await test_angle_through_points({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 3],
+            radiansName: "desiredRadians",
+            numPoints: 2,
+        });
+    });
 
-    it(
-        "angle through 2 points, specify degrees",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle through 2 points, specify degrees", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Desired radians: <mathInput name="desiredDegrees" prefill="90" /></p>
   <graph>
     <point name="A">(3,5)</point>
@@ -1235,17 +1220,16 @@ describe("Angle tag tests @group4", async () => {
     <angle name="angle1" through="$A $B" degrees="$desiredDegrees" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_through_points({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 2],
-                degreesName: "desiredDegrees",
-                numPoints: 2,
-            });
-        },
-    );
+        await test_angle_through_points({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 2],
+            degreesName: "desiredDegrees",
+            numPoints: 2,
+        });
+    });
 
     async function test_angle_with_one_line({
         core,
@@ -1384,7 +1368,7 @@ describe("Angle tag tests @group4", async () => {
         }
     }
 
-    it("angle with one line", { tags: ["internal"] }, async () => {
+    it("angle with one line", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
   <p>Equation of line: <mathInput name="equation" prefill="y=2x+1" /></p>
@@ -1402,12 +1386,9 @@ describe("Angle tag tests @group4", async () => {
         });
     });
 
-    it(
-        "angle with one line, specify radians",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle with one line, specify radians", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Equation of line: <mathInput name="equation" prefill="y=2x+1" /></p>
   <p>Desired radians: <mathInput name="desiredRadians" prefill="pi/3" /></p>
   <graph>
@@ -1415,23 +1396,19 @@ describe("Angle tag tests @group4", async () => {
     <angle name="angle1" betweenLines="$l" radians="$desiredRadians" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_with_one_line({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 3],
-                radiansName: "desiredRadians",
-            });
-        },
-    );
+        await test_angle_with_one_line({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 3],
+            radiansName: "desiredRadians",
+        });
+    });
 
-    it(
-        "angle with one line, specify degrees",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("angle with one line, specify degrees", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
   <p>Equation of line: <mathInput name="equation" prefill="y=2x+1" /></p>
   <p>Desired degrees: <mathInput name="desiredDegrees" prefill="90" /></p>
   <graph>
@@ -1439,16 +1416,15 @@ describe("Angle tag tests @group4", async () => {
     <angle name="angle1" betweenLines="$l" degrees="$desiredDegrees" />
   </graph>
   `,
-            });
+        });
 
-            await test_angle_with_one_line({
-                core,
-                resolvePathToNodeIdx,
-                initialRadians: ["/", "pi", 2],
-                degreesName: "desiredDegrees",
-            });
-        },
-    );
+        await test_angle_with_one_line({
+            core,
+            resolvePathToNodeIdx,
+            initialRadians: ["/", "pi", 2],
+            degreesName: "desiredDegrees",
+        });
+    });
 
     it("angle with label", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

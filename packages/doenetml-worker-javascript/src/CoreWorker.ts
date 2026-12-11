@@ -80,8 +80,8 @@ export type RequestSolutionView = (componentIdx: number) => Promise<{
 
 /**
  * How many times a load that stops on a circular dependency is rebuilt, each
- * time with one more node blamed, before the document stops (D61 decision
- * 2): enough for a few independent cycles, few enough that a pathological
+ * time with one more node blamed, before the document stops (DIAGNOSTICS-2.5):
+ * enough for a few independent cycles, few enough that a pathological
  * document can't take long.
  */
 export const MAX_LOAD_CYCLE_REBUILDS = 5;
@@ -176,7 +176,7 @@ export class PublicDoenetMLCore {
     ) => RefResolution;
     updateRootNames?: (reportAll: boolean) => RootNameChanges;
     /**
-     * What a load that stops on a circular dependency is rebuilt from (D57,
+     * What a load that stops on a circular dependency is rebuilt from (DIAGNOSTICS-2.5,
      * `rebuildAroundLoadCycle`): the resolver as it was before the document
      * was converted (`saveResolver`, put back by `restoreResolver`), and the
      * normalized DAST, converted again. Kept only while the document loads,
@@ -243,7 +243,7 @@ export class PublicDoenetMLCore {
         updateRootNames?: (reportAll: boolean) => RootNameChanges;
         /**
          * Save the resolver, before the document is converted, so that a load
-         * that stops on a circular dependency can be rebuilt from it (D57).
+         * that stops on a circular dependency can be rebuilt from it (DIAGNOSTICS-2.5).
          */
         saveResolver?: () => void;
         /** Put back the resolver `saveResolver` saved; whether there was one. */
@@ -350,7 +350,7 @@ export class PublicDoenetMLCore {
             requestedVariant?: Record<string, any>;
             stateVariableChanges?: string;
             initializeCounters: Record<string, number>;
-            /** What happens to an error reported after load (DIAG-7). */
+            /** What happens to an error reported after load (DIAGNOSTICS-1.1). */
             errorsAfterLoad?: ErrorsAfterLoad;
         },
         updateRenderersCallback: UpdateRenderersCallback,
@@ -441,14 +441,14 @@ export class PublicDoenetMLCore {
 
     /**
      * The load of the document stopped on the circular dependency `error`
-     * (D57, D14, NAME-7): a cycle the load-time checks didn't predict. Blame
+     * (DIAGNOSTICS-2.5, NAMES-1.7): a cycle the load-time checks didn't predict. Blame
      * one authored node on it (`blameLoadCycle`), and build the document
      * again, from the resolver and the normalized DAST as they were before
      * the first conversion, with that node made `doenet-e0005` by the cycle
      * check (`breakReferenceCycles`'s `loadCycles`). The rest renders.
      *
-     * Repeated while the rebuilt document stops on another cycle (D61
-     * decision 2): each rebuild keeps the nodes already blamed and blames
+     * Repeated while the rebuilt document stops on another cycle (DIAGNOSTICS-2.5):
+     * each rebuild keeps the nodes already blamed and blames
      * one more, so independent cycles are each `doenet-e0005`, up to
      * `MAX_LOAD_CYCLE_REBUILDS` rebuilds. The error is thrown, and the
      * document stops as before, past the cap, or if no node can be blamed,

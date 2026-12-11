@@ -425,45 +425,49 @@ describe("A drag that writes one value twice @group3", async () => {
         ).eqls(["tuple", 3, ["+", 3, 1]]);
     });
 
-    it("the first write wins through a list whose entries read one value (#2781)", async () => {
-        // not a drag: the list given (3, 7) in one update
-        for (const [tag, value, entries] of [
-            ["math", "3", [3, ["+", 3, 1]]],
-            ["number", "3", [3, 4]],
-            ["text", "c", ["c", "c"]],
-        ] as const) {
-            const second = tag === "text" ? "$x" : "$x+1";
-            const newValue = tag === "text" ? "c, d" : "3, 7";
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<${tag} name="x">${tag === "text" ? "a" : "1"}</${tag}><${tag}List name="l">$x ${tag === "text" ? "$x" : `<${tag}>${second}</${tag}>`}</${tag}List><updateValue name="uv" target="$l" newValue="${newValue}" type="${tag}"/>`,
-            });
-            await core.requestAction({
-                componentIdx: await resolvePathToNodeIdx("uv"),
-                actionName: "updateValue",
-                args: {},
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const read = (v: any) => v?.tree ?? v;
-            expect(
-                String(
-                    read(
-                        stateVariables[await resolvePathToNodeIdx("x")]
-                            .stateValues.value,
+    it(
+        "the first write wins through a list whose entries read one value (#2781)",
+        { tags: ["internal"] },
+        async () => {
+            // not a drag: the list given (3, 7) in one update
+            for (const [tag, value, entries] of [
+                ["math", "3", [3, ["+", 3, 1]]],
+                ["number", "3", [3, 4]],
+                ["text", "c", ["c", "c"]],
+            ] as const) {
+                const second = tag === "text" ? "$x" : "$x+1";
+                const newValue = tag === "text" ? "c, d" : "3, 7";
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<${tag} name="x">${tag === "text" ? "a" : "1"}</${tag}><${tag}List name="l">$x ${tag === "text" ? "$x" : `<${tag}>${second}</${tag}>`}</${tag}List><updateValue name="uv" target="$l" newValue="${newValue}" type="${tag}"/>`,
+                });
+                await core.requestAction({
+                    componentIdx: await resolvePathToNodeIdx("uv"),
+                    actionName: "updateValue",
+                    args: {},
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const read = (v: any) => v?.tree ?? v;
+                expect(
+                    String(
+                        read(
+                            stateVariables[await resolvePathToNodeIdx("x")]
+                                .stateValues.value,
+                        ),
                     ),
-                ),
-                tag,
-            ).eq(value);
-            const list =
-                stateVariables[await resolvePathToNodeIdx("l")].stateValues;
-            expect(
-                (list.maths ?? list.numbers ?? list.texts).map(read),
-                tag,
-            ).eqls(entries);
-        }
-    });
+                    tag,
+                ).eq(value);
+                const list =
+                    stateVariables[await resolvePathToNodeIdx("l")].stateValues;
+                expect(
+                    (list.maths ?? list.numbers ?? list.texts).map(read),
+                    tag,
+                ).eqls(entries);
+            }
+        },
+    );
 
     for (const { name, component, actionName, args, x } of components) {
         it(`the first coordinate's write wins: ${name}`, async () => {

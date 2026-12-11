@@ -371,7 +371,7 @@ impl Document {
             .is_some_and(|v| v == 1.0)
         {
             // Its items: a copied list of components among its children
-            // its items (COLL-4).
+            // its items (LISTS-2.5).
             let mut kids: Vec<CompIdx> = Vec::new();
             let mut todo: Vec<CompIdx> = self
                 .children(c)
@@ -481,7 +481,7 @@ impl Document {
         // A repeat (a structural sequence's numbers among them, ADR 0041)
         // and a collect show their items as a list: an iteration's
         // children, or a gathered one, each one item, separated by
-        // commas unless the list says not or an item is a block (COMP-2),
+        // commas unless the list says not or an item is a block (LISTS-1.1),
         // as the bridge draws them.
         if ty.text_kind().is_none() && ty.lists_items() {
             self.push_items_text(c, ty, out);
@@ -586,7 +586,7 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
-            // `<group asList>`: its children are a list (COMP-2), as the
+            // `<group asList>`: its children are a list (LISTS-1.1), as the
             // bridge draws it.
             None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
                 && self
@@ -646,7 +646,7 @@ impl Document {
             let (text, scope) = match *ch {
                 Child::Text(t) => (t.to_string(), None),
                 Child::Component(k) if self.never_rendered(k) => continue,
-                // A hidden item is skipped (COMP-2, ADR 0071).
+                // A hidden item is skipped (LISTS-1.1, ADR 0071).
                 Child::Component(k) if self.hidden_value(k) => continue,
                 Child::Component(k) => {
                     let kt = self.component_type(k);

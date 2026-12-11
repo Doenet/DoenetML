@@ -1,8 +1,8 @@
-//! An element written where a value is read (ADR 0113, COMP-1 of the
+//! An element written where a value is read (ADR 0113, PLACEMENT-1.1 of the
 //! principles): inside math text, a `<number>`, a `<boolean>`, a `<when>`,
 //! an operator, a point's coordinates. It is built as a component of the
 //! element it is written in, and read there as a reference to it would be
-//! (VAL-3): it follows the element's value and takes a write as a
+//! (VALUES-1.1): it follows the element's value and takes a write as a
 //! reference does. It is not drawn on its own.
 
 use crate::compile::*;
@@ -36,7 +36,7 @@ impl SourceReader<'_> {
 
     /// Whether `n` is a content element no group of `decl` takes, with a
     /// value of its own. A written input is never its value (D46 part 2
-    /// item 1, REF-1a): it is shown where it is written.
+    /// item 1, REFERENCES-1.3): it is shown where it is written.
     fn is_value_element_in(&self, decl: &ChildrenDecl, n: NodeId) -> bool {
         let d = self.dast;
         if d.kind(n) != NodeKind::Element || self.is_not_content(n) {

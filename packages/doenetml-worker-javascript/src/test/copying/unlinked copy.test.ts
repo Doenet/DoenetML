@@ -719,7 +719,7 @@ describe("Unlinked Copying Tests @group4", async () => {
     // and `$g2[2]` would have no replacements
     it(
         "copy group of sequence has same indexing as the original group",
-        { tags: principle("NAME-2") },
+        { tags: principle("NAMES-1.3") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -734,7 +734,7 @@ describe("Unlinked Copying Tests @group4", async () => {
             });
 
             // Each group holds one component, a reference to the sequence, so an
-            // index after it selects among the sequence's numbers (NAME-2), the
+            // index after it selects among the sequence's numbers (NAMES-1.3), the
             // same for the copy as for the original group.
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -2840,7 +2840,7 @@ describe("Unlinked Copying Tests @group4", async () => {
         expect(link).eqls(await outcome("blink"));
         expect(link.values).eqls({ c: "(1, 2)", e: "(3, 4)", mc: "custom" });
         // written plainly, on the copy and on the extend: each an error
-        // (D76)
+        // (DIAGNOSTICS-2.8)
         expect(link.errors).eqls([
             'Invalid attribute "ATTR" for a component of type `<point>`.',
             'Invalid attribute "ATTR" for a component of type `<point>`.',
@@ -2912,8 +2912,8 @@ describe("Unlinked Copying Tests @group4", async () => {
     });
 
     it(
-        "names inside a copy are reached only through the copy's own name (NAME-3)",
-        { tags: principle("NAME-3") },
+        "names inside a copy are reached only through the copy's own name (NAMES-1.4)",
+        { tags: principle("NAMES-1.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

@@ -10,12 +10,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A collection's own properties (COLL-2, D41 decision 2): `numItems`, the
+ * A collection's own properties (LISTS-2.3, D41 decision 2): `numItems`, the
  * number of items an index selects among, on every collection however it is
  * built, and the settings every component has. They win over the items'
  * properties of the same name. Nothing else is the collection's own: the
  * aliases a `<collect>`, `<sort>` or `<shuffle>` built as a list inherited
- * from the list it is built on name nothing, as after the composite (COMP-4,
+ * from the list it is built on name nothing, as after the composite (LISTS-2.2,
  * #2271). Any other property after a collection names nothing, with a
  * warning suggesting an index (D59, `doenet-w0200`).
  *
@@ -96,7 +96,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "numItems on every collection, built either way",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const collections: [string, string, string][] = [
                 // [name, DoenetML, numItems]
@@ -222,7 +222,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "a conditionalContent or a one-pick chooser has no numItems (D72)",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             // It shows one thing, and is not a collection: `numItems` names
             // nothing, as for the math it shows. (It was 1, or 0 while no case
@@ -253,7 +253,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "numItems follows the items",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const doenetML = `
 <mathInput name="n" prefill="2" />
@@ -291,7 +291,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "numItems wins over the items' numItems; an item that is a collection is reached by index",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -313,7 +313,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "text a shuffle leaves out is not an item",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -336,8 +336,8 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "a group holding one collection has its numItems and settings (COLL-3), built either way",
-        { tags: principle("COLL-3", "COMP-4") },
+        "a group holding one collection has its numItems and settings (LISTS-2.4), built either way",
+        { tags: principle("LISTS-2.4", "LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -392,7 +392,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "an alias a collect, sort or shuffle would inherit from a list names nothing, built either way",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const doenetML = `
 <graph name="g">
@@ -471,7 +471,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "the lists an author writes keep their older names for the count",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { lists } = await bothBuilds({
                 doenetML: `
@@ -491,7 +491,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "a polygon's vertices from a collect of points, built either way (#2270)",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -509,7 +509,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "a collection's settings are its own",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -544,7 +544,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "a collection's own properties in another case name nothing, built either way (D51)",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             // As any property in another case (`$P.X`): names are matched
             // exactly. Before, `$s.numitems` was the sort's own as a list and
@@ -581,7 +581,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "a collection's attributes are not properties of its own",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             const { lists, composites } = await bothBuilds({
                 doenetML: `
@@ -602,7 +602,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "an attribute of a collection is not a property of its own, so names nothing (D41 decision 2, D59)",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             // Before: each of these was the collection's attribute (`$c.maxNumber`
             // was `5`, `$sel.numToSelect` `2`, `$fi.numIterates` `2`, …).
@@ -638,7 +638,7 @@ describe("A collection's own properties @group4", () => {
             expect(composites.texts).toEqual(lists.texts);
             expect(composites.diagnostics).toEqual(lists.diagnostics);
             // No collection is in error: a property of a component in error
-            // reports nothing more (DIAG-5), so it would not test this.
+            // reports nothing more (DIAGNOSTICS-2.5), so it would not test this.
             expect(
                 lists.diagnostics.filter((d) => d.startsWith("error")),
             ).toEqual([]);
@@ -660,7 +660,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "how a list you write reads its maths is not a property of it",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             // Before: `$ml.splitSymbols` was `false`, `$ml.functionSymbols` `g`.
             const { lists, composites } = await bothBuilds({
@@ -682,7 +682,7 @@ describe("A collection's own properties @group4", () => {
 
     it(
         "keeps an attribute documented as a property of a list, a tally or a sampler",
-        { tags: principle("COLL-2", "COMP-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             // An authored list's `maxNumber` and `unordered`,
             // a `<tally>`'s `categories` (those that turned up), and the

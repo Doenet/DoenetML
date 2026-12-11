@@ -11,10 +11,10 @@ vi.mock("hyperformula");
 // were never moved to the current core, and each stopped the document at
 // load. They, and the inputs' `collaborateGroups` attribute, are removed: an
 // unknown tag or attribute is an error at its place, and the rest of the
-// document renders (DIAG-5).
+// document renders (DIAGNOSTICS-2.5).
 describe(
     "Removed components don't stop the document @group4",
-    { tags: principle("DIAG-5") },
+    { tags: principle("DIAGNOSTICS-2.5") },
     async () => {
         async function loadAndCheck(doenetML: string, code: string) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -54,18 +54,22 @@ describe(
             );
         });
 
-        it("collaborateGroups on an input is an invalid attribute", async () => {
-            const { errors } = await loadAndCheck(
-                `<textInput name="ti" collaborateGroups="1 2" />`,
-                "doenet-e0004",
-            );
-            expect(errors[0].message).contains("collaborateGroups");
+        it(
+            "collaborateGroups on an input is an invalid attribute",
+            { tags: principle("DIAGNOSTICS-2.8") },
+            async () => {
+                const { errors } = await loadAndCheck(
+                    `<textInput name="ti" collaborateGroups="1 2" />`,
+                    "doenet-e0004",
+                );
+                expect(errors[0].message).contains("collaborateGroups");
 
-            await loadAndCheck(
-                `<booleanInput name="bi" collaborateGroups="1 2" />`,
-                "doenet-e0004",
-            );
-        });
+                await loadAndCheck(
+                    `<booleanInput name="bi" collaborateGroups="1 2" />`,
+                    "doenet-e0004",
+                );
+            },
+        );
 
         // `<constraints>` was a legacy wrapper whose constraints a point moved
         // into itself. Constraints are written directly in the point.

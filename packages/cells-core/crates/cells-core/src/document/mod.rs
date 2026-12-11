@@ -159,7 +159,7 @@ pub struct Loaded {
     pub(crate) styles: Arc<crate::style::StyleTables>,
     /// For each error diagnostic, by index, the nodes from its cause up to
     /// the root, and whether the cause is a reference: where its box goes
-    /// (DIAG-8, [`Document::error_boxes`]).
+    /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
 }
 

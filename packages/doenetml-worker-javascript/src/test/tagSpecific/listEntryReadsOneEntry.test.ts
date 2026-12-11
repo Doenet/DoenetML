@@ -193,13 +193,13 @@ describe("An entry reading another entry of its own list @group4", async () => {
 
 /**
  * A name or property after an index into a list is the entry's own (D59,
- * COLL-2): `$g[2].list` is what `.list` gives of the entry written alone
+ * LISTS-2.3): `$g[2].list` is what `.list` gives of the entry written alone
  * (Doenet/DoenetML#2684).
  */
 describe("An array property after an index into a list @group4", async () => {
     it(
         "is the entry's, as of the entry written alone (#2684)",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const properties = [
                 "list",
@@ -229,7 +229,7 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "the items of an entry, read as a list, as numbers and summed",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { texts, errors, warnings } = await textsOf(
                 `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
@@ -254,7 +254,7 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "an item of an entry, read as a list, is written back to the entry",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { core, resolvePathToNodeIdx, texts, errors } = await textsOf(
                 `<mathList name="g"><math>(1,2)</math><math>(3,4)</math></mathList>
@@ -274,7 +274,7 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "an attribute made from the items of an entry",
-        { tags: principle("COLL-2") },
+        { tags: [...principle("LISTS-2.3"), "internal"] },
         async () => {
             // as `numInCategories` of the sampler in the activity #2684 was found in
             const { core, resolvePathToNodeIdx, errors } = await textsOf(
@@ -298,7 +298,7 @@ describe("An array property after an index into a list @group4", async () => {
 
     it(
         "a row, a column or an entry of the entry read as a matrix, as of the entry written alone (#2699)",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const properties = [
                 "matrix[1]",
@@ -377,11 +377,16 @@ describe("An array property after an index into a list @group4", async () => {
     });
 
     it(
-        "a property the entry doesn't have names nothing, as on the entry written alone (#2699) (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "a property the entry doesn't have names nothing, as on the entry written alone (#2699) (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // On the entry written alone, the DoenetML proves it names nothing:
-            // the error at load, in its place (D75). After an index, the load
+            // the error at load, in its place (DIAGNOSTICS-2.7). After an index, the load
             // check doesn't yet follow the entry's type, so it is the warning
             // still (#2674 lists it as remaining).
             for (const property of ["xs", "Text", "nothing"]) {
@@ -403,8 +408,8 @@ describe("An array property after an index into a list @group4", async () => {
     );
 
     it(
-        "an index after a property of an entry is what it is on a point (B18, D80) (COMP-3)",
-        { tags: [...principle("COMP-3"), "changed:D80"] },
+        "an index after a property of an entry is what it is on a point (B18, D80) (LISTS-1.2)",
+        { tags: [...principle("LISTS-1.2"), "changed"] },
         async () => {
             // `coords[1]` named nothing on both (B18), and is now the first
             // coordinate on both (D80)
@@ -439,7 +444,7 @@ describe("An array property after an index into a list @group4", async () => {
  * The entries an index decides at load, beyond #2696 (Doenet/DoenetML#2699):
  * a `<textList>` or `<booleanList>` holding a `<sequence>` is held to D79 as
  * a `<mathList>` is, a reference to a property is counted by the type of its
- * value (TYPE-3), and an index not written as a number into a list is one
+ * value (TYPES-2.3), and an index not written as a number into a list is one
  * entry of it.
  */
 describe("Entries counted at load, and lists holding a list @group4", async () => {

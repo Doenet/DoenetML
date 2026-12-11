@@ -129,7 +129,7 @@ none of their 38 tests.
   coordinates.
 - A math over a point or a list costs an `Instantiate` and an
   `Evaluate`, where it was refused.
-- `tests/principles.rs` (DIAG-1) now compares a point in a condition
+- `tests/principles.rs` (DIAGNOSTICS-2.1) now compares a point in a condition
   where it checked the refusal; `tests/template_graph.rs` loads a
   collected point inside symbolic math.
 

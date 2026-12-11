@@ -559,7 +559,7 @@ export function emptyValueOfType(componentType, componentInfoObjects) {
 
 /**
  * The value an `<answer>` records for a response of `componentType` that is
- * missing (D52 decision 1, VAL-5, D37: a missing T is still a T): a blank,
+ * missing (D52 decision 1, VALUES-1.2, D37: a missing T is still a T): a blank,
  * which never equals anything. A text is the blank `＿`, as a missing value
  * reads as text (`MISSING_TEXT`); any other type is the empty value of its
  * type (`emptyValueOfType`: `＿` for a math, `NaN` for a number). A boolean

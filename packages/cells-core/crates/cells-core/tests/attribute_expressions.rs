@@ -1,5 +1,5 @@
 //! An attribute that takes a number or a boolean takes a math (ADR 0113,
-//! VAL-6 to VAL-8 of the principles): an expression over references is
+//! ATTRIBUTES-1.1 to ATTRIBUTES-1.3 of the principles): an expression over references is
 //! recomputed from them; a number's takes a write as a `<math>` does, a
 //! boolean's none. Text that is no number stays an error.
 
@@ -31,7 +31,7 @@ fn a_number_attribute_takes_an_expression() {
 }
 
 /// A write to it lands on the one changeable reference it is linear in
-/// (VAL-8, INT-3).
+/// (ATTRIBUTES-1.3, INTERACTION-1.3).
 #[test]
 fn a_number_attributes_expression_takes_a_write() {
     let mut doc = load(

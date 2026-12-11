@@ -217,7 +217,7 @@ describe("AutoCompleter", () => {
     });
 
     it("Reports a tag in another case as no element, suggesting the right spelling", async () => {
-        // Tag names are matched exactly (NAME-0, D51), as the core matches
+        // Tag names are matched exactly (NAMES-1.1, D51), as the core matches
         // them (`<A>` is `doenet-e0002` there, suggesting `<a>`). So each tag
         // below is no element, and its attributes and children are not
         // checked against the element it differs from only in case.

@@ -1059,8 +1059,8 @@ impl<'c> Builder<'c> {
                     RefChildPlan::Ref(plan) => {
                         // Type is unknown until the reference resolves;
                         // the root stands in. One that names nothing keeps
-                        // its node, where its error's box goes (D75,
-                        // DIAG-8).
+                        // its node, where its error's box goes (DIAGNOSTICS-2.7,
+                        // DIAGNOSTICS-1.2).
                         let node = if self.compiled.plans.refs[plan.index()].names_nothing() {
                             rc.node
                         } else {
@@ -1351,7 +1351,7 @@ impl<'c> Builder<'c> {
                 // A bare reference to an input is its value (ADR 0025):
                 // `$mi` is a math, not a second input. Through an
                 // iteration (`$r[1]`) it is the input, as the current
-                // core has it (REF-1a).
+                // core has it (REFERENCES-1.3).
                 if let (false, Some(as_type)) = (through_iteration, component_type.reads_as()) {
                     self.value_copy_into(idx, referent, as_type);
                     return Ok(());

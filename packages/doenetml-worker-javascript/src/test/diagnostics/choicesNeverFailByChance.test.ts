@@ -33,13 +33,13 @@ async function load(doenetML: string) {
 }
 
 /**
- * A choice never fails by chance (SEL-4, D39): when the random draws find
+ * A choice never fails by chance (CHOICES-2.4, D39): when the random draws find
  * no valid selection, the select draws among the valid ones exactly. Before,
  * each of these failed (`doenet-e0052`, `doenet-e0053`, `doenet-i0057`).
  */
 describe(
     "A choice whose random draws find nothing still selects @group4",
-    { tags: principle("SEL-4") },
+    { tags: principle("CHOICES-2.4") },
     () => {
         it("<selectFromSequence>: a value drawn again 100 times, without replacement", async () => {
             // the second value draws the first one each time, so the whole

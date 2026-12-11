@@ -22,7 +22,7 @@ vi.mock("hyperformula");
  *    value (`<math>($l)</math>`);
  * 4. a reference to the entry (`$l[k]`), or to the whole list (`$l`), keeps
  *    the entry hidden; an entry referenced on its own and made hidden only
- *    by the list's own `hide` is shown (CTX-8), while a reference to the
+ *    by the list's own `hide` is shown (INHERITANCE-2.4), while a reference to the
  *    whole of a hidden list is hidden with it (D9, D66 decision 1).
  */
 describe("A hidden entry of a list @group4", async () => {
@@ -267,7 +267,7 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "a hidden list hides its entries, but not a reference to an entry, whose `hide` is its source's",
-        { tags: [...principle("CTX-8"), "internal"] },
+        { tags: [...principle("INHERITANCE-2.4"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -391,13 +391,13 @@ describe("A hidden entry of a list @group4", async () => {
 
     it(
         "an unlinked copy of an entry keeps the `hide` it was made with through a reload",
-        { tags: principle("CPY-2") },
+        { tags: principle("COPIES-1.2") },
         async () => {
             // The copies are made while their sources are shown (hidden, for
             // the third entries); the reader then flips each source, by an
             // attribute (`hide="$b"`) or by writing its `hide` (`bindValueTo`),
             // saves and reloads. Made again from the flipped sources, each copy
-            // must still take the snapshot it was made with (CPY-2).
+            // must still take the snapshot it was made with (COPIES-1.2).
             const doenetML = `
     <booleanInput name="b" />
     <booleanInput name="a" prefill="true" />
@@ -546,7 +546,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
     ];
 
     for (const { content, text } of contents) {
-        it(content, async () => {
+        it(content, { tags: ["internal"] }, async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <setup>
@@ -615,7 +615,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
  * Content hidden on its own inside another list: a hidden inner list, or a
  * hidden composite (`<group>`, `<collect>`, `<sequence>`) between an entry's
  * source and the outer list. That `hide` hides a container of the entry's
- * source, as the outer list's own `hide` does (D29 rule 4, CTX-8; #2390):
+ * source, as the outer list's own `hide` does (D29 rule 4, INHERITANCE-2.4; #2390):
  * the entry is not drawn in the outer list and is `hidden`, but its `hide`
  * is still its source's own, so `$l[1]` placed elsewhere is shown. A
  * reference to the whole list (`$l`), which holds that container, leaves
@@ -718,7 +718,7 @@ describe("Hidden content nested inside a list @group4", async () => {
     ];
 
     for (const { list, shown, first, variant } of contents) {
-        it(list, { tags: principle("CTX-8") }, async () => {
+        it(list, { tags: principle("INHERITANCE-2.4") }, async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 requestedVariantIndex: variant,
                 doenetML: `
@@ -790,7 +790,7 @@ describe("Hidden content nested inside a list @group4", async () => {
     });
 
     it("a hidden group around children of a sort is still sorted with them, and shows as its `hide` changes", async () => {
-        // A group of one stands for its component in a sort (COLL-4); a
+        // A group of one stands for its component in a sort (LISTS-2.5); a
         // group of several would be an error.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

@@ -345,7 +345,7 @@ export function returnImmediateValueStateVariableDefinition({
         }) {
             // Both inputs that use this hold text: a value of another type,
             // such as the math an `<updateValue>` without `type="text"`
-            // sends, is refused rather than stored (DIAG-5, #2607).
+            // sends, is refused rather than stored (DIAGNOSTICS-2.5, #2607).
             if (typeof desiredStateVariableValues.immediateValue !== "string") {
                 return { success: false };
             }

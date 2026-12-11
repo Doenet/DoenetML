@@ -1,6 +1,6 @@
 /**
  * What a random choice chooses from comes from what the author wrote, never
- * from what a reader enters or does (D39, SEL-1). A choice whose parameter
+ * from what a reader enters or does (D39, CHOICES-2.1). A choice whose parameter
  * reaches anything a reader can change is an error at load, the same in
  * every variant, even where the effect could be worked out
  * (`from="$n"` with `n` from an input).
@@ -19,19 +19,19 @@
  *   is not one: it draws again when its parameters change or when it is
  *   resampled, so a choice that reads one is an error, whatever the
  *   sampler reads;
- * - a repeat's `indexName`, always (SEL-2: a reader may decide how many
+ * - a repeat's `indexName`, always (CHOICES-2.2: a reader may decide how many
  *   iterations there are, but not what iteration *k* is);
  * - a repeat's `valueName`, when what the repeat iterates over may be read:
  *   the `for` of a `<repeat>`, or the `from`, `step` and `exclude` (every
  *   attribute but `to` and `length`, which decide only how many) of a
  *   `<repeatForSequence>`.
  *
- * "A reader can change" is DIAG-2's definition: an input (a `<codeEditor>`
+ * "A reader can change" is DIAGNOSTICS-2.2's definition: an input (a `<codeEditor>`
  * and an `<orbitalDiagramInput>` too), an answer, a slider, or what a
  * reader writes to (`buildReaderWritableIndex`: what an input's
  * `bindValueTo` names, what a reader drags, an action's target), and
  * anything that reads one of these through a reference, a child or an
- * attribute. DIAG-2's state a reader sets by an action (a hint, a solution
+ * attribute. DIAGNOSTICS-2.2's state a reader sets by an action (a hint, a solution
  * or a section opened, a video played) is not checked.
  *
  * A reference to a property reads the component it names whole, as a
@@ -64,7 +64,7 @@
  * (`extendErrorsAtLoad.ts`) is that error, and is not checked here.
  *
  * A choice in error becomes an `_error` in place of the choice, reported at
- * the parameter (DIAG-4), so it chooses nothing, and the error is the same
+ * the parameter (DIAGNOSTICS-2.4), so it chooses nothing, and the error is the same
  * one, kept once, when the `_error` is made. A choice that extends or copies
  * it takes its parameters from it, and becomes the same `_error`.
  */
@@ -110,7 +110,7 @@ const RANDOM_NUMBERS_PARAMETERS = [
 
 /**
  * For each choosing tag, the attributes that decide what it chooses from
- * (SEL-1). How a selection is sorted is not one: it orders what was chosen.
+ * (CHOICES-2.1). How a selection is sorted is not one: it orders what was chosen.
  */
 export const CHOICE_PARAMETERS: Record<string, string[]> = {
     select: ["numToSelect", "withReplacement"],
@@ -543,7 +543,7 @@ export function checkChoiceParametersAtLoad({
         if (!info) {
             return undefined;
         }
-        // matched exactly, as a property is (NAME-0, D51)
+        // matched exactly, as a property is (NAMES-1.1, D51)
         return [
             ...Object.keys(info.stateVariableDescriptions ?? {}),
             ...Object.keys(info.aliases ?? {}),
@@ -1246,7 +1246,7 @@ export function makeChoicesErrors({
 }
 
 /**
- * The attribute of `component` named `name`, matched exactly (NAME-0, D51):
+ * The attribute of `component` named `name`, matched exactly (NAMES-1.1, D51):
  * one written in another case was given the component's spelling before the
  * document loads (`doenet-w0197`). With the name it has, which is `name`.
  */

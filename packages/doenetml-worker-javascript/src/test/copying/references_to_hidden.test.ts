@@ -13,7 +13,7 @@ vi.mock("hyperformula");
  * ancestor or a `<setup>` does not carry, and a reference that writes `hide`
  * itself is hidden or shown as it says. A reference to part of a hidden
  * component (`$r[1]`, `$s.t`) or to a property of it is not hidden by the
- * component's `hide` (D29 rule 4, VAL-1).
+ * component's `hide` (D29 rule 4, PROPERTIES-1.1).
  */
 describe("A reference to a hidden component @group3", async () => {
     async function textsOf(
@@ -120,7 +120,7 @@ describe("A reference to a hidden component @group3", async () => {
 
     it(
         "a reference to part or a property of a hidden component is shown",
-        { tags: principle("VAL-1") },
+        { tags: principle("PROPERTIES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -188,12 +188,12 @@ describe("A reference to a hidden component @group3", async () => {
         });
     });
 
-    // A bare reference to an input or an answer is its value (REF-1a), a
-    // property, and is shown (VAL-1, D29 rule 4); an `extend` of the input
+    // A bare reference to an input or an answer is its value (REFERENCES-1.3), a
+    // property, and is shown (PROPERTIES-1.1, D29 rule 4); an `extend` of the input
     // is the input again, and is hidden with it (D65, #2750 item 8).
     it(
         "a bare reference to a hidden input or answer is shown, and an extend of the input is hidden",
-        { tags: principle("REF-1a", "VAL-1") },
+        { tags: principle("REFERENCES-1.3", "PROPERTIES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -254,9 +254,12 @@ describe("A reference to a hidden component @group3", async () => {
         );
     });
 
-    it("inside a repeat's template, in a choice's text, and leading a list item", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inside a repeat's template, in a choice's text, and leading a list item",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <booleanInput name="h" prefill="true" />
 <group name="outer" hide><text>o</text></group>
 <p name="p1"><repeat for="1 2" valueName="v" name="r"><group name="g" hide><text>a$v</text></group>[$g][$outer]</repeat></p>
@@ -265,34 +268,36 @@ describe("A reference to a hidden component @group3", async () => {
 <choiceInput name="ci"><choice name="c">a $t b</choice></choiceInput>
 <ol><li name="li">$t more</li></ol>
 `,
-        });
+            });
 
-        async function check(hidden: boolean) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("p1")).text).eq("[][], [][]");
-            expect((await sv("p2")).text).eq("[] [[][]]");
-            // A reference is left out of a choice's text when it is not
-            // drawn in the choice, as in a paragraph.
-            expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
-            // and it does not lead a list item while it is not drawn
-            expect(
-                (await sv("li")).childrenToRenderInlineForListItem.map(
-                    (child: any) => child.componentType,
-                ),
-            ).eqls(hidden ? [] : ["text"]);
-        }
+            async function check(hidden: boolean) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("p1")).text).eq("[][], [][]");
+                expect((await sv("p2")).text).eq("[] [[][]]");
+                // A reference is left out of a choice's text when it is not
+                // drawn in the choice, as in a paragraph.
+                expect((await sv("c")).text).eq(hidden ? "a  b" : "a hi b");
+                // and it does not lead a list item while it is not drawn
+                expect(
+                    (await sv("li")).childrenToRenderInlineForListItem.map(
+                        (child: any) => child.componentType,
+                    ),
+                ).eqls(hidden ? [] : ["text"]);
+            }
 
-        await check(true);
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("h"),
-            core,
-        });
-        await check(false);
-    });
+            await check(true);
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("h"),
+                core,
+            });
+            await check(false);
+        },
+    );
 });

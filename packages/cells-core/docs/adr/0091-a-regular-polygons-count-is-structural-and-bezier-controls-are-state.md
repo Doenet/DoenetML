@@ -183,7 +183,7 @@ direction says; `curve.bezier.test.ts` reads `vectorControlDirections`,
     before the elements', as the record holds them apart.
   - `<vectorList>` (1 test; waits for the point/tuple/vector merge); a
     standalone `<controlVectors>`' `direction` and the current core's
-    `usedDefault` (1 test); a `<point>` inside math (COMP-1, on hold; 1
+    `usedDefault` (1 test); a `<point>` inside math (PLACEMENT-1.1, on hold; 1
     test); and a through point by an index that is no literal shown in
     text, with a curve's critical points (1 test).
 

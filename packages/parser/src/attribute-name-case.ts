@@ -1,6 +1,6 @@
 /**
  * The rule for an attribute written in another case than its component's
- * (D51, NAME-0), shared by the parser (`dast-normalize/attribute-name-case.ts`,
+ * (D51, NAMES-1.1), shared by the parser (`dast-normalize/attribute-name-case.ts`,
  * which renames those the schema lists) and the JavaScript core
  * (`correctAttributeNameCase` in `convertNormalizedDast.ts`, the backstop for
  * those the schema hides, and `moduleAttributesWritten` in

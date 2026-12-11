@@ -1,4 +1,4 @@
-/* An error's box (DIAG-8): inline, so that it can stand in a paragraph in
+/* An error's box (DIAGNOSTICS-1.2): inline, so that it can stand in a paragraph in
    place of what it is about. */
 .dast-error {
     display: inline-block;

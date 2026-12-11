@@ -10,8 +10,8 @@ import {
 /**
  * Lists to read past the end of, by an index from a value: a reference that
  * names nothing now, and might as the document runs, so it is a blank with no
- * error (D75 item 2). (`$nothing`, which names nothing whatever the document
- * does, is the error in its place, D75 item 1.)
+ * error (DIAGNOSTICS-2.7). (`$nothing`, which names nothing whatever the document
+ * does, is the error in its place, DIAGNOSTICS-2.7.)
  */
 const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
 
@@ -74,13 +74,13 @@ function literalAsBoolean(source: string) {
 // Booleans and numbers are kept apart unless the author asks (D47 decisions
 // 3 and 4, #2582): `<number convertBoolean>` is the one place a boolean is
 // read as 1 or 0, and a comparison is how a number decides a boolean. Each
-// other mix is a blank in its place (VAL-5), with a warning decided at load
-// (DIAG-2), and a type change between them is a REF-5 error. Ordering a text
+// other mix is a blank in its place (VALUES-1.2), with a warning decided at load
+// (DIAGNOSTICS-2.2), and a type change between them is a REFERENCES-2.2 error. Ordering a text
 // against a number is warned of too (D58).
 describe("Booleans and numbers kept apart @group2", () => {
     it(
         "a boolean where a number or a math is wanted is a blank, with a warning that suggests convertBoolean",
-        { tags: principle("VAL-5", "DIAG-2") },
+        { tags: [...principle("VALUES-1.2", "DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -159,7 +159,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "a number or a math where a boolean is wanted is a blank, with a warning that suggests a comparison",
-        { tags: principle("VAL-5", "DIAG-2") },
+        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -219,7 +219,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "a boolean compared with a number is a blank, with a warning, so never equal",
-        { tags: principle("VAL-5", "DIAG-2") },
+        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -238,7 +238,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             );
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // the boolean is a blank, which never equals anything (VAL-5)
+            // the boolean is a blank, which never equals anything (VALUES-1.2)
             expect((await sv("c1")).value).eq(false);
             expect((await sv("t1")).hidden).eq(false);
             // what the warnings suggest works, in content and, through a named
@@ -328,7 +328,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "an input bound to a value of the other type is bound to a blank, with a warning",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -378,7 +378,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "a type change between a boolean and a number or a math is an error",
-        { tags: principle("REF-5") },
+        { tags: principle("REFERENCES-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -452,7 +452,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "the warnings are decided at load, in content not shown",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -609,8 +609,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // a comparison with it is false, so its `not` is true, and a boolean is
     // never blank (#2656).
     it(
-        "logic holding a mix compares a blank, and is true or false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "logic holding a mix compares a blank, and is true or false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -656,13 +656,19 @@ describe("Booleans and numbers kept apart @group2", () => {
         },
     );
 
-    // A blank never equals anything (VAL-5), so a comparison with one is
+    // A blank never equals anything (VALUES-1.2), so a comparison with one is
     // false, and `!=`, which is `not =`, true, whether the blank is a
     // reference that names nothing or an input left blank (D88 item 9). An
     // answer with nothing entered gives no credit all the same (D88 item 2).
     it(
-        "a comparison with a blank operand is false, `!=` true, and an answer with nothing entered gives no credit (VAL-5, ANS-2, D88)",
-        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
+        "a comparison with a blank operand is false, `!=` true, and an answer with nothing entered gives no credit (VALUES-1.2, ANSWERS-1.2, D88)",
+        {
+            tags: [
+                ...principle("VALUES-1.2", "ANSWERS-1.2"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -726,8 +732,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // as 1 or 0 (D67 decision 1), compared with a number too, which works
     // but is hard to read: `doenet-w0208` suggests the plainer form (#2656).
     it(
-        "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -835,8 +841,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // operand of `not`, `and`, `or` is not true, and a test of a blank
     // (`<isNumber>`, `<isBetween>`, …) is false.
     it(
-        "logic over a blank is two-valued wherever it is read as a condition (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "logic over a blank is two-valued wherever it is read as a condition (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -900,8 +906,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // `utils/expressionAttribute.js`) reads false, also as a list index
     // starts and stops naming an entry.
     it(
-        "a boolean made from a reference that names nothing is false as a condition (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "a boolean made from a reference that names nothing is false as a condition (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -960,7 +966,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             expect((await sv("ca")).value).eq("A");
             expect(await sv("cb")).eq(undefined);
 
-            // a boolean of its own, so a write to it is kept (INT-1)
+            // a boolean of its own, so a write to it is kept (INTERACTION-1.1)
             await updateBooleanInputValue({
                 boolean: true,
                 componentIdx: await resolvePathToNodeIdx("bie"),
@@ -1075,8 +1081,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     it(
-        "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1126,12 +1132,12 @@ describe("Booleans and numbers kept apart @group2", () => {
         },
     );
 
-    // A mix is a blank in its place only (VAL-5): a tag written there is
+    // A mix is a blank in its place only (VALUES-1.2): a tag written there is
     // still a component of its own, which a reference elsewhere reads
     // (#2656 item 5).
     it(
-        "a tag written where a mix is keeps its value elsewhere (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "a tag written where a mix is keeps its value elsewhere (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1214,7 +1220,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     // false either (D68, D69)
     it(
         "a boolean can't be made from a label",
-        { tags: principle("REF-5") },
+        { tags: principle("REFERENCES-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

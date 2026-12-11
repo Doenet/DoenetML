@@ -1,6 +1,6 @@
 // Pure string utilities for resolving state variable names: public-only
 // filtering, alias substitution, and array entry detection. A property name
-// is matched exactly, as written (NAME-0, D51): `$P.X` of a point names
+// is matched exactly, as written (NAMES-1.1, D51): `$P.X` of a point names
 // nothing.
 //
 // Core wraps these so existing callers like

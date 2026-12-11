@@ -367,7 +367,7 @@ impl ComponentType {
         const fn input(prop: &'static str, ty: ComponentType) -> TypeDecl {
             Named(Typing::of(Object).stands_in(StandsIn::IsItsValue { prop, ty }))
         }
-        // REF-5's pairs, each declared by the type converted from.
+        // REFERENCES-2.2's pairs, each declared by the type converted from.
         // An angle is made from a math, a number or a text, its measure
         // (D69 decision 3), and writes back to a math.
         const MATH: &[Converts] = &[
@@ -382,7 +382,7 @@ impl ComponentType {
         const POINT: &[Converts] = &[both(Vector), both(Math)];
         const VECTOR: &[Converts] = &[both(Point), both(Math)];
         match self {
-            // The five value types (D46), and REF-5's pairs among them: math,
+            // The five value types (D46), and REFERENCES-2.2's pairs among them: math,
             // number and text among each other, text from a boolean. A
             // boolean and a number, and a text and a boolean, are not a
             // pair (D47, D68).
@@ -408,7 +408,7 @@ impl ComponentType {
                 value(&[Boolean])
             }
 
-            // Inputs, each its value (REF-1a, D69); an input is not made from
+            // Inputs, each its value (REFERENCES-1.3, D69); an input is not made from
             // a value (`doenet-e0062`), so none declares a conversion.
             NumberInput | Slider => input("value", Number),
             BooleanInput => input("value", Boolean),
@@ -421,7 +421,7 @@ impl ComponentType {
             Angle => input("radians", Math),
 
             // Points and vectors, among each other and with a math
-            // (REF-5).
+            // (REFERENCES-2.2).
             Point => Named(Typing::of(Object).converts_to(POINT)),
             Vector => Named(Typing::of(Object).converts_to(VECTOR)),
             Endpoint | EquilibriumPoint => object_is(&[Point]),
@@ -714,7 +714,7 @@ impl Conversion {
                 AuthorType::Tag(C::Math | C::Text),
                 AuthorType::Tag(C::Number | C::Angle)
             ) | (AuthorType::Tag(C::Text), AuthorType::Tag(C::Math))
-                // A value shown as a text (REF-5): an input's, an angle's.
+                // A value shown as a text (REFERENCES-2.2): an input's, an angle's.
                 | (
                     AuthorType::Tag(C::Math | C::Number | C::Boolean),
                     AuthorType::Tag(C::Text)
@@ -738,10 +738,10 @@ impl Conversion {
         let prop = match (from, to) {
             (C::Math, C::Number) => return x_type.default_prop(),
             // The text, which the number reads as the number it writes
-            // (`SymKind::TextAsNumber`; REF-5, D69).
+            // (`SymKind::TextAsNumber`; REFERENCES-2.2, D69).
             (C::Text, C::Number | C::Math) => return x_type.default_prop(),
             // A value shown as a text, as a `<text>` shows one written in it
-            // (REF-5; a boolean as the word): the value, which the text's
+            // (REFERENCES-2.2; a boolean as the word): the value, which the text's
             // content reads.
             (C::Math | C::Number | C::Boolean, C::Text) => return x_type.default_prop(),
             // An angle of that measure (D69 decision 3): the value, which
@@ -771,7 +771,7 @@ pub enum ExtendAs {
     Copy,
     /// `x`'s value as the element's type: the extend of this prop of `x`.
     Prop(&'static str),
-    /// A conversion REF-5 allows that the build cannot make yet (a text
+    /// A conversion REFERENCES-2.2 allows that the build cannot make yet (a text
     /// parsed as a number, a point's entries as a vector's): refused, for
     /// now, saying so.
     NotBuilt,
@@ -800,7 +800,7 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
             .map_or(ExtendAs::NotBuilt, ExtendAs::Prop),
         Fit::StandsIn { .. } => ExtendAs::NotBuilt,
         Fit::Mismatch => {
-            // An input whose value `from` would be (REF-5, D26).
+            // An input whose value `from` would be (REFERENCES-2.2, D26).
             let value = to.typing().and_then(|t| match t.stands_in {
                 Some(StandsIn::IsItsValue { ty, .. }) => Some(ty),
                 _ => None,
@@ -817,7 +817,7 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     }
 }
 
-/// The form that works where a `from` is wanted as a `to` (DIAG-3, D47,
+/// The form that works where a `from` is wanted as a `to` (DIAGNOSTICS-2.3, D47,
 /// D68), with `$x` the reference written.
 fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<String> {
     use ComponentType as C;

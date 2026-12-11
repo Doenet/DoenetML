@@ -91,7 +91,7 @@ impl Ref {
 /// `<repeatForSequence>`, whose iterations each hold what its template declares, and a
 /// `<select>` that is not a branch container (it picks several, or a number not written as a
 /// literal), whose picks each hold what an option declares. A name after such a collection is
-/// the collection's own, never an item's (D59, COLL-2), so the resolver does not resolve it,
+/// the collection's own, never an item's (D59, LISTS-2.3), so the resolver does not resolve it,
 /// which would reach the template: it stops at the collection, and the worker reports that the
 /// name names nothing, with a suggestion of an index (`$r[1].P`). After an index
 /// (`$r[1].P`), the name is resolved in the item by the worker.
@@ -328,7 +328,7 @@ pub struct NodeResolverData {
     /// Whether a name after the node is left unresolved there, as for a `<repeat>`,
     /// a `<repeatForSequence>` and a `<select>` that picks several (see [`names_per_item`]):
     /// a path stops at the node with the name left unresolved, and the worker decides it
-    /// (D59, COLL-2, NAME-3).
+    /// (D59, LISTS-2.3, NAMES-1.4).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) names_per_item: bool,
     /// Whether a name after the node that is ambiguous among what it holds is left unresolved
@@ -683,7 +683,7 @@ impl Resolver {
                         }
                     }
                     // An index after a group whose whole content is one component passes to
-                    // that component, which decides what the index means (NAME-2). While that
+                    // that component, which decides what the index means (NAMES-1.3). While that
                     // component is a reference not yet expanded, the index passes to the
                     // reference, and waits for it.
                     if literal.is_some()

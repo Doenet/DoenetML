@@ -243,7 +243,7 @@ describe("Text tag tests @group2", async () => {
 
             // A reference past the end of a list is a blank (`$nothing`, which
             // names nothing whatever the document does, is the error in its
-            // place, D75) in the text (D37), which is not `""`
+            // place, DIAGNOSTICS-2.7) in the text (D37), which is not `""`
             expect(
                 stateVariables[await resolvePathToNodeIdx("b")].stateValues
                     .value,

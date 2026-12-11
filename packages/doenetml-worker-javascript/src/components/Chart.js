@@ -103,7 +103,7 @@ export default class Chart extends BlockComponent {
     }
 
     static componentType = "chart";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -138,7 +138,7 @@ export default class Chart extends BlockComponent {
         // missing.
         // An attribute that only some types draw with says which in
         // `appliesOnlyWhen`: written on a chart of another type, it does
-        // nothing, and is warned of at load (`doenet-w0217`, D76). A histogram
+        // nothing, and is warned of at load (`doenet-w0217`, DIAGNOSTICS-2.8). A histogram
         // reports a `barWidth` itself (`doenet-w0161`), with its reason.
         attributes.type = {
             groupName: "marks",
@@ -674,7 +674,7 @@ export default class Chart extends BlockComponent {
                 }
 
                 // An info while a width from a value that can change is out
-                // of range, gone once it is in range (DIAG-2).
+                // of range, gone once it is in range (DIAGNOSTICS-2.2).
                 return {
                     setValue: { barWidth: DEFAULT_BAR_WIDTH },
                     conditionDiagnostics: [
@@ -1206,7 +1206,7 @@ export default class Chart extends BlockComponent {
                 // Whether each part a diagnostic below can come from is
                 // written in the DoenetML: then the diagnostic is a warning,
                 // and otherwise an info, while the values are as they are
-                // (DIAG-2). A type from a value decides which checks run at
+                // (DIAGNOSTICS-2.2). A type from a value decides which checks run at
                 // all, so it makes every one of them value-driven.
                 typeDecidedByDoenetML: {
                     dependencyType: "decidedByDoenetML",
@@ -1933,7 +1933,7 @@ export default class Chart extends BlockComponent {
                         setValue: { prefigureXML: xml },
                         sendDiagnostics: diagnostics,
                         // gone once the chart is not a pie or has no axis
-                        // names, an info while a value decides either (DIAG-2)
+                        // names, an info while a value decides either (DIAGNOSTICS-2.2)
                         conditionDiagnostics: axisNames
                             ? [
                                   codedDiagnostic({

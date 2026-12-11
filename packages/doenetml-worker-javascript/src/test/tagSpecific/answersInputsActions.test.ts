@@ -77,7 +77,7 @@ async function submit({
     };
 }
 
-describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => {
+describe("An answer's awards inside a composite (#1874, PLACEMENT-1.1) @group4", () => {
     it.each([
         ["a group", `<group><award><math>1</math></award></group>`, "1", 1],
         [
@@ -100,7 +100,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
         ],
     ])(
         "an award in %s is the answer's award, and grades",
-        { tags: [...principle("COMP-1"), "internal"] },
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
         async (_, content, value, numAwards) => {
             const result = await submit({
                 doenetML: `<answer name="a">${content}</answer>`,
@@ -143,7 +143,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
 
     it(
         "an award in a composite reads its text as the answer's type",
-        { tags: [...principle("COMP-1"), "internal"] },
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
         async () => {
             const result = await submit({
                 doenetML: `<answer name="a"><textInput/><group><award>hello</award></group></answer>`,
@@ -156,7 +156,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
 
     it(
         "an answer whose awards are in a composite and that has no input records its references",
-        { tags: [...principle("COMP-1"), "internal"] },
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
         async () => {
             const result = await submit({
                 doenetML: `<mathInput name="mi" prefill="2"/>
@@ -172,7 +172,7 @@ describe("An answer's awards inside a composite (#1874, COMP-1) @group4", () => 
     );
 });
 
-describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
+describe("A matrix's rows from a composite (#1873, PLACEMENT-1.1) @group4", () => {
     async function matrixOf(content: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<matrix name="M">${content}</matrix>`,
@@ -217,7 +217,7 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
         ],
     ])(
         "rows in %s are the matrix's rows",
-        { tags: principle("COMP-1") },
+        { tags: principle("PLACEMENT-1.1") },
         async (_, content, expected) => {
             const { matrix, core } = await matrixOf(content);
             expect(matrix).toEqual(expected);
@@ -227,7 +227,7 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
 
     it(
         "columns in a group are the matrix's columns",
-        { tags: principle("COMP-1") },
+        { tags: principle("PLACEMENT-1.1") },
         async () => {
             const { matrix } = await matrixOf(
                 `<group><column><math>1</math> <math>2</math></column></group>`,
@@ -238,7 +238,7 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
 
     it(
         "a math beside rows in a group is reported as ignored",
-        { tags: principle("COMP-1") },
+        { tags: principle("PLACEMENT-1.1") },
         async () => {
             const { matrix, core } = await matrixOf(
                 `<group><row><math>1</math> <math>2</math></row><math>5</math></group>`,
@@ -273,8 +273,8 @@ describe("A matrix's rows from a composite (#1873, COMP-1) @group4", () => {
 });
 
 describe(
-    "A row a matrix references keeps its kind (TYPE-1, #2781 decision 3) @group4",
-    { tags: principle("TYPE-1") },
+    "A row a matrix references keeps its kind (TYPES-2.1, #2781 decision 3) @group4",
+    { tags: principle("TYPES-2.1") },
     () => {
         async function load(doenetML: string) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -400,11 +400,11 @@ describe("A reference to a choice in a choice input (#2097) @group4", () => {
 });
 
 describe(
-    "References that name nothing are not responses of each other (#1853, VAL-5) @group4",
-    { tags: principle("VAL-5") },
+    "References that name nothing are not responses of each other (#1853, VALUES-1.2) @group4",
+    { tags: principle("VALUES-1.2") },
     () => {
         // (References that name nothing whatever the document does are the
-        // error at load, in their place, D75: these name nothing now.)
+        // error at load, in their place, DIAGNOSTICS-2.7: these name nothing now.)
         it.each([
             [
                 "two references",
@@ -527,8 +527,8 @@ describe("One submitLabel (#349, D66 decision 15) @group4", () => {
 });
 
 describe(
-    "Labels on an orbital diagram input and a subset input (#1279, CTX-11) @group4",
-    { tags: principle("CTX-11") },
+    "Labels on an orbital diagram input and a subset input (#1279, INHERITANCE-1.9) @group4",
+    { tags: principle("INHERITANCE-1.9") },
     () => {
         it.each(["orbitalDiagramInput", "subsetOfRealsInput"])(
             "a <%s> takes a label",
@@ -560,7 +560,7 @@ describe(
     },
 );
 
-describe("A callAction's target that names a property (#1565, NAME-2) @group4", () => {
+describe("A callAction's target that names a property (#1565, NAMES-1.3) @group4", () => {
     it("warns at load, and a target that names a component does not", async () => {
         const { core } = await createTestCore({
             doenetML: `<point name="p" />
@@ -580,7 +580,7 @@ describe("A callAction's target that names a property (#1565, NAME-2) @group4", 
 
     it(
         "no warning for a name after a component made by extend or copy, which may name what it has from its source",
-        { tags: [...principle("NAME-2"), "internal"] },
+        { tags: [...principle("NAMES-1.3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<p name="p0"><point name="Q">(1,2)</point></p>

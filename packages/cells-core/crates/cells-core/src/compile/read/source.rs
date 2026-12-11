@@ -142,7 +142,7 @@ impl SourceReader<'_> {
 
     /// The items of list of components `e` of template `t` (D46 part 2), in
     /// order: its element and `$ref` children, a list of components among
-    /// them flattened into its own (COLL-4).
+    /// them flattened into its own (LISTS-2.5).
     pub(in crate::compile) fn list_items(&self, t: TemplateId, e: ElemId) -> Vec<Child> {
         let mut out = Vec::new();
         for c in &self.outlined(t).elems[e.index()].children {

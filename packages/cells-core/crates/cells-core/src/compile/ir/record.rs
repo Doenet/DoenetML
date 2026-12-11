@@ -1108,7 +1108,7 @@ impl Reader<'_> {
         let value = match (macros, texts.len()) {
             // An element is content no literal or reference holds: read as
             // math, which refuses it, not as the value with it dropped
-            // (COMP-1).
+            // (PLACEMENT-1.1).
             _ if element.is_some() => ChildValue::Math,
             // Blank text beside one reference (kept between pieces of
             // content) is no text of its own.
@@ -1184,7 +1184,7 @@ impl Reader<'_> {
         };
         // A kind read as written takes no reference: reading one as absent
         // or as its text gave the default, or a wrong value, with no
-        // diagnostic (VAL-7, TYPE-5).
+        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5).
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -1201,7 +1201,7 @@ impl Reader<'_> {
             )));
         }
         // A flag is a literal or exactly one reference; an expression was
-        // read as a bare attribute, so always true (VAL-8).
+        // read as a bare attribute, so always true (ATTRIBUTES-1.3).
         if matches!(decl.kind, AttrKind::Flag { .. })
             && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()

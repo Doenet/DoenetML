@@ -9,7 +9,7 @@ vi.mock("hyperformula");
 
 /**
  * Tag, attribute and property names are matched exactly, as written
- * (NAME-0, D51, #2605). A name in another case is an unknown name, with the
+ * (NAMES-1.1, D51, #2605). A name in another case is an unknown name, with the
  * name it differs from only in case suggested:
  *
  * - a tag is `doenet-e0002`, written with `copy` or `extend` as without;
@@ -43,7 +43,7 @@ async function load(doenetML: string) {
 describe("Names are case-sensitive (D51) @group4", async () => {
     it(
         "a tag in another case is an error, alone or with copy or extend",
-        { tags: principle("NAME-0", "DIAG-4") },
+        { tags: principle("NAMES-1.1", "DIAGNOSTICS-2.4") },
         async () => {
             const cases = [
                 {
@@ -69,7 +69,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
             ];
             for (const { doenetML, written, suggestion } of cases) {
                 const { text, errors, warnings } = await load(doenetML);
-                // the reference to it reports nothing more (DIAG-4)
+                // the reference to it reports nothing more (DIAGNOSTICS-2.4)
                 expect(errors, doenetML).toHaveLength(1);
                 expect(warnings, doenetML).toHaveLength(0);
                 expect(errors[0].code).eq("doenet-e0002");
@@ -93,7 +93,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an award or label copied in another case in an answer is an error, not award content (#2580 item 3)",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             {
                 const { errors, types } = await load(`
@@ -127,7 +127,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an attribute in another case is applied, with a warning, for now",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const cases = [
                 {
@@ -199,7 +199,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "the warning is marked at the attribute",
-        { tags: principle("NAME-0", "DIAG-4") },
+        { tags: principle("NAMES-1.1", "DIAGNOSTICS-2.4") },
         async () => {
             const doenetML = `<math name="a" SIMPLIFY="full">x+x</math>`;
             const { warnings } = await load(doenetML);
@@ -211,7 +211,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "every attribute in another case is applied, including those read before the core",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const cases = [
                 {
@@ -311,7 +311,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an attribute in another case on the document is applied too",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { text, errors, warnings } = await load(
                 `<document Name="d"><p name="p">hi</p></document>`,
@@ -324,7 +324,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an attribute written twice, in two cases, is an unknown attribute the second time",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1", "DIAGNOSTICS-2.8") },
         async () => {
             const { errors, warnings } = await load(
                 `<graph name="g" xMin="1" xmin="-3"/><p name="p">$g.xMin</p>`,
@@ -339,7 +339,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an attribute the schema hides, or of a tag it hides, in another case is applied too",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1", "DIAGNOSTICS-2.8") },
         async () => {
             // The parser corrects only what the schema lists; the core corrects
             // the rest, with the same warning, and not twice.
@@ -402,7 +402,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "name, extend, copy and copyWithState in another case are applied on a tag the schema hides too",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             // The parser corrects these four on any tag, as the resolver reads
             // them before the core could.
@@ -473,11 +473,20 @@ describe("Names are case-sensitive (D51) @group4", async () => {
     );
 
     it(
-        "a property in another case names nothing, with the suggestion (DIAG-1, DIAG-3)",
-        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
+        "a property in another case names nothing, with the suggestion (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                ),
+                "changed",
+            ],
+        },
         async () => {
             // A property the tag's type doesn't have is decided by the DoenetML
-            // alone: the error `doenet-e0106`, in its place (D75). After a
+            // alone: the error `doenet-e0106`, in its place (DIAGNOSTICS-2.7). After a
             // collection or a group, the property may be an item's, so it is
             // the warning still.
             const cases: {
@@ -557,7 +566,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a property in its own case still works",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { text, errors, warnings } = await load(
                 `<point name="P">(1,2)</point><group name="g"><repeat name="r" for="1 2" valueName="v">$v</repeat></group><p name="p">$P.x $r.numItems</p>`,
@@ -570,7 +579,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a keyword in an attribute's value stays case-insensitive",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { text, errors, warnings } = await load(`
 <math name="a" simplify="FULL">x+x</math>
@@ -585,7 +594,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a module attribute is matched exactly, one in another case applied with a warning, for now",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const definition = `<module name="mod"><moduleAttributes><math name="a">1</math></moduleAttributes><math name="q">$a</math></module>`;
 
@@ -630,8 +639,18 @@ describe("Names are case-sensitive (D51) @group4", async () => {
     );
 
     it(
-        "an array entry or its alias in another case suggests the index form (NAME-2) (DIAG-1, DIAG-3)",
-        { tags: [...principle("NAME-2", "DIAG-1", "DIAG-3"), "changed:D75"] },
+        "an array entry or its alias in another case suggests the index form (NAMES-1.3) (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle(
+                    "NAMES-1.3",
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                ),
+                "changed",
+            ],
+        },
         async () => {
             const cases = [
                 {
@@ -657,7 +676,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
                 },
             ];
             for (const c of cases) {
-                // the error at load, in its place (D75)
+                // the error at load, in its place (DIAGNOSTICS-2.7)
                 const { text, errors, warnings } = await load(c.doenetML);
                 expect(warnings, c.doenetML).toHaveLength(0);
                 expect(
@@ -682,7 +701,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an action's target property in another case suggests the property (w0044)",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<number name="n">1</number><updateValue name="uv" target="$n.Value" newValue="2"/><point name="P">(1,2)</point><updateValue name="uv2" target="$P.X1" newValue="3"/>`,
@@ -745,7 +764,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a sortByProp in another case is applied, with a warning, for now (D62)",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const cases = [
                 { sortByProp: "X", suggestion: "x", text: "(1, 2), (3, 1)" },
@@ -782,7 +801,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a sortByProp in another case is not applied on items not of one type, an error",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { errors, warnings } = await load(
                 `<p name="p"><sort sortByProp="X"><point>(3,1)</point><point>(1,2)</point><text>a</text></sort></p>`,
@@ -844,8 +863,8 @@ describe("Names are case-sensitive (D51) @group4", async () => {
     });
 
     it(
-        "so is one written on an extend or copy, and the rest of the document loads (DIAG-5)",
-        { tags: principle("DIAG-5") },
+        "so is one written on an extend or copy, and the rest of the document loads (DIAGNOSTICS-2.5)",
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             for (const how of ["extend", "copy", "copyWithState"]) {
                 const doenetML = `<text name="t">x</text><sort name="s"><point>(3,1)</point><point>(1,2)</point></sort><p name="p">$s2</p><sort name="s2" ${how}="$s" sortByProp="$t"/><p name="q">after</p>`;
@@ -865,7 +884,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "a tag named in a value is matched exactly, one in another case applied with a warning, for now (D62)",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const doenetML = `<group name="g"><point>(1,2)</point><point>(3,4)</point><text>a</text></group><p name="p"><collect name="c" componentType="Point" from="$g"/></p><p name="q">$c.numItems</p>`;
             const { text, errors, warnings } = await load(doenetML);
@@ -902,7 +921,7 @@ describe("Names are case-sensitive (D51) @group4", async () => {
 
     it(
         "an attribute a collect passes on, in another case, is applied with a warning, for now (D51)",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             // A `<collect>` accepts any attribute, passing it to what it
             // collects, so the schema doesn't list `displayDigits` or `hide` on
@@ -941,45 +960,53 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         },
     );
 
-    it("an attribute written twice in the same case is a warning at the second; the first is used (D62)", async () => {
-        const doenetML = `<math name="m" simplify="full" simplify="none">x+x</math><p name="p">$m</p>`;
-        const { text, errors, warnings } = await load(doenetML);
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual(["doenet-w0201"]);
-        expect(warnings[0].message).eq(
-            "The attribute `simplify` is written more than once on this `<math>`. The first is used, and this one is ignored.",
-        );
-        expect(warnings[0].position?.start.offset).eq(
-            doenetML.indexOf('simplify="none"'),
-        );
-        expect(await text("p")).eq("2 x");
-    });
+    it(
+        "an attribute written twice in the same case is a warning at the second; the first is used (D62)",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const doenetML = `<math name="m" simplify="full" simplify="none">x+x</math><p name="p">$m</p>`;
+            const { text, errors, warnings } = await load(doenetML);
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual(["doenet-w0201"]);
+            expect(warnings[0].message).eq(
+                "The attribute `simplify` is written more than once on this `<math>`. The first is used, and this one is ignored.",
+            );
+            expect(warnings[0].position?.start.offset).eq(
+                doenetML.indexOf('simplify="none"'),
+            );
+            expect(await text("p")).eq("2 x");
+        },
+    );
 
-    it("an attribute written twice on a division is a warning only when its type is a component type (D62)", async () => {
-        const { errors, warnings } = await load(
-            `<division name="d" type="section" type="subsection"><title>T</title></division>`,
-        );
-        expect(errors).toHaveLength(0);
-        expect(warnings.map((w) => w.code)).toEqual(["doenet-w0201"]);
+    it(
+        "an attribute written twice on a division is a warning only when its type is a component type (D62)",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const { errors, warnings } = await load(
+                `<division name="d" type="section" type="subsection"><title>T</title></division>`,
+            );
+            expect(errors).toHaveLength(0);
+            expect(warnings.map((w) => w.code)).toEqual(["doenet-w0201"]);
 
-        // an error, so nothing of it is used, and no warning that it is
-        for (const doenetML of [
-            `<division name="d" name="e" type="foo"><title>T</title></division>`,
-            `<division name="d" name="e"><title>T</title></division>`,
-            `<division Name="d"><title>T</title></division>`,
-        ]) {
-            const { errors, warnings } = await load(doenetML);
-            expect(
-                errors.map((e) => e.code),
-                doenetML,
-            ).toEqual(["doenet-e0002"]);
-            expect(warnings, doenetML).toHaveLength(0);
-        }
-    });
+            // an error, so nothing of it is used, and no warning that it is
+            for (const doenetML of [
+                `<division name="d" name="e" type="foo"><title>T</title></division>`,
+                `<division name="d" name="e"><title>T</title></division>`,
+                `<division Name="d"><title>T</title></division>`,
+            ]) {
+                const { errors, warnings } = await load(doenetML);
+                expect(
+                    errors.map((e) => e.code),
+                    doenetML,
+                ).toEqual(["doenet-e0002"]);
+                expect(warnings, doenetML).toHaveLength(0);
+            }
+        },
+    );
 
     it(
         "a sortByProp of a sortIndices is checked too",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             const { text, errors, warnings } = await load(
                 `<p name="p"><sortIndices sortByProp="Y"><point>(3,2)</point><point>(1,1)</point></sortIndices></p><p name="q"><sortIndices sortByProp="height"><point>(3,2)</point><point>(1,1)</point></sortIndices></p>`,

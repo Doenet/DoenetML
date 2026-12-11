@@ -66,7 +66,7 @@ const REFERENCES: [string, string, string][] = [
     ["text", "extend", "$ml[1]"],
     ["text", "copy", "$m.value"],
     // an unlinked copy made as another type takes the attribute written on
-    // its source, as one of the same type does (CTX-9)
+    // its source, as one of the same type does (INHERITANCE-1.7)
     ["text", "copy", "$m"],
     ["math", "copy", "$n"],
     ["text", "copy", "$ml[1]"],
@@ -138,7 +138,7 @@ describe("Fixed and fixLocation of references @group4", () => {
     for (const attribute of ["fixed", "fixLocation"]) {
         it(
             `every form of reference has the ${attribute} of its source or where it sits`,
-            { tags: principle("CTX-7", "CTX-9") },
+            { tags: principle("INHERITANCE-1.6", "INHERITANCE-1.7") },
             async () => {
                 const results = await referenceGrid(attribute);
                 for (const [settingName, , sourceFixed] of SOURCE_SETTINGS) {
@@ -175,8 +175,8 @@ describe("Fixed and fixLocation of references @group4", () => {
     }
 
     it(
-        "a tag made as another type from a point fixed by its graph is fixed (CTX-7)",
-        { tags: principle("CTX-7") },
+        "a tag made as another type from a point fixed by its graph is fixed (INHERITANCE-1.6)",
+        { tags: principle("INHERITANCE-1.6") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -203,8 +203,8 @@ describe("Fixed and fixLocation of references @group4", () => {
     );
 
     it(
-        "a tag made as another type from a list entry is fixed as the entry's source is (CTX-7, #2239)",
-        { tags: principle("CTX-7") },
+        "a tag made as another type from a list entry is fixed as the entry's source is (INHERITANCE-1.6, #2239)",
+        { tags: principle("INHERITANCE-1.6") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -480,7 +480,7 @@ describe("Fixed and fixLocation of references @group4", () => {
                 afterTrue: [false, false],
                 afterFalse: [false, false],
             },
-            // a bare reference to an input is its value (REF-1a): refused
+            // a bare reference to an input is its value (REFERENCES-1.3): refused
             {
                 doenetML: `<mathInput name="m" /><math extend="$m" name="r" />`,
                 target: "$r.fixed",
@@ -1357,11 +1357,11 @@ describe("Fixed and fixLocation of references @group4", () => {
 
     // A reference to one entry, written among the children of a list or a
     // `<sort>`, is an entry of it that is fixed, and fixed in place, as the
-    // entry's source is (CTX-7, #2538), for every list type, and so is an
+    // entry's source is (INHERITANCE-1.6, #2538), for every list type, and so is an
     // entry of a list holding that list in turn.
     describe(
         "a reference to one list entry among a list's children is fixed as the entry's source is (#2538)",
-        { tags: principle("CTX-7") },
+        { tags: principle("INHERITANCE-1.6") },
         () => {
             for (const [list, tag, a, b] of [
                 ["mathList", "math", "1", "2"],

@@ -28,7 +28,7 @@ async function load(doenetML: string) {
 }
 
 /**
- * D76 (#2675 item 3): an attribute the tag has that does nothing as written,
+ * DIAGNOSTICS-2.8 (#2675 item 3): an attribute the tag has that does nothing as written,
  * because the mode written doesn't read it, is a warning at the attribute,
  * saying why (`doenet-w0217`).
  */
@@ -145,28 +145,33 @@ describe("An attribute the mode written doesn't read @group4", () => {
 });
 
 /**
- * #164 (D76 item 3): an attribute that does nothing on any tag is removed,
+ * #164 (DIAGNOSTICS-2.8): an attribute that does nothing on any tag is removed,
  * so it is an attribute the tag doesn't have.
  */
 describe("A <proof> has no number to include @group4", () => {
-    it("includeAutoNumber and includeAutoNumberIfNoTitle are e0004", async () => {
-        for (const attribute of [
-            "includeAutoNumber",
-            "includeAutoNumberIfNoTitle",
-        ]) {
-            const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
-            const { errors, warnings, marked, stateOf } = await load(doenetML);
-            expect(warnings).eqls([]);
-            expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
-            expect(errors[0].message).eq(
-                `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
-            );
-            // marked at the attribute, and the proof is made without it
-            // (D76 decision 5)
-            expect(marked(errors)).eqls([attribute]);
-            expect((await stateOf("pr")).componentType).eq("proof");
-        }
-    });
+    it(
+        "includeAutoNumber and includeAutoNumberIfNoTitle are e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            for (const attribute of [
+                "includeAutoNumber",
+                "includeAutoNumberIfNoTitle",
+            ]) {
+                const doenetML = `<proof name="pr" ${attribute}><p>a</p></proof>`;
+                const { errors, warnings, marked, stateOf } =
+                    await load(doenetML);
+                expect(warnings).eqls([]);
+                expect(errors.map((e) => e.code)).eqls(["doenet-e0004"]);
+                expect(errors[0].message).eq(
+                    `Invalid attribute "${attribute}" for a component of type \`<proof>\`.`,
+                );
+                // marked at the attribute, and the proof is made without it
+                // (DIAGNOSTICS-2.8)
+                expect(marked(errors)).eqls([attribute]);
+                expect((await stateOf("pr")).componentType).eq("proof");
+            }
+        },
+    );
 
     it("a proof is still titled without a number", async () => {
         const { stateOf, errors, warnings } = await load(
@@ -543,9 +548,9 @@ describe("A size it can't read as written @group4", () => {
 
     it(
         "a size from a reference is read as the same size written out, as it changes too",
-        { tags: principle("VAL-3") },
+        { tags: principle("VALUES-1.1") },
         async () => {
-            // VAL-3: each written size beside the same size from a reference;
+            // VALUES-1.1: each written size beside the same size from a reference;
             // only the written one is warned of
             const doenetML = `<mathInput name="mi" prefill="6"/>
 <textInput name="ti" prefill="5px"/>
@@ -794,19 +799,25 @@ describe("A size it can't read as written @group4", () => {
  * `<column>` no longer declare the matrix row's attributes.
  */
 describe("A row or column in a matrix, and in a table @group4", () => {
-    it("functionSymbols on a table's row or column is e0004", async () => {
-        for (const doenetML of [
-            `<tabular><row functionSymbols="h"><cell>a</cell></row></tabular>`,
-            `<tabular><column functionSymbols="h"><cell>a</cell></column></tabular>`,
-        ]) {
-            const { errors, marked } = await load(doenetML);
-            expect(
-                errors.map((e) => e.code),
-                doenetML,
-            ).eqls(["doenet-e0004"]);
-            expect(marked(errors)[0], doenetML).contain(`functionSymbols="h"`);
-        }
-    });
+    it(
+        "functionSymbols on a table's row or column is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            for (const doenetML of [
+                `<tabular><row functionSymbols="h"><cell>a</cell></row></tabular>`,
+                `<tabular><column functionSymbols="h"><cell>a</cell></column></tabular>`,
+            ]) {
+                const { errors, marked } = await load(doenetML);
+                expect(
+                    errors.map((e) => e.code),
+                    doenetML,
+                ).eqls(["doenet-e0004"]);
+                expect(marked(errors)[0], doenetML).contain(
+                    `functionSymbols="h"`,
+                );
+            }
+        },
+    );
 
     it("in a matrix, a row's attributes are a matrix row's, and one it doesn't have names <row>", async () => {
         const doenetML = `<matrix name="A"><row functionSymbols="h">h(x) 2</row><row>3 4</row></matrix>

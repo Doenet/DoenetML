@@ -16,8 +16,8 @@ import {
 /**
  * Lists to read past the end of, by an index from a value: a reference that
  * names nothing now, and might as the document runs, so it is missing with
- * no error (D75 item 2). (`$nothing`, which names nothing whatever the
- * document does, is the error in its place, D75 item 1.)
+ * no error (DIAGNOSTICS-2.7). (`$nothing`, which names nothing whatever the
+ * document does, is the error in its place, DIAGNOSTICS-2.7.)
  */
 const lists = `<number name="two" hide>2</number><mathList name="noMath" hide>1</mathList><numberList name="noNumber" hide>1</numberList><booleanList name="noBool" hide>true</booleanList><textList name="noText" hide>a</textList><pointList name="noPoint" hide>(1,2)</pointList>`;
 
@@ -74,11 +74,21 @@ function rendererTypesOf(core: any, componentIdx: number) {
 
 describe("Missing values and missing tags (D37) @group2", () => {
     // A source that names nothing whatever the document does is the error,
-    // in place of the tag (D75); a source that names nothing now makes the
+    // in place of the tag (DIAGNOSTICS-2.7); a source that names nothing now makes the
     // tag missing (below).
     it(
-        "is the error in place of a tag whose source names nothing, whatever it adds (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "is the error in place of a tag whose source names nothing, whatever it adds (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.7",
+                ),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             for (const tag of [
                 `<math extend="$nothing"/>`,
@@ -114,8 +124,13 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "gives the bare form the same error in its place (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "gives the bare form the same error in its place (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const bare = await shownAndReported(`<p name="p">[$nothing]</p>`);
             const tag = await shownAndReported(
@@ -135,7 +150,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         "shows a missing paragraph as a blank, without its children",
         { tags: ["internal"] },
         async () => {
-            // an index past the end names nothing now (D75 item 2)
+            // an index past the end names nothing now (DIAGNOSTICS-2.7)
             const { core, resolvePathToNodeIdx, warnings, errors } =
                 await shownAndReported(
                     `<repeatForSequence name="r" length="2" valueName="v"><p>$v</p></repeatForSequence><section name="sec"><p name="p2" extend="$r[5]">note</p></section><p name="p">x</p>`,
@@ -190,8 +205,13 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "reports a property the type doesn't have as the error in its place, bare or tag (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "reports a property the type doesn't have as the error in its place, bare or tag (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             const { text, warnings, errors } = await shownAndReported(
                 `<number name="n">3</number><p name="p">[$n.nonexistent][<number extend="$n.nonexistent"/>]</p>`,
@@ -220,54 +240,50 @@ describe("Missing values and missing tags (D37) @group2", () => {
         ]);
     });
 
-    it(
-        "makes a tag of a conditionalContent with no else missing, with an info, while no case is active",
-        { tags: ["internal"] },
-        async () => {
-            const { text, errors, infos, core, resolvePathToNodeIdx } =
-                await shownAndReported(`
+    it("makes a tag of a conditionalContent with no else missing, with an info, while no case is active", async () => {
+        const { text, errors, infos, core, resolvePathToNodeIdx } =
+            await shownAndReported(`
     <booleanInput name="b" />
     <conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case></conditionalContent>
     <p name="p">[<math extend="$cc"/>][$cc.x][<math extend="$cc.x"/>]</p>
     `);
-            expect(errors).eqls([]);
-            expect(text).eq("[＿][＿][＿]");
-            expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
-            expect(infos[0].args).eqls({
-                componentType: "math",
-                source: "$cc",
-            });
+        expect(errors).eqls([]);
+        expect(text).eq("[＿][＿][＿]");
+        expect(infos.map((i) => i.code)).eqls(["doenet-i0055"]);
+        expect(infos[0].args).eqls({
+            componentType: "math",
+            source: "$cc",
+        });
 
-            async function current() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return {
-                    text: stateVariables[await resolvePathToNodeIdx("p")]
-                        .stateValues.text,
-                    infos: getDiagnosticsByType(core).infos.map((i) => i.code),
-                };
-            }
+        async function current() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return {
+                text: stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text,
+                infos: getDiagnosticsByType(core).infos.map((i) => i.code),
+            };
+        }
 
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await current()).eqls({ text: "[1][1][1]", infos: [] });
 
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: await resolvePathToNodeIdx("b"),
-                core,
-            });
-            expect(await current()).eqls({
-                text: "[＿][＿][＿]",
-                infos: ["doenet-i0055"],
-            });
-        },
-    );
+        await updateBooleanInputValue({
+            boolean: false,
+            componentIdx: await resolvePathToNodeIdx("b"),
+            core,
+        });
+        expect(await current()).eqls({
+            text: "[＿][＿][＿]",
+            infos: ["doenet-i0055"],
+        });
+    });
 
     it(
         "makes a tag whose index names nothing missing, and remakes it with its children",
@@ -355,8 +371,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     });
 
     it(
-        "treats a missing operand as a blank, and a missing value as never equal (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "treats a missing operand as a blank, and a missing value as never equal (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { text } = await shownAndReported(`
     <mathList name="l">1 2</mathList>
@@ -374,12 +390,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
     );
 
     it(
-        "treats a bare reference that names nothing now as a blank operand, as the tag (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "changed:D75"] },
+        "treats a bare reference that names nothing now as a blank operand, as the tag (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             // One that names nothing whatever the document does is the
-            // error (D75), shown after the operator, which is made with a
-            // blank, as before (DIAG-5).
+            // error (DIAGNOSTICS-2.7), shown after the operator, which is made with a
+            // blank, as before (DIAGNOSTICS-2.5).
             const { text, warnings } = await shownAndReported(`
     <mathList name="l">1</mathList><booleanList name="bl">true</booleanList>
     <p name="p">[<sum>$l[5] 3</sum>][<sum><math extend="$l[5]"/> 3</sum>][<count>$l[5] 3</count>][<and>$bl[5] true</and>][<or>$bl[5] true</or>]</p>
@@ -463,8 +479,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
     });
 
     it(
-        "reads a missing child of a label as a blank, as a text does, and a boolean as false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "reads a missing child of a label as a blank, as a text does, and a boolean as false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             // A `<label>` makes its text with converters of its own; a missing
             // child is the plain blank there too, not `<T/>`'s value, on its own,
@@ -611,7 +627,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
         const pairs: [string, string, string, string[]][] = [
             ["$l[$i]", "math", "＿", ["I doenet-i0054"]],
             ["$l[5]", "math", "＿", ["I doenet-i0054"]],
-            // a literal index below 1 is the error, in its place (D75)
+            // a literal index below 1 is the error, in its place (DIAGNOSTICS-2.7)
             ["$l[0]", "math", "", ["E"]],
             ["$r[$i].m", "math", "＿", ["I doenet-i0054"]],
             ["$r[3].m", "math", "＿", ["I doenet-i0054"]],
@@ -729,8 +745,8 @@ describe("Missing values and missing tags (D37) @group2", () => {
  */
 describe("Missing content and missing values (D40) @group2", () => {
     it(
-        "makes a number or function whose content is only a missing reference missing, and a boolean false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a number or function whose content is only a missing reference missing, and a boolean false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { text, core, resolvePathToNodeIdx } =
                 await shownAndReported(`
@@ -764,8 +780,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "keeps a math or text holding a missing reference as it was, makes a number computed from it missing, and a boolean or comparison false (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "keeps a math or text holding a missing reference as it was, makes a number computed from it missing, and a boolean or comparison false (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // The blank takes part in a math expression (D37). A number computed
             // from it is missing (`n1`, D40, #2460). A comparison with it is
@@ -844,8 +860,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "reads a reference to a number whose content is missing as missing, never equal (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "reads a reference to a number whose content is missing as missing, never equal (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { text } = await shownAndReported(`
     <number name="n">$noMath[$two]</number>
@@ -1109,8 +1125,14 @@ describe("Missing content and missing values (D40) @group2", () => {
     // The submitted response is the blank of its type before a submission,
     // as `$ans` is (D88): a math holding `＿`, not a tag that names nothing.
     it(
-        "makes a tag of an answer's submitted response blank before a submission (VAL-5, ANS-2, D88)",
-        { tags: [...principle("VAL-5", "ANS-2"), "changed:D88", "internal"] },
+        "makes a tag of an answer's submitted response blank before a submission (VALUES-1.2, ANSWERS-1.2, D88)",
+        {
+            tags: [
+                ...principle("VALUES-1.2", "ANSWERS-1.2"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const { text, core, resolvePathToNodeIdx } =
                 await shownAndReported(`
@@ -1151,8 +1173,8 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 
     it(
-        "shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "shows a reference to one thing that makes nothing through a composite as a blank in a text, a p and a math (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const doenetML = `
     <p name="src"><text>a</text></p>
@@ -1223,9 +1245,9 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a blank entry of a list of points missing, not drawn, and a shape made from it missing",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
-            // A missing point is not `<point/>`'s (0, 0) (VAL-5): it shows `＿`
+            // A missing point is not `<point/>`'s (0, 0) (VALUES-1.2): it shows `＿`
             // inline and is not drawn, and a shape whose points include it is
             // missing (D40), until the reference names a point again.
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1311,9 +1333,9 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "gives a blank point entry no action, and moves the entry after it, through a `<collect>` too",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
-            // A blank point can't be dragged (VAL-5); the entries after it keep
+            // A blank point can't be dragged (VALUES-1.2); the entries after it keep
             // their places, so a drag of one moves that point, and only it.
             const { core, resolvePathToNodeIdx } = withListEntriesAsComponents(
                 await createTestCore({
@@ -1461,10 +1483,10 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "makes a function through, or a best-fit line of, a missing point missing, not made through the origin",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // A blank point among a function's `through` or a best-fit line's
-            // `data` is missing, as it is among a shape's points (D40, VAL-5),
+            // `data` is missing, as it is among a shape's points (D40, VALUES-1.2),
             // rather than a point at (0, 0) it is made through.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1568,8 +1590,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     );
 
     it(
-        "is missing, as is what reads it, until the reference names something again (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "is missing, as is what reads it, until the reference names something again (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1651,8 +1673,8 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     );
 
     it(
-        "makes a reference to a blank entry through a path resolved at run time missing (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a reference to a blank entry through a path resolved at run time missing (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // `$r[1].a[1]` is a reference a copy makes once it has resolved the
             // path, which is missing while the entry is blank, as `$a[1]` is.
@@ -1887,11 +1909,11 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it(
         "keeps a blank entry of a list a `<collect>` collects missing",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // A `<collect>` of a list with a blank entry has that blank entry:
             // a blank point is not drawn, a shape made from it is missing, and a
-            // reference to it is missing (D40, VAL-5), until it names a point.
+            // reference to it is missing (D40, VALUES-1.2), until it names a point.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
@@ -1961,7 +1983,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 });
 
 /**
- * D40, VAL-5 (#2460, #2516, #2525): the type of a result decides how a
+ * D40, VALUES-1.2 (#2460, #2516, #2525): the type of a result decides how a
  * missing input acts. A math holds the blank; a number or a boolean computed
  * from a missing input is missing; a comparison with a blank is false. `null`
  * is never shown: where it means "no value", the value is missing.
@@ -1983,8 +2005,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     }
 
     it(
-        "makes a number computed from a missing input missing, and keeps a NaN from present inputs (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a number computed from a missing input missing, and keeps a NaN from present inputs (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { texts, stateVariables, resolvePathToNodeIdx } =
                 await textsOf(
@@ -2020,7 +2042,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a number operator over a blank entry missing, keeps a math one holding the blank, and counts it",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2038,7 +2060,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a NaN that an operator computes from a blank missing, and keeps one from present inputs",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2052,7 +2074,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "makes a numeric function at a blank, or a missing function, missing, and a symbolic one hold the blank",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2070,8 +2092,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     );
 
     it(
-        "makes a boolean computed from a missing operand true or false, never blank, a comparison included (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a boolean computed from a missing operand true or false, never blank, a comparison included (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { texts, stateVariables, resolvePathToNodeIdx } =
                 await textsOf(
@@ -2103,14 +2125,14 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     // A missing operand of a boolean operator is not true (D88), so `not`
     // of it and `or` with true hold. With `$nothing`, every one of these gave
-    // no credit; `$nothing` is now the error at load (D75), and a blank that
+    // no credit; `$nothing` is now the error at load (DIAGNOSTICS-2.7), and a blank that
     // the document decides gives what is pinned here, as on main for it.
     // `!=` with a blank gives no credit, though D88 item 3 says a negated
     // relation with a blank operand is true: listed in #2674's PR as found,
     // not fixed.
     it(
-        "a condition reading a missing operand is two-valued (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D75"] },
+        "a condition reading a missing operand is two-valued (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2146,8 +2168,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
     );
 
     it(
-        "comes back once the missing input names something (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "comes back once the missing input names something (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2184,7 +2206,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "shows a blank entry of a list as a blank in the list's text, LaTeX and matrix size",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2211,7 +2233,7 @@ describe("A value computed from a missing input (D40) @group2", () => {
 
     it(
         "reads a property that holds null as missing, never as null",
-        { tags: principle("VAL-5") },
+        { tags: principle("VALUES-1.2") },
         async () => {
             const { texts } = await textsOf(
                 `
@@ -2225,57 +2247,53 @@ describe("A value computed from a missing input (D40) @group2", () => {
         },
     );
 
-    it(
-        "writes through an input bound to a property that holds null, which then has a value",
-        { tags: ["internal"] },
-        async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("writes through an input bound to a property that holds null, which then has a value", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph><image source="./a.png" name="im"/></graph>
     <mathInput name="mi" bindValueTo="$im.aspectRatio"/>
     <p name="p">[$im.aspectRatio][<number extend="$im.aspectRatio"/>][<number copy="$im.aspectRatio"/>]</p>
     `,
-            });
-            async function shown() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return {
-                    aspectRatio:
-                        stateVariables[await resolvePathToNodeIdx("im")]
-                            .stateValues.aspectRatio,
-                    text: stateVariables[await resolvePathToNodeIdx("p")]
-                        .stateValues.text,
-                };
-            }
-            expect(await shown()).eqls({
-                aspectRatio: null,
-                text: "[＿][＿][＿]",
-            });
+        });
+        async function shown() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return {
+                aspectRatio:
+                    stateVariables[await resolvePathToNodeIdx("im")].stateValues
+                        .aspectRatio,
+                text: stateVariables[await resolvePathToNodeIdx("p")]
+                    .stateValues.text,
+            };
+        }
+        expect(await shown()).eqls({
+            aspectRatio: null,
+            text: "[＿][＿][＿]",
+        });
 
-            await updateMathInputValue({
-                latex: "1/2",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            // the unlinked copy, made while it held null, stays missing
-            expect(await shown()).eqls({
-                aspectRatio: 0.5,
-                text: "[0.5][0.5][＿]",
-            });
+        await updateMathInputValue({
+            latex: "1/2",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        // the unlinked copy, made while it held null, stays missing
+        expect(await shown()).eqls({
+            aspectRatio: 0.5,
+            text: "[0.5][0.5][＿]",
+        });
 
-            await updateMathInputValue({
-                latex: "",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            expect(await shown()).eqls({
-                aspectRatio: null,
-                text: "[＿][＿][＿]",
-            });
-        },
-    );
+        await updateMathInputValue({
+            latex: "",
+            componentIdx: await resolvePathToNodeIdx("mi"),
+            core,
+        });
+        expect(await shown()).eqls({
+            aspectRatio: null,
+            text: "[＿][＿][＿]",
+        });
+    });
 
     it("keeps an unlinked copy made while a property held null missing through a reload", async () => {
         const doenetML = `
@@ -2435,8 +2453,8 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
     );
 
     it(
-        "makes a math list entry whose content is a reference past the end a blank entry (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a math list entry whose content is a reference past the end a blank entry (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2461,56 +2479,52 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
         },
     );
 
-    it(
-        "reads the blank entries of a property of every entry, by a repeat, while they are blank",
-        { tags: ["internal"] },
-        async () => {
-            // `$pl.y` read the y of every entry, as a list whose blank entries
-            // were marked (D41, #2525); a property after a list is the list's
-            // own (D59), so it names nothing, and every entry's is read by a
-            // repeat over the list
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("reads the blank entries of a property of every entry, by a repeat, while they are blank", async () => {
+        // `$pl.y` read the y of every entry, as a list whose blank entries
+        // were marked (D41, #2525); a property after a list is the list's
+        // own (D59), so it names nothing, and every entry's is read by a
+        // repeat over the list
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <pointList name="pts">(3,4)</pointList>
     <mathInput name="i" prefill="5"/>
     <pointList name="pl">(1,2) $pts[$i]</pointList>
     <p name="p"><repeat for="$pl" valueName="ev">$ev.y</repeat></p>
     <p name="old">$pl.y</p>
     `,
+        });
+        async function shown() {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            return [
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+                stateVariables[await resolvePathToNodeIdx("old")].stateValues
+                    .text,
+            ];
+        }
+        expect(await shown()).eqls(["2, ＿", "＿"]);
+        expect(
+            core
+                .core!.diagnostics.filter(
+                    (d: any) => !d.code?.startsWith("doenet-a"),
+                )
+                .map((d: any) => d.code),
+        ).eqls(["doenet-w0200"]);
+        for (const [latex, expected] of [
+            ["1", "2, 4"],
+            ["7", "2, ＿"],
+        ] as const) {
+            await updateMathInputValue({
+                latex,
+                componentIdx: await resolvePathToNodeIdx("i"),
+                core,
             });
-            async function shown() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return [
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text,
-                    stateVariables[await resolvePathToNodeIdx("old")]
-                        .stateValues.text,
-                ];
-            }
-            expect(await shown()).eqls(["2, ＿", "＿"]);
-            expect(
-                core
-                    .core!.diagnostics.filter(
-                        (d: any) => !d.code?.startsWith("doenet-a"),
-                    )
-                    .map((d: any) => d.code),
-            ).eqls(["doenet-w0200"]);
-            for (const [latex, expected] of [
-                ["1", "2, 4"],
-                ["7", "2, ＿"],
-            ] as const) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: await resolvePathToNodeIdx("i"),
-                    core,
-                });
-                expect(await shown()).eqls([expected, "＿"]);
-            }
-        },
-    );
+            expect(await shown()).eqls([expected, "＿"]);
+        }
+    });
 
     it("reads a point with a label in a point list through an index", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2599,8 +2613,8 @@ describe("Missing values, round 3 (#2544) @group2", () => {
     );
 
     it(
-        "makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a point or vector holding a reference past the end, or a blank entry, missing while it does (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2825,8 +2839,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     }
 
     it(
-        "makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a point or vector holding a value reference to a list entry past the end or blank, or to a missing point, missing (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -2989,110 +3003,114 @@ describe("Missing values, round 4 (#2596) @group2", () => {
         },
     );
 
-    it("warns at load of content the attributes override entirely, and only then (D49)", async () => {
-        async function warningsOf(doenetML: string) {
-            const { core } = await createTestCore({
-                doenetML: `<graph>${doenetML}</graph>`,
-            });
-            return warningCodes(core).filter((code) => code === "w0202");
-        }
-        // every coordinate given by the attributes
-        for (const doenetML of [
-            `<point x="3" y="4">(5,6)</point>`,
-            `<point x="3" y="4" z="5">(5,6)</point>`,
-            `<point x="3">(5)</point>`,
-            `<point coords="(3,4)">(5,6)</point>`,
-            `<point coords="(3,4)">$noMath[$two]</point>`,
-            `<point coords="(3,4)"><point>(5,6)</point></point>`,
-            `<vector displacement="(3,4)">(5,6)</vector>`,
-            `<vector displacement="(3,4)">$noMath[$two]</vector>`,
-            `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
-            `<point coords="(3,4)"> <a/> 5</point>`,
-            // a vector takes the point's order (D67)
-            `<vector x="3" y="4">(5,6)</vector>`,
-            `<vector x="3">(5)</vector>`,
-            // a written `xs` gives the whole value (D67)
-            `<point xs="3 4">(5,6)</point>`,
-            `<point xs="3 4">$noMath[$two]</point>`,
-            `<point xs="3 4"><point>(5,6)</point></point>`,
-            `<vector xs="3 4">(5,6)</vector>`,
-            `<vector xs="3 4"><point>(5,6)</point></vector>`,
-            // content that isn't a tuple, of one coordinate (#2655)
-            `<point x="1">5</point>`,
-            `<point x="1" y="2">2x</point>`,
-            `<vector x="1">5</vector>`,
-            // or whose number of coordinates is decided as its value is,
-            // a value the DoenetML decides (D49 decision 3, DIAG-2; #2737)
-            `<point x="1"><math>5</math></point>`,
-            `<vector x="1"><math>5</math></vector>`,
-            // or a vector in angle brackets (#2737)
-            `<point x="1" y="2">⟨5,6⟩</point>`,
-            `<vector x="1" y="2">⟨5,6⟩</vector>`,
-        ]) {
-            expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
-        }
-        // the content gives a coordinate that is used, or how many it gives
-        // isn't known at load
-        for (const doenetML of [
-            `<point x="3">(5,6)</point>`,
-            `<point x="3" y="4">(5,6,7)</point>`,
-            `<point x="3" z="5">(5,6,7)</point>`,
-            `<point coords="(5,6)" x="3"/>`,
-            `<point>(5,6)</point>`,
-            `<point x="3" y="4">$noMath[$two]</point>`,
-            `<point x="3" y="4"><point>(5,6,7)</point></point>`,
-            `<vector x="3">(5,6)</vector>`,
-            `<vector x="3" y="4">$noMath[$two]</vector>`,
-            `<vector head="(1,2)" tail="(3,4)">$noMath[$two]</vector>`,
-            // content that isn't a tuple and gives a coordinate the
-            // attributes don't
-            `<point x="1">(1,2)+(3,4)</point>`,
-            `<point x="1"><math>(5,6)</math></point>`,
-            `<point x="1">⟨5,6⟩</point>`,
-            `<point y="1">5</point>`,
-            `<point>5</point>`,
-            `<vector y="1">5</vector>`,
-            `<vector displacement="(3,4)"/>`,
-            // content that is only an error, which reports itself: an
-            // unclosed tag, or an invalid one
-            `<point coords="(4,5)"\n`,
-            `<vector displacement="(4,5)"\n`,
-            `<point coords="(3,4)"> <a/> </point>`,
-            `<vector displacement="(3,4)"><a/></vector>`,
-        ]) {
-            expect(await warningsOf(doenetML), doenetML).eqls([]);
-        }
-        // the message names what overrides the content
-        const messages = {
-            [`<point coords="(3,4)">(5,6)</point>`]:
-                "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
-            [`<vector displacement="(3,4)">(5,6)</vector>`]:
-                "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.",
-            [`<point x="3" y="4">(5,6)</point>`]:
-                "Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
-            [`<point x="3">(5)</point>`]:
-                "Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`.",
-            [`<point xs="3 4">(5,6)</point>`]:
-                "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
-            [`<vector xs="3 4">(5,6)</vector>`]:
-                "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
-            [`<vector x="3" y="4">(5,6)</vector>`]:
-                "Every coordinate the content of this `<vector>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
-            [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
-                "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
-        };
-        for (const [doenetML, message] of Object.entries(messages)) {
-            const { core } = await createTestCore({
-                doenetML: `<graph>${doenetML}</graph>`,
-            });
-            expect(
-                getDiagnosticsByType(core)
-                    .warnings.filter((d: any) => d.code === "doenet-w0202")
-                    .map((d) => d.message),
-                doenetML,
-            ).eqls([message]);
-        }
-    });
+    it(
+        "warns at load of content the attributes override entirely, and only then (D49)",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            async function warningsOf(doenetML: string) {
+                const { core } = await createTestCore({
+                    doenetML: `<graph>${doenetML}</graph>`,
+                });
+                return warningCodes(core).filter((code) => code === "w0202");
+            }
+            // every coordinate given by the attributes
+            for (const doenetML of [
+                `<point x="3" y="4">(5,6)</point>`,
+                `<point x="3" y="4" z="5">(5,6)</point>`,
+                `<point x="3">(5)</point>`,
+                `<point coords="(3,4)">(5,6)</point>`,
+                `<point coords="(3,4)">$noMath[$two]</point>`,
+                `<point coords="(3,4)"><point>(5,6)</point></point>`,
+                `<vector displacement="(3,4)">(5,6)</vector>`,
+                `<vector displacement="(3,4)">$noMath[$two]</vector>`,
+                `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
+                `<point coords="(3,4)"> <a/> 5</point>`,
+                // a vector takes the point's order (D67)
+                `<vector x="3" y="4">(5,6)</vector>`,
+                `<vector x="3">(5)</vector>`,
+                // a written `xs` gives the whole value (D67)
+                `<point xs="3 4">(5,6)</point>`,
+                `<point xs="3 4">$noMath[$two]</point>`,
+                `<point xs="3 4"><point>(5,6)</point></point>`,
+                `<vector xs="3 4">(5,6)</vector>`,
+                `<vector xs="3 4"><point>(5,6)</point></vector>`,
+                // content that isn't a tuple, of one coordinate (#2655)
+                `<point x="1">5</point>`,
+                `<point x="1" y="2">2x</point>`,
+                `<vector x="1">5</vector>`,
+                // or whose number of coordinates is decided as its value is,
+                // a value the DoenetML decides (D49 decision 3, DIAGNOSTICS-2.2; #2737)
+                `<point x="1"><math>5</math></point>`,
+                `<vector x="1"><math>5</math></vector>`,
+                // or a vector in angle brackets (#2737)
+                `<point x="1" y="2">⟨5,6⟩</point>`,
+                `<vector x="1" y="2">⟨5,6⟩</vector>`,
+            ]) {
+                expect(await warningsOf(doenetML), doenetML).eqls(["w0202"]);
+            }
+            // the content gives a coordinate that is used, or how many it gives
+            // isn't known at load
+            for (const doenetML of [
+                `<point x="3">(5,6)</point>`,
+                `<point x="3" y="4">(5,6,7)</point>`,
+                `<point x="3" z="5">(5,6,7)</point>`,
+                `<point coords="(5,6)" x="3"/>`,
+                `<point>(5,6)</point>`,
+                `<point x="3" y="4">$noMath[$two]</point>`,
+                `<point x="3" y="4"><point>(5,6,7)</point></point>`,
+                `<vector x="3">(5,6)</vector>`,
+                `<vector x="3" y="4">$noMath[$two]</vector>`,
+                `<vector head="(1,2)" tail="(3,4)">$noMath[$two]</vector>`,
+                // content that isn't a tuple and gives a coordinate the
+                // attributes don't
+                `<point x="1">(1,2)+(3,4)</point>`,
+                `<point x="1"><math>(5,6)</math></point>`,
+                `<point x="1">⟨5,6⟩</point>`,
+                `<point y="1">5</point>`,
+                `<point>5</point>`,
+                `<vector y="1">5</vector>`,
+                `<vector displacement="(3,4)"/>`,
+                // content that is only an error, which reports itself: an
+                // unclosed tag, or an invalid one
+                `<point coords="(4,5)"\n`,
+                `<vector displacement="(4,5)"\n`,
+                `<point coords="(3,4)"> <a/> </point>`,
+                `<vector displacement="(3,4)"><a/></vector>`,
+            ]) {
+                expect(await warningsOf(doenetML), doenetML).eqls([]);
+            }
+            // the message names what overrides the content
+            const messages = {
+                [`<point coords="(3,4)">(5,6)</point>`]:
+                    "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
+                [`<vector displacement="(3,4)">(5,6)</vector>`]:
+                    "`displacement` gives this `<vector>` its whole value, so its content isn't used. Remove the content or `displacement`.",
+                [`<point x="3" y="4">(5,6)</point>`]:
+                    "Every coordinate the content of this `<point>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
+                [`<point x="3">(5)</point>`]:
+                    "Every coordinate the content of this `<point>` would give is given by `x`, so its content isn't used. Remove the content or `x`.",
+                [`<point xs="3 4">(5,6)</point>`]:
+                    "`xs` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `xs`.",
+                [`<vector xs="3 4">(5,6)</vector>`]:
+                    "`xs` gives every coordinate of this `<vector>`, so its content isn't used. Remove the content or `xs`.",
+                [`<vector x="3" y="4">(5,6)</vector>`]:
+                    "Every coordinate the content of this `<vector>` would give is given by `x` and `y`, so its content isn't used. Remove the content or `x` and `y`.",
+                [`<point coords="(3,4)" xs="1 2">(5,6)</point>`]:
+                    "`coords` gives every coordinate of this `<point>`, so its content isn't used. Remove the content or `coords`.",
+            };
+            for (const [doenetML, message] of Object.entries(messages)) {
+                const { core } = await createTestCore({
+                    doenetML: `<graph>${doenetML}</graph>`,
+                });
+                expect(
+                    getDiagnosticsByType(core)
+                        .warnings.filter((d: any) => d.code === "doenet-w0202")
+                        .map((d) => d.message),
+                    doenetML,
+                ).eqls([message]);
+            }
+        },
+    );
 
     it(
         "gives a point or vector its written coords or displacement over its content, whatever form the content takes (D49)",
@@ -3332,8 +3350,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a number computed from a missing reference in a repeat missing, as outside it (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "makes a number computed from a missing reference in a repeat missing, as outside it (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3361,10 +3379,10 @@ describe("Missing values, round 4 (#2596) @group2", () => {
 
     it(
         "makes a point, vector or shape holding a reference that names nothing in a repeat missing, as outside it",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // An iteration's copy of `$noMath[$two]` is a typeless `_missing`, not a
-            // missing point, and it names nothing as one does (D49, VAL-5).
+            // missing point, and it names nothing as one does (D49, VALUES-1.2).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <graph>
@@ -3412,13 +3430,18 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a math holding only a reference that names nothing the error in a repeat and a case, as outside them (DIAG-1, DIAG-7)",
-        { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+        "makes a math holding only a reference that names nothing the error in a repeat and a case, as outside them (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-1.1"),
+                "changed",
+            ],
+        },
         async () => {
             // A copy made as a shadow (an iteration, a case) in a `<math>` once
             // made a `_missing`, which couldn't be written through (#2596).
             // `$nothing` names nothing whatever the document does, so it is the
-            // error at load, in place of the math, there as outside (D75), with
+            // error at load, in place of the math, there as outside (DIAGNOSTICS-2.7), with
             // one error for each reference written, a case not shown included.
             const { core } = await createTestCore({
                 doenetML: `
@@ -3456,8 +3479,8 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     );
 
     it(
-        "makes a boolean holding a reference that names nothing in a repeat false, and not written to, as outside it (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "makes a boolean holding a reference that names nothing in a repeat false, and not written to, as outside it (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             // A copy made as a shadow in a `<boolean>` makes what it makes
             // outside one (#2596). A boolean is never blank (D88).
@@ -3610,16 +3633,13 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         },
     );
 
-    it(
-        "replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)",
-        { tags: ["internal"] },
-        async () => {
-            // A copy's written content replaces its source's (D78 decision 2),
-            // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
-            // which come before the content (D49, D67), with it. Those written
-            // on the copy still come first.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
+        // A copy's written content replaces its source's (D78 decision 2),
+        // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
+        // which come before the content (D49, D67), with it. Those written
+        // on the copy still come first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <point name="S" x="1" y="2"/>
       <point name="Q" xs="1 2"/>
@@ -3638,28 +3658,22 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$E][$F][$G][$H][$I]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq(
-                "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
-            );
-            expect(
-                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-            ).eqls([]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(3, 4)][(9, 4)][(3, 9)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
 
-    it(
-        "keeps the attribute a copy given content writes itself, when its source's sugar made one of that name",
-        { tags: ["internal"] },
-        async () => {
-            // The source's `xs`, `coords` or `displacement` that its sugar made
-            // of its content is dropped with that content, but the same
-            // attribute written on the copy is the copy's own, and comes before
-            // the copy's content (D49, D67), with a warning.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("keeps the attribute a copy given content writes itself, when its source's sugar made one of that name", async () => {
+        // The source's `xs`, `coords` or `displacement` that its sugar made
+        // of its content is dropped with that content, but the same
+        // attribute written on the copy is the copy's own, and comes before
+        // the copy's content (D49, D67), with a warning.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <point name="S">(1,2)</point>
       <point name="T"><math>(1,2)</math></point>
@@ -3672,28 +3686,24 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(7, 8)][(7, 8)][(7, 8)][(7, 8)]");
-            expect(
-                getDiagnosticsByType(core)
-                    .warnings.filter((d: any) => d.code === "doenet-w0202")
-                    .map((d: any) => d.position?.start.line),
-            ).eqls([7, 8, 9, 10]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(7, 8)]",
+        );
+        expect(
+            getDiagnosticsByType(core)
+                .warnings.filter((d: any) => d.code === "doenet-w0202")
+                .map((d: any) => d.position?.start.line),
+        ).eqls([7, 8, 9, 10]);
+    });
 
-    it(
-        "replaces the value of a copy of a property with content written on the copy (D78)",
-        { tags: ["internal"] },
-        async () => {
-            // A point or vector made from a property's value holds it in its
-            // `xs` or `displacement`, which the written content replaces, as it
-            // replaces a whole source's. Those written on the copy still come
-            // first.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
+        // A point or vector made from a property's value holds it in its
+        // `xs` or `displacement`, which the written content replaces, as it
+        // replaces a whole source's. Those written on the copy still come
+        // first.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <vector name="V">(1,2)</vector>
       <polygon name="pg" vertices="(1,2) (3,4) (5,1)"/>
@@ -3706,24 +3716,20 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$A][$B][$C][$D][$E][$F]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]");
-            expect(
-                getDiagnosticsByType(core).warnings.map((d: any) => d.code),
-            ).eqls([]);
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(7, 8)][(7, 8)][(7, 8)][(9, 8)][(7, 8)][(1, 2)]",
+        );
+        expect(
+            getDiagnosticsByType(core).warnings.map((d: any) => d.code),
+        ).eqls([]);
+    });
 
-    it(
-        "writes a drag of a point or vector whose x is written to the rest of a vector inside it",
-        { tags: ["internal"] },
-        async () => {
-            // `x` takes the first coordinate, so the vector inside is written
-            // only its second, and keeps its first
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("writes a drag of a point or vector whose x is written to the rest of a vector inside it", async () => {
+        // `x` takes the first coordinate, so the vector inside is written
+        // only its second, and keeps its first
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <vector name="U">(1,2)</vector>
       <vector name="V">(1,2)</vector>
@@ -3732,26 +3738,25 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     </graph>
     <p name="p">[$U][$V][$A][$B]</p>
     `,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(1, 2)][(1, 2)][(3, 2)][(3, 2)]");
-            await moveVector({
-                componentIdx: await resolvePathToNodeIdx("A"),
-                headcoords: [5, 7],
-                core,
-            });
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("B"),
-                x: 5,
-                y: 7,
-                core,
-            });
-            expect(
-                (await missingAndShown(core, resolvePathToNodeIdx, [])).text,
-            ).eq("[(1, 7)][(1, 7)][(5, 7)][(5, 7)]");
-        },
-    );
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 2)][(1, 2)][(3, 2)][(3, 2)]",
+        );
+        await moveVector({
+            componentIdx: await resolvePathToNodeIdx("A"),
+            headcoords: [5, 7],
+            core,
+        });
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("B"),
+            x: 5,
+            y: 7,
+            core,
+        });
+        expect((await missingAndShown(core, resolvePathToNodeIdx, [])).text).eq(
+            "[(1, 7)][(1, 7)][(5, 7)][(5, 7)]",
+        );
+    });
 
     it("shows a missing child of a latex as a blank, in a repeat or not", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

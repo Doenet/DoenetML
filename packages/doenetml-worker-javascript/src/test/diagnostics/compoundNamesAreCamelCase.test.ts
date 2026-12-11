@@ -13,12 +13,12 @@ vi.mock("hyperformula");
  * The names some components declared in all lowercase (`halign`,
  * `xintercept`, `circumradius`, `xoffset`, …) are renamed (`hAlign`,
  * `xIntercept`, `circumRadius`, `xOffset`, …). Since names are matched
- * exactly (NAME-0, D51):
+ * exactly (NAMES-1.1, D51):
  *
  * - an old attribute spelling differs from the new one only in case, so for
  *   one release it is applied with `doenet-w0197`, as any attribute in
  *   another case is;
- * - an old property spelling names nothing, an error at load (`doenet-e0106`, D75), with the new
+ * - an old property spelling names nothing, an error at load (`doenet-e0106`, DIAGNOSTICS-2.7), with the new
  *   one suggested.
  */
 async function load(doenetML: string) {
@@ -180,7 +180,7 @@ const RENAMED_PROPERTIES: {
     text: string;
     /**
      * The suggestion, where it is not `newReference`: an array entry in
-     * another case is suggested in the index form (NAME-2, #2628), on the
+     * another case is suggested in the index form (NAMES-1.3, #2628), on the
      * name the author was writing: `rightHandSides`, the alias of
      * `<odeSystem>`'s `rhss`, for `righthandside1`.
      */
@@ -365,8 +365,17 @@ describe("Compound names are camelCase (D60) @group4", async () => {
     });
 
     it(
-        "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAG-1, DIAG-3)",
-        { tags: [...principle("DIAG-1", "DIAG-3"), "changed:D75"] },
+        "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.3",
+                    "DIAGNOSTICS-2.7",
+                ),
+                "changed",
+            ],
+        },
         async () => {
             for (const c of RENAMED_PROPERTIES) {
                 const doenetML = `${c.setup}<p name="p">${c.oldReference}</p>`;
@@ -382,15 +391,20 @@ describe("Compound names are camelCase (D60) @group4", async () => {
                 expect(errors[0].message, doenetML).toContain(
                     `Did you mean \`${c.suggestion ?? c.newReference}\`?`,
                 );
-                // the error in its place (DIAG-5)
+                // the error in its place (DIAGNOSTICS-2.5)
                 expect(await text("p"), doenetML).eq("");
             }
         },
     );
 
     it(
-        "an entry in another case is suggested on the array name the author was writing (DIAG-3)",
-        { tags: [...principle("DIAG-3"), "changed:D75"] },
+        "an entry in another case is suggested on the array name the author was writing (DIAGNOSTICS-2.3)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.3", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // `<odeSystem>`'s entries `rhs1` and `rightHandSide1` are of the
             // array `rhss`, which has the alias `rightHandSides`.
@@ -584,6 +598,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
         "marker",
         "markers",
         "match",
+        "matches",
         "math",
         "matrix",
         "maxima",

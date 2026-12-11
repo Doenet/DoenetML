@@ -152,7 +152,7 @@ export function mathExpressionWithCodes({
  * a list of two, whose items are written there, D82): brackets of two
  * kinds, `(` with `]` or `[` with `)`, around the whole content, holding
  * three or more values. `null` for anything else. The content is a blank
- * then, which `doenet-w0225` reports (VAL-5).
+ * then, which `doenet-w0225` reports (VALUES-1.2).
  *
  * @param {object} args
  * @param {any[]} args.content

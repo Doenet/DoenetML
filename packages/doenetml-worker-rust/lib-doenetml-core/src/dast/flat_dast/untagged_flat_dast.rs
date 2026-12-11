@@ -504,7 +504,7 @@ pub struct FlatFragment {
     pub index_parent_reference: Option<ReferenceContent>,
     /// Whether the parent is a `<select>` that a copy or an extend made which picks one, as the
     /// worker decided when the document loaded: one written with `copy` or `extend` and no
-    /// `numToSelect` of a select that picks one (REF-7, CPY-1), which
+    /// `numToSelect` of a select that picks one (REFERENCES-1.9, COPIES-1.1), which
     /// `branch_container_kind` can't see from the tag. The parent is then a branch container
     /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (D72).
     #[serde(default)]

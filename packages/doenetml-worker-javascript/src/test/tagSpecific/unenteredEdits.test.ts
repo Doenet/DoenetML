@@ -18,7 +18,7 @@ vi.mock("hyperformula");
 
 /**
  * An input that isn't focused never shows an edit that wasn't entered (D50,
- * SAVE-1; #2598 item 5). The renderer enters an edit when the input loses
+ * SAVING-2.1; #2598 item 5). The renderer enters an edit when the input loses
  * focus, but a graph drag may not take focus from it, and a condition can
  * read `$mi.immediateValue` as the reader types. So the core enters, when it
  * is made or shown again, the edit of any input made from saved state,
@@ -121,7 +121,7 @@ type Harness = Awaited<ReturnType<typeof setup>>;
 describe("An input that isn't focused shows no edit not entered @group2", () => {
     it(
         "a copyWithState made by a drag enters the edit it carries",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: principle("SAVING-2.1") },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -145,7 +145,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a copyWithState shown as the reader types enters the edit it carries, but not the input typed into",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: principle("SAVING-2.1") },
         async () => {
             const h = await setup(`
     <textInput name="ti" prefill="a"/>
@@ -162,25 +162,21 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
         },
     );
 
-    it(
-        "content made as the reader types leaves the edit of the input typed into",
-        { tags: ["internal"] },
-        async () => {
-            const h = await setup(`
+    it("content made as the reader types leaves the edit of the input typed into", async () => {
+        const h = await setup(`
     <mathInput name="mi" prefill="1"/>
     <conditionalContent>
       <case condition="$mi.immediateValue > 3"><mathInput name="other" prefill="2"/></case>
     </conditionalContent>
     <repeatForSequence length="$mi.immediateValue"><mathInput/></repeatForSequence>`);
-            await h.editMath("mi", "4");
-            expect(await h.shown("mi")).eq("1 / 4");
-        },
-    );
+        await h.editMath("mi", "4");
+        expect(await h.shown("mi")).eq("1 / 4");
+    });
 
     for (const withElse of [false, true]) {
         it(
             `an input in a case a drag hides enters its edit when shown again${withElse ? ", with an else" : ""}`,
-            { tags: [...principle("SAVE-1"), "internal"] },
+            { tags: principle("SAVING-2.1") },
             async () => {
                 // A drag hides the case while the reader is editing the input in
                 // it, which the input's blur may or may not enter.
@@ -207,80 +203,68 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
             },
         );
 
-        it(
-            `an edit its value replaced while withheld is not entered when shown again${withElse ? ", with an else" : ""}`,
-            { tags: ["internal"] },
-            async () => {
-                const h = await setup(`
+        it(`an edit its value replaced while withheld is not entered when shown again${withElse ? ", with an else" : ""}`, async () => {
+            const h = await setup(`
     <mathInput name="x" prefill="1"/>
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc">
       <case condition="$P.x < 1"><mathInput name="w" bindValueTo="$x"/></case>
       ${withElse ? "<else>no</else>" : ""}
     </conditionalContent>`);
-                await h.editMath("cc.w", "4");
-                await h.drag("P", 2);
-                await updateMathInputValue({
-                    latex: "8",
-                    componentIdx: await h.idx("x"),
-                    core: h.core(),
-                });
-                await h.drag("P", 0);
-                expect(await h.shown("cc.w")).eq("8 / 8");
-                expect(await h.shown("x")).eq("8 / 8");
-            },
-        );
+            await h.editMath("cc.w", "4");
+            await h.drag("P", 2);
+            await updateMathInputValue({
+                latex: "8",
+                componentIdx: await h.idx("x"),
+                core: h.core(),
+            });
+            await h.drag("P", 0);
+            expect(await h.shown("cc.w")).eq("8 / 8");
+            expect(await h.shown("x")).eq("8 / 8");
+        });
     }
 
     for (const withElse of [false, true]) {
-        it(
-            `an edit typed into an extend a drag hides is entered in its source${withElse ? ", with an else" : ""}`,
-            { tags: ["internal"] },
-            async () => {
-                // The extend shows its source's edit, which the source, still
-                // shown and not focused, would otherwise keep showing.
-                const h = await setup(`
+        it(`an edit typed into an extend a drag hides is entered in its source${withElse ? ", with an else" : ""}`, async () => {
+            // The extend shows its source's edit, which the source, still
+            // shown and not focused, would otherwise keep showing.
+            const h = await setup(`
     <mathInput name="a" prefill="1"/>
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc">
       <case condition="$P.x < 1"><mathInput name="e" extend="$a"/></case>
       ${withElse ? "<else>no</else>" : ""}
     </conditionalContent>`);
-                await h.editMath("cc.e", "4");
-                expect(await h.shown("a")).eq("1 / 4");
-                await h.drag("P", 2);
-                expect(await h.shown("a")).eq("4 / 4");
-                await h.drag("P", 0);
-                expect(await h.shown("a")).eq("4 / 4");
-                expect(await h.shown("cc.e")).eq("4 / 4");
-            },
-        );
+            await h.editMath("cc.e", "4");
+            expect(await h.shown("a")).eq("1 / 4");
+            await h.drag("P", 2);
+            expect(await h.shown("a")).eq("4 / 4");
+            await h.drag("P", 0);
+            expect(await h.shown("a")).eq("4 / 4");
+            expect(await h.shown("cc.e")).eq("4 / 4");
+        });
     }
 
-    it(
-        "an extend made, or shown again, leaves the edit of the input typed into, through another extend",
-        { tags: ["internal"] },
-        async () => {
-            const h = await setup(`
+    it("an extend made, or shown again, leaves the edit of the input typed into, through another extend", async () => {
+        const h = await setup(`
     <mathInput name="a" prefill="1"/>
     <mathInput name="e" extend="$a"/>
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc">
       <case condition="$P.x > 1"><mathInput name="f" extend="$a"/></case>
     </conditionalContent>`);
-            await h.editMath("e", "4");
-            await h.drag("P", 2);
-            expect(await h.shown("a")).eq("1 / 4");
-            expect(await h.shown("cc.f")).eq("1 / 4");
-            await h.drag("P", 0);
-            await h.drag("P", 2);
-            expect(await h.shown("e")).eq("1 / 4");
-        },
-    );
+        await h.editMath("e", "4");
+        await h.drag("P", 2);
+        expect(await h.shown("a")).eq("1 / 4");
+        expect(await h.shown("cc.f")).eq("1 / 4");
+        await h.drag("P", 0);
+        await h.drag("P", 2);
+        expect(await h.shown("e")).eq("1 / 4");
+    });
 
     it(
         "a reload enters the edit of every input, not only the last edited",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: principle("SAVING-2.1") },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -298,7 +282,7 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
 
     it(
         "a reload enters the edit of a code editor and of a fraction input's part",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: principle("SAVING-2.1") },
         async () => {
             const h = await setup(`
     <codeEditor name="ce" prefill="a"/>
@@ -320,33 +304,29 @@ describe("An input that isn't focused shows no edit not entered @group2", () => 
         },
     );
 
-    it(
-        "a copyWithState of a matrix input made by a drag enters the edit it carries",
-        { tags: ["internal"] },
-        async () => {
-            const h = await setup(`
+    it("a copyWithState of a matrix input made by a drag enters the edit it carries", async () => {
+        const h = await setup(`
     <matrixInput name="mx" numRows="1" numColumns="1" prefill="1"/>
     <graph><point name="P">(0,0)</point></graph>
     <conditionalContent name="cc">
       <case condition="$P.x > 1"><matrixInput name="mxc" copyWithState="$mx"/></case>
     </conditionalContent>`);
-            await updateMatrixInputImmediateValue({
-                latex: "4",
-                componentIdx: await h.idx("mx"),
-                rowInd: 0,
-                colInd: 0,
-                core: h.core(),
-            });
-            await h.drag("P", 2);
-            const entry = (matrix: any) => matrix.tree[2][1][1];
-            const mx = (await h.sv("mx")).stateValues;
-            expect(entry(mx.value)).eq(1);
-            expect(entry(mx.immediateValue)).eq(4);
-            const mxc = (await h.sv("cc.mxc")).stateValues;
-            expect(entry(mxc.value)).eq(4);
-            expect(entry(mxc.immediateValue)).eq(4);
-        },
-    );
+        await updateMatrixInputImmediateValue({
+            latex: "4",
+            componentIdx: await h.idx("mx"),
+            rowInd: 0,
+            colInd: 0,
+            core: h.core(),
+        });
+        await h.drag("P", 2);
+        const entry = (matrix: any) => matrix.tree[2][1][1];
+        const mx = (await h.sv("mx")).stateValues;
+        expect(entry(mx.value)).eq(1);
+        expect(entry(mx.immediateValue)).eq(4);
+        const mxc = (await h.sv("cc.mxc")).stateValues;
+        expect(entry(mxc.value)).eq(4);
+        expect(entry(mxc.immediateValue)).eq(4);
+    });
 });
 
 /**
@@ -395,7 +375,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
     for (const { kind, input, edit, before, after, response } of kinds) {
         it(
             `a ${kind} disabled while it holds an edit enters it, with the event a blur records`,
-            { tags: [...principle("SAVE-1"), "internal"] },
+            { tags: [...principle("SAVING-2.1"), "internal"] },
             async () => {
                 const h = await setup(`
     ${input}
@@ -459,7 +439,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "an input made disabled at a reload enters the edit it was saved with",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -479,32 +459,28 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
         },
     );
 
-    it(
-        "an input disabled in a case shown again enters the edit it was withheld with",
-        { tags: ["internal"] },
-        async () => {
-            const h = await setup(`
+    it("an input disabled in a case shown again enters the edit it was withheld with", async () => {
+        const h = await setup(`
     <graph><point name="P">(0,0)</point></graph>
     <booleanInput name="d"/>
     <conditionalContent name="cc">
       <case condition="$P.x < 1"><mathInput name="w" prefill="1" disabled="$d"/></case>
     </conditionalContent>`);
-            await h.editMath("cc.w", "4");
-            // hidden while edited, which a blur may or may not enter
-            await h.drag("P", 2);
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await h.idx("d"),
-                core: h.core(),
-            });
-            await h.drag("P", 0);
-            expect(await h.shown("cc.w")).eq("4 / 4");
-        },
-    );
+        await h.editMath("cc.w", "4");
+        // hidden while edited, which a blur may or may not enter
+        await h.drag("P", 2);
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await h.idx("d"),
+            core: h.core(),
+        });
+        await h.drag("P", 0);
+        expect(await h.shown("cc.w")).eq("4 / 4");
+    });
 
     it(
         "under readOnly, a reload enters the edit with no event",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
             const h = await setup(`
     <mathInput name="mi" prefill="1"/>
@@ -528,7 +504,7 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     it(
         "under readOnly, a disabled input's edit is entered with no event",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
             const h = await setup(`<mathInput name="mi" prefill="1"/>`);
             await h.editMath("mi", "4");
@@ -543,22 +519,18 @@ describe("A disabled or read-only input shows no edit not entered @group2", () =
 
     // An action chained to the input (`triggerWith`) runs when the core
     // enters a disabled input's edit, as when the reader enters it.
-    it(
-        "a disabled input's edit, entered, runs the actions chained to it",
-        { tags: ["internal"] },
-        async () => {
-            const h = await setup(`
+    it("a disabled input's edit, entered, runs the actions chained to it", async () => {
+        const h = await setup(`
     <mathInput name="mi" prefill="1" disabled="$P.x > 1"/>
     <graph><point name="P">(0,0)</point></graph>
     <number name="count">0</number>
     <updateValue name="uv" target="$count" newValue="$count+1" type="number" triggerWith="$mi"/>`);
-            await h.editMath("mi", "4");
-            expect((await h.sv("count")).stateValues.value).eq(0);
-            await h.drag("P", 2);
-            expect(await h.shown("mi")).eq("4 / 4");
-            expect((await h.sv("count")).stateValues.value).eq(1);
-        },
-    );
+        await h.editMath("mi", "4");
+        expect((await h.sv("count")).stateValues.value).eq(0);
+        await h.drag("P", 2);
+        expect(await h.shown("mi")).eq("4 / 4");
+        expect((await h.sv("count")).stateValues.value).eq(1);
+    });
 
     it(
         "a reader's updateValue still does nothing for a disabled input",

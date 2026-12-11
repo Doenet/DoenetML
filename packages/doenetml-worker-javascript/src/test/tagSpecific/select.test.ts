@@ -553,7 +553,7 @@ describe("Select tag tests @group2", async () => {
 
     it(
         "copies don't resample",
-        { tags: [...principle("REF-7"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -590,25 +590,25 @@ describe("Select tag tests @group2", async () => {
                 ].stateValues.value;
             expect(Number.isInteger(num1) && num1 >= 1 && num1 <= 7).eq(true);
             expect(Number.isInteger(num2) && num2 >= 1 && num2 <= 7).eq(true);
-            // an extend of a select that picks one picks one (REF-7, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noresample1")
                 ].stateValues.value,
             ).eq(num1);
-            // an extend of a select that picks one picks one (REF-7, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noresample2")
                 ].stateValues.value,
             ).eq(num2);
-            // an extend of a select that picks one picks one (REF-7, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noreresample1")
                 ].stateValues.value,
             ).eq(num1);
-            // an extend of a select that picks one picks one (REF-7, D72)
+            // an extend of a select that picks one picks one (REFERENCES-1.9, D72)
             expect(
                 stateVariables[
                     await pickChild(core, resolvePathToNodeIdx, "noreresample2")
@@ -648,9 +648,9 @@ describe("Select tag tests @group2", async () => {
 
     it(
         "a numToSelect from an input is an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
-            // What a selection chooses from can't come from an input (D39, SEL-1)
+            // What a selection chooses from can't come from an input (D39, CHOICES-2.1)
             const { core } = await createTestCore({
                 doenetML: `
     <mathInput prefill="5" name="numToSelect"/>

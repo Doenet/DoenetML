@@ -1355,7 +1355,7 @@ describe("Displayed math tag tests @group1", async () => {
         ).eq("s = 1 * 2 * 3");
     });
 
-    // COMP-2 (amended December 2026): an `<m>`, `<me>` or `<md>` shows LaTeX
+    // LISTS-1.1 (amended December 2026): an `<m>`, `<me>` or `<md>` shows LaTeX
     // and computes nothing (D46), so a list there is shown as if its items
     // were written there, separated by commas, and is not judged as a type:
     // `$l + 1` is `1, 2, 3 + 1` with no diagnostic, where in a `<math>` it is
@@ -1363,7 +1363,7 @@ describe("Displayed math tag tests @group1", async () => {
     // empty list shows nothing.
     it(
         "a list in displayed math is display: commas, asList applies, no type check",
-        { tags: [...principle("COMP-2"), "internal"] },
+        { tags: [...principle("LISTS-1.1"), "internal"] },
         async () => {
             // name, definition, the items as shown
             const lists: [string, string, string][] = [

@@ -118,28 +118,41 @@ Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) 
 
 ### Tagging tests by principle
 
-The principles in [`docs/principles/`](docs/principles/README.md) each have an id (`INT-4`, `VAL-7`) and a tier. In `doenetml-worker-javascript`, a Vitest test that checks a principle carries its id as a native Vitest tag, so the suite can be run, and a new core judged, principle by principle ([`testing-principles.md`](docs/principles/testing-principles.md) §2.2). **Tag each test you add or change:**
+The principles in [`docs/principles/`](docs/principles/README.md) each have an id `FAMILY-t.n` (`INTERACTION-1.4`, `ATTRIBUTES-2.2`): the family, the tier `t` (1 or 2; Tier 3 notes have no id), and its number in that family and tier. In `doenetml-worker-javascript`, a Vitest test that checks a principle carries its id as a native Vitest tag, so the suite can be run, and a new core judged, principle by principle ([`testing-principles.md`](docs/principles/testing-principles.md) §2.2). **Tag each test you add or change:**
 
 ```ts
 import { principle } from "../principles/principle";
 
-it("drags a polygon rigidly", { tags: principle("INT-4") }, async () => { … });
+it("drags a polygon rigidly", { tags: principle("INTERACTION-1.4") }, async () => { … });
 ```
 
-- `principle("INT-4")` gives `["INT-4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANS-5", "DIAG-4")`.
+- `principle("INTERACTION-1.4")` gives `["INTERACTION-1.4", "tier1"]`: the id and its tier, read from `src/test/principles/registry.ts`. Several ids give all of them and the lowest tier: `principle("ANSWERS-1.5", "DIAGNOSTICS-2.4")`.
 - Tag what the test **checks**, not every id its name or comments mention in passing.
-- A split principle ("Tier 1 to read, Tier 2 to write") names its second-tier part: `principle("VAL-7", "write")` gives `["VAL-7", "VAL-7.write", "tier2"]`. The parts are in `registry.ts`.
-- A test that reads private state (`core.core`, `componentInfoObjects`, a state variable that is not a public property in the schema, census counts) also gets `internal`: `{ tags: [...principle("ANS-5"), "internal"] }`, or `{ tags: ["internal"] }` alone. The existing tests were seeded by one rule, which new tests follow: a test is `internal` if its body, or a helper in its file that it calls, reads `core.core` in any spelling (`core.core!.x`, `core.core?.x`, `(core as any).core.x`, a variable holding it; other than `core.core.diagnostics` and `core.core.saveImmediately`, which stand for a public diagnostics list and a save), `componentInfoObjects`, an entry's `activeChildren`, `replacements` or `sharedParameters`, or a `stateValues` name, written `stateValues.x` or `stateValues["x"]`, that no component in `packages/static-assets/src/generated/doenet-schema.json` lists as a property; or if it calls a shared test helper that reads them: `responseTypes`; `childOfInstance`, `childOfInstanceAt`, `instanceOf`, `componentAtPath` (`utils/instance-children.ts`); `childrenAsPresented`, `entriesOrReplacements`, `typeAsPresented`, `listEntryRecord`, `componentOrListEntry`, `withListEntriesAsComponents` (`utils/list-entries.ts`); `renderedText`, `describeCompositeRanges` (`utils/rendered-commas.tsx`); `takeErrorsReportedAfterLoad` (`utils/errorsAfterLoad.ts`); `censusOfCore`, `listComponents`, `measureLoad`, `measureDrag`, `resolveDragTarget` (`perf/`). The action helpers in `utils/actions.ts` are not on the list: they read `activeChildren` only to find an input's cell, the driver layer an alternative core supplies. A new shared helper that reads private state joins the list. A `describe` whose `beforeAll` or `beforeEach` reads private state that way (the collections conformance matrix), the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks and the census are `internal` as a whole. The seed is textual, so it is approximate: it misses a private state variable read by a string name (`stateValue("n", "valueMissing")`) or through a variable holding `stateValues` (about 276 tests), and it tags every test that calls a file-local helper whose text reads private state anywhere, even in a branch or nested function the test never reaches (at most about 230, in ten files). Tag a new test by what it actually reads. An alternative core runs `--tags-filter '!internal'`.
-- A test of behavior a decision deliberately changed gets `changed:D88`; add the decision to `changedDecisions` in `registry.ts` first. A `D…` decision is never a principle tag: tag the principle it serves.
-- Tags are strict: an unknown id or part throws when the file loads.
-- A changed principle in `docs/principles/`, heading or bold bullet (a new id, a new statement, a new tier), needs the same change in `registry.ts`; `src/test/principles/registry.test.ts` fails until they agree, and prints how many `principle()` calls name each id.
+- A test that depends on private state also gets `internal`: `{ tags: [...principle("ANSWERS-1.5"), "internal"] }`, or `{ tags: ["internal"] }` alone. An alternative core runs `--tags-filter '!internal'`. The tag is decided by what the test does when it runs, not by its text. `npm run trace:internal -w @doenet/doenetml-worker-javascript` runs the suite with each test's core wrapped (`src/test/utils/trace-internal-reads.ts`) and records, per test, every:
+  - read of a `stateValues` name that no component in `packages/static-assets/src/generated/doenet-schema.json` lists as a property;
+  - read of an entry's `activeChildren`, `replacements` or `sharedParameters`;
+  - read or write of `core.core.<anything>` (`componentInfoObjects` included), other than `core.core.diagnostics` and `core.core.saveImmediately`, which stand for a public diagnostics list and a save;
+  - call of `takeErrorsReportedAfterLoad`, which reads the core's `DiagnosticsManager`;
+  - use of `rustCore`, the JavaScript core's name resolver, which `createTestCore` returns beside the core.
+
+  A read made by an action helper of `utils/actions.ts` doesn't count: those read `activeChildren` only to find an input's cell, the driver layer an alternative core supplies. A test with a recorded read is `internal`; one without is not, except for what the run can't see, which is tagged by hand:
+  - a test that calls a module of the JavaScript core directly instead of loading a document (`utils/validCombinations.test.ts`; `diagnostics/errorsAfterLoad.test.ts`, which unit-tests `DiagnosticsManager`): another core won't have the module;
+  - a test that spies on a core's internals (`vi.spyOn(RustCore.prototype, …)`, `vi.spyOn(Copy, …)`; a spy on `console` is not);
+  - a `describe` whose `beforeAll` reads private state for its tests (the collections conformance matrix, which reads its cells' text through `core.core.components`; the run records such a read with no test);
+  - the `describe.skipIf(DOENET_TEST_CORE === "rust")` blocks.
+
+  The run writes `out/trace-internal/report.json` and prints how many tests read private state without the tag, and how many have the tag without a recorded read (the matrix and the hand-tagged tests above are among them). Tag a new test by what it does, and re-run the check when in doubt (for a few files, see the header of `scripts/trace-internal-report.ts`). A test that only uses a JavaScript helper to compute its expected values (`latexToText`, `latexToMathFactory`), or switches a build flag (`setListFormsEnabled`), reads nothing private and is not `internal`.
+- A test of a Tier 3 note, which has no id, is tagged `{ tags: ["tier3"] }`.
+- A test of behavior that was deliberately changed from what the JavaScript core did before (an older core fails it by design) also gets `changed`. A `D…` decision is never a tag: tag the principle that states the behavior now.
+- Tags are strict: an unknown id throws when the file loads.
+- The registry is read from the headings of `docs/principles/*.md`, `### FAMILY-t.n: statement`, so a principle added, renamed or re-tiered there is a tag at once. `src/test/principles/registry.test.ts` checks the headings (each id once, numbered 1, 2, 3, … per family and tier) and every `principle()` call in a test file, and prints how many calls name each id.
 
 Run by tag with `--tags-filter`, which takes `!`, `&&`, `||` and `*`:
 
 ```bash
 npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter tier1
-npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INT-4
-npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VAL-* && !internal'
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter INTERACTION-1.4
+npm run test -w @doenet/doenetml-worker-javascript -- --run --tags-filter 'VALUES-* && !internal'
 ```
 
 The parity dashboard (`packages/rust-parity`) has a table "by principle and tier": for each id, how many of its tests hold on the Rust core (`npm run parity -w @doenet/rust-parity`) and on the JavaScript core (`npm run parity:js-tests -w @doenet/rust-parity`, then `npm run parity:report -w @doenet/rust-parity`), with untagged tests as "unclassified".

@@ -104,7 +104,7 @@ impl<'a> Planning<'a> {
                         )?),
                         // An expression is a math recomputed from its
                         // references, which takes a write as a `<math>`
-                        // does (VAL-8, INT-3, ADR 0113).
+                        // does (ATTRIBUTES-1.3, INTERACTION-1.3, ADR 0113).
                         None if self.is_attr_expression(a) => {
                             let id = self.rd.plan_math(
                                 &mut self.ar,
@@ -140,7 +140,7 @@ impl<'a> Planning<'a> {
                         Source::given(1.0)
                     }
                     // A 0/1 prop written as an expression is a condition
-                    // (VAL-8, ADR 0113).
+                    // (ATTRIBUTES-1.3, ADR 0113).
                     Some((si, a))
                         if self.is_attr_expression(a)
                             && component_type
@@ -273,7 +273,7 @@ impl<'a> Planning<'a> {
                 source
             };
             // `valueOnBlank` (D88 item 7): the value, unless it would be
-            // `＿`. A request writes through as before (INT-1).
+            // `＿`. A request writes through as before (INTERACTION-1.1).
             let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
                 (PropFrom::Children, Some((si, a)))
                     if component_type
@@ -347,7 +347,7 @@ impl<'a> Planning<'a> {
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
             // A text is the number it writes, as math reads it, else
-            // missing (REF-5, D69; ADR 0064 §3).
+            // missing (REFERENCES-2.2, D69; ADR 0064 §3).
             Some(ValueKind::Text) if shows_number || declared_number => {
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
@@ -362,7 +362,7 @@ impl<'a> Planning<'a> {
     }
 
     /// A 0/1 attribute of an element of `component_type` written as an
-    /// expression (`hide="!$h"`, `hide="$a > 2"`, VAL-8, ADR 0113): a
+    /// expression (`hide="!$h"`, `hide="$a > 2"`, ATTRIBUTES-1.3, ADR 0113): a
     /// condition, as a `<boolean>`'s content is, through hidden ports
     /// pushed on `hidden` after the table, each read from `site`. Like a
     /// `<boolean>` of more than one reference, it takes no write.

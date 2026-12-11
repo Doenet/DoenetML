@@ -121,7 +121,7 @@ describe("Pretext export", async () => {
         );
     });
 
-    // `$missing` names nothing, which is an error in the document (D75), so
+    // `$missing` names nothing, which is an error in the document (DIAGNOSTICS-2.7), so
     // the export refuses it as it refuses any other error.
     it("a ref to a name that names nothing is an error the export refuses", async () => {
         source = `<p><ref to="$missing">A</ref></p>`;

@@ -159,11 +159,11 @@ describe("External References Tests @group1", async () => {
     });
 
     it(
-        "references to external content fail without parent name (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75", "internal"] },
+        "references to external content fail without parent name (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed", "internal"] },
         async () => {
             // A reference that names nothing whatever the document does makes
-            // the tag the error at load, in its place (D75): `$p1`. One the
+            // the tag the error at load, in its place (DIAGNOSTICS-2.7): `$p1`. One the
             // worker follows through the copy of external content (`$s.p2`)
             // makes the tag missing, with a warning, as before (D37).
             const doenetMLs = {
@@ -302,11 +302,11 @@ describe("External References Tests @group1", async () => {
     });
 
     it(
-        "External content cannot reference local names (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "External content cannot reference local names (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // A reference that names nothing whatever the document does makes
-            // the tag the error at load, in its place (D75).
+            // the tag the error at load, in its place (DIAGNOSTICS-2.7).
             const doenetMLs = {
                 abc: `
         <section name="s1">

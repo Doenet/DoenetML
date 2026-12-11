@@ -10599,7 +10599,7 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["apply", "sqrt", 4]);
     });
 
-    it("valueChanged", { tags: ["internal"] }, async () => {
+    it("valueChanged", async () => {
         let doenetML = `
     <p><mathInput name="mi1" /> <math extend="$mi1" name="mi1a" /> <boolean extend="$mi1.valueChanged" name="mi1changed" /> <math extend="$mi1.immediateValue" name="mi1iva" /> <boolean extend="$mi1.immediateValueChanged" name="mi1ivchanged" /></p>
     <p><mathInput name="mi2" prefill="x" /> <math extend="$mi2" name="mi2a" /> <boolean extend="$mi2.valueChanged" name="mi2changed" /> <math extend="$mi2.immediateValue" name="mi2iva" /> <boolean extend="$mi2.immediateValueChanged" name="mi2ivchanged" /></p>
@@ -11759,65 +11759,61 @@ describe("MathInput tag tests @group2", async () => {
         ).eq(6);
     });
 
-    it(
-        "a fixed point follows the mathInputs it reads, but a drag does not change them",
-        { tags: ["internal"] },
-        async () => {
-            // Typing into the inputs moves the point; dragging the point is
-            // refused, so it never rewrites what was typed.
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("a fixed point follows the mathInputs it reads, but a drag does not change them", async () => {
+        // Typing into the inputs moves the point; dragging the point is
+        // refused, so it never rewrites what was typed.
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <mathInput name="userX" prefill="1" />
     <mathInput name="userY" prefill="2" />
     <graph>
     <point name="B" fixed>($userX, $userY)</point>
     </graph>
     `,
-            });
+        });
 
-            async function check_items(x: number, y: number) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("userX")]
-                        .stateValues.value.tree,
-                ).eq(x);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("userY")]
-                        .stateValues.value.tree,
-                ).eq(y);
-                expect(
-                    stateVariables[
-                        await resolvePathToNodeIdx("B")
-                    ].stateValues.xs.map((v) => v.tree),
-                ).eqls([x, y]);
-            }
+        async function check_items(x: number, y: number) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("userX")].stateValues
+                    .value.tree,
+            ).eq(x);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("userY")].stateValues
+                    .value.tree,
+            ).eq(y);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("B")
+                ].stateValues.xs.map((v) => v.tree),
+            ).eqls([x, y]);
+        }
 
-            await check_items(1, 2);
+        await check_items(1, 2);
 
-            await updateMathInputValue({
-                latex: "3",
-                componentIdx: await resolvePathToNodeIdx("userX"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: "-4",
-                componentIdx: await resolvePathToNodeIdx("userY"),
-                core,
-            });
-            await check_items(3, -4);
+        await updateMathInputValue({
+            latex: "3",
+            componentIdx: await resolvePathToNodeIdx("userX"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: "-4",
+            componentIdx: await resolvePathToNodeIdx("userY"),
+            core,
+        });
+        await check_items(3, -4);
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("B"),
-                x: 7,
-                y: 8,
-                core,
-            });
-            await check_items(3, -4);
-        },
-    );
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx("B"),
+            x: 7,
+            y: 8,
+            core,
+        });
+        await check_items(3, -4);
+    });
 
     it("mathInput specifying point -- product, make invertible", async () => {
         // x-coordinate of a point is product of mathInputs

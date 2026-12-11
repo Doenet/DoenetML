@@ -365,7 +365,7 @@ export class Tally extends CountingBaseListOperator {
                         variableName: "countLabels",
                     },
                     // Their type, decided from what is written when the
-                    // document loaded (TYPE, D45, `propertyTypesAtLoad.ts`):
+                    // document loaded (TYPES-1.1, D45, `propertyTypesAtLoad.ts`):
                     // with `categories` written, the type they are read as;
                     // else the type of the values: a number when every
                     // value is a number by its tag, a math when they are
@@ -522,7 +522,7 @@ function tallyValues({
 
     // A warning when the categories are written in the DoenetML: unlike a
     // stray *value*, a repeated category is a property of what the author
-    // wrote. An info when they come from a value that can change (DIAG-2,
+    // wrote. An info when they come from a value that can change (DIAGNOSTICS-2.2,
     // set by `countingResults`). Inferred categories are distinct by
     // construction, so only declared ones can repeat.
     if (

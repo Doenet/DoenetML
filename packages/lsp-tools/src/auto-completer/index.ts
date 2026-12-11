@@ -343,7 +343,7 @@ export class AutoCompleter {
     _getAdditionalRefNamesImpl?: (offset: number) => string[];
     /**
      * A map of element names (in lower case) to their canonical
-     * capitalization. Names are matched exactly (NAME-0, D51), so this is not
+     * capitalization. Names are matched exactly (NAMES-1.1, D51), so this is not
      * how a written tag is recognized (`normalizeElementName` is exact): it
      * is what suggests the spelling of one written in another case
      * (`elementNameDifferingOnlyInCase`), and what lets context help show
@@ -354,7 +354,7 @@ export class AutoCompleter {
     schemaLowerToUpper: Record<string, string | null> = {};
     /**
      * Every attribute name some element (or aliased entry) declares, as
-     * declared. Names are matched exactly (NAME-0, D51).
+     * declared. Names are matched exactly (NAMES-1.1, D51).
      */
     schemaAttributeNames: Set<string> = new Set();
     schemaTopAllowedElements: string[] = [];
@@ -835,7 +835,7 @@ export class AutoCompleter {
 
     /**
      * The schema entry of the element `name` names, matched exactly as
-     * written (NAME-0, D51): `<MATH>` is no element, as the core reports it
+     * written (NAMES-1.1, D51): `<MATH>` is no element, as the core reports it
      * (`doenet-e0002`).
      */
     findSchemaElement(name: string): ElementSchema | undefined {
@@ -1131,7 +1131,7 @@ export class AutoCompleter {
 
     /**
      * `name` if it is an element of the schema, as written, and
-     * `"UNKNOWN_NAME"` otherwise. Tag names are matched exactly (NAME-0,
+     * `"UNKNOWN_NAME"` otherwise. Tag names are matched exactly (NAMES-1.1,
      * D51): `<MATH>` is not `<math>`.
      */
     normalizeElementName(name: string): string | "UNKNOWN_NAME" {
@@ -1141,7 +1141,7 @@ export class AutoCompleter {
     /**
      * `name` if some element of the schema has an attribute of that name, as
      * written, and `"UNKNOWN_NAME"` otherwise. Attribute names are matched
-     * exactly (NAME-0, D51); one written in another case is found, for now,
+     * exactly (NAMES-1.1, D51); one written in another case is found, for now,
      * by the schema check's `doenet-w0197` path.
      */
     normalizeAttributeName(name: string): string | "UNKNOWN_NAME" {

@@ -35,44 +35,56 @@ function check(order: number[], indents: number[], indentationGraded = true) {
 }
 
 describe("isParsonsSolutionCorrect @group4", () => {
-    it("accepts the authored order", () => {
+    it("accepts the authored order", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 4, 5, 6], [0, 0, 1, 1, 1, 0])).eq(true);
     });
-    it("accepts anyOrder blocks swapped", () => {
+    it("accepts anyOrder blocks swapped", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 5, 4, 6], [0, 0, 1, 1, 1, 0])).eq(true);
     });
-    it("rejects a missing block", () => {
+    it("rejects a missing block", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 4, 5], [0, 0, 1, 1, 1])).eq(false);
     });
-    it("rejects an included distractor", () => {
+    it("rejects an included distractor", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 4, 5, 7, 6], [0, 0, 1, 1, 1, 0, 0])).eq(false);
     });
-    it("rejects wrong order across segments", () => {
+    it("rejects wrong order across segments", { tags: ["internal"] }, () => {
         expect(check([2, 1, 3, 4, 5, 6], [0, 0, 1, 1, 1, 0])).eq(false);
     });
-    it("rejects an anyOrder group split by another block", () => {
-        expect(check([1, 2, 4, 3, 5, 6], [0, 0, 1, 1, 1, 0])).eq(false);
-    });
-    it("rejects wrong indentation", () => {
+    it(
+        "rejects an anyOrder group split by another block",
+        { tags: ["internal"] },
+        () => {
+            expect(check([1, 2, 4, 3, 5, 6], [0, 0, 1, 1, 1, 0])).eq(false);
+        },
+    );
+    it("rejects wrong indentation", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 4, 5, 6], [0, 0, 0, 1, 1, 0])).eq(false);
     });
-    it("ignores indentation when not graded", () => {
+    it("ignores indentation when not graded", { tags: ["internal"] }, () => {
         expect(check([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 0], false)).eq(true);
     });
-    it("is never correct when no block belongs in the solution", () => {
-        expect(
-            isParsonsSolutionCorrect({
-                blocks: [{ indent: 0, distractor: true, group: null }],
-                order: [],
-                indents: [],
-                indentationGraded: false,
-            }),
-        ).eq(false);
-    });
-    it("rejects duplicates and out-of-range indices", () => {
-        expect(check([1, 1, 3, 4, 5, 6], [0, 0, 1, 1, 1, 0])).eq(false);
-        expect(check([1, 2, 3, 4, 5, 9], [0, 0, 1, 1, 1, 0])).eq(false);
-    });
+    it(
+        "is never correct when no block belongs in the solution",
+        { tags: ["internal"] },
+        () => {
+            expect(
+                isParsonsSolutionCorrect({
+                    blocks: [{ indent: 0, distractor: true, group: null }],
+                    order: [],
+                    indents: [],
+                    indentationGraded: false,
+                }),
+            ).eq(false);
+        },
+    );
+    it(
+        "rejects duplicates and out-of-range indices",
+        { tags: ["internal"] },
+        () => {
+            expect(check([1, 1, 3, 4, 5, 6], [0, 0, 1, 1, 1, 0])).eq(false);
+            expect(check([1, 2, 3, 4, 5, 9], [0, 0, 1, 1, 1, 0])).eq(false);
+        },
+    );
 });
 
 function credit(order: number[], indents: number[], indentationGraded = true) {
@@ -86,48 +98,66 @@ function credit(order: number[], indents: number[], indentationGraded = true) {
 
 describe("parsonsPartialCredit @group4", () => {
     const right = [0, 0, 1, 1, 1, 0];
-    it("is 1 exactly when correct", () => {
+    it("is 1 exactly when correct", { tags: ["internal"] }, () => {
         expect(credit([1, 2, 3, 4, 5, 6], right)).eq(1);
         expect(credit([1, 2, 3, 5, 4, 6], right)).eq(1);
     });
-    it("is 0 for an empty solution", () => {
+    it("is 0 for an empty solution", { tags: ["internal"] }, () => {
         expect(credit([], [])).eq(0);
     });
-    it("counts the longest run of blocks in the right order", () => {
-        // 1 out of place; 2 3 4 5 6 are in order: 5 of 6
-        expect(credit([2, 3, 4, 5, 6, 1], [0, 1, 1, 1, 0, 0])).closeTo(
-            5 / 6,
-            1e-12,
-        );
-        // reversed: only one block is "in order"
-        expect(credit([6, 5, 4, 3, 2, 1], [0, 1, 1, 1, 0, 0], false)).closeTo(
-            2 / 6, // 5 and 4 are an anyOrder pair, so they count together
-            1e-12,
-        );
-    });
-    it("gives credit for the blocks placed so far", () => {
-        expect(credit([1, 2, 3], [0, 0, 1])).closeTo(3 / 6, 1e-12);
-    });
-    it("takes off a block for each distractor", () => {
+    it(
+        "counts the longest run of blocks in the right order",
+        { tags: ["internal"] },
+        () => {
+            // 1 out of place; 2 3 4 5 6 are in order: 5 of 6
+            expect(credit([2, 3, 4, 5, 6, 1], [0, 1, 1, 1, 0, 0])).closeTo(
+                5 / 6,
+                1e-12,
+            );
+            // reversed: only one block is "in order"
+            expect(
+                credit([6, 5, 4, 3, 2, 1], [0, 1, 1, 1, 0, 0], false),
+            ).closeTo(
+                2 / 6, // 5 and 4 are an anyOrder pair, so they count together
+                1e-12,
+            );
+        },
+    );
+    it(
+        "gives credit for the blocks placed so far",
+        { tags: ["internal"] },
+        () => {
+            expect(credit([1, 2, 3], [0, 0, 1])).closeTo(3 / 6, 1e-12);
+        },
+    );
+    it("takes off a block for each distractor", { tags: ["internal"] }, () => {
         expect(credit([1, 2, 3, 7, 4, 5, 6], [0, 0, 1, 0, 1, 1, 0])).closeTo(
             5 / 6,
             1e-12,
         );
         expect(credit([7, 8], [0, 0])).eq(0);
     });
-    it("counts a block at the wrong indent as half", () => {
-        expect(credit([1, 2, 3, 4, 5, 6], [0, 0, 0, 1, 1, 0])).closeTo(
-            5.5 / 6,
-            1e-12,
-        );
-        expect(credit([1, 2, 3, 4, 5, 6], [0, 0, 0, 1, 1, 0], false)).eq(1);
-    });
-    it("splitting an anyOrder group is not full credit", () => {
-        expect(credit([1, 2, 4, 3, 5, 6], [0, 0, 1, 1, 1, 0])).closeTo(
-            5 / 6,
-            1e-12,
-        );
-    });
+    it(
+        "counts a block at the wrong indent as half",
+        { tags: ["internal"] },
+        () => {
+            expect(credit([1, 2, 3, 4, 5, 6], [0, 0, 0, 1, 1, 0])).closeTo(
+                5.5 / 6,
+                1e-12,
+            );
+            expect(credit([1, 2, 3, 4, 5, 6], [0, 0, 0, 1, 1, 0], false)).eq(1);
+        },
+    );
+    it(
+        "splitting an anyOrder group is not full credit",
+        { tags: ["internal"] },
+        () => {
+            expect(credit([1, 2, 4, 3, 5, 6], [0, 0, 1, 1, 1, 0])).closeTo(
+                5 / 6,
+                1e-12,
+            );
+        },
+    );
 });
 
 const selectionSortDoenetML = `
@@ -165,60 +195,64 @@ async function updateArrangement({
 }
 
 describe("Parsons tag tests @group4", async () => {
-    it("tracks arrangement, correctness, and answer credit", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: selectionSortDoenetML,
-        });
-        const selIdx = await resolvePathToNodeIdx("sel");
-        const ansIdx = await resolvePathToNodeIdx("ans");
+    it(
+        "tracks arrangement, correctness, and answer credit",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: selectionSortDoenetML,
+            });
+            const selIdx = await resolvePathToNodeIdx("sel");
+            const ansIdx = await resolvePathToNodeIdx("ans");
 
-        let sv = (await core.returnAllStateVariables(false, true))[selIdx]
-            .stateValues;
-        expect(sv.numBlocks).eq(8);
-        expect(sv.indentationGraded).eq(true);
-        expect(sv.solutionOrder).eqls([]);
-        expect(sv.correct).eq(false);
-        expect([...sv.initialOrder].sort((a, b) => a - b)).eqls([
-            1, 2, 3, 4, 5, 6, 7, 8,
-        ]);
-        expect(sv.blocks[3].group).not.eq(null);
-        expect(sv.blocks[3].group).eq(sv.blocks[4].group);
-        expect(sv.blocks[2].group).eq(null);
+            let sv = (await core.returnAllStateVariables(false, true))[selIdx]
+                .stateValues;
+            expect(sv.numBlocks).eq(8);
+            expect(sv.indentationGraded).eq(true);
+            expect(sv.solutionOrder).eqls([]);
+            expect(sv.correct).eq(false);
+            expect([...sv.initialOrder].sort((a, b) => a - b)).eqls([
+                1, 2, 3, 4, 5, 6, 7, 8,
+            ]);
+            expect(sv.blocks[3].group).not.eq(null);
+            expect(sv.blocks[3].group).eq(sv.blocks[4].group);
+            expect(sv.blocks[2].group).eq(null);
 
-        // correct, with the anyOrder pair swapped
-        await updateArrangement({
-            core,
-            componentIdx: selIdx,
-            order: [1, 2, 3, 5, 4, 6],
-            indents: [0, 0, 1, 1, 1, 0],
-        });
-        sv = (await core.returnAllStateVariables(false, true))[selIdx]
-            .stateValues;
-        expect(sv.solutionOrder).eqls([1, 2, 3, 5, 4, 6]);
-        expect(sv.solutionIndents).eqls([0, 0, 1, 1, 1, 0]);
-        expect(sv.correct).eq(true);
+            // correct, with the anyOrder pair swapped
+            await updateArrangement({
+                core,
+                componentIdx: selIdx,
+                order: [1, 2, 3, 5, 4, 6],
+                indents: [0, 0, 1, 1, 1, 0],
+            });
+            sv = (await core.returnAllStateVariables(false, true))[selIdx]
+                .stateValues;
+            expect(sv.solutionOrder).eqls([1, 2, 3, 5, 4, 6]);
+            expect(sv.solutionIndents).eqls([0, 0, 1, 1, 1, 0]);
+            expect(sv.correct).eq(true);
 
-        await submitAnswer({ componentIdx: ansIdx, core });
-        let ans = (await core.returnAllStateVariables(false, true))[ansIdx]
-            .stateValues;
-        expect(ans.creditAchieved).eq(1);
+            await submitAnswer({ componentIdx: ansIdx, core });
+            let ans = (await core.returnAllStateVariables(false, true))[ansIdx]
+                .stateValues;
+            expect(ans.creditAchieved).eq(1);
 
-        // wrong indentation
-        await updateArrangement({
-            core,
-            componentIdx: selIdx,
-            order: [1, 2, 3, 5, 4, 6],
-            indents: [0, 0, 0, 1, 1, 0],
-        });
-        sv = (await core.returnAllStateVariables(false, true))[selIdx]
-            .stateValues;
-        expect(sv.correct).eq(false);
+            // wrong indentation
+            await updateArrangement({
+                core,
+                componentIdx: selIdx,
+                order: [1, 2, 3, 5, 4, 6],
+                indents: [0, 0, 0, 1, 1, 0],
+            });
+            sv = (await core.returnAllStateVariables(false, true))[selIdx]
+                .stateValues;
+            expect(sv.correct).eq(false);
 
-        await submitAnswer({ componentIdx: ansIdx, core });
-        ans = (await core.returnAllStateVariables(false, true))[ansIdx]
-            .stateValues;
-        expect(ans.creditAchieved).eq(0);
-    });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            ans = (await core.returnAllStateVariables(false, true))[ansIdx]
+                .stateValues;
+            expect(ans.creditAchieved).eq(0);
+        },
+    );
 
     it("partialCredit gives an answer partial credit", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -308,32 +342,37 @@ describe("Parsons tag tests @group4", async () => {
         expect(sv.solutionIndents).eqls([2]);
     });
 
-    it("order only when no indent specified", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "order only when no indent specified",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <parsons name="tea" shuffle="false">
   <block>Boil water</block>
   <block>Put tea bag in cup</block>
   <block>Pour water</block>
   <block distractor>Freeze cup</block>
 </parsons>`,
-        });
-        const idx = await resolvePathToNodeIdx("tea");
+            });
+            const idx = await resolvePathToNodeIdx("tea");
 
-        let sv = (await core.returnAllStateVariables(false, true))[idx]
-            .stateValues;
-        expect(sv.indentationGraded).eq(false);
-        expect(sv.initialOrder).eqls([1, 2, 3, 4]);
+            let sv = (await core.returnAllStateVariables(false, true))[idx]
+                .stateValues;
+            expect(sv.indentationGraded).eq(false);
+            expect(sv.initialOrder).eqls([1, 2, 3, 4]);
 
-        await updateArrangement({
-            core,
-            componentIdx: idx,
-            order: [1, 2, 3],
-            indents: [0, 1, 0],
-        });
-        sv = (await core.returnAllStateVariables(false, true))[idx].stateValues;
-        expect(sv.correct).eq(true);
-    });
+            await updateArrangement({
+                core,
+                componentIdx: idx,
+                order: [1, 2, 3],
+                indents: [0, 1, 0],
+            });
+            sv = (await core.returnAllStateVariables(false, true))[idx]
+                .stateValues;
+            expect(sv.correct).eq(true);
+        },
+    );
 
     it(
         "shuffle is deterministic for a variant",
@@ -579,49 +618,52 @@ describe("Parsons tag tests @group4", async () => {
         expect(warnings.length).eq(0);
     });
 
-    it("blank rows are kept but ignored by grading", async () => {
-        const { core, resolvePathToNodeIdx, scoreState } = await createTestCore(
-            { doenetML: selectionSortDoenetML },
-        );
-        const selIdx = await resolvePathToNodeIdx("sel");
+    it(
+        "blank rows are kept but ignored by grading",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({ doenetML: selectionSortDoenetML });
+            const selIdx = await resolvePathToNodeIdx("sel");
 
-        // 0 is an empty row; trailing empty rows are trimmed
-        await updateArrangement({
-            core,
-            componentIdx: selIdx,
-            order: [0, 1, 2, 0, 0, 3, 5, 4, 0, 6, 0, 0],
-            indents: [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0],
-        });
-        let sv = (await core.returnAllStateVariables(false, true))[selIdx]
-            .stateValues;
-        expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
-        expect(sv.allSolutionIndents).eqls([0, 0, 0, 0, 0, 1, 1, 1, 0, 0]);
-        expect(sv.solutionOrder).eqls([1, 2, 3, 5, 4, 6]);
-        expect(sv.solutionIndents).eqls([0, 0, 1, 1, 1, 0]);
-        expect(sv.numBlocksInSolution).eq(6);
-        expect(sv.correct).eq(true);
+            // 0 is an empty row; trailing empty rows are trimmed
+            await updateArrangement({
+                core,
+                componentIdx: selIdx,
+                order: [0, 1, 2, 0, 0, 3, 5, 4, 0, 6, 0, 0],
+                indents: [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0],
+            });
+            let sv = (await core.returnAllStateVariables(false, true))[selIdx]
+                .stateValues;
+            expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
+            expect(sv.allSolutionIndents).eqls([0, 0, 0, 0, 0, 1, 1, 1, 0, 0]);
+            expect(sv.solutionOrder).eqls([1, 2, 3, 5, 4, 6]);
+            expect(sv.solutionIndents).eqls([0, 0, 1, 1, 1, 0]);
+            expect(sv.numBlocksInSolution).eq(6);
+            expect(sv.correct).eq(true);
 
-        // empty rows survive a save and reload
-        await core.saveImmediately();
-        const restored = await createTestCore({
-            doenetML: selectionSortDoenetML,
-            initialState: scoreState.state,
-        });
-        sv = (await restored.core.returnAllStateVariables(false, true))[
-            await restored.resolvePathToNodeIdx("sel")
-        ].stateValues;
-        expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
-        expect(sv.correct).eq(true);
+            // empty rows survive a save and reload
+            await core.saveImmediately();
+            const restored = await createTestCore({
+                doenetML: selectionSortDoenetML,
+                initialState: scoreState.state,
+            });
+            sv = (await restored.core.returnAllStateVariables(false, true))[
+                await restored.resolvePathToNodeIdx("sel")
+            ].stateValues;
+            expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
+            expect(sv.correct).eq(true);
 
-        // an absurd number of rows is rejected
-        await updateArrangement({
-            core,
-            componentIdx: selIdx,
-            order: [...Array(100).fill(0), 1],
-            indents: Array(101).fill(0),
-        });
-        sv = (await core.returnAllStateVariables(false, true))[selIdx]
-            .stateValues;
-        expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
-    });
+            // an absurd number of rows is rejected
+            await updateArrangement({
+                core,
+                componentIdx: selIdx,
+                order: [...Array(100).fill(0), 1],
+                indents: Array(101).fill(0),
+            });
+            sv = (await core.returnAllStateVariables(false, true))[selIdx]
+                .stateValues;
+            expect(sv.allSolutionOrder).eqls([0, 1, 2, 0, 0, 3, 5, 4, 0, 6]);
+        },
+    );
 });

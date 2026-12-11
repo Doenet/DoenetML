@@ -1,9 +1,9 @@
 # An attribute nothing reads is refused
 
-Status: accepted 2026-10-29. Amended 2026-12-09 by the principles' D76
-item 5 and DIAG-8: an attribute nothing reads is still an error, but the
+Status: accepted 2026-10-29. Amended 2026-12-09 by the principles' DIAGNOSTICS-2.8
+and DIAGNOSTICS-1.2: an attribute nothing reads is still an error, but the
 element is made without it rather than boxed; the error is shown at the
-element (DIAG-8). A layout attribute written with a reference is still
+element (DIAGNOSTICS-1.2). A layout attribute written with a reference is still
 boxed.
 
 An attribute an author writes on an element is accepted only if the core

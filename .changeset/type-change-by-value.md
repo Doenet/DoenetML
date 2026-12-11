@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-A reference written as a related tag is made from the value of what it references, so it shows that value converted instead of the tag's default (D26, D37, REF-5).
+A reference written as a related tag is made from the value of what it references, so it shows that value converted instead of the tag's default (D26, D37, REFERENCES-2.2).
 
 - **An input written as a related tag is made from its value.** `<point extend="$mi"/>` of a `<mathInput>` holding `(1,2)` is the point `(1, 2)`, and dragging it edits `mi`; it showed `(0, 0)`. `<text extend="$mi"/>`, `<math extend="$ti"/>`, `<number extend="$ti"/>`, `<boolean extend="$ti"/>` of a `<textInput>`, and `<math extend="$bi"/>`, `<text extend="$bi"/>`, `<number extend="$bi"/>` of a `<booleanInput>` show the input's value too, where they showed `＿`, an empty text, `NaN` or `false`, most with an "invalid children" warning (`doenet-w0107`).
 - **A boolean is `1` or `0` as a number or a math.** `<number extend="$b"/>` and `<math extend="$b"/>` of a `<boolean>` that is true are `1`, and writing `0` or `1` to them sets the boolean. They showed `NaN` and `＿`. Also, `<number convertBoolean>$b</number>`, holding one boolean, can now be changed: `1` and `0` set the boolean to true and false.

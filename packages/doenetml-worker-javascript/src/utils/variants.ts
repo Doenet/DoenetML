@@ -259,7 +259,7 @@ export function getNumVariants({
  * or the count stops before it, nothing did, and the section's
  * `<variantControl>` was ignored, with no diagnostic for what it holds
  * (#2579 item 5). Working them out here, before anything is made, follows it
- * wherever the section is, and reports its diagnostics at load (DIAG-7).
+ * wherever the section is, and reports its diagnostics at load (DIAGNOSTICS-1.1).
  * `determineVariantsForSection` does nothing for a section already worked
  * out, so this is the same for a section the count reached.
  */
@@ -444,7 +444,7 @@ export function determineVariantsForSection({
         });
     }
 
-    // `<variantControl>` never stops the document (DIAG-5, D47 decision 1):
+    // `<variantControl>` never stops the document (DIAGNOSTICS-2.5, D47 decision 1):
     // each problem with what it holds is an error at the attribute, with a
     // fallback. A reference in it was already removed, with an error, as it
     // was converted (`readBeforeReferences`).
@@ -615,7 +615,7 @@ export function determineVariantsForSection({
     );
 
     // A name that is not a variant is ignored, with an error, and the other
-    // names are used (DIAG-5, DIAG-7). If `variantsToInclude` names no
+    // names are used (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1). If `variantsToInclude` names no
     // variant at all, every variant is included.
     const included = variantsToIncludeAsWritten
         ? knownVariantNames({

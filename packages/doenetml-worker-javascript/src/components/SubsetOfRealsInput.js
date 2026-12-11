@@ -24,10 +24,10 @@ export default class SubsetOfRealsInput extends BlockComponent {
         });
     }
     static componentType = "subsetOfRealsInput";
-    // renders its `<label>` child (CTX-11, #1279)
+    // renders its `<label>` child (INHERITANCE-1.9, #1279)
     static renderChildren = true;
     // An input, which stands for what it holds: a `<subsetOfReals>`, an object, so it
-    // is of that object's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // is of that object's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -38,7 +38,7 @@ export default class SubsetOfRealsInput extends BlockComponent {
 
     static createAttributesObject() {
         let attributes = super.createAttributesObject();
-        // labeled as every input is (CTX-11, #1279)
+        // labeled as every input is (INHERITANCE-1.9, #1279)
         Object.assign(attributes, returnLabelAttributes());
         // xMin/xMax/width/height/dx/xLabel are declared on the descriptor
         // but currently do nothing (the renderer hard-codes width="808" /
@@ -157,7 +157,7 @@ export default class SubsetOfRealsInput extends BlockComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A `<label>` child labels it, as it does every input (CTX-11,
+        // A `<label>` child labels it, as it does every input (INHERITANCE-1.9,
         // #1279).
         Object.assign(
             stateVariableDefinitions,

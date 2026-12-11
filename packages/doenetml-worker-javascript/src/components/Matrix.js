@@ -10,7 +10,7 @@ export default class Matrix extends MathComponent {
     static isValue = false;
 
     /**
-     * A matrix uses one `<math>` child, the last one written (REF-4a), so a
+     * A matrix uses one `<math>` child, the last one written (REFERENCES-1.7), so a
      * `<math>` written on a copy replaces its source's, and one written on
      * an extend is ignored (`addChildrenFromComposite`, #2546).
      */
@@ -163,7 +163,7 @@ export default class Matrix extends MathComponent {
             /**
              * Rows and columns a composite written in the matrix expands to
              * are the matrix's rows and columns, as if written in its place
-             * (COMP-1, #1873): a `<repeat>` of rows, a `<group>`, a case or
+             * (PLACEMENT-1.1, #1873): a `<repeat>` of rows, a `<group>`, a case or
              * an option holding them. Each is renamed, at any depth through
              * composites and the options and cases of a `<select>` or
              * `<conditionalContent>`. Returns whether any was found.
@@ -305,7 +305,7 @@ export default class Matrix extends MathComponent {
                 }
             } else if (nonBlank.length > 1 && nonBlank.every(isMath)) {
                 // A matrix uses one `<math>` child: of several written, the
-                // last (REF-4a). They are not joined into one expression, as
+                // last (REFERENCES-1.7). They are not joined into one expression, as
                 // the children of a `<math>` are (#2546). The matrix reads
                 // the last (`childIndices: [-1]`).
                 diagnostics.push(
@@ -393,7 +393,7 @@ export default class Matrix extends MathComponent {
                     childGroups: ["columns"],
                     variableNames: ["numComponents"],
                 },
-                // the last `<math>`, the one a matrix uses (REF-4a)
+                // the last `<math>`, the one a matrix uses (REFERENCES-1.7)
                 mathChildren: {
                     dependencyType: "child",
                     childGroups: ["maths"],

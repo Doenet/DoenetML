@@ -16,7 +16,7 @@
  * `doenetml-worker-javascript/src/utils/dast/typeChangeAtLoad.ts`): every
  * branch must declare it, once, with the same tag, and collections with
  * the same item type, whatever their tags (D74's amendment). A wrapper is
- * compared as what it stands for (COLL-3, `standsFor`): a `<group>` of one
+ * compared as what it stands for (LISTS-2.4, `standsFor`): a `<group>` of one
  * component as that component. Otherwise it is an error (D74):
  * `doenet-e0093` when a branch lacks it or `doenet-e0094` when the tags or
  * item types differ. This module mirrors that rule on the raw DAST the
@@ -313,7 +313,7 @@ function declarationsBelow(
  *   name with the same tag, or as collections of one item type
  *   (`collectionItemType`, D74's amendment), so that the reference
  *   resolves to the active branch's. A wrapper is compared as what it
- *   stands for (`comparedAs`, COLL-3): a `<group>` of one `<math>` beside
+ *   stands for (`comparedAs`, LISTS-2.4): a `<group>` of one `<math>` beside
  *   a `<math>` declares the name alike, and beside a `<group>` of two
  *   does not. The first is one not read through, if any;
  * - `null` otherwise: a branch lacks it (`doenet-e0093`), the tags differ
@@ -489,7 +489,7 @@ function ownTag(element: DastElement): Compared {
     return { tag: element.name, itemType: collectionItemType(element) };
 }
 
-/** What COLL-3 counts among `nodes`: not blank text, a comment or a `<setup>`. */
+/** What LISTS-2.4 counts among `nodes`: not blank text, a comment or a `<setup>`. */
 function counted(nodes: DastNodes[]): DastNodes[] {
     return nodes.filter(
         (node) =>
@@ -500,7 +500,7 @@ function counted(nodes: DastNodes[]): DastNodes[] {
 }
 
 /**
- * The one component among `nodes`, as COLL-3 counts what a wrapper holds:
+ * The one component among `nodes`, as LISTS-2.4 counts what a wrapper holds:
  * not counting blank text, a comment or a `<setup>`. `undefined` when they
  * hold several, none, or one piece of text (a container); `"unknown"` when
  * it is a reference (`$y`) or anything else whose type is not read here.
@@ -520,7 +520,7 @@ function onlyComponent(
 }
 
 /**
- * Whether a `<group>` holds one thing, as COLL-3 counts (blank text, a
+ * Whether a `<group>` holds one thing, as LISTS-2.4 counts (blank text, a
  * comment or a `<setup>` aside): a component or one piece of text
  * (`isWrapperOfOneAtLoad`), so that it is read through.
  */
@@ -530,7 +530,7 @@ function holdsOne(group: DastElement): boolean {
 
 /**
  * What `element`, a wrapper, stands for, mirroring the description's
- * `standsFor` (`collectionsAtLoad.ts`, COLL-3): for a `<group>` of one
+ * `standsFor` (`collectionsAtLoad.ts`, LISTS-2.4): for a `<group>` of one
  * component, that component; for a one-shown-thing (`showsOne`), what each
  * of its cases (its `<else>` too) or options holds, when each holds one
  * component. Through a wrapper in them; a `<group>` of several or none
@@ -611,7 +611,7 @@ function standsFor(element: DastElement): Compared[] | "unknown" | undefined {
  * `standsFor` in `typeChangeAtLoad.ts`: what it stands for
  * (`standsFor`) when that is components of one tag and item type, else
  * its own tag; `"unknown"` when not read here. Nested choosers too: a
- * one-pick `<select>` of texts is a text (#2745 item 3, COLL-1).
+ * one-pick `<select>` of texts is a text (#2745 item 3, LISTS-1.3).
  */
 function comparedAs(element: DastElement): {
     as: Compared | "unknown";
@@ -702,7 +702,7 @@ export function collectionItemType(element: DastElement): string | undefined {
     if (element.name === "repeat" || element.name === "repeatForSequence") {
         const tag = oneTagOf(element.children as DastNodes[]);
         // an iteration of several components is an iteration, not one of
-        // them (COLL-1, #2745 item 3)
+        // them (LISTS-1.3, #2745 item 3)
         return tag !== undefined &&
             (element.children as DastNodes[]).filter(
                 (child) => child.type === "element",

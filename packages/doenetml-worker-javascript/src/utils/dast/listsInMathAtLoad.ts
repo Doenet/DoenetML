@@ -1,13 +1,13 @@
 /**
  * A math is one value; several values are a `<list>` (D81). So a list in a
  * `<math>` is a type mismatch (D47, D81 item 5), the blank with
- * `doenet-w0203` (VAL-5), unless it stands as an item of brackets or is given
+ * `doenet-w0203` (VALUES-1.2), unless it stands as an item of brackets or is given
  * to a function:
  *
  * - `<math>$l + 1</math>`, `<math>2$l</math>` and a bare `<math>$l</math>`
  *   are each the mismatch, for every count of items (0, 1 and more): a list
- *   of one is still many things (COLL-1), and a count is a value, not a type
- *   (TYPE-1), so this is decided from the tag, when the document loads;
+ *   of one is still many things (LISTS-1.3), and a count is a value, not a type
+ *   (TYPES-2.1), so this is decided from the tag, when the document loads;
  * - so is a list written in the math (`<math><sequence length="1"/> +
  *   1</math>`, a `<list>` inside a `<math>`);
  * - a list that is an item of brackets is its items written there (D82):
@@ -202,7 +202,7 @@ export function checkListsInMathAtLoad({
 
     /**
      * Whether `component` holds an error reported already (an input written
-     * in it, `doenet-e0100`): one cause gives one diagnostic (DIAG-5).
+     * in it, `doenet-e0100`): one cause gives one diagnostic (DIAGNOSTICS-2.5).
      */
     function holdsError(component: SerializedComponent): boolean {
         return (component.children ?? []).some(
@@ -442,7 +442,7 @@ function piecesOf(text: string, latex: boolean): string[] {
 
 /**
  * Whether `copy`, a reference by itself, names a `<group>` that stands for
- * one list (COLL-3): a group of one component that is a collection or a
+ * one list (LISTS-2.4): a group of one component that is a collection or a
  * reference to one (`<group><mathList>1 2</mathList></group>`,
  * `<group>$ml</group>`, `<group><repeat …/></group>`), also through a group
  * inside. Where one value is read it is the list, and as a function's

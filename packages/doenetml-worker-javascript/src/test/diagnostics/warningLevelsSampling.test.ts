@@ -12,8 +12,8 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A diagnostic's level follows where its condition comes from (D35, DIAG-1,
- * DIAG-2, #2422): a warning when what the author wrote causes it, and an
+ * A diagnostic's level follows where its condition comes from (DIAGNOSTICS-2.2, DIAGNOSTICS-2.1,
+ * DIAGNOSTICS-2.2, #2422): a warning when what the author wrote causes it, and an
  * info when a value that can change does (an input, a reference, the active
  * case), which appears and goes away with the value (B33). These are the
  * sampling, selection, collect, action-target and graph sites.
@@ -68,7 +68,7 @@ async function setup(doenetML: string) {
 describe("Warning levels by the source of the condition: sampling, collect, targets, graphs", () => {
     it(
         "w0126: a gaussian with a negative standard deviation",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <sampleRandomNumbers type="gaussian" standardDeviation="-1"/>
@@ -95,7 +95,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0131: a poisson with a negative mean",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <sampleRandomNumbers type="poisson" mean="-2"/>
@@ -116,7 +116,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0129: a binomial with a probability above 1, by type from an input",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath, setText } = await setup(`
 <sampleRandomNumbers type="binomial" numTrials="3" probability="2"/>
@@ -141,7 +141,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0135: a multivariate hypergeometric drawing more than there are",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <sampleMultivariateRandomNumber type="hypergeometric" numInCategories="2 3" numDraws="9"/>
@@ -162,11 +162,11 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0126: a selectRandomNumbers that can't select is an error, from another random choice too",
-        { tags: principle("SEL-5") },
+        { tags: principle("CHOICES-2.5") },
         async () => {
             // A selection that can't be made as written is an error, wherever
             // its parameters come from (D39). (One from an input is an error
-            // for that, D39, SEL-1.) A sampler's stays a warning or an info.
+            // for that, D39, CHOICES-2.1.) A sampler's stays a warning or an info.
             const { diagnostics } = await setup(`
 <selectRandomNumbers type="gaussian" standardDeviation="-1"/>
 <selectFromSequence name="sd" from="-1" to="-1"/>
@@ -183,7 +183,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0051: coprime for letters",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics } = await setup(`
 <selectFromSequence type="letters" from="a" to="e" coprime/>
@@ -198,8 +198,13 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
     );
 
     it(
-        "w0072: a collect whose source is in a case that is not active (DIAG-2, DIAG-5)",
-        { tags: [...principle("DIAG-2", "DIAG-5"), "changed:D75"] },
+        "w0072: a collect whose source is in a case that is not active (DIAGNOSTICS-2.2, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             const { diagnostics, setBoolean } = await setup(`
 <collect componentType="math"/>
@@ -217,9 +222,9 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // a case whose condition is written as `false` can't become
             // active, so its source is missing by the DoenetML: a warning
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference (D75), a blank in its place in the attribute, so
+            // the reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so
             // the collect is made and collects nothing, as from no source
-            // (D76 decision 5, DIAG-5)
+            // (DIAGNOSTICS-2.8, DIAGNOSTICS-2.5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 3 },
             ]);
@@ -241,7 +246,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0072: a case that can't become active, whatever is written to it",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // A reader can drag what is in a graph, and an updateValue writes
             // to its target, but neither makes the case active.
@@ -268,7 +273,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0073: a component type to collect that is not one",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setText } = await setup(`
 <p name="p"><math>x</math></p>
@@ -289,8 +294,13 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
     );
 
     it(
-        "w0043: an action whose target has nothing in it now (DIAG-2, DIAG-5)",
-        { tags: [...principle("DIAG-2", "DIAG-5"), "changed:D75"] },
+        "w0043: an action whose target has nothing in it now (DIAGNOSTICS-2.2, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             const { diagnostics, refresh, setBoolean } = await setup(`
 <updateValue target="$nothing" newValue="1"/>
@@ -305,9 +315,9 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // until every state variable is asked for, as here
             await refresh();
             // `$nothing` names nothing, decided by the DoenetML: the error at
-            // the reference (D75), a blank in its place in the attribute, so
-            // the action is made, with a target that holds nothing (D76
-            // decision 5, DIAG-5)
+            // the reference (DIAGNOSTICS-2.7), a blank in its place in the attribute, so
+            // the action is made, with a target that holds nothing (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
             expect(diagnostics("doenet-e0104")).eqls([
                 { type: "error", line: 2 },
             ]);
@@ -326,7 +336,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0043: a target that holds nothing, and cannot come to, is a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // An action's target is written to by the action, so whether it
             // can change says nothing here: what can change is which
@@ -373,11 +383,11 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0044: a target with no value to change is a warning, or an info when the case shown decides it",
-        { tags: principle("DIAG-2", "COLL-3") },
+        { tags: principle("DIAGNOSTICS-2.2", "LISTS-2.4") },
         async () => {
-            // A shown case holding one component stands for it (COLL-3): the
+            // A shown case holding one component stands for it (LISTS-2.4): the
             // `<math>` has a value, and the `<p>` of the `<else>` has none,
-            // which the input deciding the case decides (DIAG-2). A `<p>`
+            // which the input deciding the case decides (DIAGNOSTICS-2.2). A `<p>`
             // written as the target has none by its type.
             const { diagnostics, refresh, setBoolean } = await setup(`
 <p name="p">hi</p>
@@ -404,7 +414,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0044: a group holding one component with no value is a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, refresh } = await setup(`
 <group name="g"><p>hi</p></group>
@@ -419,7 +429,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0062: a PreFigure graph with bounds that are not numbers",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" xMin="x"/>
@@ -440,7 +450,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0119: a grid that cannot be used",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <graph grid="1 -2"/>
@@ -461,7 +471,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0064: a PreFigure graph with an aspect ratio that is not positive",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" aspectRatio="-1"/>
@@ -482,7 +492,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
 
     it(
         "w0118: a PreFigure grid too fine for the axes",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics, setMath } = await setup(`
 <graph renderer="prefigure" grid="0.000001 1"/>

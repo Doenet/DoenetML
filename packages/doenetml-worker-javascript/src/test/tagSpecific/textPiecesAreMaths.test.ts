@@ -464,7 +464,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
 
         // made from a reference that names nothing now (an index past the
-        // end, from a value, D75 item 2), which warns (w0104)
+        // end, from a value, DIAGNOSTICS-2.7), which warns (w0104)
         const doenetML = `
 <numberList name="l">7</numberList>
 <number name="z">0</number>

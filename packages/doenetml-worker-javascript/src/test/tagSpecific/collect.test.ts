@@ -21,7 +21,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /** A `<collect>` with no `componentType` says it collects nothing. */
-const DIAG1 = { tags: principle("DIAG-1") };
+const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
 
 /**
  * Replacement `replacementNum` of the composite `compositeIdx`, or that entry
@@ -3470,8 +3470,13 @@ describe("Collect tag tests @group4", async () => {
     });
 
     it(
-        "collect warnings (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        "collect warnings (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             let { core } = await createTestCore({
                 doenetML: `
@@ -3494,9 +3499,9 @@ describe("Collect tag tests @group4", async () => {
             );
 
             // `$nothing` names nothing whatever the document does: the error at
-            // load, at the reference (D75), a blank in its place in the
-            // attribute, so the collect is made, with no source (D76
-            // decision 5, DIAG-5)
+            // load, at the reference (DIAGNOSTICS-2.7), a blank in its place in the
+            // attribute, so the collect is made, with no source (DIAGNOSTICS-2.8,
+            // DIAGNOSTICS-2.5)
             expect(diagnosticsByType.errors.length).eq(1);
             expect(diagnosticsByType.errors[0].message).contain(
                 "`$nothing` names nothing",

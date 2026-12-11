@@ -431,7 +431,7 @@ impl Outlining<'_> {
                         component_type: component_type.tag().into(),
                     });
                 }
-                // An input is not the value it would hold (REF-5, D26).
+                // An input is not the value it would hold (REFERENCES-2.2, D26).
                 ExtendAs::InputFromValue => {
                     return Err(Error::InputFromValue {
                         referent,

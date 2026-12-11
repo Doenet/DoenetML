@@ -50,74 +50,88 @@ describe("JavaScript headless core @group4", () => {
         });
     });
 
-    it("reports what it is and that it loads state only at creation", async () => {
-        const core = await create(
-            `<selectFromSequence name="s" from="1" to="4" />`,
-            { variantIndex: 3 },
-        );
-        expect(core.capabilities.loadState).toBe(false);
-        expect(core.loadState).toBeUndefined();
-        expect(
-            createJavascriptHeadlessCoreFactory({ wasm }).dataFormatVersion,
-        ).toBe(data_format_version);
-        expect(core.numVariants).toBe(4);
-        expect(core.variantIndex).toBe(3);
-        await core.terminate();
-    });
+    it(
+        "reports what it is and that it loads state only at creation",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                `<selectFromSequence name="s" from="1" to="4" />`,
+                { variantIndex: 3 },
+            );
+            expect(core.capabilities.loadState).toBe(false);
+            expect(core.loadState).toBeUndefined();
+            expect(
+                createJavascriptHeadlessCoreFactory({ wasm }).dataFormatVersion,
+            ).toBe(data_format_version);
+            expect(core.numVariants).toBe(4);
+            expect(core.variantIndex).toBe(3);
+            await core.terminate();
+        },
+    );
 
-    it("reads answers with their stable keys, inputs, and stored and recomputed credit", async () => {
-        const core = await create(`
+    it(
+        "reads answers with their stable keys, inputs, and stored and recomputed credit",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`
     <answer name="ans">x</answer>
     <section><answer>y</answer></section>
     <p name="d"><answer name="dup">1</answer></p>
     <p name="e"><answer name="dup">2</answer></p>
     <group name="h"><answer name="inGroup">z</answer></group>
     `);
-        const answers = await core.getAnswers();
-        expect(answers.map((a) => a.stableKey)).toEqual([
-            "ans",
-            null,
-            "d.dup",
-            "e.dup",
-            "inGroup",
-        ]);
-        expect(answers[0].position?.start.line).toBe(2);
-        for (const answer of answers) {
-            expect(answer.componentType).toBe("answer");
-            expect(answer.inputs.map((i) => i.componentType)).toEqual([
-                "mathInput",
+            const answers = await core.getAnswers();
+            expect(answers.map((a) => a.stableKey)).toEqual([
+                "ans",
+                null,
+                "d.dup",
+                "e.dup",
+                "inGroup",
             ]);
-            expect(answer.creditAchievedIfSubmit).toBe(0);
-            expect(answer.stored).toEqual({
+            expect(answers[0].position?.start.line).toBe(2);
+            for (const answer of answers) {
+                expect(answer.componentType).toBe("answer");
+                expect(answer.inputs.map((i) => i.componentType)).toEqual([
+                    "mathInput",
+                ]);
+                expect(answer.creditAchievedIfSubmit).toBe(0);
+                expect(answer.stored).toEqual({
+                    creditAchieved: 0,
+                    numSubmissions: 0,
+                });
+            }
+
+            // Typing changes the recomputed credit and leaves the stored one
+            await typeMath(core, answers[0].inputs[0].componentIdx, "x");
+            const [typed] = await core.getAnswers();
+            expect(typed.creditAchievedIfSubmit).toBe(1);
+            expect(typed.stored).toEqual({
                 creditAchieved: 0,
                 numSubmissions: 0,
             });
-        }
 
-        // Typing changes the recomputed credit and leaves the stored one
-        await typeMath(core, answers[0].inputs[0].componentIdx, "x");
-        const [typed] = await core.getAnswers();
-        expect(typed.creditAchievedIfSubmit).toBe(1);
-        expect(typed.stored).toEqual({ creditAchieved: 0, numSubmissions: 0 });
+            await core.dispatchAction({
+                componentIdx: typed.componentIdx,
+                actionName: "submitAnswer",
+            });
+            const [submitted] = await core.getAnswers();
+            expect(submitted.stored).toEqual({
+                creditAchieved: 1,
+                numSubmissions: 1,
+            });
+            expect(await core.getDocumentCredit()).toEqual({
+                creditAchievedIfSubmit: 0.2,
+                stored: { creditAchieved: 0.2 },
+            });
+            await core.terminate();
+        },
+    );
 
-        await core.dispatchAction({
-            componentIdx: typed.componentIdx,
-            actionName: "submitAnswer",
-        });
-        const [submitted] = await core.getAnswers();
-        expect(submitted.stored).toEqual({
-            creditAchieved: 1,
-            numSubmissions: 1,
-        });
-        expect(await core.getDocumentCredit()).toEqual({
-            creditAchievedIfSubmit: 0.2,
-            stored: { creditAchieved: 0.2 },
-        });
-        await core.terminate();
-    });
-
-    it("reports answers in document order, not source order, and not a copy that shadows one", async () => {
-        const core = await create(`
+    it(
+        "reports answers in document order, not source order, and not a copy that shadows one",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`
     <repeat name="r" for="1 2" valueName="v">
         <answer name="a">$v</answer><answer name="b">$v</answer>
     </repeat>
@@ -125,59 +139,69 @@ describe("JavaScript headless core @group4", () => {
     $c
     <answer name="d" copy="$c" />
     `);
-        expect((await core.getAnswers()).map((a) => a.stableKey)).toEqual([
-            "r[1].a",
-            "r[1].b",
-            "r[2].a",
-            "r[2].b",
-            "c",
-            "d",
-        ]);
-        await core.terminate();
+            expect((await core.getAnswers()).map((a) => a.stableKey)).toEqual([
+                "r[1].a",
+                "r[1].b",
+                "r[2].a",
+                "r[2].b",
+                "c",
+                "d",
+            ]);
+            await core.terminate();
 
-        // A select's options come in the order selected. Variant 1 selects
-        // the second option and then the first.
-        const select = await create(`
+            // A select's options come in the order selected. Variant 1 selects
+            // the second option and then the first.
+            const select = await create(`
     <select name="s" numToSelect="2">
         <option><answer name="a">x</answer></option>
         <option><answer name="a">y</answer></option>
         <option><answer name="a">z</answer></option>
     </select>
     `);
-        const answers = await select.getAnswers();
-        expect(answers.map((a) => a.stableKey)).toEqual(["s[1].a", "s[2].a"]);
-        expect(answers[0].position!.start.offset).toBeGreaterThan(
-            answers[1].position!.start.offset,
-        );
-        await select.terminate();
-    });
+            const answers = await select.getAnswers();
+            expect(answers.map((a) => a.stableKey)).toEqual([
+                "s[1].a",
+                "s[2].a",
+            ]);
+            expect(answers[0].position!.start.offset).toBeGreaterThan(
+                answers[1].position!.start.offset,
+            );
+            await select.terminate();
+        },
+    );
 
-    it("resolves paths from the root, telling missing from not unique", async () => {
-        const core = await create(`
+    it(
+        "resolves paths from the root, telling missing from not unique",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`
     <text name="t" /><text name="t" />
     <repeatForSequence name="r" length="3" valueName="v">
       <group name="g"><p name="p">$v <mathInput name="mi" /></p></group>
     </repeatForSequence>
     `);
-        expect(await core.resolvePath("t")).toEqual({ status: "notUnique" });
-        expect(await core.resolvePath("nothing")).toEqual({
-            status: "notFound",
-        });
-        expect(await core.resolvePath("r[5].g.p")).toEqual({
-            status: "notFound",
-        });
-        const resolved = await core.resolvePath("$r[2].g.mi");
-        expect(resolved.status).toBe("resolved");
-        if (resolved.status === "resolved") {
-            expect(resolved.component.componentType).toBe("mathInput");
-        }
-        await expect(core.resolvePath("r[2]..g")).rejects.toThrow(
-            "is not a path",
-        );
-        await core.terminate();
-    });
+            expect(await core.resolvePath("t")).toEqual({
+                status: "notUnique",
+            });
+            expect(await core.resolvePath("nothing")).toEqual({
+                status: "notFound",
+            });
+            expect(await core.resolvePath("r[5].g.p")).toEqual({
+                status: "notFound",
+            });
+            const resolved = await core.resolvePath("$r[2].g.mi");
+            expect(resolved.status).toBe("resolved");
+            if (resolved.status === "resolved") {
+                expect(resolved.component.componentType).toBe("mathInput");
+            }
+            await expect(core.resolvePath("r[2]..g")).rejects.toThrow(
+                "is not a path",
+            );
+            await core.terminate();
+        },
+    );
 
-    it("reads children and properties", async () => {
+    it("reads children and properties", { tags: ["internal"] }, async () => {
         const core = await create(
             `<matrixInput name="m" numRows="2" numColumns="3" />`,
         );
@@ -194,115 +218,137 @@ describe("JavaScript headless core @group4", () => {
         await core.terminate();
     });
 
-    it("restores a saved state, stored values as stored and credit recomputed", async () => {
-        const doenetML = `<answer name="ans">x</answer>`;
-        const first = await create(doenetML);
-        const [answer] = await first.getAnswers();
-        await typeMath(first, answer.inputs[0].componentIdx, "x");
-        await first.dispatchAction({
-            componentIdx: answer.componentIdx,
-            actionName: "submitAnswer",
-        });
-        // Edited after submitting
-        await typeMath(first, answer.inputs[0].componentIdx, "y");
-        const state = await first.serializeState();
-        await first.terminate();
+    it(
+        "restores a saved state, stored values as stored and credit recomputed",
+        { tags: ["internal"] },
+        async () => {
+            const doenetML = `<answer name="ans">x</answer>`;
+            const first = await create(doenetML);
+            const [answer] = await first.getAnswers();
+            await typeMath(first, answer.inputs[0].componentIdx, "x");
+            await first.dispatchAction({
+                componentIdx: answer.componentIdx,
+                actionName: "submitAnswer",
+            });
+            // Edited after submitting
+            await typeMath(first, answer.inputs[0].componentIdx, "y");
+            const state = await first.serializeState();
+            await first.terminate();
 
-        expect(state.data_format_version).toBe(data_format_version);
-        expect(typeof state.cid).toBe("string");
+            expect(state.data_format_version).toBe(data_format_version);
+            expect(typeof state.cid).toBe("string");
 
-        const second = await create(doenetML, { savedState: state });
-        const [restored] = await second.getAnswers();
-        expect(restored.stored).toEqual({
-            creditAchieved: 1,
-            numSubmissions: 1,
-        });
-        expect(restored.creditAchievedIfSubmit).toBe(0);
+            const second = await create(doenetML, { savedState: state });
+            const [restored] = await second.getAnswers();
+            expect(restored.stored).toEqual({
+                creditAchieved: 1,
+                numSubmissions: 1,
+            });
+            expect(restored.creditAchievedIfSubmit).toBe(0);
 
-        // Nothing changed since the load, so nothing was reported; the state
-        // is still there to serialize, and it is the one loaded
-        const again = await second.serializeState();
-        expect(again.coreState).toBe(state.coreState);
-        expect(again.data_format_version).toBe(data_format_version);
-        await second.terminate();
-    });
+            // Nothing changed since the load, so nothing was reported; the state
+            // is still there to serialize, and it is the one loaded
+            const again = await second.serializeState();
+            expect(again.coreState).toBe(state.coreState);
+            expect(again.data_format_version).toBe(data_format_version);
+            await second.terminate();
+        },
+    );
 
-    it("reports diagnostics of every type it has", async () => {
-        const core = await create(
-            // `$l[$z]`, an index below 1 from a value, is a warning; one
-            // written as a number would be an error at load (D75)
-            `<answer>x</answer><mathInput name="a" /><mathList name="l">x</mathList><number name="z">0</number><p>$l[$z]</p><bogus/>`,
-        );
-        const types = new Set((await core.getDiagnostics()).map((d) => d.type));
-        expect(types.has("accessibility")).toBe(true);
-        expect(types.has("error")).toBe(true);
-        expect(types.has("warning")).toBe(true);
-        await core.terminate();
-    });
+    it(
+        "reports diagnostics of every type it has",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                // `$l[$z]`, an index below 1 from a value, is a warning; one
+                // written as a number would be an error at load (DIAGNOSTICS-2.7)
+                `<answer>x</answer><mathInput name="a" /><mathList name="l">x</mathList><number name="z">0</number><p>$l[$z]</p><bogus/>`,
+            );
+            const types = new Set(
+                (await core.getDiagnostics()).map((d) => d.type),
+            );
+            expect(types.has("accessibility")).toBe(true);
+            expect(types.has("error")).toBe(true);
+            expect(types.has("warning")).toBe(true);
+            await core.terminate();
+        },
+    );
 
-    it("reports the changes an action asked for that were refused as fixed", async () => {
-        const core = await create(`<graph>
+    it(
+        "reports the changes an action asked for that were refused as fixed",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`<graph>
             <point name="F" fixLocation>(5,5)</point>
             <point name="G" extend="$F" fixLocation="false" />
             <point name="H">(1,1)</point>
         </graph>`);
-        const idx = async (name: string) => {
-            const r = await core.resolvePath(name);
-            if (r.status !== "resolved") throw Error(name);
-            return r.component.componentIdx;
-        };
-        const move = async (name: string) =>
-            core.dispatchAction({
-                componentIdx: await idx(name),
-                actionName: "movePoint",
-                args: { x: 8, y: 9 },
+            const idx = async (name: string) => {
+                const r = await core.resolvePath(name);
+                if (r.status !== "resolved") throw Error(name);
+                return r.component.componentIdx;
+            };
+            const move = async (name: string) =>
+                core.dispatchAction({
+                    componentIdx: await idx(name),
+                    actionName: "movePoint",
+                    args: { x: 8, y: 9 },
+                });
+            expect(await move("G")).toEqual({
+                refusedChanges: [
+                    {
+                        componentIdx: await idx("F"),
+                        stateVariable: "xs",
+                        reason: "fixLocation",
+                    },
+                ],
             });
-        expect(await move("G")).toEqual({
-            refusedChanges: [
-                {
-                    componentIdx: await idx("F"),
-                    stateVariable: "xs",
-                    reason: "fixLocation",
-                },
-            ],
-        });
-        // The next action starts with none
-        expect(await move("H")).toEqual({ refusedChanges: [] });
-        await core.terminate();
-    });
+            // The next action starts with none
+            expect(await move("H")).toEqual({ refusedChanges: [] });
+            await core.terminate();
+        },
+    );
 
-    it("does not report a change refused in an action that an action set off", async () => {
-        const core = await create(`<booleanInput name="b" />
+    it(
+        "does not report a change refused in an action that an action set off",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`<booleanInput name="b" />
             <number name="n" fixed>1</number>
             <updateValue name="u" target="$n" newValue="5" triggerWhen="$b" />`);
-        const r = await core.resolvePath("b");
-        if (r.status !== "resolved") throw Error("b");
-        expect(
-            await core.dispatchAction({
-                componentIdx: r.component.componentIdx,
-                actionName: "updateBoolean",
-                args: { boolean: true },
-            }),
-        ).toEqual({ refusedChanges: [] });
-        await core.terminate();
-    });
+            const r = await core.resolvePath("b");
+            if (r.status !== "resolved") throw Error("b");
+            expect(
+                await core.dispatchAction({
+                    componentIdx: r.component.componentIdx,
+                    actionName: "updateBoolean",
+                    args: { boolean: true },
+                }),
+            ).toEqual({ refusedChanges: [] });
+            await core.terminate();
+        },
+    );
 
-    it("refuses an action on a component that does not exist, and use after terminate", async () => {
-        const core = await create(`<p name="p">hi</p>`);
-        await expect(
-            core.dispatchAction({ componentIdx: 9999, actionName: "x" }),
-        ).rejects.toThrow("No component with index 9999");
-        const p = await core.resolvePath("p");
-        if (p.status !== "resolved") throw Error("p");
-        await expect(
-            core.dispatchAction({
-                componentIdx: p.component.componentIdx,
-                actionName: "submitAnswer",
-            }),
-        ).rejects.toThrow('A <p> has no action "submitAnswer"');
-        await core.terminate();
-        await expect(core.getAnswers()).rejects.toThrow("terminated");
-        // A second terminate does nothing
-        await core.terminate();
-    });
+    it(
+        "refuses an action on a component that does not exist, and use after terminate",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(`<p name="p">hi</p>`);
+            await expect(
+                core.dispatchAction({ componentIdx: 9999, actionName: "x" }),
+            ).rejects.toThrow("No component with index 9999");
+            const p = await core.resolvePath("p");
+            if (p.status !== "resolved") throw Error("p");
+            await expect(
+                core.dispatchAction({
+                    componentIdx: p.component.componentIdx,
+                    actionName: "submitAnswer",
+                }),
+            ).rejects.toThrow('A <p> has no action "submitAnswer"');
+            await core.terminate();
+            await expect(core.getAnswers()).rejects.toThrow("terminated");
+            // A second terminate does nothing
+            await core.terminate();
+        },
+    );
 });

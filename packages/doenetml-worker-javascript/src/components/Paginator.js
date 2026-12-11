@@ -15,7 +15,7 @@ export class Paginator extends BlockComponent {
         });
     }
     static componentType = "paginator";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -245,7 +245,7 @@ export class PaginatorControls extends BlockComponent {
         });
     }
     static componentType = "paginatorControls";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
     static renderChildren = true;
 

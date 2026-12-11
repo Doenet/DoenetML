@@ -325,7 +325,21 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0223": "update-value-list-not-set",
     "doenet-w0224": "reference-name-item-type-unreadable",
     "doenet-w0225": "interval-endpoints-too-many",
+    "doenet-w0228": "matching-no-responses",
+    "doenet-w0229": "matching-reference-not-response",
+    "doenet-w0230": "matching-premise-multiple-matches",
+    "doenet-w0231": "matching-group-multiple-responses",
+    "doenet-w0240": "matching-nested-match",
+    "doenet-w0241": "matching-all-premises-hidden",
+    "doenet-w0242": "matching-no-premises",
+    "doenet-w0243": "cardsort-no-cards",
+    "doenet-w0244": "cardsort-no-piles",
+    "doenet-w0245": "cardsort-empty-pile",
+    "doenet-w0246": "cardsort-non-card-in-pile",
+    "doenet-w0247": "cardsort-nested-pile",
+    "doenet-w0248": "cardsort-indistinguishable-cards",
     "doenet-w0249": "function-argument-count",
+    "doenet-w0250": "cardsort-response-in-pile",
     "doenet-w0251": "derivative-variables-drop-inputs",
     "doenet-w0252": "collect-component-type-missing",
     "doenet-w0254": "weight-ignored-without-aggregate-scores",
@@ -496,7 +510,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         // source makes (#2404).
         "doenet-w0178",
         // A select takes the choices a requested variant gives as given, and
-        // never chooses again, so none of these can arise (#2389, D38).
+        // never chooses again, so none of these can arise (#2389, DIAGNOSTICS-1.1).
         "doenet-e0037",
         "doenet-e0038",
         "doenet-e0039",
@@ -504,7 +518,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0048",
         "doenet-e0049",
         "doenet-e0050",
-        // A choice never fails by chance (SEL-4, D39): when its random draws
+        // A choice never fails by chance (CHOICES-2.4, D39): when its random draws
         // find nothing, a select draws among the valid choices exactly, and
         // whether any exists is decided before it draws.
         "doenet-e0052",
@@ -528,7 +542,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-w0183",
         "doenet-w0184",
         // An attribute a tag doesn't have is the error `e0004` on a `copy`,
-        // `copyWithState` or `extend` too, as written plainly (D76, #2675).
+        // `copyWithState` or `extend` too, as written plainly (DIAGNOSTICS-2.8, #2675).
         "doenet-w0187",
     ]);
 

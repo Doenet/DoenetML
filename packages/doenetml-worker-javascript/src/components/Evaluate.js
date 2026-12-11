@@ -178,7 +178,7 @@ export default class Evaluate extends MathComponent {
                     // gives them as a list (set at load,
                     // `listArgumentsAtLoad.ts`), and whether the
                     // count the function takes and the count it is given are
-                    // decided by the DoenetML (DIAG-2): asked of their
+                    // decided by the DoenetML (DIAGNOSTICS-2.2): asked of their
                     // dimension, as a drag of a function or a point changes
                     // its values, not how many there are
                     doenetML: {
@@ -213,7 +213,7 @@ export default class Evaluate extends MathComponent {
 
                 // A function given another number of arguments than it takes
                 // is a blank (D81 item 5), with a warning, or an info when
-                // what decides a count can change (DIAG-2, #2794 item 1).
+                // what decides a count can change (DIAGNOSTICS-2.2, #2794 item 1).
                 const conditionDiagnostics = [];
                 const numInputs = functionComp.stateValues.numInputs;
                 // `$$f()` gives no arguments, though its `input` holds one
@@ -229,12 +229,12 @@ export default class Evaluate extends MathComponent {
                 // reference naming nothing, a container, `doenet-w0203`), or
                 // is not given yet (an empty `<math>` or `<mathInput>`), and
                 // may stand for the arguments meant, so the count is not
-                // reported beside it (DIAG-4): `$$f($m, 1, 2)` of an empty
+                // reported beside it (DIAGNOSTICS-2.4): `$$f($m, 1, 2)` of an empty
                 // `m` has no message.
                 // A function whose variables are not all variables
                 // (`variables="x y"` from a text, `doenet-w0017`) has a
                 // count that is not the one meant, so it is not reported
-                // beside that (DIAG-4).
+                // beside that (DIAGNOSTICS-2.4).
                 const variablesValid = (
                     functionComp.stateValues.variables ?? []
                 ).every((variable) => isValidVariable(variable));
@@ -283,7 +283,7 @@ export default class Evaluate extends MathComponent {
 
                 // A missing function has no value anywhere, and a numeric
                 // function evaluated at a missing input computes a number,
-                // which can't hold a blank, so both are missing (D40, VAL-5,
+                // which can't hold a blank, so both are missing (D40, VALUES-1.2,
                 // #2460): `$$f($nothing)` of `f` with `symbolic="false"`, or
                 // `$$g(2)` of `g` `through` a missing point. A
                 // symbolic function holds the blank (`f(＿)`, `1 + ＿`), as a
@@ -624,10 +624,10 @@ function domainIsUnbounded(domain) {
  * The diagnostic for a function given `inputMaths.length` arguments where it
  * takes `numInputs` (`doenet-w0249`; D81 item 5, #2794 item 1): a warning when
  * the DoenetML decides both counts, an info when a value decides either
- * (DIAG-2).
+ * (DIAGNOSTICS-2.2).
  *
  * A function call (`$$f((2, 3))`, the `<evaluate>`'s `doenetML`) is quoted
- * whole (DIAG-3). When its one argument is a tuple of as many entries as the
+ * whole (DIAGNOSTICS-2.3). When its one argument is a tuple of as many entries as the
  * function takes, the message suggests writing them as separate arguments:
  * the tuple's entries as written (`$$f(2, 3)`), or, for a reference the
  * load found to name a point, a vector or a math (`namesEntries`), its

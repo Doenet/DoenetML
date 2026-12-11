@@ -1,6 +1,6 @@
 /**
  * A `<conditionalContent>` and a `<select>` written to pick one are not
- * collections (D72, COLL-1, COLL-3): each stands for what it shows, so an
+ * collections (D72, LISTS-1.3, LISTS-2.4): each stands for what it shows, so an
  * index after one reaches into what its case or pick holds, as after a
  * `<group>` of one. `$cc[2]` of a case holding `<math>(1,2)</math>` is `2`,
  * and `$cc[1]` never names the case itself.

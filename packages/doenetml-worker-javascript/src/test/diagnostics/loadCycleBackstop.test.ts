@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", vi.fn());
 vi.mock("hyperformula");
 
 /**
- * The run-time backstop for cycles at load (D57, D14, NAME-7, #2623 item 1).
+ * The run-time backstop for cycles at load (DIAGNOSTICS-2.5, NAMES-1.7, #2623 item 1).
  * A circular dependency the load-time checks don't predict, thrown while the
  * document loads, is blamed on one authored node on the cycle, and the
  * document is built again with that node as `doenet-e0005`. The rest
@@ -46,7 +46,7 @@ describe("A circular dependency at load becomes a located e0005 @group2", () => 
     // the load-time check of a section's number has no edge for it.
     it(
         "shapes the section numbering check doesn't predict",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             for (const [doenetML, blamed] of [
                 // a path whose value reads the number: the reference to the
@@ -131,49 +131,45 @@ describe("A circular dependency at load becomes a located e0005 @group2", () => 
 
     // Each stopped the document with "Circular dependency" (#2623 item 1),
     // through something other than the numbering.
-    it(
-        "other cycles at load",
-        { tags: principle("NAME-7", "reporting") },
-        async () => {
-            for (const [doenetML, blamed] of [
-                // a section's title read inside it, which waits for what it
-                // holds: the reference to the title is blamed
-                [
-                    `<section name="s"><p name="p">hi</p>
+    it("other cycles at load", { tags: ["tier3"] }, async () => {
+        for (const [doenetML, blamed] of [
+            // a section's title read inside it, which waits for what it
+            // holds: the reference to the title is blamed
+            [
+                `<section name="s"><p name="p">hi</p>
 <conditionalContent condition="$s.title='x'"><p>a</p></conditionalContent>
 </section>`,
-                    "$s.title",
-                ],
-                // the number of a section in a branch, read through the branch
-                [
-                    `<p name="p">hi</p>
+                "$s.title",
+            ],
+            // the number of a section in a branch, read through the branch
+            [
+                `<p name="p">hi</p>
 $cc.q.title
 <conditionalContent name="cc"><case><section name="q"/></case></conditionalContent>`,
-                    "$cc.q.title",
-                ],
-                [
-                    `<p name="p">hi</p>
+                "$cc.q.title",
+            ],
+            [
+                `<p name="p">hi</p>
 $r[1].q.title
 <repeatForSequence name="r" to="1"><section name="q"/></repeatForSequence>`,
-                    "$r[1].q.title",
-                ],
-                // a collect inside the group it collects from
-                [
-                    `<p name="p">hi</p>
+                "$r[1].q.title",
+            ],
+            // a collect inside the group it collects from
+            [
+                `<p name="p">hi</p>
 <group name="g"><collect from="$g" componentType="p"/><p>a</p></group>`,
-                    `<collect from="$g" componentType="p"/>`,
-                ],
-            ]) {
-                await expectBlamed(doenetML, blamed);
-            }
-        },
-    );
+                `<collect from="$g" componentType="p"/>`,
+            ],
+        ]) {
+            await expectBlamed(doenetML, blamed);
+        }
+    });
 
     // The reference to a section's number is blamed before any composite on
     // the cycle, even one written before it.
     it(
         "blames the reference to the number first",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             await expectBlamed(
                 `<repeatForSequence name="r" to="1"><point name="P">($s.sectionNumber,1)</point></repeatForSequence>
@@ -189,7 +185,7 @@ $r[1].P.x
     // written in what a section on the cycle holds, which is not on it.
     it(
         "blames the reference to the number of a section on the cycle",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             await expectBlamed(
                 `<section name="t"/>
@@ -266,11 +262,11 @@ ${copy}
     // In a chain of copies, the reference that writes the attribute the
     // cycle runs through is blamed, not one in the middle of the chain,
     // which doesn't break the cycle (#2633 item 3). Blaming `n` stopped the
-    // document; with the backstop repeating (D61 decision 2), `n` and `j`
+    // document; with the backstop repeating (DIAGNOSTICS-2.5), `n` and `j`
     // were false errors beside `m`.
     it(
         "in a chain of copies, blames the copy that writes the attribute",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             for (const kind of ["extend", "copy"]) {
                 for (const chain of [
@@ -297,7 +293,7 @@ ${chain}`,
     // cycle (#2633 item 4).
     it(
         "blames the reference in an attribute that is on the cycle",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             await expectBlamed(
                 `<p name="p">hi</p>
@@ -319,10 +315,10 @@ ${chain}`,
 
     // A reference to the number written in an index is made the error too:
     // the rebuild looks for it there, and stopped the document when it didn't
-    // find it (DIAG-5).
+    // find it (DIAGNOSTICS-2.5).
     it(
         "blames a reference to the number in an index",
-        { tags: principle("NAME-7", "reporting", "DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             await expectBlamed(
                 `<mathList name="l">1 2 3</mathList>
@@ -336,10 +332,10 @@ $cc.hidden
 
     // With no reference among the components the cycle reports, the first
     // written in document order is blamed, and in it, the first reference
-    // written to a component on the cycle (DIAG-4).
+    // written to a component on the cycle (DIAGNOSTICS-2.4).
     it(
         "blames a reference written in the component blamed",
-        { tags: principle("NAME-7", "reporting", "DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             await expectBlamed(
                 `<p name="p">hi</p>
@@ -366,7 +362,7 @@ $cc.hidden
     // unbroken and the document stopped.
     it(
         "in a composite blamed, a reference written in the cycle is the error",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             for (const [doenetML, blamed] of [
                 [
@@ -399,7 +395,7 @@ $cc.hidden
     // gone: the names they made resolve to what the rebuilt document makes.
     it(
         "names made by composites resolve after a rebuild",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await expectBlamed(
                 `$r[1].x
@@ -425,33 +421,37 @@ $r2[2].q
     // document was converted. Without it, the collect's copy of the `<p>`
     // from the load that stopped is still named (`g:1.p`), and the sections
     // the runaway collect made are still in the resolver.
-    it("the rebuild starts from the resolver as it was before the load", async () => {
-        const { rustCore } = await expectBlamed(
-            `<p name="p">hi</p>
+    it(
+        "the rebuild starts from the resolver as it was before the load",
+        { tags: ["internal"] },
+        async () => {
+            const { rustCore } = await expectBlamed(
+                `<p name="p">hi</p>
 <group name="g"><collect from="$g" componentType="p"/><p name="q">a</p></group>`,
-            `<collect from="$g" componentType="p"/>`,
-        );
-        expect(
-            rustCore
-                .calculate_root_names()
-                .names.filter((name: string | undefined) => name),
-        ).eqls(["p", "g", "g:1", "q"]);
+                `<collect from="$g" componentType="p"/>`,
+            );
+            expect(
+                rustCore
+                    .calculate_root_names()
+                    .names.filter((name: string | undefined) => name),
+            ).eqls(["p", "g", "g:1", "q"]);
 
-        const { rustCore: rustCore2 } = await expectBlamed(
-            `<collect from="$g" componentType="section"/>
+            const { rustCore: rustCore2 } = await expectBlamed(
+                `<collect from="$g" componentType="section"/>
 <section name="s"/>
 <group name="g"><p><repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence></p></group>
 <p name="p">hi</p>`,
-            `<collect from="$g" componentType="section"/>`,
-        );
-        expect(rustCore2.calculate_root_names().names.length).lessThan(30);
-    });
+                `<collect from="$g" componentType="section"/>`,
+            );
+            expect(rustCore2.calculate_root_names().names.length).lessThan(30);
+        },
+    );
 
     // The rebuilt document is what a reload builds: the same error, and the
-    // rest renders (DIAG-6, SAVE-1).
+    // rest renders (DIAGNOSTICS-2.6, SAVING-2.1).
     it(
         "a reload gives the same error",
-        { tags: principle("NAME-7", "reporting", "DIAG-6") },
+        { tags: principle("DIAGNOSTICS-2.6") },
         async () => {
             const doenetML = `$cc.hidden
 <conditionalContent name="cc" hide="$s.sectionNumber=1"><p>a</p></conditionalContent>
@@ -512,11 +512,11 @@ $r2[2].q
     }
 
     // The load is rebuilt again for each cycle it meets, keeping the nodes
-    // already blamed (D61 decision 2): independent cycles are each
+    // already blamed (DIAGNOSTICS-2.5): independent cycles are each
     // `doenet-e0005`, and the rest renders.
     it(
         "two and three independent cycles are each blamed",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             expect(
                 await blamedTexts(`<p name="p">hi</p>
@@ -535,7 +535,7 @@ $cc.hidden
     );
 
     // Five rebuilds, so five independent cycles load; a sixth stops the
-    // document, as before the backstop (D61 decision 2).
+    // document, as before the backstop (DIAGNOSTICS-2.5).
     it("past five rebuilds, the document stops", async () => {
         const cycles = (count: number) =>
             Array.from(

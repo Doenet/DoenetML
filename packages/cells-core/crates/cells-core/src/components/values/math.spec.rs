@@ -392,7 +392,7 @@ spec! {
         diagnostics["cells-no-entry"]
     }
 
-    // REF-5's math to point: a math holding another count gives no
+    // REFERENCES-2.2's math to point: a math holding another count gives no
     // coordinates, with an info; three read as an iterate's are its three.
     case "a point's coordinates from a math are its entries, which a drag writes" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1,2,3)</math><math name="mx">x+1</math>

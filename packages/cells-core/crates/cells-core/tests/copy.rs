@@ -58,7 +58,7 @@ fn an_attribute_on_a_copy_overrides() {
 }
 
 /// A reference in the referent to something outside it stays live in
-/// the copy (CPY-6).
+/// the copy (COPIES-1.6).
 #[test]
 fn a_reference_outside_stays_live() {
     let mut doc = load(
@@ -139,7 +139,7 @@ fn two_spellings_of_extend_are_refused() {
 }
 
 /// A copy of a group: its points are its own, and a reference inside the
-/// copied part names the copy's counterpart (CPY-3).
+/// copied part names the copy's counterpart (COPIES-1.4).
 #[test]
 fn a_copy_of_a_group_names_its_own_parts() {
     let mut doc = load(
@@ -165,7 +165,7 @@ fn a_copy_of_a_group_names_its_own_parts() {
 }
 
 /// A reference inside a copied group to something outside it keeps its
-/// referent and stays live (CPY-6), whatever the copy's place names.
+/// referent and stays live (COPIES-1.6), whatever the copy's place names.
 #[test]
 fn a_reference_out_of_a_copied_group_keeps_its_referent() {
     let mut doc = load(
@@ -313,7 +313,7 @@ fn a_copy_through_a_path() {
     assert_eq!((v(&doc, "Q", "y"), v(&doc, "r[2].P", "y")), (5.0, 0.0));
 }
 
-/// A copy with state keeps its referent's random choices (CPY-8).
+/// A copy with state keeps its referent's random choices (COPIES-1.3).
 #[test]
 fn a_copy_with_state_keeps_the_draw() {
     let src = r#"<selectFromSequence name="s" from="1" to="1000000"/>
@@ -365,7 +365,7 @@ const GROWING: &str = r#"<numberInput name="n" value="1"/>
 </graph>"#;
 
 /// A copy with state built after the reader moved its referent starts
-/// where the referent is then (CPY-2); one built before keeps its own
+/// where the referent is then (COPIES-1.2); one built before keeps its own
 /// state. A copy starts where the referent is written.
 #[test]
 fn a_copy_with_state_built_later_starts_from_the_state_then() {
@@ -408,7 +408,7 @@ fn a_copy_with_state_of_a_group_starts_from_its_inputs() {
 }
 
 /// A copy of a prop holds the value the prop has when the copy is made
-/// (CPY-5); an extend of it follows it.
+/// (COPIES-1.5); an extend of it follows it.
 #[test]
 fn a_copy_of_a_prop_holds_its_value() {
     let src = r#"<numberInput name="n" value="1"/>
@@ -445,7 +445,7 @@ const SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></boolean
 <number name="qx">$cc.Q.x</number>"#;
 
 /// A copy with state revealed after the reader moved its referent shows
-/// where the referent was when it was revealed, and keeps it (CPY-2);
+/// where the referent was when it was revealed, and keeps it (COPIES-1.2);
 /// closing and reopening the case does not take it again. A copy shows
 /// where the referent is written.
 #[test]
@@ -516,7 +516,7 @@ fn a_copy_with_state_saves_only_a_snapshot_that_differs() {
 }
 
 /// A copy of a computed prop holds the value it has when the copy is made
-/// (CPY-5, ADR 0056 decision 4).
+/// (COPIES-1.5, ADR 0056 decision 4).
 #[test]
 fn a_copy_of_a_computed_prop_holds_its_value() {
     let src = r#"<numberInput name="n" value="1"/>
@@ -575,7 +575,7 @@ const GROUP_SNAPSHOT: &str = r#"<booleanInput name="show"><label>show</label></b
 <number name="px">$cc.h.P.x</number>
 <number name="qx">$cc.h.Q.x</number>"#;
 
-/// A group copied into a case, from outside it (CPY-2's snapshot idiom):
+/// A group copied into a case, from outside it (COPIES-1.2's snapshot idiom):
 /// a copy with state shows the group as the reader left it when the case
 /// first opens, and keeps it; a reference inside the copied part names the
 /// copy's counterpart. A copy shows the group as written; an extend stays

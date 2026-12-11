@@ -1,7 +1,7 @@
 /**
  * Shared DAST-attribute helpers for the autocomplete and context-help layers.
  *
- * Attribute names are matched exactly (NAME-0, D51), but for one release the
+ * Attribute names are matched exactly (NAMES-1.1, D51), but for one release the
  * parser still applies an attribute written in another case under the
  * component's spelling, with a warning (`doenet-w0197`,
  * `dast-normalize/attribute-name-case.ts`), before the resolver or the core

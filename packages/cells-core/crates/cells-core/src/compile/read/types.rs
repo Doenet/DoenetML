@@ -154,7 +154,7 @@ impl SourceReader<'_> {
                 }
                 Step::Item(..) => return Typed::Unknown,
                 Step::Iface(cid, id) => {
-                    // Typed over every component of the name (COMP-11).
+                    // Typed over every component of the name (CHOICES-1.5).
                     let hits: Vec<(TemplateId, ElemId)> = self
                         .choice(*cid)
                         .branches

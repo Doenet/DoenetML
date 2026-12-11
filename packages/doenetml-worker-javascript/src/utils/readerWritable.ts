@@ -61,7 +61,7 @@
  * Whether a value can change (`canChange` in `decidedByDoenetML.ts`) reads
  * this for a component named by a reference; what is written in place is
  * what the author wrote, even when a reader can drag it. A select's check
- * that its choices are feasible can read it too (D39, SEL-1).
+ * that its choices are feasible can read it too (D39, CHOICES-2.1).
  *
  * A component made after load from a serialized one keeps the index
  * current (`noteReaderWritable`, as each component is made): the index marks
@@ -299,7 +299,7 @@ const PLACEMENT_LOCATIONS = new Set(["anchor", "entryAnchor"]);
 
 /**
  * Whether `name` names one of {@link PLACEMENT_LOCATIONS}, as an attribute or
- * a property is written, matched exactly (NAME-0, D51).
+ * a property is written, matched exactly (NAMES-1.1, D51).
  */
 export function isPlacementLocation(name: string): boolean {
     return PLACEMENT_LOCATIONS.has(name);
@@ -308,7 +308,7 @@ export function isPlacementLocation(name: string): boolean {
 /**
  * The attribute written on the serialized component `node` for the
  * placement location `location` (`anchor="$P"`), if any. Matched exactly
- * (NAME-0, D51): one written in another case was given the component's
+ * (NAMES-1.1, D51): one written in another case was given the component's
  * spelling before the document loads (`doenet-w0197`).
  */
 export function placementAttribute(node: any, location: string): any {
@@ -469,7 +469,7 @@ export function buildReaderWritableIndex(
         if (!info) {
             return false;
         }
-        // matched exactly, as a property is (NAME-0, D51)
+        // matched exactly, as a property is (NAMES-1.1, D51)
         return [
             ...Object.keys(info.stateVariableDescriptions ?? {}),
             ...Object.keys(info.aliases ?? {}),

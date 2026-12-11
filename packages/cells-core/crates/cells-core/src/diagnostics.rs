@@ -2,7 +2,7 @@
 //! makes. An error names an element that could not be built and stands in
 //! the document as an `_error` component, or a mistake the DoenetML proves
 //! in an element that was built all the same (a reference that names
-//! nothing, D75; an attribute nothing reads, D76 item 5); a warning, an
+//! nothing, DIAGNOSTICS-2.7; an attribute nothing reads, DIAGNOSTICS-2.8); a warning, an
 //! info or an accessibility finding names an element that was.
 //!
 //! A diagnostic is a function of the document text alone and names its
@@ -20,8 +20,8 @@ use crate::dast::NodeId;
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     /// An element that could not be built, which stands as an `_error`
-    /// component, or a mistake the DoenetML proves in one that was (D75,
-    /// D76 item 5): either way shown as an error box (DIAG-8).
+    /// component, or a mistake the DoenetML proves in one that was (DIAGNOSTICS-2.7,
+    /// DIAGNOSTICS-2.8): either way shown as an error box (DIAGNOSTICS-1.2).
     Error,
     /// An element that was built but likely does not do what its author meant.
     Warning,

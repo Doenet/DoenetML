@@ -14,18 +14,18 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<sort>` and `<shuffle>` take one type, decided at load (COLL-4, D41
+ * `<sort>` and `<shuffle>` take one type, decided at load (LISTS-2.5, D41
  * decision 4): a list or a collection among the children is flattened into
  * its items; a wrapper (a `<group>`, an iteration, a pick) is not, and with
  * one component it stands for that component. Items of more than one type
  * are an error at load, and so is a `<sort>` of an item holding several
  * components. A `<shuffle>` moves a wrapper of several as one item. A blank
  * (a reference that names nothing) is kept by a `<sort>` and placed last
- * (#2525 item 3, VAL-5).
+ * (#2525 item 3, VALUES-1.2).
  *
  * Each document is loaded with `<sort>` and `<shuffle>` built as lists where
  * they can be, and as composites, and what an author sees must be the same
- * (COMP-4).
+ * (LISTS-2.2).
  */
 describe("sort and shuffle take one type @group4", () => {
     afterEach(() => {
@@ -95,7 +95,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "items of more than one type are an error at load",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const cases: { doenetML: string; error: string }[] = [
                 {
@@ -141,7 +141,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "content is one type",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // A `<shuffle>` of paragraphs and feedback is not a mix (D46)
             const result = await bothBuilds({
@@ -158,7 +158,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "text read as a type is named as written",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // Text is a math with no `type` (D46 part 1 item 8), so beside a
             // reference to a math it is one type, and beside a reference to a
@@ -180,7 +180,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "text beside components with no value to compare is read as a math",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // It was left out, with `doenet-w0015`. No `type` reads text as a
             // `<p>`, so the error doesn't suggest one; nor beside a point.
@@ -199,7 +199,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "text beside components is read as their type only when it reads as that type",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // `3` beside a `<vector>` was `(3, 0)` built as a list and `3` as a
             // composite, and beside a `<boolean>` it was `true`. Text with
@@ -231,9 +231,9 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a mix is an error at load in content not shown",
-        { tags: principle("COLL-4", "DIAG-7", "COMP-4") },
+        { tags: principle("LISTS-2.5", "DIAGNOSTICS-1.1", "LISTS-2.2") },
         async () => {
-            // decided from the DoenetML, so the same whatever is shown (DIAG-7)
+            // decided from the DoenetML, so the same whatever is shown (DIAGNOSTICS-1.1)
             const result = await bothBuilds({
                 doenetML: `<booleanInput name="b"/>
             <conditionalContent condition="$b">
@@ -250,7 +250,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "numbers and maths are one type; lists and collections are flattened",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<numberList name="a">7 2 9</numberList>
@@ -271,7 +271,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "what the error of a sort of items holding several says to write sorts them",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<repeat name="r" for="3 1 2" valueName="v"><number name="n">$v</number><text>a$v</text></repeat>
@@ -301,7 +301,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a sort of items holding several components is an error at load",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const cases: { doenetML: string; error: string }[] = [
                 {
@@ -350,7 +350,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a wrapper of one component is sorted or shuffled as that component",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort><group><math>3</math></group><math>1</math><group><math>2</math></group></sort></p>
@@ -369,7 +369,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a shuffle of groups keeps each group together, in several variants",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // It used to shuffle the six maths (`4, 1, 5, 6, 2, 3`).
             const doenetML = `
@@ -415,10 +415,10 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a sort keeps a blank and places it last",
-        { tags: principle("VAL-5", "COMP-4") },
+        { tags: principle("VALUES-1.2", "LISTS-2.2") },
         async () => {
             // A blank: an index past the end (`$nothing` is now the error in
-            // its place, D75).
+            // its place, DIAGNOSTICS-2.7).
             const result = await bothBuilds({
                 doenetML: `<mathList name="l">1 2</mathList><number name="five">5</number>
             <numberList name="a">2 $l[$five] 1</numberList>
@@ -449,7 +449,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a blank that comes and goes is placed last",
-        { tags: principle("VAL-5", "COMP-4") },
+        { tags: principle("VALUES-1.2", "LISTS-2.2") },
         async () => {
             for (const asLists of [true, false]) {
                 const { core, resolvePathToNodeIdx } = await load(
@@ -485,7 +485,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "text beside components is read as their type",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort><math>d</math> a <math>b</math></sort></p>
@@ -505,7 +505,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a sortIndices takes items of one type, as a sort does",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             // It sorts as `<sort>` does, so it takes the same one type, and an
             // item holding several components is an error, where it used to
@@ -550,10 +550,10 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "an index into a sort or shuffle in error reports nothing more",
-        { tags: principle("DIAG-5", "COMP-4") },
+        { tags: principle("DIAGNOSTICS-2.5", "LISTS-2.2") },
         async () => {
             // The error is shown in place of the items, and reported once, at
-            // the sort (DIAG-5): not again as an index past its one `_error`.
+            // the sort (DIAGNOSTICS-2.5): not again as an index past its one `_error`.
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort name="s"><number>3</number><text>a</text></sort></p>
             <p name="p2"><shuffle name="sh"><number>3</number><text>a</text></shuffle></p>
@@ -571,9 +571,9 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a tag made from a sort, shuffle or list in error reports nothing more",
-        { tags: principle("DIAG-4", "COMP-4") },
+        { tags: principle("DIAGNOSTICS-2.4", "LISTS-2.2") },
         async () => {
-            // The error is reported once, at its cause (DIAG-4): not again as
+            // The error is reported once, at its cause (DIAGNOSTICS-2.4): not again as
             // a tag made from several (`doenet-e0064`, suggesting `$s[1]`) or
             // of another type (`doenet-e0065`).
             const result = await bothBuilds({
@@ -596,10 +596,10 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "the numItems of a sort, shuffle or sortIndices in error is a blank that reports nothing more",
-        { tags: principle("DIAG-5", "COMP-4") },
+        { tags: principle("DIAGNOSTICS-2.5", "LISTS-2.2") },
         async () => {
             // It shows the error in place of its items: what it would sort is
-            // not its items (DIAG-5), however the property is written or read.
+            // not its items (DIAGNOSTICS-2.5), however the property is written or read.
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort name="s"><number>3</number><text>a</text></sort></p>
             <p name="p2"><shuffle name="sh"><group><number>3</number><number>1</number></group><text>a</text></shuffle></p>
@@ -629,7 +629,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "values, objects and content are kinds of type (D46)",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const cases: { doenetML: string; error: string }[] = [
                 {
@@ -653,7 +653,7 @@ describe("sort and shuffle take one type @group4", () => {
                     error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<interval>` and a `<math>`. Give each type a `<sort>` of its own.",
                 },
                 {
-                    // a reference to an input is its value (REF-1a)
+                    // a reference to an input is its value (REFERENCES-1.3)
                     doenetML: `<mathInput name="mi" prefill="2"/><sort name="s">$mi<text>a</text></sort>`,
                     error: "doenet-e0076: `<sort>` takes items of one type, but it has a `<math>` and a `<text>`. Give each type a `<sort>` of its own.",
                 },
@@ -671,7 +671,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "objects built on one tag are one type, and a wrapper of several is content",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<graph><shuffle name="sh1"><triangle/><rectangle/><polygon vertices="(0,0) (1,0) (0,1)"/></shuffle></graph>
@@ -692,7 +692,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a sort of objects or content needs sortByProp",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             // It showed nothing, with no diagnostic (#2569 item 10).
             const result = await bothBuilds({
@@ -728,7 +728,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "points and vectors compare without sortByProp",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort><point>(3,1)</point><point>(1,2)</point></sort></p>
@@ -745,7 +745,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "an m beside a math, or a label beside a text, says to wrap it",
-        { tags: principle("COLL-4", "COMP-4") },
+        { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<p name="p1"><sort><m>x</m><math>1</math></sort></p>
@@ -765,7 +765,7 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "the wraps the error suggests sort",
-        { tags: principle("COMP-4") },
+        { tags: principle("LISTS-2.2") },
         async () => {
             const result = await bothBuilds({
                 doenetML: `<m name="mm">x^2+1</m><label name="l">Speed <m>v</m></label>
@@ -786,13 +786,13 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "LaTeX that isn't math, read as math, is a blank with a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // It was a blank with no diagnostic, so the wrap the error suggests
             // failed silently. An `<m>` only shown reads nothing as math, so
             // reports nothing (the diagnostics are read before anything else
             // is computed). LaTeX from a value the reader changes is an info,
-            // gone when the LaTeX reads as math (DIAG-2, B33).
+            // gone when the LaTeX reads as math (DIAGNOSTICS-2.2, B33).
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<m name="mm">\\text{hi}</m>
             <p name="p1"><math><m>\\text{hi}</m></math></p>
@@ -834,9 +834,9 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "an input referenced in a sort is sorted by its value",
-        { tags: principle("REF-1a", "COMP-4") },
+        { tags: principle("REFERENCES-1.3", "LISTS-2.2") },
         async () => {
-            // A reference to an input is its value (REF-1a); an input written
+            // A reference to an input is its value (REFERENCES-1.3); an input written
             // in a sort is not a value, and is an error (`doenet-e0100`)
             const result = await bothBuilds({
                 doenetML: `<mathInput name="a" prefill="3"/><mathInput name="b" prefill="1"/>
@@ -866,10 +866,17 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "a referenced choice input in a mix is named by its value's type (#2731 item 16)",
-        { tags: principle("REF-1a", "DIAG-3", "COLL-4", "COMP-4") },
+        {
+            tags: principle(
+                "REFERENCES-1.3",
+                "DIAGNOSTICS-2.3",
+                "LISTS-2.5",
+                "LISTS-2.2",
+            ),
+        },
         async () => {
-            // A reference to an input is its value (REF-1a), so the message
-            // names that value's type, as for a slider of numbers (DIAG-3)
+            // A reference to an input is its value (REFERENCES-1.3), so the message
+            // names that value's type, as for a slider of numbers (DIAGNOSTICS-2.3)
             const result = await bothBuilds({
                 doenetML: `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
             <choiceInput name="ci2" copy="$ci"/>
@@ -891,12 +898,12 @@ describe("sort and shuffle take one type @group4", () => {
 
     it(
         "the other list operators read a referenced input by what it holds",
-        { tags: principle("REF-1a") },
+        { tags: principle("REFERENCES-1.3") },
         async () => {
             // They share the sort's comparison. An input among their children
             // was skipped, so `<argMin>` of a number and a smaller input named
             // the number, and a `<tally>` of choices counted nothing. A
-            // reference to an input is its value (REF-1a); an input written
+            // reference to an input is its value (REFERENCES-1.3); an input written
             // there is `doenet-e0100`.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<mathInput name="a" prefill="1"/><mathInput name="b" prefill="5"/>

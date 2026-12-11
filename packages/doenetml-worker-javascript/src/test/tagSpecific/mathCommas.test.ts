@@ -10,12 +10,12 @@ vi.mock("hyperformula");
 /**
  * A math is one value (D81 item 1, #2709 item 1): a comma outside brackets
  * in any math the author writes is `doenet-e0098` at load, decided from the
- * text (TYPE-1). In a list since #2708; here every other place:
+ * text (TYPES-2.1). In a list since #2708; here every other place:
  *
  * - a `<math>` anywhere: the error in its place where its parent shows a
  *   child's error (a `<p>`, a section, the document), a blank elsewhere (an
  *   award, a `<when>`, a `<point>`, a `<setup>`), so the rest of that tag
- *   still works (DIAG-5); the message suggests a `<list>`;
+ *   still works (DIAGNOSTICS-2.5); the message suggests a `<list>`;
  * - a math attribute (`prefill`, `x`, `assumptions`, also on a tag made
  *   with `extend`): a blank, naming the attribute, suggesting the fix that
  *   fits it;
@@ -114,7 +114,7 @@ describe("A comma in an authored math @group3", async () => {
 
     it(
         "where its parent can't show the error, the math is a blank and the rest works",
-        { tags: principle("DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             const { sv, codes } = await load(`
 <setup><math name="m">1, 2</math><math name="n">3</math></setup>
@@ -220,7 +220,7 @@ describe("A comma in an authored math @group3", async () => {
         },
     );
 
-    // A wrapper standing for one `<mathInput list>` (COLL-3, D54), and its
+    // A wrapper standing for one `<mathInput list>` (LISTS-2.4, D54), and its
     // `value`, is the input: `newValue` is what is typed into it (D85 item
     // 5), its commas kept (D81 item 3), as for `$mi`, live and after a
     // reload. A plain `<mathInput>` through the same wrappers is one math.
@@ -247,7 +247,7 @@ describe("A comma in an authored math @group3", async () => {
 
     it(
         "newValue for a mathInput list through a wrapper or its value keeps its commas",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             const { core, sv, codes, reload } = await load(
                 wrappedInputs(" list"),
@@ -281,7 +281,7 @@ describe("A comma in an authored math @group3", async () => {
 
     it(
         "newValue for a plain mathInput through a wrapper or its value is one math",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             const { core, sv, codes } = await load(wrappedInputs(""));
             expect(codes()).eqls(Array(5).fill("doenet-e0098"));
@@ -310,11 +310,11 @@ describe("A comma in an authored math @group3", async () => {
         expect(messages()[0]).contains("`(1, 2)`");
     });
 
-    // one cause, one diagnostic (DIAG-5): the math is the error, and the
+    // one cause, one diagnostic (DIAGNOSTICS-2.5): the math is the error, and the
     // award comparing it with a plain input isn't also `doenet-w0221`
     it(
         "a math with a comma in an award with a plain input is reported once",
-        { tags: principle("DIAG-4") },
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { codes } = await load(`
 <math name="m">1, 2</math>
@@ -356,11 +356,11 @@ describe("A comma in an authored math @group3", async () => {
 
     // F's "found here" (#2733): a `<mathInput list>` bound to a `<math>` of
     // one value wrote a list into it. A math is one value (D81), so several
-    // items can't be written there: the input snaps back (INT-1), as an
+    // items can't be written there: the input snaps back (INTERACTION-1.1), as an
     // `<updateValue>` of a math given several values can't apply (D85).
     it(
         "a mathInput list bound to a math of one value takes one item, never several",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { sv, type } = await load(`
 <math name="m">1</math>
@@ -530,11 +530,11 @@ describe("A comma in an authored math @group3", async () => {
     );
 
     // A reference to a point or vector shown as the error is missing
-    // (DIAG-5, VAL-5): typed as a `<point>`, it would be one at the origin,
+    // (DIAGNOSTICS-2.5, VALUES-1.2): typed as a `<point>`, it would be one at the origin,
     // drawn in a graph
     it(
         "a bare reference to a point or vector shown as the error is a blank, not drawn",
-        { tags: [...principle("VAL-5"), "internal"] },
+        { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             const { sv, codes } = await load(`
 <p><point name="P">1, 2</point> <vector name="v">1, 2</vector></p>

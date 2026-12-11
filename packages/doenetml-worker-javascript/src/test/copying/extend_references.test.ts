@@ -1289,12 +1289,16 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "copy of invalid source is the error, shown in the paragraph; a math and a boolean holding it are made with a blank (VAL-5, D88, DIAG-1, DIAG-5)",
+        "copy of invalid source is the error, shown in the paragraph; a math and a boolean holding it are made with a blank (VALUES-1.2, D88, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
             tags: [
-                ...principle("VAL-5", "DIAG-1", "DIAG-5"),
-                "changed:D88",
-                "changed:D75",
+                ...principle(
+                    "VALUES-1.2",
+                    "DIAGNOSTICS-2.1",
+                    "DIAGNOSTICS-2.5",
+                ),
+                "changed",
+                "changed",
                 "internal",
             ],
         },
@@ -1315,10 +1319,10 @@ describe("Extend and references tests @group2", async () => {
                 true,
             );
             // Each reference names nothing whatever the document does: the
-            // error at load (D75). The paragraph shows it in its place; a
+            // error at load (DIAGNOSTICS-2.7). The paragraph shows it in its place; a
             // text, a math or a boolean, which can't show an error, is made
             // with a blank there, as before, and the error is shown after it
-            // in the paragraph (DIAG-5).
+            // in the paragraph (DIAGNOSTICS-2.5).
             expect(
                 stateVariables[await resolvePathToNodeIdx("p1")].stateValues
                     .text,
@@ -2334,7 +2338,7 @@ describe("Extend and references tests @group2", async () => {
         await check_items({ x1, y1, x2, y2, propIndex, sourceIndex });
     }
 
-    it("copy propIndex and index", { tags: ["internal"] }, async () => {
+    it("copy propIndex and index", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>m: <mathInput name="m" /></p>
@@ -3287,12 +3291,18 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "a tag whose extend names nothing is the error, children and all (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75", "internal"] },
+        "a tag whose extend names nothing is the error, children and all (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             // A tag whose reference names nothing whatever the document does is
-            // the error at load, in its place, without its children (D75); a
-            // reference to one of them reads it as missing (DIAG-5).
+            // the error at load, in its place, without its children (DIAGNOSTICS-2.7); a
+            // reference to one of them reads it as missing (DIAGNOSTICS-2.5).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <graph name="g" extend="$invalid">
@@ -4635,8 +4645,8 @@ describe("Extend and references tests @group2", async () => {
     );
 
     it(
-        "dot and array notation (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "dot and array notation (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4702,7 +4712,7 @@ describe("Extend and references tests @group2", async () => {
                 stateVariables[await resolvePathToNodeIdx("p7")].stateValues
                     .text,
             ).eq("y of P: 3");
-            // a property a point doesn't have: the error, in its place (D75)
+            // a property a point doesn't have: the error, in its place (DIAGNOSTICS-2.7)
             expect(
                 stateVariables[await resolvePathToNodeIdx("p8")].stateValues
                     .text,
@@ -4756,8 +4766,13 @@ describe("Extend and references tests @group2", async () => {
     );
 
     it(
-        "dot and array notation, chaining, references (VAL-1, NAME-2, COLL-2)",
-        { tags: [...principle("VAL-1", "NAME-2", "COLL-2"), "changed:D59"] },
+        "dot and array notation, chaining, references (PROPERTIES-1.1, NAMES-1.3, LISTS-2.3)",
+        {
+            tags: [
+                ...principle("PROPERTIES-1.1", "NAMES-1.3", "LISTS-2.3"),
+                "changed",
+            ],
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -5783,8 +5798,8 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "dot and array notation, recurse to subnames of composite replacements (NAME-2)",
-        { tags: principle("NAME-2") },
+        "dot and array notation, recurse to subnames of composite replacements (NAMES-1.3)",
+        { tags: principle("NAMES-1.3") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -6047,7 +6062,7 @@ describe("Extend and references tests @group2", async () => {
             // warning names a child that has it (D41 decision 3).
             ["doenet-w0193", "$grp.ma.x"],
         ]);
-        // `fixed` is a setting of the group itself (D41 decision 3, COLL-2):
+        // `fixed` is a setting of the group itself (D41 decision 3, LISTS-2.3):
         // was each child's, `falsetruefalsefalsefalse`.
         expect(
             stateVariables[await resolvePathToNodeIdx("p13")].stateValues.text,
@@ -6568,10 +6583,10 @@ describe("Extend and references tests @group2", async () => {
 
     it(
         "handle extending or copying with invalid component type",
-        { tags: principle("NAME-0") },
+        { tags: principle("NAMES-1.1") },
         async () => {
             // A tag that is not a component type is the same error written with
-            // `extend` or `copy` as written alone (NAME-0, D51).
+            // `extend` or `copy` as written alone (NAMES-1.1, D51).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
         <graph>
@@ -6660,7 +6675,7 @@ describe("Extend and references tests @group2", async () => {
 
             // The group holds one component, the reference, so an index after
             // it passes to what the reference made, a `<p>`, which takes no
-            // index (NAME-2): it does not reach the `<p>`'s names.
+            // index (NAMES-1.3): it does not reach the `<p>`'s names.
             expect(
                 getDiagnosticsByType(core).warnings.map((w) => [
                     w.code,
@@ -6812,12 +6827,12 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "extending a property that does not exist is the error, in place of the tag (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "extending a property that does not exist is the error, in place of the tag (DIAGNOSTICS-2.1)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // A property its source's tag does not have names nothing whatever
             // the document does, so the tag is the error at load, in its place
-            // (D75), and the rest is made.
+            // (DIAGNOSTICS-2.7), and the rest is made.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <p name="p">Hello</p>
@@ -6961,12 +6976,12 @@ describe("Extend and references tests @group2", async () => {
         });
 
         it(
-            "reports a duplicate name on an index element like any other (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "reports a duplicate name on an index element like any other (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 // Two elements in brackets sharing a name are as ambiguous as two
                 // ordinary children sharing one, and report identically: the
-                // error at load (D75).
+                // error at load (DIAGNOSTICS-2.7).
                 const { diagnostics } = await textOf(`
     <numberList name="myList">100 300 200 50</numberList>
     <p>$myList[<number name="d">1</number>]</p>
@@ -7029,8 +7044,8 @@ describe("Extend and references tests @group2", async () => {
         });
 
         it(
-            "survives a declined reference written inside a claimed index (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "survives a declined reference written inside a claimed index (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 // The inner `$(x)[…]` cannot be indexed, and the warning saying so
                 // used to land inside the outer index, where Rust has no variant for
@@ -7041,7 +7056,7 @@ describe("Extend and references tests @group2", async () => {
     <p name="p1">$myList[$(x)[<number>1</number>]]</p>
             `);
                 expect(typeof text).eq("string");
-                // `x` names nothing: the error at load (D75)
+                // `x` names nothing: the error at load (DIAGNOSTICS-2.7)
                 expect(diagnostics.errors.map((e: any) => e.code)).eqls([
                     "doenet-e0104",
                 ]);
@@ -7175,8 +7190,8 @@ describe("Extend and references tests @group2", async () => {
     <numberList name="myList">100 300 200 50</numberList>
     <p name="p1">$myList[<number bogusAttr="1">2</number>]</p>
             `);
-            // The number is made as if the attribute weren't written (D76
-            // decision 5), so the index reads it.
+            // The number is made as if the attribute weren't written (DIAGNOSTICS-2.8),
+            // so the index reads it.
             expect(text).eq("300");
             expect(diagnostics.errors.length).eq(1);
             expect(diagnostics.errors[0].message).contain(
@@ -7511,7 +7526,7 @@ describe("Extend and references tests @group2", async () => {
             }
         });
 
-        it("is decided by the entry's type, whether or not the entry is there (TYPE, D45)", async () => {
+        it("is decided by the entry's type, whether or not the entry is there (TYPES-1.1, D45)", async () => {
             // `x3` of a point is a math, as `x1` is, though this point has no
             // third coordinate: an `<md>` can't be made from a math, so it is
             // an error at load, as `<md extend="$P.x" />` is.
@@ -7935,8 +7950,8 @@ describe("Extend and references tests @group2", async () => {
         });
 
         it(
-            "a bare name in a child added inside a copy is ambiguous where it would be beside the copy (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "a bare name in a child added inside a copy is ambiguous where it would be beside the copy (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -7947,7 +7962,7 @@ describe("Extend and references tests @group2", async () => {
                 });
 
                 // `$h` is ambiguous between `S.h` and the outer `h`, as it would
-                // be beside the copy: the error at load, in its place (D75)
+                // be beside the copy: the error at load, in its place (DIAGNOSTICS-2.7)
                 const diagnosticsByType = getDiagnosticsByType(core);
                 expect(diagnosticsByType.warnings).eqls([]);
                 expect(
@@ -7993,13 +8008,16 @@ describe("Extend and references tests @group2", async () => {
             ).eq("original");
         });
 
-        it("a child added inside a copy of a container reaches the container's children only through the copy's name", async () => {
-            // A copy of a list was the example here; the entries written on
-            // one replace its source's now (D78 decision 2), so it has no
-            // `h` of its source to reach, and a `<p>`, whose children a
-            // copy adds to, is (REF-4).
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a child added inside a copy of a container reaches the container's children only through the copy's name",
+            { tags: ["internal"] },
+            async () => {
+                // A copy of a list was the example here; the entries written on
+                // one replace its source's now (D78 decision 2), so it has no
+                // `h` of its source to reach, and a `<p>`, whose children a
+                // copy adds to, is (REFERENCES-1.6).
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <p name="L"><math name="h">1</math><math>2</math></p>
 <mathList name="ML"><math name="h">1</math><math>2</math></mathList>
 <section name="T">
@@ -8008,32 +8026,33 @@ describe("Extend and references tests @group2", async () => {
     <mathList copy="$ML" name="ML2"><math name="q">$h</math></mathList>
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            for (const container of ["L2", "ML2"]) {
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                for (const container of ["L2", "ML2"]) {
+                    expect(
+                        (
+                            await stateOf(
+                                core,
+                                resolvePathToNodeIdx,
+                                `T.${container}.q`,
+                            )
+                        ).value.tree,
+                        container,
+                    ).eq(5);
+                }
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.L2.q2")).value
+                        .tree,
+                ).eq(1);
                 expect(
                     (
-                        await stateOf(
-                            core,
-                            resolvePathToNodeIdx,
-                            `T.${container}.q`,
-                        )
-                    ).value.tree,
-                    container,
-                ).eq(5);
-            }
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.L2.q2")).value
-                    .tree,
-            ).eq(1);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.ML2")).maths.map(
-                    (m: any) => m.tree,
-                ),
-                // a list copy adds its entries after its source's (D71 item 8)
-            ).eqls([1, 2, 5]);
-        });
+                        await stateOf(core, resolvePathToNodeIdx, "T.ML2")
+                    ).maths.map((m: any) => m.tree),
+                    // a list copy adds its entries after its source's (D71 item 8)
+                ).eqls([1, 2, 5]);
+            },
+        );
 
         it(
             "an attribute searches the component's written descendants, then the component, ahead of a same-named sibling",

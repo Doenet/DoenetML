@@ -93,7 +93,7 @@ export async function getSchemaViolations(
 
             if (name === "UNKNOWN_NAME") {
                 // No further checking for unknown elements. Tag names are
-                // matched exactly (NAME-0, D51), so `<MATH>` is one too, as
+                // matched exactly (NAMES-1.1, D51), so `<MATH>` is one too, as
                 // the core reports it (`doenet-e0002`), suggesting the tag it
                 // differs from only in case, as the core does. Its children
                 // and attributes are not checked against `<math>`'s.
@@ -184,7 +184,7 @@ export async function getSchemaViolations(
             const perInstanceAllowlist =
                 this._moduleInstanceAttributeAllowlist.get(node) ?? null;
 
-            // Attribute names are matched exactly (NAME-0, D51), but for one
+            // Attribute names are matched exactly (NAMES-1.1, D51), but for one
             // release one written in another case than the element's is
             // still applied, with a warning that it will be an error
             // (`doenet-w0197`): the parser renames it (`dast-normalize/
@@ -332,7 +332,7 @@ export async function getSchemaViolations(
                 }
 
                 // A value naming a tag (`<collect componentType>`, a
-                // `<list>`'s `type`) is matched exactly (NAME-0, D62); one
+                // `<list>`'s `type`) is matched exactly (NAMES-1.1, D62); one
                 // naming a tag in another case is applied under the tag's
                 // spelling, with the core's `doenet-w0197`, for now
                 // (`correctValueNameCase` in the worker).
@@ -371,7 +371,7 @@ export async function getSchemaViolations(
                 );
                 // A `<list>`'s `type` names a value type, an object tag or
                 // `content` (D83), matched exactly (D63.4), and one naming
-                // no type of list is the core's error `doenet-e0099` (D76),
+                // no type of list is the core's error `doenet-e0099` (DIAGNOSTICS-2.8),
                 // not this warning: the core reports it as an error at the
                 // attribute, with the keywords a list's type may be and, for
                 // `integer` or a content tag, the type to write, so the

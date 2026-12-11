@@ -213,7 +213,7 @@ const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
 /**
  * A math is one value (D81 item 1), so a top-level comma in any math the
  * author wrote is an error at load (`doenet-e0098`), decided from the text
- * (TYPE-1), not only in a list (above). Commas inside brackets (a tuple, an
+ * (TYPES-2.1), not only in a list (above). Commas inside brackets (a tuple, an
  * interval, a set, a function's arguments, `\{…\}`, `\left(…\right)`) are
  * one value, and a reference among the text is opaque, as above.
  *
@@ -221,7 +221,7 @@ const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
  *   (`<list>1, 2</list>`); it is made the error in its place, as in a list,
  *   where its parent shows a child's error (a `<p>`, a section, the
  *   document), and a blank elsewhere (an award, a `<graph>`, a `<setup>`),
- *   so that parent isn't lost (DIAG-5, `showsChildError`);
+ *   so that parent isn't lost (DIAGNOSTICS-2.5, `showsChildError`);
  * - a math attribute (`prefill="1, 2"`, `x="1, 2"`) is made a blank (`＿`):
  *   an attribute's value can't be several, so the message names the
  *   attribute and suggests the fix that fits it (`<mathInput list>` for a
@@ -242,7 +242,7 @@ const BLANK_WHEN_COPIED = new Set(["math", "number", "integer", "interval"]);
  *
  * Not judged: the math of a `<mathInput list>` (its content and `prefill`
  * are a list, D81 item 3), a math in a list of maths or numbers (above),
- * and `<m>`, `<me>`, `<md>`, which show LaTeX and hold no math (COMP-2).
+ * and `<m>`, `<me>`, `<md>`, which show LaTeX and hold no math (LISTS-1.1).
  * Text keeps its commas (a text is one text).
  *
  * Runs twice: before the sugar (`afterSugar` false), after the answers'
@@ -291,7 +291,7 @@ export function mathCommasAtLoad({
      * Whether `parent` shows the error of a child in error in its place
      * (a `<p>`, a section, a list, the document). Any other parent would
      * itself be made the error, losing what else it holds (an `<answer>`
-     * holding the award, a `<graph>` holding the point; DIAG-5), so there
+     * holding the award, a `<graph>` holding the point; DIAGNOSTICS-2.5), so there
      * the math is a blank instead, and the error is reported at it.
      */
     function showsChildError(parent: SerializedComponent | undefined) {
@@ -323,7 +323,7 @@ export function mathCommasAtLoad({
         };
     }) {
         // a math the sugar made has no place of its own: the tag it was
-        // written in stands for it (DIAG-4)
+        // written in stands for it (DIAGNOSTICS-2.4)
         const located = math.position ? math : (owner ?? math);
         const allArgs = messageArgs(writtenContent(math, sources), args);
         const shown =
@@ -387,7 +387,7 @@ export function mathCommasAtLoad({
         // `newValue` for a `<mathInput list>` target is a list, as typed
         // into it (D85 item 5, D81 item 3): `<updateValue target="$mi"
         // newValue="1, 2">` sets two items. The target is resolved, through
-        // wrappers and paths (COLL-3), where its type is decided
+        // wrappers and paths (LISTS-2.4), where its type is decided
         // (`updateValueTypesAtLoad.ts`), which marks it. Any other target
         // decides how `newValue` is read (D54): a list target's is built as
         // a list there, not a math; a math target's (`$P.xs` too, one
@@ -465,10 +465,10 @@ export function mathCommasAtLoad({
 
     /**
      * A bare reference (`$m`) to a tag made the error in its place (a
-     * `<math>`, a `<number>`) names one of that type (TYPE-1): it is made
+     * `<math>`, a `<number>`) names one of that type (TYPES-2.1): it is made
      * as a copy of that type (`<math copy="$m"/>`), a blank, as a bare one
      * shows (＿), the error being reported once, where it is written
-     * (DIAG-5). So an answer reading it (`<answer>$m</answer>`, or a
+     * (DIAGNOSTICS-2.5). So an answer reading it (`<answer>$m</answer>`, or a
      * `<select>` of options holding it) still gets its plain input rather
      * than none. Not a `<point>` or `<vector>`: a copy of the error would
      * be one at the origin, drawn in a graph, so a reference to one stays

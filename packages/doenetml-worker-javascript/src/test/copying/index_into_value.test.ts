@@ -31,7 +31,7 @@ vi.mock("hyperformula");
  *   reported (`doenet-w0100`), as `$n[1]` and `$t[1]` are. So does an index
  *   past the dimensions of any value: `$P[1][1]`, `$M[1][2][3]` (#2438).
  * - An index below 1 written as a number is the error `doenet-e0104` at
- *   load, in its place (D75); past the end is silent (#1499).
+ *   load, in its place (DIAGNOSTICS-2.7); past the end is silent (#1499).
  * - Indices pass through the entries of a list (`$pl[2][1]`).
  * - A `<spreadsheet>` is selected through `cells` (`doenet-w0182`).
  */
@@ -141,8 +141,8 @@ describe("An index into a value with entries @group4", async () => {
     });
 
     it(
-        "names nothing in a scalar, reported the same way for every type (NAME-2, DIAG-1)",
-        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
+        "names nothing in a scalar, reported the same way for every type (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             for (const reference of [
                 "$ms[1]",
@@ -241,8 +241,8 @@ describe("An index into a value with entries @group4", async () => {
     });
 
     it(
-        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80, NAME-2, DIAG-1)",
-        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
+        "an index after an entry of an array, named or through its alias, indexes the entry's value (D80, NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             // An entry that a property stands for (`x` for `x1`) arrives
             // under the entry's name. An index after either reads the
@@ -442,10 +442,10 @@ describe("An index into a value with entries @group4", async () => {
 
     it(
         "reports an index after a group holding one scalar once, as an index into a scalar",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             // The group holds one component, so `$g[2]` passes to the
-            // `<math>5</math>` (NAME-2), and is reported once, as an index into a
+            // `<math>5</math>` (NAMES-1.3), and is reported once, as an index into a
             // scalar. The index is not tried on several items (#2166).
             const { text, warnings, errors, infos } = await shownAndReported(
                 "$g[2]",
@@ -458,12 +458,17 @@ describe("An index into a value with entries @group4", async () => {
     );
 
     it(
-        "does not read the entries by a name of their own (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "does not read the entries by a name of their own (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             // The entries are reached only by an index, as for any property
             // that is not public: a property the component does not have, which
-            // is the error at load, in its place (#2450, D75).
+            // is the error at load, in its place (#2450, DIAGNOSTICS-2.7).
             for (const reference of [
                 "$mt.__valueEntries",
                 "$mt.__valueEntry1",
@@ -483,8 +488,13 @@ describe("An index into a value with entries @group4", async () => {
     );
 
     it(
-        "names nothing below 1, quoting the whole reference (DIAG-1)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "names nothing below 1, quoting the whole reference (DIAGNOSTICS-2.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.7"),
+                "changed",
+            ],
+        },
         async () => {
             for (const reference of ["$mt[0]", "$n[0]", "$t[0]", "$M[0]"]) {
                 const { text, warnings, errors, infos } =
@@ -536,7 +546,7 @@ describe("An index into a value with entries @group4", async () => {
 
     it(
         "follows the value of an input as it changes shape",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const doenetML = `<mathInput name="a" prefill="(1,2)"><label>a</label></mathInput>
 <math name="m">$a</math>
@@ -563,7 +573,7 @@ describe("An index into a value with entries @group4", async () => {
             /**
              * The references reported now as indexing into a scalar. What is
              * reported follows the value, as a reload would decide it (B33).
-             * Each is an info, as the value comes from an input (DIAG-2).
+             * Each is an info, as the value comes from an input (DIAGNOSTICS-2.2).
              */
             function reported() {
                 const { warnings, errors, infos } = getDiagnosticsByType(core);
@@ -908,8 +918,8 @@ describe("An index into an entry of a list @group4", async () => {
     });
 
     it(
-        "reports an index into an entry as on a component (#2413) (NAME-2, DIAG-1)",
-        { tags: [...principle("NAME-2", "DIAG-1"), "changed:D80"] },
+        "reports an index into an entry as on a component (#2413) (NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             for (const [reference, code] of [
                 // `$pl[2].coords[1]` was `w0100`, and is now `3`, as
@@ -933,7 +943,7 @@ describe("An index into an entry of a list @group4", async () => {
                 const { text, warnings, errors, infos } =
                     await shownAndReported(reference, lists);
                 // `ml` holds a reference (`$M.value`) to a matrix written as
-                // literals, which can't change, so it is a warning too (DIAG-2)
+                // literals, which can't change, so it is a warning too (DIAGNOSTICS-2.2)
                 expect(text, reference).eq("[＿]");
                 expect([...errors, ...infos], reference).eqls([]);
                 expect(

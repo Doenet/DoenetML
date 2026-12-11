@@ -364,8 +364,8 @@ impl Arenas {
     }
 
     /// An error about `node` that boxes nothing: what it names is built
-    /// all the same, holding the blank where the cause is (DIAG-5), and
-    /// its box is shown where the document places it (DIAG-8). Reported
+    /// all the same, holding the blank where the cause is (DIAGNOSTICS-2.5), and
+    /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
     /// once per node and message.
     pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
         let d = Diagnostic::error(Some(node), error);

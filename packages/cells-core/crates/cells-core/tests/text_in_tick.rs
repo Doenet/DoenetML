@@ -60,7 +60,7 @@ fn a_sort_of_texts_is_alphabetical() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// COLL-4: a sort's items have one type, decided at load, a number and a
+/// LISTS-2.5: a sort's items have one type, decided at load, a number and a
 /// math one (D44). Texts beside numbers and maths are `doenet-e0076`, no
 /// longer compared as text, as the current core's `compareExtractedValues`
 /// did.

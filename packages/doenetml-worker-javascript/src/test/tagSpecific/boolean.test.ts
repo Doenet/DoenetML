@@ -14,8 +14,8 @@ vi.mock("hyperformula");
 
 describe("Boolean tag tests @group1", async () => {
     it(
-        "basic boolean evaluation (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "basic boolean evaluation (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -155,8 +155,8 @@ describe("Boolean tag tests @group1", async () => {
     // that suggests a comparison (D47 decision 4, #2582). Before, a nonzero
     // number was true.
     it(
-        "boolean based on math is a type mix (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88", "internal"] },
+        "boolean based on math is a type mix (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1304,8 +1304,8 @@ describe("Boolean tag tests @group1", async () => {
     });
 
     it(
-        "math errors and invalid targets are not equal, so they are unequal (VAL-5, D88)",
-        { tags: [...principle("VAL-5"), "changed:D88"] },
+        "math errors and invalid targets are not equal, so they are unequal (VALUES-1.2, D88)",
+        { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1324,7 +1324,7 @@ describe("Boolean tag tests @group1", async () => {
     `,
             });
             // (A reference that names nothing whatever the document does is
-            // the error in its place, D75; one past the end of a list names
+            // the error in its place, DIAGNOSTICS-2.7; one past the end of a list names
             // nothing now.)
             // A blank (an empty math, something that names nothing) equals
             // nothing, so `=` with one is false and `!=`, which is `not =`, is

@@ -10,12 +10,12 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /** A `<collect>` with no `componentType` says it collects nothing. */
-const DIAG1 = { tags: principle("DIAG-1") };
+const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
 
 /**
- * A repeat's `for` holds one type, decided at load (COLL-5, D44, #2567):
+ * A repeat's `for` holds one type, decided at load (REPEATS-2.1, D44, #2567):
  *
- * - its items are read as a `<shuffle>`'s are (COLL-4): a list or a
+ * - its items are read as a `<shuffle>`'s are (LISTS-2.5): a list or a
  *   collection is flattened, a wrapper of one component stands for it, and
  *   a wrapper of several (a `<group>`, an iteration, a pick) is one item;
  * - items of more than one type are an error at load (`doenet-e0081`),
@@ -23,13 +23,13 @@ const DIAG1 = { tags: principle("DIAG-1") };
  *   type, and a value, an object's tag or content as the type (D46);
  * - `type` types the text written in `for`, and, when written, every item;
  * - `$v` has the type of the items, so a tag made from it is checked at
- *   load (REF-5);
+ *   load (REFERENCES-2.2);
  * - a name after `$v` when the items hold several components names what
- *   every item declares by it, with one tag (D44 decision 6, COMP-11).
+ *   every item declares by it, with one tag (D44 decision 6, CHOICES-1.5).
  *
  * Each document is loaded with a repeat whose template is one value built
  * as a list and as a composite, and what an author sees must be the same
- * (COMP-4).
+ * (LISTS-2.2).
  */
 describe("a repeat's for holds one type @group4", () => {
     afterEach(() => {
@@ -84,7 +84,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "items of more than one type are an error at load, in place of the iterations",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             const cases: { setup: string; for: string; error: string }[] = [
                 {
@@ -151,7 +151,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "the error is reported once, at the `for`",
-        { tags: principle("COLL-5") },
+        { tags: principle("REPEATS-2.1") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `<text name="t">hi</text>
@@ -166,7 +166,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "one type: integer, number and math are one, and type can say how to read the text",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds(
                 `<number name="n">3</number><integer name="k">2</integer><math name="m">x</math>
@@ -191,7 +191,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "content is one type",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds(
                 `<p name="a">one</p><group name="g"><p>two</p><p>three</p></group>
@@ -200,14 +200,14 @@ describe("a repeat's for holds one type @group4", () => {
                 ["p"],
             );
             // (`$d.text` named a property a `<div>` doesn't have, now the error
-            // at load, D75; what is read here is beside the point.)
+            // at load, DIAGNOSTICS-2.7; what is read here is beside the point.)
             expect(result.errors).eqls([]);
         },
     );
 
     it(
         "a group of several is one item; a group of one stands for its component",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds(
                 `<group name="g"><point>(1,2)</point><number>3</number></group>
@@ -229,7 +229,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "a repeat over another repeat goes over records",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds(
                 `<repeat name="data" for="1 2 3" valueName="k">
@@ -250,7 +250,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "a name after the value of items of several is what every item declares, with one tag",
-        { tags: principle("COMP-11", "COMP-4") },
+        { tags: principle("CHOICES-1.5", "LISTS-2.2") },
         async () => {
             // An item lacking the name: an error in place of the reference in
             // every iteration, decided at load (D74).
@@ -306,7 +306,7 @@ describe("a repeat's for holds one type @group4", () => {
                 ["p1", "p3", "p4", "p5", "p6"],
             );
             // (A reference that names nothing, a blank item, was one too; it is
-            // now the error in its place, D75.)
+            // now the error in its place, DIAGNOSTICS-2.7.)
             expect(unplacedToo.texts).eqls({
                 p1: "[], [], [], []",
                 p3: "[], []",
@@ -345,7 +345,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "the value is typed, so a tag made from it is checked at load",
-        { tags: principle("COLL-5", "REF-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "REFERENCES-2.2", "LISTS-2.2") },
         async () => {
             const result = await bothBuilds(
                 `<text name="t">hi</text><number name="n">3</number><integer name="k">2</integer>
@@ -364,7 +364,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "a written type types every item: numbers of type math are maths, and maths of type number numbers (#2731 item 18)",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             // D44 decision 4: `type`, when written, types every item, with
             // integer, number and math one type (decision 3)
@@ -436,7 +436,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "a written type types the entries of a sequence, collect or sort too",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             // their entries are of the type their class is made for
             // (`classForEntryType`), not named by their tag as a
@@ -537,7 +537,7 @@ describe("a repeat's for holds one type @group4", () => {
 
     it(
         "an item that extends a group and adds children holds what it adds",
-        { tags: principle("COLL-5", "COMP-4") },
+        { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
             // `h` holds the components of `g` and the one it adds: `$d` shows
             // all three, and `$d.R` names the one it adds, with no warning.

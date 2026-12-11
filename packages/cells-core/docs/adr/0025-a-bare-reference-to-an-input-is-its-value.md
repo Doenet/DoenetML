@@ -17,12 +17,12 @@ separated by commas, unless it says `asList="false"`; a `<group>` is a
 list only with `asList`.
 
 We chose these because each is a Tier 1 author guarantee the core did
-not hold (`docs/principles-alignment.md` §3.7 to §3.9). REF-1a: "a bare
+not hold (`docs/principles-alignment.md` §3.7 to §3.9). REFERENCES-1.3: "a bare
 reference to an input is the input's value"; the core made a second
-input, and feedback written "you entered $mi" drew an input box. REF-5
+input, and feedback written "you entered $mi" drew an input box. REFERENCES-2.2
 and D26: related pairs give the value as the written type, any other
 pair is an error; the core refused every pair, `<math extend="$n"/>`
-included. COMP-2: repeated, picked or gathered items are separated by
+included. LISTS-1.1: repeated, picked or gathered items are separated by
 commas; the bridge spliced them with nothing between.
 
 ## Considered options

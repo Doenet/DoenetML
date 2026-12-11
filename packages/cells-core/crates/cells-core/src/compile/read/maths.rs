@@ -102,7 +102,7 @@ impl SourceReader<'_> {
                     toks.push(Token::Cell(RefId::NONE));
                 }
                 // Any other element is its value written there, as a
-                // reference to it would be (ADR 0113, COMP-1): a
+                // reference to it would be (ADR 0113, PLACEMENT-1.1): a
                 // placeholder, the element built for it once planned. One
                 // with no value of its own (a `<group>`) is refused when
                 // planned, rather than dropped.
@@ -229,7 +229,7 @@ impl SourceReader<'_> {
                  <evaluate> and write its value as a reference"
             ))
         };
-        // A condition reads no element (COMP-1).
+        // A condition reads no element (PLACEMENT-1.1).
         if ar.booleans_in_math {
             return Err(refuse("inside a condition".into()));
         }

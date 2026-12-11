@@ -50,7 +50,7 @@ type ErrorElement = DastError & {
 
 type Element = FlatDastElement | ErrorElement;
 
-/** Where an error's box shows (DIAG-8, the core's `error_boxes_json`). */
+/** Where an error's box shows (DIAGNOSTICS-1.2, the core's `error_boxes_json`). */
 type BoxPlace = "instead" | "before" | "after";
 
 /** An update as the prototype's store applies it: the Rust core's fields,
@@ -135,7 +135,7 @@ export class CellsBridge {
      * read it. */
     _deps = new Map<number, number[]>();
     _readers = new Map<number, Set<number>>();
-    /** The boxes of the errors no `_error` component shows (DIAG-8), by
+    /** The boxes of the errors no `_error` component shows (DIAGNOSTICS-1.2), by
      * the component each goes in place of, before or after: the
      * diagnostics' indices. Read per build, as the viewer read them. */
     _boxes = new Map<number, Record<BoxPlace, number[]>>();
@@ -552,7 +552,7 @@ export class CellsBridge {
     /** One child of a component into `out` (see `_children`). A
      * component that stands as its children is spliced in; one that
      * repeats, picks or gathers several items shows them as a list, its
-     * items separated by commas (COMP-2 of the principles), unless it says
+     * items separated by commas (LISTS-1.1 of the principles), unless it says
      * `asList="false"`, it is drawn in a graph, or an item is a block. */
     _child(
         reads: Reads,
@@ -564,7 +564,7 @@ export class CellsBridge {
             out.push(child.text);
             return;
         }
-        // The boxes of errors placed at this child (DIAG-8) go around what
+        // The boxes of errors placed at this child (DIAGNOSTICS-1.2) go around what
         // it shows, or in its place; the core has placed a box at a child
         // shown nothing (a `<setup>`, a hidden one) before it, and none in
         // a graph.
@@ -657,7 +657,7 @@ export class CellsBridge {
         ) {
             return children;
         }
-        // A copied list of components among them is its items (COLL-4):
+        // A copied list of components among them is its items (LISTS-2.5):
         // in this mode no other `group` is an operand.
         const flat = (kids: typeof children): typeof children =>
             kids.flatMap((ch) =>
@@ -724,7 +724,7 @@ export class CellsBridge {
             }
             lastScope = scope;
         }
-        // Whitespace around an item is layout, not an item (COMP-2): a
+        // Whitespace around an item is layout, not an item (LISTS-1.1): a
         // `<group asList>` written over several lines lists its children.
         const isSpace = (e: FlatDastElementContent) =>
             typeof e === "string" && e.trim() === "";

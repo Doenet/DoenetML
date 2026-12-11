@@ -2,12 +2,12 @@
  * A `<collect>` with no `componentType` collects nothing (`Collect.js`
  * collects components of the type it names, and it names none). That is a
  * warning at the `<collect>`, decided from the DoenetML when the document
- * loads (`doenet-w0252`, DIAG-1, DIAG-2: what is written decides it),
+ * loads (`doenet-w0252`, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2: what is written decides it),
  * suggesting a `componentType`: the tag of the components its `from` holds,
  * when they are all of one tag written there (or a list's entry tag), else
  * an example.
  *
- * It is the one diagnostic of that cause (DIAG-4): the checks at load that
+ * It is the one diagnostic of that cause (DIAGNOSTICS-2.4): the checks at load that
  * would otherwise say they can't read what the `<collect>` holds
  * (`doenet-w0213` in `listTypesAtLoad.ts`, `doenet-w0224` in
  * `typeChangeAtLoad.ts`, `doenet-w0221` in `answerTypesAtLoad.ts`) skip a

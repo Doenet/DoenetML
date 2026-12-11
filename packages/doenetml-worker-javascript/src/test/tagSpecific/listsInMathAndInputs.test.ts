@@ -17,15 +17,15 @@ vi.mock("hyperformula");
  *
  * - a list in a `<math>` outside brackets and function arguments is a type
  *   mismatch (D47, D81 item 5), the blank with `doenet-w0203`, decided at
- *   load from the tag, for every count (TYPE-1, COLL-1); in brackets it is
+ *   load from the tag, for every count (TYPES-2.1, LISTS-1.3); in brackets it is
  *   its items (D82), also inside an operation, and `$$f($l)` takes them as
  *   arguments;
  * - `<mathInput list>`, a literal attribute decided at load, takes a list:
- *   its value is a list of maths (REF-1a), so `$mi[2]` is an item and
+ *   its value is a list of maths (REFERENCES-1.3), so `$mi[2]` is an item and
  *   `$mi.numItems` counts them, and it binds to a list, written as a whole
  *   (D85): any count when the list's entries are its own, the same count
  *   when they come from elsewhere, and none for a `<sequence>`, `<collect>`
- *   or fixed list (the input snaps back, INT-1);
+ *   or fixed list (the input snaps back, INTERACTION-1.1);
  * - a plain `<mathInput>` refuses a list entered (a comma outside brackets)
  *   as invalid input, with an info (`doenet-i0066`), and one bound to a list
  *   is bound to a blank, with `w0203`; a `<textInput>` keeps commas as text.
@@ -85,7 +85,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     ]) {
         it(
             `a list of ${count} in a math outside brackets is a mismatch`,
-            { tags: principle("COLL-1", "TYPE-1") },
+            { tags: principle("LISTS-1.3", "TYPES-2.1") },
             async () => {
                 const { tree, codes, messages } = await load(`
     <list name="l">${items}</list>
@@ -109,7 +109,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a list written in the math outside brackets is a mismatch, for every count",
-        { tags: principle("COLL-1", "TYPE-1") },
+        { tags: principle("LISTS-1.3", "TYPES-2.1") },
         async () => {
             const { tree, codes, messages } = await load(`
     <math name="one"><sequence length="1" /> + 1</math>
@@ -160,7 +160,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a property holding several values and a collection are lists too",
-        { tags: principle("COLL-1") },
+        { tags: principle("LISTS-1.3") },
         async () => {
             const { tree, codes } = await load(`
     <point name="P" xs="1 2" />
@@ -198,9 +198,9 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "asList never changes what a list is: in brackets its items are separate entries",
-        { tags: principle("COMP-2") },
+        { tags: principle("LISTS-1.1") },
         async () => {
-            // D82, COMP-2: `asList` says only how a list is shown
+            // D82, LISTS-1.1: `asList` says only how a list is shown
             const { tree, text, codes } = await load(`
     <mathList name="l" asList="false">3 4</mathList>
     <function name="f" variables="a b">a - b</function>
@@ -228,8 +228,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it(
-        "a mathInput list is a list of maths (COMP-3, DIAG-2)",
-        { tags: principle("COMP-3", "DIAG-2") },
+        "a mathInput list is a list of maths (LISTS-1.2, DIAGNOSTICS-2.2)",
+        { tags: principle("LISTS-1.2", "DIAGNOSTICS-2.2") },
         async () => {
             const { tree, text, codes, type, sv } = await load(`
     <mathInput list name="mi" />
@@ -247,7 +247,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             expect(await text("all")).eq("");
             expect(await text("n")).eq("0");
             expect(await tree("op")).eqls(["+", "＿", 1]);
-            // the empty list is a blank argument, not a count (DIAG-4)
+            // the empty list is a blank argument, not a count (DIAGNOSTICS-2.4)
             expect(codes("info")).eqls([]);
 
             await type("mi", "3, 4");
@@ -268,7 +268,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
             // a mismatch only for `$mi + 1`, decided at load; the one value
             // `(1, 2)` given to a function of two is an info, as the input's
-            // value decides the count (DIAG-2, #2794)
+            // value decides the count (DIAGNOSTICS-2.2, #2794)
             expect(codes("warning")).eqls(["doenet-w0203"]);
             expect(codes("info")).eqls(["doenet-w0249"]);
         },
@@ -346,7 +346,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             // references, a property of several values, a mix of a reference
             // and a literal piece (D85 item 3); an extend of a list of its own
@@ -384,7 +384,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             await loaded.type("mxs", "1, 2");
             expect(await loaded.text("pxs")).eq("1, 2");
 
-            // another count snaps back, with no message (INT-1)
+            // another count snaps back, with no message (INTERACTION-1.1)
             await loaded.type("mrefs", "1, 2, 3");
             expect(await loaded.text("prefs")).eq("z, y");
             expect(await loaded.tree("mrefs")).eqls(["list", "z", "y"]);
@@ -572,10 +572,10 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a list whose whole content shows one list passes a write to the list shown now (D85 item 7)",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         async () => {
             // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
-            // that list (D72, COLL-3): the write goes to the list shown now,
+            // that list (D72, LISTS-2.4): the write goes to the list shown now,
             // whose own rule decides the count; a case showing nothing is no
             // list, so the count is fixed (none), and another snaps back. The
             // same for a one-pick `<select>`, a `<group>` of one list and a
@@ -661,13 +661,13 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it(
-        "a list holding a select of two, or a group of several, has its count fixed (D72 item 5, COLL-1, COLL-3)",
-        { tags: principle("COLL-1", "COLL-3") },
+        "a list holding a select of two, or a group of several, has its count fixed (D72 item 5, LISTS-1.3, LISTS-2.4)",
+        { tags: principle("LISTS-1.3", "LISTS-2.4") },
         async () => {
             // a `<select numToSelect="2">` is a collection, not a one-shown-thing,
             // and a `<group>` of two lists holds several: the list's entries come
             // from elsewhere, written entry by entry (D85 item 3), and another
-            // count snaps back. A group of one list is that list (COLL-3): a
+            // count snaps back. A group of one list is that list (LISTS-2.4): a
             // write is passed through to it, which takes any count
             const doenetML = `
     <mathList name="sel"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></mathList>
@@ -808,10 +808,10 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a write through a select reached by a reference follows what the load read it as (D72 item 5, D85 items 3 and 7)",
-        { tags: principle("COLL-1") },
+        { tags: principle("LISTS-1.3") },
         async () => {
             // a `<select>` whose `numToSelect` is a reference is a collection
-            // (COLL-1), though it picks one now: a list holding a reference to
+            // (LISTS-1.3), though it picks one now: a list holding a reference to
             // it has its count fixed, written entry by entry (D85 item 3). So is
             // a copy of it with no `numToSelect` of its own, and a group holding
             // a reference to it. A select that picks one by its tag stands for
@@ -877,8 +877,8 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it(
-        "a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, COLL-3)",
-        { tags: principle("COLL-3") },
+        "a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, LISTS-2.4)",
+        { tags: principle("LISTS-2.4") },
         async () => {
             // a `<setup>`, blank text and a comment aren't counted: the group
             // holds one list and stands for it, so the write goes to that list,
@@ -927,7 +927,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a mathInput list bound to a sequence, a collect or a fixed list snaps back",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />
@@ -1011,7 +1011,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "an extend or copy of a mathInput list is one too",
-        { tags: principle("REF-7", "CPY-1") },
+        { tags: principle("REFERENCES-1.9", "COPIES-1.1") },
         async () => {
             const { text, type } = await load(`
     <mathInput list name="mi" prefill="1, 2" />
@@ -1025,7 +1025,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             expect(await text("pe")).eq("1, 2");
             expect(await text("pc")).eq("1, 2");
             expect(await text("ne")).eq("2");
-            // the extend is the same input (REF-7); the copy is its own (CPY-1)
+            // the extend is the same input (REFERENCES-1.9); the copy is its own (COPIES-1.1)
             await type("e2", "x, y, z");
             expect(await text("pe")).eq("x, y, z");
             expect(await text("ne")).eq("3");
@@ -1129,22 +1129,26 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(codes()).eqls([]);
     });
 
-    it("an answer comparing a list adds a mathInput list", async () => {
-        const { core, resolvePathToNodeIdx, sv } = await load(`
+    it(
+        "an answer comparing a list adds a mathInput list",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx, sv } = await load(`
     <answer name="a"><mathList>1 2</mathList></answer>
     `);
-        const input = (await sv("a")).inputChildren[0];
-        expect(input.componentType).eq("_mathListInput");
-        const inputIdx = input.componentIdx;
-        await updateMathInputValue({
-            latex: "1, 2",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            core,
-        });
-        expect((await sv("a")).creditAchieved).eq(1);
-    });
+            const input = (await sv("a")).inputChildren[0];
+            expect(input.componentType).eq("_mathListInput");
+            const inputIdx = input.componentIdx;
+            await updateMathInputValue({
+                latex: "1, 2",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                core,
+            });
+            expect((await sv("a")).creditAchieved).eq(1);
+        },
+    );
 });

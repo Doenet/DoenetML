@@ -99,7 +99,7 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
 
     it(
         "references beside the text keep their place",
-        { tags: principle("COLL-4") },
+        { tags: principle("LISTS-2.5") },
         async () => {
             const { texts } = await setup(`
 <number name="x">5</number>
@@ -110,7 +110,7 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
 <p name="p2"><sort copy="$t" type="number"/></p>
 `);
             // Numbers among text are items of two types, an error at load
-            // (COLL-4), as is a copy of it; they used to be sorted as text.
+            // (LISTS-2.5), as is a copy of it; they used to be sorted as text.
             expect(await texts(["ps", "p1", "pt", "p2"])).eqls({
                 ps: "1, 3, 5, 10",
                 // the texts, with the number `$x` first: a value with a
@@ -909,7 +909,7 @@ describe("A reference written as a different tag is allowed only between related
 
     it(
         "a list whose entries are written is decided again when how many it holds changes, missing while a value makes it more than one",
-        { tags: principle("DIAG-2", "DIAG-7") },
+        { tags: principle("DIAGNOSTICS-2.2", "DIAGNOSTICS-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
                 await setup(`
@@ -922,7 +922,7 @@ describe("A reference written as a different tag is allowed only between related
 
             const n = await resolvePathToNodeIdx("n");
             // How many it holds is decided by a value (`maxNumber="$n"`), so the
-            // tag is missing, with an info, and no error appears (DIAG-7)
+            // tag is missing, with an info, and no error appears (DIAGNOSTICS-1.1)
             await updateMathInputValue({ latex: "2", componentIdx: n, core });
             expect(await texts(["p1"])).eqls({ p1: "＿" });
             expect(typeChangeDiagnostics().map((d) => [d.code, d.type])).eqls([
@@ -1324,37 +1324,29 @@ describe("A related type is made from the value of what is referenced, not from 
         expect(typeChangeDiagnostics()).eqls([]);
     });
 
-    it(
-        "a group holding a math beside a repeat with an empty `for` holds the math",
-        { tags: ["internal"] },
-        async () => {
-            // #2488: the repeat in error is missing (#2482), so the point is
-            // made from the math, and the error has a code.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<group name="g"><math>(1,2)</math><repeat for=""><math>3</math></repeat></group>
+    it("a group holding a math beside a repeat with an empty `for` holds the math", async () => {
+        // #2488: the repeat in error is missing (#2482), so the point is
+        // made from the math, and the error has a code.
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `<group name="g"><math>(1,2)</math><repeat for=""><math>3</math></repeat></group>
 <p name="p1"><point extend="$g"/></p>`,
-            });
-            const { errors, warnings } = getDiagnosticsByType(core);
-            expect(warnings).eqls([]);
-            expect(
-                errors.map((e) => [e.code, e.message, e.position?.start.line]),
-            ).eqls([
-                [
-                    "doenet-e0072",
-                    'The `for` attribute is empty, and it needs a value. Write one, as `for="…"`, or remove the attribute.',
-                    1,
-                ],
-            ]);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("p1")].stateValues
-                    .text,
-            ).eq("(1, 2)");
-        },
-    );
+        });
+        const { errors, warnings } = getDiagnosticsByType(core);
+        expect(warnings).eqls([]);
+        expect(
+            errors.map((e) => [e.code, e.message, e.position?.start.line]),
+        ).eqls([
+            [
+                "doenet-e0072",
+                'The `for` attribute is empty, and it needs a value. Write one, as `for="…"`, or remove the attribute.',
+                1,
+            ],
+        ]);
+        const stateVariables = await core.returnAllStateVariables(false, true);
+        expect(
+            stateVariables[await resolvePathToNodeIdx("p1")].stateValues.text,
+        ).eq("(1, 2)");
+    });
 
     it("a group holding a text beside a repeat with an empty `for` is checked at load as the text", async () => {
         // The repeat in error is not one of what the group holds, so the

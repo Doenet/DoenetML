@@ -677,8 +677,8 @@ export function returnStandardAnswerStateVariableDefinition() {
             }
 
             // Each component is named by its `stateId`, the id saved state
-            // is keyed by (SAVE-3), not by its index, which can differ each
-            // time it is made (SAVE-5): an answer made again from saved
+            // is keyed by (SAVING-2.3), not by its index, which can differ each
+            // time it is made (the Tier 3 note in saving.md): an answer made again from saved
             // state, after a reload or when its case is shown again, has
             // the same hash when what it depends on is unchanged (#2325).
             // Where it was built is left out too, as it says nothing of the
@@ -778,7 +778,7 @@ export function returnStandardAnswerStateVariableDefinition() {
             if (dependencyValues.withheld) {
                 // Withheld from what is shown (a case not shown, an
                 // iteration a repeat dropped), the answer keeps its state
-                // (SAVE-4): what it reads there, such as a reference to
+                // (SAVING-1.1): what it reads there, such as a reference to
                 // what is withheld with it, is not a change to its
                 // responses, and being read from outside does not change it
                 // (#2152, #2174). Once shown, it is compared again.
@@ -1283,4 +1283,307 @@ export function attemptCountsForEvent({
             ? numAttemptsLeft
             : null,
     };
+}
+
+/**
+ * The state variables through which a scored block component — a
+ * `<pretzel>`, a `<matching>` — remembers what was last submitted:
+ * `numSubmittedResponses`, and `submittedResponses` sized by it. Both are
+ * essential and are set only by `submitScoredComponentResponses`. Also
+ * `insideSectionWideCheckWork`, which that function reads for the attempt
+ * counts it reports.
+ *
+ * `responseComponentType` is the type a reference such as
+ * `$p.submittedResponse1` creates, and `missingValue` fills an entry that
+ * has never been submitted.
+ */
+export function returnSubmittedResponsesStateVariableDefinitions({
+    responseComponentType,
+    missingValue,
+    descriptions = {
+        numSubmittedResponses: "The number of responses submitted.",
+        submittedResponses: "The most recently submitted responses.",
+    },
+}) {
+    const stateVariableDefinitions = {};
+
+    stateVariableDefinitions.numSubmittedResponses = {
+        description: descriptions.numSubmittedResponses,
+        public: true,
+        shadowingInstructions: {
+            createComponentOfType: "number",
+        },
+        hasEssential: true,
+        defaultValue: 0,
+        returnDependencies: () => ({}),
+        definition: () => ({
+            useEssentialOrDefaultValue: {
+                numSubmittedResponses: true,
+            },
+        }),
+        inverseDefinition({ desiredStateVariableValues }) {
+            return {
+                success: true,
+                instructions: [
+                    {
+                        setEssentialValue: "numSubmittedResponses",
+                        value: desiredStateVariableValues.numSubmittedResponses,
+                    },
+                ],
+            };
+        },
+    };
+
+    stateVariableDefinitions.submittedResponses = {
+        description: descriptions.submittedResponses,
+        public: true,
+        shadowingInstructions: {
+            createComponentOfType: responseComponentType,
+        },
+        isArray: true,
+        allowExtraArrayKeysInInverse: true,
+        entryPrefixes: ["submittedResponse"],
+        defaultValueByArrayKey: () => missingValue,
+        hasEssential: true,
+        inverseShadowToSetEntireArray: true,
+        doNotCombineInverseArrayInstructions: true,
+        returnArraySizeDependencies: () => ({
+            numSubmittedResponses: {
+                dependencyType: "stateVariable",
+                variableName: "numSubmittedResponses",
+            },
+        }),
+        returnArraySize({ dependencyValues }) {
+            return [dependencyValues.numSubmittedResponses];
+        },
+        returnArrayDependenciesByKey() {
+            const globalDependencies = {
+                numSubmittedResponses: {
+                    dependencyType: "stateVariable",
+                    variableName: "numSubmittedResponses",
+                },
+            };
+            return { globalDependencies };
+        },
+        arrayDefinitionByKey({ globalDependencyValues }) {
+            const essentialSubmittedResponses = {};
+
+            for (
+                let ind = 0;
+                ind < globalDependencyValues.numSubmittedResponses;
+                ind++
+            ) {
+                // this function doesn't change the values once they set for the first time
+                // (The values will just be changed using the inverse function)
+                essentialSubmittedResponses[ind] = true;
+            }
+
+            return {
+                useEssentialOrDefaultValue: {
+                    submittedResponses: essentialSubmittedResponses,
+                },
+            };
+        },
+        inverseArrayDefinitionByKey: function ({
+            desiredStateVariableValues,
+            initialChange,
+        }) {
+            if (!initialChange) {
+                return { success: false };
+            }
+
+            return {
+                success: true,
+                instructions: [
+                    {
+                        setDependency: "numSubmittedResponses",
+                        desiredValue:
+                            desiredStateVariableValues.submittedResponses
+                                .length,
+                    },
+                    {
+                        setEssentialValue: "submittedResponses",
+                        value: [
+                            ...desiredStateVariableValues.submittedResponses,
+                        ],
+                    },
+                ],
+            };
+        },
+    };
+
+    // Whether an enclosing section-wide check work supplies this component's
+    // `numAttemptsLeft`, by the same test the standard `numAttemptsLeft`
+    // uses. Read only by `submitScoredComponentResponses`, for the event's
+    // attempt count.
+    stateVariableDefinitions.insideSectionWideCheckWork = {
+        returnDependencies: () => ({
+            ancestorSuppressingAnswerSubmitButtons: {
+                dependencyType: "ancestor",
+                variableNames: [
+                    "suppressAnswerSubmitButtons",
+                    "numAttemptsLeft",
+                ],
+            },
+        }),
+        definition({ dependencyValues }) {
+            return {
+                setValue: {
+                    insideSectionWideCheckWork: Boolean(
+                        dependencyValues.ancestorSuppressingAnswerSubmitButtons
+                            ?.stateValues.suppressAnswerSubmitButtons,
+                    ),
+                },
+            };
+        },
+    };
+
+    return stateVariableDefinitions;
+}
+
+/**
+ * Submit the current responses of a scored block component: record the
+ * credit, the responses and the submission counters, log the submission,
+ * and trigger any chained actions. The component supplies
+ * `currentResponses`, `creditAchievedIfSubmit` and the standard answer
+ * state variables; `describeResponse` turns one response into the text a
+ * grader sees.
+ */
+export async function submitScoredComponentResponses({
+    component,
+    responseComponentType,
+    describeResponse = (response) => String(response),
+    actionId,
+    sourceInformation = {},
+    skipRendererUpdate = false,
+    // Set by `submitAllAnswers` when the container submitting this component
+    // counts the submission against the section-wide attempts.
+    usesContainerAttempt = false,
+}) {
+    const numAttemptsLeft = await component.stateValues.numAttemptsLeft;
+    if (numAttemptsLeft < 1) {
+        return;
+    }
+
+    const disabled = await component.stateValues.disabled;
+    if (disabled) {
+        return;
+    }
+
+    const componentIdx = component.componentIdx;
+
+    const creditAchieved = (await component.stateValues.handGraded)
+        ? 0
+        : await component.stateValues.creditAchievedIfSubmit;
+
+    // request to update credit
+    const instructions = [
+        {
+            updateType: "updateValue",
+            componentIdx,
+            stateVariable: "creditAchieved",
+            value: creditAchieved,
+        },
+        {
+            updateType: "updateValue",
+            componentIdx,
+            stateVariable: "responseHasBeenSubmitted",
+            value: true,
+        },
+    ];
+
+    // add submitted responses to instruction for answer
+    const currentResponses = await component.stateValues.currentResponses;
+
+    instructions.push({
+        updateType: "updateValue",
+        componentIdx,
+        stateVariable: "submittedResponses",
+        value: currentResponses,
+    });
+
+    instructions.push({
+        updateType: "updateValue",
+        componentIdx,
+        stateVariable: "justSubmitted",
+        value: true,
+    });
+
+    instructions.push({
+        updateType: "updateValue",
+        componentIdx,
+        stateVariable: "creditAchievedDependenciesAtSubmit",
+        value: await component.stateValues.creditAchievedDependencies,
+    });
+
+    const numSubmissions = (await component.stateValues.numSubmissions) + 1;
+    instructions.push({
+        updateType: "updateValue",
+        componentIdx,
+        stateVariable: "numSubmissions",
+        value: numSubmissions,
+    });
+
+    if (creditAchieved < 1) {
+        instructions.push({
+            updateType: "updateValue",
+            componentIdx,
+            stateVariable: "numIncorrectSubmissions",
+            value: (await component.stateValues.numIncorrectSubmissions) + 1,
+        });
+    }
+
+    const responseText = currentResponses.map(describeResponse);
+
+    instructions.push({
+        updateType: "recordItemSubmission",
+        componentNumber: await component.stateValues.inComponentNumber,
+        submittedComponent: componentIdx,
+        response: currentResponses,
+        responseText,
+        creditAchieved,
+    });
+
+    await component.coreFunctions.performUpdate({
+        updateInstructions: instructions,
+        actionId,
+        sourceInformation,
+        skipRendererUpdate: true,
+        event: {
+            verb: "submitted",
+            object: {
+                componentIdx,
+                componentType: component.componentType,
+                answerNumber: component.answerNumber,
+                rootName: component.rootName,
+            },
+            result: {
+                response: currentResponses,
+                responseText,
+                componentTypes: Array(currentResponses.length).fill(
+                    responseComponentType,
+                ),
+                creditAchieved,
+                ...attemptCountsForEvent({
+                    numSubmissions,
+                    maxNumAttempts: await component.stateValues.maxNumAttempts,
+                    numAttemptsLeftBefore: numAttemptsLeft,
+                    // Inside a section-wide check work, `numAttemptsLeft` is
+                    // the container's, used up only when the container
+                    // submits this component.
+                    usesAttempt:
+                        !(await component.stateValues
+                            .insideSectionWideCheckWork) ||
+                        usesContainerAttempt,
+                }),
+            },
+        },
+    });
+
+    return await component.coreFunctions.triggerChainedActions({
+        componentIdx,
+        actionId,
+        sourceInformation,
+        skipRendererUpdate,
+    });
 }

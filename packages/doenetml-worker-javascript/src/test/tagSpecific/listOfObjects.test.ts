@@ -11,7 +11,7 @@ vi.mock("hyperformula");
  * A `<list>` of components with no typed list (D-B of PR 69): objects such
  * as `<atom>`s and `<line>`s, or content such as `<p>`s and groups kept whole
  * as records (D46 part 2). It stays a `<list>`, a collection (D46 part 1
- * item 1, COLL-1, COLL-2, COLL-4), shown with commas between objects and one
+ * item 1, LISTS-1.3, LISTS-2.3, LISTS-2.5), shown with commas between objects and one
  * item after another for content (item 12). Also the two hints of item 5,
  * for a list of maths written as text.
  */
@@ -42,7 +42,7 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a list of atoms is a collection: an index picks an item, numItems counts them",
-        { tags: principle("COLL-1", "COLL-2") },
+        { tags: principle("LISTS-1.3", "LISTS-2.3") },
         async () => {
             const { component, textOf, diagnostics } = await load(`
     <p name="p"><list name="l"><atom symbol="H"/><atom symbol="He"/><atom symbol="Li"/></list></p>
@@ -71,7 +71,7 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a list of other objects, each kept whole",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { component, diagnostics } = await load(`
     <graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,2)"/></list></graph>
@@ -87,7 +87,7 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a list of content shows its items one after another",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { component, textOf, diagnostics } = await load(`
     <section><list name="l"><p name="a">one</p><p>two</p></list></section>
@@ -112,7 +112,7 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a list in it, and a reference to one, are flattened into its items",
-        { tags: principle("COLL-2") },
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l"><atom symbol="H"/><list><atom symbol="He"/><atom symbol="O"/></list></list></p>
@@ -129,7 +129,7 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a sort or shuffle flattens it",
-        { tags: principle("COLL-2", "COLL-4") },
+        { tags: principle("LISTS-2.3", "LISTS-2.5") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <list name="l"><atom symbol="H"/><atom symbol="C"/><atom symbol="He"/></list>
@@ -293,15 +293,15 @@ describe("list of objects or content tests @group3", async () => {
     });
 
     it(
-        "a property or a name after it is its own (COLL-2)",
-        { tags: principle("COLL-2") },
+        "a property or a name after it is its own (LISTS-2.3)",
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l" hide><atom symbol="H" name="h"/><atom symbol="He"/></list>$l.hide</p>
     <p name="p2">$l.atomicNumber</p>
     `);
             expect(await textOf("p")).eq("true");
-            // names nothing, an error after a `<list>` (D75, D-E of PR 69)
+            // names nothing, an error after a `<list>` (DIAGNOSTICS-2.7, D-E of PR 69)
             expect(await textOf("p2")).eq("＿");
             expect(codes(diagnostics.errors)).eqls(["doenet-w0200"]);
             expect(diagnostics.errors[0].message).contains(
@@ -339,16 +339,20 @@ describe("list of objects or content tests @group3", async () => {
         expect(codes(diagnostics.errors)).eqls(["doenet-e0076"]);
     });
 
-    it("an attribute of a typed list on a list of objects is e0004", async () => {
-        const { textOf, diagnostics } = await load(`
+    it(
+        "an attribute of a typed list on a list of objects is e0004",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            const { textOf, diagnostics } = await load(`
     <p name="p"><list name="l" displayDigits="3"><atom symbol="H"/></list></p>
     <p name="p2"><list name="l2" asList="false"><atom symbol="H"/><atom symbol="C"/></list></p>
     `);
-        // made as if it weren't written (D76 decision 5)
-        expect(await textOf("p")).eq("H");
-        expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
-        expect(await textOf("p2")).eq("HC");
-    });
+            // made as if it weren't written (DIAGNOSTICS-2.8)
+            expect(await textOf("p")).eq("H");
+            expect(codes(diagnostics.errors)).eqls(["doenet-e0004"]);
+            expect(await textOf("p2")).eq("HC");
+        },
+    );
 
     it("a list of maths whose pieces are runs of letters suggests type text", async () => {
         const { textOf, diagnostics } = await load(`
@@ -377,12 +381,12 @@ describe("list of objects or content tests @group3", async () => {
 
     it(
         "a list of maths of tuples in a graph suggests type point",
-        { tags: principle("TYPE-1") },
+        { tags: principle("TYPES-2.1") },
         async () => {
             const { component, diagnostics } = await load(`
     <graph><list name="l">(1,2) (3,4)</list></graph>
     `);
-            // where it sits never changes its type (TYPE-1)
+            // where it sits never changes its type (TYPES-2.1)
             expect((await component("l")).componentType).eq("mathList");
             expect(codes(diagnostics.infos)).eqls(["doenet-i0063"]);
             expect(diagnostics.infos[0].message).contains(`type="point"`);

@@ -33,7 +33,7 @@ export default class RepeatForSequence extends CompositeComponent {
 
     // Its replacements are a list, whatever its `asList`, which says only
     // how they are shown: in a `<math>` its iterations are separate entries
-    // (D82, COMP-2).
+    // (D82, LISTS-1.1).
     static replacementsAreAList = true;
 
     static componentDocs = {
@@ -104,7 +104,7 @@ export default class RepeatForSequence extends CompositeComponent {
     static returnStateVariableDefinitions() {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         const sequenceDefs = returnStandardSequenceStateVariableDefinitions();
@@ -284,7 +284,7 @@ export default class RepeatForSequence extends CompositeComponent {
             },
         };
 
-        // The number of items, its iterations (COLL-2, D41 decision 2).
+        // The number of items, its iterations (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numIterates",
             count: (numIterates) => numIterates ?? 0,
@@ -433,7 +433,7 @@ export default class RepeatForSequence extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAME-2, `IndexKind::of_content`).
+        // from its children (D27, NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );
@@ -822,7 +822,7 @@ async function addAndLinkAliasComponents(
         componentIdx: nComponents++,
         stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
         attributes: {},
-        // Not written by the author (NAME-3), so an index never reaches it:
+        // Not written by the author (NAMES-1.4), so an index never reaches it:
         // the resolver is told so (`_iterationAliases`, `addNodesToFlatFragment`)
         doenetAttributes: { iterationAliases: true },
         state: {},

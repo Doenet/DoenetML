@@ -534,7 +534,7 @@ export default class Point extends GraphicalComponent {
 
     // A child in error (an unknown tag, a constraint in error) is left out,
     // and reported where it is written: the point keeps its value, with no
-    // such constraint, rather than becoming the error itself (DIAG-5).
+    // such constraint, rather than becoming the error itself (DIAGNOSTICS-2.5).
     static leavesOutChildErrors = true;
 
     static returnChildGroups() {
@@ -722,7 +722,7 @@ export default class Point extends GraphicalComponent {
         // interval, `notCoordinatesKind`), so its coordinate is blank and
         // the point reports `doenet-i0053`: a vector whose `head` or `tail`
         // this point is gives no `doenet-w0008` for its count, one cause
-        // giving one diagnostic (DIAG-4, #2778)
+        // giving one diagnostic (DIAGNOSTICS-2.4, #2778)
         stateVariableDefinitions.coordsAreNotCoordinates = {
             returnDependencies: () => ({
                 coords: {
@@ -787,7 +787,7 @@ export default class Point extends GraphicalComponent {
                 // what the content gives is judged as its value is (D49
                 // decision 3, `contentDiagnosticsFromValue`): an info when
                 // it can change, a warning when the DoenetML decides it
-                // (DIAG-2)
+                // (DIAGNOSTICS-2.2)
                 contentSizeFromValue: {
                     dependencyType: "stateVariable",
                     variableName: "contentSizeFromValue",
@@ -1140,7 +1140,7 @@ export default class Point extends GraphicalComponent {
                 // dimension (D85 item 6)
                 let numSourceCoords;
                 // `coords` that isn't coordinates (an array, `[5,6]`) gives
-                // a blank coordinate, which takes no write (INT-1, #2778)
+                // a blank coordinate, which takes no write (INTERACTION-1.1, #2778)
                 let coordsBlank = false;
 
                 if (globalDependencyValues.coords !== null) {
@@ -1469,7 +1469,7 @@ export default class Point extends GraphicalComponent {
                     desiredStateVariableValues.coords,
                 );
 
-                // An edit can't change the point's dimension (INT-1, D85
+                // An edit can't change the point's dimension (INTERACTION-1.1, D85
                 // item 6): more or fewer coordinates snap back, rather than
                 // keeping the first ones. The forward direction still does
                 // (`<point coords="$m"/>` follows `m`).

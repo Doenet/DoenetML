@@ -60,7 +60,7 @@ pub enum Error {
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),
     /// An element's `extend` names a component of another type that the
-    /// build cannot make one of the element's type: a conversion REF-5
+    /// build cannot make one of the element's type: a conversion REFERENCES-2.2
     /// allows that it does not run yet, or a pair only the build sees.
     #[error(
         "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and this core cannot make one of it yet"
@@ -75,7 +75,7 @@ pub enum Error {
     },
     /// An element's `extend` names a component no chain of relations makes
     /// one of the element's type (ADR 0076 §3): which relation is missing,
-    /// and the form that works (DIAG-3).
+    /// and the form that works (DIAGNOSTICS-2.3).
     #[error(
         "cannot extend a <{referent_type}> (extend=\"${referent}\") as a <{component_type}>: a <{referent_type}> is not a <{component_type}>, and nothing it stands in as or converts to is one{hint}"
     )]
@@ -89,7 +89,7 @@ pub enum Error {
         /// The form that works, after `. `, or empty.
         hint: String,
     },
-    /// An input's `extend` names a value: an input is not its value (REF-5,
+    /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
     /// D26; the principles' `doenet-e0062`).
     #[error(
         "a <{component_type}> cannot be made from a <{referent_type}> (extend=\"${referent}\"): an input is not the value it holds. To edit ${referent}, write <{component_type} bindValueTo=\"${referent}\"/>; to start from its value, write <{component_type} prefill=\"${referent}\"/>"
@@ -152,7 +152,7 @@ pub enum Error {
     )]
     NotIndexable(String),
     /// A literal index that names none of the entries its referent is
-    /// written with: the reference can never give anything (D75; a
+    /// written with: the reference can never give anything (DIAGNOSTICS-2.7; a
     /// well-formedness check, ADR 0105 §3).
     #[error("'${display}[{entry}]' can never give anything: {referent} {has}")]
     NoEntry {
@@ -223,7 +223,7 @@ pub enum Error {
         types: String,
     },
     /// A `<list>`, `<sort>` or `<shuffle>` whose items share no type
-    /// (`doenet-e0076`, COLL-4).
+    /// (`doenet-e0076`, LISTS-2.5).
     #[error("a <{tag}> of items of more than one type: {kinds}")]
     ListKindsMix {
         /// The element's tag.

@@ -771,11 +771,11 @@ describe("Slider tag tests @group1", async () => {
     );
 
     // `items` is a list of the slider's type, decided by its written `type`
-    // (TYPE-1): it was declared one number while it held a list, so a
+    // (TYPES-2.1): it was declared one number while it held a list, so a
     // reference to it showed `NaN` (#2545)
     it(
         "the items of a slider are a list",
-        { tags: [...principle("TYPE-1"), "internal"] },
+        { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

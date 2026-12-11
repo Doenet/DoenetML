@@ -34,7 +34,7 @@ export type CompositeRange = {
     /**
      * The entries of a list component (`expandListChildren`): a list,
      * whatever its `asList`, which only says how the list is shown (D82,
-     * COMP-2). A `<math>` separates them as entries.
+     * LISTS-1.1). A `<math>` separates them as entries.
      */
     isList?: boolean;
     hidden?: boolean;

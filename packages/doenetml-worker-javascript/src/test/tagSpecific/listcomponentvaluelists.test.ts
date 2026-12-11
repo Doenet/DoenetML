@@ -116,12 +116,12 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    // A list of one is still many things (COLL-1): a single value in a text,
+    // A list of one is still many things (LISTS-1.3): a single value in a text,
     // a boolean, an attribute and an index, and in a math outside brackets a
     // type mismatch, a blank (D81 item 5, PR F decisions of #2509).
     it(
         "a list of one is a single value, but not in a math",
-        { tags: principle("COLL-1") },
+        { tags: principle("LISTS-1.3") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -596,7 +596,7 @@ describe("Value lists as list components @group4", async () => {
 
     it(
         "a copy of a list is its DoenetML pasted, whose references stay live",
-        { tags: principle("CPY-1", "CPY-3") },
+        { tags: principle("COPIES-1.1", "COPIES-1.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -633,7 +633,7 @@ describe("Value lists as list components @group4", async () => {
             // the copy has the named children of the list
             expect(await resolvePathToNodeIdx("c.h")).not.eq(-1);
 
-            // a reference in the list stays live in the copy (CPY-3)
+            // a reference in the list stays live in the copy (COPIES-1.4)
             await updateMathInputValue({
                 latex: "2",
                 componentIdx: await resolvePathToNodeIdx("mi"),
@@ -895,7 +895,7 @@ describe("Value lists as list components @group4", async () => {
 
     it(
         "the children of an extend of a list are reached through its name, before or after the extend, and stay linked",
-        { tags: principle("REF-8") },
+        { tags: principle("REFERENCES-1.10") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -950,7 +950,7 @@ describe("Value lists as list components @group4", async () => {
                 expect(idx, path).not.eq(-1);
                 expect(idx, path).not.eq(await resolvePathToNodeIdx(source));
             }
-            // and the name of the list it extends is not in it (NAME-3)
+            // and the name of the list it extends is not in it (NAMES-1.4)
             for (const path of ["e.l", "e2.e", "e2.l", "pe.pl"]) {
                 expect(await resolvePathToNodeIdx(path), path).eq(-1);
             }
@@ -1283,7 +1283,7 @@ describe("Value lists as list components @group4", async () => {
 
     it(
         "a copy of a list made after the reader changed it starts from its current values, through a reload",
-        { tags: principle("CPY-2") },
+        { tags: principle("COPIES-1.2") },
         async () => {
             const doenetML = `
     <mathList name="ml">x <math>y</math></mathList>
@@ -1330,7 +1330,7 @@ describe("Value lists as list components @group4", async () => {
                 core,
             });
 
-            // a copy made at load keeps what the list was then (CPY-2)
+            // a copy made at load keeps what the list was then (COPIES-1.2)
             const expected = {
                 "cc.p": "q, r | a, z | (1, 2), (7, 8)",
                 atLoad: "x, y",

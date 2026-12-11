@@ -1501,8 +1501,14 @@ describe("Conditional content tag tests @group2", async () => {
     });
 
     it(
-        "copy with invalid source gets expanded (DIAG-5, DIAG-7)",
-        { tags: [...principle("DIAG-5", "DIAG-7"), "changed:D75", "internal"] },
+        "copy with invalid source gets expanded (DIAGNOSTICS-2.5, DIAGNOSTICS-1.1)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.5", "DIAGNOSTICS-1.1"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1529,7 +1535,7 @@ describe("Conditional content tag tests @group2", async () => {
             );
 
             // `$nada` names nothing whatever the document does, so it is the
-            // error in its place, made with the case (D75)
+            // error in its place, made with the case (DIAGNOSTICS-2.7)
             const activeChildren =
                 stateVariables[await resolvePathToNodeIdx("s")].activeChildren;
             expect(activeChildren).eqls([

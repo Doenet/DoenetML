@@ -727,10 +727,10 @@ describe("SelectFromSequence tag tests @group4", async () => {
 
     it(
         "numToSelect and the range from an input are an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // What a selection chooses from can't come from an input
-            // (D39, SEL-1): an error at load in every variant, and the choice
+            // (D39, CHOICES-2.1): an error at load in every variant, and the choice
             // chooses nothing.
             const { core } = await createTestCore({
                 doenetML: `

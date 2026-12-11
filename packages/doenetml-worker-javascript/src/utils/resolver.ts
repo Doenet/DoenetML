@@ -52,7 +52,7 @@ export function addNodesToFlatFragment({
 
         // The `<setup>` a repeat adds to an iteration for its `valueName`
         // and `indexName` is not among what an index into the iteration
-        // selects (Rust, `ITERATION_ALIASES_ATTRIBUTE`, NAME-3).
+        // selects (Rust, `ITERATION_ALIASES_ATTRIBUTE`, NAMES-1.4).
         if ((comp as any).doenetAttributes?.iterationAliases) {
             flatElement.attributes.push({
                 type: "attribute",

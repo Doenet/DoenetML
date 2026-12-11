@@ -2,7 +2,7 @@
 
 Status: accepted 2026-10-16.
 Amended by ADR 0046: a reference that names nothing is the missing value,
-not an error on its element; since 2026-12-09 (D75) an error at the
+not an error on its element; since 2026-12-09 (DIAGNOSTICS-2.7) an error at the
 reference that boxes nothing. An error no longer always names a box: an
 attribute nothing reads (ADR 0021 as amended) and a reference that names
 nothing are errors whose element is built.
@@ -282,8 +282,8 @@ fails on that component's node, its owner's for a component the
 stamping made, and the compile boxes it as it boxes any element that
 cannot be built. Its readers are boxed in turn, the loop is broken, and
 the rest of the document renders. This is the DoenetML principles'
-DIAG-5 ("an error does not stop the rest of the document") and decision
-D14 ("every cycle is an error on the authored component, and the rest
+DIAGNOSTICS-2.5 ("an error does not stop the rest of the document") and decision
+DIAGNOSTICS-2.5 ("every cycle is an error on the authored component, and the rest
 renders"). A document with k cycles compiles k + 1 times, as with k
 boxes. Only a cycle through no component the author wrote still fails
 the load, reported with no node. Where the text above says a cycle is

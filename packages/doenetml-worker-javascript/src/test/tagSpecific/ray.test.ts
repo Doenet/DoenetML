@@ -3321,7 +3321,7 @@ describe("Ray Tag Tests @group1", function () {
 
     it(
         "change ray by binding to values",
-        { tags: principle("INT-1") },
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3403,7 +3403,7 @@ describe("Ray Tag Tests @group1", function () {
 
             // cannot change dimension through direction, endpoint or through,
             // of the ray or a copy: the edit snaps back, rather than keeping
-            // the first coordinates (INT-1, D85 item 6)
+            // the first coordinates (INTERACTION-1.1, D85 item 6)
             for (const [name, latex] of [
                 ["mivd", "(9,8,7)"],
                 ["mivt", "(-5,-6,-7)"],
@@ -3952,7 +3952,7 @@ describe("Ray Tag Tests @group1", function () {
         { tags: ["internal"] },
         async () => {
             // (`$nothing` named nothing here, which is now the error in its
-            // place, D75: an index from a value past the end names nothing now.)
+            // place, DIAGNOSTICS-2.7: an index from a value past the end names nothing now.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <pointList name="pl">(1,2) (3,4)</pointList><number name="five">5</number>

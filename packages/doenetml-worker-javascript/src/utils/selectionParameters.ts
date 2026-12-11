@@ -1,6 +1,6 @@
 /**
  * A random selection's parameters, compiled once and computed by one function
- * at load and when the document runs (D39, SEL-5, SEL-6).
+ * at load and when the document runs (D39, CHOICES-2.5, CHOICES-2.6).
  *
  * The load-time check (`utils/dast/choiceFeasibilityAtLoad.ts`) proves that a
  * selection can be made for every value its parameters can take. For that
@@ -41,7 +41,7 @@ import { textToMath } from "./valueFunctions/text";
  */
 export type ParameterValue = number | { symbolic: string; text?: true };
 
-/** The operations a template may hold (SEL-6). */
+/** The operations a template may hold (CHOICES-2.6). */
 export type ParameterOp =
     | "+"
     | "*"

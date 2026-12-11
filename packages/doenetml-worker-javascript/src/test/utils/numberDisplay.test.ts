@@ -6,7 +6,7 @@ import {
 } from "../../utils/numberDisplay";
 
 describe("numberDisplay utility @group4", () => {
-    it("returns expected formatter params", () => {
+    it("returns expected formatter params", { tags: ["internal"] }, () => {
         expect(
             buildNumberDisplayParameters({
                 padZeros: false,
@@ -30,55 +30,59 @@ describe("numberDisplay utility @group4", () => {
         });
     });
 
-    it("collects unresolved number-display attributes from list source chain", () => {
-        const leaf = {
-            attributes: {
-                fixed: { type: "unresolved", stateValues: { value: true } },
-                displayDigits: {
-                    type: "unresolved",
-                    stateValues: { value: 8 },
+    it(
+        "collects unresolved number-display attributes from list source chain",
+        { tags: ["internal"] },
+        () => {
+            const leaf = {
+                attributes: {
+                    fixed: { type: "unresolved", stateValues: { value: true } },
+                    displayDigits: {
+                        type: "unresolved",
+                        stateValues: { value: 8 },
+                    },
                 },
-            },
-            doenetAttributes: {
-                extendListViaComposite: 10,
-            },
-        };
-
-        const source = {
-            attributes: {
-                padZeros: {
-                    type: "unresolved",
-                    stateValues: { value: true },
+                doenetAttributes: {
+                    extendListViaComposite: 10,
                 },
-                displayDecimals: {
-                    type: "unresolved",
-                    stateValues: { value: 3 },
+            };
+
+            const source = {
+                attributes: {
+                    padZeros: {
+                        type: "unresolved",
+                        stateValues: { value: true },
+                    },
+                    displayDecimals: {
+                        type: "unresolved",
+                        stateValues: { value: 3 },
+                    },
                 },
-            },
-            doenetAttributes: {},
-        };
+                doenetAttributes: {},
+            };
 
-        const components = {
-            10: {
-                stateValues: {
-                    extendIdx: 20,
+            const components = {
+                10: {
+                    stateValues: {
+                        extendIdx: 20,
+                    },
                 },
-            },
-            20: source,
-        };
+                20: source,
+            };
 
-        const attrs: Record<string, any> =
-            gatherRawNumberDisplayFixedResponseAttributes(leaf, components);
+            const attrs: Record<string, any> =
+                gatherRawNumberDisplayFixedResponseAttributes(leaf, components);
 
-        expect(Object.keys(attrs).sort()).eqls([
-            "displayDigits",
-            "fixed",
-            "padZeros",
-        ]);
-        expect(attrs.displayDigits.type).eq("unresolved");
-        expect(attrs.fixed.type).eq("unresolved");
-        expect(attrs.padZeros.type).eq("unresolved");
-    });
+            expect(Object.keys(attrs).sort()).eqls([
+                "displayDigits",
+                "fixed",
+                "padZeros",
+            ]);
+            expect(attrs.displayDigits.type).eq("unresolved");
+            expect(attrs.fixed.type).eq("unresolved");
+            expect(attrs.padZeros.type).eq("unresolved");
+        },
+    );
 
     it(
         "adds shadow attributes from source public SV descriptions",

@@ -12,7 +12,7 @@ import {
 
 export default class Row extends BaseComponent {
     static componentType = "row";
-    // Content, one type with all content (COLL-4, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
 
     // `<row>` is also accepted inside `<matrix>`, where it sugars into

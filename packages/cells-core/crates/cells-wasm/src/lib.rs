@@ -929,7 +929,7 @@ impl Core {
         serde_json::to_string(self.doc.diagnostics()).unwrap()
     }
 
-    /// Where each error's box shows in the rendered document (DIAG-8), as a
+    /// Where each error's box shows in the rendered document (DIAGNOSTICS-1.2), as a
     /// JSON array of `{diagnostic, at, place}`: the error by its index in
     /// `diagnostics_json`, the component, and `instead`, `before` or
     /// `after` it. An error an `_error` component shows has none.
@@ -994,7 +994,7 @@ mod tests {
         assert!(a11y["node"].is_number());
         let err = &list[1];
         // A reference the DoenetML proves names nothing is an error at the
-        // reference, which boxes nothing (D75).
+        // reference, which boxes nothing (DIAGNOSTICS-2.7).
         assert_eq!(err["kind"], "error");
         assert_eq!(err["code"], "doenet-w0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));

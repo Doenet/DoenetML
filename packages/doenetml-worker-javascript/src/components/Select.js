@@ -216,7 +216,7 @@ export default class Select extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.variants = {
@@ -492,7 +492,7 @@ export default class Select extends CompositeComponent {
         /** The selection a select makes itself, given no choices. */
         function selectFreshIndices(dependencyValues) {
             // What its literals decide was decided when the document loaded,
-            // and reported then, wherever the select is (DIAG-7): it is
+            // and reported then, wherever the select is (DIAGNOSTICS-1.1): it is
             // taken from the mark, so it is the same error, kept once, and
             // the select selects nothing.
             const atLoad = dependencyValues.choiceErrorAtLoad;
@@ -771,7 +771,7 @@ export default class Select extends CompositeComponent {
             },
         };
 
-        // The number of items, its picks (COLL-2, D41 decision 2).
+        // The number of items, its picks (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "selectedIndices",
         });
@@ -852,7 +852,7 @@ export default class Select extends CompositeComponent {
                 // What made the pick, for the warning of an index after it.
                 // An index after the pick passes to its content when that is
                 // one component, and otherwise names nothing, as the resolver
-                // decides from its children (D27, NAME-2,
+                // decides from its children (D27, NAMES-1.3,
                 // `IndexKind::of_content`).
                 attributes: {
                     _instanceOf: instanceOfAttribute(component.componentType),

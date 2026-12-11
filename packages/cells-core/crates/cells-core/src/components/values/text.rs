@@ -140,7 +140,7 @@ fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Sour
 }
 
 /// Reference `p`, read as `kind`, shown as a text through a hidden port of
-/// `wiring` (REF-5, ADR 0064 §3): a number as shown, a boolean as `true`
+/// `wiring` (REFERENCES-2.2, ADR 0064 §3): a number as shown, a boolean as `true`
 /// or `false` (D68), a math as its expression prints, a point's or a
 /// vector's coordinates as the tuple they are, `(1, 2)` (ADR 0064 §2).
 /// `None` for a text, which is itself, and for what has no text.

@@ -14,10 +14,10 @@ vi.mock("hyperformula");
 
 /**
  * D42: an `<award>` or a `<choice>` can only be copied. Its state records the
- * last submission of the answer or choice input holding it (ANS-1), so an
+ * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (sharing that record) and a `copyWithState` (starting from
  * another's) are an error at load (`doenet-e0078`), shown in place of the
- * award or choice. A `copy` writes it again here (D33, CPY-1).
+ * award or choice. A `copy` writes it again here (D33, COPIES-1.1).
  */
 describe("An award or a choice can only be copied (D42) @group4", () => {
     async function load(doenetML: string) {
@@ -147,7 +147,7 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
 
     it(
         "a copied award gives credit from its own answer's submission",
-        { tags: principle("CPY-1", "ANS-1") },
+        { tags: principle("COPIES-1.1", "ANSWERS-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await load(
                 `${awardSetup}<mathInput name="mi2"/>
@@ -189,7 +189,7 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
 
     it(
         "a copied choice is selected and submitted in its own choice input",
-        { tags: principle("CPY-1", "ANS-1") },
+        { tags: principle("COPIES-1.1", "ANSWERS-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await load(`
             <answer name="a1"><choiceInput name="ci1"><choice name="cat" credit="1">meow</choice><choice>woof</choice></choiceInput></answer>
@@ -226,12 +226,12 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
 
 /**
  * An `<answer>` decides from its awards whether to add an input, and of which
- * type. A copied award is its source written in place (CPY-1), so the answer
+ * type. A copied award is its source written in place (COPIES-1.1), so the answer
  * decides as it does for the award written out (#2531).
  */
 describe(
     "An answer holding a copied award adds the input the written-out award gets @group4",
-    { tags: principle("CPY-1") },
+    { tags: principle("COPIES-1.1") },
     () => {
         async function inputsOf(doenetML: string) {
             const { core } = await createTestCore({ doenetML });

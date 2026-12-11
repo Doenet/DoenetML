@@ -8,8 +8,8 @@ export default class ControlVectors extends VectorListComponent {
     // (`bindValueTo="$cv.direction"`).
     static attributesAreProperties = true;
 
-    // Not a collection (COLL-1), though built on `<vectorList>`'s code
-    // (COMP-4): a `copy` given vectors replaces its source's, as an
+    // Not a collection (LISTS-1.3), though built on `<vectorList>`'s code
+    // (LISTS-2.2): a `copy` given vectors replaces its source's, as an
     // object's (D78 decision 2), rather than adding to them.
     static holdsItems = false;
 

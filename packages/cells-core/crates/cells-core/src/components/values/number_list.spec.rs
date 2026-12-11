@@ -102,7 +102,7 @@ spec! {
         }
     }
 
-    // In a list a missing entry is a blank entry (VAL-5, D40; ADR 0046).
+    // In a list a missing entry is a blank entry (VALUES-1.2, D40; ADR 0046).
     case "an entry past the end of a list is a blank entry" {
         doenet r#"<list type="number" name="a">7 8</list>
                   <list type="number" name="l">$a[1] $a[5] 9</list>"#;

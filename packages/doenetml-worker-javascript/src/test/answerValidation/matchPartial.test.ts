@@ -339,7 +339,7 @@ describe("match partial validation tests @group2", async () => {
 
     it(
         "match set, a lone value getting no partial credit",
-        { tags: ["changed:D89"] },
+        { tags: ["changed"] },
         async () => {
             const doenetML = `
   <mathInput name="resp" />

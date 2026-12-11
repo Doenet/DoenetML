@@ -1,8 +1,8 @@
 /**
  * Whether part of a component is decided by the DoenetML alone, rather than
- * by values that can change (D35, D38).
+ * by values that can change (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1).
  *
- * DIAG-2: a diagnostic's level follows where its condition comes from. A
+ * DIAGNOSTICS-2.2: a diagnostic's level follows where its condition comes from. A
  * condition caused by what the author wrote (literals, the structure of the
  * document) is a warning or an error; one caused by values that can change
  * (inputs, a random choice, the active case, what a reader can write to) is
@@ -13,7 +13,7 @@
  * decided by the DoenetML, so its condition is a warning, and one to a
  * component that can change (an input, or a point a reader drags) is not.
  *
- * DIAG-7: an error depends only on the DoenetML, so a select's failure to
+ * DIAGNOSTICS-1.1: an error depends only on the DoenetML, so a select's failure to
  * select is an error only when what decides it cannot change
  * (`selectErrors.ts`).
  */
@@ -67,7 +67,7 @@ export function changeContext(core: {
 /**
  * A {@link ChangeContext} that asks of a point's, a vector's or another
  * graphical object's dimension, not its value, whether it can change, with
- * nothing found yet. No edit changes such an object's dimension (INT-1,
+ * nothing found yet. No edit changes such an object's dimension (INTERACTION-1.1,
  * D85 item 6), so a reader who drags or writes to one (`ctx.writable`, an
  * action) changes its value but not its dimension: what it is made from
  * decides that (its coordinates, what it extends). `<point coords="$P"/>`,
@@ -75,14 +75,14 @@ export function changeContext(core: {
  * written with literals have a dimension the DoenetML decides, though a
  * reader drags `P` and `V`; `<point coords="$mi"/>`, with `mi` an input,
  * does not. For the level of a write refused for giving such an object
- * another dimension (DIAG-2, #2775).
+ * another dimension (DIAGNOSTICS-2.2, #2775).
  *
  * A function's dimension is its number of inputs, which no drag or write to
  * it changes either (dragging a function in a graph, or a point it passes
  * through, changes its values): so the count of arguments a function takes,
  * and the count it is given (`$$f($P)` is one argument however `P` is
  * dragged), are asked this way, for the level of a call given another
- * number of arguments (`doenet-w0249`, DIAG-2, #2794).
+ * number of arguments (`doenet-w0249`, DIAGNOSTICS-2.2, #2794).
  */
 export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
     return { ...ctx, memo: new Map(), dimension: true };
@@ -91,7 +91,7 @@ export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
 /**
  * Whether the live `component` is a graphical object with a dimension (a
  * point, a vector, a polygon, a circle), or a function, whose number of
- * inputs is its dimension, which no edit changes (INT-1): asked by
+ * inputs is its dimension, which no edit changes (INTERACTION-1.1): asked by
  * {@link dimensionChangeContext}.
  */
 function keepsItsDimension(component: any, componentInfoObjects: any): boolean {
@@ -440,7 +440,7 @@ function replacementsCanChange(
  * `g`'s math) is the component it copies wherever that reference is
  * written, so for it this asks only what `branchCanChange` asks of where
  * the reference is: a case whose choice can change, or a reference that can
- * name something else, not the pick of a `<select>` (SEL-8), as for the
+ * name something else, not the pick of a `<select>` (CHOICES-2.8), as for the
  * component a value reference (`$m` in an option) reads (#2520 item 4).
  */
 function madeByReferenceCanChange(component: any, ctx: ChangeContext): boolean {
@@ -461,7 +461,7 @@ function madeByReferenceCanChange(component: any, ctx: ChangeContext): boolean {
  * shuffle holds. Which of it is shown can change (the active case, the
  * option picked, the number of iterations), but what is written in it is
  * the author's wherever it is shown, so a literal in it is decided by the
- * DoenetML (DIAG-2, SEL-8, #2506). A value in it that can change, such as
+ * DoenetML (DIAGNOSTICS-2.2, CHOICES-2.8, #2506). A value in it that can change, such as
  * `$v` of a repeat over an input, is found where it is read.
  */
 const HOLD_WRITTEN_CONTENT = new Set([
@@ -514,11 +514,11 @@ function writtenInPlaceCanChange(component: any, ctx: ChangeContext): boolean {
  * several components that an index comes after (`doenet-w0188`), or a
  * repeat with fewer iterations than an index (`doenet-w0181`), is an info
  * while it lasts when the reference can come to reach other content
- * (DIAG-2, #2506).
+ * (DIAGNOSTICS-2.2, #2506).
  *
  * What an iteration of a repeat holds is made from the same template as
  * every other. What a `<select>` picked is the content of an option the
- * author wrote, which SEL-8 checks whether picked or not, and a pick doesn't
+ * author wrote, which CHOICES-2.8 checks whether picked or not, and a pick doesn't
  * change as a reader works, so neither counts here.
  */
 export function branchCanChange(component: any, ctx: ChangeContext): boolean {
@@ -978,7 +978,7 @@ function typesStoodFor(child: any): string[] {
 
 /**
  * The level of a diagnostic whose condition is a value of what
- * `decidedByDoenetML` describes (DIAG-2): a warning when the value is
+ * `decidedByDoenetML` describes (DIAGNOSTICS-2.2): a warning when the value is
  * decided by the DoenetML, so the author should change it, and an info when
  * it can change, so the diagnostic only explains why part of the document is
  * missing or degenerate now.

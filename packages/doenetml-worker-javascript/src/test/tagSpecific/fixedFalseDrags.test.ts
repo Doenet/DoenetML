@@ -596,53 +596,48 @@ describe("Dragging points at values that are not fixed @group3", async () => {
         },
     );
 
-    it(
-        "a math or letters repeat's value takes a value written to it with fixed=false",
-        { tags: ["internal"] },
-        async () => {
-            const cases = [
-                {
-                    repeat: `<repeatForSequence name="r" type="math" from="x" step="y" length="3" valueName="v"FIXED><math>$v</math></repeatForSequence>`,
-                    input: `<mathInput name="in" bindValueTo="$r[2]" />`,
-                    write: (core: any, componentIdx: number) =>
-                        updateMathInputValue({
-                            latex: "z",
-                            componentIdx,
-                            core,
-                        }),
-                    expected: "x, z, x + 2 y",
-                },
-                {
-                    repeat: `<repeatForSequence name="r" type="letters" from="a" to="c" valueName="v"FIXED><text>$v</text></repeatForSequence>`,
-                    input: `<textInput name="in" bindValueTo="$r[2]" />`,
-                    write: (core: any, componentIdx: number) =>
-                        updateTextInputValue({
-                            text: "zz",
-                            componentIdx,
-                            core,
-                        }),
-                    expected: "a, zz, c",
-                },
-            ];
-            for (const { repeat: template, input, write, expected } of cases) {
-                for (const { repeat } of notFixed(template)) {
-                    const doenetML = `<p name="p">${repeat}</p>${input}`;
-                    const text = await compare({
-                        doenetML,
-                        act: async (core, resolvePathToNodeIdx) => {
-                            await write(core, await resolvePathToNodeIdx("in"));
-                            const stateVariables =
-                                await core.returnAllStateVariables(false, true);
-                            return stateVariables[
-                                await resolvePathToNodeIdx("p")
-                            ].stateValues.text;
-                        },
-                    });
-                    expect(text, doenetML).eq(expected);
-                }
+    it("a math or letters repeat's value takes a value written to it with fixed=false", async () => {
+        const cases = [
+            {
+                repeat: `<repeatForSequence name="r" type="math" from="x" step="y" length="3" valueName="v"FIXED><math>$v</math></repeatForSequence>`,
+                input: `<mathInput name="in" bindValueTo="$r[2]" />`,
+                write: (core: any, componentIdx: number) =>
+                    updateMathInputValue({
+                        latex: "z",
+                        componentIdx,
+                        core,
+                    }),
+                expected: "x, z, x + 2 y",
+            },
+            {
+                repeat: `<repeatForSequence name="r" type="letters" from="a" to="c" valueName="v"FIXED><text>$v</text></repeatForSequence>`,
+                input: `<textInput name="in" bindValueTo="$r[2]" />`,
+                write: (core: any, componentIdx: number) =>
+                    updateTextInputValue({
+                        text: "zz",
+                        componentIdx,
+                        core,
+                    }),
+                expected: "a, zz, c",
+            },
+        ];
+        for (const { repeat: template, input, write, expected } of cases) {
+            for (const { repeat } of notFixed(template)) {
+                const doenetML = `<p name="p">${repeat}</p>${input}`;
+                const text = await compare({
+                    doenetML,
+                    act: async (core, resolvePathToNodeIdx) => {
+                        await write(core, await resolvePathToNodeIdx("in"));
+                        const stateVariables =
+                            await core.returnAllStateVariables(false, true);
+                        return stateVariables[await resolvePathToNodeIdx("p")]
+                            .stateValues.text;
+                    },
+                });
+                expect(text, doenetML).eq(expected);
             }
-        },
-    );
+        }
+    });
 
     it(
         "a template's own fixed does not reach the repeat's value",

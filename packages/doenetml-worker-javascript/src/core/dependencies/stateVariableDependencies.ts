@@ -281,7 +281,7 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
         nextPart = unresolvedPath.shift();
 
         // `numItems` after a property holding several values (`$P.xs`,
-        // `$poly.vertices`), which is a list (D46 part 1 item 3, COLL-2):
+        // `$poly.vertices`), which is a list (D46 part 1 item 3, LISTS-2.3):
         // the count of its items, read from a variable made for it.
         if (
             nextPart?.name === "numItems" &&

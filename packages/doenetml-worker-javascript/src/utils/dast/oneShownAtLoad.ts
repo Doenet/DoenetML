@@ -1,6 +1,6 @@
 /**
  * One definition, at load, of what stands for one thing it shows or holds
- * (D72 item 5, COLL-1, COLL-3), read by every pass that asks:
+ * (D72 item 5, LISTS-1.3, LISTS-2.4), read by every pass that asks:
  *
  * - **a one-shown-thing** ({@link isOneShownThingAtLoad}): a
  *   `<conditionalContent>` (also written with `copy` or `extend`), and a
@@ -10,10 +10,10 @@
  *   `<sampleRandomNumbers>` likewise with `numSamples`), or one written with
  *   `copy` or `extend` and no count of its own whose source picks one,
  *   through a chain of copies. A count written as another literal, or as a
- *   reference, makes a collection (COLL-1): it is not decided by how many
+ *   reference, makes a collection (LISTS-1.3): it is not decided by how many
  *   it picks as the document runs;
  * - **a wrapper of one** ({@link isWrapperOfOneAtLoad}): a `<group>` whose
- *   written content is one component (COLL-3). A group of several is not
+ *   written content is one component (LISTS-2.4). A group of several is not
  *   one.
  *
  * Read by the description of a collection (`collectionsAtLoad.ts`,
@@ -64,7 +64,7 @@ export function pickAttributeOf(
 /**
  * Whether `node` is a chooser or sampler written to pick one (`<select>`,
  * `<selectFromSequence>`, … with no `numToSelect` or `numSamples`, or one
- * written as a literal `1`), which is not a collection (D72, COLL-1): it
+ * written as a literal `1`), which is not a collection (D72, LISTS-1.3): it
  * stands for what it picks, so an index after it reaches into the pick, and
  * it has no `numItems`. A tag written with `extend` or `copy` is left out,
  * as the resolver leaves it out (`branch_container_kind` in Rust): it picks
@@ -135,7 +135,7 @@ export function literalText(attribute: SerializedAttribute | undefined) {
 }
 
 /**
- * An attribute of `component`, matched exactly (NAME-0, D51): one written
+ * An attribute of `component`, matched exactly (NAMES-1.1, D51): one written
  * in another case was given the component's spelling before the document
  * loads (`doenet-w0197`), or is an attribute the component doesn't have.
  */
@@ -148,8 +148,8 @@ export function attributeOf(component: SerializedComponent, name: string) {
  * Whether `node`, a tag written with `copy` or `extend` of a chooser or
  * sampler (a `_copy` making one), picks one: its own `numToSelect` or
  * `numSamples` written as a literal `1`, or, with none written, what it
- * copies picks one (an extend is the same chooser, REF-7; a copy without one
- * takes its source's, CPY-1). `componentAt` finds the component a reference
+ * copies picks one (an extend is the same chooser, REFERENCES-1.9; a copy without one
+ * takes its source's, COPIES-1.1). `componentAt` finds the component a reference
  * resolved to. The resolver can't see the source's attribute
  * (`branch_container_kind` in Rust), but the DoenetML decides it.
  */
@@ -229,7 +229,7 @@ export function isOneShownThingAtLoad(
 }
 
 /**
- * Whether `node` is a wrapper of one (COLL-3): a `<group>` whose written
+ * Whether `node` is a wrapper of one (LISTS-2.4): a `<group>` whose written
  * content is one component or one piece of text, not counting blank text or
  * a `<setup>` (as `componentsOfWrapper` counts what it holds). A group of
  * several is not one. A group written with `copy` or `extend` is a

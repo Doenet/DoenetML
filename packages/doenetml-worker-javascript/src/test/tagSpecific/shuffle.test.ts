@@ -1109,7 +1109,7 @@ describe("Shuffle tag tests @group1", async () => {
             const sfs = `<selectFromSequence from="1" to="1000"/>`;
             const cases: { shuffle: string; names: string[] }[] = [
                 {
-                    // groups of two, each moved as one item (COLL-4)
+                    // groups of two, each moved as one item (LISTS-2.5)
                     shuffle: `<shuffle name="sh"><group><p name="a">${sfs}</p><p name="b">${sfs}</p></group><group><p name="c">${sfs}</p><p name="d">${sfs}</p></group><group><p name="e">${sfs}</p><p name="f">${sfs}</p></group></shuffle>`,
                     names: ["a", "b", "c", "d", "e", "f"],
                 },
@@ -1125,7 +1125,7 @@ describe("Shuffle tag tests @group1", async () => {
                 },
                 {
                     // random components written directly as items (of one type,
-                    // COLL-4)
+                    // LISTS-2.5)
                     shuffle: `<shuffle name="sh"><selectFromSequence name="a" from="1" to="1000"/><selectFromSequence name="z" from="1" to="1000"/><selectFromSequence name="c" from="1" to="1000"/></shuffle>`,
                     names: ["a", "z", "c"],
                 },

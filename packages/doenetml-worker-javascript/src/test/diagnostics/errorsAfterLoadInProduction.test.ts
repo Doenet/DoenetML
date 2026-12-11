@@ -15,11 +15,11 @@ vi.mock("hyperformula");
 // list holds one entry is not decided at load (`doenet-e0064`,
 // `listEntryCountAtLoad.ts`). It is made only after an
 // interaction, so it reports its error then: an error after load, which
-// DIAG-7 forbids, standing in here for any such bug.
+// DIAGNOSTICS-1.1 forbids, standing in here for any such bug.
 /**
  * In production (`errorsAfterLoad: "warn"`), an error reported after load is
  * a warning, and the component in error is missing (`＿`) rather than an
- * error box, so a reader never sees an error appear (DIAG-7,
+ * error box, so a reader never sees an error appear (DIAGNOSTICS-1.1,
  * `missingInPlaceOfErrorAfterLoad`). That holds also when the composite that
  * makes the `_error` reports its error first, and each time it is made.
  */
@@ -57,7 +57,7 @@ describe("An error after load in production @group4", () => {
 
     it(
         "is a warning, with the component missing",
-        { tags: [...principle("DIAG-7"), "internal"] },
+        { tags: [...principle("DIAGNOSTICS-1.1"), "internal"] },
         async () => {
             const { core, show, shown } = await setup("warn");
             expect(getDiagnosticsByType(core).errors).eqls([]);

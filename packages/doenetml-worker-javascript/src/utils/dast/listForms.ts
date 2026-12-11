@@ -16,7 +16,7 @@ import { serializedAttributeComponent } from "../literalAttribute";
  *   of the types of `REORDERED_LIST_BASES`, or a list of them: an authored
  *   component, the text its sugar split into such components, a reference
  *   whose type the document gives, a list component, or a `<group>` of
- *   one such child (a group of several is moved as one item, COLL-4);
+ *   one such child (a group of several is moved as one item, LISTS-2.5);
  * - and none is an `extend` or `copy`, or takes an attribute the list does
  *   not (`sortByProp`, or, for a `<collect>`, one it would pass on to the
  *   copies it makes, other than the display settings and `hide`).
@@ -58,7 +58,7 @@ const LIST_FORMS: Record<string, string> = {
 
 /**
  * The attributes that each composite can have as a list: those of the list
- * form that mean what they meant on the composite. Matched exactly (NAME-0,
+ * form that mean what they meant on the composite. Matched exactly (NAMES-1.1,
  * D51), as an attribute in another case was given the component's spelling
  * before the document loads.
  */
@@ -129,7 +129,7 @@ const LIST_FORM_COPY_ATTRIBUTES: Record<string, Set<string>> = {
 
 /**
  * Disable the pass, to compare a document with its `<collect>`, `<sort>` and
- * `<shuffle>` built as lists and as composites in tests (COMP-4).
+ * `<shuffle>` built as lists and as composites in tests (LISTS-2.2).
  */
 let listFormsEnabled = true;
 export function setListFormsEnabled(enabled: boolean) {
@@ -534,7 +534,7 @@ export function decideListForms({
      * an `extend` or `copy` and sets nothing but its name and `hide`
      * qualifies, so that a hidden group hides its entries in the list as it
      * hides them anywhere else (#2390). A group of several components is not
-     * flattened (COLL-4): a `<shuffle>` moves it as one item, which the
+     * flattened (LISTS-2.5): a `<shuffle>` moves it as one item, which the
      * composite does, and a `<sort>` of it is an error.
      */
     function groupValueType(

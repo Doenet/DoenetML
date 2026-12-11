@@ -19,36 +19,43 @@ import {
  * on which any math-expression method throws.
  */
 describe("Essential math values after a reload @group4", async () => {
-    it("every essential state variable whose default is a math-expression has a set", async () => {
-        const all = ComponentTypes.allComponentClasses() as Record<string, any>;
-        const missing = new Set<string>();
-        let numChecked = 0;
-        for (const [componentType, componentClass] of Object.entries(all)) {
-            const definitions =
-                componentClass.returnStateVariableDefinitions?.() ?? {};
-            for (const [varName, definition] of Object.entries<any>(
-                definitions,
-            )) {
-                if (!definition.hasEssential) {
-                    continue;
-                }
-                const defaultValue = definition.defaultValueByArrayKey
-                    ? definition.defaultValueByArrayKey("0")
-                    : definition.defaultValue;
-                if (!(defaultValue instanceof me.class)) {
-                    continue;
-                }
-                numChecked++;
-                if (!definition.set) {
-                    missing.add(`${componentType}.${varName}`);
+    it(
+        "every essential state variable whose default is a math-expression has a set",
+        { tags: ["internal"] },
+        async () => {
+            const all = ComponentTypes.allComponentClasses() as Record<
+                string,
+                any
+            >;
+            const missing = new Set<string>();
+            let numChecked = 0;
+            for (const [componentType, componentClass] of Object.entries(all)) {
+                const definitions =
+                    componentClass.returnStateVariableDefinitions?.() ?? {};
+                for (const [varName, definition] of Object.entries<any>(
+                    definitions,
+                )) {
+                    if (!definition.hasEssential) {
+                        continue;
+                    }
+                    const defaultValue = definition.defaultValueByArrayKey
+                        ? definition.defaultValueByArrayKey("0")
+                        : definition.defaultValue;
+                    if (!(defaultValue instanceof me.class)) {
+                        continue;
+                    }
+                    numChecked++;
+                    if (!definition.set) {
+                        missing.add(`${componentType}.${varName}`);
+                    }
                 }
             }
-        }
 
-        // the scan is the load-bearing half, so check it found something
-        expect(numChecked).toBeGreaterThan(50);
-        expect([...missing]).eqls([]);
-    });
+            // the scan is the load-bearing half, so check it found something
+            expect(numChecked).toBeGreaterThan(50);
+            expect([...missing]).eqls([]);
+        },
+    );
 
     async function dragSaveAndReload({
         doenetML,

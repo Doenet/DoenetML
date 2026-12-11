@@ -1171,16 +1171,14 @@ export async function replaceCompositeChildren({
             if (child.isExpanded) {
                 parent.compositeReplacementActiveRange.push({
                     compositeIdx: child.componentIdx,
-                    compositeName:
-                        core.rootNames?.[child.componentIdx] ??
-                        "_id_" + child.componentIdx.toString(),
+                    compositeName: core.getRendererId(child),
                     extendIdx: await child.stateValues.extendIdx,
                     unresolvedPath: await child.stateValues.unresolvedPath,
                     firstInd: childInd,
                     lastInd: childInd + replacements.length - 1,
                     asList: await child.stateValues.asList,
                     // a composite whose replacements are a list, whatever
-                    // its `asList` (D82, COMP-2)
+                    // its `asList` (D82, LISTS-1.1)
                     ...(child.constructor.replacementsAreAList
                         ? { isList: true }
                         : {}),
@@ -1253,7 +1251,7 @@ export async function replaceCompositeChildren({
  * Whether `component` shows an `_error` child: a container that displays
  * its children's errors (`canDisplayChildErrors`), or a `<graph>`, which
  * leaves a child in error out of what it draws and shows it below its
- * board (`leavesOutChildErrors`, DIAG-5), so that an error a composite in
+ * board (`leavesOutChildErrors`, DIAGNOSTICS-2.5), so that an error a composite in
  * a graph produces is shown below the graph, as one written there is.
  */
 function showsChildErrors(core: Core, component: any) {
@@ -1434,7 +1432,7 @@ export async function changeInactiveComponentAndDescendants({
  * of the replacements keeps the list, commas and all.
  * `stopAtWrappersOfSeveral` does the same for a wrapper holding several
  * components ({@link isWrapperOfSeveral}), which a property is not passed
- * into (D41 decision 3, COLL-3); it is still recorded among
+ * into (D41 decision 3, LISTS-2.4); it is still recorded among
  * `compositesFound`, so a change of what it holds is followed.
  */
 export function recursivelyReplaceCompositesWithReplacements({

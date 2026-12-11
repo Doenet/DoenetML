@@ -10728,9 +10728,12 @@ describe("Math operator tests @group2", async () => {
     // #2207: a complex `<number>` made a numeric operator do JavaScript
     // arithmetic on an object (`[object Object]1`, `NaN`), and a sum of one
     // stopped the document.
-    it("operators on complex numbers compute as on the same maths", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "operators on complex numbers compute as on the same maths",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <numberList name="l">2+3i 1</numberList>
       <sum name="sumN"><number>2+3i</number><number>1</number></sum>
       <sum name="sumM"><math>2+3i</math><math>1</math></sum>
@@ -10752,52 +10755,57 @@ describe("Math operator tests @group2", async () => {
       <sum name="sumForceNumeric" forceNumeric><number>2+3i</number><number>1</number></sum>
       <p name="after">The rest renders.</p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
 
-        expect((await sv("after")).text).eq("The rest renders.");
+            expect((await sv("after")).text).eq("The rest renders.");
 
-        for (const [n, m] of [
-            ["sumN", "sumM"],
-            ["sumSqrtN", "sumSqrtM"],
-            ["sumListN", "sumM"],
-            ["sumOneN", "sumOneM"],
-            ["sumRepeatN", "sumRepeatM"],
-            ["productN", "productM"],
-            ["meanN", "meanM"],
-        ]) {
-            const nValue = (await sv(n)).value;
-            const mValue = (await sv(m)).value;
-            expect(
-                nValue.equals(mValue),
-                `${n}: ${JSON.stringify(nValue.tree)} vs ${JSON.stringify(mValue.tree)}`,
-            ).eq(true);
-            expect((await sv(n)).text, n).not.contains("object");
-            expect((await sv(n)).text, n).not.contains("NaN");
-        }
-        expect((await sv("sumN")).value.evaluate_to_constant()).eqls(
-            me.fromText("3+3i").evaluate_to_constant(),
-        );
+            for (const [n, m] of [
+                ["sumN", "sumM"],
+                ["sumSqrtN", "sumSqrtM"],
+                ["sumListN", "sumM"],
+                ["sumOneN", "sumOneM"],
+                ["sumRepeatN", "sumRepeatM"],
+                ["productN", "productM"],
+                ["meanN", "meanM"],
+            ]) {
+                const nValue = (await sv(n)).value;
+                const mValue = (await sv(m)).value;
+                expect(
+                    nValue.equals(mValue),
+                    `${n}: ${JSON.stringify(nValue.tree)} vs ${JSON.stringify(mValue.tree)}`,
+                ).eq(true);
+                expect((await sv(n)).text, n).not.contains("object");
+                expect((await sv(n)).text, n).not.contains("NaN");
+            }
+            expect((await sv("sumN")).value.evaluate_to_constant()).eqls(
+                me.fromText("3+3i").evaluate_to_constant(),
+            );
 
-        const cumN = (await sv("cumN")).operatorResults;
-        const cumM = (await sv("cumM")).operatorResults;
-        expect(cumN.length).eq(2);
-        for (const [i, v] of cumN.entries()) {
-            expect(v.equals(cumM[i]), `cumN[${i}]`).eq(true);
-        }
+            const cumN = (await sv("cumN")).operatorResults;
+            const cumM = (await sv("cumM")).operatorResults;
+            expect(cumN.length).eq(2);
+            for (const [i, v] of cumN.entries()) {
+                expect(v.equals(cumM[i]), `cumN[${i}]`).eq(true);
+            }
 
-        // real numbers are still summed numerically
-        expect((await sv("sumReal")).value.tree).eq(3);
-        expect((await sv("sumReal")).isNumericOperator).eq(true);
-        expect((await sv("sumN")).isNumericOperator).eq(false);
+            // real numbers are still summed numerically
+            expect((await sv("sumReal")).value.tree).eq(3);
+            expect((await sv("sumReal")).isNumericOperator).eq(true);
+            expect((await sv("sumN")).isNumericOperator).eq(false);
 
-        // forced numeric, a complex number has no real value
-        expect((await sv("sumForceNumeric")).text).eq("NaN");
+            // forced numeric, a complex number has no real value
+            expect((await sv("sumForceNumeric")).text).eq("NaN");
 
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 });

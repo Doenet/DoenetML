@@ -33,11 +33,11 @@ pub enum Want {
     /// A value of the type, which a reference may give: a point's `x` a
     /// number, `hide` a boolean. [`PropType::ByElement`] is a type the
     /// element decides (a list's entries by its `type`, a sort's by its
-    /// items, one type across them, COLL-4).
+    /// items, one type across them, LISTS-2.5).
     Value(PropType),
     /// A literal of the type, written in the source and read at load: a
     /// setting (`simplify`, `numVertices="5"`, `type="text"`), never a
-    /// reference (TYPE-1).
+    /// reference (TYPES-2.1).
     Literal(ComponentType),
     /// The type another place of the element wants (D54): an
     /// `<updateValue>`'s `newValue` its `target`'s.
@@ -67,7 +67,7 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
     (C::UpdateValue, Place::Attr("target"), Want::Component(&[])),
     // An answer compares what its inputs are, and an award holds a value
     // of what its answer compares (D55); a literal `type` names it
-    // instead (TYPE-5).
+    // instead (TYPES-2.5).
     (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
     (C::Award, Place::Children, Want::SameAs(Place::Owner)),
     // `simplify="full"`, `expand`: a keyword, or on.

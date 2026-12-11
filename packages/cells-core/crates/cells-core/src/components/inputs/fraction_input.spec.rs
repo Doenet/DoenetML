@@ -85,7 +85,7 @@ spec! {
     }
 
     // An element child binds it as a reference to the element would
-    // (ADR 0113, COMP-1), and a box typed into writes through it.
+    // (ADR 0113, PLACEMENT-1.1), and a box typed into writes through it.
     case "a math child binds it as a reference does" {
         doenet r#"<fractionInput name="fi"><math name="m">2/3</math></fractionInput>"#;
         expect { "fi.numerator" = "2", "fi.denominator" = "3" }

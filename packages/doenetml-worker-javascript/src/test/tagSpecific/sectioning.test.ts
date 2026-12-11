@@ -888,42 +888,66 @@ describe("Sectioning tag tests @group3", async () => {
         }
     }
 
-    it("Auto naming of section titles", async () => {
+    it("Auto naming of section titles", { tags: ["internal"] }, async () => {
         await test_auto_naming({});
     });
 
-    it("Not auto naming of section titles with custom titles, by default", async () => {
-        await test_auto_naming({ customTitles: true });
-    });
+    it(
+        "Not auto naming of section titles with custom titles, by default",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({ customTitles: true });
+        },
+    );
 
-    it("Add auto number to section titles with custom titles", async () => {
-        await test_auto_naming({ customTitles: true, autoNumber: true });
-    });
+    it(
+        "Add auto number to section titles with custom titles",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({ customTitles: true, autoNumber: true });
+        },
+    );
 
-    it("Add auto name and number to section titles with custom titles", async () => {
-        await test_auto_naming({
-            customTitles: true,
-            autoName: true,
-            autoNumber: true,
-        });
-    });
+    it(
+        "Add auto name and number to section titles with custom titles",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({
+                customTitles: true,
+                autoName: true,
+                autoNumber: true,
+            });
+        },
+    );
 
-    it("Add auto name to section titles with custom titles", async () => {
-        await test_auto_naming({ customTitles: true, autoName: true });
-    });
+    it(
+        "Add auto name to section titles with custom titles",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({ customTitles: true, autoName: true });
+        },
+    );
 
-    it("Add auto name and number to section titles with custom titles, turning off include parent number", async () => {
-        await test_auto_naming({
-            customTitles: true,
-            autoName: true,
-            autoNumber: true,
-            noParent: true,
-        });
-    });
+    it(
+        "Add auto name and number to section titles with custom titles, turning off include parent number",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({
+                customTitles: true,
+                autoName: true,
+                autoNumber: true,
+                noParent: true,
+            });
+        },
+    );
 
-    it("Auto naming of section titles, initialCounter", async () => {
-        await test_auto_naming({ initialCounter: 3 });
-    });
+    it(
+        "Auto naming of section titles, initialCounter",
+        { tags: ["internal"] },
+        async () => {
+            await test_auto_naming({ initialCounter: 3 });
+        },
+    );
 
     it("Example, problems, exercise do not include parent number", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2072,9 +2096,12 @@ describe("Sectioning tag tests @group3", async () => {
 
     // A `<graph>` declares `flex-start` to opt out of baseline alignment, so
     // the number sits at the top of the graph rather than at its bottom.
-    it("does not delegate list-item rendering to a leading <setup>", async () => {
-        await test_first_visible_child_skips_non_rendering_child({
-            doenetML: `
+    it(
+        "does not delegate list-item rendering to a leading <setup>",
+        { tags: ["internal"] },
+        async () => {
+            await test_first_visible_child_skips_non_rendering_child({
+                doenetML: `
 <problem>
   <part name="pa">
     <setup><number name="n">5</number></setup>
@@ -2084,14 +2111,18 @@ describe("Sectioning tag tests @group3", async () => {
     <graph name="cb" size="small"><point>(1,2)</point></graph>
   </part>
 </problem>`,
-            componentType: "graph",
-            alignment: "flex-start",
-        });
-    });
+                componentType: "graph",
+                alignment: "flex-start",
+            });
+        },
+    );
 
-    it("does not delegate list-item rendering to a leading <variantControl>", async () => {
-        await test_first_visible_child_skips_non_rendering_child({
-            doenetML: `
+    it(
+        "does not delegate list-item rendering to a leading <variantControl>",
+        { tags: ["internal"] },
+        async () => {
+            await test_first_visible_child_skips_non_rendering_child({
+                doenetML: `
 <problem>
   <part name="pa">
     <variantControl numVariants="2" />
@@ -2101,17 +2132,21 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="cb">Second</p>
   </part>
 </problem>`,
-            componentType: "p",
-            alignment: "baseline",
-        });
-    });
+                componentType: "p",
+                alignment: "baseline",
+            });
+        },
+    );
 
     // `<setup>` and `<variantControl>` are excluded as configuration children;
     // every other component with no `rendererType` is caught by the general
     // check, for which `<animateFromSequence>` stands in here.
-    it("does not delegate list-item rendering to any leading child that renders nothing", async () => {
-        await test_first_visible_child_skips_non_rendering_child({
-            doenetML: `
+    it(
+        "does not delegate list-item rendering to any leading child that renders nothing",
+        { tags: ["internal"] },
+        async () => {
+            await test_first_visible_child_skips_non_rendering_child({
+                doenetML: `
 <problem>
   <part name="pa">
     <animateFromSequence target="$Pa.x" from="1" to="5" />
@@ -2121,10 +2156,11 @@ describe("Sectioning tag tests @group3", async () => {
     <graph name="cb" size="small"><point name="Pb">(1,2)</point></graph>
   </part>
 </problem>`,
-            componentType: "graph",
-            alignment: "flex-start",
-        });
-    });
+                componentType: "graph",
+                alignment: "flex-start",
+            });
+        },
+    );
 
     // A `<figure>` forwards the item's signal to the content it holds rather than
     // keeping it, and past the `<caption>` naming that content — so a section
@@ -2134,9 +2170,12 @@ describe("Sectioning tag tests @group3", async () => {
     // the section half of the `<li>` case in `lists.test.ts`: without the
     // forward, a `<figure>` reports no alignment of its own and the number falls
     // back to a baseline the figure has no text on.
-    it("delegates list-item alignment through a leading <figure> to its content", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "delegates list-item alignment through a leading <figure> to its content",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <problem>
   <part name="item">
     <figure name="fig">
@@ -2145,18 +2184,24 @@ describe("Sectioning tag tests @group3", async () => {
     </figure>
   </part>
 </problem>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const stateValuesOf = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const stateValuesOf = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
 
-        const part = await stateValuesOf("item");
-        expect(part.firstVisibleChild.componentType).eq("figure");
-        expect(part.firstChildListItemAlignment).eq("flex-start");
-        expect((await stateValuesOf("fig")).renderInlineForListItem).eq(true);
-        expect((await stateValuesOf("g")).renderInlineForListItem).eq(true);
-    });
+            const part = await stateValuesOf("item");
+            expect(part.firstVisibleChild.componentType).eq("figure");
+            expect(part.firstChildListItemAlignment).eq("flex-start");
+            expect((await stateValuesOf("fig")).renderInlineForListItem).eq(
+                true,
+            );
+            expect((await stateValuesOf("g")).renderInlineForListItem).eq(true);
+        },
+    );
 
     // The plain "leading child hid itself" case for a section lives in the
     // lead-selection matrix in `lists.test.ts`, which asks it of all five
@@ -2173,9 +2218,12 @@ describe("Sectioning tag tests @group3", async () => {
     // `sectionAllChildrenDependency()` for `childGroups: ["anything"]` indexes
     // past the end of the narrowed list, and this document stops loading at all
     // — verified by making that change; it is the only case here that catches it.
-    it("does not delegate list-item rendering to the replacements of a hidden leading composite", async () => {
-        await test_first_visible_child_skips_non_rendering_child({
-            doenetML: `
+    it(
+        "does not delegate list-item rendering to the replacements of a hidden leading composite",
+        { tags: ["internal"] },
+        async () => {
+            await test_first_visible_child_skips_non_rendering_child({
+                doenetML: `
 <problem>
   <part name="pa">
     <repeat hide for="1 2" valueName="v"><p>Hidden $v</p></repeat>
@@ -2185,40 +2233,48 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="cb">Second</p>
   </part>
 </problem>`,
-            componentType: "p",
-            alignment: "baseline",
-        });
-    });
+                componentType: "p",
+                alignment: "baseline",
+            });
+        },
+    );
 
     // Only the child's own `hide` counts. Hiding the container leaves the lead
     // where it was: nothing in a hidden section is on screen to realign, and the
     // lead it shows once revealed must not depend on having been hidden. This is
     // the guard on reading `hiddenIgnoreParent` rather than `hidden` — it is what
     // fails if that changes. See `listItemChildVisibilityDependency()`.
-    it("keeps the lead of a list-item section whose container is hidden", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "keeps the lead of a list-item section whose container is hidden",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <problems name="probs" hide>
   <problem name="prob">
     <p name="lead">First</p>
     <p>Second</p>
   </problem>
 </problems>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const prob =
-            stateVariables[await resolvePathToNodeIdx("prob")].stateValues;
-        const lead =
-            stateVariables[await resolvePathToNodeIdx("lead")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const prob =
+                stateVariables[await resolvePathToNodeIdx("prob")].stateValues;
+            const lead =
+                stateVariables[await resolvePathToNodeIdx("lead")].stateValues;
 
-        expect(prob.hidden).eq(true);
-        expect(lead.hidden).eq(true);
-        expect(prob.firstVisibleChild.componentIdx).eq(
-            await resolvePathToNodeIdx("lead"),
-        );
-        expect(lead.renderInlineForListItem).eq(true);
-    });
+            expect(prob.hidden).eq(true);
+            expect(lead.hidden).eq(true);
+            expect(prob.firstVisibleChild.componentIdx).eq(
+                await resolvePathToNodeIdx("lead"),
+            );
+            expect(lead.renderInlineForListItem).eq(true);
+        },
+    );
 
     // `firstVisibleChild` only asks its children for their visibility while the
     // section actually delegates alignment, which is a
@@ -2293,9 +2349,12 @@ describe("Sectioning tag tests @group3", async () => {
     // The `<problems>` wrapper is load-bearing: `firstVisibleChild` only asks its
     // children for their visibility when the section is a list item, so a bare
     // `<problem>` would never make the request this guards.
-    it("loads a section whose child's hide references another child's hidden", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "loads a section whose child's hide references another child's hidden",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
 <problems name="probs">
   <problem name="prob">
     <p name="a" hide="$b.hidden">Hidden whenever b is</p>
@@ -2303,20 +2362,25 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="c">Lead</p>
   </problem>
 </problems>`,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const prob =
-            stateVariables[await resolvePathToNodeIdx("prob")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const prob =
+                stateVariables[await resolvePathToNodeIdx("prob")].stateValues;
 
-        // Both of the first two children are off screen, so the third leads.
-        expect(
-            stateVariables[await resolvePathToNodeIdx("a")].stateValues.hidden,
-        ).eq(true);
-        expect(prob.firstVisibleChild.componentIdx).eq(
-            await resolvePathToNodeIdx("c"),
-        );
-    });
+            // Both of the first two children are off screen, so the third leads.
+            expect(
+                stateVariables[await resolvePathToNodeIdx("a")].stateValues
+                    .hidden,
+            ).eq(true);
+            expect(prob.firstVisibleChild.componentIdx).eq(
+                await resolvePathToNodeIdx("c"),
+            );
+        },
+    );
 
     it("<problems> and <exercises> are numbered among the divisions, not with figures and tables", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2508,21 +2572,29 @@ describe("Sectioning tag tests @group3", async () => {
         expect((await sv("e1")).title).eq("Example 6");
     });
 
-    it("<problems> keeps `renameTo`, which the divisions it groups do not have", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "<problems> keeps `renameTo`, which the divisions it groups do not have",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="intro"><title>Intro</title></section>
     <problems name="renamed" renameTo="Lección"><p>a</p></problems>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const renamed =
-            stateVariables[await resolvePathToNodeIdx("renamed")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const renamed =
+                stateVariables[await resolvePathToNodeIdx("renamed")]
+                    .stateValues;
 
-        expect(renamed.sectionName).eq("Lección");
-        expect(renamed.title).eq("Lección 2");
-    });
+            expect(renamed.sectionName).eq("Lección");
+            expect(renamed.title).eq("Lección 2");
+        },
+    );
 
     it("the divisions that <problems> groups still reject `renameTo`", async () => {
         const { core } = await createTestCore({
@@ -3000,9 +3072,12 @@ describe("Sectioning tag tests @group3", async () => {
             expect((await stateOf("t3")).tableName).eq("Table 3");
         });
 
-        it("the number agrees wherever it is read", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "the number agrees wherever it is read",
+            { tags: ["internal"] },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="first"/>
 <section name="second">
   <subsection name="a"/>
@@ -3012,24 +3087,26 @@ describe("Sectioning tag tests @group3", async () => {
 <p name="copied">$b.sectionNumber $third.sectionNumber</p>
 <p><ref name="rb" to="$b" /> <ref name="rthird" to="$third" /></p>
 `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const stateOf = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const stateOf = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
 
-            expect((await stateOf("b")).sectionNumber).eq("2.2");
-            expect((await stateOf("b")).enumeration).eqls([2, 2]);
-            expect((await stateOf("b")).title).eq("Section 2.2");
-            expect((await stateOf("third")).sectionNumber).eq("3");
-            expect((await stateOf("third")).enumeration).eqls([3]);
-            expect((await stateOf("third")).title).eq("Section 3");
-            expect((await stateOf("copied")).text).eq("2.2 3");
-            expect((await stateOf("rb")).linkText).eq("Section 2.2");
-            expect((await stateOf("rthird")).linkText).eq("Section 3");
-        });
+                expect((await stateOf("b")).sectionNumber).eq("2.2");
+                expect((await stateOf("b")).enumeration).eqls([2, 2]);
+                expect((await stateOf("b")).title).eq("Section 2.2");
+                expect((await stateOf("third")).sectionNumber).eq("3");
+                expect((await stateOf("third")).enumeration).eqls([3]);
+                expect((await stateOf("third")).title).eq("Section 3");
+                expect((await stateOf("copied")).text).eq("2.2 3");
+                expect((await stateOf("rb")).linkText).eq("Section 2.2");
+                expect((await stateOf("rthird")).linkText).eq("Section 3");
+            },
+        );
 
         // The divisions a container holds, and the divisions beside it, can
         // change while the document runs; the divisions after them follow.
@@ -3260,13 +3337,13 @@ describe("Sectioning tag tests @group3", async () => {
     // genuine cycle. Not waiting would number the section before the
     // sections the composite makes, and the count would run away. It stopped
     // the document; it is `doenet-e0005` at the reference, and the rest
-    // renders (#2614 item 2, NAME-7, D14). A cycle through what a composite
+    // renders (#2614 item 2, NAMES-1.7, DIAGNOSTICS-2.5). A cycle through what a composite
     // counts is found at load; one through a `condition`, which can only
     // flip a case, is left to the run time, and the load backstop blames the
-    // reference when it throws (D61 decision 1, D57).
+    // reference when it throws (DIAGNOSTICS-2.5).
     it(
         "a composite before a section that reads the section's number and may make a section: an error at the reference",
-        { tags: principle("NAME-7", "reporting") },
+        { tags: ["tier3"] },
         async () => {
             for (const [doenetML, reference] of [
                 [
@@ -3413,9 +3490,9 @@ describe("Sectioning tag tests @group3", async () => {
     );
 
     // A cycle through the `condition` of a case can only flip the case, so
-    // the load check has no edge for it (D61 decision 1): the run time
+    // the load check has no edge for it (DIAGNOSTICS-2.5): the run time
     // settles, or reports the loop at the composite, and the rest renders.
-    // Before D61, each was `doenet-e0005` at the reference, found at load,
+    // Before DIAGNOSTICS-2.5, each was `doenet-e0005` at the reference, found at load,
     // which was false where the run time settles.
     it("a case before a section whose condition reads the section's number: left to the run time", async () => {
         for (const [doenetML, sectionNumber, errorAt] of [
@@ -3625,12 +3702,9 @@ describe("Sectioning tag tests @group3", async () => {
     // to a property, in the section's siblings, in a div before it, or in its
     // parent's siblings. It failed with a circular dependency (#2614 item
     // 2a).
-    it(
-        "a composite that can make no section reads the number of a section after it",
-        { tags: ["internal"] },
-        async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("a composite that can make no section reads the number of a section after it", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <booleanInput name="bi"/>
     <section name="first"/>
     <conditionalContent name="cc"><case condition="$s.sectionNumber = 3"><text>third</text></case><else><text>not third</text></else></conditionalContent>
@@ -3652,42 +3726,39 @@ describe("Sectioning tag tests @group3", async () => {
     <p name="pb">$cb</p>
     <p name="pr">$r</p>
     `,
-            });
-            async function check(sNumber: string) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const sv = async (name: string) =>
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                expect((await sv("first")).sectionNumber).eq("1");
-                expect((await sv("s")).sectionNumber).eq(sNumber);
-                expect((await sv("pc")).text).eq(
-                    sNumber === "3" ? "third" : "not third",
-                );
-                expect((await sv("po")).text).eq(sNumber);
-                expect((await sv("pr")).text).eq(
-                    Array.from(
-                        { length: Number(sNumber) },
-                        (_, i) => i + 1,
-                    ).join(", "),
-                );
-                expect((await sv("t")).value).eq(`Section ${sNumber}`);
-                expect((await sv("b")).sectionNumber).eq("2");
-                expect((await sv("pb")).text).eq("second");
-            }
-            await check("2");
-            expect(getDiagnosticsByType(core).errors).eqls([]);
+        });
+        async function check(sNumber: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await sv("first")).sectionNumber).eq("1");
+            expect((await sv("s")).sectionNumber).eq(sNumber);
+            expect((await sv("pc")).text).eq(
+                sNumber === "3" ? "third" : "not third",
+            );
+            expect((await sv("po")).text).eq(sNumber);
+            expect((await sv("pr")).text).eq(
+                Array.from({ length: Number(sNumber) }, (_, i) => i + 1).join(
+                    ", ",
+                ),
+            );
+            expect((await sv("t")).value).eq(`Section ${sNumber}`);
+            expect((await sv("b")).sectionNumber).eq("2");
+            expect((await sv("pb")).text).eq("second");
+        }
+        await check("2");
+        expect(getDiagnosticsByType(core).errors).eqls([]);
 
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("bi"),
-                core,
-            });
-            await check("3");
-        },
-    );
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("bi"),
+            core,
+        });
+        await check("3");
+    });
 
     // A composite given the type of a section makes exactly one, so it is
     // counted as one without waiting for it to expand, and it can read the
@@ -3846,22 +3917,29 @@ describe("Sectioning tag tests @group3", async () => {
     // through, can make no section, and is not waited for. It can collect
     // from a composite after the section that reads the section's number,
     // which it waits for. It failed with a circular dependency.
-    it("a collect of a tag that is no section reads the number of a section after it", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a collect of a tag that is no section reads the number of a section after it",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="first"/>
     <collect name="c" from="$r" componentType="p"/>
     <section name="s"/>
     <repeatForSequence name="r" to="$s.sectionNumber" valueName="v"><section><p>item $v</p></section></repeatForSequence>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        expect((await sv("s")).sectionNumber).eq("2");
-        expect((await sv("c")).collectedComponents.length).eq(2);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await sv("s")).sectionNumber).eq("2");
+            expect((await sv("c")).collectedComponents.length).eq(2);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+        },
+    );
 
     // A reference to a property of a component that is no composite makes a
     // value, never a section, so a section's number doesn't wait for it, and
@@ -3915,12 +3993,9 @@ describe("Sectioning tag tests @group3", async () => {
     // failed with a circular dependency. A placeholder for a pass-through
     // such as a `<div>`, or for a composite that may make a section, still
     // waits, as does such a composite with no type (the tests above).
-    it(
-        "a text before a section reads the section's number",
-        { tags: ["internal"] },
-        async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("a text before a section reads the section's number", async () => {
+        const { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <booleanInput name="bi"/>
     <text name="t1" extend="$s.sectionNumber"/>
     <div>
@@ -3930,31 +4005,29 @@ describe("Sectioning tag tests @group3", async () => {
     </div>
     <problem><text name="t2" extend="$a.sectionNumber"/><part name="a"/></problem>
     `,
-            });
-            async function check(sNumber: string) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const sv = async (name: string) =>
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                expect((await sv("s")).sectionNumber).eq(sNumber);
-                expect((await sv("t1")).value).eq(sNumber);
-                expect((await sv("n1")).value).eq(Number(sNumber));
-                expect((await sv("a")).sectionNumber).eq("1");
-                expect((await sv("t2")).value).eq("1");
-            }
-            await check("1");
+        });
+        async function check(sNumber: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await sv("s")).sectionNumber).eq(sNumber);
+            expect((await sv("t1")).value).eq(sNumber);
+            expect((await sv("n1")).value).eq(Number(sNumber));
+            expect((await sv("a")).sectionNumber).eq("1");
+            expect((await sv("t2")).value).eq("1");
+        }
+        await check("1");
 
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("bi"),
-                core,
-            });
-            await check("2");
-        },
-    );
+        await updateBooleanInputValue({
+            boolean: true,
+            componentIdx: await resolvePathToNodeIdx("bi"),
+            core,
+        });
+        await check("2");
+    });
 
     // A section or `<div>` that extends one written later, or one in a
     // `<repeatForSequence>`, is made in place as a section or `<div>` (not a
@@ -4034,13 +4107,13 @@ describe("Sectioning tag tests @group3", async () => {
     // A `<conditionalContent>`'s `condition` attribute, a `<case
     // condition>` and a `<boolean>` reading a section's number after
     // sections in a group agree: at load, after a section is added before
-    // it, and after a reload (#2623 item 2, DIAG-6, SAVE-1). #2618's review
+    // it, and after a reload (#2623 item 2, DIAGNOSTICS-2.6, SAVING-2.1). #2618's review
     // read "one" while `s` was 3, from the text of the `<p>` the case holds,
     // which is made, and withheld, whatever the condition: it was never
     // shown.
     it(
         "a condition reading a section's number agrees with the number",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
             const doenetML = `
     <booleanInput name="bi"/>
@@ -4324,20 +4397,27 @@ describe("Section heading color accessibility diagnostics @group3", async () => 
         expect(diagnostics).toHaveLength(1);
     });
 
-    it("falls back to the accessible default dark-mode heading color for authored CSS variables", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<section name="sec" boxed notStartedColor="var(--mainGray)">
+    it(
+        "falls back to the accessible default dark-mode heading color for authored CSS variables",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<section name="sec" boxed notStartedColor="var(--mainGray)">
   <title>CSS variable color</title>
   <p>Content.</p>
 </section>`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sectionState =
-            stateVariables[await resolvePathToNodeIdx("sec")].stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sectionState =
+                stateVariables[await resolvePathToNodeIdx("sec")].stateValues;
 
-        expect(sectionState.titleColor).eq("var(--mainGray)");
-        expect(sectionState.titleColorDarkMode).eq("#3a3a3a");
-    });
+            expect(sectionState.titleColor).eq("var(--mainGray)");
+            expect(sectionState.titleColorDarkMode).eq("#3a3a3a");
+        },
+    );
 
     it("does not emit diagnostics for translucent heading colors that remain accessible after compositing", async () => {
         const { core } = await createTestCore({
@@ -4365,35 +4445,42 @@ describe("Section heading color accessibility diagnostics @group3", async () => 
         expect(ratio!).toBeGreaterThanOrEqual(TEXT_CONTRAST_THRESHOLD);
     });
 
-    it("derives an accessible dark-mode heading color from an authored light-mode color", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<section name="sec" boxed notStartedColor="#d9d9d9">
+    it(
+        "derives an accessible dark-mode heading color from an authored light-mode color",
+        { tags: ["internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<section name="sec" boxed notStartedColor="#d9d9d9">
   <title>Derived dark color</title>
   <p>Content.</p>
 </section>`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sectionState =
-            stateVariables[await resolvePathToNodeIdx("sec")].stateValues;
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sectionState =
+                stateVariables[await resolvePathToNodeIdx("sec")].stateValues;
 
-        expect(sectionState.titleColor).eq("#d9d9d9");
-        expect(sectionState.titleColorDarkMode).not.eq("#3a3a3a");
+            expect(sectionState.titleColor).eq("#d9d9d9");
+            expect(sectionState.titleColorDarkMode).not.eq("#3a3a3a");
 
-        const darkRatio = compositedContrastRatio({
-            foreground: "#ffffff",
-            canvas: sectionState.titleColorDarkMode,
-        });
-        expect(darkRatio).not.toBeNull();
-        expect(darkRatio!).toBeGreaterThanOrEqual(TEXT_CONTRAST_THRESHOLD);
+            const darkRatio = compositedContrastRatio({
+                foreground: "#ffffff",
+                canvas: sectionState.titleColorDarkMode,
+            });
+            expect(darkRatio).not.toBeNull();
+            expect(darkRatio!).toBeGreaterThanOrEqual(TEXT_CONTRAST_THRESHOLD);
 
-        const diagnostics = core.core!.diagnostics.filter(
-            (d: any) =>
-                d.type === "accessibility" &&
-                d.level === 1 &&
-                d.message?.includes(
-                    "insufficient contrast for the section heading text",
-                ),
-        );
-        expect(diagnostics).to.have.length(0);
-    });
+            const diagnostics = core.core!.diagnostics.filter(
+                (d: any) =>
+                    d.type === "accessibility" &&
+                    d.level === 1 &&
+                    d.message?.includes(
+                        "insufficient contrast for the section heading text",
+                    ),
+            );
+            expect(diagnostics).to.have.length(0);
+        },
+    );
 });

@@ -3953,12 +3953,12 @@ describe("UpdateValue tag tests @group1", async () => {
 
     describe(
         "a target that is a container of several things is a warning at load (#2554 item 2)",
-        { tags: principle("COLL-3") },
+        { tags: principle("LISTS-2.4") },
         () => {
             // A `<group>` of several components, or a `<repeat>`, which makes an
-            // item for each iteration, has no one value (COLL-3), so the
+            // item for each iteration, has no one value (LISTS-2.4), so the
             // `<updateValue>` does nothing, and says so when the document loads
-            // (DIAG-1), once, not again when it acts.
+            // (DIAGNOSTICS-2.1), once, not again when it acts.
             const cases = [
                 {
                     name: "a group of two inputs",
@@ -4068,8 +4068,8 @@ describe("UpdateValue tag tests @group1", async () => {
     );
 
     describe(
-        "newValue is read as the target's type (D54, ACT-2a, #2607)",
-        { tags: principle("ACT-2a") },
+        "newValue is read as the target's type (D54, ACTIONS-1.3, #2607)",
+        { tags: principle("ACTIONS-1.3") },
         () => {
             /** Act on each `<updateValue>` in `acts`, in order, and read `names`. */
             async function run(
@@ -4356,9 +4356,12 @@ describe("UpdateValue tag tests @group1", async () => {
                 expect(r.errors).eqls([]);
             });
 
-            it("through a wrapper, an iteration and a list", async () => {
-                const r = await run(
-                    `
+            it(
+                "through a wrapper, an iteration and a list",
+                { tags: ["internal"] },
+                async () => {
+                    const r = await run(
+                        `
     <group name="g"><boolean name="b1">false</boolean></group>
     <repeat name="r" for="1 2" valueName="v"><boolean name="b">false</boolean></repeat>
     <booleanList name="bl">false false</booleanList>
@@ -4372,23 +4375,25 @@ describe("UpdateValue tag tests @group1", async () => {
     <repeat name="r2" for="1 2" valueName="v"><p><boolean name="b">false</boolean></p></repeat>
     <updateValue name="u6" target="$r2[$i].b" newValue="true"/>
     `,
-                    ["u1", "u2", "u3", "u4", "u5", "u6"],
-                    ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
-                );
-                // an index that is not a literal, and a name held deeper in
-                // the iteration
-                expect(r.values).eqls([true, true, true, false, true]);
-                const lists = (name: string) =>
-                    r
-                        .resolvePathToNodeIdx(name)
-                        .then(
-                            (idx: number) => r.stateVariables[idx].stateValues,
-                        );
-                // a list is set as a whole (D85): `true` is one entry
-                expect((await lists("bl")).booleans).eqls([true]);
-                expect((await lists("tl")).texts).eqls(["a", "c d"]);
-                expect(r.errors).eqls([]);
-            });
+                        ["u1", "u2", "u3", "u4", "u5", "u6"],
+                        ["b1", "r[1].b", "r[2].b", "r2[1].b", "r2[2].b"],
+                    );
+                    // an index that is not a literal, and a name held deeper in
+                    // the iteration
+                    expect(r.values).eqls([true, true, true, false, true]);
+                    const lists = (name: string) =>
+                        r
+                            .resolvePathToNodeIdx(name)
+                            .then(
+                                (idx: number) =>
+                                    r.stateVariables[idx].stateValues,
+                            );
+                    // a list is set as a whole (D85): `true` is one entry
+                    expect((await lists("bl")).booleans).eqls([true]);
+                    expect((await lists("tl")).texts).eqls(["a", "c d"]);
+                    expect(r.errors).eqls([]);
+                },
+            );
 
             it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
                 // what a `<collect>` holds is not known when the document
@@ -4412,8 +4417,8 @@ describe("UpdateValue tag tests @group1", async () => {
     );
 
     describe("a target reaches the component a wrapper stands for, and an item by index (#2598 items 1 and 2, D59)", () => {
-        // A wrapper holding one component stands for it (COLL-3), and a name
-        // or a property after a collection is the collection's own (COLL-2,
+        // A wrapper holding one component stands for it (LISTS-2.4), and a name
+        // or a property after a collection is the collection's own (LISTS-2.3,
         // D59), so anything else names nothing, reported once at load
         // (`doenet-w0200`), and an index reaches one item: an action's
         // target is no exception.
@@ -4454,7 +4459,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a group holding one input, and its value",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <group name="g"><mathInput name="a" prefill="1"/></group>
@@ -4473,7 +4478,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a group of one holding a group of one",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <group name="g"><group><number name="n">1</number></group></group>
@@ -4487,7 +4492,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "an iteration holding one number",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
@@ -4506,7 +4511,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a pick holding one number, and a shown case holding one",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <select name="s"><option><number name="n">1</number></option></select>
@@ -4524,7 +4529,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a name after a repeat names nothing; an index reaches one iteration's component",
-            { tags: principle("COLL-2") },
+            { tags: principle("LISTS-2.3") },
             async () => {
                 const h = await setup(`
     <repeat name="r" for="1 2 3" valueName="v"><mathInput name="mi" prefill="$v"/><text>x</text></repeat>
@@ -4550,7 +4555,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a name after a select of several names nothing; an index reaches one pick's component",
-            { tags: principle("COLL-2") },
+            { tags: principle("LISTS-2.3") },
             async () => {
                 const h = await setup(`
     <select name="s" numToSelect="2">
@@ -4574,7 +4579,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a property after a repeat names nothing; after an index it is the iteration's one component's",
-            { tags: principle("COLL-2") },
+            { tags: principle("LISTS-2.3") },
             async () => {
                 const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
@@ -4591,7 +4596,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a name an iteration lacks changes nothing, with a warning",
-            { tags: principle("COLL-2") },
+            { tags: principle("LISTS-2.3") },
             async () => {
                 const h = await setup(`
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number></repeat>
@@ -4605,10 +4610,10 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a wrapper of several is still only a container",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 // `$g.value` and `$r[1].value` name nothing in a wrapper of
-                // several (COLL-3), and a bare `$r` is `w0195` at load
+                // several (LISTS-2.4), and a bare `$r` is `w0195` at load
                 const h = await setup(`
     <group name="g"><number name="a">1</number><number name="b">2</number></group>
     <repeat name="r" for="1 2" valueName="v"><number name="n">$v</number><number name="m">0</number></repeat>
@@ -4639,7 +4644,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "an animateFromSequence follows the same rules",
-            { tags: principle("COLL-2", "COLL-3") },
+            { tags: principle("LISTS-2.3", "LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <group name="g"><number name="n">1</number></group>
@@ -4665,7 +4670,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a setting of the wrapper's own is the wrapper's",
-            { tags: principle("COLL-3") },
+            { tags: principle("LISTS-2.4") },
             async () => {
                 const h = await setup(`
     <group name="g"><number name="n">1</number></group>

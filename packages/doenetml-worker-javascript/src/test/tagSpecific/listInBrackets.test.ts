@@ -853,10 +853,13 @@ describe("A list in brackets @group3", async () => {
         expect(await xs("Q")).eqls([["list", 1, 2], 9, 7]);
     });
 
-    it("a written {} is the empty set, as {$l} of an empty list is", async () => {
-        // D82: `{$l}` does what the set written out does, so `{}` written,
-        // or typed, is the empty set, not a set holding a blank
-        const { core, resolvePathToNodeIdx } = await load(`
+    it(
+        "a written {} is the empty set, as {$l} of an empty list is",
+        { tags: ["internal"] },
+        async () => {
+            // D82: `{$l}` does what the set written out does, so `{}` written,
+            // or typed, is the empty set, not a set holding a blank
+            const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
     <math name="s">{$l}</math>
     <math name="written">{}</math>
@@ -871,44 +874,54 @@ describe("A list in brackets @group3", async () => {
     <boolean name="equal">$s = {}</boolean>
     <answer name="ans">$s</answer>
     `);
-        async function stateValues(name: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
-        for (const name of ["s", "written", "spaced", "latex", "leftRight"]) {
-            expect((await stateValues(name)).value.tree, name).eqls(["set"]);
-        }
-        expect((await stateValues("nested")).value.tree).eqls([
-            "set",
-            "x",
-            ["set"],
-        ]);
-        expect((await stateValues("equal")).value).eq(true);
-        // also an endpoint of an interval and a term of a chain of
-        // relations, which have no component paths
-        expect((await stateValues("endpoint")).text).eq("[{}, 2)");
-        expect((await stateValues("chain")).text).eq("{} < x ≤ 2");
-        // the rest of the math keeps its decimals as written
-        for (const name of ["decimal", "decimalLatex"]) {
-            expect((await stateValues(name)).text, name).eq(
-                "{35203423.02352343201, {}}",
-            );
-        }
+            async function stateValues(name: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
+            for (const name of [
+                "s",
+                "written",
+                "spaced",
+                "latex",
+                "leftRight",
+            ]) {
+                expect((await stateValues(name)).value.tree, name).eqls([
+                    "set",
+                ]);
+            }
+            expect((await stateValues("nested")).value.tree).eqls([
+                "set",
+                "x",
+                ["set"],
+            ]);
+            expect((await stateValues("equal")).value).eq(true);
+            // also an endpoint of an interval and a term of a chain of
+            // relations, which have no component paths
+            expect((await stateValues("endpoint")).text).eq("[{}, 2)");
+            expect((await stateValues("chain")).text).eq("{} < x ≤ 2");
+            // the rest of the math keeps its decimals as written
+            for (const name of ["decimal", "decimalLatex"]) {
+                expect((await stateValues(name)).text, name).eq(
+                    "{35203423.02352343201, {}}",
+                );
+            }
 
-        const ansIdx = await resolvePathToNodeIdx("ans");
-        const inputIdx = (await stateValues("ans")).inputChildren[0]
-            .componentIdx;
-        await updateMathInputValue({
-            latex: "\\{\\}",
-            componentIdx: inputIdx,
-            core,
-        });
-        await submitAnswer({ componentIdx: ansIdx, core });
-        expect((await stateValues("ans")).creditAchieved).eq(1);
-    });
+            const ansIdx = await resolvePathToNodeIdx("ans");
+            const inputIdx = (await stateValues("ans")).inputChildren[0]
+                .componentIdx;
+            await updateMathInputValue({
+                latex: "\\{\\}",
+                componentIdx: inputIdx,
+                core,
+            });
+            await submitAnswer({ componentIdx: ansIdx, core });
+            expect((await stateValues("ans")).creditAchieved).eq(1);
+        },
+    );
 
     it("brackets written with \\left and \\right hold a list's items as the brackets alone do", async () => {
         const doenetML = `
@@ -936,9 +949,9 @@ describe("A list in brackets @group3", async () => {
 
     it(
         "an interval written with more than two endpoints is a blank with a warning",
-        { tags: principle("VAL-5", "DIAG-4") },
+        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.4") },
         async () => {
-            // VAL-5: a blank the DoenetML decides has a diagnostic; it is
+            // VALUES-1.2: a blank the DoenetML decides has a diagnostic; it is
             // written, so a warning. A list in the brackets is its items.
             const doenetML = `
     <mathInput name="n" prefill="2" />
@@ -974,7 +987,7 @@ describe("A list in brackets @group3", async () => {
             }
             const message = (count: number) =>
                 `This math is written as an interval with ${count} endpoints, so it is a blank: an interval has two, as \`[1, 7)\` does. For a tuple or an array of the values, put them in brackets of one kind, as in \`(1, 2, 7)\` or \`[1, 2, 7]\`.`;
-            // once, at the math written, not at a copy of it (DIAG-4)
+            // once, at the math written, not at a copy of it (DIAGNOSTICS-2.4)
             const warningOf = (name: string, count: number) => {
                 const source = doenetML.match(
                     new RegExp(
@@ -1143,8 +1156,8 @@ describe("A list in brackets @group3", async () => {
     });
 
     it(
-        "an input bound to a math with a list in angle brackets types over the value it shows (INT-1)",
-        { tags: principle("INT-1") },
+        "an input bound to a math with a list in angle brackets types over the value it shows (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             const { core, resolvePathToNodeIdx } = await load(`
     <mathList name="l" />
@@ -1184,8 +1197,8 @@ describe("A list in brackets @group3", async () => {
     );
 
     it(
-        "an input bound to the math types over the value it shows (INT-1)",
-        { tags: principle("INT-1") },
+        "an input bound to the math types over the value it shows (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             // The math shows its value with the empty list taken out; typing
             // over it writes back as typing over `(＿, x)` did before.
@@ -1247,8 +1260,8 @@ describe("A list in brackets @group3", async () => {
     );
 
     it(
-        "text typed into the math stays as a list in it changes its count, and after a reload (INT-1)",
-        { tags: principle("INT-1") },
+        "text typed into the math stays as a list in it changes its count, and after a reload (INTERACTION-1.1)",
+        { tags: principle("INTERACTION-1.1") },
         async () => {
             // Typing over the text of the math writes the text; the list's items
             // are read again when its count changes, the text typed is kept.

@@ -453,14 +453,11 @@ function count(counts: PrincipleCounts, test: PrincipleTestRecord) {
 
 /**
  * The table "by principle and tier" for one core's run: for each principle,
- * and each second-tier part of a split one, how many of the tests tagged with
- * it hold; the same for each tier; and the tests tagged with no principle
- * ("unclassified").
+ * how many of the tests tagged with it hold; the same for each tier; and the
+ * tests tagged with no principle ("unclassified").
  *
- * A test of a part (`VAL-7.write`) also carries the principle's own tag
- * (`VAL-7`); it is counted on the part's row only, so the principle's row is
- * its first tier alone. A test's tier is its `tierN` tag, the lowest tier of
- * what it is tagged with.
+ * A test's tier is its `tierN` tag, the lowest tier of what it is tagged
+ * with.
  */
 function summarizeByPrinciple(report: PrincipleTestReport) {
     const registry: Record<string, PrincipleEntry> = principles;
@@ -479,15 +476,6 @@ function summarizeByPrinciple(report: PrincipleTestReport) {
             statement: entry.statement,
             ...emptyCounts(),
         });
-        for (const [part, tier] of Object.entries(entry.parts ?? {})) {
-            rows.set(`${id}.${part}`, {
-                id: `${id}.${part}`,
-                tier,
-                family: entry.family,
-                statement: `${entry.statement} (${part})`,
-                ...emptyCounts(),
-            });
-        }
     }
     const tiers = new Map<number, PrincipleCounts>(
         [1, 2, 3].map((tier) => [tier, emptyCounts()]),
@@ -504,9 +492,6 @@ function summarizeByPrinciple(report: PrincipleTestReport) {
             continue;
         }
         for (const tag of named) {
-            // a principle whose part the test names is counted on the part
-            const parts = Object.keys(registry[tag]?.parts ?? {});
-            if (parts.some((part) => tags.has(`${tag}.${part}`))) continue;
             count(rows.get(tag)!, test);
         }
         const tier = [1, 2, 3].find((t) => tags.has(`tier${t}`));

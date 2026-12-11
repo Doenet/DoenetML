@@ -68,7 +68,7 @@ export default class MathComponent extends InlineComponent {
         });
     }
     static componentType = "math";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -680,7 +680,7 @@ export default class MathComponent extends InlineComponent {
                     variableName: "parseScientificNotation",
                 },
                 // a copy, linked or not (`copy="$m"`), shows its source's
-                // content, which the source reports (DIAG-4)
+                // content, which the source reports (DIAGNOSTICS-2.4)
                 shadowSource: {
                     dependencyType: "shadowSource",
                 },
@@ -1499,7 +1499,7 @@ function calculateExpressionWithCodes({ dependencyValues, changes }) {
  * The diagnostics of the content as written: an info at each list with no
  * items that brackets alone hold (`emptyListsInBracketsDiagnostics`), and a
  * warning for an interval written with more than two endpoints, which is a
- * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VAL-5), which a copy
+ * blank (`[1, 2, 7)`, and `[$l, 7)` of a list of two; VALUES-1.2), which a copy
  * leaves to its source.
  */
 function writtenContentDiagnostics(dependencyValues) {
@@ -1752,7 +1752,7 @@ async function invertMath({
     // (`withoutEmptyLists`), so the value shown can have another shape than
     // `expressionWithCodes`: `($l, x)` of an empty `l` is `x`. Put a blank
     // back where each one stood, so the value shown can be typed over, as
-    // before (INT-1). The empty lists take nothing; the indices of the
+    // before (INTERACTION-1.1). The empty lists take nothing; the indices of the
     // vector components not affected are of the shape shown, so are not used.
     const emptyListInds = mathChildren.flatMap((child, ind) =>
         child.emptyList ? [ind] : [],

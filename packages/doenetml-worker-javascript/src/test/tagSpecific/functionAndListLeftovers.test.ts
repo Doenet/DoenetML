@@ -10,11 +10,11 @@ vi.mock("hyperformula");
 /**
  * Leftovers of #2775 and #2780 (Doenet/DoenetML#2794): a function given the
  * wrong number of arguments says so, with the call that gives the right
- * number (D81 item 5, DIAG-1, DIAG-2); a list where one value is read, or a
- * scalar tag of a property of several values, is a mismatch (D81, COLL-1);
- * a group of one list stands for it (COLL-3); a function made from an
+ * number (D81 item 5, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2); a list where one value is read, or a
+ * scalar tag of a property of several values, is a mismatch (D81, LISTS-1.3);
+ * a group of one list stands for it (LISTS-2.4); a function made from an
  * `<evaluate>` keeps its outputs; and one
- * cause gives one diagnostic (DIAG-4).
+ * cause gives one diagnostic (DIAGNOSTICS-2.4).
  */
 describe("Functions, lists and their leftovers @group4", async () => {
     async function load(doenetML: string) {
@@ -73,8 +73,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     const F2 = `<function name="f" variables="x y">x+y</function>`;
 
     it(
-        "a function of two variables given a tuple says a tuple is one argument (DIAG-1, DIAG-2)",
-        { tags: principle("DIAG-1", "DIAG-2") },
+        "a function of two variables given a tuple says a tuple is one argument (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics } = await load(`
     ${F2}
@@ -104,8 +104,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a function called with no arguments, or given one it does not take, says so (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "a function called with no arguments, or given one it does not take, says so (DIAGNOSTICS-2.1)",
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { text, diagnostics } = await load(`
     ${F2}
@@ -130,8 +130,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "an evaluate of a function of two variables: written input is a warning, a mathInput's an info (DIAG-2)",
-        { tags: principle("DIAG-2") },
+        "an evaluate of a function of two variables: written input is a warning, a mathInput's an info (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics, type } = await load(`
     ${F2}
@@ -158,8 +158,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a function whose variables are a reference counts them as given (DIAG-2)",
-        { tags: principle("DIAG-2") },
+        "a function whose variables are a reference counts them as given (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { text, diagnostics } = await load(`
     <text name="v">x</text>
@@ -178,8 +178,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a function whose variables are not variables gives only that warning, not a count (DIAG-4)",
-        { tags: principle("DIAG-4") },
+        "a function whose variables are not variables gives only that warning, not a count (DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { text, codes } = await load(`
     <text name="v">x y</text>
@@ -193,8 +193,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "an argument count in a graph is a warning: a drag changes the values, not how many (DIAG-2)",
-        { tags: principle("DIAG-2") },
+        "an argument count in a graph is a warning: a drag changes the values, not how many (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics } = await load(`
     ${F2}
@@ -236,8 +236,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "an updateValue giving a point from a circle's center another dimension is a warning: a drag moves the center, not its dimension (DIAG-2)",
-        { tags: principle("DIAG-2") },
+        "an updateValue giving a point from a circle's center another dimension is a warning: a drag moves the center, not its dimension (DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             const { sv, diagnostics, click } = await load(`
     <mathInput name="mc" prefill="(1,2)"/>
@@ -260,8 +260,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a function of no inputs given no arguments is its value, as its message suggests (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "a function of no inputs given no arguments is its value, as its message suggests (DIAGNOSTICS-2.1)",
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { text, diagnostics } = await load(`
     <function name="h" numInputs="0">5</function>
@@ -281,8 +281,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a vector given as one argument suggests its entries and the list of them, `$v.xs`, as for a point (DIAG-1, VAL-1)",
-        { tags: principle("DIAG-1", "VAL-1") },
+        "a vector given as one argument suggests its entries and the list of them, `$v.xs`, as for a point (DIAGNOSTICS-2.1, PROPERTIES-1.1)",
+        { tags: principle("DIAGNOSTICS-2.1", "PROPERTIES-1.1") },
         async () => {
             const { diagnostics } = await load(`
     ${F2}
@@ -300,8 +300,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a property holding a tuple given as one argument is told how many to give, not names after it (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "a property holding a tuple given as one argument is told how many to give, not names after it (DIAGNOSTICS-2.1)",
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { diagnostics } = await load(`
     ${F2}
@@ -319,8 +319,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a setting after a list a property makes is its owner's (COLL-2)",
-        { tags: principle("COLL-2") },
+        "a setting after a list a property makes is its owner's (LISTS-2.3)",
+        { tags: principle("LISTS-2.3") },
         async () => {
             const { text, diagnostics } = await load(`
     <point name="P">(1,2)</point>
@@ -339,8 +339,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a function of a function of a tuple loads (DIAG-5)",
-        { tags: principle("DIAG-5") },
+        "a function of a function of a tuple loads (DIAGNOSTICS-2.5)",
+        { tags: principle("DIAGNOSTICS-2.5") },
         async () => {
             const { text, diagnostics } = await load(`
     <function name="f2" variables="x y">x+y</function>
@@ -353,8 +353,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a list where one value is read is a mismatch (COLL-1)",
-        { tags: principle("COLL-1") },
+        "a list where one value is read is a mismatch (LISTS-1.3)",
+        { tags: principle("LISTS-1.3") },
         async () => {
             const { diagnostics } = await load(`
     <mathList name="l">1 2</mathList>
@@ -373,8 +373,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a group of one list stands for it as an argument (COLL-3)",
-        { tags: principle("COLL-3") },
+        "a group of one list stands for it as an argument (LISTS-2.4)",
+        { tags: principle("LISTS-2.4") },
         async () => {
             const { text, diagnostics } = await load(`
     <function name="f" variables="x y">10x+y</function>
@@ -396,8 +396,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a scalar tag of a property holding several or none is an error at load (COLL-1, DIAG-7)",
-        { tags: principle("COLL-1", "DIAG-7") },
+        "a scalar tag of a property holding several or none is an error at load (LISTS-1.3, DIAGNOSTICS-1.1)",
+        { tags: principle("LISTS-1.3", "DIAGNOSTICS-1.1") },
         async () => {
             const { diagnostics } = await load(`
     <function name="f" variables="x y" domain="(0,1) (0,2)">x+y</function>
@@ -416,8 +416,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "an empty composite written in a math is left out (COMP-1)",
-        { tags: principle("COMP-1") },
+        "an empty composite written in a math is left out (PLACEMENT-1.1)",
+        { tags: principle("PLACEMENT-1.1") },
         async () => {
             const { text } = await load(`
     <math name="m">{<sort/>, 7}</math>
@@ -446,8 +446,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "an extend of a sort in a case is read through to its items (COMP-11)",
-        { tags: principle("COMP-11") },
+        "an extend of a sort in a case is read through to its items (CHOICES-1.5)",
+        { tags: principle("CHOICES-1.5") },
         async () => {
             const { codes } = await load(`
     <sort name="s"><math>3</math><math>1</math></sort>
@@ -468,8 +468,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a branch whose repeat is in error is not compared again (DIAG-4, COMP-11)",
-        { tags: principle("DIAG-4", "COMP-11") },
+        "a branch whose repeat is in error is not compared again (DIAGNOSTICS-2.4, CHOICES-1.5)",
+        { tags: principle("DIAGNOSTICS-2.4", "CHOICES-1.5") },
         async () => {
             const { codes } = await load(`
     <booleanInput name="b"/>
@@ -484,8 +484,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a repeat of a property list in a case is compared by its items (COMP-11)",
-        { tags: principle("COMP-11") },
+        "a repeat of a property list in a case is compared by its items (CHOICES-1.5)",
+        { tags: principle("CHOICES-1.5") },
         async () => {
             const { codes } = await load(`
     <point name="P">(1,2)</point>
@@ -501,8 +501,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a reference in an attribute the tag doesn't have gives only the attribute's error (DIAG-4)",
-        { tags: principle("DIAG-4") },
+        "a reference in an attribute the tag doesn't have gives only the attribute's error (DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { codes } = await load(`
     <math name="m" foo="$nothere">x</math>
@@ -512,8 +512,14 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a derivative whose variables drop some of its function's says so where it is written (DIAG-1, DIAG-2, DIAG-4)",
-        { tags: principle("DIAG-1", "DIAG-2", "DIAG-4") },
+        "a derivative whose variables drop some of its function's says so where it is written (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2, DIAGNOSTICS-2.4)",
+        {
+            tags: principle(
+                "DIAGNOSTICS-2.1",
+                "DIAGNOSTICS-2.2",
+                "DIAGNOSTICS-2.4",
+            ),
+        },
         async () => {
             const { sv, text, diagnostics } = await load(`
     <function name="f" variables="a b">a^2 b</function>
@@ -535,8 +541,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a derivative's variables give no warning for a formula, a renaming or a reordering, and an info from a value (DIAG-1, DIAG-2)",
-        { tags: principle("DIAG-1", "DIAG-2") },
+        "a derivative's variables give no warning for a formula, a renaming or a reordering, and an info from a value (DIAGNOSTICS-2.1, DIAGNOSTICS-2.2)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.2") },
         async () => {
             const { diagnostics } = await load(`
     <function name="f" variables="x y z">x y z</function>
@@ -558,8 +564,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a collect with no componentType says so at the collect, and nothing below defers to it (DIAG-1, DIAG-4)",
-        { tags: principle("DIAG-1", "DIAG-4") },
+        "a collect with no componentType says so at the collect, and nothing below defers to it (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.4") },
         async () => {
             const { text, diagnostics, codes } = await load(`
     <group name="g"><math>1</math><math>2</math></group>
@@ -594,8 +600,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a copy of such a derivative reports nothing more (DIAG-4)",
-        { tags: principle("DIAG-4") },
+        "a copy of such a derivative reports nothing more (DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.4") },
         async () => {
             const { diagnostics } = await load(`
     <function name="f" variables="a b">a^2 b</function>
@@ -609,8 +615,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a derivative's variable the function doesn't have still suggests derivVariable (DIAG-3)",
-        { tags: principle("DIAG-3") },
+        "a derivative's variable the function doesn't have still suggests derivVariable (DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
             // leaving out `variable` would differentiate with respect to
             // `x`, not `z`
@@ -625,8 +631,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a blank variable is not named: no message for it (DIAG-3, DIAG-4)",
-        { tags: principle("DIAG-3", "DIAG-4") },
+        "a blank variable is not named: no message for it (DIAGNOSTICS-2.3, DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.3", "DIAGNOSTICS-2.4") },
         async () => {
             const { diagnostics, type } = await load(`
     <function name="f" variables="a b">a^2 b</function>
@@ -644,8 +650,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a collect from a repeat suggests the tag of its template (DIAG-1)",
-        { tags: principle("DIAG-1") },
+        "a collect from a repeat suggests the tag of its template (DIAGNOSTICS-2.1)",
+        { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const { diagnostics } = await load(`
     <repeat name="rr" for="1 2" valueName="v"><math>$v</math></repeat>
@@ -658,8 +664,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a copy or extend that writes its own variables is warned at its tag (DIAG-1, DIAG-4)",
-        { tags: principle("DIAG-1", "DIAG-4") },
+        "a copy or extend that writes its own variables is warned at its tag (DIAGNOSTICS-2.1, DIAGNOSTICS-2.4)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.4") },
         async () => {
             const { sv, core, diagnostics } = await load(`
     <function name="f" variables="a b">a^2 b</function>
@@ -687,8 +693,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
     );
 
     it(
-        "a copy or extend that writes its variables in another letter case is warned too (DIAG-1, DIAG-3)",
-        { tags: principle("DIAG-1", "DIAG-3") },
+        "a copy or extend that writes its variables in another letter case is warned too (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
+        { tags: principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.3") },
         async () => {
             const { sv, diagnostics } = await load(`
     <function name="f" variables="a b">a^2 b</function>
@@ -708,8 +714,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
 
     describe("a vector's `xs`: its displacement's entries as a list (D65 item 10)", () => {
         it(
-            "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (VAL-1, COLL-2)",
-            { tags: principle("VAL-1", "COLL-2") },
+            "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (PROPERTIES-1.1, LISTS-2.3)",
+            { tags: principle("PROPERTIES-1.1", "LISTS-2.3") },
             async () => {
                 const { text, codes } = await load(`
     <vector name="vd" displacement="(3,4)"/>
@@ -732,8 +738,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
         );
 
         it(
-            "`$v.xs` adds no numbered names of its own: an entry is `$v.xs[1]` (NAME-2, DIAG-1)",
-            { tags: [...principle("NAME-2", "DIAG-1"), "changed:D75"] },
+            "`$v.xs` adds no numbered names of its own: an entry is `$v.xs[1]` (NAMES-1.3, DIAGNOSTICS-2.1)",
+            { tags: [...principle("NAMES-1.3", "DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 const { text, codes } = await load(`
     <vector name="v" displacement="(3,4)"/>
@@ -742,7 +748,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
     `);
                 // the entries' internal names (`__xsEntry`) are not
                 // numbered names for authors, as `$v.x1` and `$P.x1` are: a
-                // property a `<vector>` doesn't have, the error at load (D75)
+                // property a `<vector>` doesn't have, the error at load (DIAGNOSTICS-2.7)
                 expect(await text("p1")).eq("");
                 expect(await text("p3")).eq("3");
                 expect(codes()).toEqual(["doenet-e0106"]);
@@ -750,8 +756,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
         );
 
         it(
-            "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (VAL-1, COLL-2)",
-            { tags: principle("VAL-1", "COLL-2") },
+            "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (PROPERTIES-1.1, LISTS-2.3)",
+            { tags: [...principle("PROPERTIES-1.1", "LISTS-2.3"), "internal"] },
             async () => {
                 const { core, text, sv, codes } = await load(`
     ${F2}
@@ -773,8 +779,8 @@ describe("Functions, lists and their leftovers @group4", async () => {
         );
 
         it(
-            "a write to `$v.xs` goes to the displacement: an updateValue, a mathInput through a mathList, a drag of a point made from its items (VAL-1, COLL-2)",
-            { tags: principle("VAL-1", "COLL-2") },
+            "a write to `$v.xs` goes to the displacement: an updateValue, a mathInput through a mathList, a drag of a point made from its items (PROPERTIES-1.1, LISTS-2.3)",
+            { tags: principle("PROPERTIES-1.1", "LISTS-2.3") },
             async () => {
                 const {
                     core,

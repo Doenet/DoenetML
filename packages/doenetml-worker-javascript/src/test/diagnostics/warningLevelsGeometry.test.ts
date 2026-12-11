@@ -8,8 +8,8 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A diagnostic's level follows where its condition comes from (D35, DIAG-1,
- * DIAG-2, #2422): a warning when what the author wrote causes it, and an
+ * A diagnostic's level follows where its condition comes from (DIAGNOSTICS-2.2, DIAGNOSTICS-2.1,
+ * DIAGNOSTICS-2.2, #2422): a warning when what the author wrote causes it, and an
  * info when a value that can change does, which appears and goes away with
  * the value (B33). The graphical and mathematical components.
  */
@@ -88,7 +88,7 @@ async function checkLiteralAndInput({
 
 describe(
     "Warning levels by the source of the condition: geometry and math",
-    { tags: principle("DIAG-2") },
+    { tags: principle("DIAGNOSTICS-2.2") },
     () => {
         it("w0003: a line through points that depend on its variables", async () => {
             await checkLiteralAndInput({

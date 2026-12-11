@@ -168,12 +168,9 @@ describe("Label tag tests @group2", async () => {
         ).eq(true);
     });
 
-    it(
-        "change text label from its value, text, or latex",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("change text label from its value, text, or latex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
 <label name="l1">Hello</label>
 <label name="l2" extend="$l1" />
 
@@ -185,119 +182,115 @@ describe("Label tag tests @group2", async () => {
 <textInput name="text2">$l2.text</textInput>
 <textInput name="latex2">$l2.latex</textInput>
             `,
-            });
+        });
 
-            async function check_items(text: string) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .latex,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .latex,
-                ).eq(text);
+        async function check_items(text: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .latex,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .latex,
+            ).eq(text);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex1")]
-                        .stateValues.value,
-                ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex1")].stateValues
+                    .value,
+            ).eq(text);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex2")]
-                        .stateValues.value,
-                ).eq(text);
-            }
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex2")].stateValues
+                    .value,
+            ).eq(text);
+        }
 
-            await check_items("Hello");
+        await check_items("Hello");
 
-            // cannot change value to expression involving latex
-            // (textInput end up converting value to text beforehand )
-            await updateTextInputValue({
-                text: "\\(\\frac{1}{2}\\)",
-                componentIdx: await resolvePathToNodeIdx("value1"),
-                core,
-            });
-            await check_items("\\(\\frac{1}{2}\\)");
+        // cannot change value to expression involving latex
+        // (textInput end up converting value to text beforehand )
+        await updateTextInputValue({
+            text: "\\(\\frac{1}{2}\\)",
+            componentIdx: await resolvePathToNodeIdx("value1"),
+            core,
+        });
+        await check_items("\\(\\frac{1}{2}\\)");
 
-            await updateTextInputValue({
-                text: "Bye",
-                componentIdx: await resolvePathToNodeIdx("text1"),
-                core,
-            });
-            await check_items("Bye");
+        await updateTextInputValue({
+            text: "Bye",
+            componentIdx: await resolvePathToNodeIdx("text1"),
+            core,
+        });
+        await check_items("Bye");
 
-            await updateTextInputValue({
-                text: "The",
-                componentIdx: await resolvePathToNodeIdx("latex1"),
-                core,
-            });
-            await check_items("The");
+        await updateTextInputValue({
+            text: "The",
+            componentIdx: await resolvePathToNodeIdx("latex1"),
+            core,
+        });
+        await check_items("The");
 
-            await updateTextInputValue({
-                text: "quick",
-                componentIdx: await resolvePathToNodeIdx("value2"),
-                core,
-            });
-            await check_items("quick");
+        await updateTextInputValue({
+            text: "quick",
+            componentIdx: await resolvePathToNodeIdx("value2"),
+            core,
+        });
+        await check_items("quick");
 
-            await updateTextInputValue({
-                text: "brown",
-                componentIdx: await resolvePathToNodeIdx("text2"),
-                core,
-            });
-            await check_items("brown");
+        await updateTextInputValue({
+            text: "brown",
+            componentIdx: await resolvePathToNodeIdx("text2"),
+            core,
+        });
+        await check_items("brown");
 
-            await updateTextInputValue({
-                text: "fox",
-                componentIdx: await resolvePathToNodeIdx("latex2"),
-                core,
-            });
-            await check_items("fox");
-        },
-    );
+        await updateTextInputValue({
+            text: "fox",
+            componentIdx: await resolvePathToNodeIdx("latex2"),
+            core,
+        });
+        await check_items("fox");
+    });
 
-    it(
-        "change math label from its value, text, or latex",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("change math label from its value, text, or latex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
 <label name="l1"><math>x^2/2</math></label>
 <label name="l2" extend="$l1" />
 
@@ -309,140 +302,128 @@ describe("Label tag tests @group2", async () => {
 <textInput name="text2">$l2.text</textInput>
 <textInput name="latex2">$l2.latex</textInput>
             `,
-            });
+        });
 
-            async function check_items(
-                value: string,
-                text: string,
-                latex: string,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .latex,
-                ).eq(latex);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .latex,
-                ).eq(latex);
-
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex1")]
-                        .stateValues.value,
-                ).eq(latex);
-
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex2")]
-                        .stateValues.value,
-                ).eq(latex);
-            }
-
-            await check_items(
-                "\\(\\frac{x^{2}}{2}\\)",
-                "x²/2",
-                "\\frac{x^{2}}{2}",
+        async function check_items(value: string, text: string, latex: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .latex,
+            ).eq(latex);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .latex,
+            ).eq(latex);
 
-            // update value
-            // (textInput ends up converting value to text beforehand )
-            await updateTextInputValue({
-                text: "a/b",
-                componentIdx: await resolvePathToNodeIdx("value1"),
-                core,
-            });
-            await check_items("\\(\\frac{a}{b}\\)", "a/b", "\\frac{a}{b}");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex1")].stateValues
+                    .value,
+            ).eq(latex);
 
-            await updateTextInputValue({
-                text: "(x,y)",
-                componentIdx: await resolvePathToNodeIdx("text1"),
-                core,
-            });
-            await check_items(
-                "\\(\\left( x, y \\right)\\)",
-                "(x, y)",
-                "\\left( x, y \\right)",
-            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex2")].stateValues
+                    .value,
+            ).eq(latex);
+        }
 
-            await updateTextInputValue({
-                text: "z^2",
-                componentIdx: await resolvePathToNodeIdx("latex1"),
-                core,
-            });
-            await check_items("\\(z^{2}\\)", "z²", "z^{2}");
+        await check_items("\\(\\frac{x^{2}}{2}\\)", "x²/2", "\\frac{x^{2}}{2}");
 
-            // update value 2
-            // (textInput ends up converting value to text beforehand )
-            await updateTextInputValue({
-                text: "x_4!",
-                componentIdx: await resolvePathToNodeIdx("value2"),
-                core,
-            });
-            await check_items("\\(x_{4}!\\)", "x₄!", "x_{4}!");
+        // update value
+        // (textInput ends up converting value to text beforehand )
+        await updateTextInputValue({
+            text: "a/b",
+            componentIdx: await resolvePathToNodeIdx("value1"),
+            core,
+        });
+        await check_items("\\(\\frac{a}{b}\\)", "a/b", "\\frac{a}{b}");
 
-            await updateTextInputValue({
-                text: "A or B",
-                componentIdx: await resolvePathToNodeIdx("text2"),
-                core,
-            });
-            await check_items("\\(A \\lor B\\)", "A or B", "A \\lor B");
+        await updateTextInputValue({
+            text: "(x,y)",
+            componentIdx: await resolvePathToNodeIdx("text1"),
+            core,
+        });
+        await check_items(
+            "\\(\\left( x, y \\right)\\)",
+            "(x, y)",
+            "\\left( x, y \\right)",
+        );
 
-            await updateTextInputValue({
-                text: "\\int_a^b f(x) dx",
-                componentIdx: await resolvePathToNodeIdx("latex2"),
-                core,
-            });
-            // The space before `dx` is the engine's; legacy dropped it. Both render
-            // the same integral, and a thin space before the differential is the
-            // conventional typography, so the expectation follows the engine.
-            await check_items(
-                "\\(\\int_{a}^{b} f\\left(x\\right) dx\\)",
-                "∫_a^b f(x) dx",
-                "\\int_{a}^{b} f\\left(x\\right) dx",
-            );
-        },
-    );
+        await updateTextInputValue({
+            text: "z^2",
+            componentIdx: await resolvePathToNodeIdx("latex1"),
+            core,
+        });
+        await check_items("\\(z^{2}\\)", "z²", "z^{2}");
 
-    it(
-        "change m label from its value, text, or latex",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        // update value 2
+        // (textInput ends up converting value to text beforehand )
+        await updateTextInputValue({
+            text: "x_4!",
+            componentIdx: await resolvePathToNodeIdx("value2"),
+            core,
+        });
+        await check_items("\\(x_{4}!\\)", "x₄!", "x_{4}!");
+
+        await updateTextInputValue({
+            text: "A or B",
+            componentIdx: await resolvePathToNodeIdx("text2"),
+            core,
+        });
+        await check_items("\\(A \\lor B\\)", "A or B", "A \\lor B");
+
+        await updateTextInputValue({
+            text: "\\int_a^b f(x) dx",
+            componentIdx: await resolvePathToNodeIdx("latex2"),
+            core,
+        });
+        // The space before `dx` is the engine's; legacy dropped it. Both render
+        // the same integral, and a thin space before the differential is the
+        // conventional typography, so the expectation follows the engine.
+        await check_items(
+            "\\(\\int_{a}^{b} f\\left(x\\right) dx\\)",
+            "∫_a^b f(x) dx",
+            "\\int_{a}^{b} f\\left(x\\right) dx",
+        );
+    });
+
+    it("change m label from its value, text, or latex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
 <label name="l1"><m>x^2/2</m></label>
 <label name="l2" extend="$l1" />
 
@@ -454,136 +435,128 @@ describe("Label tag tests @group2", async () => {
 <textInput name="text2">$l2.text</textInput>
 <textInput name="latex2">$l2.latex</textInput>
             `,
-            });
+        });
 
-            async function check_items(
-                value: string,
-                text: string,
-                latex: string,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .latex,
-                ).eq(latex);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .latex,
-                ).eq(latex);
-
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex1")]
-                        .stateValues.value,
-                ).eq(latex);
-
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex2")]
-                        .stateValues.value,
-                ).eq(latex);
-            }
-
-            // Note: doesn't normalize latex
-            await check_items("\\(x^2/2\\)", "x²/2", "x^2/2");
-
-            // update value
-            // (textInput ends up converting value to text beforehand )
-            await updateTextInputValue({
-                text: "a/b",
-                componentIdx: await resolvePathToNodeIdx("value1"),
-                core,
-            });
-            await check_items("\\(\\frac{a}{b}\\)", "a/b", "\\frac{a}{b}");
-
-            await updateTextInputValue({
-                text: "(x,y)",
-                componentIdx: await resolvePathToNodeIdx("text1"),
-                core,
-            });
-            await check_items(
-                "\\(\\left( x, y \\right)\\)",
-                "(x, y)",
-                "\\left( x, y \\right)",
+        async function check_items(value: string, text: string, latex: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .latex,
+            ).eq(latex);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .latex,
+            ).eq(latex);
 
-            // Note: doesn't normalize latex when set from latex variable
-            await updateTextInputValue({
-                text: "z^2",
-                componentIdx: await resolvePathToNodeIdx("latex1"),
-                core,
-            });
-            await check_items("\\(z^2\\)", "z²", "z^2");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex1")].stateValues
+                    .value,
+            ).eq(latex);
 
-            // update value 2
-            // (textInput ends up converting value to text beforehand )
-            await updateTextInputValue({
-                text: "x_4!",
-                componentIdx: await resolvePathToNodeIdx("value2"),
-                core,
-            });
-            await check_items("\\(x_{4}!\\)", "x₄!", "x_{4}!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex2")].stateValues
+                    .value,
+            ).eq(latex);
+        }
 
-            await updateTextInputValue({
-                text: "A or B",
-                componentIdx: await resolvePathToNodeIdx("text2"),
-                core,
-            });
-            await check_items("\\(A \\lor B\\)", "A or B", "A \\lor B");
+        // Note: doesn't normalize latex
+        await check_items("\\(x^2/2\\)", "x²/2", "x^2/2");
 
-            // Note: doesn't normalize latex when set from latex variable
-            await updateTextInputValue({
-                text: "\\int_a^b f(x) dx",
-                componentIdx: await resolvePathToNodeIdx("latex2"),
-                core,
-            });
-            await check_items(
-                "\\(\\int_a^b f(x) dx\\)",
-                "∫_a^b f(x) dx",
-                "\\int_a^b f(x) dx",
-            );
-        },
-    );
+        // update value
+        // (textInput ends up converting value to text beforehand )
+        await updateTextInputValue({
+            text: "a/b",
+            componentIdx: await resolvePathToNodeIdx("value1"),
+            core,
+        });
+        await check_items("\\(\\frac{a}{b}\\)", "a/b", "\\frac{a}{b}");
 
-    it(
-        "cannot change multi-child label from its value, text, or latex",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        await updateTextInputValue({
+            text: "(x,y)",
+            componentIdx: await resolvePathToNodeIdx("text1"),
+            core,
+        });
+        await check_items(
+            "\\(\\left( x, y \\right)\\)",
+            "(x, y)",
+            "\\left( x, y \\right)",
+        );
+
+        // Note: doesn't normalize latex when set from latex variable
+        await updateTextInputValue({
+            text: "z^2",
+            componentIdx: await resolvePathToNodeIdx("latex1"),
+            core,
+        });
+        await check_items("\\(z^2\\)", "z²", "z^2");
+
+        // update value 2
+        // (textInput ends up converting value to text beforehand )
+        await updateTextInputValue({
+            text: "x_4!",
+            componentIdx: await resolvePathToNodeIdx("value2"),
+            core,
+        });
+        await check_items("\\(x_{4}!\\)", "x₄!", "x_{4}!");
+
+        await updateTextInputValue({
+            text: "A or B",
+            componentIdx: await resolvePathToNodeIdx("text2"),
+            core,
+        });
+        await check_items("\\(A \\lor B\\)", "A or B", "A \\lor B");
+
+        // Note: doesn't normalize latex when set from latex variable
+        await updateTextInputValue({
+            text: "\\int_a^b f(x) dx",
+            componentIdx: await resolvePathToNodeIdx("latex2"),
+            core,
+        });
+        await check_items(
+            "\\(\\int_a^b f(x) dx\\)",
+            "∫_a^b f(x) dx",
+            "\\int_a^b f(x) dx",
+        );
+    });
+
+    it("cannot change multi-child label from its value, text, or latex", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
 <label name="l1">Hello <m>x^2/2</m></label>
 <label name="l2" extend="$l1" />
 
@@ -595,120 +568,115 @@ describe("Label tag tests @group2", async () => {
 <textInput name="text2">$l2.text</textInput>
 <textInput name="latex2">$l2.latex</textInput>
             `,
-            });
+        });
 
-            async function check_items(
-                value: string,
-                text: string,
-                latex: string,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l1")].stateValues
-                        .latex,
-                ).eq(latex);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .value,
-                ).eq(value);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .text,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("l2")].stateValues
-                        .latex,
-                ).eq(latex);
+        async function check_items(value: string, text: string, latex: string) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l1")].stateValues
+                    .latex,
+            ).eq(latex);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .value,
+            ).eq(value);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .text,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("l2")].stateValues
+                    .latex,
+            ).eq(latex);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text1")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex1")]
-                        .stateValues.value,
-                ).eq(latex);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text1")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex1")].stateValues
+                    .value,
+            ).eq(latex);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("value2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("text2")]
-                        .stateValues.value,
-                ).eq(text);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("latex2")]
-                        .stateValues.value,
-                ).eq(latex);
-            }
+            expect(
+                stateVariables[await resolvePathToNodeIdx("value2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("text2")].stateValues
+                    .value,
+            ).eq(text);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("latex2")].stateValues
+                    .value,
+            ).eq(latex);
+        }
 
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update value
-            await updateTextInputValue({
-                text: "a/b",
-                componentIdx: await resolvePathToNodeIdx("value1"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        // cannot update value
+        await updateTextInputValue({
+            text: "a/b",
+            componentIdx: await resolvePathToNodeIdx("value1"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update text
-            await updateTextInputValue({
-                text: "(x,y)",
-                componentIdx: await resolvePathToNodeIdx("text1"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        // cannot update text
+        await updateTextInputValue({
+            text: "(x,y)",
+            componentIdx: await resolvePathToNodeIdx("text1"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update latex
-            await updateTextInputValue({
-                text: "z^2",
-                componentIdx: await resolvePathToNodeIdx("latex1"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        // cannot update latex
+        await updateTextInputValue({
+            text: "z^2",
+            componentIdx: await resolvePathToNodeIdx("latex1"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update value 2
-            await updateTextInputValue({
-                text: "x_4!",
-                componentIdx: await resolvePathToNodeIdx("value2"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        // cannot update value 2
+        await updateTextInputValue({
+            text: "x_4!",
+            componentIdx: await resolvePathToNodeIdx("value2"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update text 2
-            await updateTextInputValue({
-                text: "A or B",
-                componentIdx: await resolvePathToNodeIdx("text2"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+        // cannot update text 2
+        await updateTextInputValue({
+            text: "A or B",
+            componentIdx: await resolvePathToNodeIdx("text2"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
 
-            // cannot update latex 2
-            await updateTextInputValue({
-                text: "\\int_a^b f(x) dx",
-                componentIdx: await resolvePathToNodeIdx("latex2"),
-                core,
-            });
-            await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
-        },
-    );
+        // cannot update latex 2
+        await updateTextInputValue({
+            text: "\\int_a^b f(x) dx",
+            componentIdx: await resolvePathToNodeIdx("latex2"),
+            core,
+        });
+        await check_items("Hello \\(x^2/2\\)", "Hello x²/2", "Hello x^2/2");
+    });
 
     it("label in graph", async () => {
         const doenetMLsnippet = `
@@ -936,12 +904,12 @@ describe("Label tag tests @group2", async () => {
     });
 
     // `$m1` is the label itself, so it has its style and anchor. `$m1.value`
-    // is a new label made from its text (decided in #2537, CTX-11, VAL-1: a
+    // is a new label made from its text (decided in #2537, INHERITANCE-1.9, PROPERTIES-1.1: a
     // property is a new value), so it has its own: see "the value of a label
     // is its text, with math kept".
     it(
         "label copied by plain macro, but not value, reflects style and anchor position",
-        { tags: principle("CTX-11", "VAL-1") },
+        { tags: principle("INHERITANCE-1.9", "PROPERTIES-1.1") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1934,7 +1902,7 @@ describe("Label tag tests @group2", async () => {
         async () => {
             // `$tis[$five]` names nothing now and may later, so it is the
             // warning; `$missing`, which names nothing whatever the document does,
-            // is an error at load (D75)
+            // is an error at load (DIAGNOSTICS-2.7)
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
 <number name="five">5</number>
@@ -2393,7 +2361,7 @@ describe("Label tag tests @group2", async () => {
                 ).eq(await resolvePathToNodeIdx("ti4"));
 
                 // `$g` is `<group extend="$g"/>`: the label it holds keeps its
-                // `for` as the extend's does (REF-1), and only a reference that
+                // `for` as the extend's does (REFERENCES-1.2), and only a reference that
                 // names the label itself drops it
                 const pgLabel = stateVariables[
                     await resolvePathToNodeIdx("pg")
@@ -2705,11 +2673,11 @@ describe("Label tag tests @group2", async () => {
 
         // A write lands on the one child that supplies the label, through
         // markup, so the markup is kept (#2537 item 5). Several children
-        // refuse it, as a `<text>` with several children does (INT-3,
-        // VAL-11: no one child supplies the value).
+        // refuse it, as a `<text>` with several children does (INTERACTION-1.3,
+        // ATTRIBUTES-2.4: no one child supplies the value).
         it(
             "setting a label held in markup through updateValue",
-            { tags: [...principle("INT-2"), "internal"] },
+            { tags: [...principle("INTERACTION-1.2"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`
@@ -2814,13 +2782,18 @@ describe("Label tag tests @group2", async () => {
             },
         );
 
-        // `$l.value` is the label's text (#2537 item 1, CTX-11, VAL-1: a
+        // `$l.value` is the label's text (#2537 item 1, INHERITANCE-1.9, PROPERTIES-1.1: a
         // property is a new value). Math stays math: in a `<p>` it is a new
         // label whose value holds the math as LaTeX, so it is rendered; other
         // markup (`<em>`) is dropped. In a `<text>`, it is the text form.
         it(
             "the value of a label is its text, with math kept",
-            { tags: [...principle("CTX-11", "VAL-1"), "internal"] },
+            {
+                tags: [
+                    ...principle("INHERITANCE-1.9", "PROPERTIES-1.1"),
+                    "internal",
+                ],
+            },
             async () => {
                 const { core, resolvePathToNodeIdx, inParagraph } =
                     await setup(`

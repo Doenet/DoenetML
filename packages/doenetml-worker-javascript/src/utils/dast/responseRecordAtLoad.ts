@@ -8,10 +8,10 @@
  *   `$a.submittedResponses.mi`, `$a.submittedResponses.sec1.m` where `m`
  *   alone is ambiguous, `$a.submittedResponses.r[2].mi` for an input a
  *   `<repeat>` makes. The path is resolved here by the reference resolver,
- *   from the answer, to check it and to type the field (TYPE); a path that
+ *   from the answer, to check it and to type the field (TYPES-1.1); a path that
  *   names nothing, names more than one component, or names a component that
  *   is not one of the answer's responses is an error at load
- *   (`doenet-e0101`, D75). Each field path the document writes after an
+ *   (`doenet-e0101`, DIAGNOSTICS-2.7). Each field path the document writes after an
  *   answer is one of the answer's field slots
  *   (`doenetAttributes.responseFields`), and the reference is made one to
  *   that slot (`_currentResponseFields[k]`, `_submittedResponseFields[k]`).
@@ -22,7 +22,7 @@
  *   (`Answer.js`).
  * - **No index right after the record**: `$a.currentResponses[2]` is the
  *   error for an index into a group of several (`doenet-w0188`, as an error,
- *   D75, with `container: record`).
+ *   DIAGNOSTICS-2.7, with `container: record`).
  * - **The singular** `submittedResponse` and `currentResponse` names the one
  *   response of an answer that has one; with several (the DoenetML gives at
  *   least two whatever it does), it is an error at load suggesting the
@@ -149,7 +149,7 @@ export function responseRecordAtLoad({
             : undefined;
     }
 
-    /** Make `copy` an error in its place, with `diagnostic` (DIAG-5). */
+    /** Make `copy` an error in its place, with `diagnostic` (DIAGNOSTICS-2.5). */
     function makeError(
         copy: SerializedComponent,
         diagnostic: DiagnosticRecord,
@@ -391,7 +391,7 @@ export function responseRecordAtLoad({
 
         if ((first.index ?? []).length > 0) {
             // An index right after the record, a group of several reached by
-            // name (D46 part 2, D75): an error at load.
+            // name (D46 part 2, DIAGNOSTICS-2.7): an error at load.
             const place = literalIndex(first.index[0]);
             const field =
                 place === undefined
@@ -440,7 +440,7 @@ export function responseRecordAtLoad({
 
         const fieldPath = path.slice(1);
         // an index written as a number that is no position (`ci[0]`,
-        // `ci[1.5]`): the DoenetML proves the field names nothing (D75)
+        // `ci[1.5]`): the DoenetML proves the field names nothing (DIAGNOSTICS-2.7)
         const noPosition = fieldPath
             .flatMap((part: any) => part.index ?? [])
             .map(numberWritten)
@@ -620,7 +620,7 @@ export function responseRecordAtLoad({
         // An answer holding a composite (a `<conditionalContent>`, a
         // `<repeat>`, a `<group>`) may have responses it makes that aren't
         // read here, so a source not among those read is not proved to be
-        // no response (D75 item 3).
+        // no response (DIAGNOSTICS-2.7).
         const holdsComposite = (holder.children ?? []).some(
             (child) =>
                 typeof child === "object" &&

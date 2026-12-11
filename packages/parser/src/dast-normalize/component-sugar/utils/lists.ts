@@ -116,7 +116,7 @@ export function groupTextAndReferencesIntoListEntries({
  * an unbalanced bracket is valid text and often meant (`a) apple, b)
  * banana`), so it is an info that only explains how the list was read. For
  * any other list (math, the default), an entry with an unbalanced bracket is
- * not a valid value, so it is a warning (DIAG-1).
+ * not a valid value, so it is a warning (DIAGNOSTICS-2.1).
  */
 export function listBracketsUnmatchedError(
     node: DastElement,

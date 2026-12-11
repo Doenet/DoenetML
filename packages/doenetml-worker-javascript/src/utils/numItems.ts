@@ -1,13 +1,13 @@
 /**
  * `numItems`: the number of items an index selects among, a property of
- * every collection however it is built (COLL-2, D41 decision 2). A
+ * every collection however it is built (LISTS-2.3, D41 decision 2). A
  * collection's own properties are a fixed set: `numItems` and the settings
  * every component has. They win over the items' properties of the same name.
  */
 
 /**
  * The settings every component has (`BaseComponent.js`) that are a
- * collection's own, as `numItems` is (COLL-2): a property after a collection
+ * collection's own, as `numItems` is (LISTS-2.3): a property after a collection
  * reads them of the collection, not of each item.
  */
 export const COLLECTION_OWN_SETTINGS = [
@@ -68,7 +68,7 @@ const attributeNamesNotPropertiesByClass = new WeakMap<any, Set<string>>();
 /**
  * The names, in lower case, of the state variables of a component of class
  * `componentClass` that are its attributes and so not properties an author
- * reads (D41 decision 2, COLL-2): a collection's attributes are not
+ * reads (D41 decision 2, LISTS-2.3): a collection's attributes are not
  * properties, so that adding one never shadows the items' properties
  * (`$c.maxNumber` of a `<collect>` of points is each point's `maxNumber`,
  * which a point does not have). A class that is a collection says so with
@@ -214,7 +214,7 @@ export function ownPropertiesOfComposite(compositeClass: any): Set<string> {
 /**
  * Make a list form of a collection (the list a `<collect>`, `<sort>`,
  * `<shuffle>` or `<repeat>` is built as) have the same properties of its own
- * as the composite it otherwise is, `compositeClass` (COMP-4, COLL-2): every
+ * as the composite it otherwise is, `compositeClass` (LISTS-2.2, LISTS-2.3): every
  * public state variable the list it is built on has, beyond those of the
  * composite, is made private, so that the count's older names a list has
  * (`numComponents`, `numValues`, and with them their aliases `numPoints`,
@@ -260,7 +260,7 @@ export function keepOnlyAttributePropertiesOfComposite(
 /**
  * The properties a reference to the whole list form of a collection reads of
  * the list itself, not entry by entry: those the composite it otherwise is
- * has of its own, so that the two builds agree (COMP-4).
+ * has of its own, so that the two builds agree (LISTS-2.2).
  */
 export function listOwnPropertiesOfComposite(compositeClass: any): string[] {
     return [...ownPropertiesOfComposite(compositeClass)];
@@ -268,7 +268,7 @@ export function listOwnPropertiesOfComposite(compositeClass: any): string[] {
 
 /**
  * Make the settings every component has the collection's own, as
- * `numItems` is (COLL-2): `CompositeComponent.js` keeps them private so that
+ * `numItems` is (LISTS-2.3): `CompositeComponent.js` keeps them private so that
  * a property after a composite passes into what it holds, and a collection
  * reads them of itself (`$r.fixed` is the repeat's, not each item's).
  */
@@ -285,7 +285,7 @@ export function makeCollectionSettingsOwn(
 
 /**
  * Whether `component` shows one thing and is not a collection (D72,
- * COLL-1): a `<conditionalContent>`, or a chooser or sampler written to pick
+ * LISTS-1.3): a `<conditionalContent>`, or a chooser or sampler written to pick
  * one (`onePick`, marked at load by `markOnePickChoosers`, and for a tag
  * written with `copy` by `decideOnePickOfCopy` in `Copy.js`). It stands for
  * what it shows: it has no `numItems`, and an index after it reaches into

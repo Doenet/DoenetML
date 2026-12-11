@@ -11,8 +11,8 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A diagnostic's level follows where its condition comes from (D35, DIAG-1,
- * DIAG-2, #2422): a warning when what the author wrote causes it, and an
+ * A diagnostic's level follows where its condition comes from (DIAGNOSTICS-2.2, DIAGNOSTICS-2.1,
+ * DIAGNOSTICS-2.2, #2422): a warning when what the author wrote causes it, and an
  * info when a value that can change does, which appears and goes away with
  * the value (B33).
  */
@@ -57,7 +57,7 @@ async function setup(doenetML: string) {
 
 describe(
     "Warning levels by the source of the condition",
-    { tags: principle("DIAG-2") },
+    { tags: principle("DIAGNOSTICS-2.2") },
     () => {
         it("w0027: a circle through a non-numerical point", async () => {
             const { diagnostics, setMath } = await setup(`
@@ -243,10 +243,13 @@ $f.domain
             ]);
         });
 
-        it("w0104: an index that names nothing", async () => {
-            // An index written as a number (`$l[0]`) is the error `doenet-e0104`
-            // at load (D75); one from a value that can't change is the warning.
-            const { diagnostics, setMath } = await setup(`
+        it(
+            "w0104: an index that names nothing",
+            { tags: principle("DIAGNOSTICS-2.7") },
+            async () => {
+                // An index written as a number (`$l[0]`) is the error `doenet-e0104`
+                // at load (DIAGNOSTICS-2.7); one from a value that can't change is the warning.
+                const { diagnostics, setMath } = await setup(`
 <mathList name="l">a b c</mathList>
 <number name="z">0</number><p>$l[$z]</p>
 <mathInput name="i" prefill="0"/>
@@ -254,24 +257,25 @@ $f.domain
 <repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>
 <p>$r[$i]</p>
 `);
-            expect(diagnostics("doenet-w0104")).eqls([
-                { type: "warning", line: 3 },
-                { type: "info", line: 5 },
-                { type: "info", line: 7 },
-            ]);
+                expect(diagnostics("doenet-w0104")).eqls([
+                    { type: "warning", line: 3 },
+                    { type: "info", line: 5 },
+                    { type: "info", line: 7 },
+                ]);
 
-            await setMath("i", "1");
-            expect(diagnostics("doenet-w0104")).eqls([
-                { type: "warning", line: 3 },
-            ]);
+                await setMath("i", "1");
+                expect(diagnostics("doenet-w0104")).eqls([
+                    { type: "warning", line: 3 },
+                ]);
 
-            await setMath("i", "0");
-            expect(diagnostics("doenet-w0104")).eqls([
-                { type: "warning", line: 3 },
-                { type: "info", line: 5 },
-                { type: "info", line: 7 },
-            ]);
-        });
+                await setMath("i", "0");
+                expect(diagnostics("doenet-w0104")).eqls([
+                    { type: "warning", line: 3 },
+                    { type: "info", line: 5 },
+                    { type: "info", line: 7 },
+                ]);
+            },
+        );
 
         it("w0100: an index into a value that is a scalar", async () => {
             const { diagnostics, setMath } = await setup(`
@@ -329,7 +333,7 @@ $f.domain
 
 describe(
     "Diagnostic-level follow-ups (#2506)",
-    { tags: principle("DIAG-2") },
+    { tags: principle("DIAGNOSTICS-2.2") },
     () => {
         it("i0048: a value a primitive attribute can't take is a warning", async () => {
             // A primitive is written as text and can't be a reference. An
@@ -374,7 +378,7 @@ describe(
             ]);
         });
 
-        // SEL-8: a warning written in a case, an option or an iteration's
+        // CHOICES-2.8: a warning written in a case, an option or an iteration's
         // template is the author's, whichever is shown: a warning, at its line,
         // that stays once reported.
         const written = `<graph><circle through="(x,1) (2,3) (4,1)"/></graph>

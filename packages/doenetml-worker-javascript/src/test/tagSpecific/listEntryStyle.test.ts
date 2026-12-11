@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * The style of an entry of a list (D29's container model, CTX-5, #2374).
+ * The style of an entry of a list (D29's container model, INHERITANCE-1.5, #2374).
  * A list's `styleNumber` fills in for an entry whose source sets none; it
  * never overrides a style the source sets. This holds for every list: a
  * `<collect>` (a composite or a list form), a `<sort>` or `<shuffle>`, and
@@ -18,7 +18,7 @@ vi.mock("hyperformula");
  */
 describe(
     "The style of an entry of a list @group4",
-    { tags: principle("CTX-5") },
+    { tags: principle("INHERITANCE-1.5") },
     async () => {
         async function styleNumbersOf(
             core: any,

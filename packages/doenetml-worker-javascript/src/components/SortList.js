@@ -109,7 +109,7 @@ function sortListClass(Base) {
             // Whether each entry, in the order of the children, is blank:
             // a reference that names nothing or past the end of a list, a
             // child that is missing, or a blank entry of a list among the
-            // children (VAL-5, D40), which `<sort>` places last.
+            // children (VALUES-1.2, D40), which `<sort>` places last.
             definitions.childOrderMissing = {
                 returnDependencies: () => ({
                     entryStructure: {

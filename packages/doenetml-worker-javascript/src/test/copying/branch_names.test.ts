@@ -10,14 +10,14 @@ vi.mock("hyperformula");
 
 /**
  * Names inside a `<conditionalContent>` or a one-pick `<select>` (D13, D22,
- * COMP-11, #2450). A name in a case, the `<else>`, or an option of a select
+ * CHOICES-1.5, #2450). A name in a case, the `<else>`, or an option of a select
  * that picks one is visible outside it, as a `<group>`'s is: `$x` finds the
  * `x` of the active branch, as `$cc.x` does. It resolves only if every
  * branch declares it, with the same tag, so that what a reference names
  * never changes type with the active branch; otherwise it is an error at
  * load, shown in the reference's place, bare or as a tag (`doenet-e0093`,
  * D74). A mix of types is an error, bare or as a tag, with one code
- * (`doenet-e0094`, REF-0, D36, D74; #2781 decision 1). Integer, number and
+ * (`doenet-e0094`, REFERENCES-1.1, D36, D74; #2781 decision 1). Integer, number and
  * math are one type (D44; #2781 decision 2).
  */
 async function setUp(doenetML: string) {
@@ -57,7 +57,7 @@ const sameTypeGroupCases = `<conditionalContent name="cc">
 
 describe(
     "Names in the branches of a conditionalContent or a one-pick select @group3",
-    { tags: principle("COMP-11") },
+    { tags: principle("CHOICES-1.5") },
     async () => {
         it("finds the active case's name from outside, as $cc.x does", async () => {
             const { text, toggle, diagnostics } = await setUp(
@@ -111,13 +111,22 @@ describe(
         });
 
         it(
-            "is ambiguous with the same name beside the conditionalContent, an error (DIAG-1, DIAG-7)",
-            { tags: [...principle("DIAG-1", "DIAG-7"), "changed:D75"] },
+            "is ambiguous with the same name beside the conditionalContent, an error (DIAGNOSTICS-2.1, DIAGNOSTICS-1.1)",
+            {
+                tags: [
+                    ...principle(
+                        "DIAGNOSTICS-2.1",
+                        "DIAGNOSTICS-1.1",
+                        "DIAGNOSTICS-2.7",
+                    ),
+                    "changed",
+                ],
+            },
             async () => {
                 const { text, diagnostics } = await setUp(
                     `<math name="x">9</math>${sameTypeCases}<p name="p">[$x][$cc.x]</p>`,
                 );
-                // ambiguous whatever is shown, so the error in its place (D75)
+                // ambiguous whatever is shown, so the error in its place (DIAGNOSTICS-2.7)
                 expect(await text()).eq("[][2]");
                 expect(codes(diagnostics.warnings)).eqls([]);
                 expect(codes(diagnostics.errors)).eqls(["doenet-e0105"]);
@@ -125,29 +134,33 @@ describe(
             },
         );
 
-        it("is an error for a name of different types, as on a tag", async () => {
-            // A mix of types is an error whether the reference is bare or a tag
-            // (`<math extend="$x"/>` is `doenet-e0094` too): the error is shown in
-            // place of the reference.
-            const { text, toggle, diagnostics } = await setUp(`
+        it(
+            "is an error for a name of different types, as on a tag",
+            { tags: principle("DIAGNOSTICS-2.7") },
+            async () => {
+                // A mix of types is an error whether the reference is bare or a tag
+                // (`<math extend="$x"/>` is `doenet-e0094` too): the error is shown in
+                // place of the reference.
+                const { text, toggle, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><math name="x">1</math></case>
     <else><text name="x">t</text></else>
 </conditionalContent>
 <p name="p">[$x][$cc.x]</p>`);
-            expect(await text()).eq("[][]");
-            await toggle(true);
-            expect(await text()).eq("[][]");
-            expect(codes(diagnostics.errors)).eqls([
-                "doenet-e0094",
-                "doenet-e0094",
-            ]);
-            expect(diagnostics.warnings).eqls([]);
-            expect(diagnostics.errors.map((w) => w.message)).eqls([
-                "`$x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-                "`$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
-            ]);
-        });
+                expect(await text()).eq("[][]");
+                await toggle(true);
+                expect(await text()).eq("[][]");
+                expect(codes(diagnostics.errors)).eqls([
+                    "doenet-e0094",
+                    "doenet-e0094",
+                ]);
+                expect(diagnostics.warnings).eqls([]);
+                expect(diagnostics.errors.map((w) => w.message)).eqls([
+                    "`$x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                    "`$cc.x` can't be used: `x` is a `<math>` in one case of `cc` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                ]);
+            },
+        );
 
         it("is an error for a name a branch lacks", async () => {
             const { text, toggle, diagnostics } = await setUp(`
@@ -407,7 +420,7 @@ describe(
 
         it("a list of numbers in one case and of maths in another is one type, as the case changes", async () => {
             // Integer, number and math are one type (D44 decision 3, D83 item
-            // 1), so the two collections match (COMP-11's "a collection of T",
+            // 1), so the two collections match (CHOICES-1.5's "a collection of T",
             // #2731 item 14), bare or as a tag; the list is of maths, the widest.
             // A `<number>` and a `<math>` of one name stay two types.
             const { text, toggle, diagnostics } = await setUp(`
@@ -519,8 +532,8 @@ describe(
         });
 
         it(
-            "a multi-pick select keeps its names private, so `$x` is an error (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75"] },
+            "a multi-pick select keeps its names private, so `$x` is an error (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
             async () => {
                 const { text, diagnostics } = await setUp(`
 <select name="s" numToSelect="2">
@@ -528,7 +541,7 @@ describe(
     <option><math name="x">1</math></option>
 </select>
 <p name="p">[$x][$s[1].x][$s[2].x]</p>`);
-                // `$x` names nothing whatever is picked: the error in its place (D75)
+                // `$x` names nothing whatever is picked: the error in its place (DIAGNOSTICS-2.7)
                 expect(await text()).eq("[][1][1]");
                 expect(codes(diagnostics.warnings)).eqls([]);
                 expect(codes(diagnostics.errors)).eqls(["doenet-e0104"]);
@@ -852,7 +865,7 @@ describe(
 <p name="p">[$t[1].x][$t.x]</p>`);
             expect(await text()).eq("[][]");
             expect(diagnostics.errors.map((w) => w.message)).eqls([
-                // a copy of a one-pick select picks one (CPY-1), so an index
+                // a copy of a one-pick select picks one (COPIES-1.1), so an index
                 // after it reaches into the pick (D72)
                 "`$t[1].x` can't be used: an index after `t` reaches into what the pick holds, which must be one component of one type in every option, and one holds a `<math>` and another a `<text>`. Hold one type in each.",
                 "`$t.x` can't be used: `x` is a `<math>` in one option of `t` and a `<text>` in another, so its type would change with what is shown. Use the same type, or different names.",

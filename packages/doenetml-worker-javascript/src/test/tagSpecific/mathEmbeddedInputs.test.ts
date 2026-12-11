@@ -102,52 +102,64 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(m.latex).eq("x = abc");
     });
 
-    it("an embedded input becomes a marker in the template", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an embedded input becomes a marker in the template",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <m name="m">x = <textInput name="ti" prefill="abc" /></m>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const m = stateVariables[await resolvePathToNodeIdx("m")].stateValues;
-        const tiIdx = await resolvePathToNodeIdx("ti");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const m =
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues;
+            const tiIdx = await resolvePathToNodeIdx("ti");
 
-        expect(m.embeddedInputComponentIndices).eqls([tiIdx]);
-        expect(m.latexTemplate).eq(`x = \\doenetInputSlot{${tiIdx}}`);
-        // The string child is typeset, so only the input is rendered.
-        expect(m.childIndicesToRender).eqls([1]);
-    });
+            expect(m.embeddedInputComponentIndices).eqls([tiIdx]);
+            expect(m.latexTemplate).eq(`x = \\doenetInputSlot{${tiIdx}}`);
+            // The string child is typeset, so only the input is rendered.
+            expect(m.childIndicesToRender).eqls([1]);
+        },
+    );
 
-    it("typing changes latex but not the template", async () => {
-        // This is what keeps MathJax from re-typesetting the expression under
-        // the reader's cursor on every keystroke.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "typing changes latex but not the template",
+        { tags: ["internal"] },
+        async () => {
+            // This is what keeps MathJax from re-typesetting the expression under
+            // the reader's cursor on every keystroke.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <m name="m">x = <textInput name="ti" /></m>
     `,
-        });
+            });
 
-        const before = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("m")
-        ].stateValues;
+            const before = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("m")
+            ].stateValues;
 
-        await updateTextInputValue({
-            text: "y^2",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
+            await updateTextInputValue({
+                text: "y^2",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
 
-        const after = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("m")
-        ].stateValues;
+            const after = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("m")
+            ].stateValues;
 
-        expect(after.latex).not.eq(before.latex);
-        expect(after.latex).eq("x = y^2");
-        expect(after.latexTemplate).eq(before.latexTemplate);
-    });
+            expect(after.latex).not.eq(before.latex);
+            expect(after.latex).eq("x = y^2");
+            expect(after.latexTemplate).eq(before.latexTemplate);
+        },
+    );
 
-    it("math with no inputs is untouched", async () => {
+    it("math with no inputs is untouched", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m">x + 1</m>
@@ -226,27 +238,35 @@ describe("Inputs embedded in displayed math @group1", async () => {
         },
     );
 
-    it("an input shaped wrongly for an expression warns and is flattened", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an input shaped wrongly for an expression warns and is flattened",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <m name="m">x = <textInput name="ti" expanded prefill="abc" /></m>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const m = stateVariables[await resolvePathToNodeIdx("m")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const m =
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues;
 
-        expect(m.embeddedInputComponentIndices).eqls([]);
-        // Falls back to what it did before inputs could be embedded at all.
-        expect(m.latexTemplate).eq(m.latex);
-        expect(m.latex).eq("x = abc");
+            expect(m.embeddedInputComponentIndices).eqls([]);
+            // Falls back to what it did before inputs could be embedded at all.
+            expect(m.latexTemplate).eq(m.latex);
+            expect(m.latex).eq("x = abc");
 
-        const { errors, warnings } = getDiagnosticsByType(core);
-        expect(errors.length).eq(0);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0125");
-        expect(warnings[0].message).contain("multi-line box");
-    });
+            const { errors, warnings } = getDiagnosticsByType(core);
+            expect(errors.length).eq(0);
+            expect(warnings.length).eq(1);
+            expect(warnings[0].code).eq("doenet-w0125");
+            expect(warnings[0].message).contain("multi-line box");
+        },
+    );
 
     it("a relative width warns, whether a percentage or em", async () => {
         // Core keeps only `{ size, isAbsolute }` for a width, so `em` and `%`
@@ -281,29 +301,37 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(warnings[0].message).contain("not `inline`");
     });
 
-    it("math on a graph embeds nothing and says why", async () => {
-        // On a graph the expression is drawn as one picture, so the input is
-        // flattened into it as it always was, and the author is told.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "math on a graph embeds nothing and says why",
+        { tags: ["internal"] },
+        async () => {
+            // On a graph the expression is drawn as one picture, so the input is
+            // flattened into it as it always was, and the author is told.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph><m name="m">x = <textInput name="ti" prefill="abc" /></m></graph>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const m = stateVariables[await resolvePathToNodeIdx("m")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const m =
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues;
 
-        expect(m.embeddedInputComponentIndices).eqls([]);
-        expect(m.latex).eq("x = abc");
-        expect(m.latexTemplate).eq(m.latex);
+            expect(m.embeddedInputComponentIndices).eqls([]);
+            expect(m.latex).eq("x = abc");
+            expect(m.latexTemplate).eq(m.latex);
 
-        const { warnings } = getDiagnosticsByType(core);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0125");
-        expect(warnings[0].message).contain("graph");
-    });
+            const { warnings } = getDiagnosticsByType(core);
+            expect(warnings.length).eq(1);
+            expect(warnings[0].code).eq("doenet-w0125");
+            expect(warnings[0].message).contain("graph");
+        },
+    );
 
-    it("a hidden input is not embedded", async () => {
+    it("a hidden input is not embedded", { tags: ["internal"] }, async () => {
         // The renderer is never handed a hidden child, so there would be no
         // control to size the marker; the input is flattened as before.
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -323,7 +351,7 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(warnings.length).eq(0);
     });
 
-    it("a math input is embedded", async () => {
+    it("a math input is embedded", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <m name="m">x = <mathInput name="mi" /></m>
@@ -365,49 +393,61 @@ describe("Inputs embedded in displayed math @group1", async () => {
         expect(m.math.tree).eqls(["=", "x", ["apply", "sqrt", 2]]);
     });
 
-    it("typing in a math input changes latex but not the template", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "typing in a math input changes latex but not the template",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <m name="m">x = <mathInput name="mi" /></m>
     `,
-        });
+            });
 
-        const before = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("m")
-        ].stateValues;
+            const before = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("m")
+            ].stateValues;
 
-        await updateMathInputValue({
-            latex: "y^2",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "y^2",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
 
-        const after = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("m")
-        ].stateValues;
+            const after = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("m")
+            ].stateValues;
 
-        expect(after.latex).eq("x = y^{2}");
-        expect(after.latexTemplate).eq(before.latexTemplate);
-    });
+            expect(after.latex).eq("x = y^{2}");
+            expect(after.latexTemplate).eq(before.latexTemplate);
+        },
+    );
 
-    it("a math input on a graph is flattened and says why", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a math input on a graph is flattened and says why",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph><m name="m">x = <mathInput name="mi" prefillLatex="y^2" /></m></graph>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const m = stateVariables[await resolvePathToNodeIdx("m")].stateValues;
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const m =
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues;
 
-        expect(m.embeddedInputComponentIndices).eqls([]);
-        expect(m.latex).eq("x = y^{2}");
+            expect(m.embeddedInputComponentIndices).eqls([]);
+            expect(m.latex).eq("x = y^{2}");
 
-        const { warnings } = getDiagnosticsByType(core);
-        expect(warnings.length).eq(1);
-        expect(warnings[0].code).eq("doenet-w0125");
-        expect(warnings[0].message).contain("mathInput");
-    });
+            const { warnings } = getDiagnosticsByType(core);
+            expect(warnings.length).eq(1);
+            expect(warnings[0].code).eq("doenet-w0125");
+            expect(warnings[0].message).contain("mathInput");
+        },
+    );
 
     it("the expression names a math input too", async () => {
         // A math input already describes its own contents through MathQuill, so
@@ -530,30 +570,38 @@ describe("Inputs embedded in displayed math @group1", async () => {
         ).eq("blank + blank 2 of 2 = 5");
     });
 
-    it("an aligned display composes its rows' templates", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an aligned display composes its rows' templates",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <md name="md">
       <mrow>q &amp;= \\sin(x)</mrow>
       <mrow>w &amp;= <textInput name="ti" /></mrow>
     </md>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const md = stateVariables[await resolvePathToNodeIdx("md")].stateValues;
-        const tiIdx = await resolvePathToNodeIdx("ti");
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const md =
+                stateVariables[await resolvePathToNodeIdx("md")].stateValues;
+            const tiIdx = await resolvePathToNodeIdx("ti");
 
-        // Same `\\` join and `\notag ` prefixes as `latex`, so the rows align
-        // identically however the display is typeset.
-        expect(md.latexTemplate).eq(
-            `\\notag q & = \\sin(x)\\\\\\notag w & = \\doenetInputSlot{${tiIdx}}`,
-        );
-        expect(md.typesetsOwnChildren).eq(false);
-        // The display's own list, so its renderer knows which markers are its
-        // slots without trusting the template's text.
-        expect(md.embeddedInputComponentIndices).eqls([tiIdx]);
-    });
+            // Same `\\` join and `\notag ` prefixes as `latex`, so the rows align
+            // identically however the display is typeset.
+            expect(md.latexTemplate).eq(
+                `\\notag q & = \\sin(x)\\\\\\notag w & = \\doenetInputSlot{${tiIdx}}`,
+            );
+            expect(md.typesetsOwnChildren).eq(false);
+            // The display's own list, so its renderer knows which markers are its
+            // slots without trusting the template's text.
+            expect(md.embeddedInputComponentIndices).eqls([tiIdx]);
+        },
+    );
 
     it("an external label names the input, so the expression does not", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

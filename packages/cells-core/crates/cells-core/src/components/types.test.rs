@@ -1,5 +1,5 @@
 //! The declarations agree with the flags they replace (ADR 0076, Migration
-//! step 1), and [`fit`] gives REF-5's answers and ADR 0064's (step 2).
+//! step 1), and [`fit`] gives REFERENCES-2.2's answers and ADR 0064's (step 2).
 
 use super::*;
 use crate::components::{ChildrenKind, EntryKind, PropAt, PropSel, ResponseKind, TextKind};
@@ -254,7 +254,7 @@ fn is_a_is_transitive_and_content_is_one_type() {
     assert!(!is_a(C::P, C::Text));
 }
 
-/// REF-5's pairs among the values (ADR 0064 §3): math, number and text
+/// REFERENCES-2.2's pairs among the values (ADR 0064 §3): math, number and text
 /// among each other, text from a boolean, and no other pair with a
 /// boolean.
 #[test]

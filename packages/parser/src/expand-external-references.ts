@@ -26,7 +26,7 @@ type RemoteSource = {
 
 /**
  * The attributes that make an element from what they reference. Matched
- * exactly, as every attribute is (NAME-0, D51). This runs before
+ * exactly, as every attribute is (NAMES-1.1, D51). This runs before
  * normalization gives an attribute written in another case its component's
  * spelling (`dast-normalize/attribute-name-case.ts`), which, for one release,
  * still applies it with a warning (`doenet-w0197`), so an element with one of
@@ -261,7 +261,7 @@ export async function expandExternalReferences(
  *
  * `parent` is assigned the attributes of both `parent` and `child`,
  * with attributes from `parent` taking precedence. Names are matched exactly
- * (NAME-0, D51), so each is first given its component's spelling where it
+ * (NAMES-1.1, D51), so each is first given its component's spelling where it
  * was written in another case (`doenet-w0197`, pushed onto `warnings`), as
  * normalization would give it: `<math Simplify="none" copy="doenet:…"/>`
  * takes precedence over the external `<math simplify="full">`, and an

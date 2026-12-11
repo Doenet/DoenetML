@@ -1164,65 +1164,73 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         }
     });
 
-    it("the hypergeometric is exact at the top of the population range", async () => {
-        // Comparing a [0, 1) draw against numSuccesses / numTotal rounds the number
-        // of representable draws below that quotient up to a whole one, which is a
-        // factor of two when the quotient is itself near the finest value a draw can
-        // take. Drawing the whole number directly removes the quotient, so a
-        // population at the very top of the accepted range is still drawn exactly.
-        const rng = seedrandom.alea("top-of-range");
-        const numTotal = Number.MAX_SAFE_INTEGER;
-        const trials = 200000;
+    it(
+        "the hypergeometric is exact at the top of the population range",
+        { tags: ["internal"] },
+        async () => {
+            // Comparing a [0, 1) draw against numSuccesses / numTotal rounds the number
+            // of representable draws below that quotient up to a whole one, which is a
+            // factor of two when the quotient is itself near the finest value a draw can
+            // take. Drawing the whole number directly removes the quotient, so a
+            // population at the very top of the accepted range is still drawn exactly.
+            const rng = seedrandom.alea("top-of-range");
+            const numTotal = Number.MAX_SAFE_INTEGER;
+            const trials = 200000;
 
-        // half the population are successes, so each draw is a fair coin; a rounding
-        // artifact anywhere in the comparison would show up as a biased one
-        let successes = 0;
-        for (let i = 0; i < trials; i++) {
-            successes += sampleHypergeometric({
-                numTotal,
-                numSuccesses: (numTotal - 1) / 2,
-                numDraws: 1,
-                rng,
-            });
-        }
-        expect(successes / trials).closeTo(0.5, 0.01);
-
-        // and a population with no successes never yields one, however large
-        for (let i = 0; i < 1000; i++) {
-            expect(
-                sampleHypergeometric({
+            // half the population are successes, so each draw is a fair coin; a rounding
+            // artifact anywhere in the comparison would show up as a biased one
+            let successes = 0;
+            for (let i = 0; i < trials; i++) {
+                successes += sampleHypergeometric({
                     numTotal,
-                    numSuccesses: 0,
+                    numSuccesses: (numTotal - 1) / 2,
                     numDraws: 1,
                     rng,
-                }),
-            ).eq(0);
-        }
-    });
+                });
+            }
+            expect(successes / trials).closeTo(0.5, 0.01);
 
-    it("a population in the worst band for redraws is still drawn correctly", async () => {
-        // Drawing a whole number rejects the values above the largest whole multiple
-        // of the bound. Just past 2^52 that multiple is the bound itself, so about
-        // half of all draws are discarded — far more than for a population of any
-        // ordinary size, and the point at which the loop is worked hardest.
-        const rng = seedrandom.alea("worst-band");
-        const numTotal = 2 ** 52 + 1;
-        const trials = 100000;
+            // and a population with no successes never yields one, however large
+            for (let i = 0; i < 1000; i++) {
+                expect(
+                    sampleHypergeometric({
+                        numTotal,
+                        numSuccesses: 0,
+                        numDraws: 1,
+                        rng,
+                    }),
+                ).eq(0);
+            }
+        },
+    );
 
-        let successes = 0;
-        for (let i = 0; i < trials; i++) {
-            successes += sampleHypergeometric({
-                numTotal,
-                numSuccesses: (numTotal - 1) / 2,
-                numDraws: 1,
-                rng,
-            });
-        }
+    it(
+        "a population in the worst band for redraws is still drawn correctly",
+        { tags: ["internal"] },
+        async () => {
+            // Drawing a whole number rejects the values above the largest whole multiple
+            // of the bound. Just past 2^52 that multiple is the bound itself, so about
+            // half of all draws are discarded — far more than for a population of any
+            // ordinary size, and the point at which the loop is worked hardest.
+            const rng = seedrandom.alea("worst-band");
+            const numTotal = 2 ** 52 + 1;
+            const trials = 100000;
 
-        // half the population are successes, so rejecting the wrong band — or
-        // folding it back in instead of redrawing — would show up as a biased coin
-        expect(successes / trials).closeTo(0.5, 0.01);
-    });
+            let successes = 0;
+            for (let i = 0; i < trials; i++) {
+                successes += sampleHypergeometric({
+                    numTotal,
+                    numSuccesses: (numTotal - 1) / 2,
+                    numDraws: 1,
+                    rng,
+                });
+            }
+
+            // half the population are successes, so rejecting the wrong band — or
+            // folding it back in instead of redrawing — would show up as a biased coin
+            expect(successes / trials).closeTo(0.5, 0.01);
+        },
+    );
 
     it("each refusal message states a condition the value actually fails", async () => {
         // A message that lists only conditions the author already satisfies leaves
@@ -1336,34 +1344,38 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it("a log-normal's values are the exponential of a normal distribution", async () => {
-        // The reported moments are of the log-normal's own values; the parameters
-        // are of the normal distribution behind them. Taking logs recovers that
-        // distribution, which is what makes the two sets of numbers different
-        // things rather than a mistake.
-        const logMean = -1.5;
-        const logStandardDeviation = 0.75;
+    it(
+        "a log-normal's values are the exponential of a normal distribution",
+        { tags: ["internal"] },
+        async () => {
+            // The reported moments are of the log-normal's own values; the parameters
+            // are of the normal distribution behind them. Taking logs recovers that
+            // distribution, which is what makes the two sets of numbers different
+            // things rather than a mistake.
+            const logMean = -1.5;
+            const logStandardDeviation = 0.75;
 
-        const { sampledValues } = sampleFromRandomNumbers({
-            type: "lognormal",
-            numSamples: 20000,
-            logMean,
-            logStandardDeviation,
-            rng: seedrandom.alea("lognormal"),
-        });
+            const { sampledValues } = sampleFromRandomNumbers({
+                type: "lognormal",
+                numSamples: 20000,
+                logMean,
+                logStandardDeviation,
+                rng: seedrandom.alea("lognormal"),
+            });
 
-        const logs = sampledValues.map(Math.log);
-        expect(mean(logs)).closeTo(logMean, 0.02);
-        expect(variance(logs, "uncorrected")).closeTo(
-            logStandardDeviation ** 2,
-            0.02,
-        );
+            const logs = sampledValues.map(Math.log);
+            expect(mean(logs)).closeTo(logMean, 0.02);
+            expect(variance(logs, "uncorrected")).closeTo(
+                logStandardDeviation ** 2,
+                0.02,
+            );
 
-        // and every value is positive, which a normal's are not
-        for (const value of sampledValues) {
-            expect(value).greaterThan(0);
-        }
-    });
+            // and every value is positive, which a normal's are not
+            for (const value of sampledValues) {
+                expect(value).greaterThan(0);
+            }
+        },
+    );
 
     it(
         "a log-normal with no spread is a single value repeated",
@@ -1734,33 +1746,37 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         },
     );
 
-    it("a normal mixture draws each value from one of its components", async () => {
-        // What makes this a mixture rather than a distribution in its own right:
-        // every value belongs to one component, so with the components far enough
-        // apart the values fall into distinguishable clusters, and each cluster
-        // holds its component's share of them.
-        const { sampledValues } = sampleFromRandomNumbers({
-            type: "normalmixture",
-            numSamples: 20000,
-            means: [-20, 20],
-            standardDeviations: [1, 2],
-            weights: [1, 3],
-            rng: seedrandom.alea("normalmixture"),
-        });
+    it(
+        "a normal mixture draws each value from one of its components",
+        { tags: ["internal"] },
+        async () => {
+            // What makes this a mixture rather than a distribution in its own right:
+            // every value belongs to one component, so with the components far enough
+            // apart the values fall into distinguishable clusters, and each cluster
+            // holds its component's share of them.
+            const { sampledValues } = sampleFromRandomNumbers({
+                type: "normalmixture",
+                numSamples: 20000,
+                means: [-20, 20],
+                standardDeviations: [1, 2],
+                weights: [1, 3],
+                rng: seedrandom.alea("normalmixture"),
+            });
 
-        // ten spreads apart, so no value is plausibly from the other component
-        const lower = sampledValues.filter((value) => value < 0);
-        const upper = sampledValues.filter((value) => value >= 0);
-        expect(lower.length + upper.length).eq(sampledValues.length);
+            // ten spreads apart, so no value is plausibly from the other component
+            const lower = sampledValues.filter((value) => value < 0);
+            const upper = sampledValues.filter((value) => value >= 0);
+            expect(lower.length + upper.length).eq(sampledValues.length);
 
-        expect(lower.length / sampledValues.length).closeTo(0.25, 0.02);
-        expect(mean(lower)).closeTo(-20, 0.1);
-        expect(variance(lower, "uncorrected")).closeTo(1, 0.2);
+            expect(lower.length / sampledValues.length).closeTo(0.25, 0.02);
+            expect(mean(lower)).closeTo(-20, 0.1);
+            expect(variance(lower, "uncorrected")).closeTo(1, 0.2);
 
-        expect(upper.length / sampledValues.length).closeTo(0.75, 0.02);
-        expect(mean(upper)).closeTo(20, 0.1);
-        expect(variance(upper, "uncorrected")).closeTo(4, 0.4);
-    });
+            expect(upper.length / sampledValues.length).closeTo(0.75, 0.02);
+            expect(mean(upper)).closeTo(20, 0.1);
+            expect(variance(upper, "uncorrected")).closeTo(4, 0.4);
+        },
+    );
 
     it("a single spread or weight stands for every component", async () => {
         // The lists are given either one value per component or one value for all of
@@ -1991,51 +2007,55 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
         expect(getDiagnosticsByType(core).warnings.length).eq(0);
     });
 
-    it("the mixture's parameters and the gaussian's do not reach across types", async () => {
-        // The two components share one attribute list, so every type now takes the
-        // plural names as well as the singular ones, and a parameter written for the
-        // wrong type is accepted and ignored, with a warning saying so (`w0217`,
-        // D76), as is `numTrials` on a gaussian. Worth pinning in both directions, because the
-        // plural and singular names differ by one letter.
-        const gaussian = await createTestCore({
-            doenetML: `<sampleRandomNumbers name="s" type="gaussian" mean="3" standardDeviations="2" numSamples="3" />`,
-        });
-        const gaussianValues = (
-            await gaussian.core.returnAllStateVariables(false, true)
-        )[await gaussian.resolvePathToNodeIdx("s")].stateValues;
+    it(
+        "the mixture's parameters and the gaussian's do not reach across types",
+        { tags: principle("DIAGNOSTICS-2.8") },
+        async () => {
+            // The two components share one attribute list, so every type now takes the
+            // plural names as well as the singular ones, and a parameter written for the
+            // wrong type is accepted and ignored, with a warning saying so (`w0217`,
+            // DIAGNOSTICS-2.8), as is `numTrials` on a gaussian. Worth pinning in both directions, because the
+            // plural and singular names differ by one letter.
+            const gaussian = await createTestCore({
+                doenetML: `<sampleRandomNumbers name="s" type="gaussian" mean="3" standardDeviations="2" numSamples="3" />`,
+            });
+            const gaussianValues = (
+                await gaussian.core.returnAllStateVariables(false, true)
+            )[await gaussian.resolvePathToNodeIdx("s")].stateValues;
 
-        // the mixture's list is read back as written, and the gaussian keeps its
-        // own default spread of 1
-        expect(gaussianValues.standardDeviations).eqls([2]);
-        expect(gaussianValues.mean).eq(3);
-        expect(gaussianValues.variance).eq(1);
-        expect(
-            getDiagnosticsByType(gaussian.core).warnings.map((w) => [
-                w.code,
-                w.args?.attribute,
-            ]),
-        ).eqls([["doenet-w0217", "standardDeviations"]]);
-        expect(getDiagnosticsByType(gaussian.core).errors.length).eq(0);
+            // the mixture's list is read back as written, and the gaussian keeps its
+            // own default spread of 1
+            expect(gaussianValues.standardDeviations).eqls([2]);
+            expect(gaussianValues.mean).eq(3);
+            expect(gaussianValues.variance).eq(1);
+            expect(
+                getDiagnosticsByType(gaussian.core).warnings.map((w) => [
+                    w.code,
+                    w.args?.attribute,
+                ]),
+            ).eqls([["doenet-w0217", "standardDeviations"]]);
+            expect(getDiagnosticsByType(gaussian.core).errors.length).eq(0);
 
-        const mixture = await createTestCore({
-            doenetML: `<sampleRandomNumbers name="s" type="normalMixture" means="0 10" standardDeviation="7" numSamples="3" />`,
-        });
-        const mixtureValues = (
-            await mixture.core.returnAllStateVariables(false, true)
-        )[await mixture.resolvePathToNodeIdx("s")].stateValues;
+            const mixture = await createTestCore({
+                doenetML: `<sampleRandomNumbers name="s" type="normalMixture" means="0 10" standardDeviation="7" numSamples="3" />`,
+            });
+            const mixtureValues = (
+                await mixture.core.returnAllStateVariables(false, true)
+            )[await mixture.resolvePathToNodeIdx("s")].stateValues;
 
-        // the singular spread is ignored, so each component keeps the default of 1:
-        // a within-component 1 plus a between-component 25
-        expect(mixtureValues.mean).eq(5);
-        expect(mixtureValues.variance).eq(26);
-        expect(
-            getDiagnosticsByType(mixture.core).warnings.map((w) => [
-                w.code,
-                w.args?.attribute,
-            ]),
-        ).eqls([["doenet-w0217", "standardDeviation"]]);
-        expect(getDiagnosticsByType(mixture.core).errors.length).eq(0);
-    });
+            // the singular spread is ignored, so each component keeps the default of 1:
+            // a within-component 1 plus a between-component 25
+            expect(mixtureValues.mean).eq(5);
+            expect(mixtureValues.variance).eq(26);
+            expect(
+                getDiagnosticsByType(mixture.core).warnings.map((w) => [
+                    w.code,
+                    w.args?.attribute,
+                ]),
+            ).eqls([["doenet-w0217", "standardDeviation"]]);
+            expect(getDiagnosticsByType(mixture.core).errors.length).eq(0);
+        },
+    );
 
     it(
         "a sampled normal mixture's parameters follow a reference",
@@ -2189,11 +2209,11 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
 
     it(
         "a selected distribution's parameter from an input is an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // A selected distribution used to freeze the parameters its values
             // came from when an input changed them. What a selection draws from
-            // can't come from an input now (D39, SEL-1), so each of these is an
+            // can't come from an input now (D39, CHOICES-2.1), so each of these is an
             // error at load, and nothing is selected. A sampler still follows
             // its parameters (the "sampled" tests here).
             for (const doenetML of [
@@ -2624,22 +2644,26 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
     ];
 
     for (const [numTotal, numSuccesses, numDraws] of hypergeometricCases) {
-        it(`hypergeometric pmf for numTotal=${numTotal}, numSuccesses=${numSuccesses}, numDraws=${numDraws}`, () => {
-            const rng = seedrandom.alea(
-                `hyper-${numTotal}-${numSuccesses}-${numDraws}`,
-            );
-            check_against_pmf({
-                label: `hypergeometric(${numTotal}, ${numSuccesses}, ${numDraws})`,
-                sample: () =>
-                    sampleHypergeometric({
-                        numTotal,
-                        numSuccesses,
-                        numDraws,
-                        rng,
-                    }),
-                pmf: hypergeometricPmf(numTotal, numSuccesses, numDraws),
-            });
-        });
+        it(
+            `hypergeometric pmf for numTotal=${numTotal}, numSuccesses=${numSuccesses}, numDraws=${numDraws}`,
+            { tags: ["internal"] },
+            () => {
+                const rng = seedrandom.alea(
+                    `hyper-${numTotal}-${numSuccesses}-${numDraws}`,
+                );
+                check_against_pmf({
+                    label: `hypergeometric(${numTotal}, ${numSuccesses}, ${numDraws})`,
+                    sample: () =>
+                        sampleHypergeometric({
+                            numTotal,
+                            numSuccesses,
+                            numDraws,
+                            rng,
+                        }),
+                    pmf: hypergeometricPmf(numTotal, numSuccesses, numDraws),
+                });
+            },
+        );
     }
 
     const binomialCases: [number, number][] = [
@@ -2650,42 +2674,57 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
     ];
 
     for (const [numTrials, probability] of binomialCases) {
-        it(`binomial pmf for numTrials=${numTrials}, probability=${probability}`, () => {
-            const rng = seedrandom.alea(`binom-${numTrials}-${probability}`);
-            check_against_pmf({
-                label: `binomial(${numTrials}, ${probability})`,
-                sample: () => sampleBinomial({ numTrials, probability, rng }),
-                pmf: binomialPmf(numTrials, probability),
-            });
-        });
+        it(
+            `binomial pmf for numTrials=${numTrials}, probability=${probability}`,
+            { tags: ["internal"] },
+            () => {
+                const rng = seedrandom.alea(
+                    `binom-${numTrials}-${probability}`,
+                );
+                check_against_pmf({
+                    label: `binomial(${numTrials}, ${probability})`,
+                    sample: () =>
+                        sampleBinomial({ numTrials, probability, rng }),
+                    pmf: binomialPmf(numTrials, probability),
+                });
+            },
+        );
     }
 
     // named poissonMean rather than mean so as not to shadow the mathjs `mean`
     for (const poissonMean of [4, 0.5, 0]) {
-        it(`poisson pmf for mean=${poissonMean}`, () => {
-            const rng = seedrandom.alea(`pois-${poissonMean}`);
-            check_against_pmf({
-                label: `poisson(${poissonMean})`,
-                sample: () => samplePoisson({ mean: poissonMean, rng }),
-                pmf: poissonPmf(poissonMean),
-            });
-        });
+        it(
+            `poisson pmf for mean=${poissonMean}`,
+            { tags: ["internal"] },
+            () => {
+                const rng = seedrandom.alea(`pois-${poissonMean}`);
+                check_against_pmf({
+                    label: `poisson(${poissonMean})`,
+                    sample: () => samplePoisson({ mean: poissonMean, rng }),
+                    pmf: poissonPmf(poissonMean),
+                });
+            },
+        );
     }
 
-    it("poisson stays centered for a mean too large for e^(-mean)", () => {
-        // e^(-1000) underflows to 0, so a sampler that multiplied uniforms until
-        // the product dropped below it would stall around 745 whatever the mean.
-        // Enumerating the pmf out here is impractical, so check the moments: the
-        // standard deviation is about 32, and over 5000 draws the sample mean has
-        // a standard error of about 0.45.
-        const rng = seedrandom.alea("pois-1000");
-        const values = Array.from({ length: 5000 }, () =>
-            samplePoisson({ mean: 1000, rng }),
-        );
+    it(
+        "poisson stays centered for a mean too large for e^(-mean)",
+        { tags: ["internal"] },
+        () => {
+            // e^(-1000) underflows to 0, so a sampler that multiplied uniforms until
+            // the product dropped below it would stall around 745 whatever the mean.
+            // Enumerating the pmf out here is impractical, so check the moments: the
+            // standard deviation is about 32, and over 5000 draws the sample mean has
+            // a standard error of about 0.45.
+            const rng = seedrandom.alea("pois-1000");
+            const values = Array.from({ length: 5000 }, () =>
+                samplePoisson({ mean: 1000, rng }),
+            );
 
-        expect(mean(values), "sample mean").closeTo(1000, 3);
-        expect(variance(values), "sample variance").closeTo(1000, 100);
-    });
+            expect(mean(values), "sample mean").closeTo(1000, 3);
+            expect(variance(values), "sample variance").closeTo(1000, 100);
+        },
+    );
 
     it(
         "hypergeometric, 5 draws from 20 items with 7 successes",
@@ -3427,10 +3466,10 @@ describe("SelectRandomNumbers and SampleRandomNumbers tag tests @group4", async 
 
     it(
         "numToSelect and the range from an input are an error at load",
-        { tags: principle("SEL-1") },
+        { tags: principle("CHOICES-2.1") },
         async () => {
             // What a selection chooses from can't come from an input (D39,
-            // SEL-1): an error at load in every variant, and nothing is selected.
+            // CHOICES-2.1): an error at load in every variant, and nothing is selected.
             const { core } = await createTestCore({
                 doenetML: `
     <mathInput prefill="20" name="numToSelect"/>

@@ -517,7 +517,7 @@ export class EssentialValueWriter {
      * paths: the writes of one drag disagree, as a whole `<lineSegment
      * endpoints="($x, 1) (2$x, 3)"/>` dragged by (2, 0) asks `x` to be 3 and
      * 2. The first write wins (D65 decision 2); the update reads this to
-     * learn that the move it made is not the one asked for (INT-4, #2781
+     * learn that the move it made is not the one asked for (INTERACTION-1.4, #2781
      * decision 5). Each path is judged by the last value it wrote: a path
      * that writes a whole vector `<math name="P">(0.1, 1)</math>` with its
      * old entries before the one it changes, as `$P.x` does, agrees with
@@ -1206,7 +1206,7 @@ export class EssentialValueWriter {
                     if (!this.core.diagnosticsManager.loaded) {
                         // While the document loads, a loop is a cycle the
                         // load rebuilds around, blaming one of the
-                        // composites still looping (D57, `blameLoadCycle`).
+                        // composites still looping (DIAGNOSTICS-2.5, `blameLoadCycle`).
                         throw new CircularDependencyError(
                             message,
                             stillQueued.map(
@@ -2835,7 +2835,7 @@ export class EssentialValueWriter {
  * Whether writing the math expression `value` over `numKeys` keys of the
  * location array `arrayStateVarObj` (a point's or vector's coordinates, one
  * vertex of a polygon, one point of a line) would give the object another
- * dimension. An edit can't (INT-1, D85 item 6): it snaps back, rather than
+ * dimension. An edit can't (INTERACTION-1.1, D85 item 6): it snaps back, rather than
  * keeping the first coordinates or leaving the last ones as they were.
  */
 function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {
@@ -3006,7 +3006,7 @@ function definingIndexOfActiveChild(parent: any, activeChildInd: number) {
  * (`childDependencies`) hold of it is rebuilt from it. Replace both, or the
  * parent reads the old text again once it reads its children again for
  * another reason: `<math>(<sequence length="$n"/>, x)</math>` typed to end
- * in `y` went back to `x` when `n` changed (INT-1).
+ * in `y` went back to `x` when `n` changed (INTERACTION-1.1).
  */
 function replacePrimitiveActiveChild(
     comp: any,

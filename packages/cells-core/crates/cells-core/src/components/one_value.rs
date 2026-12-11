@@ -1,6 +1,6 @@
 //! Where a type's math is one value (D81 item 1): its content, or an
 //! attribute, read as one math, in which a comma outside brackets is
-//! `doenet-e0098` at load, decided from the text written (TYPE-1). Several
+//! `doenet-e0098` at load, decided from the text written (TYPES-2.1). Several
 //! values are a `<list>`, one object's coordinates go in brackets, and a
 //! number holds one number. A list's own `<math>` children are the list's
 //! check (ADR 0041); text (`<text>`, `<m>`) keeps its commas.

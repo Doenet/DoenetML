@@ -5775,9 +5775,12 @@ describe("Evaluate tag tests @group2", async () => {
         ).eq("5");
     });
 
-    it("a function evaluating a symbolic function at its variable compiles to one formula", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a function evaluating a symbolic function at its variable compiles to one formula",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="normalpdf" variables="x mu sigma">
     1/(sigma*sqrt(2pi))*e^(-0.5*((x-mu)/sigma)^2)
   </function>
@@ -5786,130 +5789,153 @@ describe("Evaluate tag tests @group2", async () => {
   <function name="g" variables="t">2$$normalpdf(t, 1, 2) + 1</function>
   <function name="h"><evaluate function="$normalpdf" input="x 0 1" /></function>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
-
-        const direct = (await sv("direct")).numericalfs[0];
-        function pdf(x: number, mu: number, sigma: number) {
-            return (
-                Math.exp(-0.5 * ((x - mu) / sigma) ** 2) /
-                (sigma * Math.sqrt(2 * Math.PI))
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        }
-
-        for (const name of ["f", "g", "h"]) {
-            expect((await sv(name)).fDefinitions[0].functionType).eq("formula");
-        }
-
-        const f = (await sv("f")).numericalfs[0];
-        const g = (await sv("g")).numericalfs[0];
-        const h = (await sv("h")).numericalfs[0];
-        // Out in the tail too, where the value is tiny and evaluating the
-        // symbolic result per sample used to lose its precision.
-        for (const x of [-3, 0, 0.5, 2, 11.15, 40]) {
-            expect(f(x)).closeTo(
-                direct(x),
-                1e-14 * Math.max(direct(x), 1e-300),
-            );
-            expect(h(x)).closeTo(
-                direct(x),
-                1e-14 * Math.max(direct(x), 1e-300),
-            );
-            expect(g(x)).closeTo(2 * pdf(x, 1, 2) + 1, 1e-14);
-        }
-
-        // A graph builds the function from `fDefinitions`: same values
-        for (const name of ["f", "g", "h"]) {
-            const { fDefinitions, numericalfs } = await sv(name);
-            const drawn = createFunctionFromDefinition(fDefinitions[0]);
-            for (const x of [-3, 0, 0.5, 2, 11.15, 40]) {
-                expect(drawn(x)).toBe(numericalfs[0](x));
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
             }
-        }
 
-        // Precision in the tail is what keeps the search from reporting
-        // minima the function does not have.
-        expect((await sv("f")).minima).eqls([]);
-        expect((await sv("f")).maxima.length).eq(1);
-        expect((await sv("f")).maxima[0][0]).closeTo(0, 1e-10);
-        expect((await sv("g")).minima).eqls([]);
-        expect((await sv("g")).maxima[0][0]).closeTo(1, 1e-10);
-    });
+            const direct = (await sv("direct")).numericalfs[0];
+            function pdf(x: number, mu: number, sigma: number) {
+                return (
+                    Math.exp(-0.5 * ((x - mu) / sigma) ** 2) /
+                    (sigma * Math.sqrt(2 * Math.PI))
+                );
+            }
 
-    it("a function evaluating a function with a domain applies that domain", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            for (const name of ["f", "g", "h"]) {
+                expect((await sv(name)).fDefinitions[0].functionType).eq(
+                    "formula",
+                );
+            }
+
+            const f = (await sv("f")).numericalfs[0];
+            const g = (await sv("g")).numericalfs[0];
+            const h = (await sv("h")).numericalfs[0];
+            // Out in the tail too, where the value is tiny and evaluating the
+            // symbolic result per sample used to lose its precision.
+            for (const x of [-3, 0, 0.5, 2, 11.15, 40]) {
+                expect(f(x)).closeTo(
+                    direct(x),
+                    1e-14 * Math.max(direct(x), 1e-300),
+                );
+                expect(h(x)).closeTo(
+                    direct(x),
+                    1e-14 * Math.max(direct(x), 1e-300),
+                );
+                expect(g(x)).closeTo(2 * pdf(x, 1, 2) + 1, 1e-14);
+            }
+
+            // A graph builds the function from `fDefinitions`: same values
+            for (const name of ["f", "g", "h"]) {
+                const { fDefinitions, numericalfs } = await sv(name);
+                const drawn = createFunctionFromDefinition(fDefinitions[0]);
+                for (const x of [-3, 0, 0.5, 2, 11.15, 40]) {
+                    expect(drawn(x)).toBe(numericalfs[0](x));
+                }
+            }
+
+            // Precision in the tail is what keeps the search from reporting
+            // minima the function does not have.
+            expect((await sv("f")).minima).eqls([]);
+            expect((await sv("f")).maxima.length).eq(1);
+            expect((await sv("f")).maxima[0][0]).closeTo(0, 1e-10);
+            expect((await sv("g")).minima).eqls([]);
+            expect((await sv("g")).maxima[0][0]).closeTo(1, 1e-10);
+        },
+    );
+
+    it(
+        "a function evaluating a function with a domain applies that domain",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="g" domain="[0,4]">sqrt(x)</function>
   <function name="f">$$g(x-1)</function>
   <function name="f2">$$g(x-1) + 1</function>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
-
-        for (const name of ["f", "f2"]) {
-            expect((await sv(name)).fDefinitions[0].functionType).eq(
-                "reevaluatedFormula",
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        }
-
-        const f = (await sv("f")).numericalfs[0];
-        const f2 = (await sv("f2")).numericalfs[0];
-        expect(f(0)).toBeNaN();
-        expect(f(1)).eq(0);
-        expect(f(5)).eq(2);
-        expect(f(6)).toBeNaN();
-        expect(f2(0)).toBeNaN();
-        expect(f2(5)).eq(3);
-        expect(f2(6)).toBeNaN();
-
-        // A graph builds the function from `fDefinitions`: same values
-        for (const name of ["f", "f2"]) {
-            const { fDefinitions, numericalfs } = await sv(name);
-            const drawn = createFunctionFromDefinition(fDefinitions[0]);
-            for (const x of [0, 1, 3, 5, 6]) {
-                expect(drawn(x)).toBe(numericalfs[0](x));
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
             }
-        }
-    });
 
-    it("a function evaluating a function with a domain is evaluated numerically at each sample", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            for (const name of ["f", "f2"]) {
+                expect((await sv(name)).fDefinitions[0].functionType).eq(
+                    "reevaluatedFormula",
+                );
+            }
+
+            const f = (await sv("f")).numericalfs[0];
+            const f2 = (await sv("f2")).numericalfs[0];
+            expect(f(0)).toBeNaN();
+            expect(f(1)).eq(0);
+            expect(f(5)).eq(2);
+            expect(f(6)).toBeNaN();
+            expect(f2(0)).toBeNaN();
+            expect(f2(5)).eq(3);
+            expect(f2(6)).toBeNaN();
+
+            // A graph builds the function from `fDefinitions`: same values
+            for (const name of ["f", "f2"]) {
+                const { fDefinitions, numericalfs } = await sv(name);
+                const drawn = createFunctionFromDefinition(fDefinitions[0]);
+                for (const x of [0, 1, 3, 5, 6]) {
+                    expect(drawn(x)).toBe(numericalfs[0](x));
+                }
+            }
+        },
+    );
+
+    it(
+        "a function evaluating a function with a domain is evaluated numerically at each sample",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="normalpdf" variables="x mu sigma" domain="[-50,50] [-50,50] [0.1,50]">
     1/(sigma*sqrt(2pi))*e^(-0.5*((x-mu)/sigma)^2)
   </function>
   <function name="direct" domain="[-50,50]">1/sqrt(2pi)*e^(-0.5*x^2)</function>
   <function name="f">$$normalpdf(x, 0, 1)</function>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
 
-        expect((await sv("f")).fDefinitions[0].functionType).eq(
-            "reevaluatedFormula",
-        );
+            expect((await sv("f")).fDefinitions[0].functionType).eq(
+                "reevaluatedFormula",
+            );
 
-        const direct = (await sv("direct")).numericalfs[0];
-        const f = (await sv("f")).numericalfs[0];
-        for (const x of [-3, 0, 2, 11.15, 40]) {
-            expect(f(x)).closeTo(direct(x), 1e-14 * direct(x));
-        }
-        expect(f(51)).toBeNaN();
+            const direct = (await sv("direct")).numericalfs[0];
+            const f = (await sv("f")).numericalfs[0];
+            for (const x of [-3, 0, 2, 11.15, 40]) {
+                expect(f(x)).closeTo(direct(x), 1e-14 * direct(x));
+            }
+            expect(f(51)).toBeNaN();
 
-        expect((await sv("f")).minima).eqls((await sv("direct")).minima);
-        expect((await sv("f")).maxima).eqls((await sv("direct")).maxima);
-    });
+            expect((await sv("f")).minima).eqls((await sv("direct")).minima);
+            expect((await sv("f")).maxima).eqls((await sv("direct")).maxima);
+        },
+    );
 
     it(
         "a free symbol in the evaluated function is not captured by the function's variable",
@@ -5938,82 +5964,107 @@ describe("Evaluate tag tests @group2", async () => {
         },
     );
 
-    it("a function evaluating another function compiles to one formula with subscripted variables", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a function evaluating another function compiles to one formula with subscripted variables",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="g" variables="x_1">x_1^2</function>
   <function name="f">$$g(x+1)</function>
   <function name="h">x^2</function>
   <function name="k" variables="x_1">$$h(x_1+1) + x_1</function>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
 
-        for (const name of ["f", "k"]) {
-            expect((await sv(name)).fDefinitions[0].functionType).eq("formula");
-        }
-        expect((await sv("f")).numericalfs[0](2)).eq(9);
-        expect((await sv("k")).numericalfs[0](2)).eq(11);
-    });
+            for (const name of ["f", "k"]) {
+                expect((await sv(name)).fDefinitions[0].functionType).eq(
+                    "formula",
+                );
+            }
+            expect((await sv("f")).numericalfs[0](2)).eq(9);
+            expect((await sv("k")).numericalfs[0](2)).eq(11);
+        },
+    );
 
-    it("a function mixing a substituted evaluate with one that is reevaluated", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a function mixing a substituted evaluate with one that is reevaluated",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="g">x^2</function>
   <function name="k" domain="[0,10]">x^3</function>
   <function name="f">$$g(x+1) + $$k(x)</function>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const fSVs =
-            stateVariables[await resolvePathToNodeIdx("f")].stateValues;
-        expect(fSVs.fDefinitions[0].functionType).eq("reevaluatedFormula");
-        // Only `k`, whose domain has to be applied at each sample, is reevaluated
-        expect(
-            Object.keys(fSVs.fDefinitions[0].evaluateChildrenToReevaluate)
-                .length,
-        ).eq(1);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const fSVs =
+                stateVariables[await resolvePathToNodeIdx("f")].stateValues;
+            expect(fSVs.fDefinitions[0].functionType).eq("reevaluatedFormula");
+            // Only `k`, whose domain has to be applied at each sample, is reevaluated
+            expect(
+                Object.keys(fSVs.fDefinitions[0].evaluateChildrenToReevaluate)
+                    .length,
+            ).eq(1);
 
-        const f = fSVs.numericalfs[0];
-        expect(f(2)).eq(17);
-        expect(f(-1)).toBeNaN();
+            const f = fSVs.numericalfs[0];
+            expect(f(2)).eq(17);
+            expect(f(-1)).toBeNaN();
 
-        // A graph builds the function from `fDefinitions`: same values
-        const drawn = createFunctionFromDefinition(fSVs.fDefinitions[0]);
-        for (const x of [-1, 0, 2, 10, 11]) {
-            expect(drawn(x)).toBe(f(x));
-        }
-    });
+            // A graph builds the function from `fDefinitions`: same values
+            const drawn = createFunctionFromDefinition(fSVs.fDefinitions[0]);
+            for (const x of [-1, 0, 2, 10, 11]) {
+                expect(drawn(x)).toBe(f(x));
+            }
+        },
+    );
 
-    it("a one-input function evaluated at a tuple takes it as one argument", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a one-input function evaluated at a tuple takes it as one argument",
+        { tags: ["internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <function name="g">x</function>
   <function name="f">$$g((x, 1))</function>
   <function name="f2">$$g((x, 1)) + 1</function>
   <p name="p">$$g((2, 1))</p>
   `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        async function sv(name: string) {
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        }
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            async function sv(name: string) {
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues;
+            }
 
-        // A tuple is one argument (D81 item 5), so `g` of it is the tuple.
-        // `f2`'s value, a tuple plus one, has no number at any point. `f` has
-        // two outputs, `x` and `1` (`$$f(2)` is `(2, 1)`), but the numeric
-        // route of a function made from an `<evaluate>` of a vector-valued
-        // function gives no number for its entries yet (`(NaN, NaN)`)
-        expect((await sv("p")).text).eq("(2, 1)");
-        expect((await sv("f")).numericalfs[0](2)).toBeNaN();
-        expect((await sv("f2")).numericalfs[0](2)).toBeNaN();
-    });
+            // A tuple is one argument (D81 item 5), so `g` of it is the tuple.
+            // `f2`'s value, a tuple plus one, has no number at any point. `f` has
+            // two outputs, `x` and `1` (`$$f(2)` is `(2, 1)`), but the numeric
+            // route of a function made from an `<evaluate>` of a vector-valued
+            // function gives no number for its entries yet (`(NaN, NaN)`)
+            expect((await sv("p")).text).eq("(2, 1)");
+            expect((await sv("f")).numericalfs[0](2)).toBeNaN();
+            expect((await sv("f2")).numericalfs[0](2)).toBeNaN();
+        },
+    );
 
     it("a PreFigure graph draws a function that evaluates another function", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

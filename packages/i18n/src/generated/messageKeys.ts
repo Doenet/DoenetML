@@ -52,6 +52,55 @@ export type MessageKey =
     | "orbital-remove-arrow"
     | "orbital-row-label"
     | "pretzel-answer"
+    | "matching-default-name"
+    | "matching-match-select-label"
+    | "matching-match-group-label"
+    | "matching-not-matched"
+    | "matching-matched-to"
+    | "matching-choose-matches"
+    | "matching-remove"
+    | "matching-reset"
+    | "matching-instructions"
+    | "matching-instructions-multiple"
+    | "matching-announce-matched"
+    | "matching-announce-matched-letter"
+    | "matching-announce-unmatched"
+    | "matching-announce-reset"
+    | "matching-announce-returned"
+    | "matching-move-select-label"
+    | "matching-apply-match"
+    | "matching-apply-match-label"
+    | "matching-apply-move"
+    | "matching-apply-move-label"
+    | "matching-all-placed"
+    | "matching-pending-match"
+    | "matching-pending-move"
+    | "matching-pending-check-blocked"
+    | "matching-placed-list-label"
+    | "matching-feedback-check-item"
+    | "matching-feedback-item-name"
+    | "matching-feedback-summary"
+    | "cardsort-default-name"
+    | "cardsort-card-fallback"
+    | "cardsort-instructions"
+    | "cardsort-num-piles-hint"
+    | "cardsort-pile-name"
+    | "cardsort-option-pool"
+    | "cardsort-option-new-pile"
+    | "cardsort-new-pile-zone"
+    | "cardsort-drop-hint"
+    | "cardsort-remove"
+    | "cardsort-pool-empty"
+    | "cardsort-not-placed"
+    | "cardsort-announce-moved"
+    | "cardsort-announce-new-pile"
+    | "cardsort-announce-new-pile-with"
+    | "cardsort-announce-returned"
+    | "cardsort-announce-pile-removed"
+    | "cardsort-announce-reset"
+    | "cardsort-feedback-check-card"
+    | "cardsort-feedback-card-name"
+    | "cardsort-feedback-summary"
     | "summary-statistics-caption"
     | "math-input-preview-region"
     | "math-input-preview"
@@ -149,6 +198,10 @@ export type MessageKey =
     | "boolean-false"
     | "answer-submit-label"
     | "answer-submit-label-no-correctness"
+    | "matching-premises-label"
+    | "matching-responses-label"
+    | "cardsort-pool-label"
+    | "cardsort-piles-label"
     | "section-name.activity"
     | "section-name.aside"
     | "section-name.cascade"
@@ -461,6 +514,20 @@ export type MessageKey =
     | "pretzel-problem-copy-not-supported"
     | "pretzel-extend-changes-ignored"
     | "pretzel-circuit-first-problem-distractor"
+    | "matching-no-premises"
+    | "matching-no-responses"
+    | "matching-reference-not-response"
+    | "matching-premise-multiple-matches"
+    | "matching-group-multiple-responses"
+    | "matching-nested-match"
+    | "matching-all-premises-hidden"
+    | "cardsort-no-cards"
+    | "cardsort-no-piles"
+    | "cardsort-empty-pile"
+    | "cardsort-non-card-in-pile"
+    | "cardsort-nested-pile"
+    | "cardsort-indistinguishable-cards"
+    | "cardsort-response-in-pile"
     | "attribute-invalid-values"
     | "attribute-must-be-references"
     | "math-input-invalid-function-names"
@@ -842,6 +909,55 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "orbital-remove-arrow",
     "orbital-row-label",
     "pretzel-answer",
+    "matching-default-name",
+    "matching-match-select-label",
+    "matching-match-group-label",
+    "matching-not-matched",
+    "matching-matched-to",
+    "matching-choose-matches",
+    "matching-remove",
+    "matching-reset",
+    "matching-instructions",
+    "matching-instructions-multiple",
+    "matching-announce-matched",
+    "matching-announce-matched-letter",
+    "matching-announce-unmatched",
+    "matching-announce-reset",
+    "matching-announce-returned",
+    "matching-move-select-label",
+    "matching-apply-match",
+    "matching-apply-match-label",
+    "matching-apply-move",
+    "matching-apply-move-label",
+    "matching-all-placed",
+    "matching-pending-match",
+    "matching-pending-move",
+    "matching-pending-check-blocked",
+    "matching-placed-list-label",
+    "matching-feedback-check-item",
+    "matching-feedback-item-name",
+    "matching-feedback-summary",
+    "cardsort-default-name",
+    "cardsort-card-fallback",
+    "cardsort-instructions",
+    "cardsort-num-piles-hint",
+    "cardsort-pile-name",
+    "cardsort-option-pool",
+    "cardsort-option-new-pile",
+    "cardsort-new-pile-zone",
+    "cardsort-drop-hint",
+    "cardsort-remove",
+    "cardsort-pool-empty",
+    "cardsort-not-placed",
+    "cardsort-announce-moved",
+    "cardsort-announce-new-pile",
+    "cardsort-announce-new-pile-with",
+    "cardsort-announce-returned",
+    "cardsort-announce-pile-removed",
+    "cardsort-announce-reset",
+    "cardsort-feedback-check-card",
+    "cardsort-feedback-card-name",
+    "cardsort-feedback-summary",
     "summary-statistics-caption",
     "math-input-preview-region",
     "math-input-preview",
@@ -939,6 +1055,10 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "boolean-false",
     "answer-submit-label",
     "answer-submit-label-no-correctness",
+    "matching-premises-label",
+    "matching-responses-label",
+    "cardsort-pool-label",
+    "cardsort-piles-label",
     "section-name.activity",
     "section-name.aside",
     "section-name.cascade",
@@ -1251,6 +1371,20 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "pretzel-problem-copy-not-supported",
     "pretzel-extend-changes-ignored",
     "pretzel-circuit-first-problem-distractor",
+    "matching-no-premises",
+    "matching-no-responses",
+    "matching-reference-not-response",
+    "matching-premise-multiple-matches",
+    "matching-group-multiple-responses",
+    "matching-nested-match",
+    "matching-all-premises-hidden",
+    "cardsort-no-cards",
+    "cardsort-no-piles",
+    "cardsort-empty-pile",
+    "cardsort-non-card-in-pile",
+    "cardsort-nested-pile",
+    "cardsort-indistinguishable-cards",
+    "cardsort-response-in-pile",
     "attribute-invalid-values",
     "attribute-must-be-references",
     "math-input-invalid-function-names",

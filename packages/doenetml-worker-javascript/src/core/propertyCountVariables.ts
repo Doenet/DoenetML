@@ -2,7 +2,7 @@
  * The count of the items of a property that holds several values, made on
  * demand when a reference reads it (`$P.xs.numItems`,
  * `$poly.vertices.numItems`). Such a property is a list (D46 part 1 item 3,
- * COLL-2), whose own property `numItems` counts its items, as a `<list
+ * LISTS-2.3), whose own property `numItems` counts its items, as a `<list
  * extend="$P.xs"/>` counts them.
  */
 import { addStateVariablePlaceholder } from "./StateVariableInitializer";

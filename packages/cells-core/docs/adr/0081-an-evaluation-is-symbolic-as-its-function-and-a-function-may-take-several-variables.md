@@ -110,7 +110,7 @@ was blank where the current core's is 0.
 ## Not done
 
 - An evaluation inside math (`$$f(x) + 1`, ADR 0075) stays refused, and
-  so does a `<math>` or `<number>` child of a `<function>` (COMP-1, on
+  so does a `<math>` or `<number>` child of a `<function>` (PLACEMENT-1.1, on
   hold).
 - `symbolic`, `numInputs` and `numOutputs` given by a reference, and the
   current core's `simplify` levels other than full and none (`numbers`,

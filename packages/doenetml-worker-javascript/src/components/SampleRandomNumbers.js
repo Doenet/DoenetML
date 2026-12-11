@@ -22,7 +22,7 @@ import ValueListComponent from "./abstract/ValueListComponent";
  */
 export default class SampleRandomNumbers extends ValueListComponent {
     /**
-     * A `copyWithState` carries the draws (CPY-8), so they are made before
+     * A `copyWithState` carries the draws (COPIES-1.3), so they are made before
      * this is copied, as a copy made before they were would have none to
      * carry and would draw its own (`drawsCarried`). A `copy` draws its own
      * (D33). A linked copy (an `extend`) shows this one's draws as they are
@@ -158,7 +158,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
 
         // Each parameter below is read only by the distributions it names in
         // `appliesOnlyWhen`; written with another `type`, it does nothing, and
-        // is warned of at load (`doenet-w0217`, D76). They are the parameters
+        // is warned of at load (`doenet-w0217`, DIAGNOSTICS-2.8). They are the parameters
         // `sampleFromRandomNumbers` and the moments read for each type.
         attributes.type = {
             highlighted: true,
@@ -1611,7 +1611,7 @@ export default class SampleRandomNumbers extends ValueListComponent {
                     },
                     // whether each distribution's parameters are written in the
                     // DoenetML, which makes a diagnostic about them a warning
-                    // rather than an info (DIAG-2)
+                    // rather than an info (DIAGNOSTICS-2.2)
                     ...samplingParametersDecidedDependencies(),
                 };
                 if (stateValues.variantDeterminesSeed) {

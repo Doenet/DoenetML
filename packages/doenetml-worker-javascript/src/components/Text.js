@@ -35,7 +35,7 @@ export default class Text extends InlineComponent {
         });
     }
     static componentType = "text";
-    // A value, of its value's type (COLL-4, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -350,8 +350,8 @@ export default class Text extends InlineComponent {
             }) {
                 // Not a `NaN` (`x` typed into an input bound to an entry of
                 // a `<numberList>` made from the text): a text that isn't a
-                // number makes a missing number, not `NaN` (VAL-5), so the
-                // write is refused and the input snaps back (INT-1), as a
+                // number makes a missing number, not `NaN` (VALUES-1.2), so the
+                // write is refused and the input snaps back (INTERACTION-1.1), as a
                 // `<number>` made from a text refuses it (`Number.js`).
                 const desiredTree = desiredStateVariableValues.math?.tree;
                 if (

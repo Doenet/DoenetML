@@ -195,8 +195,8 @@ describe("Error Tests @group2", async () => {
         ).eqls([
             ["doenet-w0201", 15],
             ["doenet-w0201", 16],
-            // the `<p h="abc"` left open is made without `h` (D76 decision
-            // 5), and holds the section, which it doesn't take
+            // the `<p h="abc"` left open is made without `h` (DIAGNOSTICS-2.8),
+            // and holds the section, which it doesn't take
             ["doenet-w0107", 9],
         ]);
         expect(diagnosticsByType.infos.length).eq(0);
@@ -253,7 +253,7 @@ describe("Error Tests @group2", async () => {
         const invalidAttributeH = diagnosticsByType.errors.find((error) =>
             error.message.includes(`Invalid attribute "h"`),
         );
-        // at the attribute (D76 decision 5)
+        // at the attribute (DIAGNOSTICS-2.8)
         expect(invalidAttributeH?.position.start.line).eq(9);
         expect(invalidAttributeH?.position.start.column).eq(4);
         expect(invalidAttributeH?.position.end.line).eq(9);
@@ -428,8 +428,8 @@ a />
     `,
         });
 
-        // The paragraph is made as if the attribute weren't written (D76
-        // decision 5).
+        // The paragraph is made as if the attribute weren't written (DIAGNOSTICS-2.8).
+        //
         const stateVariables = await core.returnAllStateVariables(false, true);
         expect(
             stateVariables[await resolvePathToNodeIdx("unhappy")].stateValues
@@ -453,12 +453,17 @@ a />
     });
 
     // Each extend on a cycle is an error at the extend, found when the
-    // document loads (D14, `utils/dast/referenceCycles.ts`). A chain that
+    // document loads (DIAGNOSTICS-2.5, `utils/dast/referenceCycles.ts`). A chain that
     // ends in a name that names nothing is not a cycle: each extend on it is
     // missing.
     it(
-        "Circular dependency with copy source, beside a chain from a name that names nothing (DIAG-1, DIAG-5)",
-        { tags: [...principle("DIAG-1", "DIAG-5"), "changed:D75"] },
+        "Circular dependency with copy source, beside a chain from a name that names nothing (DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        {
+            tags: [
+                ...principle("DIAGNOSTICS-2.1", "DIAGNOSTICS-2.5"),
+                "changed",
+            ],
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -488,8 +493,8 @@ a />
                 false,
                 true,
             );
-            // `$e1` names nothing: `e2` is the error (D75), and what extends it
-            // is missing, with nothing more reported (DIAG-5)
+            // `$e1` names nothing: `e2` is the error (DIAGNOSTICS-2.7), and what extends it
+            // is missing, with nothing more reported (DIAGNOSTICS-2.5)
             expect(
                 stateVariables[await resolvePathToNodeIdx("e2")].componentType,
             ).eq("_error");
@@ -706,13 +711,13 @@ a />
 /**
  * A reference to a component in error shows a blank, `＿`, and reports
  * nothing more: the error is reported once, where its cause is written
- * (DIAG-4, DIAG-5, VAL-5, #2449). That holds for a bare reference, an
+ * (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, VALUES-1.2, #2449). That holds for a bare reference, an
  * `extend` and a `copy` of it, and for each kind of error shown in a
  * component's place.
  */
 describe(
     "A reference to a component in error @group2",
-    { tags: principle("DIAG-5") },
+    { tags: principle("DIAGNOSTICS-2.5") },
     async () => {
         async function shownAndReported(doenetML: string, names: string[]) {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -743,7 +748,7 @@ describe(
 
         it(
             "an empty attribute that needs a value: one error, and a blank at each reference",
-            { tags: principle("DIAG-4", "VAL-5") },
+            { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<math name="m" displayDigits>x</math>
 <p name="p1">$m $m</p>
@@ -777,7 +782,7 @@ describe(
 
         it(
             "an extend that would change its content (D32): one error",
-            { tags: principle("DIAG-4", "VAL-5") },
+            { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>
 <repeat name="r2" extend="$r" for="3 4"/>
@@ -799,7 +804,7 @@ describe(
 
         it(
             "a type change that is an error (D26): one error",
-            { tags: principle("DIAG-4", "VAL-5") },
+            { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<section name="sec"><p>hi</p></section>
 <math name="m" extend="$sec"/>
@@ -827,7 +832,7 @@ describe(
 
         it(
             "a reference that comes to name a component in error is a blank, and reports nothing",
-            { tags: principle("VAL-5") },
+            { tags: principle("VALUES-1.2") },
             async () => {
                 const doenetML = `<booleanInput name="b"/>
 <conditionalContent name="cc">
@@ -867,7 +872,7 @@ describe(
 
         it(
             "a copy of a component holding an error shows it, and reports nothing more",
-            { tags: principle("DIAG-4") },
+            { tags: principle("DIAGNOSTICS-2.4") },
             async () => {
                 const doenetML = `<p name="p1">a <math displayDigits>x</math></p>
 <p name="p2" extend="$p1"/>
@@ -888,7 +893,7 @@ $p1`;
 
         it(
             "where a component of a type is needed (an attribute, a function to evaluate): a blank of that type, and nothing more",
-            { tags: principle("DIAG-4", "VAL-5") },
+            { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<math name="m" displayDigits>x</math>
 <function name="f" displayDigits>x^2</function>
@@ -910,37 +915,42 @@ $p1`;
             },
         );
 
-        it("a property of a component in error reports nothing more, though it has no such property", async () => {
-            // the component's own error is the one reported (DIAG-5), not a
-            // `doenet-w0104` for the property the `_error` in its place lacks,
-            // nor a `doenet-e0106` for one on a cycle found at load
-            for (const [doenetML, ...codes] of [
-                [`<foo name="x"/><p>$x.bar</p>`, "doenet-e0002"],
-                [
-                    `<foo name="x"/><p><number extend="$x.bar"/></p>`,
-                    "doenet-e0002",
-                ],
-                [
-                    `<math name="a" extend="$b"/><math name="b" extend="$a"/><p>$a.bogus</p>`,
-                    "doenet-e0005",
-                ],
-                // a `<math>` holding a reference on a cycle is still a `<math>`,
-                // which has no `bogus` whatever the cycle does: a second cause
-                // (D75)
-                [
-                    `<math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>`,
-                    "doenet-e0005",
-                    "doenet-e0106",
-                ],
-            ]) {
-                const { core } = await createTestCore({ doenetML });
-                await core.returnAllStateVariables(false, true);
-                const { errors, warnings } = getDiagnosticsByType(core);
-                expect(warnings, doenetML).eqls([]);
-                expect([...new Set(errors.map((e) => e.code))], doenetML).eqls(
-                    codes,
-                );
-            }
-        });
+        it(
+            "a property of a component in error reports nothing more, though it has no such property",
+            { tags: principle("DIAGNOSTICS-2.7") },
+            async () => {
+                // the component's own error is the one reported (DIAGNOSTICS-2.5), not a
+                // `doenet-w0104` for the property the `_error` in its place lacks,
+                // nor a `doenet-e0106` for one on a cycle found at load
+                for (const [doenetML, ...codes] of [
+                    [`<foo name="x"/><p>$x.bar</p>`, "doenet-e0002"],
+                    [
+                        `<foo name="x"/><p><number extend="$x.bar"/></p>`,
+                        "doenet-e0002",
+                    ],
+                    [
+                        `<math name="a" extend="$b"/><math name="b" extend="$a"/><p>$a.bogus</p>`,
+                        "doenet-e0005",
+                    ],
+                    // a `<math>` holding a reference on a cycle is still a `<math>`,
+                    // which has no `bogus` whatever the cycle does: a second cause
+                    // (DIAGNOSTICS-2.7)
+                    [
+                        `<math name="a">$b</math><math name="b">$a</math><p>$a.bogus</p>`,
+                        "doenet-e0005",
+                        "doenet-e0106",
+                    ],
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    await core.returnAllStateVariables(false, true);
+                    const { errors, warnings } = getDiagnosticsByType(core);
+                    expect(warnings, doenetML).eqls([]);
+                    expect(
+                        [...new Set(errors.map((e) => e.code))],
+                        doenetML,
+                    ).eqls(codes);
+                }
+            },
+        );
     },
 );

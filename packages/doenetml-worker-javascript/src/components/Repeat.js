@@ -35,7 +35,7 @@ export default class Repeat extends CompositeComponent {
 
     // Its replacements are a list, whatever its `asList`, which says only
     // how they are shown: in a `<math>` its iterations are separate entries
-    // (D82, COMP-2).
+    // (D82, LISTS-1.1).
     static replacementsAreAList = true;
 
     static componentDocs = {
@@ -119,7 +119,7 @@ export default class Repeat extends CompositeComponent {
     static returnStateVariableDefinitions() {
         let stateVariableDefinitions = super.returnStateVariableDefinitions();
 
-        // A collection's settings are its own (COLL-2).
+        // A collection's settings are its own (LISTS-2.3).
         makeCollectionSettingsOwn(stateVariableDefinitions);
 
         stateVariableDefinitions.sourcesComponentIdx = {
@@ -151,7 +151,7 @@ export default class Repeat extends CompositeComponent {
                             recurseNonStandardComposites: true,
                             // A wrapper holding several components (a
                             // `<group>`, an iteration, a pick, a case) is one
-                            // item; one holding one stands for it (COLL-5).
+                            // item; one holding one stands for it (REPEATS-2.1).
                             wrappersOfSeveralAsItems: true,
                             // how many entries a list component among the
                             // sources has (`ValueListComponent`)
@@ -325,7 +325,7 @@ export default class Repeat extends CompositeComponent {
             },
         };
 
-        // The number of items, its iterations (COLL-2, D41 decision 2).
+        // The number of items, its iterations (LISTS-2.3, D41 decision 2).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numIterates",
             count: (numIterates) => numIterates ?? 0,
@@ -346,7 +346,7 @@ export default class Repeat extends CompositeComponent {
 
         let diagnostics = [];
 
-        // A `for` not of one type, decided at load (COLL-5): the error, in
+        // A `for` not of one type, decided at load (REPEATS-2.1): the error, in
         // place of the iterations.
         const errorResult = reorderErrorReplacements({
             component,
@@ -470,7 +470,7 @@ export default class Repeat extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAME-2, `IndexKind::of_content`).
+        // from its children (D27, NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );
@@ -1095,7 +1095,7 @@ async function addAndLinkAliasComponents(
 ) {
     let sourcesComponentIdx = await component.stateValues.sourcesComponentIdx;
     const sourcesChildIndices = await component.stateValues.sourcesChildIndices;
-    // An item that is a wrapper of several components (COLL-5) is not
+    // An item that is a wrapper of several components (REPEATS-2.1) is not
     // copied: the value's references name the wrapper itself, the
     // `<group>` (an iteration, a pick and a case are groups too) or the one
     // a reference to it stands for, so that a name after the value is
@@ -1113,7 +1113,7 @@ async function addAndLinkAliasComponents(
         componentIdx: nComponents++,
         stateId: `${stateIdInfo.prefix}${stateIdInfo.num++}`,
         attributes: {},
-        // Not written by the author (NAME-3), so an index never reaches it:
+        // Not written by the author (NAMES-1.4), so an index never reaches it:
         // the resolver is told so (`_iterationAliases`, `addNodesToFlatFragment`)
         doenetAttributes: { iterationAliases: true },
         state: {},
@@ -1610,7 +1610,7 @@ function remapRefResolutionForIteration(
 
     if (namelessTargets?.has(refResolution.nodeIdx)) {
         // The value is the wrapper itself (an item of several components,
-        // COLL-5), which is resolved from with no name, so that a name after
+        // REPEATS-2.1), which is resolved from with no name, so that a name after
         // it is one it holds (`$d.P`).
         const [first, ...rest] = newRefResolution.originalPath;
         newRefResolution.originalPath = [{ ...first, name: "" }, ...rest];

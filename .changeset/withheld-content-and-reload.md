@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-From outside, content that is not shown acts as missing, and content shown again follows what changed while it was not shown (D40, SAVE-4).
+From outside, content that is not shown acts as missing, and content shown again follows what changed while it was not shown (D40, SAVING-1.1).
 
 - **An action on content that is not shown does nothing.** A `<callAction>` or `<updateValue>` whose `target` is in a case of a `<conditionalContent>` that is not true, or in an iteration a repeat no longer has, leaves it unchanged and reports an info (`doenet-i0060`), where it acted on it: `<callAction target="$cc.ans" actionName="submitAnswer"/>` pressed while the case was hidden submitted the answer, losing its credit. This includes one triggered by `triggerWhen` as the case is hidden. Once the target is shown again, the action reaches it.
 - **Reading content that is not shown no longer changes it.** A paragraph showing `$cc.ans.justSubmitted` while the case was hidden made the answer lose its "just submitted" mark, so a section's check-work button counted the unchanged answer as another attempt. An answer in a repeat that shrinks to no iterations and grows again keeps the mark, whatever reads it meanwhile.

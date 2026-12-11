@@ -1,6 +1,6 @@
 /**
  * A reference to a `<variantControl>` names nothing, with a warning that says
- * why (DIAG-3, #2623 item 7).
+ * why (DIAGNOSTICS-2.3, #2623 item 7).
  *
  * A `<variantControl>` only sets how the variants of the document or section
  * it is written in are chosen, and that is decided before anything in the
@@ -20,7 +20,7 @@
  * (`<number extend="$vc.numVariants"/>`), which is then missing. A
  * `<variantControl>` written with `extend`, `copy` or `copyWithState` is
  * `doenet-e0088` (`convertToCopy.ts`), and another tag made from one itself
- * (`<text extend="$vc"/>`) is decided by the type checks (REF-5).
+ * (`<text extend="$vc"/>`) is decided by the type checks (REFERENCES-2.2).
  */
 import type { DiagnosticRecord } from "@doenet/utils";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -101,7 +101,7 @@ export function markReferencesToVariantControls({
         if (sourceKey !== "Ref" && !(ref.unresolvedPath?.length > 0)) {
             // a tag made from the `<variantControl>` itself: a
             // `<variantControl>` is `doenet-e0088`, another tag a type
-            // change (REF-5)
+            // change (REFERENCES-2.2)
             continue;
         }
         const isAttribute =

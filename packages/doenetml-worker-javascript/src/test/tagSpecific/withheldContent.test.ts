@@ -86,7 +86,7 @@ async function setup(doenetML: string) {
  * From outside, withheld content (a case of a `<conditionalContent>` not
  * shown, an iteration a repeat no longer has) acts as missing: an action on
  * it does nothing, with an info, and reading it does not change it. It keeps
- * its state, and comes back with it (SAVE-4, D40, #2152).
+ * its state, and comes back with it (SAVING-1.1, D40, #2152).
  */
 describe("Withheld content acts as missing from outside @group2", () => {
     const answerInCase = `
@@ -107,7 +107,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "a callAction on a withheld answer does nothing, with an info",
-        { tags: principle("SAVE-4") },
+        { tags: principle("SAVING-1.1") },
         async () => {
             const h = await setup(answerInCase);
             await h.submit("cc.ans");
@@ -146,7 +146,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "a callAction triggered as content is withheld does nothing",
-        { tags: principle("SAVE-4") },
+        { tags: [...principle("SAVING-1.1"), "internal"] },
         async () => {
             const h = await setup(
                 answerInCase.replace(
@@ -166,7 +166,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "an updateValue on a withheld input does nothing, with an info",
-        { tags: principle("SAVE-4") },
+        { tags: principle("SAVING-1.1") },
         async () => {
             const h = await setup(`
     <booleanInput name="b" prefill="true" />
@@ -198,11 +198,11 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "an updateValue on a case behind a literal condition has no target, a warning",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // Content is withheld only once it has been shown, so only where
             // whether it is shown can change, and `doenet-i0060` is an info
-            // (DIAG-2). A case behind a literal `condition` is never made, so
+            // (DIAGNOSTICS-2.2). A case behind a literal `condition` is never made, so
             // the action has no target, which the DoenetML decides: a warning
             // (#2554 item 5).
             const h = await setup(`
@@ -245,7 +245,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
 
     it(
         "an action on an iteration a repeat no longer has does nothing",
-        { tags: principle("SAVE-4") },
+        { tags: principle("SAVING-1.1") },
         async () => {
             const h = await setup(`
     <mathInput name="k" prefill="3" />
@@ -276,7 +276,7 @@ describe("Withheld content acts as missing from outside @group2", () => {
     for (const withReader of [false, true]) {
         it(
             `a property read from outside does not change it${withReader ? ", with a paragraph reading it" : ""}`,
-            { tags: principle("SAVE-4") },
+            { tags: [...principle("SAVING-1.1"), "internal"] },
             async () => {
                 const h = await setup(`
     <booleanInput name="b" prefill="true" />

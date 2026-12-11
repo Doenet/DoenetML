@@ -629,12 +629,9 @@ describe("RepeatForSequence tag tests @group3", async () => {
         ).eq(pText);
     });
 
-    it(
-        "repeatForSequence begins zero length, copied multiple times",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("repeatForSequence begins zero length, copied multiple times", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <p name="p1"><repeatForSequence name="repeat1" from="$sequenceFrom" to="$sequenceTo" length="$sequenceCount" valueName="n">
         <math simplify>$n^2</math>
     </repeatForSequence></p>
@@ -651,109 +648,101 @@ describe("RepeatForSequence tag tests @group3", async () => {
     <p extend="$p5" name="p6" />
 
     `,
-            });
+        });
 
-            async function check_items(
-                from: number,
-                to: number,
-                count: number,
-            ) {
-                let step = (to - from) / (count - 1);
+        async function check_items(from: number, to: number, count: number) {
+            let step = (to - from) / (count - 1);
 
-                let maths: number[] = [];
-                for (let i = 0; i < count; i++) {
-                    let n = from + (i ? i * step : 0);
-                    maths.push(n ** 2);
-                }
-
-                let pText = maths.join(", ");
-
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                for (let i = 1; i <= 6; i++) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx(`p${i}`)]
-                            .stateValues.text,
-                    ).eq(pText);
-                }
+            let maths: number[] = [];
+            for (let i = 0; i < count; i++) {
+                let n = from + (i ? i * step : 0);
+                maths.push(n ** 2);
             }
 
-            // At beginning, nothing shown
-            let from = 1,
-                to = 2,
-                count = 0;
-            await check_items(from, to, count);
+            let pText = maths.join(", ");
 
-            // make sequence length 1
-            count = 1;
-            await updateMathInputValue({
-                latex: count.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-                core,
-            });
-            await check_items(from, to, count);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            for (let i = 1; i <= 6; i++) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx(`p${i}`)]
+                        .stateValues.text,
+                ).eq(pText);
+            }
+        }
 
-            // make sequence length 0 again
+        // At beginning, nothing shown
+        let from = 1,
+            to = 2,
             count = 0;
-            await updateMathInputValue({
-                latex: count.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-                core,
-            });
-            await check_items(from, to, count);
+        await check_items(from, to, count);
 
-            // make sequence length 2
-            count = 2;
-            await updateMathInputValue({
-                latex: count.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-                core,
-            });
-            await check_items(from, to, count);
+        // make sequence length 1
+        count = 1;
+        await updateMathInputValue({
+            latex: count.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+            core,
+        });
+        await check_items(from, to, count);
 
-            // change limits
-            from = 3;
-            to = 5;
-            await updateMathInputValue({
-                latex: from.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceFrom"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: to.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceTo"),
-                core,
-            });
-            await check_items(from, to, count);
+        // make sequence length 0 again
+        count = 0;
+        await updateMathInputValue({
+            latex: count.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+            core,
+        });
+        await check_items(from, to, count);
 
-            // make sequence length 0 again
-            count = 0;
-            await updateMathInputValue({
-                latex: count.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-                core,
-            });
-            await check_items(from, to, count);
+        // make sequence length 2
+        count = 2;
+        await updateMathInputValue({
+            latex: count.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+            core,
+        });
+        await check_items(from, to, count);
 
-            // make sequence length 3
-            count = 3;
-            await updateMathInputValue({
-                latex: count.toString(),
-                componentIdx: await resolvePathToNodeIdx("sequenceCount"),
-                core,
-            });
-            await check_items(from, to, count);
-        },
-    );
+        // change limits
+        from = 3;
+        to = 5;
+        await updateMathInputValue({
+            latex: from.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceFrom"),
+            core,
+        });
+        await updateMathInputValue({
+            latex: to.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceTo"),
+            core,
+        });
+        await check_items(from, to, count);
 
-    it(
-        "repeatForSequence with seemingly circular dependence",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        // make sequence length 0 again
+        count = 0;
+        await updateMathInputValue({
+            latex: count.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+            core,
+        });
+        await check_items(from, to, count);
+
+        // make sequence length 3
+        count = 3;
+        await updateMathInputValue({
+            latex: count.toString(),
+            componentIdx: await resolvePathToNodeIdx("sequenceCount"),
+            core,
+        });
+        await check_items(from, to, count);
+    });
+
+    it("repeatForSequence with seemingly circular dependence", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <graph>
       <repeatForSequence from="2" to="4"  valueName="n" name="repeat">
         <point name="P1">
@@ -774,166 +763,161 @@ describe("RepeatForSequence tag tests @group3", async () => {
     <coords name="c5" extend="$repeat[3].P1.coords" />
     <coords name="c6" extend="$repeat[3].P2.coords" />
     `,
-            });
+        });
 
-            function points_from_pars(q: number, r: number) {
-                let P1s: number[][] = [];
-                let P2s: number[][] = [];
+        function points_from_pars(q: number, r: number) {
+            let P1s: number[][] = [];
+            let P2s: number[][] = [];
 
-                for (let n = 2; n <= 4; n++) {
-                    let P1x = q * n ** 2;
-                    let P2x = r * n;
+            for (let n = 2; n <= 4; n++) {
+                let P1x = q * n ** 2;
+                let P2x = r * n;
 
-                    P1s.push(rnd([P1x, P2x]));
-                    P2s.push(rnd([P2x, P1x]));
-                }
-
-                return { P1s, P2s };
+                P1s.push(rnd([P1x, P2x]));
+                P2s.push(rnd([P2x, P1x]));
             }
 
-            /**
-             * Round numerical components of `vec` to 12 digits.
-             *
-             * Used to eliminate differences due to round off error
-             */
-            function rnd(vec: any[]) {
-                return vec.map((v) =>
-                    Number.isFinite(v) ? Math.round(v * 1e12) / 1e12 : v,
-                );
+            return { P1s, P2s };
+        }
+
+        /**
+         * Round numerical components of `vec` to 12 digits.
+         *
+         * Used to eliminate differences due to round off error
+         */
+        function rnd(vec: any[]) {
+            return vec.map((v) =>
+                Number.isFinite(v) ? Math.round(v * 1e12) / 1e12 : v,
+            );
+        }
+
+        async function check_items(q: number, r: number) {
+            let { P1s, P2s } = points_from_pars(q, r);
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            for (let ind = 0; ind < 3; ind++) {
+                const p1 = await resolvePathToNodeIdx(`repeat[${ind + 1}].P1`);
+                const p2 = await resolvePathToNodeIdx(`repeat[${ind + 1}].P2`);
+                expect(
+                    rnd(
+                        stateVariables[p1].stateValues.xs.map(
+                            (x: any) => x.tree,
+                        ),
+                    ),
+                ).eqls(P1s[ind]);
+                expect(
+                    rnd(
+                        stateVariables[p2].stateValues.xs.map(
+                            (x: any) => x.tree,
+                        ),
+                    ),
+                ).eqls(P2s[ind]);
+
+                expect(
+                    rnd(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`c${ind * 2 + 1}`)
+                        ].stateValues.value.tree,
+                    ),
+                ).eqls(["vector", ...P1s[ind]]);
+                expect(
+                    rnd(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`c${ind * 2 + 2}`)
+                        ].stateValues.value.tree,
+                    ),
+                ).eqls(["vector", ...P2s[ind]]);
             }
+        }
 
-            async function check_items(q: number, r: number) {
-                let { P1s, P2s } = points_from_pars(q, r);
+        let q = 1,
+            r = 1;
 
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
+        await check_items(q, r);
 
-                for (let ind = 0; ind < 3; ind++) {
-                    const p1 = await resolvePathToNodeIdx(
-                        `repeat[${ind + 1}].P1`,
-                    );
-                    const p2 = await resolvePathToNodeIdx(
-                        `repeat[${ind + 1}].P2`,
-                    );
-                    expect(
-                        rnd(
-                            stateVariables[p1].stateValues.xs.map(
-                                (x: any) => x.tree,
-                            ),
-                        ),
-                    ).eqls(P1s[ind]);
-                    expect(
-                        rnd(
-                            stateVariables[p2].stateValues.xs.map(
-                                (x: any) => x.tree,
-                            ),
-                        ),
-                    ).eqls(P2s[ind]);
+        // move point /a/P1
+        r = 1.3;
+        q = -2.1;
 
-                    expect(
-                        rnd(
-                            stateVariables[
-                                await resolvePathToNodeIdx(`c${ind * 2 + 1}`)
-                            ].stateValues.value.tree,
-                        ),
-                    ).eqls(["vector", ...P1s[ind]]);
-                    expect(
-                        rnd(
-                            stateVariables[
-                                await resolvePathToNodeIdx(`c${ind * 2 + 2}`)
-                            ].stateValues.value.tree,
-                        ),
-                    ).eqls(["vector", ...P2s[ind]]);
-                }
-            }
+        let P1s = points_from_pars(q, r).P1s;
 
-            let q = 1,
-                r = 1;
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[1].P1`),
+            x: P1s[0][0],
+            y: P1s[0][1],
+            core,
+        });
+        await check_items(q, r);
 
-            await check_items(q, r);
+        // move point /a/P2
+        r = 0.7;
+        q = 1.8;
+        let P2s = points_from_pars(q, r).P2s;
 
-            // move point /a/P1
-            r = 1.3;
-            q = -2.1;
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[1].P2`),
+            x: P2s[0][0],
+            y: P2s[0][1],
+            core,
+        });
+        await check_items(q, r);
 
-            let P1s = points_from_pars(q, r).P1s;
+        // move point /b/P1
+        r = -0.2;
+        q = 0.3;
+        P1s = points_from_pars(q, r).P1s;
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[1].P1`),
-                x: P1s[0][0],
-                y: P1s[0][1],
-                core,
-            });
-            await check_items(q, r);
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[2].P1`),
+            x: P1s[1][0],
+            y: P1s[1][1],
+            core,
+        });
+        await check_items(q, r);
 
-            // move point /a/P2
-            r = 0.7;
-            q = 1.8;
-            let P2s = points_from_pars(q, r).P2s;
+        // move point /b/P2
+        r = 0.6;
+        q = 0.35;
+        P2s = points_from_pars(q, r).P2s;
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[1].P2`),
-                x: P2s[0][0],
-                y: P2s[0][1],
-                core,
-            });
-            await check_items(q, r);
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[2].P2`),
+            x: P2s[1][0],
+            y: P2s[1][1],
+            core,
+        });
+        await check_items(q, r);
 
-            // move point /b/P1
-            r = -0.2;
-            q = 0.3;
-            P1s = points_from_pars(q, r).P1s;
+        // move point /c/P1
+        r = -0.21;
+        q = -0.46;
+        P1s = points_from_pars(q, r).P1s;
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[2].P1`),
-                x: P1s[1][0],
-                y: P1s[1][1],
-                core,
-            });
-            await check_items(q, r);
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[3].P1`),
+            x: P1s[2][0],
+            y: P1s[2][1],
+            core,
+        });
+        await check_items(q, r);
 
-            // move point /b/P2
-            r = 0.6;
-            q = 0.35;
-            P2s = points_from_pars(q, r).P2s;
+        // move point /c/P2
+        r = 0.37;
+        q = -0.73;
+        P2s = points_from_pars(q, r).P2s;
 
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[2].P2`),
-                x: P2s[1][0],
-                y: P2s[1][1],
-                core,
-            });
-            await check_items(q, r);
-
-            // move point /c/P1
-            r = -0.21;
-            q = -0.46;
-            P1s = points_from_pars(q, r).P1s;
-
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[3].P1`),
-                x: P1s[2][0],
-                y: P1s[2][1],
-                core,
-            });
-            await check_items(q, r);
-
-            // move point /c/P2
-            r = 0.37;
-            q = -0.73;
-            P2s = points_from_pars(q, r).P2s;
-
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(`repeat[3].P2`),
-                x: P2s[2][0],
-                y: P2s[2][1],
-                core,
-            });
-            await check_items(q, r);
-        },
-    );
+        await movePoint({
+            componentIdx: await resolvePathToNodeIdx(`repeat[3].P2`),
+            x: P2s[2][0],
+            y: P2s[2][1],
+            core,
+        });
+        await check_items(q, r);
+    });
 
     it(
         "two repeatForSequences with mutual copies, begin zero length, copied multiple times",
@@ -1234,12 +1218,9 @@ describe("RepeatForSequence tag tests @group3", async () => {
         await check_math_children(numPoints, step);
     });
 
-    it(
-        "cannot override fixed of source index",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("cannot override fixed of source index", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <repeatForSequence name="r1" length="2" type="text" indexName="i">
         <integer extend="$i" name="ind" />
         <mathInput name="mi">$ind</mathInput>
@@ -1251,87 +1232,73 @@ describe("RepeatForSequence tag tests @group3", async () => {
 
 
     `,
+        });
+
+        const r1 = await resolvePathToNodeIdx("r1");
+        const r2 = await resolvePathToNodeIdx("r2");
+
+        async function check_items(a: number, b: number, c: number, d: number) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r1[1].ind")]
+                    .stateValues.value,
+            ).eqls(a);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r1[2].ind")]
+                    .stateValues.value,
+            ).eqls(b);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r2[1].ind")]
+                    .stateValues.value,
+            ).eqls(c);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("r2[2].ind")]
+                    .stateValues.value,
+            ).eqls(d);
+        }
+
+        async function set_items(a: string, b: string, c: string, d: string) {
+            await updateMathInputValue({
+                latex: a,
+                componentIdx: await resolvePathToNodeIdx("r1[1].mi"),
+                core,
             });
+            await updateMathInputValue({
+                latex: b,
+                componentIdx: await resolvePathToNodeIdx("r1[2].mi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: c,
+                componentIdx: await resolvePathToNodeIdx("r2[1].mi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: d,
+                componentIdx: await resolvePathToNodeIdx("r2[2].mi"),
+                core,
+            });
+        }
 
-            const r1 = await resolvePathToNodeIdx("r1");
-            const r2 = await resolvePathToNodeIdx("r2");
+        await check_items(1, 2, 1, 2);
 
-            async function check_items(
-                a: number,
-                b: number,
-                c: number,
-                d: number,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
+        await set_items("3", "4", "5", "6");
+        await check_items(1, 2, 1, 2);
 
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("r1[1].ind")]
-                        .stateValues.value,
-                ).eqls(a);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("r1[2].ind")]
-                        .stateValues.value,
-                ).eqls(b);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("r2[1].ind")]
-                        .stateValues.value,
-                ).eqls(c);
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("r2[2].ind")]
-                        .stateValues.value,
-                ).eqls(d);
-            }
+        await set_items("x", "x", "x", "x");
+        await check_items(1, 2, 1, 2);
 
-            async function set_items(
-                a: string,
-                b: string,
-                c: string,
-                d: string,
-            ) {
-                await updateMathInputValue({
-                    latex: a,
-                    componentIdx: await resolvePathToNodeIdx("r1[1].mi"),
-                    core,
-                });
-                await updateMathInputValue({
-                    latex: b,
-                    componentIdx: await resolvePathToNodeIdx("r1[2].mi"),
-                    core,
-                });
-                await updateMathInputValue({
-                    latex: c,
-                    componentIdx: await resolvePathToNodeIdx("r2[1].mi"),
-                    core,
-                });
-                await updateMathInputValue({
-                    latex: d,
-                    componentIdx: await resolvePathToNodeIdx("r2[2].mi"),
-                    core,
-                });
-            }
+        await set_items("7", "8", "9", "10");
+        await check_items(1, 2, 1, 2);
+    });
 
-            await check_items(1, 2, 1, 2);
-
-            await set_items("3", "4", "5", "6");
-            await check_items(1, 2, 1, 2);
-
-            await set_items("x", "x", "x", "x");
-            await check_items(1, 2, 1, 2);
-
-            await set_items("7", "8", "9", "10");
-            await check_items(1, 2, 1, 2);
-        },
-    );
-
-    it(
-        "repeatForSequence hides dynamically",
-        { tags: ["internal"] },
-        async () => {
-            let { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+    it("repeatForSequence hides dynamically", async () => {
+        let { core, resolvePathToNodeIdx } = await createTestCore({
+            doenetML: `
     <booleanInput name='h1' prefill="false" >
       <label>Hide first repeat</label>
     </booleanInput>
@@ -1348,123 +1315,118 @@ describe("RepeatForSequence tag tests @group3", async () => {
         hi$a
     </repeatForSequence></p>
     `,
+        });
+
+        async function check_items(
+            h1: boolean,
+            h2: boolean,
+            n1: number,
+            n2: number,
+        ) {
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+
+            if (h1) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                        .text,
+                ).eq("repeat 1: ");
+            } else {
+                let m1text =
+                    "repeat 1: " +
+                    [...Array(n1).keys()].map((v) => `hi${v + 1}`).join(", ");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                        .text,
+                ).eq(m1text);
+            }
+
+            if (h2) {
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                        .text,
+                ).eq("repeat 2: ");
+            } else {
+                let m2text =
+                    "repeat 2: " +
+                    [...Array(n2).keys()].map((v) => `hi${v + 1}`).join(", ");
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                        .text,
+                ).eq(m2text);
+            }
+        }
+
+        async function set_ns(n1: number, n2: number) {
+            await updateMathInputValue({
+                latex: n1.toString(),
+                componentIdx: await resolvePathToNodeIdx("n1"),
+                core,
             });
+            await updateMathInputValue({
+                latex: n2.toString(),
+                componentIdx: await resolvePathToNodeIdx("n2"),
+                core,
+            });
+        }
 
-            async function check_items(
-                h1: boolean,
-                h2: boolean,
-                n1: number,
-                n2: number,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
+        async function set_hs(h1: boolean, h2: boolean) {
+            await updateBooleanInputValue({
+                boolean: h1,
+                componentIdx: await resolvePathToNodeIdx("h1"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: h2,
+                componentIdx: await resolvePathToNodeIdx("h2"),
+                core,
+            });
+        }
 
-                if (h1) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("m1")]
-                            .stateValues.text,
-                    ).eq("repeat 1: ");
-                } else {
-                    let m1text =
-                        "repeat 1: " +
-                        [...Array(n1).keys()]
-                            .map((v) => `hi${v + 1}`)
-                            .join(", ");
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("m1")]
-                            .stateValues.text,
-                    ).eq(m1text);
-                }
-
-                if (h2) {
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("m2")]
-                            .stateValues.text,
-                    ).eq("repeat 2: ");
-                } else {
-                    let m2text =
-                        "repeat 2: " +
-                        [...Array(n2).keys()]
-                            .map((v) => `hi${v + 1}`)
-                            .join(", ");
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("m2")]
-                            .stateValues.text,
-                    ).eq(m2text);
-                }
-            }
-
-            async function set_ns(n1: number, n2: number) {
-                await updateMathInputValue({
-                    latex: n1.toString(),
-                    componentIdx: await resolvePathToNodeIdx("n1"),
-                    core,
-                });
-                await updateMathInputValue({
-                    latex: n2.toString(),
-                    componentIdx: await resolvePathToNodeIdx("n2"),
-                    core,
-                });
-            }
-
-            async function set_hs(h1: boolean, h2: boolean) {
-                await updateBooleanInputValue({
-                    boolean: h1,
-                    componentIdx: await resolvePathToNodeIdx("h1"),
-                    core,
-                });
-                await updateBooleanInputValue({
-                    boolean: h2,
-                    componentIdx: await resolvePathToNodeIdx("h2"),
-                    core,
-                });
-            }
-
-            let h1 = false,
-                h2 = true,
-                n1 = 4,
-                n2 = 4;
-
-            await check_items(h1, h2, n1, n2);
-
-            n1 = 6;
-            n2 = 6;
-            await set_ns(n1, n2);
-            await check_items(h1, h2, n1, n2);
-
-            h1 = true;
-            h2 = false;
-            await set_hs(h1, h2);
-            await check_items(h1, h2, n1, n2);
-
-            n1 = 8;
-            n2 = 8;
-            await set_ns(n1, n2);
-            await check_items(h1, h2, n1, n2);
-
-            h1 = false;
-            h2 = true;
-            await set_hs(h1, h2);
-            await check_items(h1, h2, n1, n2);
-
-            n1 = 3;
-            n2 = 3;
-            await set_ns(n1, n2);
-            await check_items(h1, h2, n1, n2);
-
-            h1 = true;
-            h2 = false;
-            await set_hs(h1, h2);
-            await check_items(h1, h2, n1, n2);
-
-            n1 = 4;
+        let h1 = false,
+            h2 = true,
+            n1 = 4,
             n2 = 4;
-            await set_ns(n1, n2);
-            await check_items(h1, h2, n1, n2);
-        },
-    );
+
+        await check_items(h1, h2, n1, n2);
+
+        n1 = 6;
+        n2 = 6;
+        await set_ns(n1, n2);
+        await check_items(h1, h2, n1, n2);
+
+        h1 = true;
+        h2 = false;
+        await set_hs(h1, h2);
+        await check_items(h1, h2, n1, n2);
+
+        n1 = 8;
+        n2 = 8;
+        await set_ns(n1, n2);
+        await check_items(h1, h2, n1, n2);
+
+        h1 = false;
+        h2 = true;
+        await set_hs(h1, h2);
+        await check_items(h1, h2, n1, n2);
+
+        n1 = 3;
+        n2 = 3;
+        await set_ns(n1, n2);
+        await check_items(h1, h2, n1, n2);
+
+        h1 = true;
+        h2 = false;
+        await set_hs(h1, h2);
+        await check_items(h1, h2, n1, n2);
+
+        n1 = 4;
+        n2 = 4;
+        await set_ns(n1, n2);
+        await check_items(h1, h2, n1, n2);
+    });
 
     it(
         "copied repeatForSequence updates correctly",
@@ -2582,7 +2544,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
         },
     );
 
-    it("restore state with copy", { tags: ["internal"] }, async () => {
+    it("restore state with copy", async () => {
         const doenetML = `
     <p>n: <mathInput name="n" prefill="0" /></p>
     <repeatForSequence valueName="v" length="$n" name="r">
@@ -2927,7 +2889,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
 
     it(
         "reference to an iteration still reports when the nested reference resolves nowhere",
-        { tags: principle("DIAG-2") },
+        { tags: principle("DIAGNOSTICS-2.2") },
         async () => {
             // The counterpart of the two cases above: falling back to the origins up the
             // `shadows` chain must not swallow a reference that has no referent anywhere.
@@ -2963,7 +2925,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
             });
 
             // An info rather than a warning: the index comes from a value that
-            // can change (DIAG-2)
+            // can change (DIAGNOSTICS-2.2)
             const { warnings, infos } = getDiagnosticsByType(core);
             expect(warnings).eqls([]);
             const indexInfos = infos.filter((d) => d.code === "doenet-w0104");

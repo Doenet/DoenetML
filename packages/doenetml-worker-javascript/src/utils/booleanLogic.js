@@ -242,7 +242,7 @@ export const COMPARISON_OPERATORS = new Set([
 const NEGATED_RELATIONS = new Set(["ne", "notin", "notsubset", "notsuperset"]);
 
 /**
- * Whether the operand `tree` of a comparison holds a blank (D88, VAL-5): a
+ * Whether the operand `tree` of a comparison holds a blank (D88, VALUES-1.2): a
  * child that is missing (a reference that names nothing, which
  * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
  * or text that is `＿` (an input left blank, a response not yet given, a
@@ -260,7 +260,7 @@ function operandHoldsBlank(tree, dependencyValues) {
         const mathChild = dependencyValues.mathChildrenByCode?.[tree];
         if (mathChild) {
             // a math holding a blank part (`x + ＿`) is compared by its
-            // value, in which the blank equals nothing (VAL-5), so one with
+            // value, in which the blank equals nothing (VALUES-1.2), so one with
             // other parts can match in part (`matchPartial`)
             return (
                 Boolean(mathChild.stateValues.valueMissing) ||
@@ -522,7 +522,7 @@ export function evaluateLogic({
             : 0;
     }
 
-    // A blank equals nothing (VAL-5), so a comparison with a blank operand is
+    // A blank equals nothing (VALUES-1.2), so a comparison with a blank operand is
     // false (D88: logic over a blank is two-valued), and a negated relation
     // (`≠`, `notin`, `notsubset`, `notsuperset`), the negation of its
     // relation, is true (D88 item 9), unless blanks are matched
@@ -838,7 +838,7 @@ export function evaluateLogic({
         }
 
         if (!dependencyValues.matchBlanks) {
-            // A blank part of a text (`x ＿ y`) equals nothing (VAL-5, D88),
+            // A blank part of a text (`x ＿ y`) equals nothing (VALUES-1.2, D88),
             // not even a blank in another text: each operand's blanks are
             // made its own, so the rest of the text is still compared
             // (`matchPartial`) and `x ＿ y != hello` is true.

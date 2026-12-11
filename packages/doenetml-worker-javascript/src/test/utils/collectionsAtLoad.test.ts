@@ -8,7 +8,7 @@ import { principle } from "../principles/principle";
 /**
  * The one description of a collection at load (`collectionsAtLoad.ts`,
  * #2712 item 2), read from serialized components as a pass sees them:
- * whether a component is a collection (COLL-1), the one type of its items
+ * whether a component is a collection (LISTS-1.3), the one type of its items
  * (D46 part 2), and its count where the DoenetML decides it.
  */
 describe("one description of a collection at load", () => {
@@ -123,7 +123,7 @@ describe("one description of a collection at load", () => {
 
     it(
         "a chooser is a collection unless it picks one",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const option = () => tag("option", [tag("math")]);
             const several = tag("select", [option(), option()], {
@@ -140,7 +140,7 @@ describe("one description of a collection at load", () => {
 
     it(
         "a group and a conditionalContent are not collections",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const group = tag("group", [tag("math"), tag("math")]);
             const cc = tag("conditionalContent", [tag("case", [tag("math")])]);
@@ -154,7 +154,7 @@ describe("one description of a collection at load", () => {
 
     it(
         "a copy of a one-pick select shows one, and a reference to it names a list as it does (D72 item 5)",
-        { tags: [...principle("COLL-1"), "internal"] },
+        { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const option = () => tag("option", [tag("mathList", ["1 2"])]);
             const s = tag("select", [option(), option()]);

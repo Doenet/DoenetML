@@ -236,7 +236,7 @@ export function applySugar({
                             // (`[3,4]` in `<pointList>[3,4] (1,2)</pointList>`)
                             // is where the list is, so a message about it is
                             // there, also inside a composite, which otherwise
-                            // gives its own place to what has none (DIAG-4,
+                            // gives its own place to what has none (DIAGNOSTICS-2.4,
                             // #2778)
                             for (const child of newChildren) {
                                 if (

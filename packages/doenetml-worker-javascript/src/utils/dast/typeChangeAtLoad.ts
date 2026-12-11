@@ -1,5 +1,5 @@
 /**
- * The load-time check of a reference written as a tag (D36, REF-0, REF-5):
+ * The load-time check of a reference written as a tag (D36, REFERENCES-1.1, REFERENCES-2.2):
  * `<T extend="$x" …/>` and `<T copy="$x" …/>` always make exactly one `T`,
  * so whether a `T` can be made from what `x` holds is decided here, from
  * the DoenetML alone, before anything runs. Part of Doenet/DoenetML#2445.
@@ -23,9 +23,9 @@
  *   y is a composite), a tag `<U extend="$y"/>` is a `U`, and a property
  *   `$P.x` of a component that is not a composite has the type of the
  *   property, which its component declares or the DoenetML decides
- *   (`propertyTypesAtLoad.ts`, TYPE, D45). A reference to one the DoenetML
+ *   (`propertyTypesAtLoad.ts`, TYPES-1.1, D45). A reference to one the DoenetML
  *   does not decide is already an error, `doenet-e0091`, in its place
- *   (TYPE-3, `referencesToUndecidedTypes`); one only a composite reaches is
+ *   (TYPES-2.3, `referencesToUndecidedTypes`); one only a composite reaches is
  *   `doenet-e0067`.
  *
  * Different types that could each become a `T` are an error too: the author
@@ -41,7 +41,7 @@
  * decided here when its entries and `maxNumber` are literals
  * (`listEntryCountAtLoad.ts`); a list whose `maxNumber` is a value is marked
  * `entryCountByValue`, and a tag of it is missing, with an info, while it
- * does not hold one (DIAG-2). A `<module>` tag (`<module extend="$q"/>`) is
+ * does not hold one (DIAGNOSTICS-2.2). A `<module>` tag (`<module extend="$q"/>`) is
  * made only from a module (`moduleTypeError`).
  *
  * A tag made from a property of a component (`<point extend="$n.value"/>`,
@@ -51,7 +51,7 @@
  * texts) as one made from that value. One whose type the DoenetML doesn't
  * decide (`$a.currentResponses` of an `<answer>` whose responses' places
  * are known only as it runs) is an error at load, `doenet-e0091`, before
- * this check (TYPE-3).
+ * this check (TYPES-2.3).
  *
  * An index written as a literal into a selector whose `numToSelect` is
  * written (`<math extend="$s[2]"/>` of a one-pick `<select>`) names nothing
@@ -111,7 +111,7 @@ export type TypeChangeAtLoadError = {
     args: Record<string, string | number>;
     /**
      * Reported as an error, though of a code otherwise a warning: a name or
-     * property after a `<list>` that names nothing (D75).
+     * property after a `<list>` that names nothing (DIAGNOSTICS-2.7).
      */
     error?: boolean;
 };
@@ -426,7 +426,7 @@ type Holding = {
     fewer?: boolean;
     /**
      * Whether one of the items it holds is a `<group>` of several
-     * components (COLL-3), which an index picks whole: `$l[1]` of a
+     * components (LISTS-2.4), which an index picks whole: `$l[1]` of a
      * `<list>` holding one is not one component.
      */
     groupItem?: boolean;
@@ -434,7 +434,7 @@ type Holding = {
 
 /**
  * Tags that hold a fixed number of items, any of which an index picks
- * (COLL-1): `$l[1]` is one of them, one component unless that item is a
+ * (LISTS-1.3): `$l[1]` is one of them, one component unless that item is a
  * `<group>` of several (`groupItem`).
  */
 const INDEX_PICKS_ITEM = new Set(["list", "sort", "shuffle"]);
@@ -457,7 +457,7 @@ const INDEX = "[]";
 /**
  * Integer, number and math are one type (D44 decision 3, D83 item 1): the
  * key under which a collection's item type is compared by the every-branch
- * rule (COMP-11's "a collection of T"), so that a `<numberList>` in one case
+ * rule (CHOICES-1.5's "a collection of T"), so that a `<numberList>` in one case
  * and a `<mathList>` in another are alike.
  */
 export function valueTypeKey(type: string) {
@@ -468,13 +468,13 @@ export function valueTypeKey(type: string) {
  * The item type of a collection whose items the load can't read
  * (`collectionItemType`): the every-branch rule can't check it to be the same
  * in every branch, which is a warning at load, not an error (the D74
- * amendment, #2745 item 1; D75.3).
+ * amendment, #2745 item 1; DIAGNOSTICS-2.7).
  */
 const UNREADABLE_ITEM_TYPE = "(unreadable)";
 
 /**
  * The item type of a `<repeat>` whose iteration is not one component
- * (COLL-1): an iteration, which differs from any value type (#2745 item 3).
+ * (LISTS-1.3): an iteration, which differs from any value type (#2745 item 3).
  */
 const ITERATION_ITEM_TYPE = "iteration";
 
@@ -621,7 +621,7 @@ export function typeChangeAtLoadDiagnostic({
     // A reference that names nothing gives a missing tag, with the warning
     // the same reference written bare gives (D37); only a type is an error.
     // (After a `<list>`, a name or property that names nothing is an error,
-    // D75, `namesAfterCollectionsAtLoad.ts`.)
+    // DIAGNOSTICS-2.7, `namesAfterCollectionsAtLoad.ts`.)
     const level: "warning" | "error" =
         MISSING_AT_LOAD_CODES.has(mark.code) && !mark.error
             ? "warning"
@@ -729,7 +729,7 @@ export function reportTypeChangesAtLoad({
             // (`propertyNotOnComponent`): a blank in its place, as a name
             // that names nothing is (`convertNormalizedDast.ts`), and the
             // error shown where what holds it can show one
-            // (`showReferenceErrorsAtLoad`; D75, DIAG-5).
+            // (`showReferenceErrorsAtLoad`; DIAGNOSTICS-2.7, DIAGNOSTICS-2.5).
             const ref: any = unwrapSource(copy.extending as any);
             const key = Object.keys(copy.extending as any)[0];
             copy.extending = {
@@ -795,10 +795,10 @@ export function checkTypeChangesAtLoad({
         componentInfoObjects,
         typeRepeatValues: true,
     });
-    // What the items of a collection are (COLL-4, COLL-5), made when first
+    // What the items of a collection are (LISTS-2.5, REPEATS-2.1), made when first
     // needed
     let reader: ReturnType<typeof itemReader> | undefined;
-    // The type of each property, from its component or the DoenetML (TYPE)
+    // The type of each property, from its component or the DoenetML (TYPES-1.1)
     const properties = propertyTypeReader({ componentInfoObjects, referents });
     // What a collection is, holds and counts (`collectionsAtLoad.ts`)
     const collections = collectionDescriber({
@@ -836,7 +836,7 @@ export function checkTypeChangesAtLoad({
      *   that type, whatever its `for` holds (D44 decision 4);
      * - `entries`: a property of several values (`$P.xs`) is any number of
      *   components of its entries' type, as a `<sort>` or `<shuffle>`
-     *   reads it (COLL-4);
+     *   reads it (LISTS-2.5);
      * - `assumeTyped`: the value of the `<repeat>` of that index is a math,
      *   to find whether writing `type` on it would make its items readable
      *   (`unreadableRemedy`).
@@ -903,7 +903,7 @@ export function checkTypeChangesAtLoad({
         any
     >;
 
-    // Matched exactly, as a tag is (NAME-0, D51), and a tag written as a
+    // Matched exactly, as a tag is (NAMES-1.1, D51), and a tag written as a
     // value (`<collect componentType>`, D62), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonicalType(type: string | undefined) {
@@ -980,7 +980,7 @@ export function checkTypeChangesAtLoad({
     }
 
     /**
-     * An attribute of `component`, matched exactly (NAME-0, D51): one
+     * An attribute of `component`, matched exactly (NAMES-1.1, D51): one
      * written in another case was given the component's spelling before the
      * document loads (`doenet-w0197`).
      */
@@ -1236,9 +1236,9 @@ export function checkTypeChangesAtLoad({
      * What a reference to a property (`$P.x`, `$t.categories[1]`) holds:
      * one component of the property's type, which its component declares
      * or the DoenetML decides (`propertyTypesAtLoad.ts`). A property of a
-     * composite (of each of its items, COLL-2), or of several values, or a
+     * composite (of each of its items, LISTS-2.3), or of several values, or a
      * list, is not decided here; one whose type the DoenetML does not
-     * decide is `unknown` (TYPE-3).
+     * decide is `unknown` (TYPES-2.3).
      */
     function propertyHolding(copy: SerializedComponent): Holding {
         const property = properties.propertyOfReference(copy);
@@ -1263,7 +1263,7 @@ export function checkTypeChangesAtLoad({
             }
             // a list (D46 part 1 item 3), of as many items as the list its
             // attribute is written as holds, when the DoenetML decides it:
-            // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (COLL-1)
+            // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (LISTS-1.3)
             const written = writtenListOfProperty(copy);
             if (written !== undefined) {
                 const held = listHolding(written.list, written.held);
@@ -1530,7 +1530,7 @@ export function checkTypeChangesAtLoad({
      * What the chooser `copy`, a `written` (`<select>`, …) written with
      * `copy` or `extend` and a count of its own (`picks`, `numToSelect`),
      * holds: as many picks as that count says, of what its source picks
-     * from (COLL-1, D72 item 5). `<select copy="$s" numToSelect="1"/>`
+     * from (LISTS-1.3, D72 item 5). `<select copy="$s" numToSelect="1"/>`
      * picks one, whatever `s` picks, so a `<math>` is made from its pick
      * (#2745); one writing another count picks several.
      */
@@ -2190,7 +2190,7 @@ export function checkTypeChangesAtLoad({
             // one written to pick one is a one-shown-thing, by the one
             // definition (D72 item 5, `isOnePickChooserWritten`): a
             // `numToSelect` written as anything but a literal `1` (`01`,
-            // `$n`) is a collection (COLL-1)
+            // `$n`) is a collection (LISTS-1.3)
             const notOne: NotOne | undefined = isOnePickChooserWritten(
                 x,
                 componentInfoObjects,
@@ -2228,7 +2228,7 @@ export function checkTypeChangesAtLoad({
             // A `<sort>` or `<shuffle>` whose items are not of one type is
             // its own error (`doenet-e0076`, `checkReorderedItemsAtLoad`),
             // which a tag made from it shows: nothing more is reported of
-            // it there (DIAG-4).
+            // it there (DIAGNOSTICS-2.4).
             reader ??= collections.reader;
             if (reader.reorderError(x) !== undefined) {
                 return { types: new Set(), skip: true };
@@ -2638,8 +2638,8 @@ export function checkTypeChangesAtLoad({
         ) {
             // An input made from an `<answer>`, an `<award>` or a
             // `<choice>`, which reads as its value only where a value is
-            // read (REF-1a): an input is none of them, so it can't be made
-            // from one (REF-5, D77), whatever the value's type.
+            // read (REFERENCES-1.3): an input is none of them, so it can't be made
+            // from one (REFERENCES-2.2, D77), whatever the value's type.
             const rule = becomes(sourceType, writtenType);
             if (!rule.allowed) {
                 return {
@@ -2654,7 +2654,7 @@ export function checkTypeChangesAtLoad({
             // of texts) is made from that value, as a tag made from a
             // component of its type. One whose value's type isn't decided
             // is left to run time: of a `<choiceInput>`, made from its
-            // value (D4); of an `<answer>`, already `doenet-e0091` (TYPE-3).
+            // value (D4); of an `<answer>`, already `doenet-e0091` (TYPES-2.3).
             const valueType = held.valueTypes?.[sourceType];
             if (!valueType || valueType === writtenType) {
                 return undefined;
@@ -2792,8 +2792,8 @@ export function checkTypeChangesAtLoad({
                     // an index reaches into (`$cc[1]`, D72); and of a
                     // `<list>`, `<sort>` or `<shuffle>` of components
                     // (`<atom>`s), whose index picks an item as a list of
-                    // values' does (COLL-1), unless an item is a `<group>`
-                    // of several, which the index picks whole (COLL-3), or
+                    // values' does (LISTS-1.3), unless an item is a `<group>`
+                    // of several, which the index picks whole (LISTS-2.4), or
                     // an item may not be what a `writtenType` is made from
                     // (a `<text>` from a `<p>`), so `$l[1]` may be an error
                     // too: each type held is checked, as which comes first
@@ -2802,7 +2802,7 @@ export function checkTypeChangesAtLoad({
                     // what it holds can't be made into `writtenType` at
                     // all (a `<text>` from a `<collect>` of `<p>`s), so no
                     // index or name is suggested: `$c[1]` would be an error
-                    // too (DIAG-3)
+                    // too (DIAGNOSTICS-2.3)
                     ...(held.types.size > 0 &&
                         !held.unknown &&
                         !held.groupItem &&
@@ -3023,7 +3023,7 @@ export function checkTypeChangesAtLoad({
      * written in the DoenetML (a `<group>`, the template of a repeat, the
      * options of a select): a name after the value (`$d.P`) names what every
      * item declares by it, with one tag, or nothing, in every iteration
-     * (COLL-5, D44 decision 6, as COMP-11 for the options). `undefined`
+     * (REPEATS-2.1, D44 decision 6, as CHOICES-1.5 for the options). `undefined`
      * otherwise, where what each item holds is found as the document runs.
      * The select is marked with the repeat (`itemsOfRepeat`) and with how
      * each item is named (`itemPlaces`), for the messages.
@@ -3155,7 +3155,7 @@ export function checkTypeChangesAtLoad({
 
     /**
      * For the every-branch type check, the type of the items of `component`
-     * when it is a collection (COLL-1) whose items the DoenetML gives as all
+     * when it is a collection (LISTS-1.3) whose items the DoenetML gives as all
      * of one type, else `undefined`. A collection's type there is "a
      * collection of T", not its tag (the D74 amendment, with D78.1): a
      * `<repeat>` of maths in one case and a `<select>` of maths in another
@@ -3178,8 +3178,8 @@ export function checkTypeChangesAtLoad({
                 component.componentType === "shuffle")
         ) {
             // A `<sort>` or `<shuffle>` holds the entries of a property of
-            // several values (`<sort>$P.xs</sort>`, COLL-4): items of its
-            // type, not one it can't compare (#2745, D75.3)
+            // several values (`<sort>$P.xs</sort>`, LISTS-2.5): items of its
+            // type, not one it can't compare (#2745, DIAGNOSTICS-2.7)
             return readingAs({ typedRepeats: true, entries: true }, () =>
                 itemTypeRead(component),
             );
@@ -3228,7 +3228,7 @@ export function checkTypeChangesAtLoad({
             // An iteration that isn't one component (a `<repeat>` of
             // `<repeat>`s, or one whose iteration holds two maths) is an
             // item of its own type, which differs from any value type
-            // (COLL-1, #2745 item 3): `$r[1]` is an iteration, not a math.
+            // (LISTS-1.3, #2745 item 3): `$r[1]` is an iteration, not a math.
             const instance = instanceHolding(component, new Set());
             if (instance && !instance.skip && instance.notOne) {
                 return ITERATION_ITEM_TYPE;
@@ -3254,7 +3254,7 @@ export function checkTypeChangesAtLoad({
      * What `component`, declared by a name in a branch, is compared as by
      * the every-branch rule (`branchDeclaration`): its type
      * (`declaredType`), and its items' type when it is a collection
-     * (`collectionItemType`). A wrapper stands for what it holds (COLL-3,
+     * (`collectionItemType`). A wrapper stands for what it holds (LISTS-2.4,
      * D72, #2767 item 3), as the description reads it (`standsFor`): a
      * `<group>` of one component (not counting blank text or a `<setup>`)
      * is that component, and a one-shown-thing whose every case or option
@@ -3267,7 +3267,7 @@ export function checkTypeChangesAtLoad({
      * (D74 item 1), as a `<math>` and a `<group>` of two do; and a
      * `<select>` of several points beside a one-pick `<select>` of a point
      * are a collection and a point. Nested choosers are compared so too
-     * (#2745 item 3, COLL-1): a one-pick `<select>` of texts in one case
+     * (#2745 item 3, LISTS-1.3): a one-pick `<select>` of texts in one case
      * and one of numbers in another are a text and a number, which differ
      * (D74 item 1), as a one-pick `<select>` of a math or a text (a
      * container) and one of maths do.
@@ -3292,7 +3292,7 @@ export function checkTypeChangesAtLoad({
                 !followedReferents.has(referent)
             ) {
                 // a bare `$g` of a wrapper `g` stands for what `g` stands
-                // for, as `g` written there would (COLL-3)
+                // for, as `g` written there would (LISTS-2.4)
                 followedReferents.add(referent);
                 try {
                     return standsFor(referent);
@@ -3490,7 +3490,7 @@ export function checkTypeChangesAtLoad({
                     // Its value or index (`valueName`, `indexName`, a
                     // `_placeholder` in the repeat's setup), whose type is
                     // not read here: not compared, never a false `e0093`
-                    // (D75.3)
+                    // (DIAGNOSTICS-2.7)
                     const inSetup: VisibleDeclaration[] = [];
                     visibleDeclarations(
                         (component.children ?? []).filter(
@@ -3551,7 +3551,7 @@ export function checkTypeChangesAtLoad({
      * found by a reference from outside only if every branch declares it,
      * with the same tag, so that what the reference names, and whether a
      * parent accepts it as a child, never changes with the active branch
-     * (D13, D22, COMP-11). With no `<else>`, a name in every case is enough:
+     * (D13, D22, CHOICES-1.5). With no `<else>`, a name in every case is enough:
      * while no case is active, it names nothing (`canBeAbsent`). With
      * `indexed`, for a name after an index (`$s[2].x`, D27, `branchKind`),
      * `container` may be a `<select>` of any number of picks.
@@ -3691,7 +3691,7 @@ export function checkTypeChangesAtLoad({
                       unreadable?: SerializedComponent;
                   }),
         );
-        // Compared by what each stands for (`standsFor`, COLL-3), nested
+        // Compared by what each stands for (`standsFor`, LISTS-2.4), nested
         // choosers too (#2745 item 3)
         const compare = (
             declarations: {
@@ -3739,7 +3739,7 @@ export function checkTypeChangesAtLoad({
             // Collections whose item types are alike, or can't be read
             // (`itemTypeUnreadable`): their tags are not compared (the D74
             // amendment), nor, for one whose item type can't be read, is a
-            // tag compared in its place (#2745 item 1, D75.3)
+            // tag compared in its place (#2745 item 1, DIAGNOSTICS-2.7)
             const collectionsAlike = allCollections && readableAlike;
             // (a nested branch container's too, `unreadableBelow`, whose
             // `itemType` is that of the ones it read)
@@ -4211,7 +4211,7 @@ export function checkTypeChangesAtLoad({
             // only some of their tags have (`$cc.x.selectedIndices` of a
             // `<select>` in one case and a `<repeat>` in another) is missing
             // in the others, so what it names changes with what is shown
-            // (D74, D75). One none has names nothing (`doenet-w0200`).
+            // (D74, DIAGNOSTICS-2.7). One none has names nothing (`doenet-w0200`).
             const has = declared.collectionTags.map((tag) =>
                 isComposite(tag.tag)
                     ? [...ownPropertiesOfComposite(allClasses[tag.tag])].some(
@@ -4422,7 +4422,7 @@ export function checkTypeChangesAtLoad({
 
     /**
      * Whether that the items of `collection` can't be read is reported at
-     * it already, so not again (DIAG-4): a `<repeat>` whose `for` is an
+     * it already, so not again (DIAGNOSTICS-2.4): a `<repeat>` whose `for` is an
      * error (`forInError`), or a `<collect>` with no `componentType`, which
      * collects nothing (`doenet-w0252`, `collectsNoComponentType`).
      */
@@ -4433,7 +4433,7 @@ export function checkTypeChangesAtLoad({
     /**
      * Whether `collection` is a `<repeat>` whose `for` is an error
      * (`doenet-e0081`), shown in place of its iterations: that its items
-     * can't be read is not reported again (DIAG-4).
+     * can't be read is not reported again (DIAGNOSTICS-2.4).
      */
     function forInError(collection: SerializedComponent | undefined) {
         if (
@@ -4541,7 +4541,7 @@ export function checkTypeChangesAtLoad({
             };
         }
         // a branch's component in error was reported where it is, and a
-        // reference to it is a blank (DIAG-4, DIAG-5): its tag is no type
+        // reference to it is a blank (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5): its tag is no type
         // to compare (`<repeat for="">` in one case is `doenet-e0072`, #2794)
         if (
             declared.firstType === "_error" ||
@@ -4670,7 +4670,7 @@ export function checkTypeChangesAtLoad({
     /**
      * Whether `copy` is a reference written as a tag (`<math extend="$x"/>`,
      * or one filling a list tag), which always makes a component of its tag
-     * (REF-0, D36), so that a name it cannot find is an error.
+     * (REFERENCES-1.1, D36), so that a name it cannot find is an error.
      */
     function isTag(copy: SerializedComponent) {
         return (
@@ -4890,7 +4890,7 @@ export function checkTypeChangesAtLoad({
             ) {
                 // A scalar tag of a name the branches type differently is
                 // the reference's error (`doenet-e0094`), as the bare form
-                // and a list tag are (D74 item 4, REF-1; #2781 decision 1):
+                // and a list tag are (D74 item 4, REFERENCES-1.2; #2781 decision 1):
                 // one cause, one message. Through an index into what they
                 // declare (`$cc.x[1]`), the tag is made from an item, or an
                 // entry, of each: of the item types of collections whose
@@ -4907,7 +4907,7 @@ export function checkTypeChangesAtLoad({
                         : typesAs(new Set(declared.types), writtenType);
                 const issue = branchNameIssue(declared);
                 // A component in error in a branch is reported at its
-                // cause, once (DIAG-4): it is not a type, so it is left to
+                // cause, once (DIAGNOSTICS-2.4): it is not a type, so it is left to
                 // `decide`, as a reference to it is a blank (#2449)
                 if (types.includes("_error")) {
                     return false;
@@ -5021,7 +5021,7 @@ export function checkTypeChangesAtLoad({
          * `unknownIsNamed` does, and only when the first name is written
          * somewhere in the container or in what a copy in it copies
          * (`writtenWithin`), not only elsewhere in the document: a false
-         * error is worse than a missed one (D75.3).
+         * error is worse than a missed one (DIAGNOSTICS-2.7).
          */
         const namedThrough = (
             container: SerializedComponent,
@@ -5319,7 +5319,7 @@ export function checkTypeChangesAtLoad({
      * component on the way (`throughBranch`). Such a tag
      * is made only from a reference that always names the same written tag
      * of its kind, so this is `doenet-e0071`, worded for what is shown
-     * (`sourceIs` `branch`), decided when the document loads (DIAG-7). Not
+     * (`sourceIs` `branch`), decided when the document loads (DIAGNOSTICS-1.1). Not
      * for one of the same tag (`<conditionalContent extend="$cc"/>`), which
      * is that component again. A name written in one branch only (`$cc.r`
      * of a `<conditionalContent>` with one case) is an error too: it names
@@ -5489,7 +5489,7 @@ export function checkTypeChangesAtLoad({
      * reference `copy` names (`<point extend="$n.value"/>`), as from a
      * component of the property's type (`propertyHolding`). A property of
      * several values written as a list of a count other than one is
-     * `doenet-e0064` (COLL-1); one of a count not decided, of a composite,
+     * `doenet-e0064` (LISTS-1.3); one of a count not decided, of a composite,
      * or whose type isn't decided, is left to run time, as is a composite
      * tag (`doenet-e0071`).
      */
@@ -5519,7 +5519,7 @@ export function checkTypeChangesAtLoad({
         }
         if (held.notOne) {
             // a property of several values whose count the DoenetML
-            // decides (`writtenListOfProperty`): a list of them (COLL-1),
+            // decides (`writtenListOfProperty`): a list of them (LISTS-1.3),
             // whose index reaches one (`$P.xs[1]`)
             return scalarError(held, writtenType, "list", false);
         }
@@ -5598,7 +5598,7 @@ export function checkTypeChangesAtLoad({
                     // A list tag made from a list of other entries
                     // (`<booleanList extend="$ml"/>`): each entry would be
                     // made from one of the other type, so the pair is
-                    // decided as for one entry (REF-5, D47, D68).
+                    // decided as for one entry (REFERENCES-2.2, D47, D68).
                     const sourceEntry =
                         allClasses[node.componentType]?.listEntryComponentType;
                     if (
@@ -5929,8 +5929,8 @@ export function checkTypeChangesAtLoad({
      * tag: a tag written in the document (plainly, or with `extend` or
      * `copy`), not a composite, whose class no attribute decides. It can
      * never name anything, whatever the document does, so it is an error at
-     * load (D75, `doenet-e0106`), with the property in the case the tag has
-     * it suggested (D51, DIAG-3). `undefined` otherwise, where what the
+     * load (DIAGNOSTICS-2.7, `doenet-e0106`), with the property in the case the tag has
+     * it suggested (D51, DIAGNOSTICS-2.3). `undefined` otherwise, where what the
      * reference reaches is decided as the document runs, which reports a
      * property none of it has (`doenet-w0104` in `Copy.js`): a composite, a
      * repeat's value, or a name some component of the document has
@@ -5980,7 +5980,7 @@ export function checkTypeChangesAtLoad({
             !componentClass ||
             // a reference to a `<variantControl>` names nothing to show,
             // with a warning of its own (`doenet-w0199`), one diagnostic for
-            // one cause (DIAG-4)
+            // one cause (DIAGNOSTICS-2.4)
             componentType === "variantControl" ||
             isComposite(componentType!) ||
             componentClass.listEntryComponentType !== undefined ||
@@ -5995,7 +5995,7 @@ export function checkTypeChangesAtLoad({
             // An alias the tag declares is read as the document runs even
             // when what it stands for is not public (`$v.value`, the alias
             // of a vector's `displacementCoords`): a false error is worse
-            // than a missed one (D75 item 3).
+            // than a missed one (DIAGNOSTICS-2.7).
             Object.hasOwn(
                 componentInfoObjects.publicStateVariableInfo[componentType!]
                     ?.aliases ?? {},
@@ -6089,9 +6089,9 @@ export function checkTypeChangesAtLoad({
      * Doenet/DoenetML#2670), decided by the tag as written:
      *
      * - from a collection (`<group extend="$r"/>` of a `<repeat>`, a list,
-     *   a `<collect>`, a select of several, …; COLL-1,
+     *   a `<collect>`, a select of several, …; LISTS-1.3,
      *   `collectionTagAsWritten`): a collection keeps its kind, and a
-     *   `<group>` of it would be neither the same component (REF-7) nor one
+     *   `<group>` of it would be neither the same component (REFERENCES-1.9) nor one
      *   of D26's pairs;
      * - from a component that is not a composite (a value such as a
      *   `<math>` or an input, an object such as a `<point>`, or a container
@@ -6283,7 +6283,7 @@ export function checkTypeChangesAtLoad({
     /**
      * What a reference that names no component, by the path `path` after
      * its referent, gives, when that is a property or an entry of a list
-     * whose type the DoenetML decides (TYPE, D45; the decision of November
+     * whose type the DoenetML decides (TYPES-1.1, D45; the decision of November
      * 24, 2026 on Doenet/DoenetML#2670), with `namedBy` what names in the
      * path name (`groupSourceError`):
      *
@@ -6397,7 +6397,7 @@ export function checkTypeChangesAtLoad({
         if (type !== undefined && INDEX_PICKS_ONE_COMPONENT.has(type)) {
             // an item of a `<collect>`, `<sort>` or `<shuffle>`: one
             // component when every item is (not a `<group>` of several,
-            // which is one item of content, COLL-3), of the one tag they
+            // which is one item of content, LISTS-2.4), of the one tag they
             // all have, or of their one type (a number and a math)
             const found = collections.itemsOf(node);
             if (
@@ -6513,7 +6513,7 @@ export function checkTypeChangesAtLoad({
             }
         } else if (type === "_placeholder") {
             // `$v`, the value of a repeat: what its `for` makes it, when the
-            // DoenetML decides that (COLL-5)
+            // DoenetML decides that (REPEATS-2.1)
             type = referents.referentType(node.componentIdx);
         } else if (holdsError(node)) {
             return undefined;
@@ -6916,7 +6916,7 @@ export function checkTypeChangesAtLoad({
             // a group, holds what its source holds (and, written as a tag,
             // what is written in it), read through the source, as a
             // `<group>` written here is read through, so it is decided from
-            // the DoenetML in every variant (DIAG-7, Doenet/DoenetML#2654
+            // the DoenetML in every variant (DIAGNOSTICS-1.1, Doenet/DoenetML#2654
             // item 6).
             const holding = itemHolding(item, new Set());
             const count = holding.skip ? undefined : countOf(holding, true);
@@ -6959,8 +6959,8 @@ export function checkTypeChangesAtLoad({
      * reported there (`doenet-w0188`, `doenet-w0100`, by
      * `reportChildIndex` in `refResolutionDependencies.ts`) is which is
      * picked or shown now, a value or a random pick: an info, as after a
-     * `<conditionalContent>` with an empty `<else>` (`emptyInSome`, DIAG-2,
-     * DIAG-7). An option or case holding a `<select>` (of one) or a
+     * `<conditionalContent>` with an empty `<else>` (`emptyInSome`, DIAGNOSTICS-2.2,
+     * DIAGNOSTICS-1.1). An option or case holding a `<select>` (of one) or a
      * `<conditionalContent>` written in it holds what that one's options or
      * cases hold (`mayHold`). When every one holds nothing, or only text, it
      * names nothing in every variant, which the DoenetML decides: a warning,
@@ -7047,7 +7047,7 @@ export function checkTypeChangesAtLoad({
      * The load-time checks of what a property or an index after a
      * `<select>` or `<conditionalContent>` reaches in its options or cases,
      * decided from the DoenetML over every one of them, not from what is
-     * picked or shown now (DIAG-7):
+     * picked or shown now (DIAGNOSTICS-1.1):
      *
      * - when some hold one component and others several, an index or a
      *   property after it (`$s[1][2]`, `$s.x`, `$s[1].x`) passes into the
@@ -7055,7 +7055,7 @@ export function checkTypeChangesAtLoad({
      *   so what it means depends on the pick or the case (#2520 item 1):
      *   `doenet-w0191`, naming those holding several. Also when every one
      *   holds several: an index or a property after a wrapper of several
-     *   names nothing (NAME-2, D41 decision 3), which the DoenetML decides
+     *   names nothing (NAMES-1.3, D41 decision 3), which the DoenetML decides
      *   here, so it is a warning, whether or not one is picked or shown
      *   (`severalAtLoad`, read by `wrapperOfSeveralDiagnostics` in
      *   `Copy.js` and `reportChildIndex` in `refResolutionDependencies.ts`).
@@ -7167,11 +7167,11 @@ export function checkTypeChangesAtLoad({
         }
         if (several.length > 0) {
             // An index or a property after a wrapper of several names
-            // nothing (NAME-2, D41 decision 3: `doenet-w0188` or
+            // nothing (NAMES-1.3, D41 decision 3: `doenet-w0188` or
             // `doenet-w0193` at run time). Decided here when every option or
             // case holds several, so it is not reported again there; when
             // only some do, what is reported there is which is picked or
-            // shown now, an info (DIAG-2, DIAG-7; Doenet/DoenetML#2643 items
+            // shown now, an info (DIAGNOSTICS-2.2, DIAGNOSTICS-1.1; Doenet/DoenetML#2643 items
             // 4 and 5).
             copy.doenetAttributes = {
                 ...copy.doenetAttributes,
@@ -7203,7 +7203,7 @@ export function checkTypeChangesAtLoad({
                     hasName: hasName ? "true" : "false",
                     // A group holding several made from a reference
                     // (`<group extend="$g"/>`, `$g`): a name inside `g` is
-                    // the copy's own (NAME-3), so the advice names the group
+                    // the copy's own (NAMES-1.4), so the advice names the group
                     // too (`$s.h.P.x`)
                     source: byReference?.byReference ?? "",
                 },
@@ -7464,7 +7464,7 @@ export function checkTypeChangesAtLoad({
      * as `[1]` before it here, `oneShownIndexAtLoad.ts`). It means one thing
      * whatever is shown only when every case or option holds at most one
      * component, all of one type: otherwise it is an error at the reference,
-     * decided from every case or option (D74, DIAG-7): `doenet-e0095`, in
+     * decided from every case or option (D74, DIAGNOSTICS-1.1): `doenet-e0095`, in
      * the reference's place, bare (`branchNameWarnings`) or written as a tag
      * (`typeChangeAtLoad`). A case or option holding a component whose type
      * or count the DoenetML does not give is left to run time. Returns
@@ -7555,7 +7555,7 @@ export function checkTypeChangesAtLoad({
                         .map((s) => String(s.ordinal)) as any,
                     withElse: several.some((s) => s.isElse) ? "true" : "false",
                     // A name given inside the group it is made from is
-                    // private to the copy (NAME-3), so the advice is to
+                    // private to the copy (NAMES-1.4), so the advice is to
                     // name the group in each (`$s.h.P`)
                     byReference: byReference === undefined ? "false" : "true",
                     source: byReference ?? "",
@@ -7617,7 +7617,7 @@ export function checkTypeChangesAtLoad({
     /**
      * An index into a `<select>` written with no options (`$s[1]`, bare or
      * on a tag) names nothing whatever the variant, as nothing can give it
-     * an option: an error at load, at the reference (`doenet-e0103`, D75,
+     * an option: an error at load, at the reference (`doenet-e0103`, DIAGNOSTICS-2.7,
      * #2745 item 6). It was the info `doenet-i0054` on a tag ("names
      * nothing now") and a late `doenet-w0181` bare. A select written with
      * `copy` or `extend`, or with anything in it, is not decided here.
@@ -7680,7 +7680,7 @@ export function checkTypeChangesAtLoad({
             ) {
                 // How many entries it holds is decided by a value, so a tag
                 // made from it is missing, with an info, while it does not
-                // hold one (`typeChangeStatus` in `Copy.js`, DIAG-2).
+                // hold one (`typeChangeStatus` in `Copy.js`, DIAGNOSTICS-2.2).
                 component.doenetAttributes = {
                     ...component.doenetAttributes,
                     entryCountByValue: true,
@@ -7791,7 +7791,7 @@ export function checkTypeChangesAtLoad({
         branchNameWarnings,
         // not beside an error the reference has for another cause (a tag
         // that can't be made from it, `doenet-e0071`): nothing more is
-        // reported of it (DIAG-4)
+        // reported of it (DIAGNOSTICS-2.4)
         itemTypeUnreadableWarnings: itemTypeUnreadableWarnings.filter(
             ({ copy }) => {
                 const mark = copy.doenetAttributes?.typeChangeAtLoad;

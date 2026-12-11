@@ -366,7 +366,7 @@ export async function referenceNamesOneThing(
         // case), whatever it names, as it is decided before the branch is
         // made. A property after a composite whose items are all withheld
         // (`$cc.x` with no case shown) is one of each item: none, as at load
-        // (VAL-5).
+        // (VALUES-1.2).
         return true;
     }
     // A name, or a property of what it names: one thing, unless it names a
@@ -407,7 +407,7 @@ export async function referenceNamesOneThing(
         // a `<repeat>` holding several), which gives a blank of its own
         // (`replacementFromProp`, D41 decision 3): a property after a
         // collection gives one blank per item, and nothing when it has none
-        // (VAL-5).
+        // (VALUES-1.2).
         const sources = await component.stateValues.replacementSources;
         if (!(
             sources?.length > 0 &&
@@ -879,7 +879,7 @@ export async function verifyReplacementsMatchSpecifiedType({
             ) {
                 // A list made from nothing, such as a `<sequence>` extending
                 // an iteration an index names none of, is missing as one
-                // blank, as a `<numberList>` is (REF-0, #2501).
+                // blank, as a `<numberList>` is (REFERENCES-1.1, #2501).
                 replacements.push({
                     type: "serialized",
                     componentType: "_missing",
@@ -1103,7 +1103,7 @@ export async function verifyReplacementsMatchSpecifiedType({
  * and `fixLocation` reads (`typeChangedFrom`, `contextAttribute.js`). Made
  * from a property or a list entry (`$m.value`, `$ml[1]`), `wrapped` itself,
  * with the property (`ofProp`): the wrapper reads its shadow source's
- * variable the property names, as `wrapped` does (CTX-7). `undefined` when
+ * variable the property names, as `wrapped` does (INHERITANCE-1.6). `undefined` when
  * it shadows no one component (an unlinked copy).
  */
 function linkedSourceOf(wrapped, componentInfoObjects) {
@@ -1173,9 +1173,9 @@ function contextOfListEntrySource(listEntrySource) {
 }
 
 /**
- * An unlinked copy is its source's DoenetML pasted where it sits (CPY-1), so
+ * An unlinked copy is its source's DoenetML pasted where it sits (COPIES-1.1), so
  * it takes the `fixed` and `fixLocation` written on its source as its own
- * (CTX-9), as one of the same type does (`serialize`). Made as another type,
+ * (INHERITANCE-1.7), as one of the same type does (`serialize`). Made as another type,
  * that DoenetML is `wrapped`, the component `wrapper` holds: the attributes
  * written there move to `wrapper`, which `wrapped` then reads as its parent.
  * An attribute written on `wrapper` itself stays, and decides.
@@ -1204,7 +1204,7 @@ function takeWrittenContextAttributes({ wrapper, wrapped }) {
 /**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
- * its value is the source's converted to that type (D26, REF-5). Most types
+ * its value is the source's converted to that type (D26, REFERENCES-2.2). Most types
  * read a child of another value type as their own (a `<point>` a math
  * tuple, a `<text>` a math). A boolean is `1` or `0` as a number or a math:
  * a `<number>` reads a boolean child so with `convertBoolean`, and a

@@ -745,7 +745,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // (`wholeContentReference`), through a `<group>` holding one
         // component and a one-shown-thing showing one (a
         // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; D85
-        // item 7, D72, COLL-3): `{ component }`, the one list shown, or
+        // item 7, D72, LISTS-2.4): `{ component }`, the one list shown, or
         // `{ reference }`, the reference whose replacements and sources
         // `wholeContentList` reads (the innermost one shown, or the
         // reference itself). It follows the case changing. `null` when
@@ -916,7 +916,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // whose rule decides (D85 amended, item 3). When they come from
         // elsewhere otherwise, the same number is written to each entry,
         // through where it comes from, and another number is refused, so the
-        // input snaps back (INT-1), as is more than `maxNumber` (an edit
+        // input snaps back (INTERACTION-1.1), as is more than `maxNumber` (an edit
         // applies or snaps back, never half). A fixed list, and one that takes no
         // write (`listTakesWholeWrite`: a `<collect>`, `<sort>` or
         // `<shuffle>`), refuse any.
@@ -1026,7 +1026,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     // an entry that can't be written (a fixed source, an
                     // entry of a `<sequence>`) would leave the others
                     // written and it not: an edit applies or snaps back,
-                    // never half (D85 item 6, ACT-2a)
+                    // never half (D85 item 6, ACTIONS-1.3)
                     someEntryRefusesWrite({
                         entryFixed: await stateValues.entryFixed,
                         entryFixLocation: listClass.listEntriesHaveSources
@@ -1049,7 +1049,7 @@ export default class AuthoredValueList extends ValueListComponent {
 
         // What the list takes written as a whole (`wholeListWrite`), so that
         // an `<updateValue>` it refuses can say why (`doenet-w0223`, D85,
-        // ACT-2a): `{ takes: "any", maxNumber }` when its entries are its
+        // ACTIONS-1.3): `{ takes: "any", maxNumber }` when its entries are its
         // own; `{ takes: "same", count, maxNumber }` when they come from
         // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`),
         // one that takes no write (`computed`: a `<collect>`, `<sort>`,
@@ -1570,7 +1570,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     // `_missing`) is a blank entry (D40, #2461), whose
                     // value is not read. In a list of points or vectors
                     // it is a missing point, drawn as a blank, not one at
-                    // the origin (VAL-5). A reference past the end of a
+                    // the origin (VALUES-1.2). A reference past the end of a
                     // list is one entry too, a blank one, as its value
                     // and `valueMissing` say (`entriesMissing`): whether
                     // it is past the end is not read here, as that reads
@@ -2650,7 +2650,7 @@ function returnEntryGraphDefinitions(listClass) {
     // to one entry of a list (`$ml[1]`) or to a value other than its
     // referent's own (`$P.x`). Such an entry is not placed as the referent,
     // but is fixed, and fixed in place, as the reference is: as its source is
-    // (CTX-7, #2538), the entry's source for a reference to an entry
+    // (INHERITANCE-1.6, #2538), the entry's source for a reference to an entry
     // (`listEntrySource`).
     definitions.entryChildContextSources = {
         // A reference to the whole list reads the list's, as it reads
@@ -3342,7 +3342,7 @@ export const ENTRY_PRESENTATION_SOURCE_VARIABLES = [
  * A source whose `styleNumber` is its default (`usedDefault`, the
  * dependency's record of which of those variables are) sets no style, so
  * its entry takes the list's: a list's style fills in what the source leaves
- * unset, and never overrides one it sets (D29's container model, CTX-5).
+ * unset, and never overrides one it sets (D29's container model, INHERITANCE-1.5).
  * A style the source has from where it sits (`<graph styleNumber="2">`) is
  * one it sets, as it is drawn with it.
  */
@@ -3930,7 +3930,7 @@ function entrySourceStateDefinitions({
 
                 // Fixed, or fixed in place, with the list, or as the entry's
                 // child is: the child itself, a reference as what it
-                // references is (CTX-7, #2538), an entry of a list among the
+                // references is (INHERITANCE-1.6, #2538), an entry of a list among the
                 // children as that list holds it (#2239, #2526).
                 const context = {};
                 for (const [name, arrayName] of contextArrays) {
@@ -4165,9 +4165,9 @@ export function sourceComponentOf(source) {
  * For a `copy=` of `list`, an `extend` of a list, a property or a composite
  * (`<mathList extend="$l"/>`), paste in place of the composite that extend
  * makes (`extendListViaComposite`) what it stands for, as an unlinked copy
- * makes it, so that the copy is not linked to what `list` extends (CPY-4).
+ * makes it, so that the copy is not linked to what `list` extends (COPIES-2.1).
  * A component it names whole (`extendsList`), a list or a `<repeat>`, is
- * pasted (its DoenetML); a property's values are held (CPY-5).
+ * pasted (its DoenetML); a property's values are held (COPIES-1.5).
  */
 async function pasteWhatListExtends(list, serialized, parameters) {
     const compositeIdx = list.doenetAttributes?.extendListViaComposite;

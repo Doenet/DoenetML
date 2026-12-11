@@ -14,14 +14,14 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An answer's type comes from its input (ANS-4, D55, #2608): the input
+ * An answer's type comes from its input (ANSWERS-1.3, D55, #2608): the input
  * written inside it decides; with none, its awards' typed content does,
  * references included; plain text in every award is read as that type, and
  * `type` is needed only when nothing else decides.
  */
 describe(
     "An answer's type comes from its input (D55) @group4",
-    { tags: principle("ANS-4") },
+    { tags: principle("ANSWERS-1.3") },
     () => {
         function coded(core: any, kind: "errors" | "warnings") {
             return getDiagnosticsByType(core)

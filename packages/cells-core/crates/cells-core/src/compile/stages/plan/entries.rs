@@ -16,7 +16,7 @@ impl Planning<'_> {
     /// names a math holding its entries, with no prop or index of its own:
     /// its `entries` where it holds as many as it is read at (a pair as a
     /// point's coordinates, three as an iterate's), else the missing value
-    /// with `doenet-i0053`, which says it is not a pair (REF-5, ADR 0064
+    /// with `doenet-i0053`, which says it is not a pair (REFERENCES-2.2, ADR 0064
     /// §3).
     pub(super) fn coords_of_entries(&mut self) {
         // Each reference, with the template it is planned from and how

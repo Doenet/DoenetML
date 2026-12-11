@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<variantControl>` never stops the document (DIAG-5, D47 decision 1,
+ * `<variantControl>` never stops the document (DIAGNOSTICS-2.5, D47 decision 1,
  * Doenet/DoenetML#2579). What it can't follow is an error at the attribute,
  * with a fallback, and the document loads:
  * - names that exclude every variant: every variant is included (`e0087`);
@@ -52,7 +52,7 @@ const select = `<selectFromSequence name="n" length="100000" />`;
 describe("variantControl fallbacks @group1", async () => {
     describe(
         "names that exclude every variant",
-        { tags: principle("DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         () => {
             it(
                 "variantsToExclude names every variant: every variant is included",
@@ -146,7 +146,7 @@ ${select}
 
     describe(
         "a name repeated in variantNames",
-        { tags: principle("DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         () => {
             it("the first is kept", { tags: ["internal"] }, async () => {
                 const { variants, errors } = await load(`
@@ -217,7 +217,7 @@ ${select}
 
     describe(
         "an empty variantsToInclude",
-        { tags: principle("DIAG-5") },
+        { tags: principle("DIAGNOSTICS-2.5") },
         () => {
             for (const value of ["", "   "]) {
                 it(
@@ -366,13 +366,13 @@ ${select}
         // `$vc.numVariants` gave `w0104` ("No referent found") though `vc`
         // exists, `<p>$vc</p>` gave `w0107` (invalid children), and `$vc`
         // where a `<variantControl>` can be written made another, silently
-        // (#2623 item 7, DIAG-3)
+        // (#2623 item 7, DIAGNOSTICS-2.3)
         const start =
             "names nothing to show. A `<variantControl>` only sets how the variants of the document or section it is written in are chosen, before anything in it is made, so it shows nothing and nothing can be read from it";
 
         it(
             "a property that is one of its attributes says so",
-            { tags: [...principle("DIAG-3"), "internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.3"), "internal"] },
             async () => {
                 const {
                     warnings,
@@ -404,7 +404,7 @@ ${select}
 
         it(
             "any other property, and the variantControl itself",
-            { tags: [...principle("DIAG-3"), "internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.3"), "internal"] },
             async () => {
                 const {
                     warnings,
@@ -438,7 +438,7 @@ ${select}
 
         it(
             "a tag made from one of its properties is missing, with the same warning",
-            { tags: [...principle("DIAG-3"), "internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.3"), "internal"] },
             async () => {
                 const {
                     warnings,
@@ -470,7 +470,7 @@ ${select}
 
         it(
             "a tag made from the variantControl itself is a type change",
-            { tags: [...principle("DIAG-3"), "internal"] },
+            { tags: [...principle("DIAGNOSTICS-2.3"), "internal"] },
             async () => {
                 const { warnings, errors } = await load(
                     `
@@ -482,7 +482,7 @@ ${select}
                 expect(warnings).eqls([]);
                 expect(errors.map((e) => e.code)).eqls(["doenet-e0065"]);
                 // writing `$vc` would show nothing (`doenet-w0199`), so the
-                // error doesn't advise it (DIAG-3, #2637 item 1)
+                // error doesn't advise it (DIAGNOSTICS-2.3, #2637 item 1)
                 expect(errors[0].message).eq(
                     "A `<text>` can't be made from `$vc`, which gives a `<variantControl>`. A `<variantControl>` shows nothing, and nothing can be read from it.",
                 );
@@ -572,15 +572,15 @@ ${select}
         );
 
         it(
-            "whether or not what it extends is found (DIAG-1)",
-            { tags: [...principle("DIAG-1"), "changed:D75", "internal"] },
+            "whether or not what it extends is found (DIAGNOSTICS-2.1)",
+            { tags: [...principle("DIAGNOSTICS-2.1"), "changed", "internal"] },
             async () => {
                 const { variants, errors, warnings } = await load(`
 <variantControl extend="$nothing" />
 ${select}
 `);
                 expect(variants.length).eq(100);
-                // and the reference names nothing, an error of its own (D75)
+                // and the reference names nothing, an error of its own (DIAGNOSTICS-2.7)
                 expect(errors.map((e) => e.code)).eqls([
                     "doenet-e0104",
                     "doenet-e0088",
@@ -605,147 +605,151 @@ ${select}
         );
     });
 
-    describe("a reference is ignored", { tags: principle("DIAG-5") }, () => {
-        const message = (attribute: string) =>
-            `\`${attribute}\` of \`<variantControl>\` holds a reference. A document's variants are decided before anything else in it, so references can't be read there and are ignored. Write the value itself.`;
+    describe(
+        "a reference is ignored",
+        { tags: principle("DIAGNOSTICS-2.5") },
+        () => {
+            const message = (attribute: string) =>
+                `\`${attribute}\` of \`<variantControl>\` holds a reference. A document's variants are decided before anything else in it, so references can't be read there and are ignored. Write the value itself.`;
 
-        it("variantsToInclude", { tags: ["internal"] }, async () => {
-            let { variants, errors } = await load(`
+            it("variantsToInclude", { tags: ["internal"] }, async () => {
+                let { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="$v" />
 <text name="v">b</text>
 ${select}
 `);
-            expect(variants).eqls(["a", "b", "c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].code).eq("doenet-e0085");
-            expect(errors[0].message).eq(message("variantsToInclude"));
-            expect(errors[0].position?.start.line).eq(2);
-            expect(errors[0].position?.start.column).eq(33);
+                expect(variants).eqls(["a", "b", "c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].code).eq("doenet-e0085");
+                expect(errors[0].message).eq(message("variantsToInclude"));
+                expect(errors[0].position?.start.line).eq(2);
+                expect(errors[0].position?.start.column).eq(33);
 
-            // the names written beside it are kept
-            ({ variants, errors } = await load(`
+                // the names written beside it are kept
+                ({ variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="a $v c" />
 <text name="v">b</text>
 ${select}
 `));
-            expect(variants).eqls(["a", "c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].code).eq("doenet-e0085");
-        });
+                expect(variants).eqls(["a", "c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].code).eq("doenet-e0085");
+            });
 
-        it("variantsToExclude", { tags: ["internal"] }, async () => {
-            const { variants, errors } = await load(`
+            it("variantsToExclude", { tags: ["internal"] }, async () => {
+                const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToExclude="b, $v" />
 <text name="v">a</text>
 ${select}
 `);
-            expect(variants).eqls(["a", "c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].message).eq(message("variantsToExclude"));
-        });
+                expect(variants).eqls(["a", "c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].message).eq(message("variantsToExclude"));
+            });
 
-        it("variantNames", { tags: ["internal"] }, async () => {
-            const { variants, errors } = await load(`
+            it("variantNames", { tags: ["internal"] }, async () => {
+                const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="x $v" />
 <text name="v">y</text>
 ${select}
 `);
-            expect(variants).eqls(["x", "b", "c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].message).eq(message("variantNames"));
-        });
+                expect(variants).eqls(["x", "b", "c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].message).eq(message("variantNames"));
+            });
 
-        it(
-            "numVariants, with the other attributes followed",
-            { tags: ["internal"] },
-            async () => {
-                const { variants, errors } = await load(`
+            it(
+                "numVariants, with the other attributes followed",
+                { tags: ["internal"] },
+                async () => {
+                    const { variants, errors } = await load(`
 <variantControl numVariants="$m" variantNames="x y" variantsToExclude="y" />
 <number name="m">3</number>
 ${select}
 `);
-                // the default number of variants
-                expect(variants.length).eq(99);
-                expect(variants.slice(0, 3)).eqls(["x", "c", "d"]);
-                expect(errors.length).eq(1);
-                expect(errors[0].message).eq(message("numVariants"));
-                expect(errors[0].position?.start.column).eq(17);
-            },
-        );
+                    // the default number of variants
+                    expect(variants.length).eq(99);
+                    expect(variants.slice(0, 3)).eqls(["x", "c", "d"]);
+                    expect(errors.length).eq(1);
+                    expect(errors[0].message).eq(message("numVariants"));
+                    expect(errors[0].position?.start.column).eq(17);
+                },
+            );
 
-        it("seeds", { tags: ["internal"] }, async () => {
-            const doenetML = (seeds: string) => `
+            it("seeds", { tags: ["internal"] }, async () => {
+                const doenetML = (seeds: string) => `
 <variantControl numVariants="2" seeds="${seeds}" />
 <text name="v">7</text>
 ${select}
 `;
-            let { errors, stateVariables, resolvePathToNodeIdx } = await load(
-                doenetML("5 $v"),
-            );
-            expect(errors.length).eq(1);
-            expect(errors[0].message).eq(message("seeds"));
-            // with fewer seeds than variants, the seeds are 1, 2, …
-            const { stateVariables: stateVariables2 } = await load(
-                doenetML("1 2"),
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantSeed,
-            ).eq(
-                stateVariables2[await resolvePathToNodeIdx("_document1")]
-                    .sharedParameters.variantSeed,
-            );
-        });
+                let { errors, stateVariables, resolvePathToNodeIdx } =
+                    await load(doenetML("5 $v"));
+                expect(errors.length).eq(1);
+                expect(errors[0].message).eq(message("seeds"));
+                // with fewer seeds than variants, the seeds are 1, 2, …
+                const { stateVariables: stateVariables2 } = await load(
+                    doenetML("1 2"),
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantSeed,
+                ).eq(
+                    stateVariables2[await resolvePathToNodeIdx("_document1")]
+                        .sharedParameters.variantSeed,
+                );
+            });
 
-        it("uniqueVariants", { tags: ["internal"] }, async () => {
-            const { variants, errors } = await load(`
+            it("uniqueVariants", { tags: ["internal"] }, async () => {
+                const { variants, errors } = await load(`
 <variantControl numVariants="3" uniqueVariants="$b" variantsToInclude="a c" />
 <boolean name="b">false</boolean>
 ${select}
 `);
-            expect(variants).eqls(["a", "c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].message).eq(message("uniqueVariants"));
-        });
+                expect(variants).eqls(["a", "c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].message).eq(message("uniqueVariants"));
+            });
 
-        it(
-            "one error for each attribute that holds one",
-            { tags: ["internal"] },
-            async () => {
-                const { variants, errors } = await load(`
+            it(
+                "one error for each attribute that holds one",
+                { tags: ["internal"] },
+                async () => {
+                    const { variants, errors } = await load(`
 <variantControl numVariants="3" variantNames="$v $w" variantsToInclude="$v" />
 <text name="v">x</text>
 <text name="w">y</text>
 ${select}
 `);
-                expect(variants).eqls(["a", "b", "c"]);
-                expect(errors.map((e) => e.args?.attribute)).eqls([
-                    "variantNames",
-                    "variantsToInclude",
-                ]);
-                expect(errors.every((e) => e.code === "doenet-e0085")).eq(true);
-            },
-        );
+                    expect(variants).eqls(["a", "b", "c"]);
+                    expect(errors.map((e) => e.args?.attribute)).eqls([
+                        "variantNames",
+                        "variantsToInclude",
+                    ]);
+                    expect(errors.every((e) => e.code === "doenet-e0085")).eq(
+                        true,
+                    );
+                },
+            );
 
-        it(
-            "two references in one attribute, one error",
-            { tags: ["internal"] },
-            async () => {
-                const { variants, errors } = await load(`
+            it(
+                "two references in one attribute, one error",
+                { tags: ["internal"] },
+                async () => {
+                    const { variants, errors } = await load(`
 <variantControl numVariants="3" variantsToInclude="$v $w c" />
 <text name="v">a</text>
 <text name="w">b</text>
 ${select}
 `);
-                expect(variants).eqls(["c"]);
-                expect(errors.length).eq(1);
-                expect(errors[0].message).eq(message("variantsToInclude"));
-            },
-        );
+                    expect(variants).eqls(["c"]);
+                    expect(errors.length).eq(1);
+                    expect(errors[0].message).eq(message("variantsToInclude"));
+                },
+            );
 
-        it("in a problem", { tags: ["internal"] }, async () => {
-            const { variants, errors } = await load(
-                `
+            it("in a problem", { tags: ["internal"] }, async () => {
+                const { variants, errors } = await load(
+                    `
 <p>Hello!</p>
 <problem name="problem1">
     <variantControl numVariants="3" variantsToInclude="$v c" />
@@ -753,20 +757,20 @@ ${select}
 </problem>
 <text name="v">a</text>
 `,
-                { componentName: "problem1" },
-            );
-            expect(variants).eqls(["c"]);
-            expect(errors.length).eq(1);
-            expect(errors[0].code).eq("doenet-e0085");
-            expect(errors[0].position?.start.line).eq(4);
-        });
+                    { componentName: "problem1" },
+                );
+                expect(variants).eqls(["c"]);
+                expect(errors.length).eq(1);
+                expect(errors[0].code).eq("doenet-e0085");
+                expect(errors[0].position?.start.line).eq(4);
+            });
 
-        it(
-            "in a problem in a module, naming a module attribute",
-            { tags: ["internal"] },
-            async () => {
-                const { variants, errors } = await load(
-                    `
+            it(
+                "in a problem in a module, naming a module attribute",
+                { tags: ["internal"] },
+                async () => {
+                    const { variants, errors } = await load(
+                        `
 <module name="m">
     <moduleAttributes><text name="nm">x</text></moduleAttributes>
     <problem name="p">
@@ -775,14 +779,15 @@ ${select}
     </problem>
 </module>
 `,
-                    { componentName: "m.p" },
-                );
-                expect(variants).eqls(["y", "b"]);
-                expect(errors.length).eq(1);
-                expect(errors[0].message).eq(message("variantNames"));
-            },
-        );
-    });
+                        { componentName: "m.p" },
+                    );
+                    expect(variants).eqls(["y", "b"]);
+                    expect(errors.length).eq(1);
+                    expect(errors[0].message).eq(message("variantNames"));
+                },
+            );
+        },
+    );
 
     describe("a problem's variantControl, in a document without unique variants", () => {
         const doenetML = (problemAttributes: string) => `
@@ -894,9 +899,9 @@ ${select}
 
     it(
         "a saved attempt still shows the content it was saved with",
-        { tags: [...principle("SAVE-1"), "internal"] },
+        { tags: [...principle("SAVING-2.1"), "internal"] },
         async () => {
-            // SAVE-1. Before #2579, the problem's `<variantControl>` was ignored
+            // SAVING-2.1. Before #2579, the problem's `<variantControl>` was ignored
             // in this document, and its selection was made at random: the
             // document's variant `h` was saved with the problem as its variant
             // `h` (from the document's variants) and `n` as 1. The problem's own

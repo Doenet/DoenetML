@@ -458,91 +458,140 @@ describe("Document tag tests @group4", async () => {
                 ).renderedLang;
             }
 
-            it("is null on the outermost document", async () => {
-                // Its language is the wrapper's job; emitting it here as well
-                // would say nothing new.
-                expect(
-                    await renderedLangOf(
-                        `<document lang="fr"><p>bonjour</p></document>`,
-                        "es-MX",
-                    ),
-                ).eq(null);
-            });
+            it(
+                "is null on the outermost document",
+                { tags: ["internal"] },
+                async () => {
+                    // Its language is the wrapper's job; emitting it here as well
+                    // would say nothing new.
+                    expect(
+                        await renderedLangOf(
+                            `<document lang="fr"><p>bonjour</p></document>`,
+                            "es-MX",
+                        ),
+                    ).eq(null);
+                },
+            );
 
-            it("is null on a nested document that inherits", async () => {
-                const doenetML = `<document lang="fr"><document name="inner"><p>bonjour</p></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    null,
-                );
-            });
+            it(
+                "is null on a nested document that inherits",
+                { tags: ["internal"] },
+                async () => {
+                    const doenetML = `<document lang="fr"><document name="inner"><p>bonjour</p></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        null,
+                    );
+                },
+            );
 
-            it("labels a nested document in another language", async () => {
-                const doenetML = `<document lang="fr"><document name="inner" lang="de"><p>guten Tag</p></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    "de",
-                );
-            });
+            it(
+                "labels a nested document in another language",
+                { tags: ["internal"] },
+                async () => {
+                    const doenetML = `<document lang="fr"><document name="inner" lang="de"><p>guten Tag</p></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        "de",
+                    );
+                },
+            );
 
-            it("is null when a nested document restates the same language", async () => {
-                // Normalized before the comparison, so the author's casing
-                // cannot turn a restatement into a difference.
-                const doenetML = `<document lang="fr"><document name="inner" lang="FR"><p>bonjour</p></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    null,
-                );
-            });
+            it(
+                "is null when a nested document restates the same language",
+                { tags: ["internal"] },
+                async () => {
+                    // Normalized before the comparison, so the author's casing
+                    // cannot turn a restatement into a difference.
+                    const doenetML = `<document lang="fr"><document name="inner" lang="FR"><p>bonjour</p></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        null,
+                    );
+                },
+            );
 
-            it("is null when a nested document restates the host's locale", async () => {
-                // The host's locale reaches the DOM on the wrapper, so an inner
-                // document that names it again changes nothing.
-                const doenetML = `<document><document name="inner" lang="es-MX"><p>hola</p></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    null,
-                );
-            });
+            it(
+                "is null when a nested document restates the host's locale",
+                { tags: ["internal"] },
+                async () => {
+                    // The host's locale reaches the DOM on the wrapper, so an inner
+                    // document that names it again changes nothing.
+                    const doenetML = `<document><document name="inner" lang="es-MX"><p>hola</p></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        null,
+                    );
+                },
+            );
 
-            it("is null when a nested document restates the default English", async () => {
-                // An undeclared activity is rendered in English and its
-                // wrapper says so, so an inner `lang="en"` adds nothing.
-                const doenetML = `<document><document name="inner" lang="en"><p>hello</p></document></document>`;
-                expect(await renderedLangOf(doenetML, undefined, "inner")).eq(
-                    null,
-                );
-            });
+            it(
+                "is null when a nested document restates the default English",
+                { tags: ["internal"] },
+                async () => {
+                    // An undeclared activity is rendered in English and its
+                    // wrapper says so, so an inner `lang="en"` adds nothing.
+                    const doenetML = `<document><document name="inner" lang="en"><p>hello</p></document></document>`;
+                    expect(
+                        await renderedLangOf(doenetML, undefined, "inner"),
+                    ).eq(null);
+                },
+            );
 
-            it("labels a nested document in a language other than the host's", async () => {
-                const doenetML = `<document><document name="inner" lang="es"><p>hola</p></document></document>`;
-                expect(await renderedLangOf(doenetML, "fr", "inner")).eq("es");
-            });
+            it(
+                "labels a nested document in a language other than the host's",
+                { tags: ["internal"] },
+                async () => {
+                    const doenetML = `<document><document name="inner" lang="es"><p>hola</p></document></document>`;
+                    expect(await renderedLangOf(doenetML, "fr", "inner")).eq(
+                        "es",
+                    );
+                },
+            );
 
-            it("follows the language in effect through intervening documents", async () => {
-                const doenetML = `<document lang="fr"><document name="mid"><document name="inner" lang="de"><p>guten Tag</p></document></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "mid")).eq(null);
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    "de",
-                );
-            });
+            it(
+                "follows the language in effect through intervening documents",
+                { tags: ["internal"] },
+                async () => {
+                    const doenetML = `<document lang="fr"><document name="mid"><document name="inner" lang="de"><p>guten Tag</p></document></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "mid")).eq(
+                        null,
+                    );
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        "de",
+                    );
+                },
+            );
 
-            it("labels a nested document that returns to an outer language", async () => {
-                // The middle document changed the language, so the innermost
-                // has to say it is back to French even though the outermost
-                // document declared it.
-                const doenetML = `<document lang="fr"><document name="mid" lang="de"><document name="inner" lang="fr"><p>bonjour</p></document></document></document>`;
-                expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
-                    "fr",
-                );
-            });
+            it(
+                "labels a nested document that returns to an outer language",
+                { tags: ["internal"] },
+                async () => {
+                    // The middle document changed the language, so the innermost
+                    // has to say it is back to French even though the outermost
+                    // document declared it.
+                    const doenetML = `<document lang="fr"><document name="mid" lang="de"><document name="inner" lang="fr"><p>bonjour</p></document></document></document>`;
+                    expect(await renderedLangOf(doenetML, "es-MX", "inner")).eq(
+                        "fr",
+                    );
+                },
+            );
         });
     });
 
     // An attribute a `<document>` doesn't have is `doenet-e0004`, as on any
     // tag, but the document can't be replaced by the error, as another
     // component is: the attribute is ignored, and the rest of the document
-    // renders (DIAG-5). It failed to load (#2614 item 1). So does a repeated
+    // renders (DIAGNOSTICS-2.5). It failed to load (#2614 item 1). So does a repeated
     // attribute (`doenet-e0003`), the first one written being kept.
     it(
         "an attribute a document doesn't have is an error at the attribute, and the document loads",
-        { tags: [...principle("DIAG-4", "DIAG-5"), "internal"] },
+        {
+            tags: [
+                ...principle(
+                    "DIAGNOSTICS-2.4",
+                    "DIAGNOSTICS-2.5",
+                    "DIAGNOSTICS-2.8",
+                ),
+                "internal",
+            ],
+        },
         async () => {
             for (const [doenetML, code, marked] of [
                 [

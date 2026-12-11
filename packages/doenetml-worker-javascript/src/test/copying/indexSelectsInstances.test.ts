@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * and never among the children of a container.
  *
  * - A `<group>`, an iteration, a pick or what a `<conditionalContent>` shows
- *   whose whole content is one component stands for it (NAME-2), and passes
+ *   whose whole content is one component stands for it (NAMES-1.3), and passes
  *   the next index to it, which decides what the index means: nested repeats
  *   take one index per level, a list or a math tuple gives its entry, and a
  *   number (`doenet-w0100`) or a `<p>` (`doenet-w0180`) names nothing. A
@@ -31,9 +31,9 @@ vi.mock("hyperformula");
  *   several picks. Where an option or case holds several components, it is
  *   an error at load (D74, `doenet-e0095`).
  * - The diagnostics name what the author wrote.
- * - An extend of an iteration or a pick indexes as it does (REF-7, #2438).
+ * - An extend of an iteration or a pick indexes as it does (REFERENCES-1.9, #2438).
  * - An index never reaches the `<setup>` a repeat adds to an iteration for
- *   its `valueName` (NAME-3, #2438).
+ *   its `valueName` (NAMES-1.4, #2438).
  */
 
 async function shownAndReported(doenetML: string) {
@@ -265,46 +265,53 @@ describe("An index selects instances, not children @group4", async () => {
         expect(after.warnings).eqls([]);
     });
 
-    it("passes an index after a pick holding only a reference to one component to what it made", async () => {
-        // `$m` and the one math of `g` are scalars, which take no index (as
-        // an info for what `g` made, whose value a reference copies and could
-        // change)
-        for (const [setup, option] of [
-            [`<math name="m">x</math>`, `$m`],
-            [`<group name="g"><math>y</math></group>`, `$g`],
-        ]) {
-            const { text, warnings, infos } = await shownAndReported(
-                `<setup>${setup}</setup><select name="s"><option>${option}</option></select><p name="p">[$s[1]]</p>`,
-            );
-            expect(text, option).eq("[＿]");
-            expect(
-                [...warnings, ...infos].map((w) => [w.code, w.args.reference]),
-                option,
-            ).eqls([["doenet-w0100", "$s[1]"]]);
-        }
+    it(
+        "passes an index after a pick holding only a reference to one component to what it made",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            // `$m` and the one math of `g` are scalars, which take no index (as
+            // an info for what `g` made, whose value a reference copies and could
+            // change)
+            for (const [setup, option] of [
+                [`<math name="m">x</math>`, `$m`],
+                [`<group name="g"><math>y</math></group>`, `$g`],
+            ]) {
+                const { text, warnings, infos } = await shownAndReported(
+                    `<setup>${setup}</setup><select name="s"><option>${option}</option></select><p name="p">[$s[1]]</p>`,
+                );
+                expect(text, option).eq("[＿]");
+                expect(
+                    [...warnings, ...infos].map((w) => [
+                        w.code,
+                        w.args.reference,
+                    ]),
+                    option,
+                ).eqls([["doenet-w0100", "$s[1]"]]);
+            }
 
-        // and an index after a pick that is a reference to a group holding
-        // two is an error. The option is read through the group it names,
-        // so that is decided from the DoenetML when the document loads, the
-        // same in every variant (DIAG-7), as for a `<group>` written in the
-        // option. An index after a one-pick select reaches into what the
-        // pick holds (D72), which must be one component (D74,
-        // `doenet-e0095`), shown in the reference's place. It was the warning
-        // `doenet-w0191`, and before that `doenet-w0188` when the document
-        // ran (Doenet/DoenetML#2654 item 6).
-        const two = await shownAndReported(
-            `<setup><group name="g"><math>y</math><math>z</math></group></setup><select name="s"><option>$g</option></select><p name="p">[$s[1]]</p>`,
-        );
-        expect(two.text).eq("[]");
-        expect(two.infos).eqls([]);
-        expect(two.warnings).eqls([]);
-        expect(two.errors.map((e) => [e.code, e.message])).eqls([
-            [
-                "doenet-e0095",
-                '`$s[1]` can\'t be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 1 holds several. To use a component inside, write the group as `<group name="h" extend="$g"/>` in each, and refer to the component by both names, such as `$s.h.P`: a name inside `$g` is the copy\'s own, and isn\'t found from `s` alone.',
-            ],
-        ]);
-    });
+            // and an index after a pick that is a reference to a group holding
+            // two is an error. The option is read through the group it names,
+            // so that is decided from the DoenetML when the document loads, the
+            // same in every variant (DIAGNOSTICS-1.1), as for a `<group>` written in the
+            // option. An index after a one-pick select reaches into what the
+            // pick holds (D72), which must be one component (D74,
+            // `doenet-e0095`), shown in the reference's place. It was the warning
+            // `doenet-w0191`, and before that `doenet-w0188` when the document
+            // ran (Doenet/DoenetML#2654 item 6).
+            const two = await shownAndReported(
+                `<setup><group name="g"><math>y</math><math>z</math></group></setup><select name="s"><option>$g</option></select><p name="p">[$s[1]]</p>`,
+            );
+            expect(two.text).eq("[]");
+            expect(two.infos).eqls([]);
+            expect(two.warnings).eqls([]);
+            expect(two.errors.map((e) => [e.code, e.message])).eqls([
+                [
+                    "doenet-e0095",
+                    '`$s[1]` can\'t be used: an index after `s` reaches into what the pick holds, which must be one component of one type in every option, and option 1 holds several. To use a component inside, write the group as `<group name="h" extend="$g"/>` in each, and refer to the component by both names, such as `$s.h.P`: a name inside `$g` is the copy\'s own, and isn\'t found from `s` alone.',
+                ],
+            ]);
+        },
+    );
 
     it("passes an index through a group or a case holding only a reference to a list or a repeat", async () => {
         // As through a pick: past the end of a list is silent, and past the
@@ -439,114 +446,118 @@ describe("An index selects instances, not children @group4", async () => {
         }
     });
 
-    it("names nothing after an index into a group, an iteration, a pick or a case, and says how to name the child", async () => {
-        const cases: {
-            body: string;
-            text: string;
-            reference: string;
-            suggestion: string;
-            child: string;
-            container: string;
-            component: string;
-            count: number;
-        }[] = [
-            {
-                body: `<group name="g"><math>a</math><math>b</math></group><p name="p">[$g[2]]</p>`,
-                text: "[＿]",
-                reference: "$g[2]",
-                suggestion: "$g.x",
-                child: "unnamed",
-                container: "group",
-                component: "group",
-                count: 2,
-            },
-            {
-                body: `<group name="g"><math>a</math><math name="m">b</math></group><p name="p">[$g[2]]</p>`,
-                text: "[＿]",
-                reference: "$g[2]",
-                suggestion: "$g.m",
-                child: "named",
-                container: "group",
-                component: "group",
-                count: 2,
-            },
-            {
-                body: `<select name="s"><option><math>a</math><math>b</math></option></select><p name="p">[$s[2]]</p>`,
-                text: "[]",
-                reference: "$s[2]",
-                suggestion: "$s.x",
-                child: "unnamed",
-                container: "pick",
-                component: "select",
-                count: 2,
-            },
-            {
-                body: `<repeatForSequence name="r" length="2" valueName="v"><math>$v</math><math>2$v</math></repeatForSequence><p name="p">[$r[2][2]]</p>`,
-                text: "[＿]",
-                reference: "$r[2][2]",
-                suggestion: "$r[2].x",
-                child: "unnamed",
-                container: "iteration",
-                component: "repeatForSequence",
-                count: 2,
-            },
-            {
-                body: `<repeat name="r" for="1 2" valueName="v"><math>$v</math><math name="w">2$v</math></repeat><p name="p">[$r[1][2]]</p>`,
-                text: "[＿]",
-                reference: "$r[1][2]",
-                suggestion: "$r[1].w",
-                child: "named",
-                container: "iteration",
-                component: "repeat",
-                count: 2,
-            },
-            {
-                body: `<conditionalContent name="cc"><case condition="true"><math>a</math><math>b</math></case></conditionalContent><p name="p">[$cc[2]]</p>`,
-                text: "[]",
-                reference: "$cc[2]",
-                suggestion: "$cc.x",
-                child: "unnamed",
-                container: "case",
-                component: "conditionalContent",
-                count: 2,
-            },
-        ];
+    it(
+        "names nothing after an index into a group, an iteration, a pick or a case, and says how to name the child",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            const cases: {
+                body: string;
+                text: string;
+                reference: string;
+                suggestion: string;
+                child: string;
+                container: string;
+                component: string;
+                count: number;
+            }[] = [
+                {
+                    body: `<group name="g"><math>a</math><math>b</math></group><p name="p">[$g[2]]</p>`,
+                    text: "[＿]",
+                    reference: "$g[2]",
+                    suggestion: "$g.x",
+                    child: "unnamed",
+                    container: "group",
+                    component: "group",
+                    count: 2,
+                },
+                {
+                    body: `<group name="g"><math>a</math><math name="m">b</math></group><p name="p">[$g[2]]</p>`,
+                    text: "[＿]",
+                    reference: "$g[2]",
+                    suggestion: "$g.m",
+                    child: "named",
+                    container: "group",
+                    component: "group",
+                    count: 2,
+                },
+                {
+                    body: `<select name="s"><option><math>a</math><math>b</math></option></select><p name="p">[$s[2]]</p>`,
+                    text: "[]",
+                    reference: "$s[2]",
+                    suggestion: "$s.x",
+                    child: "unnamed",
+                    container: "pick",
+                    component: "select",
+                    count: 2,
+                },
+                {
+                    body: `<repeatForSequence name="r" length="2" valueName="v"><math>$v</math><math>2$v</math></repeatForSequence><p name="p">[$r[2][2]]</p>`,
+                    text: "[＿]",
+                    reference: "$r[2][2]",
+                    suggestion: "$r[2].x",
+                    child: "unnamed",
+                    container: "iteration",
+                    component: "repeatForSequence",
+                    count: 2,
+                },
+                {
+                    body: `<repeat name="r" for="1 2" valueName="v"><math>$v</math><math name="w">2$v</math></repeat><p name="p">[$r[1][2]]</p>`,
+                    text: "[＿]",
+                    reference: "$r[1][2]",
+                    suggestion: "$r[1].w",
+                    child: "named",
+                    container: "iteration",
+                    component: "repeat",
+                    count: 2,
+                },
+                {
+                    body: `<conditionalContent name="cc"><case condition="true"><math>a</math><math>b</math></case></conditionalContent><p name="p">[$cc[2]]</p>`,
+                    text: "[]",
+                    reference: "$cc[2]",
+                    suggestion: "$cc.x",
+                    child: "unnamed",
+                    container: "case",
+                    component: "conditionalContent",
+                    count: 2,
+                },
+            ];
 
-        for (const { body, text: expectedText, ...args } of cases) {
-            const { text, warnings, errors } = await shownAndReported(body);
-            expect(text, body).eq(expectedText);
-            if (["select", "conditionalContent"].includes(args.component)) {
-                // An index after a one-pick select or a
-                // `<conditionalContent>` reaches into what it shows (D72).
-                // Every option or case holds several, so it is an error
-                // decided at load, for every pick or case, shown in the
-                // reference's place (D74, `doenet-e0095`); it was the
-                // warning `doenet-w0191` (Doenet/DoenetML#2643 item 4).
+            for (const { body, text: expectedText, ...args } of cases) {
+                const { text, warnings, errors } = await shownAndReported(body);
+                expect(text, body).eq(expectedText);
+                if (["select", "conditionalContent"].includes(args.component)) {
+                    // An index after a one-pick select or a
+                    // `<conditionalContent>` reaches into what it shows (D72).
+                    // Every option or case holds several, so it is an error
+                    // decided at load, for every pick or case, shown in the
+                    // reference's place (D74, `doenet-e0095`); it was the
+                    // warning `doenet-w0191` (Doenet/DoenetML#2643 item 4).
+                    expect(
+                        errors.map((e) => e.code),
+                        body,
+                    ).eqls(["doenet-e0095"]);
+                    expect(errors[0].message, body).contain(args.reference);
+                    expect(warnings, body).eqls([]);
+                    continue;
+                }
+                expect(errors, body).eqls([]);
                 expect(
-                    errors.map((e) => e.code),
+                    warnings.map((w) => w.code),
                     body,
-                ).eqls(["doenet-e0095"]);
-                expect(errors[0].message, body).contain(args.reference);
-                expect(warnings, body).eqls([]);
-                continue;
+                ).eqls(["doenet-w0188"]);
+                expect(warnings[0].args, body).eqls(args);
             }
-            expect(errors, body).eqls([]);
-            expect(
-                warnings.map((w) => w.code),
-                body,
-            ).eqls(["doenet-w0188"]);
-            expect(warnings[0].args, body).eqls(args);
-        }
-    });
+        },
+    );
 
     it(
         "names nothing past an iteration's content, without reaching the setup the repeat adds",
-        { tags: principle("NAME-3") },
+        { tags: principle("NAMES-1.4") },
         async () => {
             // An index after the content of an iteration used to reach the
             // `<setup>` that holds `valueName`, which showed nothing, and `.v`
             // after it reached the value. That setup is not the author's content
-            // (NAME-3), so it is not named as the child the index would select,
+            // (NAMES-1.4), so it is not named as the child the index would select,
             // and the index names nothing, as one after any `<group>` holding two
             // components does.
             const { text, warnings, errors, infos } = await shownAndReported(`
@@ -635,7 +646,7 @@ describe("An index selects instances, not children @group4", async () => {
         // `g` is made an empty group while `r` has no iteration 1. When the
         // iteration appears, an index passes through `g` to the one repeat
         // or list that is its content, as it does through `$r[1]`, the same
-        // as after a reload (SAVE-1).
+        // as after a reload (SAVING-2.1).
         for (const content of [
             `<repeatForSequence length="3" valueName="w"><math>$v $w</math></repeatForSequence>`,
             `<mathList>$v 2$v 3$v</mathList>`,
@@ -960,98 +971,107 @@ describe("An index selects instances, not children @group4", async () => {
 });
 
 describe("An index after a group names nothing (#2517) @group4", async () => {
-    it("names nothing after every form of a group", async () => {
-        // The forms in #2517, other than those above
-        // `atLoad`: the references warned of at load instead, because the
-        // options or cases after which they come hold several
-        // (`doenet-w0191`, #2520 item 1, Doenet/DoenetML#2643 item 4); of
-        // those, `shownNow` are where only some do, so what is shown now is
-        // an info
-        const cases: {
-            body: string;
-            references: string[];
-            atLoad?: string[];
-            shownNow?: string[];
-        }[] = [
-            {
-                // an extend and a `copy` of a group the author wrote
-                body: `<group name="g"><math>a</math><math>b</math></group><group name="g2" extend="$g"/><group name="g3" copy="$g"/><p name="p">[$g2[2]] [$g3[1]]</p>`,
-                references: ["$g2[2]", "$g3[1]"],
-            },
-            {
-                // a select with several picks
-                body: `<select name="s" numToSelect="2"><option><math>a</math><math>b</math></option><option><math>c</math><math>d</math></option></select><p name="p">[$s[1][2]] [$s[2][1]]</p>`,
-                references: ["$s[1][2]", "$s[2][1]"],
-                atLoad: ["$s[1][2]", "$s[2][1]"],
-            },
-            {
-                // an extend of an iteration holding more than one component
-                body: `<repeat name="r" for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat><group name="gi" extend="$r[1]"/><p name="p">[$gi[2]]</p>`,
-                references: ["$gi[2]"],
-            },
-            {
-                // a group reached through `<collect>`
-                body: `<section name="sec"><group><math>a</math><math>b</math></group></section><collect name="c" componentType="group" from="$sec"/><p name="p">[$c[1][2]]</p>`,
-                references: ["$c[1][2]"],
-            },
-            {
-                // a group inside an iteration, which the iteration holding
-                // only it passes the index after it to, so that index is
-                // the one after the group, which the warning quotes, and a
-                // group reached by name
-                body: `<repeat name="r" for="1 2" valueName="v"><group><math>$v</math><math>2$v</math></group></repeat><section name="a"><group name="g"><math>x</math><math>y</math></group></section><p name="p">[$r[1][1][2]] [$a.g[1]]</p>`,
-                references: ["$r[1][1]", "$a.g[1]"],
-            },
-            {
-                // an index that is not a literal names nothing whatever its
-                // value
-                body: `<number name="i">2</number><group name="g"><math>a</math><math>b</math></group><p name="p">[$g[$i]]</p>`,
-                references: ["$g[$i]"],
-            },
-        ];
+    it(
+        "names nothing after every form of a group",
+        { tags: principle("DIAGNOSTICS-2.7") },
+        async () => {
+            // The forms in #2517, other than those above
+            // `atLoad`: the references warned of at load instead, because the
+            // options or cases after which they come hold several
+            // (`doenet-w0191`, #2520 item 1, Doenet/DoenetML#2643 item 4); of
+            // those, `shownNow` are where only some do, so what is shown now is
+            // an info
+            const cases: {
+                body: string;
+                references: string[];
+                atLoad?: string[];
+                shownNow?: string[];
+            }[] = [
+                {
+                    // an extend and a `copy` of a group the author wrote
+                    body: `<group name="g"><math>a</math><math>b</math></group><group name="g2" extend="$g"/><group name="g3" copy="$g"/><p name="p">[$g2[2]] [$g3[1]]</p>`,
+                    references: ["$g2[2]", "$g3[1]"],
+                },
+                {
+                    // a select with several picks
+                    body: `<select name="s" numToSelect="2"><option><math>a</math><math>b</math></option><option><math>c</math><math>d</math></option></select><p name="p">[$s[1][2]] [$s[2][1]]</p>`,
+                    references: ["$s[1][2]", "$s[2][1]"],
+                    atLoad: ["$s[1][2]", "$s[2][1]"],
+                },
+                {
+                    // an extend of an iteration holding more than one component
+                    body: `<repeat name="r" for="1 2" valueName="v"><math>$v</math><math>2$v</math></repeat><group name="gi" extend="$r[1]"/><p name="p">[$gi[2]]</p>`,
+                    references: ["$gi[2]"],
+                },
+                {
+                    // a group reached through `<collect>`
+                    body: `<section name="sec"><group><math>a</math><math>b</math></group></section><collect name="c" componentType="group" from="$sec"/><p name="p">[$c[1][2]]</p>`,
+                    references: ["$c[1][2]"],
+                },
+                {
+                    // a group inside an iteration, which the iteration holding
+                    // only it passes the index after it to, so that index is
+                    // the one after the group, which the warning quotes, and a
+                    // group reached by name
+                    body: `<repeat name="r" for="1 2" valueName="v"><group><math>$v</math><math>2$v</math></group></repeat><section name="a"><group name="g"><math>x</math><math>y</math></group></section><p name="p">[$r[1][1][2]] [$a.g[1]]</p>`,
+                    references: ["$r[1][1]", "$a.g[1]"],
+                },
+                {
+                    // an index that is not a literal names nothing whatever its
+                    // value
+                    body: `<number name="i">2</number><group name="g"><math>a</math><math>b</math></group><p name="p">[$g[$i]]</p>`,
+                    references: ["$g[$i]"],
+                },
+            ];
 
-        for (const { body, references, atLoad = [], shownNow = [] } of cases) {
-            const { text, warnings, errors, infos } =
-                await shownAndReported(body);
-            expect(text, body).eq(references.map(() => "[＿]").join(" "));
-            expect(errors, body).eqls([]);
-            expect(
-                infos.map((w) => [w.code, w.args.reference]),
+            for (const {
                 body,
-            ).eqls(shownNow.map((r) => ["doenet-w0188", r]));
-            expect(
-                warnings
-                    .filter((w) => w.code === "doenet-w0191")
-                    .map((w) => w.args.reference),
-                body,
-            ).eqls(atLoad);
-            expect(
-                warnings
-                    .filter((w) => w.code !== "doenet-w0191")
-                    .map((w) => [w.code, w.args.reference]),
-                body,
-            ).eqls(
-                references
-                    .filter((r) => !atLoad.includes(r))
-                    .map((r) => ["doenet-w0188", r]),
+                references,
+                atLoad = [],
+                shownNow = [],
+            } of cases) {
+                const { text, warnings, errors, infos } =
+                    await shownAndReported(body);
+                expect(text, body).eq(references.map(() => "[＿]").join(" "));
+                expect(errors, body).eqls([]);
+                expect(
+                    infos.map((w) => [w.code, w.args.reference]),
+                    body,
+                ).eqls(shownNow.map((r) => ["doenet-w0188", r]));
+                expect(
+                    warnings
+                        .filter((w) => w.code === "doenet-w0191")
+                        .map((w) => w.args.reference),
+                    body,
+                ).eqls(atLoad);
+                expect(
+                    warnings
+                        .filter((w) => w.code !== "doenet-w0191")
+                        .map((w) => [w.code, w.args.reference]),
+                    body,
+                ).eqls(
+                    references
+                        .filter((r) => !atLoad.includes(r))
+                        .map((r) => ["doenet-w0188", r]),
+                );
+            }
+
+            // The `<else>` of a `<conditionalContent>` holding several, and its
+            // form with a single condition: an index after one reaches into
+            // what it shows (D72), so it is an error at load, shown in the
+            // reference's place (D74, `doenet-e0095`). It was the warning
+            // `doenet-w0191`, with an info while the case shown held several.
+            const cc = await shownAndReported(
+                `<conditionalContent name="cc"><case condition="false"><math>a</math></case><else><math>b</math><math>c</math></else></conditionalContent><conditionalContent name="cc2" condition="true"><math>d</math><math>e</math></conditionalContent><p name="p">[$cc[2]] [$cc2[1]]</p>`,
             );
-        }
-
-        // The `<else>` of a `<conditionalContent>` holding several, and its
-        // form with a single condition: an index after one reaches into
-        // what it shows (D72), so it is an error at load, shown in the
-        // reference's place (D74, `doenet-e0095`). It was the warning
-        // `doenet-w0191`, with an info while the case shown held several.
-        const cc = await shownAndReported(
-            `<conditionalContent name="cc"><case condition="false"><math>a</math></case><else><math>b</math><math>c</math></else></conditionalContent><conditionalContent name="cc2" condition="true"><math>d</math><math>e</math></conditionalContent><p name="p">[$cc[2]] [$cc2[1]]</p>`,
-        );
-        expect(cc.text).eq("[] []");
-        expect([...cc.warnings, ...cc.infos]).eqls([]);
-        expect(cc.errors.map((e) => [e.code, e.args.reference])).eqls([
-            ["doenet-e0095", "$cc[2]"],
-            ["doenet-e0095", "$cc2[1]"],
-        ]);
-    });
+            expect(cc.text).eq("[] []");
+            expect([...cc.warnings, ...cc.infos]).eqls([]);
+            expect(cc.errors.map((e) => [e.code, e.args.reference])).eqls([
+                ["doenet-e0095", "$cc[2]"],
+                ["doenet-e0095", "$cc2[1]"],
+            ]);
+        },
+    );
 
     it("does not read an index after a group holding two components into its items (#2166)", async () => {
         // The index used to be passed to each item as a property: `$g[2]`
@@ -1158,10 +1178,10 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 
     it(
         "still selects the items of a shuffle or a sort",
-        { tags: principle("COLL-2", "COLL-3") },
+        { tags: principle("LISTS-2.3", "LISTS-2.4") },
         async () => {
             // A group of one component in a sort stands for that component
-            // (COLL-4), so its items are the components, and an index after one
+            // (LISTS-2.5), so its items are the components, and an index after one
             // is an index into that component (`doenet-w0100` for a math). (A
             // sort of a group of several is an error, and a shuffle moves one as
             // a unit.)
@@ -1222,8 +1242,8 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 });
 
 describe(
-    "One component stands for its holder (NAME-2, D27 revised again) @group4",
-    { tags: principle("NAME-2", "COLL-3") },
+    "One component stands for its holder (NAMES-1.3, D27 revised again) @group4",
+    { tags: principle("NAMES-1.3", "LISTS-2.4") },
     async () => {
         /** The text of `p`, and the code and reference of each warning. */
         async function textAndWarnings(doenetML: string) {
@@ -1657,11 +1677,11 @@ describe(
  * `<conditionalContent>` declare. When the case changes, the copy that
  * makes the math is made again, after the index was resolved in the same
  * update; the index is resolved again once the math is made anew, so it
- * follows the case, as the math does and as a reload shows (DIAG-6).
+ * follows the case, as the math does and as a reload shows (DIAGNOSTICS-2.6).
  */
 describe(
     "An index into an extend of an iteration, as the case changes @group4",
-    { tags: principle("NAME-2", "SAVE-1") },
+    { tags: principle("NAMES-1.3", "SAVING-2.1") },
     async () => {
         it("follows the case each time it changes", async () => {
             const doenetML = `<booleanInput name="bi"/>

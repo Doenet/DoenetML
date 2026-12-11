@@ -172,7 +172,7 @@ impl<'a> Planning<'a> {
         if node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(node, name)
         {
-            // An expression is a condition (VAL-8, ADR 0113), through
+            // An expression is a condition (ATTRIBUTES-1.3, ADR 0113), through
             // hidden ports after the element's.
             if self.is_attr_expression(attr) {
                 let scope = row.name_scope;
@@ -335,7 +335,7 @@ impl<'a> Planning<'a> {
             let on = self.rd.attr_flag(node, name);
             return Ok(Source::constant(if on { 1.0 } else { 0.0 }));
         }
-        // An expression a container wrote (VAL-8, ADR 0113): the
+        // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.
         if self.is_attr_expression(a) {
             if component_type.prop_index(name).is_none() {

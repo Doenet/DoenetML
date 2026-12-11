@@ -362,7 +362,7 @@ pub enum SymKind {
     /// The number the text of input 0 (a string id) is, read as math reads
     /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
     /// literals such as `1e3` or `Infinity`), else the missing value: a
-    /// `<number>` of a text, a number list's text entry (REF-5, ADR 0064
+    /// `<number>` of a text, a number list's text entry (REFERENCES-2.2, ADR 0064
     /// §3; D69: a text that is no number is missing). Reads the strings and
     /// makes none.
     TextAsNumber,
@@ -370,7 +370,7 @@ pub enum SymKind {
     /// reads text, as a handle; the blank expression for text that is no
     /// math, and the missing value for a missing text: a text inside math
     /// (`<math>$t + 1</math>`), a math made from a text, a math list's text
-    /// entry (REF-5, ADR 0064 §3). Reads the strings and makes none; the
+    /// entry (REFERENCES-2.2, ADR 0064 §3). Reads the strings and makes none; the
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,

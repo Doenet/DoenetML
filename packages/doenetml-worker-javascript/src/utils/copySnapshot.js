@@ -15,7 +15,7 @@ import { deepClone, serializedComponentsReplacer } from "@doenet/utils";
  * A `copy` carries no reader state, so it holds a snapshot only of the
  * components among its replacements that hold a value rather than DoenetML
  * of their own (`onlyHeldValues`): those made from a property or a list
- * entry (`holdsValue`, CPY-5), which keep the value they were made with.
+ * entry (`holdsValue`, COPIES-1.5), which keep the value they were made with.
  * Otherwise it holds only what decided what it made (D33).
  *
  * A copy present when a document loads is made again on every load, from
@@ -258,7 +258,7 @@ export async function snapshotStillMade(fresh, snapshot, componentOfStateId) {
  * What a save holds of an unlinked copy (`StatePersistence.recordCopySnapshots`):
  * its snapshot (`copySnapshotOf`), and, when anything decided what it made
  * that a copy made again could decide otherwise (`component.unlinkedMadeFrom`),
- * that too, so that a reload makes what the reader saw (SAVE-1):
+ * that too, so that a reload makes what the reader saw (SAVING-2.1):
  * - `typeChange`, whether a copy written as a different tag than what it
  *   copies was made, or shows nothing, when that was decided from what the
  *   document makes at run time (`typeChangeStatus` in `Copy.js`): the value

@@ -39,8 +39,8 @@ const MATH_RESPONSE_TYPES = ["math", "point", "vector", "matrix", "angle"];
 
 /**
  * The `set` of `submittedResponses`: an entry written to it, as the value of
- * its type, the one the DoenetML decides (`propertyTypes`, TYPE-2). A saved
- * type never decides it (TYPE-4), and none is saved.
+ * its type, the one the DoenetML decides (`propertyTypes`, TYPES-2.2). A saved
+ * type never decides it (TYPES-2.4), and none is saved.
  *
  * A save holds a math-expression as its tree
  * (`removeFunctionsMathExpressionClass`), so an entry restored from one is a
@@ -147,7 +147,7 @@ function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
 
 /**
  * The types of `numEntries` responses decided from the DoenetML when the
- * document loaded (`propertyTypes`, `propertyTypesAtLoad.ts`, TYPE-2): the
+ * document loaded (`propertyTypes`, `propertyTypesAtLoad.ts`, TYPES-2.2): the
  * one type they share, or the type of each when they are as many as it
  * decided. `undefined` when it decided none, or for another number of them.
  */
@@ -340,7 +340,7 @@ function responsesOfComponents(
     }
 
     // Each response's type is decided from the DoenetML when the document
-    // loads (TYPE-2, `propertyTypesAtLoad.ts`), and a reference to them
+    // loads (TYPES-2.2, `propertyTypesAtLoad.ts`), and a reference to them
     // makes components of those types (`StateVariableInitializer.ts`); none
     // is worked out here. A missing response is a missing value of the type
     // the DoenetML gives it (D52 decision 1), which a reference with nothing
@@ -404,7 +404,7 @@ function missingValueOfType(componentType, componentInfoObjects) {
 /**
  * The type of each of `responses`, for the `submitted` event, which a host
  * reads to show them (the editor's responses tab, `formatResponse`): those
- * decided from the DoenetML when the document loaded (TYPE-2), one per
+ * decided from the DoenetML when the document loaded (TYPES-2.2), one per
  * entry. Where the DoenetML doesn't decide them (no reference may read them,
  * `doenet-e0091`), each is named by the kind of value it holds, only to show
  * it: a math-expression a `math`, else a `text`, `number` or `boolean`.
@@ -746,7 +746,7 @@ export default class Answer extends InlineComponent {
 
         // Set by `answerTypesAtLoad.ts`, not by authors: the answer compares
         // a list of maths (D81 item 4, Doenet/DoenetML#2710), decided from
-        // the DoenetML when it loads (TYPE-1), so the input its sugar adds
+        // the DoenetML when it loads (TYPES-2.1), so the input its sugar adds
         // is a `<mathInput list>`, and an award's plain text with a comma
         // outside brackets is a `<mathList>` (`Award.js`).
         attributes._listAnswer = {
@@ -963,7 +963,7 @@ export default class Answer extends InlineComponent {
              * expands to, written in it, at any depth through composites and
              * the options and cases of a `<select>` or
              * `<conditionalContent>`. A composite's content is shown as if
-             * written in its place (COMP-1, #1874), so these are the
+             * written in its place (PLACEMENT-1.1, #1874), so these are the
              * answer's awards. A `<setup>` shows nothing, so holds none.
              * (`answerTypesAtLoad.ts` reads the same awards, by tag.)
              */
@@ -1100,7 +1100,7 @@ export default class Answer extends InlineComponent {
             function examineAward(award) {
                 foundAward = true;
                 // An `<award copy>` is decided as its source written
-                // out (CPY-1), from the children it will hold
+                // out (COPIES-1.1), from the children it will hold
                 // (`copiedAwards.ts`).
                 const copiedAward = award.doenetAttributes?.copiedAward;
                 if (
@@ -1214,7 +1214,7 @@ export default class Answer extends InlineComponent {
                     childIsWrappable.push(false);
                     examineAward(child);
                 } else if (awardsInComposite(child).length > 0) {
-                    // A composite holding awards expands to them (COMP-1,
+                    // A composite holding awards expands to them (PLACEMENT-1.1,
                     // #1874): they are the answer's awards, not content.
                     childIsWrappable.push(false);
                     for (const award of awardsInComposite(child)) {
@@ -1429,7 +1429,7 @@ export default class Answer extends InlineComponent {
                     componentIsSpecifiedType(inputFromSource, inputType),
                 )
             ) {
-                // An `<answer copy>`'s type is its source's input's (ANS-4).
+                // An `<answer copy>`'s type is its source's input's (ANSWERS-1.3).
                 type = componentIsSpecifiedType(inputFromSource, "textInput")
                     ? "text"
                     : "boolean";
@@ -1493,7 +1493,7 @@ export default class Answer extends InlineComponent {
                         state: {},
                         // where the content it wraps is written, so that
                         // what is reported of it is located there rather
-                        // than at the whole answer (DIAG-4, #2657 item 13)
+                        // than at the whole answer (DIAGNOSTICS-2.4, #2657 item 13)
                         ...wrappedContentPosition({
                             children: childrenAsWritten,
                             // the unwrapped children before it, after the
@@ -2225,7 +2225,7 @@ export default class Answer extends InlineComponent {
                         dependencyType: "value",
                         value: stateValues.inputsForAnswer.length,
                     },
-                    // the types decided when the document loaded (TYPE-2)
+                    // the types decided when the document loaded (TYPES-2.2)
                     propertyTypes: {
                         dependencyType: "doenetAttribute",
                         attributeName: "propertyTypes",
@@ -2445,7 +2445,7 @@ export default class Answer extends InlineComponent {
             description:
                 "The current (unsubmitted) responses from this answer's inputs: a record, whose fields are reached by the path, from the answer, to each response's source (`$a.currentResponses.mi`, `$a.currentResponses.sec1.m`).",
             public: true,
-            // the types decided when the document loads (TYPE-2, TYPE-4,
+            // the types decided when the document loads (TYPES-2.2, TYPES-2.4,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {
                 addAttributeComponentsShadowingStateVariables: {
@@ -2567,7 +2567,7 @@ export default class Answer extends InlineComponent {
             description:
                 "The responses from the most recent submission: a record, whose fields are reached as those of `currentResponses` (`$a.submittedResponses.mi`).",
             public: true,
-            // the types decided when the document loads (TYPE-2, TYPE-4,
+            // the types decided when the document loads (TYPES-2.2, TYPES-2.4,
             // `propertyTypesAtLoad.ts`)
             shadowingInstructions: {
                 addAttributeComponentsShadowingStateVariables: {

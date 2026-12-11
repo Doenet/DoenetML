@@ -25,7 +25,7 @@ export default class RegularPolygon extends Polygon {
 
     static componentType = "regularPolygon";
 
-    // Missing while its center is a missing point (D40, VAL-5;
+    // Missing while its center is a missing point (D40, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 

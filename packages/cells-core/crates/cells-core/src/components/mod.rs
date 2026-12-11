@@ -670,7 +670,7 @@ impl ComponentType {
     }
 
     /// Whether a component of the type shows what it holds as a list of
-    /// items (COMP-2): a repeat's iterations, a collect's gathered
+    /// items (LISTS-1.1): a repeat's iterations, a collect's gathered
     /// components, each one item.
     pub fn lists_items(self) -> bool {
         matches!(self.structure_kind(), Some(StructureKind::Repeat { .. }))
@@ -1397,7 +1397,7 @@ impl ComponentType {
 
     /// Whether a component of the type is an input: shown where it is
     /// written, never read as its value there (D46 part 2 item 1), where
-    /// a reference to it is its value (REF-1a).
+    /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
             || matches!(self, ComponentType::NumberInput | ComponentType::Slider)

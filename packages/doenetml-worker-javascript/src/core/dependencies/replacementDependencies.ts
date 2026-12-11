@@ -11,8 +11,8 @@ import { propertyNotOwnOf } from "../../utils/numItems";
 
 /**
  * The collections built as composites, and a `<conditionalContent>`, which
- * have properties of their own (`numItems` and their settings, COLL-2) that a
- * `<group>` holding only one of them reads of it (COLL-3).
+ * have properties of their own (`numItems` and their settings, LISTS-2.3) that a
+ * `<group>` holding only one of them reads of it (LISTS-2.4).
  */
 const COMPOSITES_WITH_OWN_PROPERTIES = new Set([
     "repeat",
@@ -77,7 +77,7 @@ export class ReplacementDependency extends Dependency {
         this.stopAtWrappersOfSeveral = this.definition.stopAtWrappersOfSeveral;
 
         // The composite is a collection whose items are sought, as a
-        // repeat's `for` (COLL-5): a wrapper holding several among its
+        // repeat's `for` (REPEATS-2.1): a wrapper holding several among its
         // replacements, at any depth, is one item and is returned itself,
         // though the composite, which is no wrapper of the author's, is
         // still recursed into.
@@ -90,12 +90,12 @@ export class ReplacementDependency extends Dependency {
         // A property after a `<group>` holding only a collection, or only a
         // reference to one, at any depth (`$g.numItems` of `<group
         // name="g">$r</group>`): when it is the collection's own, it is read
-        // of the collection, as `$r.numItems` is (COLL-2, COLL-3), not passed
+        // of the collection, as `$r.numItems` is (LISTS-2.3, LISTS-2.4), not passed
         // into its items.
         this.ownPropertyThroughGroups =
             this.definition.ownPropertyThroughGroups;
 
-        // A `<group>` holding one component stands for it (COLL-3), at any
+        // A `<group>` holding one component stands for it (LISTS-2.4), at any
         // depth: replacements that are one group, or one reference to a
         // group (`$a`), are replaced by what it holds, so that a group of
         // one holding a group of one holding `$r` gives `$r` (or
@@ -104,7 +104,7 @@ export class ReplacementDependency extends Dependency {
 
         // As `throughGroupsOfOne`, also through a one-shown-thing showing
         // one component: a `<conditionalContent>` or its shown `<case>`, a
-        // one-pick `<select>` or its `<option>` (D72, COLL-3), so that what
+        // one-pick `<select>` or its `<option>` (D72, LISTS-2.4), so that what
         // is shown now is returned, followed as the case changes (D85 item
         // 7: `<list>$cc</list>` of one list is that list).
         this.throughOneShown = this.definition.throughOneShown;
@@ -257,7 +257,7 @@ export class ReplacementDependency extends Dependency {
             const wrapperTypes = this.throughOneShown
                 ? ONE_SHOWN_WRAPPERS
                 : ["group"];
-            // What a wrapper holds, as an author counts it (COLL-3, as
+            // What a wrapper holds, as an author counts it (LISTS-2.4, as
             // `componentsOfWrapper` and the load's `isWrapperOfOneAtLoad`
             // count it): not blank text or a `<setup>` (D85 item 7).
             const nonBlank = (components: any[]) =>
@@ -269,7 +269,7 @@ export class ReplacementDependency extends Dependency {
             // A chooser is passed through only when the load read it as
             // picking one (`onePick`, `markOnePickChoosers`, D72 item 5),
             // also when a reference names it: one whose `numToSelect` is a
-            // reference, or another number, is a collection (COLL-1),
+            // reference, or another number, is a collection (LISTS-1.3),
             // whatever it picks now, and its picks are its items.
             const components = this.dependencyHandler._components;
             const isChooserOfSeveral = (component: any) =>
@@ -535,7 +535,7 @@ export class ReplacementDependency extends Dependency {
      * to one, at any depth, and that collection has the property
      * `ownPropertyThroughGroups` of its own (`$g.numItems` of `<group
      * name="g">$r</group>`), that collection alone, so that the property is
-     * read of it, as after the collection itself (COLL-2, COLL-3).
+     * read of it, as after the collection itself (LISTS-2.3, LISTS-2.4).
      * `searched` are the composites passed through, whose replacements
      * changing changes what is found.
      */

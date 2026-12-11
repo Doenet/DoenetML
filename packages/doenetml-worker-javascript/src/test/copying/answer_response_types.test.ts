@@ -15,12 +15,12 @@ vi.mock("hyperformula");
 
 /**
  * An `<answer>`'s responses are typed from the DoenetML when the document
- * loads (TYPE-2, TYPE-4, D45 decision 3, #2568):
+ * loads (TYPES-2.2, TYPES-2.4, D45 decision 3, #2568):
  *
  * - each response is its input's type, or its component's tag, and
  *   responses may differ: `$a.currentResponses.ti`, the field of the
  *   response of `<textInput name="ti"/>` (D84), is a text;
- * - a response a `<conditionalContent>` holds follows COMP-11's every-branch
+ * - a response a `<conditionalContent>` holds follows CHOICES-1.5's every-branch
  *   rule, so cases of different types are an error at load (`doenet-e0082`);
  * - `submittedResponses` has the types the DoenetML gives, not ones saved.
  */
@@ -39,7 +39,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "each response has its input's type, decided before anything is entered, also in a case not shown",
-        { tags: principle("TYPE-2") },
+        { tags: principle("TYPES-2.2") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -66,7 +66,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "an answer whose responses share one type is that type, as is the answer itself",
-        { tags: principle("TYPE-2") },
+        { tags: principle("TYPES-2.2") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -83,7 +83,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "responses from a conditionalContent whose cases differ in type are an error at load",
-        { tags: principle("COMP-11") },
+        { tags: principle("CHOICES-1.5") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -125,7 +125,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a field of the record, and a group holding one, have the response's type at load",
-        { tags: principle("TYPE-2") },
+        { tags: principle("TYPES-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -167,7 +167,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "responses of the same types in every case, with an else, are typed by place, and an index after the record is an error",
-        { tags: [...principle("COMP-11", "TYPE-2"), "internal"] },
+        { tags: [...principle("CHOICES-1.5", "TYPES-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -188,7 +188,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ans.submittedResponses</p>
 `,
             });
-            // the responses are a record, reached by name (D84, D75)
+            // the responses are a record, reached by name (D84, DIAGNOSTICS-2.7)
             expect(errors(core)).eqls([
                 'doenet-w0188: `$ans.currentResponses[2]` names nothing: an `<answer>`\'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, name its input, such as `name="x"`, and write `$ans.currentResponses.x`.',
             ]);
@@ -208,7 +208,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a component with no value is a response of an empty text, as it is recorded",
-        { tags: [...principle("TYPE-2"), "internal"] },
+        { tags: [...principle("TYPES-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -237,7 +237,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "responses from a conditionalContent with no else are not given a place, as no case may be shown, so a reference to them is an error",
-        { tags: [...principle("TYPE-3"), "internal"] },
+        { tags: [...principle("TYPES-2.3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -256,7 +256,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             });
             // The first response is the math, when the case is shown, or the
             // text: its type isn't decided, so a reference to the whole is an
-            // error at load (TYPE-3).
+            // error at load (TYPES-2.3).
             expect(errors(core)).eqls([e0091("$ans")]);
             await submitAnswer({
                 componentIdx: await resolvePathToNodeIdx("ans"),
@@ -280,7 +280,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "submitted responses keep the types the DoenetML gives through a reload, with no type saved",
-        { tags: [...principle("TYPE-4"), "internal"] },
+        { tags: [...principle("TYPES-2.4"), "internal"] },
         async () => {
             const doenetML = `
 <answer name="ans">
@@ -308,7 +308,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             });
             await core.saveImmediately();
 
-            // nothing about the types is saved (TYPE-4)
+            // nothing about the types is saved (TYPES-2.4)
             expect(JSON.stringify(scoreState.state)).not.toContain(
                 "submittedResponsesComponentType",
             );
@@ -353,7 +353,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a property whose entries are made into points or vectors has that type at load",
-        { tags: [...principle("TYPE-2"), "internal"] },
+        { tags: [...principle("TYPES-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -431,7 +431,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a property wrapped in each of several dimensions has the type of the outermost wrapper made",
-        { tags: [...principle("TYPE-2"), "internal"] },
+        { tags: [...principle("TYPES-2.2"), "internal"] },
         async () => {
             // `wrappingComponents[k - 1]` wraps what has `k` dimensions, from the
             // innermost: the whole of a spreadsheet's cells is a `<cellBlock>` of
@@ -457,13 +457,13 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a response that may be missing has its entry's type, decided at load, and is recorded as a missing value of it",
-        { tags: [...principle("VAL-5", "TYPE-2"), "internal"] },
+        { tags: [...principle("VALUES-1.2", "TYPES-2.2"), "internal"] },
         async () => {
-            // D52 decision 1 (VAL-5, D37: a missing T is still a T): a text is
+            // D52 decision 1 (VALUES-1.2, D37: a missing T is still a T): a text is
             // the blank `＿`, a math a blank math, a number `NaN`, and a boolean,
             // which has no blank, `false`, as `<boolean/>` is. An index past the
             // end of a list, from a value, names nothing now and may name
-            // something later, so it is the list's type, missing (D75 item 2): a
+            // something later, so it is the list's type, missing (DIAGNOSTICS-2.7): a
             // reference that names nothing whatever the document does is an error
             // at load instead.
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -551,12 +551,12 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "an extend of an answer can't change what it grades, and a copy that writes responses of its own has its own types",
-        { tags: [...principle("REF-7", "CPY-1"), "internal"] },
+        { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
-            // An extend shares its source's responses and credit (REF-7, D32), so
+            // An extend shares its source's responses and credit (REFERENCES-1.9, D32), so
             // writing an input, an award or a grading attribute in one is an
             // error; a label and appearance attributes are not. A copy is an
-            // answer of its own (CPY-1), typed by what it copies and what is
+            // answer of its own (COPIES-1.1), typed by what it copies and what is
             // written in it.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -665,7 +665,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "responses a select or a repeat makes, or a reference copies, in an award are not given a place, and a reference to them is an error",
-        { tags: [...principle("TYPE-3"), "internal"] },
+        { tags: [...principle("TYPES-2.3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -686,7 +686,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             });
             // Of more than one type, in places not known until the document
             // runs, so not typed, and a reference that reads them is an error at
-            // load (TYPE-3).
+            // load (TYPES-2.3).
             expect(errors(core)).eqls([
                 e0091("$a1"),
                 e0091("$a2.currentResponses"),
@@ -709,7 +709,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a tag of another type made from an answer whose responses aren't typed is an error, as the bare reference is, and a copy of it is not",
-        { tags: [...principle("TYPE-3"), "internal"] },
+        { tags: [...principle("TYPES-2.3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -724,7 +724,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 `,
             });
             // A `<point>` or `<text>` made from `$a` reads its submitted
-            // responses, whose types aren't decided (TYPE-3); the copy reads
+            // responses, whose types aren't decided (TYPES-2.3); the copy reads
             // none of its properties.
             expect(errors(core)).eqls([e0091("$a"), e0091("$a")]);
             expect(
@@ -736,7 +736,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a reference to a choiceInput whose choice holds a reference to undecided responses waits for that one to be an error, and is then decided",
-        { tags: principle("TYPE-3") },
+        { tags: principle("TYPES-2.3") },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -747,7 +747,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ci</p>
 `,
             });
-            // The reference in the choice is the error (TYPE-3). `$ci` is held
+            // The reference in the choice is the error (TYPES-2.3). `$ci` is held
             // back a round, and with an error in that choice in place of the
             // reference, the choices' type is decided, so `$ci` is not a second
             // error.
@@ -756,8 +756,8 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
     );
 
     it(
-        "a response naming no property of a component is the error at load (DIAG-1, D75)",
-        { tags: [...principle("DIAG-1"), "changed:D75"] },
+        "a response naming no property of a component is the error at load (DIAGNOSTICS-2.1, DIAGNOSTICS-2.7)",
+        { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
         async () => {
             const { core } = await createTestCore({
                 doenetML: `
@@ -769,8 +769,8 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
             });
             // `$t.foo` and `$P.X` name nothing whatever the document does: a
             // `<text>` has no `foo` and a `<point>` no `X`. Each is the error at
-            // load, in its place, keeping its suggestion (DIAG-3); it was a
-            // response recorded as a blank math before D75.
+            // load, in its place, keeping its suggestion (DIAGNOSTICS-2.3); it was a
+            // response recorded as a blank math before DIAGNOSTICS-2.7.
             expect(errors(core)).eqls([
                 "doenet-e0106: `$t.foo` names nothing: a `<text>` has no property `foo`.",
                 "doenet-e0106: `$P.X` names nothing: a `<point>` has no property `X`. Did you mean `$P.x`?",
@@ -810,10 +810,10 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "an extend of an answer through a composite holding one gets the same errors (#2606 item 7)",
-        { tags: principle("REF-7") },
+        { tags: principle("REFERENCES-1.9") },
         async () => {
             // `<answer extend="$cc"/>` of a `<conditionalContent>` holding an
-            // `<answer>` in every case extends it (REF-7, D32), so what it would
+            // `<answer>` in every case extends it (REFERENCES-1.9, D32), so what it would
             // change of it is an error at load, as for an extend of the answer
             // itself; the same for a `<select>`, and for a `<choiceInput>`'s
             // errors. (Through a `<group>` these were already found.)
@@ -862,11 +862,11 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 
     it(
         "a copyWithState of an answer may write children of its own, and is an answer of its own (D52 decision 3)",
-        { tags: [...principle("CPY-2"), "internal"] },
+        { tags: [...principle("COPIES-1.2"), "internal"] },
         async () => {
             // As for `copy`, and unlike `extend`, an award or input written
             // inside it is allowed: it is an answer of its own that starts from
-            // a snapshot of its source (CPY-2), with its own responses, typed by
+            // a snapshot of its source (COPIES-1.2), with its own responses, typed by
             // what it copies and what is written in it, and its own credit.
             const { core: core2, resolvePathToNodeIdx: resolve2 } =
                 await createTestCore({
