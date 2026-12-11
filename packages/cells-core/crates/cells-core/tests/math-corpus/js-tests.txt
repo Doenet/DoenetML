@@ -1,89 +1,92 @@
 !a
 ", "+1
 "x^2/3
+$(the-base) y
+$(the-base)+y
 $5
 '-_^
-( cellN0
-( cellN0  +  cellN1 ,  cellN2
+( cellN0  +  cellN1 ,  cellN2 )
 ( cellN0  +  cellN1 , 1)
-( cellN0  + 1
 ( cellN0  + 1)
-( cellN0  + x
 ( cellN0  = 1) and true
 ( cellN0  > 1) +  cellN1
 ( cellN0  > 1) = 1
 ( cellN0  and true) + 1
 ( cellN0  cellN1  != 1) +  cellN2
 ( cellN0  cellN1  = 1) + 1
-( cellN0  cellN1 ,  cellN2  cellN3
+( cellN0  cellN1 ,  cellN2  cellN3 )
 ( cellN0  cellN1 ,  cellN2  cellN3 +0])
-( cellN0  cellN1 ,  cellN2  cellN3 ,  cellN4  cellN5
+( cellN0  cellN1 ,  cellN2  cellN3 ,  cellN4  cellN5 )
 ( cellN0  cellN1 , -7)
 ( cellN0  cellN1 , 0)
 ( cellN0  cellN1 , 1)
 ( cellN0  cellN1 , 2)
 ( cellN0  cellN1 ^2, 1)
 ( cellN0  elementof {1,2}) + 1
-( cellN0  t^ cellN1 ,  cellN2  t^ cellN3
+( cellN0  t^ cellN1 ,  cellN2  t^ cellN3 )
 ( cellN0  x+1)^2
 ( cellN0  ∉ {1,2}) + 1
 ( cellN0 (1), 2)
-( cellN0 + cellN1 ,  cellN2
+( cellN0 )
+( cellN0 ) + 1
+( cellN0 ) + x
+( cellN0 + cellN1 )/2
+( cellN0 + cellN1 ,  cellN2 )
 ( cellN0 + cellN1 ,  cellN2 + cellN3 +1)
-( cellN0 + cellN1 /2
-( cellN0 +1, 1.5* cellN1
+( cellN0 +1, 1.5* cellN1 )
 ( cellN0 +1, 2)
 ( cellN0 +1, cellN1 +2)
-( cellN0 +10,  cellN1
-( cellN0 +2* cellN1 ,  cellN2
+( cellN0 +10,  cellN1 )
+( cellN0 +2* cellN1 ,  cellN2 )
 ( cellN0 +4,  cellN1 -1)
 ( cellN0 ,  cellN1
-( cellN0 ,  cellN1   cellN2
+( cellN0 ,  cellN1   cellN2 )
 ( cellN0 ,  cellN1  - 1)
-( cellN0 ,  cellN1  cellN2
-( cellN0 ,  cellN1  cellN2 /10 +  cellN3
+( cellN0 ,  cellN1  cellN2 )
+( cellN0 ,  cellN1  cellN2 /10 +  cellN3 )
 ( cellN0 ,  cellN1  cellN2 /10)
-( cellN0 ,  cellN1 ( cellN2 )
+( cellN0 ,  cellN1 ( cellN2 ))
+( cellN0 ,  cellN1 )
 ( cellN0 ,  cellN1 +1)
-( cellN0 ,  cellN1 ,  cellN2
+( cellN0 ,  cellN1 ,  cellN2 )
 ( cellN0 ,  cellN1 , 0)
 ( cellN0 ,  cellN1 ^2)
-( cellN0 , - cellN1
+( cellN0 , - cellN1 )
 ( cellN0 , -2)
 ( cellN0 , 0)
 ( cellN0 , 1)
-( cellN0 , 10 cellN1
+( cellN0 , 10 cellN1 )
 ( cellN0 , 10)
-( cellN0 , 2 cellN1
-( cellN0 , 2 cellN1  +  cellN2
+( cellN0 , 2 cellN1  +  cellN2 )
+( cellN0 , 2 cellN1 )
 ( cellN0 , 2)
 ( cellN0 , 2, 3)
 ( cellN0 , 3)
 ( cellN0 , 4)
 ( cellN0 , 5)
-( cellN0 , 5sin( cellN1 )
+( cellN0 , 5sin( cellN1 ))
 ( cellN0 , 7)
 ( cellN0 , 7]
-( cellN0 , cellN1
+( cellN0 , cellN1 )
 ( cellN0 , cellN1 +2)
-( cellN0 , sin( cellN1 )
+( cellN0 , sin( cellN1 ))
 ( cellN0 , sin(x))
 ( cellN0 , x)
 ( cellN0 ,0)
 ( cellN0 ,1)
 ( cellN0 ,2)
 ( cellN0 ,3)
-( cellN0 ,3- cellN1
+( cellN0 ,3- cellN1 )
 ( cellN0 ,5)
 ( cellN0 ,9)
-( cellN0 - cellN1 ^2
+( cellN0 - cellN1 )^2
 ( cellN0 -1)/( cellN1 -1)
-( cellN0 -1,  cellN1
+( cellN0 -1,  cellN1 )
 ( cellN0 ^2,  cellN1 ^2)
-( cellN0 ^2, cellN1
-(( cellN0  + 1, 7)
-(( cellN0 )
-(( cellN0 , 7)
+( cellN0 ^2, cellN1 )
+(( cellN0 ) + 1, 7)
+(( cellN0 ))
+(( cellN0 ), 7)
 (((((1,2),3),4),5),6)
 (((1,2),(3,4)),5)
 (((1,2),3),4)
@@ -96,7 +99,7 @@ $5
 ()x^2+()x+()
 (,-1)
 (,]
-(- cellN0 ,  cellN1 ( cellN2 )
+(- cellN0 ,  cellN1 ( cellN2 ))
 (-1)^(3/2)
 (-1,-1)
 (-1,-2)
@@ -143,7 +146,7 @@ $5
 (-7,8)
 (-8)^(1/3)
 (-8,1)
-(0,  cellN0
+(0,  cellN0 )
 (0, 0)
 (0, 1)
 (0,-6)
@@ -158,8 +161,8 @@ $5
 (0.7, 5.43)
 (1)
 (1+i)(1-i)
-(1,  cellN0
 (1,  cellN0  cellN1  + 2)
+(1,  cellN0 )
 (1,  cellN0 ,  cellN1 , 2)
 (1, 2
 (1, 2)
@@ -190,7 +193,7 @@ $5
 (1,6)
 (1,6, a)
 (1,d)
-(1- cellN0 /0
+(1- cellN0 )/0
 (1.2,3.4)
 (1.2,3.6)
 (1.23456, 2.34567)
@@ -207,7 +210,7 @@ $5
 (2 cellN0 +1,1)
 (2 cellN0 , -4)
 (2+3i)/(3+i)
-(2,  cellN0
+(2,  cellN0 )
 (2, -1.8)
 (2, 3)
 (2,-3)
@@ -225,7 +228,7 @@ $5
 (27)^(-2/3)
 (2x-3)(4-x) + sin(x)^2+cos(x)^2
 (3)
-(3,  cellN0
+(3,  cellN0 )
 (3, 0)
 (3, 1)
 (3, 1, 3)
@@ -246,7 +249,7 @@ $5
 (3,5,6)
 (3,6)
 (3,7)
-(3- cellN0 ,  cellN1
+(3- cellN0 ,  cellN1 )
 (300,0)
 (32)^(3/5)
 (32.252609, 0.0672854, 5)
@@ -335,7 +338,7 @@ $5
 (c,2)
 (c,d)
 (cos( cellN0  pi/2), sin( cellN1  pi/2))
-(cos( cellN0 , sin( cellN1 )
+(cos( cellN0 ), sin( cellN1 ))
 (e,f)
 (f(a)-g(b))(x)
 (f(a)-g(f))(x)
@@ -364,7 +367,7 @@ $5
 (x,x^2)
 (x,y)
 (x,y,z)
-(x- cellN0 (x+ cellN1
+(x- cellN0 )(x+ cellN1 )
 (x-3)(2x+4)
 (x-3)(2x+4) - (3x+5)(7-x)
 (x^2, x^3)
@@ -452,7 +455,7 @@ $5
 0.42
 0.5
 0.5  cellN0  cellN1
-0.5 ( cellN0  cellN1  -  cellN2  cellN3
+0.5 ( cellN0  cellN1  -  cellN2  cellN3 )
 0.8
 0.9
 0.98765
@@ -730,7 +733,7 @@ P/3
 \\forall x \\in A \\cap B
 \\forall x \\in B \\cap A
 \\frac{ cellN0 }{2}
-\\frac{( cellN0 }{2}
+\\frac{( cellN0 )}{2}
 \\frac{1}{2}, 3
 \\frac{1}{3}
 \\frac{1}{5}
@@ -834,8 +837,8 @@ a,b,c,d,e
 a/B
 a/b
 a^2 - b_2
-abs( cellN0  -  cellN1
-abs( cellN0 - cellN1
+abs( cellN0  -  cellN1 )
+abs( cellN0 - cellN1 )
 aibici
 alpha+x^2
 angle ABC
@@ -852,14 +855,14 @@ ca
 cbrt(32 x^2 y^5)
 cbrt(x^3)
 ceil -6999.999999999999
-ceil( cellN0 / cellN1
+ceil( cellN0 / cellN1 )
 ceil(log(31.1))
 cellN0
 cellN0   cellN1
 cellN0   cellN1  cellN2  +  cellN3
 cellN0  != true
 cellN0  != x
-cellN0  ( cellN1 ^2 +  cellN2  ( cellN3
+cellN0  ( cellN1 )^2 +  cellN2  ( cellN3 )
 cellN0  * 12
 cellN0  *( cellN1  + cellN2  )+ cellN3  *( cellN4  + cellN5  )+ cellN6  *( cellN7  + cellN8  )
 cellN0  **3/27 +  cellN1  **2/4
@@ -910,20 +913,20 @@ cellN0  cellN1 -1].m + 1
 cellN0  elementof {1,2}
 cellN0  m
 cellN0  notelementof {1,2}
-cellN0  sin( cellN1  cellN2  +  cellN3
+cellN0  sin( cellN1  cellN2  +  cellN3 )
 cellN0  x
 cellN0  x +  cellN1
 cellN0  x +  cellN1  cellN2  +  cellN3
 cellN0  x^2 +  cellN1
 cellN0  x^2 +  cellN1  x +  cellN2
 cellN0  …
-cellN0 ( cellN1
-cellN0 ( cellN1  +  cellN2
-cellN0 ( cellN1  cellN2
-cellN0 ( cellN1 ( cellN2 -1+ cellN3 )* cellN4
-cellN0 ( cellN1 +1
-cellN0 ( cellN1 , 2) +  cellN2 (1,  cellN3
-cellN0 ( cellN1 -1+ cellN2
+cellN0 ( cellN1  cellN2 )
+cellN0 ( cellN1 ( cellN2 -1+ cellN3 ))* cellN4
+cellN0 ( cellN1 )
+cellN0 ( cellN1 ) +  cellN2
+cellN0 ( cellN1 )+1
+cellN0 ( cellN1 , 2) +  cellN2 (1,  cellN3 )
+cellN0 ( cellN1 -1+ cellN2 )
 cellN0 ((2,3))
 cellN0 ()
 cellN0 (-8)
@@ -971,11 +974,9 @@ cellN0 , 2
 cellN0 - cellN1
 cellN0 - cellN1 - cellN2 - cellN3
 cellN0 -1
-cellN0 -base) y
-cellN0 -base)+y
 cellN0 / cellN1
 cellN0 /( cellN1 -1)
-cellN0 /(1+e^(-x/ cellN1 )
+cellN0 /(1+e^(-x/ cellN1 ))
 cellN0 /12
 cellN0 /3
 cellN0 /3 x
@@ -992,10 +993,10 @@ cellN0 ^8
 cellN0 ^9
 cos(pi x)
 cos(x)
-count( cellN0
-count( cellN0  cellN1  cellN2
-count( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-count( cellN0 , cellN1 , cellN2
+count( cellN0  cellN1  cellN2 )
+count( cellN0 )
+count( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+count( cellN0 , cellN1 , cellN2 )
 count(3 17 5-4)
 count(3,17,5-4)
 count([3,17,5-4])
@@ -1009,7 +1010,7 @@ exp(20) pi
 exp(3 pi i/2)
 exp(pi i/2)
 f
-f( cellN0
+f( cellN0 )
 f(1, 2)
 f(x)
 f(x)+g(y,z)+h(q)
@@ -1017,12 +1018,12 @@ f(x)+m(x)
 f(x, y)
 false + 2
 floor 3.999999999999999
-floor( cellN0 / cellN1
+floor( cellN0 / cellN1 )
 floor(55.3252326)
 forall x elementof A intersect B
 forall x elementof B intersect A
 g
-g( cellN0
+g( cellN0 )
 g(t)
 g(x)
 h
@@ -1050,28 +1051,28 @@ log(0.5/0.3)
 m cellN0
 m cellN0 + cellN1 *n
 m/2
-max( cellN0
-max( cellN0  cellN1  cellN2
-max( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-max( cellN0 , cellN1 , cellN2
+max( cellN0  cellN1  cellN2 )
+max( cellN0 )
+max( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+max( cellN0 , cellN1 , cellN2 )
 max(3 17 5-4)
 max(3,17,5-4)
-mean( cellN0
-mean( cellN0  cellN1  cellN2
-mean( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-mean( cellN0 , cellN1 , cellN2
+mean( cellN0  cellN1  cellN2 )
+mean( cellN0 )
+mean( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+mean( cellN0 , cellN1 , cellN2 )
 mean(3 17 5-4)
 mean(3,17,5-4)
-min( cellN0
-min( cellN0  cellN1  cellN2
-min( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-min( cellN0 , cellN1 , cellN2
+min( cellN0  cellN1  cellN2 )
+min( cellN0 )
+min( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+min( cellN0 , cellN1 , cellN2 )
 min(3 17 5-4)
 min(3,17,5-4)
-mod( cellN0
+mod( cellN0 )
 mod( cellN0 , 2)
 mod( cellN0 , 3)
-mod( cellN0 , cellN1
+mod( cellN0 , cellN1 )
 mod(17,3)
 not  cellN0  cellN1
 not (a = b)
@@ -1087,10 +1088,10 @@ pi(y+2)^2(y-1)^2
 pi+e i
 pi/2
 pi/3
-prod( cellN0
-prod( cellN0  cellN1  cellN2
-prod( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-prod( cellN0 , cellN1 , cellN2
+prod( cellN0  cellN1  cellN2 )
+prod( cellN0 )
+prod( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+prod( cellN0 , cellN1 , cellN2 )
 prod(3 17 5-4)
 prod(3,17,5-4)
 q
@@ -1098,12 +1099,12 @@ q^2 sin(pi q/2)/100
 r
 re((2-4i)(3-i))
 re(2-4i)
-round(min(0.8 cellN0 ,  cellN1 )
-round(min(0.9 cellN0 - cellN1 ,  cellN2 )
-round(min(0.95 cellN0 - cellN1 - cellN2 ,  cellN3 )
+round(min(0.8 cellN0 ,  cellN1 ))
+round(min(0.9 cellN0 - cellN1 ,  cellN2 ))
+round(min(0.95 cellN0 - cellN1 - cellN2 ,  cellN3 ))
 s
-sin( cellN0  cellN1
-sin(2 cellN0  +  cellN1
+sin( cellN0  cellN1 )
+sin(2 cellN0 ) +  cellN1
 sin(2)
 sin(55.3252326 x)
 sin(90 deg)
@@ -1119,16 +1120,16 @@ sqrt(32 x^2 y^5)
 sqrt(40)
 sqrt(x^2)
 sqrt(x^4)
-std( cellN0
-std( cellN0  cellN1  cellN2
-std( cellN0 , cellN1 , cellN2
+std( cellN0  cellN1  cellN2 )
+std( cellN0 )
+std( cellN0 , cellN1 , cellN2 )
 std(13 25 5-4)
 std(13,25,5-4)
-sum( cellN0
-sum( cellN0  + sum( cellN1
-sum( cellN0  cellN1  cellN2
-sum( cellN0 ,  cellN1 ,  cellN2 ,  cellN3
-sum( cellN0 , cellN1 , cellN2
+sum( cellN0  cellN1  cellN2 )
+sum( cellN0 )
+sum( cellN0 ) + sum( cellN1 )
+sum( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+sum( cellN0 , cellN1 , cellN2 )
 sum(3 17 5-4)
 sum(3,17,5-4)
 t
@@ -1143,11 +1144,11 @@ v parallel u
 v perp u
 v^\\perp
 v^perp
-variance( cellN0
-variance( cellN0  cellN1  cellN2
+variance( cellN0  cellN1  cellN2 )
+variance( cellN0 )
 variance( cellN0 ,  cellN1 ,  cellN2 , 13)
-variance( cellN0 ,  cellN1 , 13,  cellN2
-variance( cellN0 , cellN1 , cellN2
+variance( cellN0 ,  cellN1 , 13,  cellN2 )
+variance( cellN0 , cellN1 , cellN2 )
 variance(3 17 5-4)
 variance(3,17,5-4)
 vec a
@@ -1206,7 +1207,7 @@ zx
 { cellN0 , cellN1 , cellN2 , cellN3 }
 { cellN0 }
 { }
-{( cellN0 }
+{( cellN0 )}
 {1, 2}
 {1,2,3,2,1}
 {1,2,3}
