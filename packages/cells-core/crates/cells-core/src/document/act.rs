@@ -313,7 +313,10 @@ impl Document {
         }
         let mut out = Vec::new();
         for r in requests {
-            let have = self.cells[r.cell.index()];
+            // A cell the document has not is refused by the tick.
+            let Some(&have) = self.cells.get(r.cell.index()) else {
+                continue;
+            };
             if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
                 continue;
             }

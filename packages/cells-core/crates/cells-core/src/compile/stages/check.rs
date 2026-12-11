@@ -42,6 +42,7 @@ pub(in crate::compile) fn check(
     let (constant, picks) = crate::trace::span("constants").run(|| {
         let mut constants = graph::Constants::new(&g, &defined, compiled);
         let picks = graph::check_choices(&g, &mut constants, compiled)?;
+        graph::check_sizes(&mut constants, compiled)?;
         Ok::<_, Failure>((constants.constants(), picks))
     })?;
     let attrs = defined.attrs(&g, compiled, &constant);
