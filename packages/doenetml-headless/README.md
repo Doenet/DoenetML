@@ -254,8 +254,10 @@ plugs in by passing its factory as the `coreFactory` option of `createHeadlessCo
 `src/defaultCore.ts`. The cells core has one, `createCellsHeadlessCoreFactory`
 in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, which the principle
 cases run on, and no package entry exports it. It does not grade, so
-`gradeState` and `check` (which read the answers) and `setValue` with an
-`{ answer, position }` target reject. `setValue` sends the JavaScript core's
+`check` and `setValue` with an `{ answer, position }` target reject when they
+read the answers. `gradeState` rejects a state the cells core saved even
+before that: its saved-state check reads the variant the JavaScript core
+records in `coreInfo`, which the cells core does not write. `setValue` sends the JavaScript core's
 actions, such as a `<mathInput>`'s `updateRawValue` and a point's `movePoint`,
 and the cells bridge has no entry for them; it refuses a disabled input or
 choice by reading what the cells core does not have (an input's `disabled`
