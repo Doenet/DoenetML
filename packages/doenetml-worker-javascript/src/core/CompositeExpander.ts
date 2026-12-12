@@ -1374,7 +1374,7 @@ export async function changeInactiveComponentAndDescendants({
                 // a withheld input isn't focused
                 core.inputNoLongerFocused(component.componentIdx);
             } else {
-                // shown again: an edit it holds is committed (D50)
+                // shown again: an edit it holds is committed (SAVING-2.4)
                 core.inputsToCommit.add(component.componentIdx);
             }
         }

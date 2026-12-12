@@ -735,13 +735,13 @@ describe("Submitted event response types @group1", async () => {
  * An answer's `submitted` event names it by `rootName`, which a host such as
  * doenet.org records each submission under. An answer with no name path is
  * named by its `stateId`, which is the same on every load of the document
- * with the same saved state, where its index is not (D30, D65 decision 3,
- * #2365, the Tier 3 note in saving.md).
+ * with the same saved state, where its index is not (SAVING-2.5, D65 decision 3,
+ * #2365).
  */
 describe("The rootName of a submitted answer across a reload @group1", async () => {
     it(
         "an unnamed answer made by a copy keeps its rootName when the page is loaded again",
-        { tags: [...principle("SAVING-2.3"), "internal"] },
+        { tags: [...principle("SAVING-2.5"), "internal"] },
         async () => {
             // #2349's document: on the first load `ci` has no selection when the
             // copy of `a` is made; loaded again with one, the copy's components

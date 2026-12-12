@@ -57,6 +57,7 @@ type Expectation = {
 type Step = (
     | { do: "typeMath"; name: string; value: string }
     | { do: "typeText"; name: string; value: string }
+    | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
@@ -145,6 +146,18 @@ function typeText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** A text typed into a text input and not entered (no blur, no Enter), the
+ * same on both cores. */
+function editText(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateImmediateValue",
+            args: { text: value },
+        },
+    ];
+}
+
 /** An answer's check-work button, the same on both cores. */
 function submitAnswer(componentIdx: number): HeadlessAction[] {
     return [{ componentIdx, actionName: "submitAnswer", args: {} }];
@@ -158,6 +171,7 @@ const DRIVERS: Record<
     {
         typeMath(componentIdx: number, value: string): HeadlessAction[];
         typeText(componentIdx: number, value: string): HeadlessAction[];
+        editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
         submit(componentIdx: number): HeadlessAction[];
@@ -173,6 +187,7 @@ const DRIVERS: Record<
             { componentIdx, actionName: "updateValue" },
         ],
         typeText: typeText,
+        editText: editText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -195,6 +210,7 @@ const DRIVERS: Record<
             { componentIdx, actionName: "updateValue", args: { text: value } },
         ],
         typeText: typeText,
+        editText: editText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -347,11 +363,13 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                                 ? driver.typeMath(idx, step.value)
                                 : step.do === "typeText"
                                   ? driver.typeText(idx, step.value)
-                                  : step.do === "setBoolean"
-                                    ? driver.setBoolean(idx, step.value)
-                                    : step.do === "submit"
-                                      ? driver.submit(idx)
-                                      : driver.click(idx, componentType);
+                                  : step.do === "editText"
+                                    ? driver.editText(idx, step.value)
+                                    : step.do === "setBoolean"
+                                      ? driver.setBoolean(idx, step.value)
+                                      : step.do === "submit"
+                                        ? driver.submit(idx)
+                                        : driver.click(idx, componentType);
                         for (const action of actions) {
                             await core.dispatchAction(action);
                         }
