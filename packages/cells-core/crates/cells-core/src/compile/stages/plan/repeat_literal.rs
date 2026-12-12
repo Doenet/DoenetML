@@ -201,7 +201,7 @@ impl Planning<'_> {
         } else {
             math_values(&params)?
                 .into_iter()
-                .map(|tree| Source::Leaf(Leaf::GivenMath(Some(tree))))
+                .map(|tree| Source::Leaf(Leaf::given_math(Some(tree))))
                 .collect()
         })
     }

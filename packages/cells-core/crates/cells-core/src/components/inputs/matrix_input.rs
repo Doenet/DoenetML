@@ -256,8 +256,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
         numRows: num_rows,
         numColumns: num_columns,
-        prefill: Source::Leaf(Leaf::GivenMath(prefill)).into(),
-        defaultEntry: Source::Leaf(Leaf::GivenMath(default_entry)).into(),
+        prefill: Source::Leaf(Leaf::given_math(prefill)).into(),
+        defaultEntry: Source::Leaf(Leaf::given_math(default_entry)).into(),
     });
     Ok(wiring)
 }

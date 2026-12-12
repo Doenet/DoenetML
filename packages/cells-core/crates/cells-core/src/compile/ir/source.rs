@@ -73,7 +73,7 @@ pub(crate) enum Leaf {
     GivenText(Option<StrId>),
     /// A given math value (an unbound mathInput's `expr`, an answer's
     /// `submitted`) holding this expression, or blank (NaN).
-    GivenMath(Option<Tree<RefId>>),
+    GivenMath(Option<Box<Tree<RefId>>>),
     /// A constant: never state, whatever can reach it.
     Const(f64),
     /// A value that depends on the scope the template is stamped in.
@@ -81,6 +81,22 @@ pub(crate) enum Leaf {
 }
 
 /// A scope constant: a value that depends on the scope alone.
+impl Flow {
+    /// An operator over `args`, boxed: see [`Leaf::given_math`].
+    pub(crate) fn op(spec: OpSpec, args: Vec<Arg>) -> Flow {
+        Flow::Op(Box::new(spec), args.into_boxed_slice())
+    }
+}
+
+impl Leaf {
+    /// A math leaf with no cell leaves: the written tree, boxed (a
+    /// [`Source`] is in every port of every plan table, so its largest
+    /// variant sets the size of all of them).
+    pub(crate) fn given_math(tree: Option<Tree<RefId>>) -> Leaf {
+        Leaf::GivenMath(tree.map(Box::new))
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ScopeConst {
     /// The 1-based position of the enclosing iteration.
@@ -113,7 +129,7 @@ pub(crate) enum ScopeConst {
 pub(crate) enum Flow {
     Alias(Arg),
     /// Operator over cells.
-    Op(OpSpec, Vec<Arg>),
+    Op(Box<OpSpec>, Box<[Arg]>),
     /// Output `k` of the vector instruction headed at own port `head`
     /// (an `Op(OpSpec::Vec(..))`, which is output 0).
     VecOut(Port, u8),
@@ -243,7 +259,7 @@ impl Source {
     }
     /// Operator `op` over `args`.
     pub(crate) fn op(op: OpSpec, args: Vec<Arg>) -> Self {
-        Source::Flow(Flow::Op(op, args))
+        Source::Flow(Flow::op(op, args))
     }
     /// Operator over the element's own ports.
     pub(crate) fn computed(op: OpSpec, args: Vec<Port>) -> Self {
@@ -393,7 +409,7 @@ mod tests {
         let flows = [
             (Flow::Alias(Arg::Ref(p, Sel::Whole)), false),
             (
-                Flow::Op(OpSpec::Add, vec![Arg::Const(1.0), Arg::Const(2.0)]),
+                Flow::op(OpSpec::Add, vec![Arg::Const(1.0), Arg::Const(2.0)]),
                 false,
             ),
             (Flow::VecOut(Port::table(0), 1), false),

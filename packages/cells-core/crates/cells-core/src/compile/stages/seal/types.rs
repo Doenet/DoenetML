@@ -376,12 +376,12 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 Flow::Op(spec, args) => {
                     // A join and an order read text (ADR 0053).
-                    let reads_text = matches!(spec, OpSpec::Sym(kind) if kind.reads_text());
+                    let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
-                    let chooses = matches!(spec, OpSpec::Vec(VecOp::Choose { .. }));
+                    let chooses = matches!(**spec, OpSpec::Vec(VecOp::Choose { .. }));
                     // A value shown as it is holds what it reads.
-                    let shown = matches!(spec, OpSpec::Shown);
+                    let shown = matches!(**spec, OpSpec::Shown);
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;
@@ -405,7 +405,7 @@ impl<'s, 'a> Types<'s, 'a> {
                             ));
                         }
                     }
-                    match spec {
+                    match **spec {
                         OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
                         OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
                         _ if chooses || shown => branches,

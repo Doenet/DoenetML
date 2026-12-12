@@ -267,7 +267,7 @@ impl<'a> Remap<'a> {
         match s {
             Source::Leaf(leaf) => match leaf {
                 Leaf::GivenMath(Some(tree)) => {
-                    *tree = tree.map_leaves(|p| self.reference(ar, p));
+                    **tree = tree.map_leaves(|p| self.reference(ar, p));
                 }
                 Leaf::Scope(ScopeConst::Seed(p)) => *p = self.reference(ar, *p),
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {

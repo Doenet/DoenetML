@@ -408,10 +408,14 @@ impl Share<'_> {
             return None;
         };
         Some(match flow {
-            Flow::Op(OpSpec::Copy, _) => return None,
+            Flow::Op(spec, _) if matches!(**spec, OpSpec::Copy) => return None,
             Flow::Op(spec, args) => {
                 let inputs = args.iter().map(|&a| own(self, a)).collect();
-                (What::Op(std::mem::discriminant(spec)), Some(*spec), inputs)
+                (
+                    What::Op(std::mem::discriminant(&**spec)),
+                    Some(**spec),
+                    inputs,
+                )
             }
             Flow::VecOut(head, k) => (What::VecOut(*k), None, vec![own(self, Arg::Own(*head))]),
             // A bare number is its own cell, not a shared constant, which

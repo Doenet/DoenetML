@@ -372,7 +372,7 @@ pub(crate) fn math_values_probed(p: &TypedParams, probes: &[String]) -> Result<P
 /// A hidden port of `wiring` showing the expression `tree`, which no
 /// request passes (a sequence is fixed, as the current core's is).
 pub(crate) fn math_port(wiring: &mut ElemWiring, tree: Tree<RefId>) -> Port {
-    let given = wiring.hidden(Source::Leaf(Leaf::GivenMath(Some(tree))));
+    let given = wiring.hidden(Source::Leaf(Leaf::given_math(Some(tree))));
     wiring.hidden(Source::computed(OpSpec::Shown, vec![given]))
 }
 
