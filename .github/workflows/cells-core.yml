@@ -13,7 +13,9 @@ on:
             - "packages/parser/**"
             - ".github/workflows/cells-core.yml"
     pull_request:
-        branches: ["*"]
+        # `**`, not `*`: `*` does not match a `/`, so a PR stacked on a branch
+        # such as `claude/x` would get no CI.
+        branches: ["**"]
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
