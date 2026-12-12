@@ -60,6 +60,15 @@ const KNOWN_UNCLEAN = new Map([
     ],
 ]);
 
+/**
+ * Test folders with a `tsconfig.json` of their own that are gated too. A
+ * package's root `tsconfig.json` usually leaves its tests out, so a test helper
+ * can drift from the types it uses with nothing noticing: two of the
+ * prototype's did, passing a `FlatDastRootWithErrors` where a `FlatDastRoot`
+ * was declared. Add a package here once its `test/` type-checks clean.
+ */
+const TEST_PROJECTS = ["doenetml-prototype"];
+
 const packagesDir = join(repoRoot, "packages");
 const packages = readdirSync(packagesDir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
@@ -94,6 +103,28 @@ for (const name of packages) {
         if (error) {
             failed.push({ name, out: error });
         }
+    }
+}
+
+for (const name of TEST_PROJECTS) {
+    const project = join("packages", name, "test", "tsconfig.json");
+    process.stdout.write(`type-checking packages/${name}/test ... `);
+    let error;
+    if (!existsSync(join(repoRoot, project))) {
+        error = `${project} does not exist: remove "${name}" from TEST_PROJECTS`;
+    } else {
+        try {
+            execFileSync("npx", ["tsc", "--noEmit", "-p", project], {
+                cwd: repoRoot,
+                stdio: ["ignore", "pipe", "pipe"],
+            });
+        } catch (e) {
+            error = `${e.stdout ?? ""}${e.stderr ?? ""}`.trim();
+        }
+    }
+    process.stdout.write(error ? "FAILED\n" : "ok\n");
+    if (error) {
+        failed.push({ name: `${name}/test`, out: error });
     }
 }
 
@@ -139,5 +170,5 @@ if (failed.length > 0) {
 }
 
 console.log(
-    `\n${packages.length - skipped.length} package(s) type-check clean.`,
+    `\n${packages.length - skipped.length} package(s) and ${TEST_PROJECTS.length} test folder(s) type-check clean.`,
 );
