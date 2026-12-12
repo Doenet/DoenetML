@@ -1244,8 +1244,8 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3,
-    // D54): decided now and written as its `type`, which the sugar of its
+    // An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3):
+    // decided now and written as its `type`, which the sugar of its
     // `newValue` reads.
     diagnostics.push(
         ...decideUpdateValueTypesAtLoad({

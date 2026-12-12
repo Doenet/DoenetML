@@ -3265,7 +3265,7 @@ property-type-undecided =
 # `boolean`, also DoenetML).
 answer-type-disagrees-with-input = This `<answer>` has `type="{ $typeWritten }"`, but the `<{ $input }>` written in it gives a `{ $inputType }`, and its awards compare their content with that input. The `type` is ignored: remove it, or use an input that gives a `{ $type }`.
 
-# An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3, D54), so
+# An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3), so
 # a `type` that disagrees with the target is ignored. $typeWritten is the
 # `type` as written (trimmed), $reference the `target` as written (with its
 # `$`), $targetTag the target's tag and $type the type `newValue` is read as
@@ -3275,7 +3275,7 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 
 # An `<updateValue>`'s `target` may be of more than one type, as the cases of
 # a `<conditionalContent>` or the options of a `<select>` hold components of
-# different types (ACTIONS-1.3, D54 decision 3). `newValue` is one value, read one
+# different types (ACTIONS-1.3). `newValue` is one value, read one
 # way, so the `<updateValue>` changes nothing. $reference is the `target` as
 # written (with its `$`), $firstTag and $secondTag two of the tags it may be,
 # and $firstType and $secondType the types each reads `newValue` as. All are

@@ -3251,7 +3251,7 @@ The animal is a <answer name="answer1">
         }
     });
 
-    it("award and choice credit are set as numbers, whatever type is written (D54)", async () => {
+    it("award and choice credit are set as numbers, whatever type is written (ACTIONS-1.3)", async () => {
         // `newValue` is read as the target's type, a number: a `type` that
         // disagrees is an error at load (`doenet-e0096`), and ignored.
         const { core, resolvePathToNodeIdx } = await createTestCore({
