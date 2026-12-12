@@ -140,6 +140,9 @@ pub use compile::lint::lint;
 pub use compile::variants::ChosenVariant;
 pub use compile::{Compiled, diagnose, lint};
 pub use diagnostics::{Diagnostic, Kind as DiagnosticKind};
+pub use document::compile_cache::{
+    clear_compile_cache, compile_cache_len, set_compile_cache_capacity,
+};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
     LeadChild, LoadOptions, LoadTimings, NONE, Revealed, TEXT_BIT,
