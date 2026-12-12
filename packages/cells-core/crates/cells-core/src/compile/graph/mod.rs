@@ -544,6 +544,19 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         need: None,
         walk_need: (Vec::new(), false),
     };
+    // A node per port of every template stamped once, about the slots the
+    // plans sealed, with an eighth to spare; `node` grows past it by an
+    // eighth rather than doubling, since a load's heap peaks while the
+    // graph is held (#3021).
+    let guess: usize = c
+        .plans
+        .templates
+        .iter()
+        .map(|t| t.sealed.n_slots as usize)
+        .sum();
+    let guess = guess + guess / 8;
+    s.g.nodes.reserve_exact(guess);
+    s.g.defs.reserve_exact(guess);
     s.stamp(TemplateId::new(0));
     s.resolve_all();
     s.finish();
@@ -626,7 +639,13 @@ pub(super) struct Stamp<'c> {
 impl<'c> Stamp<'c> {
     /// A new node.
     pub(super) fn node(&mut self, template: TemplateId, kind: NodeKind) -> GraphNode {
-        let n = GraphNode::from_index(self.g.nodes.len());
+        let len = self.g.nodes.len();
+        if len == self.g.nodes.capacity() {
+            let more = (len / 8).max(1);
+            self.g.nodes.reserve_exact(more);
+            self.g.defs.reserve_exact(more);
+        }
+        let n = GraphNode::from_index(len);
         self.g.nodes.push(Node { template, kind });
         self.g.defs.push(Def::Unset);
         n
