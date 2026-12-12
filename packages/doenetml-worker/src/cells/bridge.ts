@@ -207,19 +207,23 @@ export class CellsBridge {
         };
     }
 
-    /** Carry out a renderer action and return the updates it caused. With
-     * `strict` (on in development and tests, `CellsBridge.strict`), an
-     * action on no element, or one the bridge has no entry for, throws;
-     * otherwise it is a warning, and changes nothing. */
+    /** Carry out a renderer action and return the updates it caused.
+     *
+     * An action on no element (in a live renderer, one sent for an element
+     * a rebuild has since removed) is a warning and changes nothing; it
+     * throws only when the caller passes `strict: true`, as the headless
+     * core does. An action the bridge has no entry for throws when
+     * `strict` is on, which defaults to `CellsBridge.strict` (on in
+     * development and tests); otherwise it too is a warning. */
     dispatch(
         action: RendererAction,
-        { strict = CellsBridge.strict }: { strict?: boolean } = {},
+        { strict }: { strict?: boolean } = {},
     ): ActionResponse {
         this.table.sync();
         const c = this._componentById.get(action.componentIdx);
         if (c === undefined) {
             const message = `the cells bridge: no element ${action.componentIdx} for ${action.component}.${action.actionName}`;
-            if (strict) throw Error(message);
+            if (strict === true) throw Error(message);
             console.warn(message);
             return { payload: {} };
         }
@@ -231,7 +235,7 @@ export class CellsBridge {
         );
         if (effect === null) {
             const message = `the cells bridge has no renderer action ${this.table.componentType(c)}.${action.actionName}`;
-            if (strict) throw Error(message);
+            if (strict ?? CellsBridge.strict) throw Error(message);
             console.warn(message);
             return { payload: {} };
         }

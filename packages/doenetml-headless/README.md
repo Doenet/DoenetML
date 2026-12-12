@@ -233,11 +233,17 @@ report is still printed); 2 for a usage or file problem or any other failure;
 The package depends only on the `HeadlessCore` interface (in `@doenet/utils`):
 create a core from a document, a variant, flags and an optional saved state;
 dispatch an action; resolve a path; read a component's children and
-properties; read the answers, the document credit and the diagnostics; read
-the variant count; serialize the state; optionally load a state into a running
-core (`loadState`, when `capabilities.loadState` is true); terminate. A
-`HeadlessCoreFactory` makes cores and says which `data_format_version` they
-read, so a state is checked before a core is made from it.
+properties (public properties only, what an author reads as `$c.name`; any
+other name is absent from the result); read the document as its renderers
+draw it, as flat DAST (`getFlatDast`, computed only when called; `setValue`
+calls it for a `<choiceInput>`, to read which choices are drawn disabled);
+read the answers, the document credit and the diagnostics; read the variant
+count; serialize the state; optionally load a state into a running core
+(`loadState`, when `capabilities.loadState` is true); terminate. A core that
+cannot grade says so with `capabilities.grading` false, and its `getAnswers`
+and `getDocumentCredit` reject. A `HeadlessCoreFactory` makes cores and says
+which `data_format_version` they read, so a state is checked before a core is
+made from it.
 
 The default is the current JavaScript core, over the resolver WASM that ships
 in this package beside its code (`lib_doenetml_worker_bg.wasm`, read from disk
@@ -245,7 +251,11 @@ when the first core is made). A host that keeps that file elsewhere names it
 with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
-`src/defaultCore.ts`.
+`src/defaultCore.ts`. The cells core has one,
+`createCellsHeadlessCoreFactory` in `@doenet/doenetml-worker`'s
+`src/cells/headless.ts`, which the principle cases run on. It does not grade,
+so `gradeState` and `check` (which read the answers) and `setValue` with an
+`{ answer, position }` target cannot use it, and no package entry exports it.
 
 The JavaScript core computes in English, even for a document that declares
 another language with `lang` or that a viewer shows with a non-English

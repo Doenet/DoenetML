@@ -283,7 +283,7 @@ layer free of `test-core.ts` and `core.core`.
 A first form of it exists: the `HeadlessCore` interface of `@doenet/utils`, which the JavaScript
 core and the cells core both implement, and through which one runner runs the principle cases on
 both ([cases/README.md](cases/README.md)). It still names a component by its index, which a test
-gets only from `resolvePath`; `readProperties` reads public properties only, and `getFlatDast`
+gets from the core (`resolvePath`, `getChildren`), never writes itself; `readProperties` reads public properties only, and `getFlatDast`
 gives what the renderers draw.
 
 Do not port all 5,000 tests. In order:

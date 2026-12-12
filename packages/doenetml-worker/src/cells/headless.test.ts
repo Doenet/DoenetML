@@ -74,6 +74,55 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("reads a component's children, and leaves out a prop the core keeps for itself", async () => {
+        const core = await factory.create({
+            doenetML: `<p name="p">a <text name="t">b</text> <math name="m">x</math></p>`,
+        });
+        const p = await componentIdx(core, "p");
+        expect(await core.getChildren(p)).toEqual([
+            {
+                componentIdx: await componentIdx(core, "t"),
+                componentType: "text",
+            },
+            {
+                componentIdx: await componentIdx(core, "m"),
+                componentType: "math",
+            },
+        ]);
+        // `expr` is a prop of the core's math, not a property of the
+        // document's: absent, as an unknown name is.
+        const m = await componentIdx(core, "m");
+        expect(await core.readProperties(m, ["value", "expr"])).toEqual({
+            value: "x",
+        });
+        await core.terminate();
+    });
+
+    it("says which variant it loaded, and how many there are", async () => {
+        const doenetML = `<selectFromSequence from="1" to="3" />`;
+        const first = await factory.create({ doenetML });
+        expect(first.variantIndex).toBe(1);
+        expect(first.numVariants).toBe(3);
+        await first.terminate();
+        const third = await factory.create({ doenetML, variantIndex: 3 });
+        expect(third.variantIndex).toBe(3);
+        await third.terminate();
+    });
+
+    it("refuses every call once terminated", async () => {
+        const core = await factory.create({
+            doenetML: `<text name="t">a</text>`,
+        });
+        const t = await componentIdx(core, "t");
+        await core.terminate();
+        await core.terminate();
+        await expect(core.resolvePath("t")).rejects.toThrow(/terminated/);
+        await expect(core.readProperties(t, ["value"])).rejects.toThrow(
+            /terminated/,
+        );
+        await expect(core.getFlatDast()).rejects.toThrow(/terminated/);
+    });
+
     it("reads a property the schema gives no type, and an array property of one entry as an array", async () => {
         const core = await factory.create({
             doenetML: `<slider name="s" from="0" to="10" /><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>`,
