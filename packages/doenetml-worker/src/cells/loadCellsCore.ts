@@ -92,6 +92,10 @@ export type CellsLoadOptions = {
     /** The host's `autoSubmit` flag: an answer submits as its response
      * changes. */
     autoSubmit?: boolean;
+    /** False to compute every prop of every component, as a debug dump
+     * reads them, not only those a renderer or a grader reads (true by
+     * default). */
+    prune?: boolean;
     /** The words of the document's language, by `@doenet/i18n` message
      * id (`CellsWords.core`); the core shows English without them. */
     words?: Record<string, string>;
@@ -106,6 +110,7 @@ export async function loadCellsDocument(
         state,
         maxNumAttempts,
         autoSubmit,
+        prune,
         words,
     }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
@@ -116,7 +121,7 @@ export async function loadCellsDocument(
     const core = new Core(
         bytes,
         seed,
-        undefined,
+        prune,
         state,
         variant,
         maxNumAttempts,

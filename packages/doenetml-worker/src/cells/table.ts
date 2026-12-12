@@ -205,6 +205,11 @@ export class CellsTable {
         return i === undefined ? undefined : propCells[propBase[c] + i];
     }
 
+    /** The names of the props of `c`'s type, in its table's order. */
+    propNames(c: number): string[] {
+        return [...this._propIndex[this.cols.componentType[c]].keys()];
+    }
+
     /** The cells of `c`'s list prop (a polygon's vertices, ADR 0016): two
      * per point, `x` then `y`, stored after its type table's props. */
     listCells(c: number): number[] {
