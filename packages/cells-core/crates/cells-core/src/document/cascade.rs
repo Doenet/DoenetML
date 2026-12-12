@@ -4,7 +4,7 @@
 //! `all` and `future`, the `active` cell of each case passed), by walking
 //! the built document, as a section's full number and a document-wide
 //! counter are (`document/sections.rs`, `document/counters.rs`). Scoring
-//! reads the same gates as cells the build made (`build/expand/aggregate.rs`).
+//! reads the same gates as cells the build made (`crate::aggregate`).
 
 use super::*;
 use crate::components::StepGate;

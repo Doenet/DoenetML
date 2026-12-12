@@ -521,9 +521,11 @@ repeats and choices, with a *gate* per choice branch (a case's `active`).
 ports (`Flow::Aggregate`, declared in a type's table as
 `aggregate(op, collection)`): the document's and a section's credit, a
 section's number, a collect's or a polyline's count. The build
-materializes it from the tree it stamped (`build/expand/aggregate.rs`);
-nothing overrides it, and a copy gets its own. One over a collection that
-crosses a repeat is a counted value.
+materializes it from the tree it stamped (`build/expand/aggregate.rs`),
+and the template graph makes it over its templates
+(`compile/graph/aggregate.rs`), by the same walks (`src/aggregate.rs`,
+`AggregateTree`); nothing overrides it, and a copy gets its own. One over
+a collection that crosses a repeat is a counted value.
 
 **Compile** — The once-per-load stage (ADR 0015): the source made into
 templates and plans (*plan*), checked over the template graph (*check*),

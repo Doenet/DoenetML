@@ -2007,20 +2007,6 @@ impl<'c> Builder<'c> {
         let source = self.op_source(spec, inputs);
         self.anon_slot(source, scope)
     }
-
-    /// `x`, times `gate` when there is one (the product of the enclosing
-    /// cases' `active` cells), made in `scope`.
-    pub(in crate::build) fn gated(
-        &mut self,
-        gate: Option<SlotId>,
-        x: SlotId,
-        scope: ScopeId,
-    ) -> SlotId {
-        match gate {
-            None => x,
-            Some(g) => self.op_slot(OpSpec::Mul, &[g, x], scope),
-        }
-    }
 }
 
 /// The slot offset of instance `inst`'s element in its template.

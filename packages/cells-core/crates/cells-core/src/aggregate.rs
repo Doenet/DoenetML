@@ -1,0 +1,1097 @@
+//! The aggregate walks a build and the template graph share (#3048): the
+//! document's and each section's credit, the steps' gates and a gated
+//! type's `completed`, `justSubmitted`, check work credit, and the
+//! sections' and equations' numbers. A build materializes them from the
+//! tree it stamped (`build/expand/aggregate.rs`); the template graph makes
+//! them over its templates, one iteration standing for every iteration
+//! (`compile/graph/aggregate.rs`), and must make them as a build does, so
+//! the walks are written once, here, over [`AggregateTree`].
+//!
+//! Every case of a reactive choice is built, so each inactive case
+//! contributes through a *gate*, the product of the `active` cells of the
+//! cases around it. `hide` gates nothing.
+//!
+//! **Credit**: the document and each section that aggregates scores hold
+//! the weighted mean of their scored items' credit (answers and
+//! aggregating sections, looking through sections that do not aggregate),
+//! each weight multiplied by its gate. With no weight the credit is 1.
+//!
+//! **Steps** (ADR 0062): a type with a [`StepGate`] (a `<cascade>`) gates
+//! each of its steps, found through the structure, by its place: the
+//! k-th (from 0) is there while k is at most the type's `completed`, how
+//! many leading steps' progress credit is 1, or its `all` is 1. Scoring
+//! through it multiplies each step's weight by that gate; the type's own
+//! progress, and a step's, count every step. Numbers count every step.
+//!
+//! **Numbers**: a section's `number` is 1 plus the gates of the sections
+//! before it among its siblings, counted through the containers expanded
+//! in place, whatever its type says is structure ([`StructureKind`]:
+//! choices, cases, groups, repeats, collects), and through the containers
+//! the divisions' sequence passes through (a `<div>`). A list item (a
+//! `<part>`, a `<problems>`'s problem) is numbered among its parent's
+//! sectioning children instead, through the structure only (ADR 0054).
+//!
+//! **Equations** (ADR 0044, amended): a numbered equation's `number` (a
+//! `<men>`'s, a numbered `<mrow>`'s) is 1 plus the gates of the numbered
+//! equations before it in the whole document, through every container,
+//! repeat and choice. One that is not numbered takes no number (NaN).
+//!
+//! A collection that crosses a repeat makes the aggregate a *counted
+//! value* (ADR 0028).
+
+use std::hash::Hash;
+
+use crate::compile::ir::{Flow, Source};
+use crate::components::{
+    AggOp, Aggregate, Collection, ComponentType, Numbered, Numbering, Scored, StepGate,
+    StructureKind,
+};
+use crate::limits::SCORE_CHUNK as CHUNK;
+use crate::limits::byte;
+use crate::program::{OpSpec, VecOp};
+
+/// What an aggregate's node is defined as, which each side turns into its
+/// own source: a build's `BuiltSource`, the graph's `Def`.
+pub(crate) enum Fill<N> {
+    /// The value of another node.
+    Alias(N),
+    /// An operator over nodes.
+    Op(OpSpec, Vec<N>),
+    /// A constant.
+    Const(f64),
+    /// A constant the walk counted: a counted value (ADR 0028) where the
+    /// node's port is one, which follows the counts.
+    Counted(f64),
+}
+
+/// A step of a gated type, with the product of the cases between it and
+/// that type (ADR 0062).
+pub(crate) type GatedStep<C, N> = (C, Option<N>);
+
+/// A gated type and its steps, as [`AggregateTree::gate_steps`] finds them.
+pub(crate) type Stepped<C, N> = (C, Vec<GatedStep<C, N>>);
+
+/// A step as the walk finds it: with the cases around it, and whether a
+/// repeat or a load-time choice is passed on the way.
+type FoundStep<C, N> = (C, Option<N>, bool);
+
+/// A scored item for check work: its gate, its gated weight and its check
+/// work's credit.
+type CheckWorkItem<N> = (Option<N>, N, N);
+
+/// One scored item, as a scoring walk finds it: its weight, gated by the
+/// cases and steps around it, its credit, and its progress credit (ADR
+/// 0062).
+#[derive(Clone, Copy)]
+pub(crate) struct ScoredItem<N> {
+    pub(crate) weight: N,
+    pub(crate) credit: N,
+    pub(crate) progress: N,
+}
+
+/// Sections counted so far among one component's flattened children: a
+/// constant count of those outside any case, plus a node summing the gates
+/// of the rest.
+pub(crate) struct Counter<N> {
+    pub(crate) known: f64,
+    pub(crate) before: Option<N>,
+    /// A section was counted in a repeat (or a collect from one) before
+    /// the next one, so its number follows the counts.
+    pub(crate) follows: bool,
+    /// The number nodes counted so far.
+    pub(crate) numbered: Vec<N>,
+    /// The sections counted from here on are numbered as the template
+    /// graph's one iteration stands for every iteration, or as every
+    /// option of a select is built, where a build numbers them by its
+    /// iteration or its picks: a scope constant whose value the graph does
+    /// not hold (ADR 0037). A build, which numbers what it stamped, does
+    /// not read it.
+    pub(crate) varies: bool,
+}
+
+impl<N> Default for Counter<N> {
+    fn default() -> Self {
+        Counter {
+            known: 0.0,
+            before: None,
+            follows: false,
+            numbered: Vec::new(),
+            varies: false,
+        }
+    }
+}
+
+/// Where a [`Counter`] stood before a repeat.
+#[derive(Clone, Copy)]
+pub(crate) struct Mark<N> {
+    known: f64,
+    before: Option<N>,
+    follows: bool,
+    start: usize,
+}
+
+impl<N: Copy> Mark<N> {
+    fn of(c: &Counter<N>) -> Mark<N> {
+        Mark {
+            known: c.known,
+            before: c.before,
+            follows: c.follows,
+            start: c.numbered.len(),
+        }
+    }
+}
+
+/// The list items counted so far among one component's children, and the
+/// product of the cases between it and the child being counted: a
+/// container the divisions pass through bounds the list items, so the two
+/// sequences can sit behind different cases.
+pub(crate) struct Items<N> {
+    counter: Counter<N>,
+    gate: Option<N>,
+}
+
+impl<N> Default for Items<N> {
+    fn default() -> Self {
+        Items {
+            counter: Counter::default(),
+            gate: None,
+        }
+    }
+}
+
+/// The two sequences one component numbers its children in (ADR 0054):
+/// the divisions', and its list items' when it has any.
+pub(crate) struct Seq<N> {
+    div: Counter<N>,
+    items: Option<Items<N>>,
+    /// Its sectioning children are its list's items.
+    as_list: bool,
+}
+
+/// The tree an aggregate walks, and the nodes it makes: a build's stamped
+/// components and slots, or the template graph's components and nodes.
+/// The required methods are what differs between the two; the provided
+/// ones are the walks.
+pub(crate) trait AggregateTree {
+    /// A component of the tree.
+    type C: Copy + Eq + Hash;
+    /// A node: a slot, or a graph node.
+    type N: Copy + Eq;
+
+    // ---- the tree ----------------------------------------------------
+
+    /// The component children of `c`, in document order.
+    fn children_of(&self, c: Self::C) -> Vec<Self::C>;
+    /// The type of `c`.
+    fn type_of(&self, c: Self::C) -> ComponentType;
+    /// Every component an aggregate may sit on.
+    fn all_components(&self) -> Vec<Self::C>;
+    /// The props of `c`'s own plan; None for a copy, which has none.
+    fn plan_props(&self, c: Self::C) -> Option<&[Source]>;
+    /// Whether `c` is an element's own component, not a copy.
+    fn is_own(&self, c: Self::C) -> bool;
+    /// Whether prop `prop` of `c` is the constant 0/1 flag, on. A copy's
+    /// is an alias, so it is not.
+    fn flag_on(&self, c: Self::C, prop: usize) -> bool;
+    /// Whether collect `c` follows the counts of the repeats it gathers
+    /// from.
+    fn follows_counts_of(&self, c: Self::C) -> bool;
+    /// Whether `c` is a load-time choice (a `<select>`) whose picks the
+    /// walk does not see one by one: the template graph's.
+    fn picks_at_load(&self, c: Self::C) -> bool;
+
+    // ---- the nodes ---------------------------------------------------
+
+    /// The node of prop `prop` of `c`.
+    fn port(&self, c: Self::C, prop: usize) -> Self::N;
+    /// The one node holding the constant `v`.
+    fn constant_node(&mut self, v: f64) -> Self::N;
+    /// A node holding operator `spec` over `inputs`, made where `at` is.
+    fn op_at(&mut self, at: Self::C, spec: OpSpec, inputs: Vec<Self::N>) -> Self::N;
+    /// A node holding output `k` of vector node `of`, made where `at` is.
+    fn vec_out_at(&mut self, at: Self::C, of: Self::N, k: u8) -> Self::N;
+    /// Define `s`, a node its plan aggregates by `op`, as `fill`.
+    fn fill(&mut self, s: Self::N, op: AggOp, fill: Fill<Self::N>);
+    /// Define `s`, a section's or an equation's `number`, as the next
+    /// number `counter` gives.
+    fn set_number(&mut self, s: Self::N, counter: &Counter<Self::N>);
+    /// The node of step place `known` (from 0) among a gated type's steps,
+    /// made where step `at` is; `varies` when a repeat or a load-time
+    /// choice is passed before it.
+    fn place(&mut self, at: Self::C, known: f64, varies: bool) -> Self::N;
+    /// The step gate of `k`: the gated type it is a step of, and its gate.
+    fn step_gate(&self, k: Self::C) -> Option<(Self::C, Self::N)>;
+    /// Record the step gate of `k`.
+    fn set_step_gate(&mut self, k: Self::C, of: Self::C, gate: Self::N);
+
+    // ---- counted values ----------------------------------------------
+
+    /// Whether node `n` sits in more repeats than component `c`: an
+    /// aggregate of `c` that reads it is a counted value. A build counts
+    /// what it stamped instead ([`Fill::Counted`]).
+    fn deeper(&self, c: Self::C, n: Self::N) -> bool;
+    /// Whether component `k` sits in more repeats than `c`.
+    fn deeper_comp(&self, c: Self::C, k: Self::C) -> bool;
+    /// Record `s` as a counted value.
+    fn mark_counted(&mut self, s: Self::N);
+
+    // ---- the walks ---------------------------------------------------
+
+    /// `x`, times `gate` when there is one, made where `at` is.
+    fn gate_by(&mut self, gate: Option<Self::N>, x: Self::N, at: Self::C) -> Self::N {
+        match gate {
+            None => x,
+            Some(g) => self.op_at(at, OpSpec::Mul, vec![g, x]),
+        }
+    }
+
+    /// `gate`, times `k`'s `active` when `k` is a gate
+    /// ([`StructureKind::Gate`]), made where `k` is.
+    fn gate_through(&mut self, gate: Option<Self::N>, k: Self::C) -> Option<Self::N> {
+        let Some(active) = self.type_of(k).gate_prop() else {
+            return gate;
+        };
+        let active = self.port(k, active);
+        Some(self.gate_by(gate, active, k))
+    }
+
+    /// The gate of child `k` in a walk under gate `gate` for `root`: a step
+    /// of a gated type other than `root` is behind its step's gate too.
+    fn step_gated(&mut self, gate: Option<Self::N>, k: Self::C, root: Self::C) -> Option<Self::N> {
+        match self.step_gate(k) {
+            Some((of, g)) if of != root => Some(self.gate_by(gate, g, k)),
+            _ => gate,
+        }
+    }
+
+    /// Whether `section` aggregates the credit of what it holds: its flag
+    /// ([`Scored::Aggregates`]) is a constant, not zero.
+    fn aggregates_scores(&self, section: Self::C) -> bool {
+        let Some(Scored::Aggregates { when, .. }) = self.type_of(section).scored() else {
+            return false;
+        };
+        self.flag_on(section, when)
+    }
+
+    /// The nodes of `c`'s credit and its percentage: the props its type
+    /// declares as those aggregates over its scored items.
+    fn credit_slots(&self, c: Self::C) -> (Self::N, Self::N) {
+        let ty = self.type_of(c);
+        let at = |op| {
+            ty.aggregate_prop(op, Collection::ScoredItems)
+                .expect("credit aggregated over scored items")
+        };
+        (
+            self.port(c, at(AggOp::Credit)),
+            self.port(c, at(AggOp::PercentCredit)),
+        )
+    }
+
+    /// The node of `c`'s progress credit, when its type declares one.
+    fn progress_slot(&self, c: Self::C) -> Option<Self::N> {
+        self.type_of(c)
+            .aggregate_prop(AggOp::ProgressCredit, Collection::ScoredItems)
+            .map(|p| self.port(c, p))
+    }
+
+    /// `creditAchieved` of the document or an aggregating section `c`: the
+    /// weighted mean of its scored items, and its percentage that times
+    /// 100; with nothing to score, full credit. Its progress credit too,
+    /// when its type declares one (a `<cascade>` declares only that).
+    fn credit(&mut self, c: Self::C) {
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        let deeper = items.iter().any(|i| self.deeper(c, i.credit));
+        let ty = self.type_of(c);
+        let credit = ty.aggregate_prop(AggOp::Credit, Collection::ScoredItems);
+        if credit.is_some() {
+            let (s, p) = self.credit_slots(c);
+            if deeper {
+                self.mark_counted(s);
+                self.mark_counted(p);
+            }
+            let pairs = items.iter().map(|i| (i.weight, i.credit)).collect();
+            match self.mean_credit(c, pairs) {
+                Some(mean) => {
+                    self.fill(s, AggOp::Credit, Fill::Alias(mean));
+                    let hundred = self.constant_node(100.0);
+                    self.fill(
+                        p,
+                        AggOp::PercentCredit,
+                        Fill::Op(OpSpec::Mul, vec![s, hundred]),
+                    );
+                }
+                None => {
+                    self.fill(s, AggOp::Credit, Fill::Counted(1.0));
+                    self.fill(p, AggOp::PercentCredit, Fill::Counted(100.0));
+                }
+            }
+        }
+        let Some(s) = self.progress_slot(c) else {
+            return;
+        };
+        // The same as its credit while no item's progress differs from its
+        // credit.
+        if let Some(ci) = credit
+            && items.iter().all(|i| i.progress == i.credit)
+        {
+            let credit = self.port(c, ci);
+            self.fill(s, AggOp::ProgressCredit, Fill::Alias(credit));
+            return;
+        }
+        if deeper {
+            self.mark_counted(s);
+        }
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        let progress = match self.mean_credit(c, pairs) {
+            Some(mean) => Fill::Alias(mean),
+            None => Fill::Counted(1.0),
+        };
+        self.fill(s, AggOp::ProgressCredit, progress);
+    }
+
+    /// A section that does not aggregate its scores: its credit 0, and its
+    /// progress the mean progress of what it holds, which a `<cascade>`
+    /// reads of it as a step (D86, amended by #2808: a cascade tracks its
+    /// steps' progress and does not make them aggregate).
+    fn untracked_credit(&mut self, c: Self::C) {
+        let (s, p) = self.credit_slots(c);
+        self.fill(s, AggOp::Credit, Fill::Const(0.0));
+        self.fill(p, AggOp::PercentCredit, Fill::Const(0.0));
+        let Some(ps) = self.progress_slot(c) else {
+            return;
+        };
+        let mut items = Vec::new();
+        self.scored_items(c, None, c, &mut items);
+        if items.iter().any(|i| self.deeper(c, i.progress)) {
+            self.mark_counted(ps);
+        }
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        let progress = match self.mean_credit(c, pairs) {
+            Some(mean) => Fill::Alias(mean),
+            None => Fill::Counted(1.0),
+        };
+        self.fill(ps, AggOp::ProgressCredit, progress);
+    }
+
+    /// The weighted mean of `items`, the scored items inside `c`; None
+    /// when there are none.
+    fn mean_credit(&mut self, c: Self::C, items: Vec<(Self::N, Self::N)>) -> Option<Self::N> {
+        self.weighted_mean(c, items).map(|(mean, _)| mean)
+    }
+
+    /// The weighted mean of `items` inside `c`, (weight, credit) each, and
+    /// their total weight; None when there are none. Chunks of at most
+    /// `CHUNK`; each level's means and totals are the next level's credits
+    /// and weights.
+    fn weighted_mean(
+        &mut self,
+        c: Self::C,
+        mut items: Vec<(Self::N, Self::N)>,
+    ) -> Option<(Self::N, Self::N)> {
+        if items.is_empty() {
+            return None;
+        }
+        loop {
+            let mut next = Vec::with_capacity(items.len().div_ceil(CHUNK));
+            for chunk in items.chunks(CHUNK) {
+                let inputs: Vec<Self::N> = chunk
+                    .iter()
+                    .map(|&(w, _)| w)
+                    .chain(chunk.iter().map(|&(_, c)| c))
+                    .collect();
+                let n = byte(chunk.len());
+                let mean = self.op_at(c, OpSpec::Vec(VecOp::WeightedMean { n }), inputs);
+                let total = self.vec_out_at(c, mean, 1);
+                next.push((total, mean));
+            }
+            if let [(total, mean)] = next.as_slice() {
+                return Some((*mean, *total));
+            }
+            items = next;
+        }
+    }
+
+    /// Each scored item under `c`, in document order, its weight gated:
+    /// answers, and sections that aggregate; other sections and containers
+    /// are looked through, `<setup>` is not. A step of a type with a
+    /// [`StepGate`] is gated by its step's gate, unless that type is
+    /// `root`, the component whose credit is being made (ADR 0062).
+    fn scored_items(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        root: Self::C,
+        out: &mut Vec<ScoredItem<Self::N>>,
+    ) {
+        for k in self.children_of(c) {
+            let gate = self.step_gated(gate, k, root);
+            let (weight, credit, progress) = match self.type_of(k).scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item {
+                    credit,
+                    weight,
+                    hand_graded,
+                    responded,
+                    ..
+                }) => {
+                    let credit = self.item_credit(k, credit);
+                    let progress = self
+                        .item_progress(k, hand_graded, responded)
+                        .unwrap_or(credit);
+                    (self.port(k, weight), credit, progress)
+                }
+                Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
+                    let credit = self.credit_slots(k).0;
+                    let progress = self.progress_slot(k).unwrap_or(credit);
+                    (self.port(k, weight), credit, progress)
+                }
+                _ => {
+                    let g = self.gate_through(gate, k);
+                    self.scored_items(k, g, root, out);
+                    continue;
+                }
+            };
+            let weight = self.gate_by(gate, weight, k);
+            out.push(ScoredItem {
+                weight,
+                credit,
+                progress,
+            });
+        }
+    }
+
+    /// A scored item's credit: its `credit` prop, no credit while NaN (a
+    /// blank response checks as NaN).
+    fn item_credit(&mut self, k: Self::C, credit: usize) -> Self::N {
+        let checked = self.port(k, credit);
+        let zero = self.constant_node(0.0);
+        self.op_at(k, OpSpec::NanTo, vec![checked, zero])
+    }
+
+    /// The progress of item `k` where it is not its credit: a
+    /// hand-graded answer's (its literal `hand_graded` flag on) is
+    /// `responded`, 1 once answered (ADR 0098); None for any other.
+    fn item_progress(
+        &mut self,
+        k: Self::C,
+        hand_graded: usize,
+        responded: usize,
+    ) -> Option<Self::N> {
+        if !self.flag_on(k, hand_graded) {
+            return None;
+        }
+        Some(self.item_credit(k, responded))
+    }
+
+    /// `justSubmitted` of `c`, when its type declares it (ADR 0097): 1
+    /// while each scored item under it in an active case was just
+    /// submitted, through a weighted mean of the items' 0/1 weighted by
+    /// their gates being 1; 1 with no item.
+    fn just_submitted(&mut self, c: Self::C) {
+        let ty = self.type_of(c);
+        let Some(at) = ty.aggregate_prop(AggOp::JustSubmitted, Collection::ScoredItems) else {
+            return;
+        };
+        let s = self.port(c, at);
+        let mut items = Vec::new();
+        self.submitted_items(c, None, c, &mut items);
+        if items.iter().any(|&(_, j)| self.deeper(c, j)) {
+            self.mark_counted(s);
+        }
+        let fill = match items.as_slice() {
+            [] => Fill::Counted(1.0),
+            &[(None, just)] => Fill::Alias(just),
+            _ => {
+                let one = self.constant_node(1.0);
+                let pairs = items.iter().map(|&(g, j)| (g.unwrap_or(one), j)).collect();
+                let mean = self.mean_credit(c, pairs).expect("an item");
+                Fill::Op(OpSpec::Eq, vec![mean, one])
+            }
+        };
+        self.fill(s, AggOp::JustSubmitted, fill);
+    }
+
+    /// Each scored item under `c`, as [`Self::scored_items`] finds them,
+    /// as its gate (the cases and steps around it) and its
+    /// `justSubmitted`. An aggregating item that declares none is left
+    /// out.
+    fn submitted_items(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        root: Self::C,
+        out: &mut Vec<(Option<Self::N>, Self::N)>,
+    ) {
+        for k in self.children_of(c) {
+            let gate = self.step_gated(gate, k, root);
+            let ty = self.type_of(k);
+            let just = match ty.scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item { just_submitted, .. }) => Some(self.port(k, just_submitted)),
+                Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => ty
+                    .aggregate_prop(AggOp::JustSubmitted, Collection::ScoredItems)
+                    .map(|p| self.port(k, p)),
+                _ => {
+                    let g = self.gate_through(gate, k);
+                    self.submitted_items(k, g, root, out);
+                    continue;
+                }
+            };
+            if let Some(just) = just {
+                out.push((gate, just));
+            }
+        }
+    }
+
+    /// The port of `c`'s plan wired as its check work's credit
+    /// ([`AggOp::CheckWorkCredit`]), with the port of whether it
+    /// suppresses its answers' buttons; None for a component whose plan
+    /// has none (a copy's aliases its referent's).
+    fn check_work_credit_port(&self, c: Self::C) -> Option<(usize, u8)> {
+        self.plan_props(c)?
+            .iter()
+            .enumerate()
+            .find_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::CheckWorkCredit { suppress },
+                    ..
+                })) => Some((pi, *suppress)),
+                _ => None,
+            })
+    }
+
+    /// Every container's `creditAchievedForCheckWork` (ADR 0097), as
+    /// [`AggOp::CheckWorkCredit`] says; `root` is the document's.
+    fn check_work_credits(&mut self, root: Self::C) {
+        for c in self.all_components() {
+            let Some((pi, suppress)) = self.check_work_credit_port(c) else {
+                continue;
+            };
+            let s = self.port(c, pi);
+            let fill = self.check_work_credit(c, root, s, usize::from(suppress));
+            self.fill(s, AggOp::CheckWorkCredit { suppress }, fill);
+        }
+    }
+
+    /// `c`'s check work credit, at node `s`: see [`AggOp::CheckWorkCredit`].
+    fn check_work_credit(
+        &mut self,
+        c: Self::C,
+        root: Self::C,
+        s: Self::N,
+        suppress: usize,
+    ) -> Fill<Self::N> {
+        let missing = crate::program::MISSING;
+        if c != root && !self.aggregates_scores(c) {
+            return Fill::Const(missing);
+        }
+        let mut items = Vec::new();
+        let mut aggregating = false;
+        self.check_work_items(c, None, c, &mut items, &mut aggregating);
+        if items.iter().any(|&(_, _, cr)| self.deeper(c, cr)) {
+            self.mark_counted(s);
+        }
+        if items.is_empty() {
+            return Fill::Counted(missing);
+        }
+        let one = self.constant_node(1.0);
+        let zero = self.constant_node(0.0);
+        let weighted = items.iter().map(|&(_, w, cr)| (w, cr)).collect();
+        let unit = items
+            .iter()
+            .map(|&(g, _, cr)| (g.unwrap_or(one), cr))
+            .collect();
+        let (by_weight, total) = self.weighted_mean(c, weighted).expect("an item");
+        let (by_one, _) = self.weighted_mean(c, unit).expect("an item");
+        let weighs = self.op_at(c, OpSpec::Lt, vec![zero, total]);
+        let pick = self.op_at(c, OpSpec::Add, vec![weighs, one]);
+        let mean = self.op_at(
+            c,
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, by_one, by_weight],
+        );
+        let suppress = self.port(c, suppress);
+        let needs = if aggregating {
+            suppress
+        } else {
+            let weightless = self.op_at(c, OpSpec::Not, vec![weighs]);
+            self.op_at(c, OpSpec::Min, vec![suppress, weightless])
+        };
+        let pick = self.op_at(c, OpSpec::Add, vec![needs, one]);
+        let none = self.constant_node(missing);
+        Fill::Op(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, none, mean])
+    }
+
+    /// Each scored item under `c`, as [`Self::scored_items`] finds them,
+    /// as its gate, its gated weight and its check work's credit: an
+    /// answer's credit, an aggregating container's own check work credit
+    /// when it has one, else its credit. `aggregating` is set when one is
+    /// such a container.
+    fn check_work_items(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        root: Self::C,
+        out: &mut Vec<CheckWorkItem<Self::N>>,
+        aggregating: &mut bool,
+    ) {
+        for k in self.children_of(c) {
+            let gate = self.step_gated(gate, k, root);
+            let (weight, credit) = match self.type_of(k).scored() {
+                Some(Scored::Skip) => continue,
+                Some(Scored::Item { credit, weight, .. }) => {
+                    let credit = self.item_credit(k, credit);
+                    (self.port(k, weight), credit)
+                }
+                Some(Scored::Aggregates { weight, .. }) if self.aggregates_scores(k) => {
+                    *aggregating = true;
+                    let credit = self.credit_slots(k).0;
+                    let credit = match self.check_work_credit_port(k) {
+                        Some((pi, _)) => {
+                            let own = self.port(k, pi);
+                            self.op_at(k, OpSpec::NanTo, vec![own, credit])
+                        }
+                        None => credit,
+                    };
+                    (self.port(k, weight), credit)
+                }
+                _ => {
+                    let g = self.gate_through(gate, k);
+                    self.check_work_items(k, g, root, out, aggregating);
+                    continue;
+                }
+            };
+            let weight = self.gate_by(gate, weight, k);
+            out.push((gate, weight, credit));
+        }
+    }
+
+    /// Gate the steps of every type with a [`StepGate`] (ADR 0062): each
+    /// step's gate is 1 while its place (from 0, among the steps in the
+    /// active cases) is at most the type's `completed`, or its `all` is 1.
+    /// Returns each such component with its steps, each with the cases
+    /// around it.
+    fn gate_steps(&mut self) -> Vec<Stepped<Self::C, Self::N>> {
+        let mut out = Vec::new();
+        for c in self.all_components() {
+            let Some(gate) = self.type_of(c).step_gate() else {
+                continue;
+            };
+            let mut steps = Vec::new();
+            self.steps_of(c, &gate, None, false, &mut steps);
+            let completed = self.port(c, gate.completed);
+            let all = self.port(c, gate.all);
+            let mut place: Counter<Self::N> = Counter::default();
+            for &(k, case, varies) in &steps {
+                place.varies |= varies;
+                let at = self.place(k, place.known, place.varies);
+                let at = match place.before {
+                    None => at,
+                    Some(b) => self.op_at(k, OpSpec::Add, vec![b, at]),
+                };
+                let reached = self.op_at(k, OpSpec::Le, vec![at, completed]);
+                let there = self.op_at(k, OpSpec::Max, vec![reached, all]);
+                self.set_step_gate(k, c, there);
+                self.advance(&mut place, case, k);
+            }
+            out.push((c, steps.into_iter().map(|(k, g, _)| (k, g)).collect()));
+        }
+        out
+    }
+
+    /// The steps under `c` of a type gated by `gate`, in document order,
+    /// each with the product of the cases between it and that type, and
+    /// whether a repeat or a load-time choice is passed on the way to it:
+    /// the component children, looked through the structure, but the
+    /// types that are no step and the messages.
+    fn steps_of(
+        &mut self,
+        c: Self::C,
+        gate: &StepGate,
+        case: Option<Self::N>,
+        varies: bool,
+        out: &mut Vec<FoundStep<Self::C, Self::N>>,
+    ) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            if gate.skip.contains(&ty) || ty == gate.message {
+                continue;
+            }
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(case, k);
+                    self.steps_of(k, gate, g, varies, out);
+                }
+                Some(StructureKind::Repeat { .. }) => self.steps_of(k, gate, case, true, out),
+                Some(StructureKind::Transparent { .. }) => {
+                    let varies = varies || self.picks_at_load(k) || self.follows_counts_of(k);
+                    self.steps_of(k, gate, case, varies, out);
+                }
+                None => out.push((k, case, varies)),
+            }
+        }
+    }
+
+    /// `c`'s `completed`: how many of its leading steps are complete, a
+    /// step in an inactive case skipped. A step is complete when its
+    /// progress credit is 1, or when it holds nothing scored.
+    fn completed(&mut self, c: Self::C, steps: &[GatedStep<Self::C, Self::N>]) {
+        let gate = self.type_of(c).step_gate().expect("a gated type");
+        let one = self.constant_node(1.0);
+        // Whether every step so far is complete; None while it is 1.
+        let mut leading: Option<Self::N> = None;
+        let mut known = 0.0;
+        let mut terms = Vec::new();
+        let mut deeper = false;
+        for &(k, case) in steps {
+            deeper |= self.deeper_comp(c, k);
+            let complete = self
+                .step_progress(k)
+                .map(|p| self.op_at(c, OpSpec::Eq, vec![p, one]));
+            // A step in an inactive case holds nothing back.
+            let complete = match (complete, case) {
+                (Some(x), Some(g)) => {
+                    let out = self.op_at(c, OpSpec::Not, vec![g]);
+                    Some(self.op_at(c, OpSpec::Max, vec![x, out]))
+                }
+                (x, _) => x,
+            };
+            leading = match (leading, complete) {
+                (l, None) => l,
+                (None, Some(x)) => Some(x),
+                (Some(l), Some(x)) => Some(self.op_at(c, OpSpec::Mul, vec![l, x])),
+            };
+            match (leading, case) {
+                (None, None) => known += 1.0,
+                (Some(x), None) | (None, Some(x)) => terms.push(x),
+                (Some(l), Some(g)) => terms.push(self.op_at(c, OpSpec::Mul, vec![l, g])),
+            }
+        }
+        let s = self.port(c, gate.completed);
+        if deeper {
+            self.mark_counted(s);
+        }
+        let Some((&first, rest)) = terms.split_first() else {
+            self.fill(s, AggOp::Completed, Fill::Counted(known));
+            return;
+        };
+        let mut sum = first;
+        for &x in rest {
+            sum = self.op_at(c, OpSpec::Add, vec![sum, x]);
+        }
+        let total = if known == 0.0 {
+            Fill::Alias(sum)
+        } else {
+            let k = self.constant_node(known);
+            Fill::Op(OpSpec::Add, vec![sum, k])
+        };
+        self.fill(s, AggOp::Completed, total);
+    }
+
+    /// The progress credit of step `k`: an answer's, an aggregating
+    /// section's or a gated type's own, else the mean over the scored
+    /// items it holds; None for a step that holds none, which is complete
+    /// once reached.
+    fn step_progress(&mut self, k: Self::C) -> Option<Self::N> {
+        let ty = self.type_of(k);
+        match ty.scored() {
+            Some(Scored::Skip) => return None,
+            Some(Scored::Item {
+                credit,
+                hand_graded,
+                responded,
+                ..
+            }) => {
+                return Some(match self.item_progress(k, hand_graded, responded) {
+                    Some(progress) => progress,
+                    None => self.item_credit(k, credit),
+                });
+            }
+            Some(Scored::Aggregates { .. }) if self.aggregates_scores(k) => {
+                return self.progress_slot(k);
+            }
+            _ => {}
+        }
+        if ty.step_gate().is_some() {
+            return self.progress_slot(k);
+        }
+        let mut items = Vec::new();
+        self.scored_items(k, None, k, &mut items);
+        let pairs = items.iter().map(|i| (i.weight, i.progress)).collect();
+        self.mean_credit(k, pairs)
+    }
+
+    /// Number the sections of the document `root`, and its equations.
+    fn number_all(&mut self, root: Self::C) {
+        let mut seq = self.fresh_seq(root);
+        self.number_sections(root, None, &mut seq);
+        let mut equations = Counter::default();
+        self.number_equations(root, None, &mut equations);
+    }
+
+    /// The sequences `c` numbers its children in, from 1: the divisions',
+    /// and its list items' when one of its children is one (ADR 0054).
+    fn fresh_seq(&self, c: Self::C) -> Seq<Self::N> {
+        let as_list = self.numbered_flag(c, |n| n.as_list);
+        Seq {
+            div: Counter::default(),
+            items: (as_list || self.has_list_item(c)).then(Items::default),
+            as_list,
+        }
+    }
+
+    /// Whether `c`'s type declares the constant 0/1 prop `prop` of its
+    /// [`Numbered`], and it is on.
+    fn numbered_flag(&self, c: Self::C, prop: fn(&Numbered) -> Option<usize>) -> bool {
+        let Some(n) = self.type_of(c).def().numbered else {
+            return false;
+        };
+        prop(&n).is_some_and(|p| self.flag_on(c, p))
+    }
+
+    /// Whether a child of `c`, looked through the structure, is always a
+    /// list item (a `<part>`).
+    fn has_list_item(&self, c: Self::C) -> bool {
+        self.children_of(c).into_iter().any(|k| {
+            if self.type_of(k).passes_list_items() {
+                self.has_list_item(k)
+            } else {
+                self.numbered_flag(k, |n| n.list_item)
+            }
+        })
+    }
+
+    /// Number the sections among the children of `c`, counting through the
+    /// containers expanded in place and, for the divisions, through those
+    /// that pass their sequence through (ADR 0054); `gate` is the product
+    /// of the cases between `c` and the component whose children the
+    /// divisions are counted among.
+    fn number_sections(&mut self, c: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    let items_gate = seq.items.as_ref().map(|i| i.gate);
+                    if let Some(i) = seq.items.as_mut() {
+                        i.gate = if i.gate == gate {
+                            g
+                        } else {
+                            self.gate_through(i.gate, k)
+                        };
+                    }
+                    self.number_sections(k, g, seq);
+                    if let (Some(i), Some(ig)) = (seq.items.as_mut(), items_gate) {
+                        i.gate = ig;
+                    }
+                }
+                Some(StructureKind::Repeat { .. }) => self.number_through_repeat(k, gate, seq),
+                // A collect that follows the counts of the repeats it
+                // gathers from.
+                Some(StructureKind::Transparent { .. }) if self.follows_counts_of(k) => {
+                    self.number_through_repeat(k, gate, seq)
+                }
+                Some(StructureKind::Transparent { .. }) => {
+                    // A build numbers what a load-time choice's picks
+                    // hold, and what follows them by how many they hold.
+                    if self.picks_at_load(k) {
+                        seq.div.varies = true;
+                        if let Some(i) = seq.items.as_mut() {
+                            i.counter.varies = true;
+                        }
+                    }
+                    self.number_sections(k, gate, seq)
+                }
+                // A page: both sequences continue through it (ADR 0058).
+                None if ty.numbering() == Some(Numbering::PassesBoth) => {
+                    self.number_sections(k, gate, seq)
+                }
+                None if ty.numbering() == Some(Numbering::PassesDivisions) => {
+                    // The divisions inside continue the sequence; the list
+                    // items inside are counted among themselves.
+                    let inner = self.fresh_seq(k);
+                    let items = std::mem::replace(&mut seq.items, inner.items);
+                    let as_list = std::mem::replace(&mut seq.as_list, false);
+                    self.number_sections(k, gate, seq);
+                    seq.items = items;
+                    seq.as_list = as_list;
+                }
+                None if ty.numbering() == Some(Numbering::Unnumbered) => {
+                    // A proof: a list item with no number, which bounds both.
+                    if let Some(i) = seq.items.as_mut() {
+                        let gate = i.gate;
+                        self.advance(&mut i.counter, gate, k);
+                    }
+                    let mut inner = self.fresh_seq(k);
+                    self.number_sections(k, None, &mut inner);
+                }
+                None if ty
+                    .aggregate_prop(AggOp::Count, Collection::SectionsThrough)
+                    .is_some() =>
+                {
+                    let number = ty.aggregate_prop(AggOp::Count, Collection::SectionsThrough);
+                    let s = self.port(k, number.expect("a numbered section"));
+                    let list_item = seq.as_list || self.numbered_flag(k, |n| n.list_item);
+                    // A list item is numbered among the list items, and
+                    // takes its place among the divisions all the same, as
+                    // in the current core.
+                    match seq.items.as_mut() {
+                        Some(i) if list_item => {
+                            let item_gate = i.gate;
+                            self.take_number(&mut i.counter, s, item_gate, k);
+                            self.advance(&mut seq.div, gate, k);
+                        }
+                        _ => {
+                            self.take_number(&mut seq.div, s, gate, k);
+                            if let Some(i) = seq.items.as_mut() {
+                                let item_gate = i.gate;
+                                self.advance(&mut i.counter, item_gate, k);
+                            }
+                        }
+                    }
+                    let mut inner = self.fresh_seq(k);
+                    self.number_sections(k, None, &mut inner);
+                }
+                _ => {
+                    let mut inner = self.fresh_seq(k);
+                    self.number_sections(k, None, &mut inner);
+                }
+            }
+        }
+    }
+
+    /// Number the sections inside repeat (or collect from repeats) `r`,
+    /// among the children counted by `seq`. A section counted inside
+    /// makes the numbers after `r` follow its count; one whose number
+    /// follows a count inside `r` makes every number inside `r` follow.
+    fn number_through_repeat(&mut self, r: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
+        let div = Mark::of(&seq.div);
+        let items = seq.items.as_ref().map(|i| Mark::of(&i.counter));
+        let varies = std::mem::replace(&mut seq.div.varies, true);
+        let items_varies = seq
+            .items
+            .as_mut()
+            .map(|i| std::mem::replace(&mut i.counter.varies, true));
+        self.number_sections(r, gate, seq);
+        seq.div.varies = varies;
+        if let (Some(i), Some(v)) = (seq.items.as_mut(), items_varies) {
+            i.counter.varies = v;
+        }
+        self.settle(&mut seq.div, div);
+        if let (Some(i), Some(mark)) = (seq.items.as_mut(), items) {
+            self.settle(&mut i.counter, mark);
+        }
+    }
+
+    /// After a repeat counted from `mark`: the numbers inside it follow
+    /// the counts when one of them does, and the numbers after it when it
+    /// counted anything.
+    fn settle(&mut self, counter: &mut Counter<Self::N>, mark: Mark<Self::N>) {
+        if counter.follows && !mark.follows {
+            for &s in counter.numbered.get(mark.start..).unwrap_or_default() {
+                self.mark_counted(s);
+            }
+        }
+        if counter.known != mark.known || counter.before != mark.before {
+            counter.follows = true;
+        }
+    }
+
+    /// Wire `s`, a section's or an equation's `number`, as the next number
+    /// `counter` gives, and count it, behind `gate`, made where `k` is.
+    fn take_number(
+        &mut self,
+        counter: &mut Counter<Self::N>,
+        s: Self::N,
+        gate: Option<Self::N>,
+        k: Self::C,
+    ) {
+        self.set_number(s, counter);
+        counter.numbered.push(s);
+        self.advance(counter, gate, k);
+    }
+
+    /// Number the equations inside `c`, in document order, through every
+    /// container, repeat and choice (ADR 0044, amended), each behind the
+    /// cases around it. A copy's number is its original's: only an
+    /// element's own is wired.
+    fn number_equations(
+        &mut self,
+        c: Self::C,
+        gate: Option<Self::N>,
+        counter: &mut Counter<Self::N>,
+    ) {
+        for k in self.children_of(c) {
+            let ty = self.type_of(k);
+            match ty.structure_kind() {
+                Some(StructureKind::Gate { .. }) => {
+                    let g = self.gate_through(gate, k);
+                    self.number_equations(k, g, counter);
+                }
+                Some(StructureKind::Repeat { .. }) => {
+                    self.equations_through_repeat(k, gate, counter)
+                }
+                Some(StructureKind::Transparent { .. }) if self.follows_counts_of(k) => {
+                    self.equations_through_repeat(k, gate, counter)
+                }
+                kind => {
+                    // A build numbers what a load-time choice's picks hold,
+                    // and what follows them by how many they hold.
+                    if matches!(kind, Some(StructureKind::Transparent { .. }))
+                        && self.picks_at_load(k)
+                    {
+                        counter.varies = true;
+                    }
+                    let number = ty.aggregate_prop(AggOp::Count, Collection::Equations);
+                    if let Some(number) = number.filter(|_| self.is_own(k)) {
+                        let s = self.port(k, number);
+                        if self.equation_numbered(k) {
+                            self.take_number(counter, s, gate, k);
+                        } else {
+                            // Not numbered: no number, and not counted.
+                            self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                        }
+                    }
+                    self.number_equations(k, gate, counter);
+                }
+            }
+        }
+    }
+
+    /// Number the equations inside repeat (or collect from repeats) `r`,
+    /// as [`Self::number_through_repeat`] numbers sections.
+    fn equations_through_repeat(
+        &mut self,
+        r: Self::C,
+        gate: Option<Self::N>,
+        counter: &mut Counter<Self::N>,
+    ) {
+        let mark = Mark::of(counter);
+        let varies = std::mem::replace(&mut counter.varies, true);
+        self.number_equations(r, gate, counter);
+        counter.varies = varies;
+        self.settle(counter, mark);
+    }
+
+    /// Whether equation `k` is numbered: a `<men>` always, an `<mrow>` by
+    /// its constant `numbered`.
+    fn equation_numbered(&self, k: Self::C) -> bool {
+        self.type_of(k)
+            .prop_index("numbered")
+            .is_none_or(|p| self.flag_on(k, p))
+    }
+
+    /// Count one more item in `counter`, behind `gate`, made where `k` is.
+    fn advance(&mut self, counter: &mut Counter<Self::N>, gate: Option<Self::N>, k: Self::C) {
+        match gate {
+            None => counter.known += 1.0,
+            Some(g) => {
+                counter.before = Some(match counter.before {
+                    None => g,
+                    Some(b) => self.op_at(k, OpSpec::Add, vec![b, g]),
+                })
+            }
+        }
+    }
+}
