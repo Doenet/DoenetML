@@ -11,7 +11,12 @@ import type {
     FlatPathPart,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { CellsBridge, RendererAction } from "./bridge";
+import {
+    type CellsBridge,
+    type DisplayFlags,
+    type RendererAction,
+    SHOW_EVERYTHING,
+} from "./bridge";
 import {
     type CellsLoadOptions,
     cellsCoreGeneration,
@@ -71,6 +76,8 @@ export class CellsSession {
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
+    /** The host's display flags, which every load's bridge applies. */
+    _display: DisplayFlags = SHOW_EVERYTHING;
     /** The host's locale and catalogs, from `initialize`. */
     _localeData: LocaleData | undefined = undefined;
     /** The words the latest load was given (`cellsWords`). */
@@ -83,14 +90,17 @@ export class CellsSession {
      */
     initialize({
         readOnly = false,
+        display = SHOW_EVERYTHING,
         localeData,
         ...options
     }: Omit<CellsLoadOptions, "seed" | "words"> & {
         readOnly?: boolean;
+        display?: DisplayFlags;
         localeData?: LocaleData;
     }) {
         this._load = options;
         this._readOnly = readOnly;
+        this._display = display;
         this._localeData = localeData;
     }
 
@@ -123,6 +133,7 @@ export class CellsSession {
             this._generation = cellsCoreGeneration();
             if (this._readOnly) bridge.setReadOnly(true);
             bridge.autoSubmit = this._load.autoSubmit ?? false;
+            bridge.display = this._display;
             bridge.words = words.bridge;
             return bridge.flatDast();
         });

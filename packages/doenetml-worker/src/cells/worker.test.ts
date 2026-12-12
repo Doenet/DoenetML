@@ -18,7 +18,7 @@ vi.hoisted(() => {
     realm.addEventListener ??= () => {};
 });
 
-const { CellsCoreWorker, STATE_REPORT_DELAY_MS, attemptsCap } =
+const { CellsCoreWorker, STATE_REPORT_DELAY_MS, attemptsCap, displayFlags } =
     await import("./worker");
 
 beforeAll(async () => {
@@ -398,5 +398,109 @@ describe("the host's behavior flags", () => {
         expect(reports).toHaveLength(1);
         expect(reports[0].state.onSubmission).toBe(true);
         expect(reports[0].score).toBe(1);
+    });
+});
+
+describe("the host's display flags", () => {
+    const SOURCE = `<booleanInput name="b"/>
+<answer name="a"><award><when>$b</when></award></answer>
+<feedback condition="$b"><p>feedback-text</p></feedback>
+<hint><p>hint-text</p></hint>
+<solution><p>solution-text</p></solution>`;
+
+    async function loaded(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const of = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name);
+        return { worker, root, of };
+    }
+
+    /** Check the box and submit: what the renderers are sent. */
+    async function answerCorrectly(worker: any, of: (n: string) => any) {
+        const sent = [
+            await worker.dispatchAction({
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: of("booleanInput").data.id,
+                args: { boolean: true },
+            }),
+            await worker.submitAllAnswers(),
+        ];
+        return JSON.stringify(sent);
+    }
+
+    it("sends everything with the default flags", async () => {
+        const { worker, root, of } = await loaded({});
+        const text = JSON.stringify(root);
+        expect(text).toContain("hint-text");
+        expect(text).toContain("solution-text");
+        expect(of("answer").data.props).toHaveProperty("creditAchieved");
+        const updates = await answerCorrectly(worker, of);
+        expect(updates).toContain("feedback-text");
+        expect(updates).toContain('"creditAchieved":1');
+    });
+
+    it("withholds the credit with showCorrectness false", async () => {
+        const { worker, of } = await loaded({ showCorrectness: false });
+        expect(of("answer").data.props).not.toHaveProperty("creditAchieved");
+        expect(of("answer").data.props.showCorrectness).toBe(false);
+        expect(of("booleanInput").data.props).not.toHaveProperty(
+            "creditAchieved",
+        );
+        const updates = await answerCorrectly(worker, of);
+        expect(updates).not.toContain("creditAchieved");
+        expect(updates).not.toContain('"justSubmitted":true');
+        // The core still grades: the score is the host's.
+        expect(worker._cells.credits()?.score).toBe(1);
+    });
+
+    it("withholds feedback with showFeedback false", async () => {
+        const { worker, root, of } = await loaded({ showFeedback: false });
+        expect(of("feedback")).toBeUndefined();
+        const updates = await answerCorrectly(worker, of);
+        expect(JSON.stringify(root) + updates).not.toContain("feedback-text");
+    });
+
+    it("withholds hints with showHints false", async () => {
+        const { root, of } = await loaded({ showHints: false });
+        expect(of("hint")).toBeUndefined();
+        expect(JSON.stringify(root)).not.toContain("hint-text");
+    });
+
+    it("withholds solutions in mode none, and shows them open in mode displayed", async () => {
+        const none = await loaded({ solutionDisplayMode: "none" });
+        expect(none.of("solution")).toBeUndefined();
+        expect(JSON.stringify(none.root)).not.toContain("solution-text");
+
+        const shown = await loaded({ solutionDisplayMode: "displayed" });
+        expect(shown.of("solution").data.props).toMatchObject({
+            open: true,
+            canBeClosed: false,
+        });
+        expect(JSON.stringify(shown.root)).toContain("solution-text");
+    });
+
+    it("reads the flags as the JavaScript core's defaults", () => {
+        expect(displayFlags({})).toEqual({
+            showCorrectness: true,
+            showFeedback: true,
+            showHints: true,
+            solutionDisplayMode: "button",
+        });
+        expect(
+            displayFlags({
+                showCorrectness: false,
+                showFeedback: false,
+                showHints: false,
+                solutionDisplayMode: "none",
+            }),
+        ).toEqual({
+            showCorrectness: false,
+            showFeedback: false,
+            showHints: false,
+            solutionDisplayMode: "none",
+        });
     });
 });
