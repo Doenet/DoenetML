@@ -4,6 +4,7 @@
  * moves a newer one has superseded. The cells core's own worker
  * (`./worker.ts`) serves the renderer through one.
  */
+import type { LocaleData } from "@doenet/i18n";
 import type { DastRoot } from "@doenet/parser";
 import type {
     ActionResponse,
@@ -19,6 +20,7 @@ import {
     takeCellsPanicMessage,
 } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
+import { cellsWords, type CellsWords } from "./words";
 
 /** Renderer actions that say where something is, not how far it moved: a
  * later one makes an earlier one that has not run yet pointless. */
@@ -69,6 +71,10 @@ export class CellsSession {
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
+    /** The host's locale and catalogs, from `initialize`. */
+    _localeData: LocaleData | undefined = undefined;
+    /** The words the latest load was given (`cellsWords`). */
+    words: CellsWords | undefined = undefined;
 
     /**
      * Load as variant `variant` (ADR 0085) and restore `state`, a state
@@ -77,10 +83,15 @@ export class CellsSession {
      */
     initialize({
         readOnly = false,
+        localeData,
         ...options
-    }: Omit<CellsLoadOptions, "seed"> & { readOnly?: boolean }) {
+    }: Omit<CellsLoadOptions, "seed" | "words"> & {
+        readOnly?: boolean;
+        localeData?: LocaleData;
+    }) {
         this._load = options;
         this._readOnly = readOnly;
+        this._localeData = localeData;
     }
 
     setSource(dast: DastRoot) {
@@ -96,9 +107,15 @@ export class CellsSession {
         }
         this.free();
         const dast = this._dast;
+        // The document's language is the root `<document lang>`, else the
+        // host's; a locale change is a new load (the core's words are an
+        // input of its compile).
+        const words = cellsWords(dast, this._localeData);
+        this.words = words;
         const options: CellsLoadOptions = {
             ...this._load,
             variant: variantIndex ?? this._load.variant,
+            words: words.core,
         };
         return this._recovering(async () => {
             const bridge = await loadCellsDocument(dast, options);
@@ -106,6 +123,7 @@ export class CellsSession {
             this._generation = cellsCoreGeneration();
             if (this._readOnly) bridge.setReadOnly(true);
             bridge.autoSubmit = this._load.autoSubmit ?? false;
+            bridge.words = words.bridge;
             return bridge.flatDast();
         });
     }
