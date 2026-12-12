@@ -159,6 +159,36 @@
             }
         },
         {
+            "principle": "TYPES-2.2",
+            "name": "a response from a conditional whose cases are all maths is a math, decided at load",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name=\"a\"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend=\"$a.currentResponse\"/></p>",
+            "expect": {
+                "shows": "[false] y [answer] y",
+                "diagnostics": []
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] x [answer] x",
+                        "diagnostics": []
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2646",
+                    "reason": "`$a.currentResponse` is `e0091` at the `<text extend>`, a type the DoenetML decides"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer"
+                }
+            }
+        },
+        {
             "principle": "TYPES-2.3",
             "name": "responses of two types in places known only as the document runs: the reference is the error",
             "doenetML": "<mathInput name=\"mi\"/><textInput name=\"ti\"/><answer name=\"a\"><award><when><repeat for=\"1 2\" valueName=\"v\"><math isResponse>$v$mi</math></repeat><text isResponse>$ti</text></when></award></answer><p>$a.currentResponses</p>",
