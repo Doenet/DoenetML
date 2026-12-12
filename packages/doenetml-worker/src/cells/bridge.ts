@@ -302,6 +302,23 @@ export class CellsBridge {
         return this._idByComponent.get(c) ?? -1;
     }
 
+    /** The document's credit and each answer's, in document order: their
+     * `creditAchieved` props. */
+    credits(): { score: number; answerCredits: number[] } {
+        this.table.sync();
+        const credit = (c: number) => {
+            const cells = this.core.prop_cells(c, "creditAchieved");
+            return cells.length > 0 ? this.table.value(cells[0]) : 0;
+        };
+        const answerCredits: number[] = [];
+        for (let c = 0; c < this.table.length; c++) {
+            if (this.table.componentType(c) === "answer") {
+                answerCredits.push(credit(c));
+            }
+        }
+        return { score: credit(this.table.root()), answerCredits };
+    }
+
     /** Submit every answer, one tick each. */
     submitAllAnswers(): ActionResponse {
         const payload: Record<number, ElementUpdate> = {};
