@@ -164,7 +164,7 @@ impl Emit<'_> {
                 pooled_at.push((slot, at));
             }
         }
-        let n_out = |s: usize| match self.x.sources[s] {
+        let n_out = |s: usize| match &self.x.sources[s] {
             BuiltSource::Op(spec, ..) => spec.n_out(),
             _ => 1,
         };
@@ -371,7 +371,7 @@ impl Emit<'_> {
         let mut folded = Vec::with_capacity(fold_defs.len());
         for &s in derived_defs.iter().chain(&fold_defs) {
             let (planned, start, count) = match &self.x.sources[s] {
-                BuiltSource::Op(op, start, count) => (*op, *start, *count),
+                BuiltSource::Op(op, start, count) => (**op, *start, *count),
                 _ => unreachable!(),
             };
             bound.clear();
@@ -723,15 +723,19 @@ impl Emit<'_> {
         if let Some(&h) = memo.get(&root) {
             return h;
         }
-        let h = match self.x.sources[root.index()] {
-            BuiltSource::Const(h) if !h.is_nan() => Some(Handle::from_value(h)),
-            BuiltSource::Op(
+        let source = match &self.x.sources[root.index()] {
+            BuiltSource::Const(h) => Shaped::Const(*h),
+            BuiltSource::Op(op, start, _) => Shaped::Op(**op, *start),
+            _ => Shaped::Other,
+        };
+        let h = match source {
+            Shaped::Const(h) if !h.is_nan() => Some(Handle::from_value(h)),
+            Shaped::Op(
                 PlannedOp::Template {
                     template,
                     blank: false,
                     ..
                 },
-                _,
                 _,
             ) => {
                 let tree = rebind(&self.x.sym_templates[template.index()], slot_to_cell);
@@ -741,12 +745,12 @@ impl Emit<'_> {
                     Some(self.x.engine.import(&tree))
                 }
             }
-            BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start, _) => {
+            Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 self.constant_shape(input, slot_to_cell, memo)
                     .map(|h| self.x.engine.derivative(h, "x"))
             }
-            BuiltSource::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start, _) => {
+            Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 match self.const_symbol(self.x.op_inputs[start.index() + 1]) {
                     Some(var) => self
@@ -925,6 +929,14 @@ impl Emit<'_> {
 }
 
 /// A template with its slot leaves replaced by cells.
+/// What `constant_shape` reads of a slot's source, copied out of the
+/// build's sources so the engine can be used while matching on it.
+enum Shaped {
+    Const(f64),
+    Op(PlannedOp, OpInputIdx),
+    Other,
+}
+
 fn rebind(t: &Tree<SlotId>, slot_to_cell: &[CellIdx]) -> Tree<CellIdx> {
     t.map_leaves(|s| slot_to_cell[s.index()])
 }
