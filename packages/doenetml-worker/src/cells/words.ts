@@ -1,0 +1,150 @@
+/**
+ * The words of the document's language (#2945).
+ *
+ * The cells core holds no translated text (its ADR 0001, amended). The
+ * words it makes into the document, a section's name in its automatic
+ * title, it takes at load as `words`: `@doenet/i18n`'s messages rendered
+ * here, keyed by message id. A message that composes other text comes as
+ * a template per variant, rendered with private-use placeholders for its
+ * arguments, which the core fills in (`cells_core::words`).
+ *
+ * The bridge's own words, the ones no prop of the core holds (a
+ * division's cross-reference label, a solution's toggle), are rendered
+ * here too, from the same catalog.
+ *
+ * The language is the root `<document lang>`, else the host's locale
+ * (`initialize`'s `localeData`), as the JavaScript core resolves it. A
+ * nested `<document lang>` is not read: its subtree shows the root's
+ * words. A locale change is a new load.
+ */
+import {
+    createTranslatorFromLocaleData,
+    resolveDocumentLocale,
+    type LocaleData,
+    type Translator,
+} from "@doenet/i18n";
+import type { DastRoot } from "@doenet/parser";
+
+/** Stands for the name in a template (`cells_core::words::NAME`). */
+export const NAME = "";
+/** Stands for the number in a template (`cells_core::words::NUMBER`). */
+export const NUMBER = "";
+
+/** The section words the core takes, by the tag they name. Written out one
+ * call per word, so `lint:i18n` sees each key. */
+const SECTION_NAMES: Record<string, (t: Translator) => string> = {
+    activity: (t) => t("section-name.activity", undefined, "Activity"),
+    definition: (t) => t("section-name.definition", undefined, "Definition"),
+    example: (t) => t("section-name.example", undefined, "Example"),
+    exercise: (t) => t("section-name.exercise", undefined, "Exercise"),
+    exercises: (t) => t("section-name.exercises", undefined, "Exercises"),
+    note: (t) => t("section-name.note", undefined, "Note"),
+    objectives: (t) => t("section-name.objectives", undefined, "Objectives"),
+    paragraphs: (t) => t("section-name.paragraphs", undefined, "Paragraphs"),
+    part: (t) => t("section-name.part", undefined, "Part"),
+    problem: (t) => t("section-name.problem", undefined, "Problem"),
+    problems: (t) => t("section-name.problems", undefined, "Problems"),
+    question: (t) => t("section-name.question", undefined, "Question"),
+    section: (t) => t("section-name.section", undefined, "Section"),
+    task: (t) => t("section-name.task", undefined, "Task"),
+    theorem: (t) => t("section-name.theorem", undefined, "Theorem"),
+};
+
+/** The bridge's words for the divisions the core does not title. */
+const BRIDGE_NAMES: Record<string, (t: Translator) => string> = {
+    aside: (t) => t("section-name.aside", undefined, "Aside"),
+    proof: (t) => t("section-name.proof", undefined, "Proof"),
+    solution: (t) => t("section-name.solution", undefined, "Solution"),
+};
+
+/** The parts of an automatic title the core asks a template for. */
+const TITLE_PARTS = ["name", "number", "name-number"] as const;
+
+/** The words of one load: the core's, by message id, and the bridge's, by
+ * tag. Both are empty in English. */
+export type CellsWords = {
+    /** The language they are in. */
+    locale: string;
+    /** For the core's `words`: message id to rendered message. */
+    core: Record<string, string>;
+    /** For the bridge: a division's tag to its word. */
+    bridge: Record<string, string>;
+};
+
+/** The root `<document>`'s `lang`, read as the core reads a primitive
+ * attribute: one text child, its name in any case. */
+export function documentLang(dast: DastRoot): string | undefined {
+    const document = dast.children.find(
+        (child) => child.type === "element" && child.name === "document",
+    );
+    if (document?.type !== "element") return undefined;
+    const attributes = document.attributes ?? {};
+    const name = Object.keys(attributes).find(
+        (n) => n.toLowerCase() === "lang",
+    );
+    const children = name === undefined ? [] : attributes[name].children;
+    if (children.length !== 1 || children[0].type !== "text") {
+        return undefined;
+    }
+    return children[0].value.trim() || undefined;
+}
+
+/** Whether a template renders each placeholder at most once and holds no
+ * other private-use character the core reserves; the core refuses one
+ * that does not, and this keeps such a word from reaching it. */
+function readable(text: string, template: boolean): boolean {
+    const counts = new Map<string, number>();
+    for (const c of text) {
+        const code = c.codePointAt(0)!;
+        if (code < 0xe000 || code > 0xe0ff) continue;
+        if (!template || (c !== NAME && c !== NUMBER)) return false;
+        counts.set(c, (counts.get(c) ?? 0) + 1);
+    }
+    return [...counts.values()].every((n) => n === 1);
+}
+
+/**
+ * The words for a document in `dast`'s language, from the catalogs in
+ * `localeData`; empty in English, which the core and the bridge hold.
+ */
+export function cellsWords(
+    dast: DastRoot,
+    localeData: LocaleData | undefined,
+): CellsWords {
+    const locale = resolveDocumentLocale(
+        documentLang(dast),
+        localeData?.locale,
+    );
+    const words: CellsWords = { locale, core: {}, bridge: {} };
+    if (locale.split("-")[0].toLowerCase() === "en") return words;
+    const t = createTranslatorFromLocaleData(
+        localeData ?? { locale, resources: {} },
+        locale,
+    );
+    for (const [tag, word] of Object.entries(SECTION_NAMES)) {
+        const text = word(t);
+        if (readable(text, false)) {
+            words.core[`section-name.${tag}`] = text;
+            words.bridge[tag] = text;
+        }
+    }
+    // A subsection is called a section, at every depth, as in the core.
+    if (words.bridge.section !== undefined) {
+        words.bridge.subsection = words.bridge.section;
+        words.bridge.subsubsection = words.bridge.section;
+    }
+    for (const parts of TITLE_PARTS) {
+        const template = t(
+            "section-title-prefix",
+            { parts, sectionName: NAME, sectionNumber: NUMBER },
+            "",
+        );
+        if (template !== "" && readable(template, true)) {
+            words.core[`section-title-prefix[${parts}]`] = template;
+        }
+    }
+    for (const [tag, word] of Object.entries(BRIDGE_NAMES)) {
+        words.bridge[tag] = word(t);
+    }
+    return words;
+}

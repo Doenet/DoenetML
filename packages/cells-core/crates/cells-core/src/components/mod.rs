@@ -1692,7 +1692,9 @@ mod tests {
         // collect's items a `<count>` adds.
         // #2937 added `host_attempts_cap`, the host's `maxNumAttempts`
         // flag, which a section-wide check work's limit is under.
-        const PLAN_CTX_METHODS: usize = 66;
+        // #2945 added `host_word`, a word of the document's language the
+        // host gave the load (a section's name and title template).
+        const PLAN_CTX_METHODS: usize = 67;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
