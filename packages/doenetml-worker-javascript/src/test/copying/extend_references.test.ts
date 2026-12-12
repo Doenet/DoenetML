@@ -365,9 +365,12 @@ describe("Extend and references tests @group2", async () => {
         ).eq("\\left( 1, 2 \\right)");
     }
 
-    it("extend props, dot notation", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "extend props, dot notation",
+        { tags: principle("PROPERTIES-1.1", "PROPERTIES-2.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <math name="x" displayBlanks="false" hide>x</math>
     <boolean name="mr" extend="$x.displayBlanks"/>
 
@@ -382,10 +385,11 @@ describe("Extend and references tests @group2", async () => {
     <coords name="cA2" extend="$A2.coords"/>
     <text name="l2" extend="$cA2.latex"/>
     `,
-        });
+            });
 
-        await check_copy_props(core, resolvePathToNodeIdx);
-    });
+            await check_copy_props(core, resolvePathToNodeIdx);
+        },
+    );
 
     async function test_copy_prop_updatable(
         core,
@@ -4766,10 +4770,15 @@ describe("Extend and references tests @group2", async () => {
     );
 
     it(
-        "dot and array notation, chaining, references (PROPERTIES-1.1, NAMES-1.3, LISTS-2.3)",
+        "dot and array notation, chaining, references (PROPERTIES-1.1, PROPERTIES-1.3, NAMES-1.3, LISTS-2.3)",
         {
             tags: [
-                ...principle("PROPERTIES-1.1", "NAMES-1.3", "LISTS-2.3"),
+                ...principle(
+                    "PROPERTIES-1.1",
+                    "PROPERTIES-1.3",
+                    "NAMES-1.3",
+                    "LISTS-2.3",
+                ),
                 "changed",
             ],
         },
@@ -4980,7 +4989,7 @@ describe("Extend and references tests @group2", async () => {
                     ).eq(`＿`);
                 }
 
-                // A property after a point's property is the value's (D19)
+                // A property after a point's property is the value's (PROPERTIES-1.3)
                 expect(
                     cleanLatex(
                         stateVariables[await resolvePathToNodeIdx("p36")]

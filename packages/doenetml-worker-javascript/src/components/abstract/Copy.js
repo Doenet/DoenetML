@@ -986,7 +986,8 @@ export default class Copy extends CompositeComponent {
             },
         };
 
-        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`, D19):
+        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`,
+        // PROPERTIES-1.3):
         // for a source on which the whole path is not one property, the
         // first step read alone (`chainPrefix`), and the chain read a step
         // at a time when it names something (`propertyChainOf`). Only then:
@@ -2846,7 +2847,7 @@ export default class Copy extends CompositeComponent {
         let link = await component.stateValues.link;
         const withState = !link && (await component.stateValues.copyWithState);
 
-        // A deep property chain (`$Q.x.latex`, D19) is read a step at a
+        // A deep property chain (`$Q.x.latex`, PROPERTIES-1.3) is read a step at a
         // time, by references this copy makes (`propertyChainReplacements`)
         if (!heldCase && propName === PROPERTY_CHAIN) {
             const results = propertyChainReplacements({
@@ -4829,7 +4830,7 @@ async function diagnosticForUnusedIndex({
     // of a component of that type does (`$w.xs` of a `<math>`,
     // `doenet-w0104`), not an index left over (D59, Doenet/DoenetML#2699
     // item 6); so does one with more steps after it (`$pl[2].bad.latex`,
-    // D19).
+    // PROPERTIES-1.3).
     const entryType = sourceClass?.listEntryComponentType;
     const unresolvedPath = await component.stateValues.unresolvedPath;
     const propName = unresolvedPath?.[1]?.name;
@@ -5145,7 +5146,7 @@ export async function replacementFromProp({
                 // (`$pl[5].coords.latex`), or an index after a property of
                 // one (`$pl[5].coords[1]`, D80), whose entry is past the end
                 // names nothing, silently, as `$pl[5].coords` does (#1499,
-                // D19).
+                // PROPERTIES-1.3).
                 const entryType =
                     components[replacementSource.componentIdx]?.constructor
                         .listEntryComponentType;
@@ -5222,7 +5223,8 @@ export async function replacementFromProp({
             // line through two points), names nothing as that step alone
             // does (`$l.points[3]`): silent, as an index past an end that
             // can change is (NAMES-1.3). One whose first step names something
-            // is read a step at a time (`propertyChainReplacements`, D19).
+            // is read a step at a time (`propertyChainReplacements`,
+            // PROPERTIES-1.3).
             // One whose first step is a list (`$r[1].P.xs.text`, a list the
             // load could not see, D59) is not a chain, and is reported as
             // before.
@@ -5253,7 +5255,7 @@ export async function replacementFromProp({
             // A step of a chain that names nothing (`$Q.bad.x`, and `bad` of
             // `$Q.x.bad.y`, read on the math `$Q.x` gives) gets the warning
             // and suggestion a single property gets (`$Q.bad`,
-            // `reportMissingProperty`; D19, DIAGNOSTICS-2.7), naming the reference as
+            // `reportMissingProperty`; PROPERTIES-1.3, DIAGNOSTICS-2.7), naming the reference as
             // written. What follows a composite may be a name it does not
             // hold now (`pathStartsWithProperty` unset), reported as before.
             else if (
