@@ -72,7 +72,8 @@ Two more labels appear:
 Every principle has the same parts, in this order. The ids and families are in place (December
 2026); the principles take this form one family at a time, as the decisions behind them are folded
 in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](types.md) the
-second, [attributes.md](attributes.md) the third and [properties.md](properties.md) the fourth:
+second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth and
+[placement.md](placement.md) the fifth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written

@@ -361,8 +361,11 @@ describe("copy and copyWithState @group3", () => {
         });
     });
 
-    it("copyWithState of a module: a module attribute reaching a nested choice keeps the carried choices, with a warning", async () => {
-        const doc = await loaded(`
+    it(
+        "copyWithState of a module: a module attribute reaching a nested choice keeps the carried choices, with a warning",
+        { tags: principle("PLACEMENT-1.3") },
+        async () => {
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><integer name="k">2</integer></moduleAttributes>
@@ -376,22 +379,23 @@ describe("copy and copyWithState @group3", () => {
 <module name="mw" copyWithState="$m1" k="4"/>
 <module name="mc" copy="$m1" k="4"/>
 `);
-        const source = (await doc.sv("m1.picks")).text;
-        expect(source.split(", ").length).eq(2);
-        // the carried choices win, and `k` takes the written value
-        expect((await doc.sv("mw.picks")).text).eq(source);
-        expect((await doc.sv("mw.kp")).text).eq("4");
-        // a copy chooses again
-        expect((await doc.sv("mc.picks")).text.split(", ").length).eq(4);
+            const source = (await doc.sv("m1.picks")).text;
+            expect(source.split(", ").length).eq(2);
+            // the carried choices win, and `k` takes the written value
+            expect((await doc.sv("mw.picks")).text).eq(source);
+            expect((await doc.sv("mw.kp")).text).eq("4");
+            // a copy chooses again
+            expect((await doc.sv("mc.picks")).text.split(", ").length).eq(4);
 
-        const warnings = doc
-            .diagnostics()
-            .warnings.filter((w: any) => w.code === "doenet-w0186");
-        expect(warnings.length).eq(1);
-        expect(warnings[0].args.attribute).eq("k");
-        expect(warnings[0].position.start.line).eq(10);
-        expect(doc.diagnostics().errors).eqls([]);
-    });
+            const warnings = doc
+                .diagnostics()
+                .warnings.filter((w: any) => w.code === "doenet-w0186");
+            expect(warnings.length).eq(1);
+            expect(warnings[0].args.attribute).eq("k");
+            expect(warnings[0].position.start.line).eq(10);
+            expect(doc.diagnostics().errors).eqls([]);
+        },
+    );
 
     it("copyWithState of a module: a module attribute reaching a nested choice through a number list keeps the carried choices", async () => {
         const doc = await loaded(`
@@ -656,8 +660,11 @@ describe("copy and copyWithState @group3", () => {
         }
     });
 
-    it("each copy of a module draws its own values", async () => {
-        const doc = await loaded(`
+    it(
+        "each copy of a module draws its own values",
+        { tags: principle("PLACEMENT-1.3") },
+        async () => {
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <p name="v"><selectFromSequence from="1" to="1000000" /></p>
@@ -667,10 +674,11 @@ describe("copy and copyWithState @group3", () => {
 <module name="b" copy="$m"/>
 <module name="c" copyWithState="$a"/>
 `);
-        const a = (await doc.sv("a.v")).text;
-        expect((await doc.sv("b.v")).text).not.eq(a);
-        expect((await doc.sv("c.v")).text).eq(a);
-    });
+            const a = (await doc.sv("a.v")).text;
+            expect((await doc.sv("b.v")).text).not.eq(a);
+            expect((await doc.sv("c.v")).text).eq(a);
+        },
+    );
 
     it("a copy of a copyWithState starts as its source was written, through a reload", async () => {
         const doc = await loaded(`

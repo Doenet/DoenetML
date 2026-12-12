@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -62,119 +63,159 @@ describe("Content-transparent composites inside typed containers @group2", () =>
             .numbers;
     }
 
-    it("<group> inside <math>", async () => {
-        expect(
-            await mathValueOf(
-                `<math name="m">1 + <group>2 3</group></math>`,
-                "m",
-            ),
-        ).eq("1 + 2 * 3");
-    });
+    it(
+        "<group> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueOf(
+                    `<math name="m">1 + <group>2 3</group></math>`,
+                    "m",
+                ),
+            ).eq("1 + 2 * 3");
+        },
+    );
 
-    it("<group> inside <numberList>", { tags: ["internal"] }, async () => {
-        expect(
-            await numbersOf(
-                `<numberList name="nl"><group><number>1</number><number>2</number></group> 5</numberList>`,
-                "nl",
-            ),
-        ).eqls([1, 2, 5]);
-    });
-
-    it("<repeat> inside <math>", async () => {
-        expect(
-            await mathValueAndMismatches(
-                `<math name="m"><repeat for="1 2 3" valueName="v">$v</repeat></math>`,
-                "m",
-            ),
-        ).eqls({ value: "＿", mismatches: 1 });
-        expect(
-            await mathValueAndMismatches(
-                `<math name="m">(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>`,
-                "m",
-            ),
-        ).eqls({ value: "(1, 2, 3)", mismatches: 0 });
-    });
-
-    it("<repeatForSequence> inside <math>", async () => {
-        expect(
-            await mathValueAndMismatches(
-                `<math name="m"><repeatForSequence to="2" valueName="v">$v</repeatForSequence></math>`,
-                "m",
-            ),
-        ).eqls({ value: "＿", mismatches: 1 });
-        expect(
-            await mathValueAndMismatches(
-                `<math name="m">(<repeatForSequence to="2" valueName="v">$v</repeatForSequence>)</math>`,
-                "m",
-            ),
-        ).eqls({ value: "(1, 2)", mismatches: 0 });
-    });
-
-    it("<select> inside <math>", async () => {
-        expect(
-            await mathValueOf(
-                `<math name="m"><select><option><math>1</math></option></select></math>`,
-                "m",
-            ),
-        ).eq("1");
-    });
-
-    it("<module> inside <math>", async () => {
-        expect(
-            await mathValueOf(
-                `<math name="m"><module><math>1</math></module></math>`,
-                "m",
-            ),
-        ).eq("1");
-    });
-
-    it("<shuffle> inside <numberList>", { tags: ["internal"] }, async () => {
-        // Order is by definition unpredictable; what the schema mark asserts is
-        // that all three numbers reach the `<numberList>`.
-        expect(
-            [
-                ...(await numbersOf(
-                    `<numberList name="nl"><shuffle>1 2 3</shuffle></numberList>`,
+    it(
+        "<group> inside <numberList>",
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
+        async () => {
+            expect(
+                await numbersOf(
+                    `<numberList name="nl"><group><number>1</number><number>2</number></group> 5</numberList>`,
                     "nl",
-                )),
-            ].sort(),
-        ).eqls([1, 2, 3]);
-    });
+                ),
+            ).eqls([1, 2, 5]);
+        },
+    );
 
-    it("<sort> inside <numberList>", { tags: ["internal"] }, async () => {
-        expect(
-            await numbersOf(
-                `<numberList name="nl"><sort>3 1 2</sort></numberList>`,
-                "nl",
-            ),
-        ).eqls([1, 2, 3]);
-    });
+    it(
+        "<repeat> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueAndMismatches(
+                    `<math name="m"><repeat for="1 2 3" valueName="v">$v</repeat></math>`,
+                    "m",
+                ),
+            ).eqls({ value: "＿", mismatches: 1 });
+            expect(
+                await mathValueAndMismatches(
+                    `<math name="m">(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>`,
+                    "m",
+                ),
+            ).eqls({ value: "(1, 2, 3)", mismatches: 0 });
+        },
+    );
 
-    it("<collect> inside <math>", async () => {
-        expect(
-            await mathValueAndMismatches(
-                `<graph name="g"><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+    it(
+        "<repeatForSequence> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueAndMismatches(
+                    `<math name="m"><repeatForSequence to="2" valueName="v">$v</repeatForSequence></math>`,
+                    "m",
+                ),
+            ).eqls({ value: "＿", mismatches: 1 });
+            expect(
+                await mathValueAndMismatches(
+                    `<math name="m">(<repeatForSequence to="2" valueName="v">$v</repeatForSequence>)</math>`,
+                    "m",
+                ),
+            ).eqls({ value: "(1, 2)", mismatches: 0 });
+        },
+    );
+
+    it(
+        "<select> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueOf(
+                    `<math name="m"><select><option><math>1</math></option></select></math>`,
+                    "m",
+                ),
+            ).eq("1");
+        },
+    );
+
+    it(
+        "<module> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueOf(
+                    `<math name="m"><module><math>1</math></module></math>`,
+                    "m",
+                ),
+            ).eq("1");
+        },
+    );
+
+    it(
+        "<shuffle> inside <numberList>",
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
+        async () => {
+            // Order is by definition unpredictable; what the schema mark asserts is
+            // that all three numbers reach the `<numberList>`.
+            expect(
+                [
+                    ...(await numbersOf(
+                        `<numberList name="nl"><shuffle>1 2 3</shuffle></numberList>`,
+                        "nl",
+                    )),
+                ].sort(),
+            ).eqls([1, 2, 3]);
+        },
+    );
+
+    it(
+        "<sort> inside <numberList>",
+        { tags: [...principle("PLACEMENT-1.1"), "internal"] },
+        async () => {
+            expect(
+                await numbersOf(
+                    `<numberList name="nl"><sort>3 1 2</sort></numberList>`,
+                    "nl",
+                ),
+            ).eqls([1, 2, 3]);
+        },
+    );
+
+    it(
+        "<collect> inside <math>",
+        { tags: principle("PLACEMENT-1.1") },
+        async () => {
+            expect(
+                await mathValueAndMismatches(
+                    `<graph name="g"><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
                  <math name="m"><collect from="$g" componentType="point" /></math>`,
-                "m",
-            ),
-        ).eqls({ value: "＿", mismatches: 1 });
-        expect(
-            await mathValueAndMismatches(
-                `<graph name="g"><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
+                    "m",
+                ),
+            ).eqls({ value: "＿", mismatches: 1 });
+            expect(
+                await mathValueAndMismatches(
+                    `<graph name="g"><point name="P">(1,2)</point><point name="Q">(3,4)</point></graph>
                  <math name="m">(<collect from="$g" componentType="point" />)</math>`,
-                "m",
-            ),
-        ).eqls({ value: "((1, 2), (3, 4))", mismatches: 0 });
-    });
+                    "m",
+                ),
+            ).eqls({ value: "((1, 2), (3, 4))", mismatches: 0 });
+        },
+    );
 
-    it("<setup> contributes nothing inside <math>", async () => {
-        expect(
-            await mathValueOf(
-                `<math name="m">1+<setup><number name="n">5</number></setup>2</math>`,
-                "m",
-            ),
-        ).eq("1 + 2");
-    });
+    it(
+        "<setup> contributes nothing inside <math>",
+        { tags: principle("PLACEMENT-1.1", "PLACEMENT-1.4") },
+        async () => {
+            expect(
+                await mathValueOf(
+                    `<math name="m">1+<setup><number name="n">5</number></setup>2</math>`,
+                    "m",
+                ),
+            ).eq("1 + 2");
+        },
+    );
 
     it(
         "<setup> contributes nothing inside <numberList>",
