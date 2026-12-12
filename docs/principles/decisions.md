@@ -539,7 +539,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D15. Make inversion uniform, and say when it fails
 
-**Partly folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does: a boolean one only as a `<boolean>` does). Open: #3178 (whether a refused change is reported).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does: a boolean one only as a `<boolean>` does). Left to implement: #3178 (a binding that can never write is a warning).** The rest is left for its family's fold.
 
 **Problems found** (**[probe]** for each):
 - The projection operators behave differently from each other (INTERACTION-2.3).
