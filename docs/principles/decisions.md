@@ -480,13 +480,7 @@ never finds references, only the components they stand for, once each. Changes:
 
 ## D12. Iteration state belongs to iteration k
 
-**Today** (REPEATS-1.3) reader state stays with an iteration's position, except when `exclude` changes
-or component sources change identity. In those cases everything is rebuilt and the reader's work
-is lost.
-
-**Recommendation.** Make "reader state belongs to iteration k" the rule. No test pins the loss.
-The cells core gives this for free, and it deletes most of `Repeat.js:440-686` and the exclude
-rebuild.
+**Folded into REPEATS-1.3 (a reader's work stays with an iteration's position; a change that rebuilds every iteration loses it).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D13. Accept ADR 0009's branch interface for choices?
 
@@ -904,6 +898,8 @@ passing. `extend_references.test.ts` "handle extending or copying with invalid c
 about an unrecognized tag name, not an unrelated pair, and is unaffected.
 
 ## D27. What may an index select?
+
+**Partly folded into REPEATS-1.2 (an index after a repeat selects an iteration; nested repeats take one index per level, an iteration holding one repeat passing the next index to it).** The rest is left for its family's fold.
 
 **Decided: an index never selects among a container's children. Done by #2424** (closing #2420; value half done by #2431, closing #2421).
 
@@ -2626,6 +2622,8 @@ the examples that are its tests. #2537 items 2 and 3 wait for it.
 
 ## D44. A repeat's `for` holds one type, decided at load (decided, Tier 1; done by #2600, closing #2567)
 
+**Partly folded into REPEATS-2.1 (decisions 1, 2, 4, 5 and 6, and decision 3 for a repeat's `for`). Left: #2569.** Decision 3 beyond a `for` (a `<sort>` or `<shuffle>`, and wherever else integer, number and math are compared as one type) is left for its family's fold.
+
 **Decided** (November 2026). The principle is REPEATS-2.1 in
 [repeats.md](repeats.md).
 
@@ -2709,6 +2707,8 @@ D47 decision 3:** it is a type mix with a warning, unless the author asks with
 **Folded into TYPES-1.1 (one type, from the DoenetML), TYPES-2.1 (a property's type, worked out at load), TYPES-2.2 (an answer's responses), TYPES-2.3 (an undecided type is an error at load), TYPES-2.4 (saved state) and TYPES-2.6 (plain text in a list, and a number beside a text). Left: #2646.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D46. What a type is for a list, sort, shuffle or repeat: values, objects and content (decided; Tier 1)
+
+**Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content).** The rest is left for its family's fold.
 
 **Part 2 decided** (November 2026), from the review of #2565 (PR 14 of #2509). Builds on
 LISTS-1.3 to LISTS-2.5 (D41), D44 and D45. Implementation: #2570, **done by #2599**, and for a repeat's
