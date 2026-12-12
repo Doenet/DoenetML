@@ -4,7 +4,9 @@ on:
     push:
         branches: ["main"]
     pull_request:
-        branches: ["*"]
+        # `**`, not `*`: `*` does not match a `/`, so a PR stacked on a branch
+        # such as `claude/x` would get no CI.
+        branches: ["**"]
     workflow_dispatch:
 
 concurrency:
