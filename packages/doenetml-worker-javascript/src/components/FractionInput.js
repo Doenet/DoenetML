@@ -924,7 +924,15 @@ export default class FractionComponentInput extends BaseComponent {
 
         // Each box reads its value from the parent fractionInput
         // (numerator or denominator) and routes edits back to it.
+        // Public, like a mathInput's, so that a reader of the document's
+        // properties (the headless core's `readProperties`) can see what
+        // each box holds and what was typed in it.
         stateVariableDefinitions.value = {
+            description: "The math value of this box.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "math",
+            },
             stateVariablesDeterminingDependencies: ["part"],
             returnDependencies: ({ stateValues }) => ({
                 parentComponentValue: {
@@ -959,6 +967,12 @@ export default class FractionComponentInput extends BaseComponent {
         };
 
         stateVariableDefinitions.immediateValue = {
+            description:
+                "The math value reflecting the user's in-progress edits in this box.",
+            public: true,
+            shadowingInstructions: {
+                createComponentOfType: "math",
+            },
             stateVariablesDeterminingDependencies: ["part"],
             returnDependencies: ({ stateValues }) => ({
                 parentComponentImmediateValue: {

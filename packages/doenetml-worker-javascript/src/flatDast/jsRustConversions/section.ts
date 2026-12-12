@@ -1,4 +1,4 @@
-import type { FlatDastElement } from "../CoreWorker";
+import type { FlatDastElement } from "../types";
 
 /**
  * Conversion from javascript to rust for the section component.
