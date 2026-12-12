@@ -5,11 +5,11 @@
 #   scripts/perf-gate.sh <merge-base>
 #
 # 1. The exact counts of the working tree against
-#    crates/cells-bench/perf-gate-counts.json: any difference fails.
+#    crates/cells-gate/perf-gate-counts.json: any difference fails.
 # 2. The working tree and <merge-base>, each built with this tree's
-#    harness (crates/cells-bench), timed alternately PERF_GATE_ROUNDS times
+#    harness (crates/cells-gate), timed alternately PERF_GATE_ROUNDS times
 #    (default 5) on this machine, and compared; with the fixed budgets of
-#    crates/cells-bench/perf-budgets.json and the 10k-to-40k scaling.
+#    crates/cells-gate/perf-budgets.json and the 10k-to-40k scaling.
 #
 # Both builds are release builds with thin link-time optimization: the
 # release profile's single-unit pass triples the build for a few percent
@@ -34,13 +34,23 @@ wt=$root/../.perf-gate-base
 git -C "$root" worktree remove --force "$wt" 2>/dev/null || true
 git -C "$root" worktree add --detach --quiet "$wt" "$base"
 trap 'git -C "$root" worktree remove --force "$wt"' EXIT
-rm -rf "$wt/packages/cells-core/crates/cells-bench"
-cp -r "$here/crates/cells-bench" "$wt/packages/cells-core/crates/cells-bench"
+rm -rf "$wt/packages/cells-core/crates/cells-gate"
+cp -r "$here/crates/cells-gate" "$wt/packages/cells-core/crates/cells-gate"
+# A merge base from before the gate's crate: make it a member, and, if its
+# core has no `dast-builder` feature yet, build it with `testing` (which
+# then is measured on that side too, and the comparison says so).
+if ! grep -q '"crates/cells-gate"' "$wt/packages/cells-core/Cargo.toml"; then
+  sed -i 's|"crates/cells-wasm"\]|"crates/cells-wasm", "crates/cells-gate"]|' "$wt/packages/cells-core/Cargo.toml"
+fi
+if ! grep -q '^dast-builder' "$wt/packages/cells-core/crates/cells-core/Cargo.toml"; then
+  echo "::warning::the merge base's core has no dast-builder feature; its side is built with testing"
+  sed -i 's|features = \["dast-builder"\]|features = ["testing"]|' "$wt/packages/cells-core/crates/cells-gate/Cargo.toml"
+fi
 
-gate() { (cd "$1/packages/cells-core" && CARGO_TARGET_DIR="$here/target/$2" cargo build -q --release -p cells-bench --example perf_gate); }
+gate() { (cd "$1/packages/cells-core" && CARGO_TARGET_DIR="$here/target/$2" cargo build -q --release -p cells-gate --bin perf_gate); }
 echo "building the change"; gate "$root" gate-change
-change=$here/target/gate-change/release/examples/perf_gate
-base_bin=$here/target/gate-base/release/examples/perf_gate
+change=$here/target/gate-change/release/perf_gate
+base_bin=$here/target/gate-base/release/perf_gate
 echo "building the merge base ($base)"
 if ! gate "$wt" gate-base; then
   echo "::warning::the merge base does not build with this harness; the time comparison is skipped (budgets and scaling still checked)"
@@ -48,7 +58,7 @@ if ! gate "$wt" gate-base; then
 fi
 
 status=0
-(cd "$here" && "$change" --check-counts=crates/cells-bench/perf-gate-counts.json --counts="$out/counts.json") || status=1
+(cd "$here" && "$change" --check-counts=crates/cells-gate/perf-gate-counts.json --counts="$out/counts.json") || status=1
 b=() c=()
 for r in $(seq 1 "$rounds"); do
   echo "timing round $r of $rounds"
@@ -56,5 +66,5 @@ for r in $(seq 1 "$rounds"); do
   "$change" --time="$out/change-$r.json"; c+=("$out/change-$r.json")
 done
 (IFS=,; "$change" --compare --base="${b[*]}" --change="${c[*]}" \
-  --budgets="$here/crates/cells-bench/perf-budgets.json" --counts-of="$out/counts.json") || status=1
+  --budgets="$here/crates/cells-gate/perf-budgets.json" --counts-of="$out/counts.json") || status=1
 exit $status

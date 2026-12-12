@@ -7,4 +7,5 @@ description = "Fixture helpers, the golden oracle and stats for the cells core; 
 
 [dependencies]
 cells-core = { path = "../cells-core", features = ["testing"] }
+cells-gate = { path = "../cells-gate" }
 serde_json.workspace = true
