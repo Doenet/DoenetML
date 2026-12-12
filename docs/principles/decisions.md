@@ -745,6 +745,8 @@ author was likely to want that distinction from `fixed`.
 
 ## D24. How to present repeating, choosing and grouping to authors
 
+**Partly folded into PLACEMENT-1.1 (content a tag produces appears where it is written, and each tag is taught by what it shows).** The rest is left for its family's fold.
+
 **Today.** The docs and these principles group `group`, `repeat`, `select`, `conditionalContent`,
 `collect`, `module` and others as "composites" that disappear and are replaced by their content.
 That is how the current core is built, but it is not a distinction authors need. To an author:
@@ -1442,6 +1444,8 @@ the `<collect>` and list reference pages.
 
 ## D32. An extend cannot change what a tag makes
 
+**Partly folded into PLACEMENT-1.3 (a declared attribute on a `<module>`'s extend is an error) and PLACEMENT-1.2 (an extend of a `<group>` or `<module>` adds children).** The rest is left for its family's fold.
+
 **Decided. Done by #2409** (closing #2404). REFERENCES-1.9 states the rule as it now stands, with the
 error codes `doenet-e0056`–`e0061`. What #2409 adds or leaves:
 - `sortIndices` is in scope too, and `collect`, `sort` and `shuffle` are recognized in their list
@@ -1603,6 +1607,8 @@ they need no rewriting to `$x`.
 
 ## D33. Two kinds of copy: written again here, or duplicated with its state (decided, Tier 1)
 
+**Partly folded into PLACEMENT-1.3 (a module defined in a `<setup>` is used by `copy`, each with its own choices; `copyWithState` keeps the source's).** The rest is left for its family's fold.
+
 **Decided.** `copy` is the fresh form: the source's DoenetML written again here, with no reader
 state and random choices of its own. `copyWithState` is the duplicating form: what `copy` did
 through 0.7, the DoenetML plus the reader's current state and the source's random choices. COPIES-1.1,
@@ -1761,8 +1767,7 @@ work is not affected. The spec is item 1 of #2457, which tracks every 0.8 migrat
   case. Its resampling becomes the error (by attribute name) or the warning (at run time). Its
   per-class lists of attributes that decide choices (`attributesDeterminingChoices`) become what
   the error checks.
-- **PLACEMENT-1.3.** The module pattern is `copy` with attributes. `copyWithState` of a module with
-  attributes stays allowed, as a duplicate.
+- Folded into PLACEMENT-1.3: the module pattern is `copy` with attributes.
 - **Documents that promise a new choice from a copy:**
   - `reference/pretzel.mdx` says a copy with added problems, or a `mode` that does not allow the
     source's order, makes a new order. That is still true of `copy`, which now always makes a new
@@ -3437,6 +3442,8 @@ Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
+**Partly folded into PLACEMENT-1.3 (decision 18). Left: #2013.** The rest is left for its family's fold.
+
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
 
@@ -3484,8 +3491,8 @@ each following the recommendation except where noted:
 17. **An angle can be made from a math** (#478), the reverse of the allowed angle-as-math: a
     related pair for REFERENCES-2.2. Only from a value (math, number, text), not a point or vector (D69
     decision 3).
-18. **A `<module>`'s declared boolean written with no value is `true`** (#2013), as for a built-in
-    attribute, and a declared number left empty is `e0072` (PLACEMENT-1.3).
+18. Folded into PLACEMENT-1.3: a declared attribute reads as a built-in attribute of its type.
+    Left: #2013.
 
 **Done so far:** decision 1 by #2746 (closing #246; no migration warning, by the user's
 decision), decision 16 by #2749 (closing #1490); decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
@@ -4505,6 +4512,8 @@ or inferred (EDITOR-2.3, #2840).
 
 ## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
 
+**Partly folded into PLACEMENT-1.1 (decision 2: no attribute changes a `<group>`'s value). Left: #2747.** The rest is left for its family's fold.
+
 **Why.** Since `<list>` exists, "list" in DoenetML should mean one thing: a `<list>`, whose items
 have one type (D46). `asList` predates it and sounds like it makes one. What it decides is already
 display everywhere but one place: in brackets a list is its items whatever `asList` says (D82), and
@@ -4519,10 +4528,10 @@ wrapper, so they are `x·t` and `(x·t)`, as without `asList` (PLACEMENT-1.1).
    prime-number samplers), with the same defaults (on, except `<group>`), and so is the property
    that echoes it (D65 item 10). It decides commas in text, on screen and in `<m>` (LISTS-1.1), never
    a value. The name follows `displayDigits`, `displaySmallAsZero` and `displayWithAngleBrackets`.
-2. **No attribute changes a value in its place.** A `<group>`'s value is its content, with or
-   without commas (PLACEMENT-1.1). Items of one type used as a list are a `<list>`; named items of
-   different types that act as separate values are the open question of how `submittedResponses`
-   is modelled (D84), not an attribute on `<group>`.
+2. Folded into PLACEMENT-1.1: no attribute changes a `<group>`'s value. Left: #2747. Items of
+   one type used as a list are a `<list>`; named items of different types that act as separate
+   values are the open question of how `submittedResponses` is modelled (D84), not an attribute
+   on `<group>`.
 3. **Deprecation:** until the cells core, `asList` is read as `displayWithCommas` with the
    deprecation warning `doenet-w0108` (the parser's attribute renames,
    `packages/parser/src/dast-normalize/deprecations.ts`), and both written is `w0109`. The

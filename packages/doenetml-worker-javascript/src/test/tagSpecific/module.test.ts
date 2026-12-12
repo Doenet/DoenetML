@@ -66,9 +66,12 @@ const externalDoenetMLs = {
 };
 
 describe("Module tag tests @group1", async () => {
-    it("module with sentence", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "module with sentence",
+        { tags: principle("PLACEMENT-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <module name="m">
       <moduleAttributes>
         <text name="item">who?</text>
@@ -86,52 +89,67 @@ describe("Module tag tests @group1", async () => {
     <module copy="$m" name="m4" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
-        ).eq("Hello who?!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("Hello who?!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2a")].stateValues.text,
-        ).eq("Hello who?!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues.text,
-        ).eq("Hello plant!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3.p")].stateValues.text,
-        ).eq("Hello animal!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m4.p")].stateValues.text,
-        ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m.p")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2a")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues
+                    .text,
+            ).eq("Hello plant!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3.p")].stateValues
+                    .text,
+            ).eq("Hello animal!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m4.p")].stateValues
+                    .text,
+            ).eq("Hello who?!");
 
-        await updateTextInputValue({
-            text: "rock",
-            componentIdx: await resolvePathToNodeIdx("item2"),
-            core,
-        });
+            await updateTextInputValue({
+                text: "rock",
+                componentIdx: await resolvePathToNodeIdx("item2"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3.p")].stateValues.text,
-        ).eq("Hello rock!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m.p")].stateValues.text,
-        ).eq("Hello who?!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("Hello who?!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues.text,
-        ).eq("Hello plant!");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m4.p")].stateValues.text,
-        ).eq("Hello who?!");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3.p")].stateValues
+                    .text,
+            ).eq("Hello rock!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m.p")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2.p")].stateValues
+                    .text,
+            ).eq("Hello plant!");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m4.p")].stateValues
+                    .text,
+            ).eq("Hello who?!");
+        },
+    );
 
     it("module with graph", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -640,9 +658,12 @@ describe("Module tag tests @group1", async () => {
         );
     });
 
-    it("copy module and overwrite attribute values", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy module and overwrite attribute values",
+        { tags: principle("PLACEMENT-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <module name="md">
       <moduleAttributes>
         <number name="n">2</number>
@@ -662,67 +683,73 @@ describe("Module tag tests @group1", async () => {
     <module copy="$md6" m="3" n="4" name="md7" />
 
     `,
-        });
-
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md.p1")].stateValues
-                .text,
-        ).eq("The first number is 1; the second number is 2.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md1.p1")].stateValues
-                .text,
-        ).eq("The first number is 1; the second number is 2.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md2.p1")].stateValues
-                .text,
-        ).eq("The first number is 1; the second number is 10.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md3.p1")].stateValues
-                .text,
-        ).eq("The first number is 100; the second number is 10.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md4.p1")].stateValues
-                .text,
-        ).eq("The first number is 100; the second number is 0.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md5.p1")].stateValues
-                .text,
-        ).eq("The first number is 13; the second number is 17.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md6.p1")].stateValues
-                .text,
-        ).eq("The first number is NaN; the second number is NaN.");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("md7.p1")].stateValues
-                .text,
-        ).eq("The first number is 3; the second number is 4.");
-
-        for (let i = 0; i <= 7; i++) {
-            expect(
-                stateVariables[await resolvePathToNodeIdx(`md${i || ""}.q2`)]
-                    .stateValues.value.tree,
-            ).eq("\uff3f");
-        }
-
-        let qs = ["x", "y", "z", "u", "v", "w", "s", "t"];
-
-        for (let [i, v] of qs.entries()) {
-            await updateMathInputValue({
-                latex: v,
-                componentIdx: await resolvePathToNodeIdx(`md${i || ""}.q`),
-                core,
             });
-        }
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        for (let [i, v] of qs.entries()) {
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
             expect(
-                stateVariables[await resolvePathToNodeIdx(`md${i || ""}.q2`)]
-                    .stateValues.value.tree,
-            ).eq(v);
-        }
-    });
+                stateVariables[await resolvePathToNodeIdx("md.p1")].stateValues
+                    .text,
+            ).eq("The first number is 1; the second number is 2.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md1.p1")].stateValues
+                    .text,
+            ).eq("The first number is 1; the second number is 2.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md2.p1")].stateValues
+                    .text,
+            ).eq("The first number is 1; the second number is 10.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md3.p1")].stateValues
+                    .text,
+            ).eq("The first number is 100; the second number is 10.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md4.p1")].stateValues
+                    .text,
+            ).eq("The first number is 100; the second number is 0.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md5.p1")].stateValues
+                    .text,
+            ).eq("The first number is 13; the second number is 17.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md6.p1")].stateValues
+                    .text,
+            ).eq("The first number is NaN; the second number is NaN.");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("md7.p1")].stateValues
+                    .text,
+            ).eq("The first number is 3; the second number is 4.");
+
+            for (let i = 0; i <= 7; i++) {
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`md${i || ""}.q2`)
+                    ].stateValues.value.tree,
+                ).eq("\uff3f");
+            }
+
+            let qs = ["x", "y", "z", "u", "v", "w", "s", "t"];
+
+            for (let [i, v] of qs.entries()) {
+                await updateMathInputValue({
+                    latex: v,
+                    componentIdx: await resolvePathToNodeIdx(`md${i || ""}.q`),
+                    core,
+                });
+            }
+
+            stateVariables = await core.returnAllStateVariables(false, true);
+            for (let [i, v] of qs.entries()) {
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx(`md${i || ""}.q2`)
+                    ].stateValues.value.tree,
+                ).eq(v);
+            }
+        },
+    );
 
     it("module attributes named displayDigits and displayDecimals are independent on a copy", async () => {
         // a module does not declare the number-display pair, so one of them

@@ -540,33 +540,41 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         ).eqls(["withReplacement", "numToSelect", "condition"]);
     });
 
-    it("a module attribute on an extend of a <module> is an error, while the extend itself is not", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
+    it(
+        "a module attribute on an extend of a <module> is an error, while the extend itself is not",
+        { tags: principle("PLACEMENT-1.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<module name="m"><moduleAttributes><text name="item">a</text></moduleAttributes><p name="p">$item</p></module>
 <module extend="$m" name="e" />
 <module extend="$m" item="b" name="f" />
 <p name="after">after</p>`,
-        });
+            });
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.warnings).eqls([]);
-        expect(
-            diagnosticsByType.errors.map((error) => [
-                error.code,
-                error.message,
-                error.position?.start.line,
-            ]),
-        ).eqls([
-            [
-                "doenet-e0060",
-                "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$m`, so it can't change `item`. To make the module with a different `item`, use `copy`.",
-                3,
-            ],
-        ]);
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["m.p", "e.p", "after"]),
-        ).eqls(["a", "a", "after"]);
-    });
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.warnings).eqls([]);
+            expect(
+                diagnosticsByType.errors.map((error) => [
+                    error.code,
+                    error.message,
+                    error.position?.start.line,
+                ]),
+            ).eqls([
+                [
+                    "doenet-e0060",
+                    "A `<module>` makes its content from its attributes. An `extend` shows the same content as `$m`, so it can't change `item`. To make the module with a different `item`, use `copy`.",
+                    3,
+                ],
+            ]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, [
+                    "m.p",
+                    "e.p",
+                    "after",
+                ]),
+            ).eqls(["a", "a", "after"]);
+        },
+    );
 
     it("an attribute a <module> does not declare is an error on its extend, as it is not a module attribute (DIAGNOSTICS-2.8)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -593,22 +601,26 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
         expect(await textsOf(core, resolvePathToNodeIdx, ["e.p"])).eqls(["a"]);
     });
 
-    it("a <group> or <module> extend can be given children, and a repeat inside an extended group is shown", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<group name="g"><repeat for="1 2" valueName="v"><text>a$v</text></repeat></group>
+    it(
+        "a <group> or <module> extend can be given children, and a repeat inside an extended group is shown",
+        { tags: principle("PLACEMENT-1.2", "PLACEMENT-1.3") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<group name="g"><repeat for="1 2" valueName="v"><text>a$v</text></repeat></group>
 <p name="p1"><group extend="$g" /></p>
 <p name="p2"><group extend="$g"><text>b</text></group></p>
 <module name="m"><text>c</text></module>
 <p name="p3"><module extend="$m"><text>d</text></module></p>`,
-        });
+            });
 
-        const diagnosticsByType = getDiagnosticsByType(core);
-        expect(diagnosticsByType.errors).eqls([]);
-        expect(diagnosticsByType.warnings).eqls([]);
-        expect(
-            await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
-        ).eqls(["a1, a2", "a1, a2b", "cd"]);
-    });
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.errors).eqls([]);
+            expect(diagnosticsByType.warnings).eqls([]);
+            expect(
+                await textsOf(core, resolvePathToNodeIdx, ["p1", "p2", "p3"]),
+            ).eqls(["a1, a2", "a1, a2b", "cd"]);
+        },
+    );
 
     describe("a <choiceInput>", () => {
         const choiceInput = `<choiceInput name="ci"><shortDescription>pick</shortDescription><choice>a</choice><choice>b</choice></choiceInput>`;

@@ -312,7 +312,7 @@ both cores through the `HeadlessCore` interface (§2.4), one Vitest test per cas
 with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
-(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth. CI runs them in a job of its own, "Principle cases (both cores)".
+(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth. CI runs them in a job of its own, "Principle cases (both cores)".
 
 The same rules apply when a family's examples become cases, and again when the existing tests are
 converted to the cells core:
