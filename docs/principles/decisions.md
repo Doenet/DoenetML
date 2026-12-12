@@ -480,15 +480,7 @@ never finds references, only the components they stand for, once each. Changes:
 
 ## D12. Iteration state belongs to iteration k
 
-**Not decided. Open: #3187**, which REPEATS-1.3 cites.
-
-**Today** (REPEATS-1.3) reader state stays with an iteration's position, except when `exclude` changes
-or component sources change identity. In those cases everything is rebuilt and the reader's work
-is lost.
-
-**Recommendation.** Make "reader state belongs to iteration k" the rule. No test pins the loss.
-The cells core gives this for free, and it deletes most of `Repeat.js:440-686` and the exclude
-rebuild.
+**Folded into REPEATS-1.3 (a reader's work stays with an iteration's position; a change that rebuilds every iteration loses it).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D13. Accept ADR 0009's branch interface for choices?
 
