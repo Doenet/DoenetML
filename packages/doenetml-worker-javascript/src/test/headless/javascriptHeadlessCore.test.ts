@@ -8,6 +8,7 @@ import {
     HEADLESS_DEFAULT_FLAGS,
 } from "../../headless";
 import { defaultFlags } from "../../../../doenetml/src/flags";
+import { principle } from "../principles/principle";
 
 const wasm = fs.readFileSync(
     path.resolve(
@@ -452,6 +453,27 @@ describe("JavaScript headless core @group4", () => {
             await core.terminate();
             await expect(core.getAnswers()).rejects.toThrow("terminated");
             // A second terminate does nothing
+            await core.terminate();
+        },
+    );
+
+    it(
+        "loads a document that stops on a circular dependency, as the viewer does",
+        { tags: principle("DIAGNOSTICS-2.5") },
+        async () => {
+            // The run-time backstop rebuilds the load from the resolver as it
+            // was before the conversion; without the resolver's save and
+            // restore hooks the load throws "Circular dependency".
+            const core = await create(`$cc.q.x
+<conditionalContent name="cc"><case condition="true"><point name="q">($s.sectionNumber,1)</point></case></conditionalContent>
+<section name="s"><p name="p">hi</p><answer name="a">x</answer></section>`);
+            const errors = (await core.getDiagnostics()).filter(
+                (d) => d.type === "error",
+            );
+            expect(errors.map((d) => d.code)).toEqual(["doenet-e0005"]);
+            expect(
+                (await core.getDocumentCredit()).creditAchievedIfSubmit,
+            ).toBe(0);
             await core.terminate();
         },
     );
