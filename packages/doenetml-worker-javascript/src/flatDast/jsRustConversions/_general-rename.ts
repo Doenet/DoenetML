@@ -1,4 +1,4 @@
-import { FlatDastElement } from "@doenet/doenetml-worker-rust";
+import type { FlatDastElement } from "../types";
 
 /**
  * Renames specific keys from `props`.

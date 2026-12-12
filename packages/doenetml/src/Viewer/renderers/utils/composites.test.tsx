@@ -14,7 +14,7 @@ import { addCommasForCompositeRanges } from "./composites";
  * The core builds that range array in `CompositeExpander.replaceCompositeChildren`.
  * `textFromChildren` (`doenetml-worker-javascript/src/utils/text.ts`),
  * `createInputStringFromChildren` (`doenetml-worker-javascript/src/utils/parseMath.ts`),
- * and `applyCompositeListWrapping` (`doenetml-worker/src/compositeListWrapping.ts`)
+ * and `applyCompositeListWrapping` (`doenetml-worker-javascript/src/flatDast/compositeListWrapping.ts`)
  * read the same array through the same grouping, `groupCompositeRanges` in
  * `@doenet/utils`, and must agree with what is checked here.
  *
