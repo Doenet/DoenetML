@@ -324,7 +324,15 @@ impl<'a> Planning<'a> {
         // draw (ADR 0056).
         let seed = copy == CopyKind::CopyWithState;
         if let Some(r) = referent.filter(|_| copy != CopyKind::Copy) {
-            for (&id, &port) in wiring.given() {
+            // In port order, not the map's: the shares are planned in the
+            // order pushed.
+            let mut given: Vec<(GivenId, Port)> = wiring
+                .given()
+                .iter()
+                .map(|(&id, &port)| (id, port))
+                .collect();
+            given.sort_by_key(|&(_, port)| port);
+            for (id, port) in given {
                 let own = match id {
                     GivenId::Attr(a, _) => {
                         own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name()))

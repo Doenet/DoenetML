@@ -72,6 +72,10 @@ impl Seal<'_> {
                 }
                 // A path a reference uses (`$cc.h.P`): the element it names
                 // in each branch, all of one type.
+                #[allow(
+                    clippy::iter_over_hash_type,
+                    reason = "each inserts its own path's entry"
+                )]
                 for path in self.choice_seals[cid].used_at.keys() {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).

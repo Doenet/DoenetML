@@ -210,6 +210,10 @@ impl<'a, 'c> Constants<'a, 'c> {
         for &s in &g.counted {
             seed(s, &mut nonconst, &mut stack);
         }
+        #[allow(
+            clippy::iter_over_hash_type,
+            reason = "it seeds a closure, the same set in any order"
+        )]
         for (&(u, v), &k) in &g.read_needs {
             // A flag's read, of a value nothing computes, is no read.
             let read =

@@ -63,6 +63,10 @@ impl Outlining<'_> {
                 break;
             }
         }
+        #[allow(
+            clippy::iter_over_hash_type,
+            reason = "each boxes its own copy; diagnostics are sorted"
+        )]
         for ((t, copy), n) in copies {
             if n > 1 && !self.tables[t.index()].is_box(copy) {
                 self.boxes.box_in_place(
