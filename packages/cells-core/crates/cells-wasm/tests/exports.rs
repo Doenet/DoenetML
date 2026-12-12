@@ -237,6 +237,7 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
         None,
         None,
         None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"));
     let n = core.resolve_path("n");
