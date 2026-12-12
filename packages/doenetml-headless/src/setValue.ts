@@ -403,6 +403,30 @@ async function typeMath(
     await expectTaken(core, componentIdx, "value", typed, before, where);
 }
 
+/**
+ * Which of a `<choiceInput>`'s choices are disabled, in the order the reader
+ * sees them, which is the order the positions given to `setValue` count in.
+ * The input draws its choices in that order (shuffled, with `shuffleOrder`),
+ * each drawn disabled or not, so this reads what the input draws: the
+ * document as flat DAST. Nothing it reads is the core's own state.
+ */
+async function shownChoicesDisabled(
+    core: HeadlessCore,
+    input: HeadlessComponent,
+): Promise<unknown[] | undefined> {
+    const flatDast = await core.getFlatDast();
+    const element = flatDast.elements.find(
+        (element) =>
+            element?.type === "element" &&
+            element.data.id === input.componentIdx,
+    );
+    const choicesDisabled =
+        element?.type === "element"
+            ? element.data.props?.choicesDisabled
+            : undefined;
+    return Array.isArray(choicesDisabled) ? choicesDisabled : undefined;
+}
+
 async function selectChoices(
     core: HeadlessCore,
     input: HeadlessComponent,
@@ -410,13 +434,10 @@ async function selectChoices(
     where: string,
 ) {
     const selectedIndices = typeof value === "number" ? [value] : value;
-    const { numChoices, selectMultiple, choicesDisabled, inline } =
-        await core.readProperties(input.componentIdx, [
-            "numChoices",
-            "selectMultiple",
-            "choicesDisabled",
-            "inline",
-        ]);
+    const { numChoices, selectMultiple, inline } = await core.readProperties(
+        input.componentIdx,
+        ["numChoices", "selectMultiple", "inline"],
+    );
     if (
         !Array.isArray(selectedIndices) ||
         !selectedIndices.every(
@@ -445,6 +466,7 @@ async function selectChoices(
             "this <choiceInput> selects one choice; it takes one position",
         );
     }
+    const choicesDisabled = await shownChoicesDisabled(core, input);
     const disabledIndex = indices.find(
         (index) => Array.isArray(choicesDisabled) && choicesDisabled[index - 1],
     );
