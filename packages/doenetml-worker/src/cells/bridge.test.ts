@@ -4,7 +4,7 @@
  * and that every cell a contract reads is an output (`CellsBridge.strict`,
  * on under vitest).
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
@@ -765,6 +765,29 @@ describe("renderer actions", () => {
                 componentIdx: text.data.id,
             }),
         ).toThrow(/no renderer action text.explode/);
+    });
+
+    it("warns on an action for no element (a rebuild removed it), and throws on one only when asked to be strict", async () => {
+        const bridge = await load(`<text>a</text>`);
+        bridge.flatDast();
+        const action = {
+            component: "text",
+            actionName: "updateValue",
+            componentIdx: 99999,
+        };
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            expect(CellsBridge.strict).toBe(true);
+            expect(bridge.dispatch(action)).toEqual({ payload: {} });
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringMatching(/no element 99999/),
+            );
+        } finally {
+            warn.mockRestore();
+        }
+        expect(() => bridge.dispatch(action, { strict: true })).toThrow(
+            /no element 99999/,
+        );
     });
 
     it("shows a case's children when it becomes active", async () => {
