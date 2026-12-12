@@ -22,7 +22,11 @@ web-time = "1"
 # check off, and the abstract-build coverage helpers (`testing::abstract_edges`,
 # `testing::uncovered`). Enabled for this crate's own tests by the
 # self-dependency below.
-testing = []
+testing = ["dast-builder"]
+# The DAST builder alone (`testing::dast`), which changes nothing the core
+# does: what the performance gate (crates/cells-gate) builds its shapes
+# with, so it measures the core as the browser runs it, without `testing`.
+dast-builder = []
 
 [dev-dependencies]
 cells-core = { path = ".", features = ["testing"] }

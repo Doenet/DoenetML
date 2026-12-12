@@ -1,7 +1,7 @@
 {
     "comment": [
         "Fixed budgets for the cells core's performance gate",
-        "(examples/perf_gate.rs, scripts/perf-gate.sh): absolute limits from",
+        "(crates/cells-gate/src/bin/perf_gate.rs, scripts/perf-gate.sh): absolute limits from",
         "product goals, which catch the drift no comparison with a merge base",
         "can see (twenty changes, each 3% slower). No run writes this file. A",
         "budget moves only by a decision, in a PR of its own or one that says",
@@ -9,8 +9,9 @@
         "make a run pass.",
         "",
         "peak_heap_bytes_per_element: a load's peak heap from its DAST, over",
-        "the shape's element count, from the gate's counting allocator. Set at",
-        "today's value (2026-12-11); Doenet/DoenetML#3021's target is half of",
+        "the shape's element count, from the gate's counting allocator, with",
+        "the core's shipped features (no `testing`). Set at today's value",
+        "(2026-12-12); Doenet/DoenetML#3021's target is half of",
         "it, and each of its steps lowers the budget to what it reached.",
         "load_ms: a load of refs-10000 from its DAST on CI's runner, about",
         "1.5 times what the runner measured when it was set.",
@@ -21,8 +22,8 @@
         "the gate's own."
     ],
     "peak_heap_bytes_per_element": {
-        "refs-10000": 7600,
-        "breadth-10000": 5200
+        "refs-10000": 7200,
+        "breadth-10000": 4700
     },
     "load_ms": {
         "refs-10000": 500
