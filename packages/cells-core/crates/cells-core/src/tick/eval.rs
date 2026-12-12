@@ -22,6 +22,10 @@ pub struct DirtyClosure {
 
 impl DirtyClosure {
     /// The tables for `program` over `n_cells` cells, with nothing marked dirty.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "`program` is built over `n_cells` cells: every input is below it"
+    )]
     pub fn new(program: &Program, n_cells: usize) -> Self {
         let mut dep_start = vec![0u32; n_cells + 1];
         for ins in &program.instrs {
@@ -51,6 +55,10 @@ impl DirtyClosure {
     /// word being scanned; `hi` is raised to the highest word marked in
     /// `dirty`.
     #[inline(always)]
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "`cell` is a cell of the program (`recompute`), and `dep_start` and `dirty` cover its cells and instructions"
+    )]
     fn mark_dependents(&mut self, cell: CellIdx, w: usize, bits: &mut u64, hi: &mut usize) {
         let (s, e) = (
             self.dep_start[cell.index()] as usize,
@@ -103,6 +111,10 @@ impl DirtyClosure {
     /// Recompute what is downstream of the cells in `changed`, the
     /// essential cells written this tick, appending the derived cells whose
     /// value changed.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "`changed` holds cells the tick's entry checked (`document/request.rs`) and cells the program wrote; a dirty bit is an instruction's position"
+    )]
     pub fn recompute(
         &mut self,
         program: &Program,
