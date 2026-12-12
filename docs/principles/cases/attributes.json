@@ -1,0 +1,506 @@
+{
+    "family": "ATTRIBUTES",
+    "format": "docs/principles/cases/README.md",
+    "cases": [
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "a number attribute written as text is read as math",
+            "doenetML": "<number displayDigits=\"2+2\">1.23456</number>",
+            "expect": {
+                "shows": "1.235"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "displayDigits=\"2+2\" is not read as 4: shows the default digits"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "spaces around a number attribute are ignored",
+            "doenetML": "<number displayDigits=\" 4 \">1.23456</number>",
+            "expect": {
+                "shows": "1.235"
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "an integer attribute rounds",
+            "doenetML": "<number displayDigits=\"4.6\">1.23456</number>",
+            "expect": {
+                "shows": "1.2346"
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "a keyword attribute with no value is its value for true",
+            "doenetML": "<math simplify>x+x</math>",
+            "expect": {
+                "shows": "2x"
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "a keyword is read without case",
+            "doenetML": "<math simplify=\"FULL\">x+x</math><p hide=\"TRUE\">a</p><p>b</p>",
+            "expect": {
+                "shows": "2x b"
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-1.1",
+            "name": "a list attribute is a list of its type",
+            "doenetML": "<point name=\"P\" xs=\"1 2\"/><p>$P.x $P.y</p>",
+            "expect": {
+                "shows": "(1,2) 1 2"
+            }
+        },
+        {
+            "principle": ["ATTRIBUTES-1.1", "DIAGNOSTICS-2.8"],
+            "name": "text that isn't a number in a number attribute is an error, and the tag is made without it",
+            "doenetML": "<number displayDigits=\"bad\">1.23456</number>",
+            "expect": {
+                "shows": "1.23 ⟦⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "displayDigits=\"bad\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3072",
+                    "reason": "silent; the digits read as NaN, so no rounding"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "silent; shows the default digits with no box"
+                }
+            }
+        },
+        {
+            "principle": ["ATTRIBUTES-1.1", "DIAGNOSTICS-2.8"],
+            "name": "a keyword the attribute doesn't take is an error, and the tag is made without it",
+            "doenetML": "<math simplify=\"nonsense\">x+x</math>",
+            "expect": {
+                "shows": "x+x ⟦⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "simplify=\"nonsense\""
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3072",
+                    "reason": "info i0048 at the whole tag, simplify read as none, no box"
+                },
+                "cells": {
+                    "ref": "#3075",
+                    "reason": "cells-unsupported at the whole tag, and the math is not shown"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.1",
+            "name": "a reader's change to a hide written as text is kept through a reload",
+            "doenetML": "<p name=\"p\" hide=\"false\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
+            "expect": {
+                "shows": "a [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true]"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[true]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change to hide is dropped"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.1",
+            "name": "a reader's change to a graph's xMin written as text is kept through a reload",
+            "doenetML": "<graph name=\"g\" xMin=\"-4\"/><mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/><p>$g.xMin</p>",
+            "expect": {
+                "shows": "[graph] [-4] -4"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "-8",
+                    "expect": {
+                        "shows": "[graph] [-8] -8"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[graph] [-8] -8"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-1.2",
+            "name": "a hide that is one reference follows it",
+            "doenetML": "<booleanInput name=\"b\"/><p hide=\"$b\">a</p>",
+            "expect": {
+                "shows": "[false] a"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-1.2",
+            "name": "a number attribute that is one reference is its value",
+            "doenetML": "<number name=\"n\">-3</number><graph name=\"g\" xMin=\"$n\"/><p>$g.xMin</p>",
+            "expect": {
+                "shows": "-3 [graph] -3"
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.2",
+            "name": "a change to a hide that is one reference changes what it references",
+            "doenetML": "<boolean name=\"b\">false</boolean><p hide=\"$b\" name=\"p\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
+            "expect": {
+                "shows": "false a [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "true [true]"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "true [true]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.2",
+            "name": "a change to an xMin that is one reference changes what it references",
+            "doenetML": "<number name=\"n\">-3</number><graph name=\"g\" xMin=\"$n\"/><mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>",
+            "expect": {
+                "shows": "-3 [graph] [-3]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "-7",
+                    "expect": {
+                        "shows": "-7 [graph] [-7]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-1.3",
+            "name": "a hide written as a comparison is recomputed",
+            "doenetML": "<mathInput name=\"a\" prefill=\"1\"/><p hide=\"$a > 2\">a</p>",
+            "expect": {
+                "shows": "[1] a"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "a",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[3]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-1.3",
+            "name": "a case's condition written as an equation is recomputed",
+            "doenetML": "<mathInput name=\"x\" prefill=\"1\"/><conditionalContent><case condition=\"$x = 3\">three</case><else>other</else></conditionalContent>",
+            "expect": {
+                "shows": "[1] other"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "x",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[3] three"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-1.3",
+            "name": "a point's coordinates written as expressions are recomputed",
+            "doenetML": "<mathInput name=\"a\" prefill=\"1\"/><point>($a, 2$a)</point>",
+            "expect": {
+                "shows": "[1] (1,2)"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "a",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[3] (3,6)"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.3",
+            "name": "a change to an xMin written as a sum lands on its reference",
+            "doenetML": "<math name=\"a\">3</math><graph name=\"g\" xMin=\"$a+1\"/><mathInput name=\"mi\" bindValueTo=\"$g.xMin\"/>",
+            "expect": {
+                "shows": "3 [graph] [4]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "-10",
+                    "expect": {
+                        "shows": "-11 [graph] [-10]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.3",
+            "name": "a change to a radius written as a product lands on its reference",
+            "doenetML": "<math name=\"a\">3</math><graph><circle name=\"c\" radius=\"2$a\"/></graph><mathInput name=\"mi\" bindValueTo=\"$c.radius\"/>",
+            "expect": {
+                "shows": "3 [graph] [6]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "10",
+                    "expect": {
+                        "shows": "5 [graph] [10]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.3",
+            "name": "a change to a coordinate written as an expression lands on its reference",
+            "doenetML": "<math name=\"a\">3</math><graph><point name=\"P\" x=\"2$a+1\"/></graph><mathInput name=\"mi\" bindValueTo=\"$P.x\"/>",
+            "expect": {
+                "shows": "3 [graph] [7]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "11",
+                    "expect": {
+                        "shows": "5 [graph] [11]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.3",
+            "name": "a hide written as a boolean expression takes no change",
+            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$b or false\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
+            "expect": {
+                "shows": "false a [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "false a [false]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3178",
+                    "reason": "an info at load at the bound input: the request is dropped"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a change to a reference's hide it doesn't write lands on its source",
+            "doenetML": "<text name=\"t\">a</text> <text extend=\"$t\" name=\"r\"/><booleanInput name=\"bi\" bindValueTo=\"$r.hide\"/>",
+            "expect": {
+                "shows": "a a [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change to hide is dropped"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a change to a reference's hide it writes stays on it",
+            "doenetML": "<text name=\"t\">a</text> <text extend=\"$t\" name=\"r\" hide=\"false\"/><booleanInput name=\"bi\" bindValueTo=\"$r.hide\"/>",
+            "expect": {
+                "shows": "a a [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "a [true]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change to hide is dropped"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a change to a reference's fixed lands on its source",
+            "doenetML": "<math name=\"m\">1</math><math extend=\"$m\" name=\"r\"/><booleanInput name=\"bi\" bindValueTo=\"$r.fixed\"/><p>$m.fixed</p>",
+            "expect": {
+                "shows": "1 1 [false] false"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "1 1 [true] true"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a change to a reference's own fixLocation stays on it",
+            "doenetML": "<point name=\"A\">(1,2)</point><point extend=\"$A\" name=\"B\" fixLocation=\"false\"/><booleanInput name=\"bi\" bindValueTo=\"$B.fixLocation\"/><p>$A.fixLocation</p>",
+            "expect": {
+                "shows": "(1,2) (1,2) [false] false"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "(1,2) (1,2) [true] false"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "(1,2) (1,2) [true] false"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change to fixLocation is dropped"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a copy's fixed is its own",
+            "doenetML": "<math name=\"m\">1</math><math copy=\"$m\" name=\"r\"/><booleanInput name=\"bi\" bindValueTo=\"$r.fixed\"/><p>$m.fixed</p>",
+            "expect": {
+                "shows": "1 1 [false] false"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "1 1 [true] false"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change lands on the source"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.4",
+            "name": "a change to fixed through a property is refused",
+            "doenetML": "<math name=\"m\">1</math><math extend=\"$m.value\" name=\"r\"/><booleanInput name=\"bi\" bindValueTo=\"$r.fixed\"/><p>$m.fixed</p>",
+            "expect": {
+                "shows": "1 1 [false] false"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "1 1 [false] false"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the change lands on the source"
+                }
+            }
+        }
+    ]
+}
