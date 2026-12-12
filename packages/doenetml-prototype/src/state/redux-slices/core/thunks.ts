@@ -1,6 +1,7 @@
 import * as Comlink from "comlink";
 import { createLoggingAsyncThunk } from "../../hooks";
 import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
+import type { LocaleData } from "@doenet/i18n";
 import { doenetGlobalConfig } from "../../../global-config";
 import { RootState } from "../../store";
 import { _coreReducerActions, selfSelector } from "./slice";
@@ -21,6 +22,10 @@ export type Attempt = {
     attemptNumber?: number;
     requestedVariantIndex?: number;
     initialState?: Record<string, any> | null;
+    /** The host's locale and the catalogs to render the document's words
+     * with (`DoenetML`'s `documentLocale` and `localeResources`); a
+     * `<document lang>` overrides the locale. A new one reloads. */
+    localeData?: LocaleData;
 };
 
 /** Mark the core as failed, and tell the host. */

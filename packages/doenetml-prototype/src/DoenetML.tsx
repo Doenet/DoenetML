@@ -9,6 +9,7 @@ import type {
     GeneratedVariant,
 } from "@doenet/doenetml-worker";
 import type { StateReport } from "./host";
+import type { LocaleData } from "@doenet/i18n";
 
 export type DoenetMLFlags = {
     showCorrectness: boolean;
@@ -70,7 +71,28 @@ export type DoenetMLProps = {
     darkMode?: string;
     apiURLs?: {};
     coreType?: CoreType;
+    /** The language of the document's words ("Problema 2"), unless its
+     * `<document lang>` names another (#2945). */
+    documentLocale?: string | null;
+    /** FTL catalogs by locale, as `DoenetViewer` takes them; the prototype
+     * loads none of its own, so a language without its catalog here
+     * shows English. */
+    localeResources?: Record<string, string> | null;
 };
+
+/**
+ * The locale and catalogs the worker renders the document's words with:
+ * none when the host names neither, for English. The worker resolves the
+ * locale against a `<document lang>` (`resolveDocumentLocale`).
+ */
+export function localeDataFor(
+    documentLocale?: string | null,
+    localeResources?: Record<string, string> | null,
+): LocaleData | undefined {
+    const locale = documentLocale?.trim() ?? "";
+    if (locale === "" && !localeResources) return undefined;
+    return { locale: locale || "en", resources: localeResources ?? {} };
+}
 
 export function DoenetML({
     doenetML,
@@ -88,6 +110,8 @@ export function DoenetML({
     initializedCallback,
     darkMode,
     coreType = "rust",
+    documentLocale,
+    localeResources,
 }: DoenetMLProps) {
     const flags: DoenetMLFlags = { ...defaultFlags, ...specifiedFlags };
 
@@ -105,6 +129,10 @@ export function DoenetML({
                         attemptNumber,
                         requestedVariantIndex,
                         initialState,
+                        localeData: localeDataFor(
+                            documentLocale,
+                            localeResources,
+                        ),
                     }}
                     host={{
                         activityId,
