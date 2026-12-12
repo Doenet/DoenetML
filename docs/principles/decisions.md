@@ -2417,6 +2417,8 @@ variant misses a blank another variant shows.
 
 ## D40. Decisions from the review of open issues (November 2026)
 
+**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info).** The rest is left for its family's fold.
+
 A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
 decided here; the rest are listed as still open.
 
@@ -3182,27 +3184,7 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 
 ## D54. `<updateValue>` reads `newValue` as its target's type (decided, Tier 1; November 2026)
 
-Authors had to write `type="boolean"` for `<updateValue target="$b" newValue="true"/>` to work,
-and without `type`, a text target was unchanged and a `<textInput>` target crashed the core
-(#2607). The target's type is known from the DoenetML (TYPES-1.1, D45), so the author shouldn't
-repeat it.
-
-**Decided** (ACTIONS-1.3 in [actions.md](actions.md)):
-1. `newValue` is read as the target's type, decided at load.
-2. A related type converts as REFERENCES-2.2 allows; booleans and numbers stay apart (D47).
-3. Targets of more than one type are an error at load.
-4. A written `type` that agrees is allowed; one that disagrees is an error at load. The docs drop it
-   from examples.
-5. A target whose type the DoenetML doesn't decide is TYPES-2.3's error at the `target` (#2606).
-6. An update that can't be applied gives a diagnostic, never silence or a throw.
-
-**Done by #2703** (closing #2607): a load-time pass (`updateValueTypesAtLoad.ts`) writes the
-target's type before the sugar reads `newValue`; a disagreeing `type` is
-`doenet-e0096`, targets of two types `doenet-e0097`, `true` on a number or math target the
-boolean–number mix `w0203`. **Left:** composite targets the pass doesn't read (`<collect>`,
-`<sequence>`, a wrapper made by `extend`/`copy`) and a `<choiceInput>` target (#2706; decided December 2026: `newValue`
-is read as a text and selects the choice with that text; no match is a warning naming the
-choices; with `selectMultiple`, a list of texts); a `fixed` target refused silently (#2693, PR 76).
+**Folded into ACTIONS-1.3 (`newValue` read as the target's type, decided at load, with the errors for targets of several types and a disagreeing `type`) and ACTIONS-1.2 (a target that can never take a change is a warning). Left: #2706, #3178, #3190.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D55. An answer's type comes from its input (decided, Tier 1; November 2026; done by #2648)
 
@@ -3267,6 +3249,8 @@ is a `sectionNumber`, the warning suggests `ownNumber` (D56). **Done by #2651:**
 naming each ordering as written.
 
 ## D59. A name or property after a collection is the collection's own (decided, Tier 1; November 2026; done by #2636)
+
+**Partly folded into ACTIONS-1.4 (decision 5: an action's target is named as any reference is, so `target="$r.mi"` names nothing).** The rest is left for its family's fold.
 
 Reverts D41 decision 1 for collections. With it, `$r.x` was each item's `x` but `$r.fixed` the
 repeat's own, and `$r.P` every iteration's `P`: authors found it hard to tell which a name or
@@ -4161,6 +4145,8 @@ Leftovers #2756.
    there is `e0090`; the converter (#2457) reports one.
 
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
+
+**Partly folded into ACTIONS-1.4 (decisions 1, 2, 7 and 8 for an action, decision 3 for an action's target, and decision 4's one entry as one target) and ACTIONS-1.5 (the list actions of #2690 follow decision 3). Left: #3178.** The rest (a bound input, an object's dimension, decisions 5, 6 and 9) is left for its family's fold.
 
 1. **A list target is the list, set as a whole** (#2689 item 1). `<updateValue target="$l">`
    reads `newValue` as a list of the entry type (ACTIONS-1.3), split and flattened as the list's own

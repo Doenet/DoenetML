@@ -18,7 +18,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', and `repeats.json` REPEATS'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', and `actions.json` ACTIONS'.
 
 ## A case
 
@@ -59,12 +59,14 @@ to it.
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `reload` | | the document is saved, and loaded again from what was saved |
 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `setBoolean`, `updateBoolean` on both. `reload` is `serializeState`, then a
+with the text; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
+(`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`. `reload` is `serializeState`, then a
 new core created with that as its `savedState`.
 
 ### Checks

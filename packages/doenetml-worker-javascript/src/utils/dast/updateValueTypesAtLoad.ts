@@ -1,5 +1,5 @@
 /**
- * An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3, D54;
+ * An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3;
  * Doenet/DoenetML#2607), decided from the DoenetML when the document loads,
  * before the sugar, which builds `newValue` as the `<updateValue>`'s `type`.
  *
@@ -57,8 +57,8 @@
  *   integer, number and math are one type (D44 decision 3), and the
  *   target's is used.
  * - `newValue="true"` (or `false`) on a target read as a number or a math
- *   (`doenet-w0203`, D54 decision 2): a type mix (D47), a blank.
- * - targets of more than one type (`doenet-e0097`, D54 decision 3): a
+ *   (`doenet-w0203`, ACTIONS-1.3): a type mix (D47), a blank.
+ * - targets of more than one type (`doenet-e0097`, ACTIONS-1.3): a
  *   wrapper whose cases or options hold a `<boolean>` in one and a
  *   `<number>` in another. `newValue` is one value, read one way, so the
  *   `<updateValue>` is marked (`doenetAttributes.targetTypesDifferAtLoad`)
@@ -815,7 +815,7 @@ export function decideUpdateValueTypesAtLoad({
         }
 
         // `true` or `false` read as a number or a math is a type mix (D47
-        // decisions 3 and 4, D54 decision 2), a blank, as a reference to a
+        // decisions 3 and 4, ACTIONS-1.3), a blank, as a reference to a
         // `<boolean>` there is (`doenet-w0203`, `booleanNumberMixAtLoad.ts`).
         const newValueText = attributeOf(update, "newValue");
         const literalWritten =
