@@ -164,9 +164,9 @@ describe("cores sharing one instance", () => {
         );
         const { session } = await open(`<p>traps</p>`);
         const core = session.bridge!.core;
-        expect(() =>
-            session._recovering(() => core.panic_for_test("boom")),
-        ).toThrow(/boom/);
+        expect(() => session._recovering(() => trap(core, "boom"))).toThrow(
+            /boom/,
+        );
 
         // The sibling's core belonged to the dropped instance: its next call
         // says so, and its core is dropped without reaching the new one.
