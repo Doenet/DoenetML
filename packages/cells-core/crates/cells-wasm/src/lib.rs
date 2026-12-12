@@ -7,6 +7,7 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod host;
 mod panic;
 mod positions;
 pub use panic::{install_panic_hooks, take_last_panic_message};

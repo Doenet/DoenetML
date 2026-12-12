@@ -75,6 +75,8 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// The host's `readOnly` flag: every tick is refused.
+    read_only: bool,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -285,6 +287,7 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            read_only: false,
         }
     }
 

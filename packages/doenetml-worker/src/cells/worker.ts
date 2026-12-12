@@ -68,11 +68,13 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
-     * The variant to load as and the state to restore. The cells core takes
-     * no flags or locale yet; the activity, document and attempt number
-     * name the state a later save reports.
+     * The variant to load as, the state to restore, and the host's flags.
+     * Of the flags, the cells core takes `readOnly` so far (#2937); it takes
+     * no locale yet. The activity, document and attempt number name the
+     * state a later save reports.
      */
     initialize({
+        flags,
         requestedVariantIndex,
         initialState,
         activityId,
@@ -97,7 +99,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     this._restore = "restored";
                 }
             }
-            this._cells.initialize({ variant: requestedVariantIndex, state });
+            this._cells.initialize({
+                variant: requestedVariantIndex,
+                state,
+                readOnly: flags.readOnly === true,
+            });
         });
     }
 
@@ -198,7 +204,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     submitAllAnswers() {
         return this._run(() => {
             const response = this._cells.submitAllAnswers();
-            this._report(true);
+            this._report(!this._cells.bridge?.readOnly);
             return response;
         });
     }
