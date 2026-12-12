@@ -32,6 +32,12 @@ node src/measure.mjs --only 'workers' --sizes ""
 # npm run build:rust-viewer -w @doenet/benchmark
 node src/measure.mjs --core cells
 node src/measure.mjs --core rust
+
+# A machine that cannot reach cdn.jsdelivr.net (MathJax and its font):
+# answer those requests from unpacked npm tarballs, <dir>/<package>@<version>/,
+# as packages/benchmark's browser harness does. Without it, the viewers run
+# without MathJax and measure light.
+BENCH_NPM_MIRROR=<dir> node src/measure.mjs --core cells
 ```
 
 Playwright's Chromium must be installed once: `npx playwright install chromium`.
@@ -87,6 +93,34 @@ In the `repeat` scenarios the main realm's JS heap grows only 78 → 93 MB
 while the renderer process grows by ~1.5 GB — i.e. essentially all of the
 document-scaling cost is inside the core worker, which is what
 Doenet/DoenetML#1428–#1431 target.
+
+## The cells core (2026-12, `main` at c53a7d6)
+
+**Budget: 20 MB marginal per viewer on a page** (`packages/benchmark/METHOD.md`).
+**Measured: about 100 MB per additional viewer, five times the budget.**
+
+Setup:
+- `node src/measure.mjs --core cells --counts 1,4,8 --sizes 25,250`, three runs.
+- The cells core in the prototype viewer, one same-origin iframe per viewer.
+- MathJax served from a local npm mirror (`BENCH_NPM_MIRROR`), since the machine could not reach the CDN.
+- Chromium headless shell 1243 on a Claude Code cloud container (Intel Xeon @ 2.80 GHz, 4 vCPUs).
+
+| Scenario   | totalPssMB (3 runs) | main-realm JS heap | workers |
+| ---------- | ------------------- | ------------------ | ------- |
+| blank      | 177, 179, 179       | 10 MB              | 0       |
+| iframe-1   | 357, 357, 357       | 58 MB              | 2       |
+| iframe-4   | 654, 657, 642       | 150 MB             | 8       |
+| iframe-8   | 1032, 1034, 1078    | 257 MB             | 16      |
+| repeat-25  | 372, 371, 372       | 58 MB              | 2       |
+| repeat-250 | 429, 437, 426       | 69 MB              | 2       |
+
+- **Marginal per additional viewer:** 96, 97 and 103 MB (iframe-1 to iframe-8, by run). By range: 95–100 MB from 1 to 4 viewers, 94–109 MB from 4 to 8.
+- **The first viewer:** about +180 MB over the blank page.
+- **Document scaling:** repeat-250 (about 1,250 components) costs +69 to +80 MB over iframe-1.
+- **Where the per-viewer cost goes.** Each viewer starts two workers: the cells core's and MathJax's. About 28 MB of each viewer is JS heap in its iframe (the prototype viewer's React app and MathJax's main-thread part). A run with MathJax unreachable measured about 53 MB per viewer (iframe-1 306, iframe-4 469, iframe-8 679 MB). So MathJax (its worker and fonts) is roughly 45 MB of each viewer, and the core, its worker and the viewer page the other roughly 55 MB.
+- **The JS core, for comparison:** the 2026-07 baseline above measured about 200 MB per additional iframe viewer. These are different machines and viewers, so compare the shapes, not the numbers.
+
+The budget is not met. Sharing one MathJax across a page's viewers, and one core worker across them (as `shared-N` does for the JS core), are the largest levers. Neither is available to the prototype viewer's iframes today.
 
 ## Caveats
 
