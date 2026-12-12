@@ -41,7 +41,9 @@
             "dependencies": [
                 "build:deps",
                 "../debug-hooks:build",
-                "../doenetml-worker-rust:build:rust"
+                "../doenetml-worker-rust:build:rust",
+                "../cells-core:build:rust",
+                "../static-assets:build"
             ]
         },
         "build:deps": {

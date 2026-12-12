@@ -47,16 +47,32 @@ export interface HeadlessCore {
     getChildren(componentIdx: number): Promise<HeadlessComponent[]>;
 
     /**
-     * The current values of the named state variables of a component, public
-     * or not. A name the component does not have is absent from the result.
-     * `setValue` reads `disabled`, `fixed`, `fixLocation`, `draggable`,
-     * `numChoices`, `selectMultiple`, `choicesDisabled`, `inline`, `numRows`,
-     * `numColumns` and `numDimensions`.
+     * The current values of the named properties of a component. A property
+     * is a public state variable: what an author reads as `$c.name`, the
+     * names the schema lists as the component's `properties`. A name the
+     * component does not have, and the name of a state variable that is not
+     * public, are absent from the result. `setValue` reads `disabled`,
+     * `fixed`, `fixLocation`, `draggable`, `numChoices`, `selectMultiple`,
+     * `inline`, `numRows`, `numColumns`, `numDimensions`, `xs`, `value`,
+     * `immediateValue` and `selectedIndices`. How a value is written (a math
+     * as a tree or as text) is the core's; compare one core's values with
+     * each other, not across cores.
      */
     readProperties(
         componentIdx: number,
         propertyNames: string[],
     ): Promise<Record<string, unknown>>;
+
+    /**
+     * The document as flat DAST: the tree a renderer would hold now, after
+     * the load and every action since, as the core's worker sends it to the
+     * prototype's renderers (elements, their children, and the props each
+     * draws). An element that draws a component has that component's
+     * `componentIdx` as its `data.id`; an error the core draws is an element
+     * of type `"error"`, or one named `_error`. Computed when asked, so a
+     * caller that never asks pays nothing for it.
+     */
+    getFlatDast(): Promise<HeadlessFlatDast>;
 
     /**
      * The document's scored parts, in the order a reader meets them (a
@@ -67,10 +83,16 @@ export interface HeadlessCore {
      * part whose content has not been created (inside an unopened
      * `<solution>`), and the `<answer>` that gives each of a pretzel's
      * problems' answer, which the pretzel turns into text.
+     *
+     * Rejects, saying so, on a core whose `capabilities.grading` is `false`.
      */
     getAnswers(): Promise<HeadlessAnswer[]>;
 
-    /** The document's own credit. */
+    /**
+     * The document's own credit. Like `getAnswers`, present on every core
+     * but supported only where `capabilities.grading` is `true`; elsewhere
+     * it rejects, saying the core does not support it.
+     */
     getDocumentCredit(): Promise<HeadlessDocumentCredit>;
 
     /** Every diagnostic the document has reported so far, of every type. */
@@ -97,6 +119,12 @@ export interface HeadlessCore {
 export type HeadlessCoreCapabilities = {
     /** Whether `loadState` is implemented. */
     readonly loadState: boolean;
+    /**
+     * Whether `getAnswers` and `getDocumentCredit` are supported. A core
+     * without grading still has both, and they reject with an error that says
+     * the core does not support them.
+     */
+    readonly grading: boolean;
 };
 
 export type HeadlessCoreOptions = {
@@ -227,4 +255,51 @@ export type HeadlessDocumentCredit = {
     stored: {
         creditAchieved: number;
     };
+};
+
+/**
+ * A child of a flat DAST element: text, or a reference to another element by
+ * its `id` (its index in `HeadlessFlatDast.elements`).
+ */
+export type HeadlessFlatDastContent =
+    string | { id: number; annotation?: string };
+
+/** An element of a flat DAST: a component as its renderer draws it. */
+export type HeadlessFlatDastElement = {
+    type: "element";
+    /** The renderer it is drawn by (a component type, or the prototype's
+     * name for it, such as `division` for a `<section>`). */
+    name: string;
+    attributes: Record<string, unknown>;
+    children: HeadlessFlatDastContent[];
+    data: {
+        id: number;
+        /** What the renderer draws: the component's state for its renderer. */
+        props?: Record<string, unknown>;
+        action_names?: string[];
+        [key: string]: unknown;
+    };
+};
+
+/** An error the core draws as a box in the document. */
+export type HeadlessFlatDastError = {
+    type: "error";
+    message: string;
+    children?: HeadlessFlatDastContent[];
+    data?: { id: number; [key: string]: unknown };
+    [key: string]: unknown;
+};
+
+/**
+ * A document as flat DAST: the root's children, and every element by its id.
+ * `elements` may have holes, and elements no child reaches (drawn before an
+ * action removed them).
+ */
+export type HeadlessFlatDast = {
+    type: "root";
+    children: HeadlessFlatDastContent[];
+    elements: (
+        HeadlessFlatDastElement | HeadlessFlatDastError | null | undefined
+    )[];
+    warnings?: unknown[];
 };
