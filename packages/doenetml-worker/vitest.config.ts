@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -8,6 +9,15 @@ import { defineConfig } from "vitest/config";
 // converter against authentic core output. The default node environment
 // supports both; the integration test reads the WASM via `fs`, so no
 // Comlink/Web Worker machinery is needed.
+const testBuild = fileURLToPath(
+    new URL("../cells-core/pkg-test/cells_wasm.js", import.meta.url),
+);
+if (!existsSync(testBuild)) {
+    throw Error(
+        "The cells core's test build is missing: run `npm run build:rust:test -w @doenet/cells-core` (the package's `npm test` runs it first).",
+    );
+}
+
 export default defineConfig({
     resolve: {
         // The cells core's test build (`pkg-test/`, ADR 0114): the shipped

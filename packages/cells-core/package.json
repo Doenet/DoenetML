@@ -15,6 +15,7 @@
     "scripts": {
         "build": "npm run build:rust",
         "build:rust": "wireit",
+        "build:rust:test": "wireit",
         "test": "wireit",
         "lint": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && node scripts/capabilities-check.mjs",
         "doc": "RUSTDOCFLAGS='-D warnings' cargo doc -p cells-core --no-deps --document-private-items --features testing",
@@ -39,7 +40,22 @@
                 "Cargo.lock"
             ],
             "output": [
-                "pkg/**",
+                "pkg/**"
+            ],
+            "dependencies": [
+                "../doenetml-worker-rust:build:rust"
+            ]
+        },
+        "build:rust:test": {
+            "command": "node scripts/build-wasm.mjs --test-trap",
+            "files": [
+                "scripts/build-wasm.mjs",
+                "crates/**/*.rs",
+                "crates/**/Cargo.toml",
+                "Cargo.toml",
+                "Cargo.lock"
+            ],
+            "output": [
                 "pkg-test/**"
             ],
             "dependencies": [

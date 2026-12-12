@@ -97,15 +97,16 @@ function findWasmBindgen(version) {
 const wasmBindgen = findWasmBindgen(lockedVersion());
 
 /** Build the binding into `outDir` with `features`: wasm-pack, then its
- * glue again with the reset function. */
-function build(outDir, features) {
+ * glue again with the reset function. A `dev` build is unoptimized, with
+ * no link-time optimization. */
+function build(outDir, features, { dev = false } = {}) {
     run("npx", [
         "wasm-pack",
         "build",
         "crates/cells-wasm",
         "--target",
         "web",
-        "--release",
+        dev ? "--dev" : "--release",
         "--out-dir",
         path.join("../..", outDir),
         "--out-name",
@@ -122,7 +123,7 @@ function build(outDir, features) {
             path.join(
                 targetDir,
                 "wasm32-unknown-unknown",
-                "release",
+                dev ? "debug" : "release",
                 `${OUT_NAME}.wasm`,
             ),
             "--target",
@@ -144,8 +145,17 @@ function build(outDir, features) {
     }
 }
 
-// The shipped binding, and the one the worker's tests load (`pkg-test/`),
-// which adds `Core.panic_for_test` (`test-trap`) for its tests of the
-// recovery from a trap. No shipped export panics on purpose (ADR 0114).
-build("pkg", []);
-build("pkg-test", ["test-trap"]);
+// The shipped binding (`pkg/`); with `--test-trap`, only the one the
+// worker's tests load (`pkg-test/`, `npm run build:rust:test`), which adds
+// `Core.panic_for_test` for its tests of the recovery from a trap. No
+// shipped export panics on purpose (ADR 0114).
+//
+// The test build is a debug build, about 45 seconds from cold and not a
+// second release build: a release build links the whole program with
+// link-time optimization for each set of features, about 1m45s on its own,
+// and runs wasm-opt, which no test needs.
+if (process.argv.includes("--test-trap")) {
+    build("pkg-test", ["test-trap"], { dev: true });
+} else {
+    build("pkg", []);
+}
