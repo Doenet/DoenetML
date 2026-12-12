@@ -12,7 +12,20 @@ impl Built {
     /// scope of its nearest named ancestor outward; `[k]` picks the k-th
     /// iteration of a repeat or the k-th child of a collect or point list.
     pub fn resolve_path(&self, path: &str) -> Option<CompIdx> {
+        self.resolve_path_from(path, None)
+    }
+
+    /// Resolve a dotted path as [`resolve_path`](Self::resolve_path) does,
+    /// but its first name as the component `origin` sees it, as the
+    /// current core resolves a reference from where it is written (#2947):
+    /// the nearest of `origin` and its ancestors under which the name is
+    /// visible, and inside a repeat (or a select's pick) the iteration
+    /// `origin` is in, so a `<ref>` in an iteration names its own
+    /// iteration's section. With no `origin`, or where nothing around it
+    /// holds the name, the name is resolved from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: Option<CompIdx>) -> Option<CompIdx> {
         let mut cur: Option<CompIdx> = None;
+        let mut first = true;
         // After `r[3]` on a repeat: the iteration a following name picks from.
         let mut iteration: Option<ScopeId> = None;
         for part in path.split('.') {
@@ -20,7 +33,14 @@ impl Built {
                 Some(i) => (&part[..i], &part[i..]),
                 None => (part, ""),
             };
-            if !name.is_empty() {
+            if first
+                && !name.is_empty()
+                && let Some(o) = origin
+            {
+                first = false;
+                cur = Some(self.find_from(o, name)?);
+            } else if !name.is_empty() {
+                first = false;
                 cur = Some(match (cur, iteration.take()) {
                     // A component of the iteration by its name, or one
                     // named inside one of them (`r[1].ans` of an answer in
@@ -107,6 +127,41 @@ impl Built {
             },
             _ => cur,
         }
+    }
+
+    /// The component named `name` that `origin` sees: the nearest of
+    /// `origin` and its ancestors under which the name is visible
+    /// ([`find_in_scope`](Self::find_in_scope)); at a repeat, or a select,
+    /// among the components of the iteration the walk came up through;
+    /// else from the document.
+    fn find_from(&self, origin: CompIdx, name: &str) -> Option<CompIdx> {
+        let mut at = Some(origin);
+        while let Some(a) = at {
+            if let Some(c) = self.find_in_scope(Some(a), name) {
+                return Some(c);
+            }
+            let parent = self.parent(a);
+            if let Some(p) = parent
+                && (self.component_type(p).count_prop().is_some()
+                    || self.component_type(p).chooses_at_load())
+            {
+                let comps = self.iteration(p, self.components.scope[a.index()]);
+                let found = comps
+                    .iter()
+                    .copied()
+                    .find(|&c| self.name(c) == Some(name))
+                    .or_else(|| {
+                        comps
+                            .iter()
+                            .find_map(|&c| self.find_in_scope(Some(c), name))
+                    });
+                if found.is_some() {
+                    return found;
+                }
+            }
+            at = parent;
+        }
+        self.find_in_scope(None, name)
     }
 
     /// The components one iteration of a repeat (or one pick of a select)

@@ -542,6 +542,17 @@ impl Core {
         self.doc.resolve_path(path).map_or(u32::MAX, CompIdx::get)
     }
 
+    /// Component index of a dotted path as the component `origin` sees
+    /// it, as a reference written there resolves (a `<ref>` in a repeat
+    /// names its own iteration's section, #2947), or `u32::MAX`. An
+    /// `origin` past the table resolves from the document.
+    pub fn resolve_path_from(&self, path: &str, origin: u32) -> u32 {
+        let origin = ((origin as usize) < self.doc.n_components()).then(|| CompIdx::new(origin));
+        self.doc
+            .resolve_path_from(path, origin)
+            .map_or(u32::MAX, CompIdx::get)
+    }
+
     pub fn component_tag(&self, idx: u32) -> Option<String> {
         if (idx as usize) < self.doc.n_components() {
             Some(self.doc.component_type(CompIdx::new(idx)).tag().to_string())

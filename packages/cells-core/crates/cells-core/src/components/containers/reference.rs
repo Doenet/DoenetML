@@ -10,7 +10,8 @@ component! {
     /// `<ref to="$sec">See it</ref>`, `<ref to="https://doenet.org"/>`: a
     /// link around its children, which the renderer draws from `to` as
     /// written. `url` is where it goes, as text: `#` and the name of the
-    /// component it names, else `to` as written (`#` with neither);
+    /// component it names, else `to` as written (`#` with neither); a
+    /// renderer reads it to resolve that name from the ref (#2947);
     /// `activityId` and `activityUrlPostfix` split a `doenet:` address
     /// (`doenet:abc?x` is `abc` and `?x`). `linkText` is its children's
     /// text joined, else the title of the component it names, else its
@@ -21,7 +22,7 @@ component! {
     flags: [container, copyable],
     text: Text(linkText),
     props {
-        url: by_planner { text },
+        url: by_planner { text, rendered },
         linkText: by_planner { text },
         activityId: by_planner { text },
         activityUrlPostfix: by_planner { text },

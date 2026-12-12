@@ -182,6 +182,11 @@ fn the_exports_without_an_index_answer() {
     let _ = core.resolve_path("nope.x[99999999999]");
     let _ = core.resolve_path("r[4294967295]");
     let _ = core.resolve_path("");
+    for origin in [0, u32::MAX, core.n_components() as u32] {
+        let _ = core.resolve_path_from("m", origin);
+        let _ = core.resolve_path_from("r[2]", origin);
+        let _ = core.resolve_path_from("", origin);
+    }
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
     let _ = core.last_warnings();
