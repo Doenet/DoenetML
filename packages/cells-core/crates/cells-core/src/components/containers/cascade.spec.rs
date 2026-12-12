@@ -89,7 +89,7 @@ spec! {
                   </section>"#;
         expect { "outer.creditAchieved" = 0 }
         // s2 is held back: s1's answers and the answer after the cascade
-        // are scored, each as itself: a step does not aggregate (D86,
+        // are scored, each as itself: a step does not aggregate (ANSWERS-1.5,
         // amended), though its progress gates the cascade.
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
@@ -259,10 +259,10 @@ spec! {
         expect { "w.numCompleted" = 2, "s2.p.ans.creditAchieved" = 0 }
     }
 
-    // D86 (amended by #2808): a cascade tracks its steps' progress and
+    // ANSWERS-1.5 (amended by #2808): a cascade tracks its steps' progress and
     // does not change how the document is scored, so a step of two answers
     // counts as two answers; a step aggregates when its author says so.
-    case "a cascade does not change scoring (D86)" {
+    case "a cascade does not change scoring (ANSWERS-1.5)" {
         doenet r#"<section name="s" aggregateScores>
                     <cascade name="c" revealAll>
                       <section name="a"><answer name="x">1</answer><answer name="x2">3</answer></section>

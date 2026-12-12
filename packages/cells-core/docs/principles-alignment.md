@@ -25,7 +25,7 @@ matter for this core:
   missing operand is missing (D70, revising D40).
 - **Lists.** One `<list>` with a `type` decided at load replaces the typed
   lists (D46 part 1). A math is one value, and several values are a list
-  (D81). Lists have brackets (D82) and a record of responses (D84), and a
+  (D81). Lists have brackets (D82) and a record of responses (ANSWERS-1.2), and a
   list is set as a whole (D85). An index into a list reads one entry
   (D79), and an index after a property selects entries (D80).
 
@@ -44,7 +44,7 @@ entry (the list plan, steps 1 and 2; D46 part 1, D81). The type rows of
 §2 were probed again and are fixed (§2).
 
 §6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAGNOSTICS-1.2,
-and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and D89. It was probed
+and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and ANSWERS-1.6. It was probed
 at `ade3cc06`. D88 reverses D70, so §2's row 12 and §3's D70 row now
 conform; §6 says which other rows it changes.
 
@@ -139,7 +139,7 @@ answer. "Departs" means a different answer.
 | D81 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (D81.5 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | D82 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | D46 part 1 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
-| D84 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
+| ANSWERS-1.2 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
 | D85 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. D85.6 is N/A, since a `<mathInput>` bound to a point is refused |
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | LISTS-1.1 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
@@ -199,7 +199,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 Each is located, so none misleads: `<list>` (D46 part 1), lists in
 brackets and in functions (D82, D81.5), a list target set as a whole
-(D85), the response record (D84), `$cc[k]` (D72), `$cc` and `$g` bare
+(D85), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
 (D73, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
 `<angle extend="$t"/>` (D78.3), `hide` (D9, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
@@ -227,7 +227,7 @@ expression, extends of a select or a conditionalContent).
   D81's error. Amend ADR 0041 with LISTS-1.6's commas (decision 9) at the
   same time.
 - **Carried:** rounding an index (NAMES-1.3 against ADR 0041 §3), credit
-  (ANSWERS-1.1 and D16 against ADR 0017), `$a + $b` typed into (INTERACTION-1.3 against
+  (ANSWERS-1.1 against ADR 0017), `$a + $b` typed into (INTERACTION-1.3 against
   ADR 0026), `<mathInput extend="$n"/>` (REFERENCES-2.2 against ADR 0025), and
   value-driven infos (DIAGNOSTICS-2.2 against ADR 0013).
 
@@ -262,10 +262,10 @@ boolean is never blank; an answer with nothing entered earns no credit.
 | 14 | `<answer><award><when>$mi != 1</when></award></answer>` submitted with `mi` empty; so `not ($mi = 1)`, and `$ti != hello` with an empty `<textInput>` | credit 1 | credit 0: an answer with nothing entered earns none unless `matchBlanks` (D88.2) | the answer has no `nothingEntered` guard |
 | 15 | `<boolean>$mi and true</boolean>`, `$mi or true`, `<boolean>$mi</boolean>`, `not $mi`, `<boolean>not 1</boolean>`, `mi` empty | `＿` each | `false`, `true`, `false`, `true`, `true`: a blank operand is not true, and a boolean is never blank (D88.3) | logic over a type mix or a blank keeps the blank |
 | 16 | `<boolean>isblank($mi)</boolean>`, `mi` empty | `＿`, no diagnostic; `<math>isblank(2)</math>` is `i s b l a n k * 2` | `true` (D88.5) | `isblank` is not a function here, so it parses as a product |
-| 17 | `x = {x}`; an award `$mi = {HT}` with `HT` typed, and `$mi = HT` with `{HT}`; `<answer>{HT}</answer>` with `HT` | `true`; credit 1 each | `false`, no credit: a lone value never matches a set (D89.1) | math equality reads a lone value as a set of one |
-| 18 | `{HT, TH, TH} = {HT, TH}` under `symbolicEquality`, in a `<boolean>` and in an answer | `true`; credit 1 | `false`: each element counts as often as written (D89.2) | sets drop repeats in every mode |
-| 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (D88.9, D89 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as D89 asks, likely for this reason |
-| 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (D86, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
+| 17 | `x = {x}`; an award `$mi = {HT}` with `HT` typed, and `$mi = HT` with `{HT}`; `<answer>{HT}</answer>` with `HT` | `true`; credit 1 each | `false`, no credit: a lone value never matches a set (ANSWERS-1.6) | math equality reads a lone value as a set of one |
+| 18 | `{HT, TH, TH} = {HT, TH}` under `symbolicEquality`, in a `<boolean>` and in an answer | `true`; credit 1 | `false`: each element counts as often as written (ANSWERS-1.6) | sets drop repeats in every mode |
+| 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (D88.9, ANSWERS-1.6 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as ANSWERS-1.6 asks, likely for this reason |
+| 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (ANSWERS-1.5, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
 
 Since fixed, each with spec cases: row 14 in `cfcaf46af` (an award
 over a response credits only once a response holds something), row 15
@@ -329,12 +329,12 @@ matches blanks between responses and values, not against a written `＿`.
 ### 6.4 What holds
 
 - D88.6: `$a`, `$a.submittedResponse` and `$a.submittedResponses.mi` are
-  `＿` before the first submission (§3's D84 row: the record now loads).
+  `＿` before the first submission (§3's ANSWERS-1.2 row: the record now loads).
 - D88.3 for comparisons: with `mi` empty, `$mi = 1` and `$mi < 1` are
   `false`, `$mi != 1` and `not ($mi > 1)` `true`. D88.9 and D88.10 for a
   blank text: `$t != $t` is `true`, `$t = $t` `false`. A `<number>` or
   `<math>` of an empty `<textInput>` is `＿`.
-- D89.2's default: `{HT, TH, TH} = {HT, TH}` is `true`, and credits.
+- ANSWERS-1.6's default: `{HT, TH, TH} = {HT, TH}` is `true`, and credits.
 - D90 for point lists: `<list type="point">` takes a vector, by
   reference or as a child, at its displacement (`$V` with tail `(1,1)`
   and head `(3,4)` is `(2, 3)`), and `<point>$V</point>` too. D90.2: a
@@ -343,7 +343,7 @@ matches blanks between responses and values, not against a written `＿`.
   `<list type=…>`" (§3's D46 row). `<updateValue target="$l">` of a whole
   list loads (§3's D85 row; what it sets was not probed).
 
-Not probed: D86.2 (a section's `colorCorrectness="false"` on its title
+Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title
 color is the renderer's), and D91's EDIT family, which governs the editor.
 
 ### 6.5 What to do

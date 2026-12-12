@@ -1680,7 +1680,7 @@ mod tests {
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
         // ADR 0044 (amended) added `enclosing_type`, the type an element
         // sits in through the structure (an `<mrow>`'s display).
-        // D86 (amended) removed `is_step`: a cascade's step aggregates only
+        // ANSWERS-1.5 (amended) removed `is_step`: a cascade's step aggregates only
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.

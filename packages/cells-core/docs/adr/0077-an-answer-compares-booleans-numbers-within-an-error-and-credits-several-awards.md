@@ -175,8 +175,8 @@ is the text of its choice.
   replacing an encoding of the places as one number). The current
   core's `submittedResponses` for an input that selects several is the
   array of its `selectedIndices`; here the answer records that list
-  itself (D84 item 1: a component with several values is one field
-  holding a list, not several responses; D84 item 9: `selectMultiple`
+  itself (ANSWERS-1.2: a component with several values is one field
+  holding a list, not several responses; TYPES-2.5: `selectMultiple`
   is literal and decided at load). A list response is two more named
   sequences of the answer, one cell a choice (`n`, decided at load):
   `responseIndices`, the input's `selectedIndices` entry by entry, and

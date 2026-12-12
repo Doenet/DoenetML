@@ -13,13 +13,13 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D42: an `<award>` or a `<choice>` can only be copied. Its state records the
+ * ANSWERS-2.2: an `<award>` or a `<choice>` can only be copied. Its state records the
  * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (sharing that record) and a `copyWithState` (starting from
  * another's) are an error at load (`doenet-e0078`), shown in place of the
  * award or choice. A `copy` writes it again here (D33, COPIES-1.1).
  */
-describe("An award or a choice can only be copied (D42) @group4", () => {
+describe("An award or a choice can only be copied (ANSWERS-2.2) @group4", () => {
     async function load(doenetML: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML,
@@ -37,35 +37,40 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
 
     const awardSetup = `<setup><award name="aw"><when>$mi = 2</when></award></setup><mathInput name="mi"/>`;
 
-    it("an extend or a copyWithState of an award is an error, whose message suggests copy", async () => {
-        for (const how of ["extend", "copyWithState"]) {
-            for (const tag of ["award"]) {
-                const { core, stateVariables } = await load(
-                    `${awardSetup}<answer name="ans"><${tag} name="aw2" ${how}="$aw"/></answer>`,
-                );
-                expect(errorsOf(core), `${tag} ${how}`).eqls([
-                    {
-                        code: "doenet-e0078",
-                        args: {
-                            componentType: "award",
-                            parentType: "answer",
-                            how,
-                            source: "$aw",
+    it(
+        "an extend or a copyWithState of an award is an error, whose message suggests copy",
+        { tags: principle("ANSWERS-2.2") },
+        async () => {
+            for (const how of ["extend", "copyWithState"]) {
+                for (const tag of ["award"]) {
+                    const { core, stateVariables } = await load(
+                        `${awardSetup}<answer name="ans"><${tag} name="aw2" ${how}="$aw"/></answer>`,
+                    );
+                    expect(errorsOf(core), `${tag} ${how}`).eqls([
+                        {
+                            code: "doenet-e0078",
+                            args: {
+                                componentType: "award",
+                                parentType: "answer",
+                                how,
+                                source: "$aw",
+                            },
                         },
-                    },
-                ]);
-                const message = getDiagnosticsByType(core).errors[0].message;
-                expect(message).contain(`<award copy="$aw"/>`);
-                expect(message).contain(`\`${how}\``);
-                // no award is made: the error is in its place
-                expect(
-                    Object.values(stateVariables).filter(
-                        (c: any) => c.componentType === "award",
-                    ).length,
-                ).eq(1);
+                    ]);
+                    const message =
+                        getDiagnosticsByType(core).errors[0].message;
+                    expect(message).contain(`<award copy="$aw"/>`);
+                    expect(message).contain(`\`${how}\``);
+                    // no award is made: the error is in its place
+                    expect(
+                        Object.values(stateVariables).filter(
+                            (c: any) => c.componentType === "award",
+                        ).length,
+                    ).eq(1);
+                }
             }
-        }
-    });
+        },
+    );
 
     it("an `<Award>` in another case is an unknown tag, not an award (D51)", async () => {
         for (const how of ["extend", "copyWithState", "copy"]) {
@@ -91,59 +96,72 @@ describe("An award or a choice can only be copied (D42) @group4", () => {
         }
     });
 
-    it("an extend or a copyWithState of a choice is an error, whose message suggests copy", async () => {
-        for (const how of ["extend", "copyWithState"]) {
-            const { core, stateVariables } = await load(
-                `<choiceInput name="ci"><choice name="c">a</choice><choice ${how}="$c"/><choice>b</choice></choiceInput>`,
-            );
-            expect(errorsOf(core), how).eqls([
-                {
-                    code: "doenet-e0078",
-                    args: {
-                        componentType: "choice",
-                        parentType: "choiceInput",
-                        how,
-                        source: "$c",
+    it(
+        "an extend or a copyWithState of a choice is an error, whose message suggests copy",
+        { tags: principle("ANSWERS-2.2") },
+        async () => {
+            for (const how of ["extend", "copyWithState"]) {
+                const { core, stateVariables } = await load(
+                    `<choiceInput name="ci"><choice name="c">a</choice><choice ${how}="$c"/><choice>b</choice></choiceInput>`,
+                );
+                expect(errorsOf(core), how).eqls([
+                    {
+                        code: "doenet-e0078",
+                        args: {
+                            componentType: "choice",
+                            parentType: "choiceInput",
+                            how,
+                            source: "$c",
+                        },
                     },
-                },
-            ]);
-            expect(getDiagnosticsByType(core).errors[0].message).contain(
-                `<choice copy="$c"/>`,
+                ]);
+                expect(getDiagnosticsByType(core).errors[0].message).contain(
+                    `<choice copy="$c"/>`,
+                );
+                // the choice input has the two choices written out
+                expect(
+                    stateVariables[
+                        Object.keys(stateVariables).find(
+                            (k) =>
+                                stateVariables[k].componentType ===
+                                "choiceInput",
+                        )!
+                    ].stateValues.choiceTexts,
+                ).eqls(["a", "b"]);
+            }
+        },
+    );
+
+    it(
+        "an extend written as an award is an error when its source is not given at load",
+        { tags: principle("ANSWERS-2.2") },
+        async () => {
+            // the source's tag is not given at load: the tag written decides
+            const { core } = await load(
+                `<mathInput name="mi"/><repeatForSequence name="r" length="2" valueName="v"><award name="aw"><when>$mi = $v</when></award></repeatForSequence><answer><award extend="$r[1].aw"/></answer>`,
             );
-            // the choice input has the two choices written out
-            expect(
-                stateVariables[
-                    Object.keys(stateVariables).find(
-                        (k) =>
-                            stateVariables[k].componentType === "choiceInput",
-                    )!
-                ].stateValues.choiceTexts,
-            ).eqls(["a", "b"]);
-        }
-    });
+            expect(errorsOf(core).map((e) => e.code)).eqls(["doenet-e0078"]);
+        },
+    );
 
-    it("an extend written as an award is an error when its source is not given at load", async () => {
-        // the source's tag is not given at load: the tag written decides
-        const { core } = await load(
-            `<mathInput name="mi"/><repeatForSequence name="r" length="2" valueName="v"><award name="aw"><when>$mi = $v</when></award></repeatForSequence><answer><award extend="$r[1].aw"/></answer>`,
-        );
-        expect(errorsOf(core).map((e) => e.code)).eqls(["doenet-e0078"]);
-    });
-
-    it("a copy, a bare reference, an answer extend and an extend of what holds an award are no error", async () => {
-        for (const body of [
-            `<answer><award copy="$aw"/></answer>`,
-            `<answer><award copy="$aw" credit="0.5"/></answer>`,
-            `<p>$aw</p>`,
-            `<answer name="a"><award><when>$mi = 2</when></award></answer><answer extend="$a"/>`,
-            `<section name="s"><answer><award><when>$mi = 2</when></award></answer></section><section extend="$s"/>`,
-            `<choiceInput><choice name="c">a</choice><choice copy="$c"/></choiceInput>`,
-            `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"/>`,
-        ]) {
-            const { core } = await load(`${awardSetup}${body}`);
-            expect(errorsOf(core), body).eqls([]);
-        }
-    });
+    it(
+        "a copy, a bare reference, an answer extend and an extend of what holds an award are no error",
+        { tags: principle("ANSWERS-2.2") },
+        async () => {
+            for (const body of [
+                `<answer><award copy="$aw"/></answer>`,
+                `<answer><award copy="$aw" credit="0.5"/></answer>`,
+                `<p>$aw</p>`,
+                `<answer name="a"><award><when>$mi = 2</when></award></answer><answer extend="$a"/>`,
+                `<section name="s"><answer><award><when>$mi = 2</when></award></answer></section><section extend="$s"/>`,
+                `<choiceInput><choice name="c">a</choice><choice copy="$c"/></choiceInput>`,
+                `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><choiceInput extend="$ci"/>`,
+            ]) {
+                const { core } = await load(`${awardSetup}${body}`);
+                expect(errorsOf(core), body).eqls([]);
+            }
+        },
+    );
 
     it(
         "a copied award gives credit from its own answer's submission",

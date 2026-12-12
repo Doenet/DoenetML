@@ -373,7 +373,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // One with section-wide check work aggregates its scores (ADR 0097).
     // A step of a cascade aggregates only when its author says so: the
     // cascade tracks its steps' progress and does not change how the
-    // document is scored (D86, amended by #2808).
+    // document is scored (ANSWERS-1.5, amended by #2808).
     let aggregate = check_work::aggregates(
         &tag,
         attrs.aggregateScores,

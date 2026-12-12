@@ -95,7 +95,7 @@ export type SerializedRefResolution = {
     standIn?: { origin: number; from: number };
     /**
      * For a field of an `<answer>`'s record of responses
-     * (`$a.submittedResponses.mi`, D84), the answer's field slot it reads
+     * (`$a.submittedResponses.mi`, ANSWERS-1.2), the answer's field slot it reads
      * (`responseRecordAtLoad.ts`): the record written, the variable of the
      * slots, and the slot (from 1).
      */

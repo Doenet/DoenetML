@@ -56,13 +56,13 @@ export default class ConsiderAsResponses extends BaseComponent {
                         // one in an award (`currentResponses` in `Answer.js`)
                         "valueAsResponse",
                         "componentTypeAsResponse",
-                        // and what it reads, the response's source (D84)
+                        // and what it reads, the response's source (ANSWERS-1.2)
                         "referentInfo",
                         // the reference that made it, which the value
                         // references made for the entries of one list share
                         "responseMadeBy",
                         // a component with several values is one response
-                        // holding a list of them (D84)
+                        // holding a list of them (ANSWERS-1.2)
                         "items",
                         "selectMultiple",
                         // a missing component (D37), recorded as missing of

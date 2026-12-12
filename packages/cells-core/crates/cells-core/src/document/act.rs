@@ -161,7 +161,7 @@ impl ActionView<'_> {
     }
 
     /// The responses below the component that are not its children: an
-    /// answer's in the iterations of a `<repeat>` in it (D84 item 8), in
+    /// answer's in the iterations of a `<repeat>` in it (ANSWERS-1.2), in
     /// order.
     pub fn responses_below(&self) -> Vec<CompIdx> {
         let mut out = Vec::new();

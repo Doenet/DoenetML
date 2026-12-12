@@ -19,7 +19,7 @@ pub enum PropType {
     /// Any number of entries of this type.
     ListOf(ComponentType),
     /// Given by the element's written attributes and children: a `<sort>`'s
-    /// values by its items, an answer's response by its input (D55).
+    /// values by its items, an answer's response by its input (ANSWERS-1.3).
     ByElement,
     /// A number the core reads, where an author would name something else
     /// (a curve's kind, which the current core reads as a text; a section's
@@ -514,7 +514,7 @@ impl ComponentType {
 
             // Answers and actions.
             Answer => &[
-                // What the answer's input decides (D55).
+                // What the answer's input decides (ANSWERS-1.3).
                 ("response", ByElement),
                 ("correct", ByElement),
                 ("submitted", ByElement),

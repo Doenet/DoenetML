@@ -251,7 +251,7 @@ fn census() {
     // credit times whether it was: 6 more, live. Logic is two-valued (D88
     // item 3): each operand of an `and` or an `or` holds or not, a blank
     // not: 11 more. A section that does not aggregate tracks its progress
-    // (D86, amended): 2 more. A polygon's and a triangle's perimeter and
+    // (ANSWERS-1.5, amended): 2 more. A polygon's and a triangle's perimeter and
     // area are one `PolygonMeasures` each (ADR 0107): `polygons.doenet`'s
     // two and `sticky.doenet`'s two have 4 more, the sticky group's live
     // since it reads its members whole.

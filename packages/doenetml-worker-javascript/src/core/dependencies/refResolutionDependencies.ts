@@ -46,7 +46,7 @@ function dropPathIndices(path: any[]): any[] {
 /**
  * The unresolved path a reference reads, `unresolvedPath` as the resolver
  * gives it: for a field of an `<answer>`'s record of responses
- * (`$a.submittedResponses.mi`, D84), decided when the document loaded to be
+ * (`$a.submittedResponses.mi`, ANSWERS-1.2), decided when the document loaded to be
  * the answer's field slot `responseSlot` (`responseRecordAtLoad.ts`), the
  * path to that slot (`_submittedResponseFields[k]`), which the answer reads
  * by resolving the field's path from itself.

@@ -73,7 +73,7 @@ impl<'a> Planning<'a> {
                 // The boolean a boolean answer compares with (ADR 0077).
                 ty if boolean_answer && ty.plays(Role::BooleanValue) => {}
                 // Content, or a group, holding inputs: its inputs the
-                // answer's (D84 item 8).
+                // answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
                 _ if self.rd.is_answer_value_child(t, k) => {}
                 other => match self.rd.inputs_inside(t, k) {
@@ -292,7 +292,7 @@ impl<'a> Planning<'a> {
             reads.push(self.plan_award(t, e, el, form, &mut responses)?);
         }
         // The inputs written in it its awards read none of, a response
-        // each too, after those (D84 item 8).
+        // each too, after those (ANSWERS-1.2).
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
         self.plan_iteration_responses(t, e);
@@ -1421,7 +1421,7 @@ impl<'a> Planning<'a> {
 
     /// Each response outlining made in answer `e` of template `t` that is
     /// not planned yet (one for an input written in it that its awards
-    /// read none of, D84 item 8): its input's live value, and the copy a
+    /// read none of, ANSWERS-1.2): its input's live value, and the copy a
     /// submit takes.
     fn plan_written_responses(
         &mut self,
@@ -1451,7 +1451,7 @@ impl<'a> Planning<'a> {
     }
 
     /// The responses answer `e` of template `t` owns in the iterations of
-    /// a `<repeat>` in it, one per input of its body (D84 item 8): each
+    /// a `<repeat>` in it, one per input of its body (ANSWERS-1.2): each
     /// that iteration's input's live value, and the copy a submit takes.
     fn plan_iteration_responses(&mut self, t: TemplateId, e: ElemId) {
         let mine: Vec<(TemplateId, ElemId, ElemId)> =

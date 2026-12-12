@@ -1946,7 +1946,7 @@ describe("Point and vector lists as list components @group4", async () => {
             );
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // each list is one response holding it (D84), decided at load
+            // each list is one response holding it (ANSWERS-1.2), decided at load
             expect(
                 await responseTypes(core, await resolvePathToNodeIdx("a")),
             ).eqls(["pointList", "vectorList"]);

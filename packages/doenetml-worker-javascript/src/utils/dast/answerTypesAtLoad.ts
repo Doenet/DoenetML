@@ -1,6 +1,6 @@
 /**
  * An `<answer>`'s type, decided from the DoenetML when the document loads
- * (ANSWERS-1.3, D55; Doenet/DoenetML#2608), before the sugar of the answer and of
+ * (ANSWERS-1.3; Doenet/DoenetML#2608), before the sugar of the answer and of
  * its awards, which read it.
  *
  * An award's content is compared with the input written inside the answer,
@@ -22,7 +22,7 @@
  *
  * What is decided is written on the answer as its `type`, so that plain
  * text in every award of the answer, written or made by its sugar, is read
- * as that type (`Award.js` reads the answer's `type`; D55 decision 3), as
+ * as that type (`Award.js` reads the answer's `type`; ANSWERS-1.3), as
  * if the author had written it; and on each award of the answer that isn't
  * its child as written (held by a composite in it, or an `<award copy>`) as
  * `_answerType`, which `Award.js` reads in its place.
@@ -493,7 +493,7 @@ export function decideAnswerTypesAtLoad({
      * `<conditionalContent>`) that holds one, read as if written in its
      * place; so is a copy with nothing of its own (`<group copy="$g"/>`).
      *
-     * A `<math>` is one value (D55, TYPES-2.1), so a `<math>` written with a
+     * A `<math>` is one value (ANSWERS-1.3, TYPES-2.1), so a `<math>` written with a
      * comma outside brackets (`<math>1, 2</math>`, or a reference or copy
      * of one) is not a list: it is an error (`doenet-e0098`,
      * `mathCommasInListAtLoad.ts`, which makes it a blank), and the answer
@@ -1028,7 +1028,7 @@ export function decideAnswerTypesAtLoad({
         // D81 item 4 (Doenet/DoenetML#2710): an answer whose content is a
         // list of maths compares a list, decided here from what is written
         // (TYPES-2.1), whatever the list's count. The input its sugar adds is a
-        // `<mathInput list>` (the answer's type follows it, D55), and each
+        // `<mathInput list>` (the answer's type follows it, ANSWERS-1.3), and each
         // award reads plain text with a comma outside brackets as a
         // `<mathList>` (`Award.js`): `_listAnswer`, on the answer and on
         // each award that isn't its child as written.
@@ -1151,7 +1151,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 5: content of another type than the input can never
+        // ANSWERS-1.3: content of another type than the input can never
         // earn credit. Only content that is one component is compared as it
         // is: an award's sugar wraps content of more than one child in the
         // answer's type (`<award><text>x</text>y</award>` is a math "xy" in
@@ -1196,7 +1196,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 6: with more than one input, content is compared
+        // ANSWERS-1.3: with more than one input, content is compared
         // with nothing.
         if (inputs.length > 1) {
             for (const { at } of comparedContents) {
@@ -1215,7 +1215,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D55 decision 7: a `forAnswer` input is reached only through a
+        // ANSWERS-1.3: a `forAnswer` input is reached only through a
         // `<when>`, so content is compared with an input the answer adds.
         if (
             inputs.length === 0 &&

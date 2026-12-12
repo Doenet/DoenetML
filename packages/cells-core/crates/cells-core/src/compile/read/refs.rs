@@ -467,7 +467,7 @@ impl<'a> SourceReader<'a> {
         // (`$a.submittedResponses.r[2].mi`): the answer it is of, whether
         // it reads the submitted copy, and the length of the path to the
         // answer; the path after it is walked as a reference from the
-        // answer is, and its input's response read at the end (D84).
+        // answer is, and its input's response read at the end (ANSWERS-1.2).
         let mut responses_from: Option<(TemplateId, ElemId, bool, usize)> = None;
         for (i, &part) in parts.iter().enumerate() {
             // An element outlined as a box (an earlier compile's, or one
@@ -493,7 +493,7 @@ impl<'a> SourceReader<'a> {
                 {
                     self.outlined_elem(cur_t, e)?;
                 }
-                // An answer's responses, reached by name (D84).
+                // An answer's responses, reached by name (ANSWERS-1.2).
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Some(record) = response_names(name)
@@ -1248,7 +1248,7 @@ impl<'a> SourceReader<'a> {
             }
         }
         // The input a field with an index reaches: its response, the one
-        // that iteration holds, or the answer's own (D84).
+        // that iteration holds, or the answer's own (ANSWERS-1.2).
         if let Some((answer_t, answer, submitted, n)) = responses_from {
             let none = || Error::NoResponse(display.to_string());
             let At::Elem(x) = at else {
@@ -1298,7 +1298,7 @@ impl<'a> SourceReader<'a> {
         // whose props the input's prop names.
         let (hops, steps) = match self.submitted(m) {
             // In an iteration: that iteration's copy, the path's last
-            // element the response (D84 item 8).
+            // element the response (ANSWERS-1.2).
             Some(r) if steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
                 let mut steps = steps;
                 *steps.last_mut().expect("a path to the input") = Step::Elem(r);
@@ -1797,7 +1797,7 @@ fn named_entry(name: &str) -> Option<i64> {
     }
 }
 
-/// Whether `name` after an answer reaches its responses (D84): `(record,
+/// Whether `name` after an answer reaches its responses (ANSWERS-1.2): `(record,
 /// submitted)`, `record` for `submittedResponses` and `currentResponses`
 /// (a field names the response), `submitted` for the submitted ones.
 fn response_names(name: &str) -> Option<(bool, bool)> {
@@ -1841,7 +1841,7 @@ impl SourceReader<'_> {
     /// The response answer `e` of template `t` records, and its prop, for
     /// `$a.submittedResponses.mi` (`field`, the input's name, resolved as
     /// a reference from the answer is) or, with no field, its one response
-    /// (D84 items 1 and 3): the `response` it made for that input, else its
+    /// (ANSWERS-1.2): the `response` it made for that input, else its
     /// own when it reads its one input itself. `doenet-e0101` for a field
     /// naming no response of it, `doenet-e0102` for no field with several.
     fn response_at(
@@ -1859,7 +1859,7 @@ impl SourceReader<'_> {
             .map_or(&[], Vec::as_slice);
         let prop_of = |x: ElemId| {
             let ty = self.outlined(t).elems[x.index()].component_type;
-            // A list response, the whole list (D84 item 1, ADR 0077,
+            // A list response, the whole list (ANSWERS-1.2, ADR 0077,
             // amended).
             let name = match (submitted, self.records_list(t, x)) {
                 (true, false) => "submitted",

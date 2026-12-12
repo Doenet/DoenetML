@@ -521,7 +521,7 @@ export default class Core {
             getStateVariableValue: this.getStateVariableValue, // bound above
             addDiagnostic: this.addDiagnostic.bind(this),
             // The path of the source of an `<answer>`'s response, from the
-            // answer, for the `submitted` event (D84 item 6).
+            // answer, for the `submitted` event (ANSWERS-1.2).
             fieldPathOfResponseSource: ({
                 answerIdx,
                 sourceIdx,

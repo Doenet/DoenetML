@@ -36,7 +36,7 @@ impl Outlining<'_> {
     }
 
     /// A response for each input written in answer `e` of template `t`
-    /// that has none yet, where it makes responses (D84 item 8): every
+    /// that has none yet, where it makes responses (ANSWERS-1.2): every
     /// input written in an answer is one of its responses, reached by its
     /// name, whether its awards read it or not.
     fn add_written_responses(&mut self, t: TemplateId, e: ElemId) {
@@ -70,7 +70,7 @@ impl Outlining<'_> {
             if el.node != NodeId::NONE && el.component_type.response().is_some() {
                 inputs.push(k);
             } else if let Some(inside) = self.rd().inputs_inside(t, k) {
-                // Inside content or a group in it (D84 item 8).
+                // Inside content or a group in it (ANSWERS-1.2).
                 inputs.extend(inside);
             }
         }
@@ -186,7 +186,7 @@ impl Outlining<'_> {
         }) {
             return Ok(());
         }
-        // Its inputs' kind (D55) is the typing stage's once outlining is
+        // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
         // are all `<textInput>`s is a text answer as it will be.
         let inputs_are_text = d.attr_peek(el, "type").is_none() && {
@@ -243,8 +243,7 @@ impl Outlining<'_> {
                 ty if ty.response().is_some() => inputs.push(k),
                 ty if ty.plays(Role::Award) => awards.push(k),
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
-                // Content, or a group, holding inputs: the answer's (D84
-                // item 8).
+                // Content, or a group, holding inputs: the answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
                 _ => match self.rd().inputs_inside(t, k) {
                     Some(inside) => inputs.extend(inside),
@@ -343,7 +342,7 @@ impl Outlining<'_> {
                     Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m)?;
                 self.settled.when_refs.insert(m, p);
                 // An input in an iteration of a `<repeat>` in the answer:
-                // that iteration's response (D84 item 8).
+                // that iteration's response (ANSWERS-1.2).
                 if let Some((tb, x)) = self.rd().iteration_input(&self.ar, t, e, p) {
                     let r = self.add_iteration_response(tb, x, (t, e));
                     self.settled.submitted.insert(m, r);
@@ -502,7 +501,7 @@ impl Outlining<'_> {
 
     /// The response for input `x` of `<repeat>` body template `tb` inside
     /// answer `owner`, made once: an element of that template, so each
-    /// iteration has its own (D84 item 8).
+    /// iteration has its own (ANSWERS-1.2).
     fn add_iteration_response(
         &mut self,
         tb: TemplateId,

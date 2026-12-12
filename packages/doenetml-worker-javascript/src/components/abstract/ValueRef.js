@@ -1046,7 +1046,7 @@ const REFERENT_ACTIONS = {
  * composite (a `_copy`) that made this reference, or `null` for one written
  * in the document. The value references one reference made for each entry of
  * a list (`$mi` of a `<mathInput list>`) share it, so an `<answer>` records
- * them as one response holding the list (D84); those a `<repeat>` makes in
+ * them as one response holding the list (ANSWERS-1.2); those a `<repeat>` makes in
  * its iterations (`$mi[$v]`), written at one place, don't.
  */
 function responseMadeByDefinition() {

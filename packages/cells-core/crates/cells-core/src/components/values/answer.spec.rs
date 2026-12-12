@@ -387,15 +387,15 @@ spec! {
         request { "resp.expr" = "{3,2,3,1,1}" }
         act("ansP", "submitAnswer")
         expect { "ansP.credit" = 1 }
-        // A lone value never matches a set, partly either (D89 item 1).
+        // A lone value never matches a set, partly either (ANSWERS-1.6).
         request { "resp.expr" = "3" }
         act("ansP", "submitAnswer")
         expect { "ansP.credit" = 0 }
     }
 
-    // D89: a set of one is no lone value, and under symbolicEquality each
+    // ANSWERS-1.6: a set of one is no lone value, and under symbolicEquality each
     // element counts as often as it is written.
-    case "a set answer compares as a set (D89)" {
+    case "a set answer compares as a set (ANSWERS-1.6)" {
         doenet r#"<answer name="a"><mathInput name="mi"/><award><when>$mi = {HT}</when></award></answer>
                   <answer name="b"><mathInput name="mj"/><award><when>$mj = HT</when></award></answer>
                   <answer name="c"><mathInput name="mk"/><award><when>$mk = {HT, TH}</when></award></answer>
@@ -627,7 +627,7 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
-    // D55, ADR 0076 §4.
+    // ANSWERS-1.3, ADR 0076 §4.
     case "with no type, an answer's type follows its input" {
         doenet r#"<answer name="a"><textInput name="ti"/><award><text>hello</text></award></answer>
                   <answer name="b"><booleanInput name="bi"/><award><boolean>true</boolean></award></answer>
@@ -824,7 +824,7 @@ spec! {
         expect { "ans3.credit" = 1 }
     }
 
-    // D55: what a `<when>` reads is not part of the answer's type, so its
+    // ANSWERS-1.3: what a `<when>` reads is not part of the answer's type, so its
     // inputs may be of several types where every award is a `<when>`; a
     // text among them compares as a text (D68 decision 3), joined with
     // `and` and `or` (types.md's example).
@@ -852,7 +852,7 @@ spec! {
         expect { "c.credit" = 0 }
     }
 
-    // D84: a field is the path to the input from the answer; the singular
+    // ANSWERS-1.2: a field is the path to the input from the answer; the singular
     // names the one response of an answer that has one.
     case "an answer's responses are a record reached by name" {
         doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
@@ -892,7 +892,7 @@ spec! {
         diagnostics["cells-banned"]
     }
 
-    // D84 item 8: every input written in an answer that makes responses is
+    // ANSWERS-1.2: every input written in an answer that makes responses is
     // one of them, read by its awards or not.
     case "every input written in the answer is a response" {
         doenet r#"<answer name="a"><mathInput name="m1"/><mathInput name="m2"/>
@@ -911,7 +911,7 @@ spec! {
         expect { "r.expr" = "1" }
     }
 
-    // D84 item 8: a `<when>` reads each one's submitted copy, an input in
+    // ANSWERS-1.2: a `<when>` reads each one's submitted copy, an input in
     // a repeat one per iteration, and a field reaches it by its path from
     // the answer, an index included. Credit follows the submitted copies,
     // not what is typed.

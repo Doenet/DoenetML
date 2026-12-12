@@ -220,7 +220,7 @@ export default class Award extends BaseComponent {
         // `<answer>` this award belongs to, for an award that is not a child
         // of the answer as written (one held by a composite in the answer, or
         // an `<award copy>`), so that its plain text is read as the answer's
-        // type, as that of an award written in the answer is (ANSWERS-1.3, D55;
+        // type, as that of an award written in the answer is (ANSWERS-1.3;
         // #1874, #2657 item 5). The answer's sugar also sets it on the awards
         // of an `<answer copy>`, written or made, whose own attributes may
         // not carry the type (#2657 item 9).
@@ -347,7 +347,7 @@ export default class Award extends BaseComponent {
             }
 
             // The answer's type, decided at load from its input or its
-            // awards' typed content (D55, `answerTypesAtLoad.ts`), so that
+            // awards' typed content (ANSWERS-1.3, `answerTypesAtLoad.ts`), so that
             // plain text in every award is read as one type: written on the
             // answer, or on an award that isn't its child as written.
             let type;
