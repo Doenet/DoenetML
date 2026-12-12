@@ -7,6 +7,8 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod positions;
+
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
 /// whatever the seed or the counts. A function of the wire-format bytes
@@ -17,6 +19,25 @@ use wasm_bindgen::prelude::*;
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&cells_core::diagnose(&dast)).unwrap())
+}
+
+/// Where each DAST node is written in the source, as a JSON array of
+/// `[node, position]` pairs: the `position` the parser gave the node in
+/// `dast_json`, the DAST JSON the document was loaded from. A diagnostic
+/// names its node (`diagnostics_json`'s `node`); this is how a reader finds
+/// the source text it marks. Nodes with no position (the root, and what the
+/// normalizer made) are not in it.
+#[wasm_bindgen]
+pub fn dast_positions_json(dast_json: &[u8]) -> Result<String, JsError> {
+    let dast = cells_core::dast::load(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let json: serde_json::Value =
+        serde_json::from_slice(dast_json).map_err(|e| JsError::new(&e.to_string()))?;
+    let mut pairs: Vec<(u32, serde_json::Value)> = positions::node_positions(&dast, &json)
+        .into_iter()
+        .map(|(node, position)| (node.get(), position))
+        .collect();
+    pairs.sort_by_key(|(node, _)| *node);
+    Ok(serde_json::to_string(&pairs).unwrap())
 }
 
 /// Whether publishing the document `new` over `old` is safe for every

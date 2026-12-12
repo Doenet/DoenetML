@@ -1,35 +1,42 @@
 /**
- * The principle cases (`docs/principles/cases/*.json`), run on the
- * JavaScript core: one test per case, tagged with its principles.
+ * The principle cases (`docs/principles/cases/*.json`), run on every core
+ * through the core-neutral `HeadlessCore` interface (`@doenet/utils`): the
+ * JavaScript core (`createJavascriptHeadlessCoreFactory`) and the cells core
+ * (`createCellsHeadlessCoreFactory`, `packages/doenetml-worker/src/cells/
+ * headless.ts`). One test per case and core, tagged with the case's
+ * principles.
  *
  * The format, and what `shows` is, are in `docs/principles/cases/README.md`.
- * The cells core runs the same files (`packages/cells-core/crates/cells-core/
- * tests/principle_cases.rs`), with the same pass and fail rules:
  *
- * - a case passes when every check after the load and after each step holds;
- * - a case listed under `expectedFailures.js` must fail: if it passes, the
- *   test fails, so the list stays true.
+ * - A case passes when every check after the load and after each step holds.
+ * - A case listed under its core in `expectedFailures` (`js`, `cells`) must
+ *   fail: if it passes, the test fails, so the lists stay true.
  *
- * This runner is the driver layer a case leaves to each core: it reads what
- * the document shows from the renderer instructions the core keeps for the
- * viewer (`core.core.rendererInstructionBuilder`) and the state
- * `returnAllStateVariables` gives, and the diagnostics from
- * `core.core.diagnostics`. A case itself states only public behavior (what
- * the document shows, each diagnostic's level and marked text), so its tests
- * are not `internal`: this runner is the core's driver layer, as
- * `utils/actions.ts` is.
+ * What a check reads is what the interface gives any caller: the flat DAST
+ * a renderer would hold (`getFlatDast`, turned into `shows` by `./shows.ts`,
+ * the same function for both cores) and the diagnostics (`getDiagnostics`,
+ * each marked by its source position). A step is the action a core's
+ * renderer sends (`DRIVERS`); a reload saves the state (`serializeState`)
+ * and creates a new core from it. A case states only public behavior, so its
+ * tests are not `internal`.
+ *
+ * `PRINCIPLE_CASES_REPORT=<path>` appends each case's result on each core,
+ * with its failures, to that file.
  */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createTestCore } from "../utils/test-core";
-import {
-    updateBooleanInputValue,
-    updateMathInputValue,
-} from "../utils/actions";
+import type {
+    HeadlessAction,
+    HeadlessCore,
+    HeadlessCoreFactory,
+} from "@doenet/utils";
+import { createJavascriptHeadlessCoreFactory } from "../../headless";
+import { createCellsHeadlessCoreFactory } from "../../../../doenetml-worker/src/cells/headless";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
+import { canonicalShows, shows } from "./shows";
 
 type Level = "error" | "warning" | "info";
 
@@ -55,6 +62,8 @@ type Step = (
 
 type ExpectedFailure = { ref: string; reason: string };
 
+type CoreName = "js" | "cells";
+
 type Case = {
     principle: PrincipleId | PrincipleId[];
     name: string;
@@ -62,129 +71,85 @@ type Case = {
     variants?: number[];
     expect: Expectation;
     steps?: Step[];
-    expectedFailures?: { js?: ExpectedFailure; cells?: ExpectedFailure };
+    expectedFailures?: Partial<Record<CoreName, ExpectedFailure>>;
 };
 
-const casesDir = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "../../../../../docs/principles/cases",
-);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const casesDir = path.resolve(here, "../../../../../docs/principles/cases");
+const packages = path.resolve(here, "../../../..");
 
 const caseFiles = fs
     .readdirSync(casesDir)
     .filter((f) => f.endsWith(".json"))
     .sort();
 
-// ---- What the document shows ----------------------------------------------
+// ---- The cores ---------------------------------------------------------------
 
-/** Components whose children show in their place. Any other component
- * shows as one piece of text, followed by the boxes of the errors inside
- * it (README, "shows"). */
-const CONTAINERS = new Set([
-    "document",
-    "p",
-    "div",
-    "span",
-    "section",
-    "subsection",
-    "subsubsection",
-    "aside",
-    "module",
-]);
+/** Each core's factory, made once. */
+const FACTORIES: Record<CoreName, () => Promise<HeadlessCoreFactory>> = {
+    js: async () =>
+        createJavascriptHeadlessCoreFactory({
+            wasm: fs.readFileSync(
+                path.join(
+                    packages,
+                    "doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+                ),
+            ),
+        }),
+    cells: () =>
+        createCellsHeadlessCoreFactory({
+            wasm: fs.readFileSync(
+                path.join(packages, "cells-core/pkg/cells_wasm_bg.wasm"),
+            ),
+        }),
+};
 
-/** Components a reader works with rather than reads: an input shows its
- * value in brackets, a graph or an answer its name in brackets. */
-const OPAQUE = new Set(["graph", "answer"]);
-
-const BLANK = "＿";
-
-function boxMarker(code: string | null | undefined): string {
-    return `⟦${code ? code.replace(/^doenet-/, "") : "?"}⟧`;
+const factories = new Map<CoreName, Promise<HeadlessCoreFactory>>();
+function factory(core: CoreName) {
+    if (!factories.has(core)) factories.set(core, FACTORIES[core]());
+    return factories.get(core)!;
 }
 
-/** The text form of a math the core gives only as LaTeX. */
-function latexToPlain(latex: string): string {
-    return latex
-        .replace(/\\left|\\right/g, "")
-        .replace(/\\[,;: ]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-}
-
-async function shows(core: any): Promise<string> {
-    const sv: Record<string, any> = await core.returnAllStateVariables(
-        false,
-        true,
-    );
-    // What the viewer is told to draw: per component, its renderer's
-    // state values and its children to render.
-    const rendered: Record<string, any> =
-        core.core.rendererInstructionBuilder.rendererState;
-
-    const childrenOf = (idx: number): any[] =>
-        rendered[idx]?.childrenInstructions ?? [];
-
-    // The boxes inside a component that shows as one piece.
-    const errorsInside = (idx: number): string[] =>
-        childrenOf(idx).flatMap((c: any) => {
-            if (!c || typeof c !== "object") return [];
-            if (rendered[c.componentIdx]?.stateValues?.hidden) return [];
-            if (c.componentType === "_error")
-                return [render(c)].filter((b) => b.includes("⟦"));
-            return errorsInside(c.componentIdx);
-        });
-
-    const textOf = (c: any): string => {
-        const t: string = c.componentType;
-        const own = sv[c.componentIdx]?.stateValues ?? {};
-        const drawn = rendered[c.componentIdx]?.stateValues ?? {};
-        if (OPAQUE.has(t)) return `[${t}]`;
-        if (t.endsWith("Input")) {
-            const v =
-                t === "booleanInput"
-                    ? String(own.value ?? drawn.value)
-                    : typeof own.text === "string"
-                      ? own.text
-                      : latexToPlain(drawn.rawRendererValue ?? "");
-            return `[${v === BLANK ? "" : v}]`;
-        }
-        if (typeof own.text === "string") return own.text;
-        if (typeof drawn.text === "string") return drawn.text;
-        if (typeof drawn.latex === "string") return latexToPlain(drawn.latex);
-        return childrenOf(c.componentIdx).map(render).join("");
-    };
-
-    const render = (c: any): string => {
-        if (typeof c === "string") return c;
-        if (!c || typeof c !== "object") return "";
-        const drawn = rendered[c.componentIdx]?.stateValues ?? {};
-        if (drawn.hidden) return "";
-        const t: string = c.componentType;
-        if (t === "_error") {
-            // An error that only repeats one of its children's shows no
-            // box of its own.
-            const own =
-                drawn.showMessage === false
-                    ? ""
-                    : boxMarker(
-                          drawn.code ?? sv[c.componentIdx]?.stateValues?.code,
-                      );
-            return own + childrenOf(c.componentIdx).map(render).join("");
-        }
-        if (t === "setup") return "";
-        if (CONTAINERS.has(t))
-            return childrenOf(c.componentIdx).map(render).join("");
-        return textOf(c) + errorsInside(c.componentIdx).join("");
-    };
-
-    const doc = Object.values(sv).find(
-        (c: any) => c.componentType === "document",
-    );
-    return render({
-        componentIdx: (doc as any).componentIdx,
-        componentType: "document",
-    });
-}
+/** What each core's renderer sends for a step: the actions of the inputs
+ * the cases drive. The JavaScript core's math input takes LaTeX, then
+ * commits it; the cells core's takes the text and parses it. */
+const DRIVERS: Record<
+    CoreName,
+    {
+        typeMath(componentIdx: number, value: string): HeadlessAction[];
+        setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
+    }
+> = {
+    js: {
+        typeMath: (componentIdx, value) => [
+            {
+                componentIdx,
+                actionName: "updateRawValue",
+                args: { rawRendererValue: value },
+            },
+            { componentIdx, actionName: "updateValue" },
+        ],
+        setBoolean: (componentIdx, value) => [
+            {
+                componentIdx,
+                actionName: "updateBoolean",
+                args: { boolean: value },
+            },
+        ],
+    },
+    cells: {
+        typeMath: (componentIdx, value) => [
+            { componentIdx, actionName: "updateValue", args: { text: value } },
+        ],
+        setBoolean: (componentIdx, value) => [
+            {
+                componentIdx,
+                actionName: "updateBoolean",
+                args: { boolean: value },
+            },
+        ],
+    },
+};
 
 // ---- Checks -----------------------------------------------------------------
 
@@ -195,8 +160,13 @@ type ActualDiagnostic = {
     message: string;
 };
 
-function diagnostics(core: any, doenetML: string): ActualDiagnostic[] {
-    return (core.core.diagnostics as any[])
+async function diagnostics(
+    core: HeadlessCore,
+    doenetML: string,
+): Promise<ActualDiagnostic[]> {
+    // Accessibility diagnostics are left out: no case says anything about
+    // them.
+    return (await core.getDiagnostics())
         .filter(
             (d) =>
                 d.type !== "accessibility" &&
@@ -207,39 +177,34 @@ function diagnostics(core: any, doenetML: string): ActualDiagnostic[] {
             level: d.type,
             marks: d.position
                 ? doenetML.substring(
-                      d.position.start.offset,
-                      d.position.end.offset,
+                      d.position.start.offset ?? 0,
+                      d.position.end.offset ?? 0,
                   )
                 : "",
             message: d.message ?? "",
         }));
 }
 
-/** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,
- * whatever code it names. */
-function canonicalShows(s: string) {
-    return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
-}
-
 /** What fails of `expectation` now, as sentences; none when it holds. */
 async function check(
-    core: any,
+    core: HeadlessCore,
     doenetML: string,
     expectation: Expectation,
     when: string,
 ): Promise<string[]> {
     const failures: string[] = [];
     if (expectation.shows !== undefined) {
-        const got = await shows(core);
+        const got = shows(await core.getFlatDast());
         if (canonicalShows(expectation.shows) !== canonicalShows(got)) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
         }
     }
-    const unmatched = diagnostics(core, doenetML);
+    const unmatched = await diagnostics(core, doenetML);
     const missing: ExpectedDiagnostic[] = [];
     for (const want of expectation.diagnostics ?? []) {
+        // A diagnostic's `code` is a note of today's code: not compared.
         const i = unmatched.findIndex(
             (got) =>
                 got.level === want.level &&
@@ -262,97 +227,138 @@ async function check(
     return failures;
 }
 
-/** Every failure of `c`, in order; none when it passes. */
-async function run(c: Case): Promise<string[]> {
+/** The component a step names, from the document's root. */
+async function resolve(core: HeadlessCore, name: string): Promise<number> {
+    const resolved = await core.resolvePath(name);
+    if (resolved.status !== "resolved") {
+        throw Error(`"${name}" does not resolve: ${resolved.status}`);
+    }
+    return resolved.component.componentIdx;
+}
+
+/** Every failure of `c` on `coreName`, in order; none when it passes. */
+async function run(c: Case, coreName: CoreName): Promise<string[]> {
+    const made = await factory(coreName);
+    const driver = DRIVERS[coreName];
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
-        const load = (initialState?: string) =>
-            createTestCore({
-                doenetML: c.doenetML,
-                requestedVariantIndex: variant,
-                initialState,
-                // As a reader's document reports one: a warning (DIAGNOSTICS-1.1).
-                errorsAfterLoad: "warn",
-            });
-        let loaded;
+        let core: HeadlessCore;
         try {
-            loaded = await load();
+            core = await made.create({
+                doenetML: c.doenetML,
+                variantIndex: variant,
+            });
         } catch (e) {
             failures.push(`does not load${v}: ${e}`);
             continue;
         }
-        failures.push(
-            ...(await check(
-                loaded.core,
-                c.doenetML,
-                c.expect,
-                `after the load${v}`,
-            )),
-        );
-        for (const [i, step] of (c.steps ?? []).entries()) {
-            const { core, resolvePathToNodeIdx } = loaded;
-            if (step.do === "typeMath") {
-                await updateMathInputValue({
-                    latex: step.value,
-                    componentIdx: await resolvePathToNodeIdx(step.name),
-                    core,
-                });
-            } else if (step.do === "setBoolean") {
-                await updateBooleanInputValue({
-                    boolean: step.value,
-                    componentIdx: await resolvePathToNodeIdx(step.name),
-                    core,
-                });
-            } else if (step.do === "reload") {
-                await core.saveImmediately();
-                loaded = await load(loaded.scoreState.state);
-            } else {
-                throw Error(`unknown step ${JSON.stringify(step)}`);
-            }
+        try {
             failures.push(
                 ...(await check(
-                    loaded.core,
+                    core,
                     c.doenetML,
-                    step.expect,
-                    `after step ${i + 1} (${step.do})${v}`,
+                    c.expect,
+                    `after the load${v}`,
                 )),
             );
+            for (const [i, step] of (c.steps ?? []).entries()) {
+                const when = `after step ${i + 1} (${step.do})${v}`;
+                try {
+                    if (step.do === "reload") {
+                        const savedState = await core.serializeState();
+                        await core.terminate();
+                        core = await made.create({
+                            doenetML: c.doenetML,
+                            variantIndex: variant,
+                            savedState,
+                        });
+                    } else {
+                        const idx = await resolve(core, step.name);
+                        const actions =
+                            step.do === "typeMath"
+                                ? driver.typeMath(idx, step.value)
+                                : driver.setBoolean(idx, step.value);
+                        for (const action of actions) {
+                            await core.dispatchAction(action);
+                        }
+                    }
+                } catch (e) {
+                    failures.push(`${when}: ${e}`);
+                    break;
+                }
+                failures.push(
+                    ...(await check(core, c.doenetML, step.expect, when)),
+                );
+            }
+        } finally {
+            await core.terminate();
         }
     }
     return failures;
 }
 
+/** Each case's result, appended to `PRINCIPLE_CASES_REPORT` when it is set. */
+function report(coreName: CoreName, c: Case, failures: string[]) {
+    const file = process.env.PRINCIPLE_CASES_REPORT;
+    if (!file) return;
+    const expected = c.expectedFailures?.[coreName];
+    const result =
+        failures.length === 0
+            ? expected
+                ? "UNEXPECTED PASS"
+                : "pass"
+            : expected
+              ? `expected fail (${expected.ref})`
+              : "FAIL";
+    fs.appendFileSync(
+        file,
+        [
+            `[${coreName}] ${result}: ${c.name}`,
+            ...failures.map((f) => `    ${f}`),
+        ]
+            .map((line) => `${line}\n`)
+            .join(""),
+    );
+}
+
 // The older Rust core (`DOENET_TEST_CORE=rust`) is not a core these cases
-// judge, and their expected failures are the JavaScript core's.
+// judge.
 describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     "Principle cases",
     () => {
-        for (const file of caseFiles) {
-            const { cases } = JSON.parse(
-                fs.readFileSync(path.join(casesDir, file), "utf8"),
-            ) as { cases: Case[] };
-            describe(file, () => {
-                for (const c of cases) {
-                    const ids = (
-                        Array.isArray(c.principle) ? c.principle : [c.principle]
-                    ) as [PrincipleId, ...PrincipleId[]];
-                    const expected = c.expectedFailures?.js;
-                    it(
-                        `${ids.join(", ")}: ${c.name}`,
-                        { tags: principle(...ids) },
-                        async () => {
-                            const failures = await run(c);
-                            if (expected) {
-                                expect(
-                                    failures.length,
-                                    `expected to fail (${expected.ref}: ${expected.reason}), but it passes: remove it from expectedFailures.js`,
-                                ).toBeGreaterThan(0);
-                            } else {
-                                expect(failures.join("\n")).toBe("");
-                            }
-                        },
-                    );
+        for (const coreName of ["js", "cells"] as CoreName[]) {
+            describe(`${coreName} core`, () => {
+                for (const file of caseFiles) {
+                    const { cases } = JSON.parse(
+                        fs.readFileSync(path.join(casesDir, file), "utf8"),
+                    ) as { cases: Case[] };
+                    describe(file, () => {
+                        for (const c of cases) {
+                            const ids = (
+                                Array.isArray(c.principle)
+                                    ? c.principle
+                                    : [c.principle]
+                            ) as [PrincipleId, ...PrincipleId[]];
+                            const expected = c.expectedFailures?.[coreName];
+                            it(
+                                `${ids.join(", ")}: ${c.name}`,
+                                { tags: principle(...ids) },
+                                async () => {
+                                    const failures = await run(c, coreName);
+                                    report(coreName, c, failures);
+                                    if (expected) {
+                                        expect(
+                                            failures.length,
+                                            `expected to fail (${expected.ref}: ${expected.reason}), but it passes: remove it from expectedFailures.${coreName}`,
+                                        ).toBeGreaterThan(0);
+                                    } else {
+                                        expect(failures.join("\n")).toBe("");
+                                    }
+                                },
+                            );
+                        }
+                    });
                 }
             });
         }
