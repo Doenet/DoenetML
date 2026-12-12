@@ -1,4 +1,4 @@
-import type { FlatDastElement, FlatDastElementContent } from "./CoreWorker";
+import type { FlatDastElement, FlatDastElementContent } from "./types";
 import {
     applyCompositeListWrapping,
     type ChildContent,
