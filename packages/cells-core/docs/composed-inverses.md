@@ -1,5 +1,17 @@
 # Composed and handwritten inverses
 
+**Status:** a research report, written before the remaining components were ported (ADR 0016). Its plan was adopted as ADR 0026, which is the current decision.
+
+**Contents**
+
+- [How a composed inverse works here](#how-a-composed-inverse-works-here)
+- [What the JavaScript core's handwritten inverses do](#what-the-javascript-cores-handwritten-inverses-do)
+- [What the JavaScript core's array inverses do](#what-the-javascript-cores-array-inverses-do)
+- [What composition does on real documents](#what-composition-does-on-real-documents)
+- [Composed against handwritten](#composed-against-handwritten)
+- [What was not covered](#what-was-not-covered)
+- [Tools](#tools)
+
 This core inverts a prop by *composition*. The prop lowers to a chain of
 operators, each with its own inverse rule, and the core walks a request
 back through the chain. Both other DoenetML cores give each prop a

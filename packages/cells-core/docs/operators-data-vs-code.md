@@ -1,5 +1,16 @@
 # Operators as data or as code
 
+**Status:** a measurement report that revisits decision #2 of [`tick-design-decisions.md`](tick-design-decisions.md). Its benchmark code is in `operators-data-vs-code/`.
+
+**Contents**
+
+- [What "operators as code" can mean](#what-operators-as-code-can-mean)
+- [Results](#results)
+- [What the tick report measured](#what-the-tick-report-measured)
+- [Implications](#implications)
+- [What was not measured](#what-was-not-measured)
+- [How it was measured](#how-it-was-measured)
+
 The tick report ([`tick-design-decisions.md`](tick-design-decisions.md),
 decision #2) concluded that interpreting operators as data is 1.2 to 5
 times faster than calling them as code. That is surprising: an
