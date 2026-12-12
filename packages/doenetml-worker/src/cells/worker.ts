@@ -23,6 +23,14 @@ import type {
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
 import type { DisplayFlags } from "./bridge";
+import {
+    type CellsEvent,
+    type EventBody,
+    eventPayload,
+    interactedEvent,
+    submissionCounts,
+    submittedEvents,
+} from "./events";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
@@ -89,6 +97,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /** The host's `allowSaveState` and `allowLocalState`: whether reports
      * go to the host, and whether they are kept locally too. */
     _saveState = true;
+    /** The host's `allowSaveEvents`: whether events are sent. */
+    _saveEvents = true;
     _localState = false;
     /** Whether the state the load restores was kept locally. */
     _fromLocal = false;
@@ -134,6 +144,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(async () => {
             this._attempt = { activityId, docId, attemptNumber };
             this._saveState = flags.allowSaveState !== false;
+            this._saveEvents = flags.allowSaveEvents !== false;
+            this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
             this._localState = flags.allowLocalState === true;
             let state: string | undefined;
             // As the JavaScript viewer: the state kept locally first, then
@@ -266,11 +278,123 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     dispatchAction(action: CoreAction): Promise<ActionResponse> {
         const current = this._cells.claim(action);
-        return this._run(() => {
+        return this._run(async () => {
+            const reveal =
+                action.component === "solution" &&
+                action.actionName === "revealSolution";
+            if (reveal && !(await this._solutionViewAllowed(action))) {
+                return { payload: {} };
+            }
+            const before = this._submissionsBefore();
             const response = this._cells.dispatch(action, current);
+            if (reveal) {
+                this._recordEvent({
+                    verb: "viewed",
+                    object: {
+                        componentIdx: action.componentIdx,
+                        componentType: "solution",
+                    },
+                    result: {},
+                });
+            }
             this._afterTick(this._cells.bridge?.lastActionSubmitted ?? false);
+            if (current()) {
+                const interacted = interactedEvent(action);
+                if (interacted) this._recordEvent(interacted);
+            }
+            this._recordSubmissions(before);
             return response;
         });
+    }
+
+    /**
+     * Send every event the document records to `send`, as the viewer's
+     * `sendEvent` (a `Comlink.proxy` from the main thread): an
+     * `interacted` for a point dragged, a `submitted` for each answer
+     * submitted (by its button, a check work or `autoSubmit`), in the
+     * current core's payload. None under `allowSaveEvents` false, nor for
+     * what a read-only document refused.
+     */
+    setEventSender(send: ((event: CellsEvent) => unknown) | null) {
+        this._sendEvent = send ?? undefined;
+    }
+
+    _sendEvent: ((event: CellsEvent) => unknown) | undefined;
+
+    /**
+     * Ask `request` before a solution opens, under `solutionDisplayMode`
+     * `"buttonRequirePermission"`, as the viewer's `requestSolutionView`
+     * (a `Comlink.proxy`): it answers `{allowView}` for the solution's
+     * element id, and the solution opens only when it allows.
+     */
+    setSolutionViewRequester(
+        request:
+            ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
+    ) {
+        this._requestSolutionView = request ?? undefined;
+    }
+
+    _requestSolutionView:
+        ((componentIdx: number) => Promise<{ allowView: boolean }>) | undefined;
+    /** The host's `solutionDisplayMode`. */
+    _solutionDisplayMode = "button";
+
+    /** Whether a solution may open: always, but under
+     * `"buttonRequirePermission"`, where the host must allow it. With no
+     * one to ask, it stays closed. */
+    async _solutionViewAllowed(action: CoreAction): Promise<boolean> {
+        if (this._solutionDisplayMode !== "buttonRequirePermission") {
+            return true;
+        }
+        if (!this._requestSolutionView) {
+            console.warn(
+                "a solution needs the host's permission to open, and no host was asked",
+            );
+            return false;
+        }
+        try {
+            const answer = await this._requestSolutionView(action.componentIdx);
+            return answer?.allowView === true;
+        } catch (err) {
+            console.error("the host's solution view request failed", err);
+            return false;
+        }
+    }
+
+    /** Each answer's submissions before a tick, when events are sent. */
+    _submissionsBefore(): Map<number, number> | null {
+        const bridge = this._cells.bridge;
+        if (!this._eventsWanted() || !bridge) return null;
+        return submissionCounts(bridge);
+    }
+
+    _eventsWanted(): boolean {
+        return (
+            this._sendEvent !== undefined &&
+            this._saveEvents &&
+            !this._cells.bridge?.readOnly
+        );
+    }
+
+    /** The `submitted` event of each answer the tick submitted. */
+    _recordSubmissions(before: Map<number, number> | null) {
+        const bridge = this._cells.bridge;
+        if (!before || !bridge) return;
+        for (const event of submittedEvents(bridge, before)) {
+            this._recordEvent(event);
+        }
+    }
+
+    _recordEvent(body: EventBody) {
+        if (!this._eventsWanted()) return;
+        const payload = eventPayload(
+            body,
+            this._attempt,
+            this._cells.variant()?.index ?? 1,
+        );
+        Promise.resolve(this._sendEvent?.(payload)).catch((err) =>
+            console.error("the cells worker's event sender failed", err),
+        );
     }
 
     /** Report the state now after a submission, else soon. */
@@ -340,7 +464,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
 
     submitAllAnswers() {
         return this._run(() => {
+            const before = this._submissionsBefore();
             const response = this._cells.submitAllAnswers();
+            this._recordSubmissions(before);
             this._report(!this._cells.bridge?.readOnly);
             return response;
         });
