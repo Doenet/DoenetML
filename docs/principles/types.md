@@ -93,6 +93,7 @@ its box in place of it.
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>` | shows `[x] [hi] [answer] x hi`; no error |
 | `<list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>` | error at `<boolean extend="$a.currentResponse"/>`: the response is a missing text, and a text can't make a boolean |
 | `<booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>` | error at the `<conditionalContent>`: shows `[false]`, then a box in its place, then `= x` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend="$a.currentResponse"/></p>` | shows `[false] y [answer] y`; no error: the response is a math in every case, and a text can be made from a math |
 
 **Exceptions.**
 - An answer's own type, which decides how its awards are read: ANSWERS-1.3.
@@ -100,9 +101,9 @@ its box in place of it.
 
 **Related.** TYPES-2.1, TYPES-2.3, TYPES-2.4, ANSWERS-1.2, ANSWERS-2.1, CHOICES-1.5, VALUES-1.2.
 
-**Status.** Known violations: #2646 (`forAnswer` inputs of different types, and a response
-reached through an index, are `e0091` though written; a missing list response isn't given its
-entry type).
+**Status.** Known violations: #2646 (`forAnswer` inputs of different types, a response
+reached through an index, and a response from a `<conditionalContent>` whose cases are all maths
+are `e0091` though written; a missing list response isn't given its entry type).
 
 ### TYPES-2.3: a type that can't be decided is an error at load
 
