@@ -1,14 +1,40 @@
-//! A document that loads with the cycle check on has no dependency loop at
-//! any iteration count, and its structure settles at every count a student
-//! can reach, checked independently of the compile's check, and every
-//! dependency of every such build is one the template graph has (ADR 0032,
-//! step 8), with a label its iterations satisfy.
+//! **The load check is sound**: what the compile's check finds of a
+//! document, once, over its template graph, holds for every build a
+//! student can reach (ADR 0012, ADR 0014, ADR 0028, ADR 0032 step 8). A
+//! document that loads has, at every iteration count and every seed:
 //!
-//! Every golden document, `sir.doenet`, every generated fixture (skipped
-//! when absent), [`HOLES`] and [`CONSTRUCTS`] is loaded at four seeds, and each repeat is
-//! stamped and requested at 0 to 4 iterations, one at a time and all
-//! together. No build may fail with a cycle, an unsettled structure, or an
-//! error the load did not report.
+//! - no dependency loop, and a structure that settles (ADR 0012);
+//! - no error the load did not report (ADR 0014);
+//! - only dependencies the template graph has, with labels its iterations
+//!   satisfy (ADR 0032, step 8);
+//! - writes only on cells the check classed essential (ADR 0018);
+//! - only constants the check marked, each in the range it evaluated, and
+//!   the same in every build of its scope (ADR 0028, ADR 0037).
+//!
+//! Each is a promise the core makes at load and leans on afterwards: a
+//! rebuild inside a tick has no author to report to, and a build that
+//! broke one would show a student an error box, wedge an input, or
+//! compute from a cell the analysis got wrong. The check reasons about
+//! all counts at once; this test is the independent evidence that it does
+//! so correctly, by building each document concretely and comparing.
+//!
+//! Whether the check is right depends on which constructs a document
+//! uses (component types, reference shapes: an index, a neighbor, a
+//! collect, an extend; repeats nested; draws), not on how large it is, so
+//! the corpus is chosen for coverage: the golden documents, `sir.doenet`,
+//! [`HOLES`] (each a document the check once passed and a build then
+//! broke), [`CONSTRUCTS`], and one small document of every shape the
+//! benchmark generator (`cells-docgen`) makes, eight of each repeated
+//! part, which takes every variant each shape cycles through.
+//!
+//! Each document is loaded at four seeds when it draws (one otherwise),
+//! and each repeat stamped and requested at 0 to 4 iterations, one at a
+//! time and all together. 0 and 1 are the edges and 2 the first count
+//! with a neighbor; the corpus's constant indexes into a repeat go to
+//! `[3]`, so at 4 each has landed and at 0 each is missing. A larger count
+//! only adds iterations of the same templates, which the template graph
+//! stands for with one. (`$nl[9]` and `$s[9]` in [`CONSTRUCTS`] are past
+//! the end at every count here, on purpose.)
 
 use cells_core::CompIdx;
 use std::collections::{BTreeSet, HashMap};
@@ -711,18 +737,55 @@ fn documents() -> Vec<(String, Vec<u8>)> {
         <number name="y">$c[$n] + $c[65]</number>"#
     );
     out.push(("many-items".to_string(), dast_json(&src).into_bytes()));
-    let mut generated: Vec<_> = std::fs::read_dir(root.join("fixtures"))
-        .unwrap()
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .filter(|p| !out.iter().any(|(n, _)| *n == stem(p)))
-        .collect();
-    generated.sort();
-    for p in generated {
-        out.push((stem(&p), std::fs::read(&p).unwrap()));
-    }
+    out.extend(generated());
     out
+}
+
+/// One small document of every shape the benchmark generator makes
+/// (`cells_docgen::DEFAULT_SWEEP`), named `<shape>-small`: eight of each
+/// repeated part, enough for every variant a shape cycles through (the
+/// longest cycle is four), and an adventure of two chapters of four
+/// branches. Its larger sizes repeat the same constructs.
+fn generated() -> Vec<(String, Vec<u8>)> {
+    let mut shapes: Vec<&str> = cells_docgen::DEFAULT_SWEEP
+        .iter()
+        .map(|spec| spec.split_once('-').expect("a shape and a size").0)
+        .collect();
+    shapes.dedup();
+    shapes
+        .into_iter()
+        .map(|shape| {
+            let src = match shape {
+                "grid" => cells_docgen::from_spec("grid-8x3"),
+                "adventure" => Some(cells_docgen::adventure(2, 4)),
+                _ => cells_docgen::from_spec(&format!("{shape}-8")),
+            }
+            .unwrap_or_else(|| panic!("the generator makes no {shape}"));
+            (format!("{shape}-small"), dast_json(&src).into_bytes())
+        })
+        .collect()
+}
+
+/// The generated documents are in the corpus to be checked, so each must
+/// load (one that did not would be skipped, covering nothing), and most
+/// have a repeat for the sweep to stamp.
+#[test]
+fn every_generated_document_loads() {
+    let docs = generated();
+    let mut with_repeats = Vec::new();
+    for (name, bytes) in &docs {
+        let (doc, _) = Document::load(bytes, LoadOptions::default())
+            .unwrap_or_else(|e| panic!("{name} does not load: {e}"));
+        if doc.loaded.compiled.is_some() {
+            with_repeats.push(name.as_str());
+        }
+    }
+    println!(
+        "{} generated documents, {} with a repeat: {}",
+        docs.len(),
+        with_repeats.len(),
+        with_repeats.join(", ")
+    );
 }
 
 fn doenet_files(dir: &Path) -> Vec<std::path::PathBuf> {

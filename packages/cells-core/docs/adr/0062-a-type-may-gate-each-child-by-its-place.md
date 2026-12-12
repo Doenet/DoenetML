@@ -113,7 +113,7 @@ credit apart from `creditAchieved`.
 - A step is looked through by the document's credit unless its author
   makes it aggregate (D86, amended): a step of two answers counts as two
   answers, a `<p>` step as a section step does.
-- `tests/cascade.rs`, `cascade.spec.rs`; `tests/every_count.rs` checks the
+- `tests/cascade.rs`, `cascade.spec.rs`; `tests/load_check_is_sound.rs` checks the
   gates and `numCompleted` against the template graph.
 
 ## Migration

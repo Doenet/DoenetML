@@ -26,3 +26,6 @@ testing = []
 
 [dev-dependencies]
 cells-core = { path = ".", features = ["testing"] }
+# `tests/load_check_is_sound.rs` checks one small document of each shape
+# the benchmark generator makes.
+cells-docgen = { path = "../cells-docgen" }

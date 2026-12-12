@@ -67,7 +67,7 @@
 //!   [`lint()`], [`compare_versions`].
 //! - [`session`] (API): what a session accumulates and every build reads.
 //! - [`build`] (API, for tests): the compile stamped into cells and
-//!   instructions; `tests/every_count.rs` builds at chosen counts.
+//!   instructions; `tests/load_check_is_sound.rs` builds at chosen counts.
 //! - [`program`] (API): the instruction set the build emits and a tick runs.
 //! - [`sym`] (API): the symbolic engine behind math cells; a math cell holds
 //!   a [`Handle`](sym::Handle) into it.

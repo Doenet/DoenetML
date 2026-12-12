@@ -22,7 +22,7 @@
 //! element that cannot be built ([`Stamp::fail`]), the cycle and count
 //! checks (`cycles.rs`), define and its walks (`define.rs`), and the
 //! refuse warnings (`refuse.rs`). `build/coverage.rs` tests that it covers
-//! every dependency of every build at every count (`tests/every_count.rs`).
+//! every dependency of every build at every count (`tests/load_check_is_sound.rs`).
 //!
 //! Where it names a component or numbers one, it keeps the abstract
 //! build's order, so its messages are the ones that build gave: every

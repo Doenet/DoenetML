@@ -582,8 +582,8 @@ pub fn from_spec(spec: &str) -> Option<String> {
     })
 }
 
-/// The fixture set: one to three sizes per shape. The smallest size of
-/// each shape is also a golden document.
+/// The fixture set: one to three sizes per shape, for the benchmark.
+/// `tests/load_check_is_sound.rs` checks a small document of each shape.
 pub const DEFAULT_SWEEP: &[&str] = &[
     "points-100",
     "points-1000",

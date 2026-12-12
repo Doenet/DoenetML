@@ -189,7 +189,7 @@ makes: a text piece as written, a reference's or a child's value.
   sort as booleans (false first), each entry a boolean (`type="boolean"`
   reads bare text so); booleans among texts or numbers are their text.
   Points among other values are refused. Tested by `sort.spec.rs`, a
-  `sorted-points` document in `tests/every_count.rs` and the bridge tests.
+  `sorted-points` document in `tests/load_check_is_sound.rs` and the bridge tests.
   Departures and what is left:
   - A reference to an entry of a sort of points (`$s[2]`), or such a sort
     among another list's children, reads one cell an entry: an entry

@@ -66,7 +66,7 @@ Each of these folds a family of stamped graphs onto one. The relation is
 a covering: every dependency of a stamped build is one the abstract graph
 has, with a label the stamped iterations satisfy. `build/coverage.rs`
 states and tests exactly that (`admits`), on every golden document and
-fixture at counts 0 to 4 and four seeds (`tests/every_count.rs`). The map
+fixture at counts 0 to 4 and four seeds (`tests/load_check_is_sound.rs`). The map
 goes from the stamped graphs to the abstract one. It does not come back:
 a `Reset` label does not say which literal index, which pick or which
 branch was taken; a clamped index does not say whether the stamped index
@@ -177,7 +177,7 @@ column against its load column.
 
 - The check's soundness keeps resting on the view: a structural read
   that bypasses it is one the cycle check cannot see (ADR 0012), and
-  `tests/every_count.rs` keeps testing the covering rather than having
+  `tests/load_check_is_sound.rs` keeps testing the covering rather than having
   it by construction. ADR 0032's step 8 is where it becomes structural,
   by giving both readers one graph, not by giving the stamped build the
   folded one.
