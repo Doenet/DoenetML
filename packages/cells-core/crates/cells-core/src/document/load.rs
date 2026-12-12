@@ -354,6 +354,22 @@ fn settle(
     compiled: &Arc<Compiled>,
     session: &Session,
     math: &mut MathStore,
+    counts: Counts,
+    reseed: bool,
+) -> crate::Result<(Built, Session, u32)> {
+    // The symbolic steps the last build ran give their outputs again where
+    // their inputs did not change; this build's are kept for the next.
+    math.engine.open_carry();
+    let settled = settle_passes(compiled, session, math, counts, reseed);
+    math.engine.close_carry(settled.is_ok());
+    settled
+}
+
+/// [`settle`]'s passes.
+fn settle_passes(
+    compiled: &Arc<Compiled>,
+    session: &Session,
+    math: &mut MathStore,
     mut counts: Counts,
     reseed: bool,
 ) -> crate::Result<(Built, Session, u32)> {

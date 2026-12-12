@@ -446,6 +446,14 @@ impl Program {
                 run_tape(&self.tapes[tape.index()], cells, inputs, outs, stack);
             } else if kind.reads_text() {
                 run_text(sym.engine, sym.texts.as_mut(), kind, cells, inputs, outs);
+            } else if sym.engine.carrying() {
+                // While a build settles, a step the last build (or this
+                // one) ran on the same values gives its outputs again.
+                let key = carry_key(sym.engine, kind, cells, inputs);
+                if !sym.engine.carried(&key, outs) {
+                    run_sym(sym.engine, kind, cells, inputs, outs);
+                    sym.engine.carry(key, outs);
+                }
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
@@ -531,6 +539,31 @@ impl Program {
     pub fn is_empty(&self) -> bool {
         self.instrs.is_empty()
     }
+}
+
+/// What a symbolic step is, as the engine's carry keys it: its kind and
+/// the bits of its input values; for an instantiation, its template's
+/// canonical form and the values of its leaves instead
+/// ([`Engine::template_key`]).
+fn carry_key(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]) -> Box<[u8]> {
+    use std::io::Write as _;
+    let mut key = Vec::with_capacity(64 + 8 * inputs.len());
+    match kind {
+        SymKind::Instantiate { template, post } | SymKind::InstantiateBlank { template, post } => {
+            let blank = matches!(kind, SymKind::InstantiateBlank { .. });
+            write!(key, "Instantiate {blank} {post:?}").expect("a write to a vector");
+            key.push(0);
+            engine.template_key(template, cells, &mut key);
+        }
+        _ => {
+            write!(key, "{kind:?}").expect("a write to a vector");
+            key.push(0);
+            for &c in inputs {
+                key.extend_from_slice(&cells[c.index()].to_bits().to_le_bytes());
+            }
+        }
+    }
+    key.into_boxed_slice()
 }
 
 /// A compiled curve: inputs are `xmin`, `xmax`, then the parameters.

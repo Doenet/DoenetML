@@ -33,6 +33,15 @@ page of a committed run (`packages/benchmark/results/`, the newest
 
 ## Consequences
 
+- A rebuild makes a new program with a new memo, so its symbolic steps
+  would all run again. The engine carries the last settled build's
+  symbolic results instead (`Engine::open_carry`, Doenet/DoenetML#3024):
+  while a build settles, a step whose kind and input values (for an
+  instantiation, its template's canonical form and its leaves' values)
+  the last build ran gives the same outputs without calling the engine.
+  Only two builds' results are ever held. A 5,000-iteration repeat with a
+  simplified `<math>` over its index rebuilds in 125 ms instead of 203
+  (`examples/rebuild_cost.rs`).
 - Cell indices and component indices move on a rebuild. The renderer keys
   its tree by stable component identity (DAST node plus scope), which the
   component table exposes, so a rebuild is an update pass, not a remount.
