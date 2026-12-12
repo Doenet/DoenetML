@@ -99,9 +99,14 @@ in. [diagnostics.md](diagnostics.md) is the first in this form:
 - **Title:** one sentence, in author words. The words the core uses for how it is built
   (composite, replacement, shadow, state variable, …) stay out, as in author-facing text.
 - **Rule:** says nothing about any core, so a new core can be checked against it.
-- **Examples:** exact. Each one names everything it uses, and gives the result an author sees,
-  with the diagnostic code where there is one. Examples are what the tests of a new core are
-  written from.
+- **Examples:** exact. Each one names everything it uses, and gives the result an author sees.
+  Examples are what the tests of a new core are written from: each family's examples are cases in
+  [cases/](cases/), run on both cores. Two rules keep them about the principle:
+  - **A diagnostic is its level and the text it marks.** Its code and its message's words may be
+    given, as today's, but they are not the rule: a maintainer may change them.
+  - **A list is written with `<list>`** (with `type` where needed), never the typed list tags
+    (`<mathList>`, `<numberList>`, …), which are being phased out, unless the example is about
+    such a tag.
 - **Exceptions:** each one names the principle that covers it instead.
 - **Why:** the reason a reader might ask for; the history of how it was decided stays in the
   issues and PRs, not here.
