@@ -111,10 +111,12 @@ or how.
 **Exceptions.**
 - `$ans.maxNumAttempts` is the limit that applies, which a host can lower: ANSWERS-1.4.
 - A property of a collection, such as a list's `maxNumber`, is the collection's own: LISTS-2.3.
+- Not every attribute has a property of its name: `$l.through` of a `<line>` is an error today. One
+  is added when a use for it is shown; this rule says only what such a property gives.
 
 **Related.** PROPERTIES-1.1, ATTRIBUTES-1.1, ATTRIBUTES-2.1, ANSWERS-1.4.
 
-**Status.** Open: #3181 (whether every attribute is also a property).
+**Status.** Holds.
 
 ---
 
