@@ -95,6 +95,10 @@ Two extra traps:
 
 Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static-assets`, `lsp-tools`, `doenetml-worker-javascript`, `ui-components`. When in doubt about the graph, `npm run build:all` is the blunt instrument.
 
+### What tests exist
+
+[docs/TESTING.md](docs/TESTING.md) lists every kind of test, benchmark and check, grouped by what it guards. Check it before adding a new kind, and add a row when you do.
+
 ### Running the tests
 
 Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) before running tests. Highlights:
