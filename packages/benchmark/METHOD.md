@@ -24,7 +24,8 @@ The suite answers, in order of weight:
 
 Two questions belong elsewhere. Whether a change made one core slower is
 `scripts/perf-diff.sh` (base against working tree, one core, nothing
-committed) and each core's own benches. A one-off architecture question
+committed) and each core's own benches. For the cells core CI asks it of
+every change, through the performance gate below. A one-off architecture question
 gets a sweep written for it, kept with the code or ADR it answers, and
 deleted afterwards.
 
@@ -170,6 +171,56 @@ times the size could not load in time. Its record says why it was
 skipped, and its cells show no number. This keeps a run to what can
 finish: without it, every size past a core's reach costs the whole load
 limit.
+
+## The performance gate
+
+CI asks of every change to the cells core whether it costs more
+(`packages/cells-core/scripts/perf-gate.sh`, run by
+`.github/workflows/cells-core.yml`; the harness is
+`crates/cells-gate`, built without the core's `testing` feature, so it measures the core as the browser runs it). A gate that compares times
+with a committed baseline drifts: each change may be somewhat slower than
+the baseline, a deliberate slowdown is accepted by committing the new
+times, and nothing pulls the baseline down when the core gets faster. So
+the gate commits no time at all, and has three parts.
+
+**Exact counts, two-sided.** For each case (six shapes at 1,000 and
+10,000 elements, two of them at 40,000 too): the cells, the instructions,
+the cells a tick changes, and from a counting allocator in the harness
+the bytes and allocations of a load, its peak heap, the heap the loaded
+document keeps, and the bytes a tick allocates. These are identical on
+every run of the same code with the same toolchain (the job pins it), so
+any difference from `crates/cells-gate/perf-gate-counts.json` fails, up
+or down. A change that moves one updates the file in the same PR, where
+review sees the difference, and an improvement is locked in at once.
+
+**Time against the merge base.** The job builds the change and its merge
+base with `main`, both with the change's harness, so the two sides differ
+only in the core, and runs them alternately on one machine, five times
+each. A case's load or tick median more than 1.20 or 1.25 times the merge
+base's fails; a tick under 0.05 ms is not compared. Those limits come from
+the noise of the comparison itself. On GitHub's runner, the first run
+(#3098, a change of the harness alone, so the same core on both sides)
+moved by at most 4% on a load and 1% on a tick; on the cloud container
+the gate was built on, by up to 11% and 10%. The limits leave room for
+the noisier machine, so a run on a laptop means the same as one in CI.
+The job takes about five minutes. Both builds are release builds
+with thin link-time optimization, which builds in about a minute; the
+release profile's single-unit pass would triple that, for a few percent
+both sides lack alike.
+
+**Fixed budgets.** A comparison with the merge base cannot see twenty
+changes that are each 3% slower. `crates/cells-gate/perf-budgets.json`
+holds a few absolute limits from product goals: the peak heap per element
+of a load (Doenet/DoenetML#3021 halves it, and each step lowers the
+budget), the load of refs at 10,000, and a tick at 10,000 elements against
+a quarter of a 16 ms frame. No run writes the file, and it is a file of
+its own so a change to it stands out: a budget moves only by a decision,
+reviewed in the PR's diff like any other change.
+
+**Scaling.** A tick's growth from 10,000 to 40,000 elements, as
+`log(t40 / t10) / log 4`, may not exceed 1.15, and a load's the budget's
+limit (1.35: loads are about n^1.25 today). The ratio needs no baseline,
+so it catches an O(n²) on any machine.
 
 ## The pages
 

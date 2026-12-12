@@ -27,3 +27,6 @@ packages/doenetml-print/python/pretext_wasm/core
 
 # Benchmark runs: machine-written records, pages and index (scripts/render.mjs).
 packages/benchmark/results
+
+# Written by the cells core's performance gate (perf_gate --counts=...).
+packages/cells-core/crates/cells-gate/perf-gate-counts.json

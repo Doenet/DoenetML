@@ -38,11 +38,9 @@ jobs:
                   cache: "npm"
             - run: npm ci
 
+            # The toolchain rust-toolchain.toml pins, with its components.
             - name: Install Rust toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install stable
-                  rustup default stable
+              run: rustup toolchain install
             - name: Cache Cargo
               uses: Swatinem/rust-cache@v2
               with:
@@ -57,3 +55,60 @@ jobs:
               run: |
                   npm run doc:public -w @doenet/cells-core
                   npm run doc -w @doenet/cells-core
+
+    # The performance gate (Doenet/DoenetML#3020), scripts/perf-gate.sh:
+    # - exact counts (cells, instructions, cells a tick changes, and a
+    #   counting allocator's bytes, allocations and peak heap) against
+    #   crates/cells-gate/perf-gate-counts.json: they are the same on
+    #   every run, so any difference, up or down, fails until the file is
+    #   updated in the same PR;
+    # - time against the merge base: both built here with the change's
+    #   harness and timed alternately, so no timing baseline is committed
+    #   and none drifts;
+    # - fixed budgets (crates/cells-gate/perf-budgets.json, which no run
+    #   writes) and the 10k-to-40k scaling.
+    # The toolchain is rust-toolchain.toml's: the counts depend on the
+    # standard library's allocations, so moving the pin updates the counts
+    # file with it.
+    # About five minutes: two builds, then five rounds of each side.
+    perf-gate:
+        name: Performance gate (cells core)
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            # The toolchain rust-toolchain.toml pins.
+            - name: Install Rust toolchain
+              run: rustup toolchain install
+            - name: Cache Cargo
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: packages/cells-core
+                  key: perf-gate
+
+            - name: The merge base
+              id: base
+              run: |
+                  if [ "${{ github.event_name }}" = pull_request ]; then
+                    echo "sha=$(git merge-base HEAD ${{ github.event.pull_request.base.sha }})" >> "$GITHUB_OUTPUT"
+                  elif [ "${{ github.event_name }}" = push ] && [ "${{ github.event.before }}" != 0000000000000000000000000000000000000000 ]; then
+                    echo "sha=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "sha=$(git rev-parse HEAD~1)" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: Run the gate
+              working-directory: packages/cells-core
+              env:
+                  PERF_GATE_OUT: ${{ runner.temp }}/perf-gate
+              run: scripts/perf-gate.sh ${{ steps.base.outputs.sha }}
+
+            - name: Upload the measurements
+              if: always()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: perf-gate
+                  path: ${{ runner.temp }}/perf-gate

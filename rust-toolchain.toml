@@ -1,0 +1,21 @@
+# The Rust toolchain every cargo, rustup and wasm-pack invocation in this
+# repository uses, locally and in CI (.github/workflows/ci.yml and
+# cells-core.yml install it from this file): both Rust workspaces,
+# packages/doenetml-worker-rust and packages/cells-core, build with it.
+#
+# Results that depend on the compiler are recorded in the repository and
+# checked exactly, so they move only with this pin: the wasm sizes
+# (packages/doenetml-worker/cells-size-budgets.json), the long-session
+# memory (packages/cells-core/scripts/wasm-memory-session.json) and the
+# performance gate's counts (packages/cells-core/crates/cells-gate/
+# perf-gate-counts.json). To bump it, change `channel` in one PR that
+# regenerates each of them in the same diff, so a reviewer sees what the
+# new compiler changed.
+#
+# A command that names its own toolchain (`cargo +nightly fuzz`) is not
+# affected: `+toolchain` overrides this file.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

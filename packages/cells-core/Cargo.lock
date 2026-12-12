@@ -19,6 +19,7 @@ name = "cells-bench"
 version = "0.1.0"
 dependencies = [
  "cells-core",
+ "cells-gate",
  "serde_json",
 ]
 
@@ -38,6 +39,14 @@ dependencies = [
 [[package]]
 name = "cells-docgen"
 version = "0.1.0"
+
+[[package]]
+name = "cells-gate"
+version = "0.1.0"
+dependencies = [
+ "cells-core",
+ "serde_json",
+]
 
 [[package]]
 name = "cells-wasm"
