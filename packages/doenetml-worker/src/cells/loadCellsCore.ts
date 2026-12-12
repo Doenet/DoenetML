@@ -5,6 +5,7 @@
  * `../wasmLoading.ts`).
  */
 import init, { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import { encodeDast } from "@doenet/cells-core/cdast-encode";
 import type { DastRoot } from "@doenet/parser";
 import { resolveWasmInput } from "../wasmLoading";
 import { CellsBridge } from "./bridge";
@@ -40,7 +41,14 @@ export async function loadCellsDocument(
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
     const start = performance.now();
-    const bytes = new TextEncoder().encode(JSON.stringify(dast));
+    // The binary wire format (ADR 0002), which the core reads faster than
+    // JSON and which takes a fraction of `JSON.stringify`'s time to write
+    // (#3026); the core tells the two apart by their first bytes. JSON for
+    // a document with a parser error, whose message the binary format does
+    // not carry (ADR 0096).
+    const bytes =
+        encodeDast(dast, { refuseParserErrors: true }) ??
+        new TextEncoder().encode(JSON.stringify(dast));
     const encoded = performance.now();
     const core = new Core(bytes, seed);
     const loaded = performance.now();
