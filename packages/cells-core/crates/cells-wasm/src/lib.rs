@@ -2,6 +2,16 @@
 //! typed-array views over wasm memory and writes with cell-addressed
 //! requests.
 
+// The boundary of ADR 0114: what comes from outside the core is checked
+// here, so nothing in it may panic on input.
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use cells_core::build::ScopeId;
 use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
@@ -18,7 +28,7 @@ mod positions;
 #[wasm_bindgen]
 pub fn diagnose_json(dast: &[u8]) -> Result<String, JsError> {
     let dast = cells_core::dast::load(dast).map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&cells_core::diagnose(&dast)).unwrap())
+    serde_json::to_string(&cells_core::diagnose(&dast)).map_err(|e| JsError::new(&e.to_string()))
 }
 
 /// Where each DAST node is written in the source, as a JSON array of
@@ -267,7 +277,7 @@ impl Core {
                 .map(|k| k.tag())
                 .collect::<Vec<_>>(),
         )
-        .unwrap()
+        .unwrap_or_else(|_| "[]".into())
     }
 
     /// Prop names per type, JSON array of arrays, in the order of `type_tags()`.
@@ -278,7 +288,7 @@ impl Core {
                 .map(|k| k.prop_defs().iter().map(|p| p.name).collect::<Vec<_>>())
                 .collect::<Vec<_>>(),
         )
-        .unwrap()
+        .unwrap_or_else(|_| "[]".into())
     }
 
     pub fn comp_name_ptr(&self) -> *const u32 {
@@ -947,7 +957,7 @@ impl Core {
     /// since only stamped elements are in it; the document's own list is
     /// `diagnose_json`'s.
     pub fn diagnostics_json(&self) -> String {
-        serde_json::to_string(self.doc.diagnostics()).unwrap()
+        serde_json::to_string(self.doc.diagnostics()).unwrap_or_else(|_| "[]".into())
     }
 
     /// Where each error's box shows in the rendered document (DIAGNOSTICS-1.2), as a
@@ -955,7 +965,7 @@ impl Core {
     /// `diagnostics_json`, the component, and `instead`, `before` or
     /// `after` it. An error an `_error` component shows has none.
     pub fn error_boxes_json(&self) -> String {
-        serde_json::to_string(&self.doc.error_boxes()).unwrap()
+        serde_json::to_string(&self.doc.error_boxes()).unwrap_or_else(|_| "[]".into())
     }
 
     /// Choose the recompute strategy: "full" or "dirty-closure".

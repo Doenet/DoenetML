@@ -1,0 +1,7 @@
+# ADR 0114: the lints that keep the boundary from panicking on input are on
+# in the boundary's modules. Tests are not the boundary: a test may unwrap
+# what it just made.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
