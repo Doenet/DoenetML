@@ -38,6 +38,13 @@ impl<'a> std::ops::Deref for Reader<'a> {
     }
 }
 
+/// A reference's place in the walk cache: the template and scope it is
+/// planned from, and its macro node.
+pub(in crate::compile) type WalkKey = (TemplateId, ElemId, NodeId);
+
+/// What a cached walk found: the plan id of its first use, or its error.
+pub(in crate::compile) type Walked = std::result::Result<RefId, Box<Error>>;
+
 /// What the stages append to, which only grows while the compile runs: the
 /// reference and expression arenas, the math text the symbolic engine reads,
 /// the strings the build needs beyond the DAST's, and the planners'
@@ -80,7 +87,17 @@ pub(in crate::compile) struct Arenas {
     /// once, and each use gets its own copy of the plan, which a later
     /// pass may change for that use. `None` while outlining, whose names
     /// still grow.
-    pub(in crate::compile) walks: Option<HashMap<(TemplateId, ElemId, NodeId), Result<RefPlan>>>,
+    ///
+    /// The cache holds the first use's plan id, not a copy: most
+    /// references are planned once, and a copy per reference was a large
+    /// part of a load's peak (#3021). The plan as walked is that id's
+    /// plan, or its snapshot in `walked_before` once a pass changed it.
+    pub(in crate::compile) walks: Option<HashMap<WalkKey, Walked>>,
+    /// Per plan of `refs`, whether `walks` holds it as a walk's result.
+    walk_source: Vec<bool>,
+    /// A walk's result as walked, kept when a pass changes it in place
+    /// (`ref_mut`).
+    walked_before: HashMap<RefId, RefPlan>,
 }
 
 impl Arenas {
@@ -236,6 +253,21 @@ impl Arenas {
         RefId::from_index(self.refs.len() - 1)
     }
 
+    /// Record `p` as the result of a walk [`walks`](Self::walks) holds.
+    pub(in crate::compile) fn mark_walked(&mut self, p: RefId) {
+        self.walk_source.resize(self.refs.len(), false);
+        self.walk_source[p.index()] = true;
+    }
+
+    /// The plan the walk that made `p` found: `p`'s, unless a pass has
+    /// changed it since.
+    pub(in crate::compile) fn walked_plan(&self, p: RefId) -> RefPlan {
+        self.walked_before
+            .get(&p)
+            .unwrap_or(&self.refs[p.index()])
+            .clone()
+    }
+
     /// A type mix at `node` (D47, D68; ADR 0064, decision 4): warned where
     /// it is written, and planned as the missing value in its place.
     pub(in crate::compile) fn type_mix(&mut self, node: NodeId, message: &str) -> Source {
@@ -260,6 +292,11 @@ impl Arenas {
 
     /// Plan `p`, to change: a prop named on it after it was planned.
     pub(in crate::compile) fn ref_mut(&mut self, p: RefId) -> &mut RefPlan {
+        if self.walk_source.get(p.index()).copied().unwrap_or(false)
+            && !self.walked_before.contains_key(&p)
+        {
+            self.walked_before.insert(p, self.refs[p.index()].clone());
+        }
         &mut self.refs[p.index()]
     }
 
@@ -267,6 +304,14 @@ impl Arenas {
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {
         self.refs.truncate(n);
+        // The cache names plans by id, which the dropped ones' successors
+        // will reuse: walk again what was walked. (Only outlining
+        // truncates, before the cache exists.)
+        if let Some(w) = &mut self.walks {
+            w.clear();
+            self.walk_source.clear();
+            self.walked_before.clear();
+        }
     }
 
     /// How plan `p` is shown in an error, spelled from `dast`.
