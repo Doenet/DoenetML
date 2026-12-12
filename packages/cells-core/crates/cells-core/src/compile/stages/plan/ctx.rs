@@ -1176,6 +1176,12 @@ impl PlanCtx<'_, '_> {
         self.p.check_work_ancestor(self.t, self.e, name)
     }
 
+    /// The host's word for catalog message `id` in the document's language
+    /// (`HostSettings::words`, #2945); None for the core's English.
+    pub(crate) fn host_word(&self, id: &str) -> Option<String> {
+        self.p.host.words.get(id).map(str::to_string)
+    }
+
     /// The host's cap on submissions (`HostSettings::max_num_attempts`).
     pub(crate) fn host_attempts_cap(&self) -> Option<f64> {
         self.p.host.max_num_attempts
