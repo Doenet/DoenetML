@@ -245,6 +245,11 @@ export class CellsBridge {
      * submission (`lastActionSubmitted`). */
     autoSubmit = false;
 
+    /** The bridge's words in the document's language, by tag
+     * (`CellsWords.bridge`): a division's label, a solution's toggle.
+     * Set before the first `flatDast`; empty in English. */
+    words: Readonly<Record<string, string>> = {};
+
     /** Whether a tick that changed `changed` submitted an answer: whether
      * an answer's `numSubmissions` is among them. */
     _submittedIn(changed: Uint32Array): boolean {
@@ -632,6 +637,7 @@ export class CellsBridge {
             this.table,
             (k) => this._idByComponent.get(k)!,
             CellsBridge.strict ? (cell) => this._checkOutput(cell) : null,
+            this.words,
         );
         let element: Element;
         if (type === "_error") {
