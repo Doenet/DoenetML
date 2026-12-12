@@ -23,7 +23,7 @@
  *   y is a composite), a tag `<U extend="$y"/>` is a `U`, and a property
  *   `$P.x` of a component that is not a composite has the type of the
  *   property, which its component declares or the DoenetML decides
- *   (`propertyTypesAtLoad.ts`, TYPES-1.1, D45). A reference to one the DoenetML
+ *   (`propertyTypesAtLoad.ts`, TYPES-1.1). A reference to one the DoenetML
  *   does not decide is already an error, `doenet-e0091`, in its place
  *   (TYPES-2.3, `referencesToUndecidedTypes`); one only a composite reaches is
  *   `doenet-e0067`.
@@ -6283,7 +6283,7 @@ export function checkTypeChangesAtLoad({
     /**
      * What a reference that names no component, by the path `path` after
      * its referent, gives, when that is a property or an entry of a list
-     * whose type the DoenetML decides (TYPES-1.1, D45; the decision of November
+     * whose type the DoenetML decides (TYPES-1.1; the decision of November
      * 24, 2026 on Doenet/DoenetML#2670), with `namedBy` what names in the
      * path name (`groupSourceError`):
      *

@@ -20,7 +20,7 @@ component! {
     // list it may settle as reads.
     presentation { asList }
     attributes {
-        // The entry type, a literal tag name (D63.4).
+        // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,
         maxNumber: Literal(f64::INFINITY),
     }

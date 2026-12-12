@@ -2713,63 +2713,7 @@ D47 decision 3:** it is a type mix with a warning, unless the author asks with
 
 ## D45. Every value a reference reaches has one type, decided from the DoenetML (decided, Tier 1)
 
-**Decided** (November 2026). The principle is TYPES-1.1 in
-[types.md](types.md). Implementation: #2568, done by #2602 and #2603,
-and finished by #2642 (closing #2606, D52): no type is worked out as the document runs, and one the
-DoenetML doesn't decide is `e0091` at the reference. Leftovers #2646.
-
-**Why.** D36, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5 and D44 each make a type known from the DoenetML. Eleven
-properties still set their type as they compute (`hasVariableComponentType` with
-`setCreateComponentOfType`), so a reference to one can't be typed at load: REFERENCES-2.2 makes
-`<T extend="$x.p"/>` that depends on it an error (`e0067`). Most are decided by what is written,
-so they can be typed at load. A few aren't (listed under TYPES-1.1).
-
-**Decided:**
-1. **The Tier 1 statement and TYPES-2.1 to TYPES-2.4**, including an error at load when a type can't be
-   decided.
-2. **Each property's type is worked out at load, by one function per property** over the
-   serialized DoenetML, which the run time then reads in place of `setCreateComponentOfType`.
-   The load-time type checks, the language server and the cells core use the same result.
-   Considered and not taken: giving every property one fixed type, splitting the rest (renames
-   that break documents, and an answer's responses really differ); keeping run-time types with a
-   warning on a change (not strict).
-3. **An answer's responses may differ in type**, as long as each is decided at load: a response
-   is its input's type or its component's tag. A response from a component in a
-   `<conditionalContent>` is typed by CHOICES-1.5's every-branch rule, and cases of different types
-   are an error. `submittedResponses` has the types the DoenetML gives, not those saved (TYPES-2.4).
-4. **`$g.grid` is not public** until someone asks for it, since its type follows its value.
-5. **A `<tally>`'s categories are already typed by what is written:** numeric only when every
-   value is a number by its tag, and literal text by its content, at load. They move to the
-   load-time function with no change.
-6. **A mix of numbers and texts by tag is an error at load,** in a `<tally>` and in `<markers>`,
-   as LISTS-2.5 makes it for `<sort>`, so every list operator follows one rule. Today
-   `<tally><number>1</number><text>a</text></tally>` counts as text and a `<markers>` with both
-   shows text, silently. Literal text is not a mix: it is cut into pieces and typed at load,
-   all numbers or all texts.
-7. **Literal text in a list is typed at load by one of two rules, kept as they are:**
-   - **Detected, number or text,** in the operators that compare or count values: `<sort>`,
-     `<sortIndices>`, `<shuffle>`, `<argMin>`, `<argMax>`, `<indexOf>`, `<searchSorted>`,
-     `<tally>` and `<binCounts>`. They share one function (`inferTypeFromStrings` in
-     `W/utils/listValues.js`): numbers if every piece reads as a real number, texts otherwise.
-     Detection matters here, because a number and a text behave very differently there
-     (`2 < 10`, but `"10" < "2"`).
-   - **Math unless `type` says otherwise,** where the pieces are values to show or compute
-     with: a `<repeat>`'s `for` (D44), `<select>`'s sugar and `<answer>`'s. Detecting a number
-     there would only choose between a number and a math, and reading a number as a math does
-     little harm, so it isn't worth a second detection rule.
-
-   Either way the type is decided from what is written (TYPES-2.1). A written `type` always wins.
-   Detection loses leading zeros once every piece is numeric (`007` is 7); write `type="text"`
-   to keep them.
-
-**Correction.** The first review of these properties said a tally of a `<textInput>` switched its
-categories from number to text as the student typed. It doesn't: a `<textInput>` is a text by
-its tag, so the categories are text throughout. `<number extend="$t.categories[1]"/>` gave `NaN` for
-`apple` because a text that isn't a number converts to `NaN` (REFERENCES-2.2), as it should.
-
-**Related:** a `<choiceInput>` whose choices are `<m>x^2</m>` and `cat` has text values, so its
-first value is the text `x²`, and `<math extend>` of it is blank. That follows from the type
-rule; the lost math is a display question for #2568 (a choice's value could keep its LaTeX).
+**Folded into TYPES-1.1 (one type, from the DoenetML), TYPES-2.1 (a property's type, worked out at load), TYPES-2.2 (an answer's responses), TYPES-2.3 (an undecided type is an error at load), TYPES-2.4 (saved state) and TYPES-2.6 (plain text in a list, and a number beside a text). Left: #2646.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D46. What a type is for a list, sort, shuffle or repeat: values, objects and content (decided; Tier 1)
 
@@ -3204,19 +3148,13 @@ all-lowercase compound names (`halign`, `xintercept`, …) to camelCase before t
 
 ## D52. Decisions from the review of #2603 (decided, November 2026)
 
+**Partly folded into TYPES-2.2 (decision 1) and TYPES-2.1 (decision 2). Decision 3 is left for its family's fold.**
+
 #2602 and #2603 type every property and an answer's responses at load where the DoenetML decides
 it. What's left of TYPES-2.3 (#2606) mostly follows from these three:
 
-1. **A missing response has its entry's type** (decided). An answer whose response is
-   `$l[3]` of a two-entry `<mathList>`, or a `<choiceInput>` with nothing selected, records it as
-   one blank math whatever its type; the run-time tests pin that ("a missing entry is recorded and
-   compared as an empty response"). TYPES-1.1 says a response has its entry's type, and VALUES-1.2 says a
-   missing T is still a T (D37). So `$l[3]` of a `<textList>` is a missing text, and the type is
-   known at load. A blank never equals anything (VALUES-1.2), so credit doesn't change.
-2. **A property made into points or vectors declares that type** (decided). `$c.center`,
-   `$pl.vertices`, `$l.points[1]` and `$v.displacement` are points or vectors when read, but their
-   classes declare a math, so they can't be typed at load. Declare what they give (point,
-   vector), as for any other property (TYPES-2.1). Decided.
+1. Folded into TYPES-2.2: a missing response has its entry's type.
+2. Folded into TYPES-2.1: a property made into points or vectors has that type.
 3. **`<answer copyWithState="$a">` with children of its own** (an `<award>`, an input). D32
    decides only `extend` (`e0083`/`e0084`). Decided: allowed, as for `copy`. A
    `copyWithState` is its own answer that starts from a snapshot (COPIES-1.2). Its saved credit is
@@ -3405,46 +3343,7 @@ isn't read as a keyword (D63 decision 4 may change this).
 
 ## D63. A type, tag or property named in an attribute is written literally (TYPES-2.5; November 2026)
 
-**Why.** #2641 made a reference in an attribute read at load `doenet-e0090` (`sortByProp="$t"`,
-`<sort type="$t">`). A check after it found that every `type` that sets a value's type refuses a
-reference: on `<select>`, `<selectFromSequence>`, `<sequence>`, `<repeat>`,
-`<repeatForSequence>`, `<sort>`, `<shuffle>`, `<tally>`, `<indexOf>`, `<answer>`,
-`<updateValue>`, `<slider>`, `<split>`, `<substitute>` and `<animateFromSequence>`. But
-`<collect componentType="$t">` was allowed, and matched only as the document ran, so the
-collect's type wasn't known at load (TYPES-1.1). This also left a `<collect>`'s passed-on attributes
-uncorrected (#2641).
-
-1. **Decided: `componentType` is written literally, like `type`.** A reference is `e0090`. The
-   rule is TYPES-2.5: an attribute that names a type, a tag or a property is read at load, so it is
-   written as text. In the repo, only three tests write `componentType="$t"`.
-2. **Decided (follows from TYPES-2.5): `<dataFrame columnTypes>`** says each column's type and is
-   written literally too. Its values are `number` and `string`; TYPES-1.1's name for the second is
-   `text`. Its "auto" type is worked out from a data file as the document runs; a file is not
-   the DoenetML, so this is outside TYPES-1.1.
-3. **Decided: (a). Three `type` attributes choose a kind, not a type,** and stay keywords that
-   may take a reference, like `simplify`. They are not under TYPES-2.5. `<chart type="bar">`,
-   a sampler's distribution (`<sampleRandomNumbers type="uniform">`,
-   `<selectRandomNumbers>`, `<sampleMultivariateRandomNumber>`) and `<extractMath
-   type="operand">` take a reference today. A test lets a reader pick the chart's type with a
-   `<textInput>`, and another the distribution.
-   - (a) **Recommended:** leave them as keywords that take a reference, like `simplify`. TYPES-2.5
-     is about types. But then "every `type` is literal" isn't true, and the word means two
-     things.
-   - (b) Make them literal too, so every attribute named `type` is literal. A reader can no
-     longer pick the chart or distribution.
-   - (c) Rename them (`<chart kind>`, `distribution`, …) with `w0197`'s fallback for one release,
-     so that `type` always means a type and is always literal. The most uniform, at the cost of
-     a rename.
-4. **Decided: a type named in an attribute is a tag name, matched exactly** (the recommendation
-   below). Case: D51 decision 3 reads keywords without case "since a value can come
-   from what a reader types". A `type` can't now (TYPES-2.5), so that reason no longer holds for
-   it. Today `type="Math"` is read as `math` on most tags, while `componentType="Math"` is a tag
-   name: given its spelling with `w0197` (D62). `<select type="Math">` is `w0145`.
-   - **Recommended:** a type named in an attribute is a tag name, matched exactly, like
-     `componentType`: `type="Math"` is applied with `w0197` for the fallback release, then an
-     error (#2627 item 8). One rule for every place a type is named. The keywords that aren't
-     types (`simplify="FULL"`, `hide="True"`, and item 3's, if kept) stay case-insensitive.
-   - Or keep `type` values as keywords, read without case, and do the same for `componentType`.
+**Folded into TYPES-2.5 (a type, tag or property named in an attribute is written literally, and is a tag name matched exactly; the three `type`s that choose a kind are its exception). Left: #2647.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D64. A collection keeps its kind when a tag is made from it (decided, November 2026)
 
@@ -4217,6 +4116,8 @@ type written wherever they are read (`<list type="triangle">` of a `type="polygo
 is `e0076`); an empty `type="content"` list is content.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
+
+**Partly folded into TYPES-2.2 (decision 7: each response has its own type, reached by name) and TYPES-2.5 (decision 9: `selectMultiple` is literal).** The rest is left for its family's fold.
 
 **Why.** `currentResponses` and `submittedResponses` are a positionally typed array today: each
 response has its own type (TYPES-2.2), with positional properties (`submittedResponse2`), so

@@ -11,7 +11,7 @@ stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a
 sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
-`claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5 (D45), REFERENCES-2.2
+`claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
 (D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, D54, D55, D58, D68 and
 DIAGNOSTICS-2.7.
 
@@ -78,7 +78,7 @@ Three things are not types:
 
 - **Written text.** `1 2 3` has no type until the place it sits in reads
   it (§4): numbers in a `<numberList>`, maths in a `<repeat for>`,
-  numbers or texts by detection in a `<sort>` (D45 decision 7).
+  numbers or texts by detection in a `<sort>` (TYPES-2.6).
 - **Missing** (ADR 0046). Every type has the missing value. A reference
   that names nothing is a missing math (D52).
 - **How many entries a math has**, whether it is a number now, whether a
@@ -187,13 +187,13 @@ A component definition (`component!`) declares, as data:
   as* and in which form, and what it *converts to*, each conversion with
   its direction;
 - each prop's type, or a function of the element's written attributes
-  and children that gives it (D45 decision 2: a slider's `value` by its
+  and children that gives it (TYPES-2.1: a slider's `value` by its
   `type`, a choice input's `selectedValues` by its choices);
 - for each attribute and each child position, the type it wants (§4).
 
 These declarations are the one table. The typing stage reads it,
 `components::types::export` gives it as data, and the schema and the
-language server read that (D45 decision 2). `EntryKind`, `TextKind`, `PropDef::text`,
+language server read that (TYPES-2.1). `EntryKind`, `TextKind`, `PropDef::text`,
 `ResponseKind`, `reads_as`, `extends_as`, `extend_reads` and
 `input_from_value` are restated in it and removed.
 
