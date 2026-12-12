@@ -166,7 +166,10 @@ its variant (ADR 0085). `fixtures/sir.doenet` is a document using most of these.
   @doenet/doenetml-prototype`, core `cells`) shows a document.
   wasm-pack then runs `wasm-opt`, from its PATH or the binaryen it
   downloads once; a system binaryen older than 110 breaks the build's
-  output, as `crates/cells-wasm/Cargo.toml` explains.
+  output, as `crates/cells-wasm/Cargo.toml` explains. CI holds
+  `dist-cells/` to `packages/doenetml-worker/cells-size-budgets.json`
+  (`npm run check:size -w packages/doenetml-worker`): a file more than 8%
+  over its last observation, raw or brotli, fails the build.
 - `npm run lint`: fmt and clippy, warnings denied.
 - `npm run doc`: the API docs, private items included, at
   `target/doc/cells_core/index.html` (`npm run doc -- --open` opens it).

@@ -82,6 +82,13 @@ jobs:
             - name: Check standalone bundle size
               run: npm run check:size -w packages/standalone
 
+            # The cells core's worker (dist-cells/: its wasm and script) is
+            # built beside the published worker but shipped on its own, so the
+            # standalone budgets do not see it. Each file is held raw and at
+            # brotli 11 to 8% above its last observation.
+            - name: Check cells worker size
+              run: npm run check:size -w packages/doenetml-worker
+
             # The language server ships embedded in the code editor as well as
             # in the VS Code extension, so its size is editor startup cost. It
             # also has no locale, so a message catalog reaching it is always a

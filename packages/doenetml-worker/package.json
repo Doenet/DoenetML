@@ -31,7 +31,8 @@
     "scripts": {
         "watch": "vite build --watch",
         "test": "vitest run && echo 'tests complete (keep this message at the end of the tests)'",
-        "build": "wireit"
+        "build": "wireit",
+        "check:size": "node scripts/check-cells-size.mjs"
     },
     "wireit": {
         "build": {
