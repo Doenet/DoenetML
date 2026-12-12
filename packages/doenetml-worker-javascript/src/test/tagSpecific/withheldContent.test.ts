@@ -342,7 +342,7 @@ describe("Restored state in withheld content follows changes outside it @group2"
         });
 
         it(`an input's edit not yet entered, its value unchanged, is entered when shown again${withElse ? ", with an else" : ""}`, async () => {
-            // An input that isn't focused shows no edit not entered (D50):
+            // An input that isn't focused shows no edit not entered (SAVING-2.4):
             // the edit was kept while withheld, and is entered when the
             // input is shown again, through `bindValueTo`.
             const h = await setup(inputInCase(withElse));
@@ -566,7 +566,7 @@ describe("Restored state in withheld content follows changes outside it @group2"
         });
         await h.setBoolean("b", false);
         await h.setBoolean("b", true);
-        // made again from saved state, it shows no edit not entered (D50)
+        // made again from saved state, it shows no edit not entered (SAVING-2.4)
         const t = (await h.sv("cc.t")).stateValues;
         expect(t.value).eq("zz");
         expect(t.immediateValue).eq("zz");
@@ -590,7 +590,7 @@ describe("Restored state in withheld content follows changes outside it @group2"
         expect(saved.split(edit.trim()).length - 1).eq(1);
 
         // and it is not lost through reloads: entered at the first, as
-        // nothing is being edited after a reload (D50), and shown again
+        // nothing is being edited after a reload (SAVING-2.4), and shown again
         const second = await createTestCore({
             doenetML,
             initialState: saved,

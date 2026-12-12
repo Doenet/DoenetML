@@ -587,7 +587,7 @@ export class UpdateExecutor {
                 instruction.updateType === "setComponentNeedingUpdateValue"
             ) {
                 // the input the reader is editing, whose edit is not
-                // committed when it is made (D50, `commitUnenteredEdits`)
+                // committed when it is made (SAVING-2.4, `commitUnenteredEdits`)
                 this.core.componentBeingEdited = instruction.componentIdx!;
             } else if (
                 instruction.updateType === "unsetComponentNeedingUpdateValue"

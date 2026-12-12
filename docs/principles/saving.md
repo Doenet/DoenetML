@@ -5,184 +5,191 @@ What a reload restores, what is saved, and how saved state is keyed.
 Part of the [DoenetML principles](README.md). `SAVING-1.n` are Tier 1, author guarantees;
 `SAVING-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/saving.json](cases/saving.json), run on the JavaScript core and
+the cells core, except SAVING-2.5's, which a case can't see (it is about what a host is sent, not
+what the document shows). A result reads "shows" for what the rendered document shows, and `＿`
+for a blank; an input shows its value in brackets, `[x]`. "Type `x` in `mi`" is a reader entering
+`x` in the input `mi`; "edit `ti` to `hello`" is a reader typing `hello` in the text input `ti`
+without entering it (no Enter, and the input keeps focus). "A reload" is the document saved and
+loaded again from what was saved.
 
 ---
 
+### SAVING-1.1: hidden or withheld content keeps the reader's work
+
+**Rule.** What the reader did in content that is hidden, or not shown for now (an iteration of a
+repeat that shrank, a case switched away), is kept, and comes back with the content: when the
+repeat grows again, the case is switched back, or the content is shown, and through a reload in
+between. Content withheld this way is not deleted: from outside it acts as
+missing while it isn't shown, and its state is untouched.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n"><mathInput name="mi"/></repeatForSequence>` | shows `[2] [] []`. Type `x` in `r[2].mi`: `[2] [] [x]`. Type `1` in `n`: `[1] []`. Type `2` in `n`: `[2] [] [x]` |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><mathInput name="mi"/></case></conditionalContent>` | check `b`, type `x` in `cc.mi`: `[true] [x]`. Uncheck `b`: `[false]`. Check `b`: `[true] [x]` |
+| the same, with `b` unchecked after `x` is typed, then a reload | shows `[false]`. Check `b`: `[true] [x]` |
+| `<booleanInput name="b"/><mathInput name="mi" hide="$b"/><p>$mi</p>` | type `x` in `mi`: `[false] [x] x`. Check `b`: `[true] x`. Uncheck `b`: `[false] [x] x` |
+
+**Exceptions.** What a reference to withheld content gives: VALUES-1.2 (a blank). An action on it:
+ACTIONS-1.1 (nothing, with an info). Where an iteration's work goes when the items change:
+REPEATS-1.3. A choice made in withheld content is never made again: CHOICES-1.1.
+
+**Why.** A reader who switches a case away and back, or shrinks a repeat by mistake, gets their work
+back.
+
+**Related.** SAVING-2.1, REPEATS-1.3, CHOICES-1.1, ACTIONS-1.1, VALUES-1.2.
+
+**Status.** Holds.
+
 ### SAVING-2.1: a reload restores exactly what the reader saw
-**Saved work the viewer can't read is never overwritten silently** (done by #2763, closing
-#2759): after a restore the host reports as failed, or of state in a format the viewer can't
-read, the viewer holds every state report (and score) until the reader chooses "Replace saved
-work with this", or a later usable restore arrives, so a truncated or unreadable row can still be
-repaired. Documented for hosts under `SPLICE.getState`.
 
-Evidence:
-- `T/utils/statePersistenceContents.test.ts:88`, `:200-336` (a revealed solution, an opened hint,
-  a paginator page, a slider, a graph's pan, a code editor);
-- `T/tagSpecific/answer.test.ts:10114-10448` (submitted responses of each type);
-- `curve.bezier.test.ts:2965` (#2328);
-- `conditionalcontent_case_state.test.ts:117`;
-- `repeatForSequence.test.ts:1916-2382`;
-- `T/copying/unlinked_copy_reload.test.ts`.
+**Rule.** A document loaded again with its saved state shows what the reader saw when it was saved:
+every value the reader entered, chose, dragged or changed with an action, every random choice, what
+a hint or solution showed, and everything computed from them. What decided a copy's shape (the case
+it was made from, a type change) is kept too. Only what can't be computed again is saved (the
+reader's work, the draws); the rest is computed again from it. The diagnostics are restored with
+the rest (DIAGNOSTICS-2.6).
+- A saved value is restored only to the component it was saved for, of the type it was saved as.
+- Saved work a host can't read is never overwritten silently: after a restore the host reports as
+  failed, or of state in a format the viewer can't read, the viewer reports no state or score until
+  the reader chooses to replace the saved work, or a usable restore arrives.
 
-The end-to-end form is `packages/test-cypress/cypress/e2e/DocViewer/saveLoadState.cy.js`.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><textInput name="ti"/><booleanInput name="bi"/><p>$mi, $ti, $bi</p>` | type `x+1` in `mi`, `hello` in `ti`, check `bi`: `[x+1] [hello] [true] x+1, hello, true`. A reload: the same |
+| `<number name="n">1</number><updateValue name="u" target="$n" newValue="$n+1"/>` | click `u` twice: `3`. A reload: `3`. Click `u`: `4` |
+| `<mathInput name="mi" prefill="1"/><p>$mi + 1 = <math simplify>$mi + 1</math></p>` | type `3` in `mi`: `[3] 3 + 1 = 4`. A reload: the same |
 
-Recent fixes show where the current representation is fragile:
-- **Math loses its type through JSON** (#2316, #2321, #2323, #2328, #2380). ADR 0017 keeps a kind
-  with each entry instead. #2380 (closing #1973 and #2190) fixed the last known cases: a dragged
-  `anchor` reloaded as a bare tree, so a PreFigure graph drew the moved component at the origin.
-  It also added a guard, `T/baseComponent/essentialMathReload.test.ts`: every `hasEssential`
-  state variable whose default is a math-expression must restore it as one. The guard cannot
-  see a variable whose default is `null` but which later holds a math-expression.
-- **A restore raced an array's size** (#2328).
-- **Restored values were trusted rather than recomputed**, so a restored "just submitted" could be
-  stale. **Fixed by #2549** (closing #2325, #2174): a saved value is trusted only at load
-  (`justRestoredAtLoad`); one restored later, when a case is shown again, is compared again. An
-  answer's `justSubmitted` hashes its dependencies by `stateId`, so the hash is the same across
-  builds (old hashes needn't be kept, SAVING-2.3). An input keeps an edit not yet entered only while
-  `value` is still what the edit was typed over (`valueUnderEdit`, a fingerprint); otherwise its
-  `immediateValue` follows `value`. **Fixed by #2597** (closing #2554): an edit doesn't come back
-  when the value passed through it while the input was shown, then returned while withheld
-  (`valueUnderEdit` is cleared when the input follows its value; for a `<mathInput>`,
-  `<textInput>`, `<fractionInput>` and `<matrixInput>`, in the session and through a reload).
-  **Decided** (D50; #2598): an input that isn't focused never shows an edit that wasn't entered.
-  The core commits, when it is made, any input made from saved state or carried by a copy that
-  isn't the one being edited. **Done by #2611:** the core keeps the input being edited, and after
-  load and after each update or action enters the edit of every other input made, carried by a
-  copy, or shown again (its own `updateValue`, with an `answered` event, as a blur does). So a
-  `copyWithState` made by a drag shows the edit entered, an input a drag hides enters its edit
-  when shown again, and a reload enters every input's edit; `__componentNeedingUpdateValue` is
-  gone. **Done by #2616** (D50 decisions 2 and 3): an input enters its edit when it becomes
-  disabled, or is made disabled, with the `answered` event; under `readOnly` the edit is entered
-  with no event and nothing saved; an error entering one input's edit no longer rejects the
-  request or stops the others. A `<fractionInput>` made from a property of another
-  (`<fractionInput extend="$g.value"/>`) is `e0062`, as any input made from a math is, suggesting
-  `bindValueTo` (pinned by #2635).
-- **A restored value is matched by `stateId`; since #2481 also by type** (B36). The save records
-  each component's type (`__componentTypes`), and a value whose type differs from the component
-  now at that `stateId` is dropped. The ids themselves can still collide across a copy's
-  different contents (SAVING-2.3, #2485).
-- **Copies' saved snapshots concern `copyWithState` only** (D33). A `copy` carries no state from its
-  source, so it has no snapshot: its own components save their state like written content. Both
-  forms keep what decided their shape (the case, the type-change decision) through a reload.
-- **What decided a copy's shape was not saved** (B31). #2443 saves the type-change decision and
-  the case of a `<conditionalContent>` the copy was made from. Since #2481 a copy of a component
-  named inside a case (`$cc.p`, `$cc.g.x`, `$cc[1]`) keeps that case too (B35), and since #2549 so
-  does `$e.p` through an extend of a `<conditionalContent>`. Not held: a source a composite in the
-  case makes (`$cc.r[2].p`, #2485 item 1), which needs the case kept built or iterations
-  serialized with stable references.
+**Exceptions.** An answer's credit through a reload: ANSWERS-1.1. A component's index, which
+isn't what the reader sees: the Tier 3 note below. A reload into an edited document: the Tier 3
+note below.
 
-A rewrite should save only true sources, and recompute everything else.
+**Related.** SAVING-1.1, SAVING-2.2, SAVING-2.3, SAVING-2.4, DIAGNOSTICS-2.6, ANSWERS-1.1,
+COPIES-1.2.
 
-The diagnostics should match too. Today they can differ (#1499, comment): with
-`$r[2].r2[1].q`, where `r` is a `<repeatForSequence length="$k">` whose iterations each hold a
-repeat `r2` whose iterations hold a `q`, setting `k` to 1 shows nothing with no
-warning, but after a save and reload the same document adds `doenet-w0104`. Loaded with one
-iteration, the index is judged past the end for good, though `k` can grow (REPEATS-1.3).
-
-The guarantee covers what the reader sees and the values that were stored. It does not cover
-the core's internal identity for components: a component can come back with a different index
-(the Tier 3 note below, #2349).
+**Status.** Known violations: #2485 (a copy of a source that a repeat or select in a case makes,
+`$cc.r[2].p`, is made again at a reload from the case shown then, and copies' saved ids can
+collide).
 
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
-- `<mathInput extend="$mi"/>` is the same input shown twice. Whichever half the reader types
-  into, one entry is saved.
-- Exceptions: state a shadow keeps for itself, such as a copied hint's `open` or a shuffled
-  choice's `submitted`.
 
-Evidence:
-- `T/utils/statePersistenceShadows.test.ts:96-395` (#1974);
-- `statePersistenceContents.test.ts:62`, `:79`, `:180` (#1940, the SCORM size budget).
+**Rule.** An `extend` of an input, or any other reference that is the same component again, shares
+its source's state: whichever one the reader works in, both change, the work is saved once, and a
+reload restores both from it. A document the reader hasn't touched saves nothing, and the saved
+state grows only with what the reader does.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><mathInput name="mi2" extend="$mi"/><p>$mi</p>` | type `x` in `mi2`: `[x] [x] x`. A reload: the same. Type `y` in `mi`: `[y] [y] y` |
+
+**Exceptions.** State a reference keeps for itself, such as a copied hint's `open` or a shuffled
+choice's `submitted`, is saved for it. A `copy` and a `copyWithState` are new components with
+their own state: COPIES-1.2.
+
+**Related.** SAVING-2.1, COPIES-1.2, REFERENCES-2.3.
+
+**Status.** Holds.
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
-Keys look like `/~P@x` (a name path plus an attribute), `<composite>|n` and `|case<i>|`.
 
-**State saved before 0.8 is not carried over** (decided, November 2026). 0.8 can't reload state
-saved by 0.7, and 0.8 isn't released, so no saved state needs to survive the changes made on the
-way to it. A change that renames keys, renumbers `stateId`s or changes what is saved needs no
-migration, version marker or tolerance for older saves. What must hold is SAVING-2.1 within 0.8: a
-reload restores what the reader saw, with the ids 0.8 assigns. (The 0.7 line is separate: a fix
-backported to 0.7 still meets 0.7's saved state.)
+**Rule.** Each saved value is matched to its component by where the component is written: its name
+path, or for one without a name, its place among what its tag makes (an iteration, a case, an
+item). So the same document, loaded again, puts every value back where the reader left it, however
+the core happens to build it.
+- Saved state is read by the release that saved it. State saved by 0.7 isn't carried into 0.8:
+  a change before 0.8 is released can rename keys or change what is saved, with no migration.
 
-Evidence: `T/utils/statePersistenceKeying.test.ts:51-359`, including `:190` "survives an edit
-elsewhere in the document".
+**Examples.**
+| Written | Result |
+|---|---|
+| `<repeatForSequence name="r" length="3"><mathInput name="mi"/></repeatForSequence>` | type `x` in `r[2].mi`, `y` in `r[3].mi`: `[] [x] [y]`. A reload: the same |
 
-But the viewer restores only when the document's `cid` matches (`DocViewer.tsx:1204`, #830), so in
-production *every* edit throws saved state away. "Survives an edit" is true only in the core.
-ADR 0017 proposes carrying state across edits that are safe for every student (D18).
+**Exceptions.** A reload into an edited document: the Tier 3 note below.
 
-### SAVING-1.1: hidden or withheld content keeps the reader's work
-This covers a repeat that shrinks and grows, a case switched away and back, and a group with
-`rendered="false"`.
+**Related.** SAVING-2.1, SAVING-2.5.
 
-**From outside, withheld content acts as missing (decided, D40; #2152).** A value reference to
-it is missing (`＿`, VALUES-1.2); an action that targets it does nothing, with an info; reading it
-does not make it evaluate. It keeps its state, and comes back with it. This reconciles #2149's
-"behaves as though deleted" with this rule (D18). **Done by #2549** (closing #2152): an
-`<updateValue>` or `<callAction>` whose target is withheld does nothing, however it is fired,
-with info **`doenet-i0060`** naming the target, and actions chained to it don't run; a reference
-reads which property it names but not its value (`withheldValuesNotRead`); a withheld answer's
-`justSubmitted` doesn't change until it is shown. An action inside withheld content doesn't fire
-(#2529, ACTIONS-1.1).
+**Status.** Known violations: #2485 (the keys a copy gives what it makes can collide across its
+different contents).
 
-`i0060` is rightly an info (#2597, checked for #2554): content that is shown and then withheld
-needs a condition or a count that can change. An action on a case behind a literal `condition`,
-which is never made, has no target and gets `w0043` as a warning, decided by the DoenetML.
+### SAVING-2.4: an input that isn't being edited shows its edit entered
 
-**An action's target names one component** (#2597): `target` written as one reference to a
-`<group>` of several components, a `<repeat>` or a `<repeatForSequence>` is warning
-**`doenet-w0195`** at load, naming the target and what to write instead (`$g.a`, `$r[1].x`).
-**Done by #2611** (LISTS-2.3, LISTS-2.4): a target that is a wrapper of one component (`$g` of a group
-holding one input, `$r[1]` of an iteration holding one `<number>`, a pick, a shown case) reaches
-it, at any depth, for `<updateValue>` and `<animateFromSequence>`. It also made `target="$r.mi"`
-reach every iteration's `mi`; **D59 reverts that** (done by #2636): `target="$r.mi"` names
-nothing, with `w0200` at load, and the target is written `$r[1].mi`. A wrapper of several is still only a
-container (`w0044` when acted on). `w0044` is an info when what a composite holds can change
-(DIAGNOSTICS-2.2), a warning otherwise.
+**Rule.** An edit the reader typed and didn't enter (no Enter, no leaving the input) is entered once
+the input can't be the one being edited: when it is shown again after being withheld, when it
+becomes disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
+input with such an edit starts with it entered. It is entered as leaving the input would enter it, and counts as the reader's answer.
+Under `readOnly`, the edit is entered so the input shows its value, and nothing is saved or
+reported.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<textInput name="ti"/><p>$ti</p>` | edit `ti` to `hello`, then a reload: `[hello] hello` |
+| `<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><textInput name="ti"/><p>$ti</p></case></conditionalContent>` | edit `cc.ti` to `hello`, uncheck `b`: `[false]`. Check `b`: `[true] [hello] hello` |
+| `<booleanInput name="b"/><textInput name="ti" disabled="$b"/><p>$ti</p>` | edit `ti` to `hello`, check `b`: `[true] [hello] hello` |
+
+**Exceptions.** An input hidden with `hide`: open, #3196.
+
+**Why.** An input that can't be focused can't be left, so an edit in it would otherwise never be
+entered: the reader would see a value that nothing in the document has.
+
+**Related.** SAVING-2.1, SAVING-1.1, COPIES-1.2, INTERACTION-1.1.
+
+**Status.** Holds. Open: #3196.
+
+### SAVING-2.5: what names a component to a host is the same on every load
+
+**Rule.** What the document tells a host to identify a component (on a recorded event, such as an
+answer's submission) is the same on every load of the same document with the same saved state. It
+comes from the component's name path, or for a component with none (an unnamed answer, one a copy
+or repeat makes), from the same place a saved value is keyed by (SAVING-2.3), never from the order
+in which the core made components.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p name="a">$ci <answer>z</answer></p><p copy="$a"/>` | choose `b`, submit both answers, a reload, submit both again: each answer's submissions name it the same way before and after |
+
+**Why.** A host records submissions under the answer's identity; one that changed at a reload would
+split a student's submissions between two answers.
+
+**Related.** SAVING-2.3.
+
+**Status.** Known violations: #3195 (a section's or document's `submitted` event, and the events of
+other components, name their object only by its index; the viewer's DOM ids of unnamed components
+are index-based).
 
 ---
 
 ## Tier 3
 
-**A component's index is allocation order, and may change.**
-A component's index, and the DOM id `_id_<index>` the viewer builds from it, follow the order in
-which the core happens to make components. Nothing promises that order. It can differ:
-- **after an edit**, for every component after the change;
-- **between two loads of the same document, with only the reader's work changed.** #2349
-  (closed as not planned) has an unlinked copy holding `$ci`, a reference to a choiceInput's
-  value. On the first load `ci` has no selection when the copy is made, so the copy's list is
-  made later. Loaded again with a saved selection, the list is made first, and the components
-  after it move (13 → 15, 14 → 16, 15 → 12). Larger documents moved up to 18 of 56
-  components;
-- **within one session, in a different core.** The cells core reassigns indices whenever a
-  structural change, such as a repeat's count changing, rebuilds the document (its ADR 0004).
+**A component's index is allocation order, and may change.** A component's index, and the DOM id
+`_id_<index>` the viewer builds from it, follow the order in which the core happens to make
+components. Nothing promises that order. It can differ:
+- after an edit, for every component after the change;
+- between two loads of the same document, with only the reader's work changed: a copy whose
+  content depends on a choice the reader made is made earlier or later, and the components after it
+  move (#2349);
+- within one session, in a different core: the cells core numbers components again whenever a
+  structural change, such as a repeat's count changing, rebuilds the document.
 
-The reader sees no difference. Values are restored by `stateId` (SAVING-2.3), so SAVING-2.1 holds.
+The reader sees no difference, since values are restored by their keys (SAVING-2.3). Anything that
+must identify a component across a reload, an edit or a rebuild uses its name path or its key,
+never its index (SAVING-2.5), and tests look components up again by name after every load. A test
+that checks indices stay the same across a reload (`group_copy_variants.test.ts`, "a group copy's
+components keep their indices through a reload") checks today's core, not a principle.
 
-**Rule:** anything that must identify a component across a reload, an edit or a rebuild uses
-the component's name path or its `stateId`, never its index. Tests look components up again,
-by name, after every load.
-- `packages/test-cypress/cypress/e2e/variants/specifysinglevariant.cy.js` "replacements of
-  composites are not included in generated variant info, reload" carried four input indices
-  across `cy.reload()`. PR #2364 changes it to look the inputs up by name after each load.
-- The paginator tests that do the same are all `it.skip`.
+**A reload into an edited document.** The core's keys are made so that saved state could survive an
+edit elsewhere in the document, but the viewer restores saved state only when the document is the
+one it was saved with, so today every edit discards saved state. Carrying state across edits that
+are safe for every student (cells-core ADR 0017) is a product decision not yet made; until then,
+tests that state survives an edit check the core, not a principle.
 
-Tests that assert indices stay the same are Tier 3:
-- `T/copying/group_copy_variants.test.ts:265` "a group copy's components keep their indices
-  through a reload" (#2344). It checks that three answers' inputs have the same `componentIdx`
-  after the page is loaded again with saved state. It holds for that document today, but a core
-  that numbers components differently would fail it with no author-visible difference. The part
-  worth keeping is that the reloaded answers find their saved state; check that by name instead.
-
-The index is still exposed outside the core, in two places:
-- recorded events name their component by index. A section's or document's `"submitted"` event
-  names it only as `{ componentIdx, componentType }`, with no `rootName`
-  (`submitAllAnswers` in `W/utils/scoredSection.js`). Since #2496 those events carry attempt
-  counts, so a host has a reason to match them across a reload, and can't (D30);
-- the viewer's DOM ids are built from it.
-
-Whether those should use a stable key is decision D30. **Fixed by #2742** (D65 decision 3): an
-unnamed answer's `rootName` is its `stateId`, the same on every load, so its submissions no
-longer split. **Left** (#2750): section and document events identify their object only by
-`componentIdx`; DOM ids of unnamed components are still index-based.
+**An action's target names one component.** Not a saving rule, kept here until ACTIONS states it:
+`target` written as one reference to a `<group>` of several components, a `<repeat>` or a
+`<repeatForSequence>` is a warning at load, naming the target and what to write instead (`$g.a`,
+`$r[1].x`; today `w0195`). A target that is a wrapper of one component (`$g` of a group holding one
+input, `$r[1]` of an iteration holding one `<number>`, a pick, a shown case) reaches it, at any
+depth.
