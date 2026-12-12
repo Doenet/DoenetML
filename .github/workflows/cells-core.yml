@@ -38,11 +38,9 @@ jobs:
                   cache: "npm"
             - run: npm ci
 
+            # The toolchain rust-toolchain.toml pins, with its components.
             - name: Install Rust toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install stable
-                  rustup default stable
+              run: rustup toolchain install
             - name: Cache Cargo
               uses: Swatinem/rust-cache@v2
               with:
