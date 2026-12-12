@@ -71,7 +71,7 @@ answer adds. Authors write `type` only when nothing else decides it.
   inside, or a `<when>`.
 - `<considerAsResponses>` and `referencesAreResponses` decide what is recorded and what a
   `<when>` reads; they don't decide the type. A `<when>` reads its literal text by detection
-  (D45 decision 7).
+  (TYPES-2.6).
 
 **Done by #2648** (closing #2608; `W/utils/dast/answerTypesAtLoad.ts`): each example above earns
 credit. A `type` that disagrees with the input is **`doenet-e0092`**; award content of another

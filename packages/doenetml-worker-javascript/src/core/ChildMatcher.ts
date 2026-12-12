@@ -802,7 +802,7 @@ async function substituteValueOfReferencedInput({
         componentInfoObjects.publicStateVariableInfo[child.componentType]
             ?.stateVariableDescriptions[variable];
     // a `<slider>`'s `value` is of its `type`, decided when the document
-    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1, D45)
+    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1)
     const valueType =
         description?.createComponentOfType ??
         child.doenetAttributes?.propertyTypes?.[variable];

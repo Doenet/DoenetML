@@ -11,7 +11,7 @@ Part of the [DoenetML principles](README.md). Every principle here is Tier 2, `E
 information comes from:
 1. **The parser, the schema and the Rust name resolver:** tag and attribute names, what a name
    reaches, a repeat's names. These already follow each edit.
-2. **What the core decides at load:** the `…AtLoad` checks, each property's type (D45), an
+2. **What the core decides at load:** the `…AtLoad` checks, each property's type (TYPES-1.1), an
    answer's response fields (D84), a module's declared attributes, and every error (DIAGNOSTICS-1.1).
    These run in `convertNormalizedDast`, after the Rust normalizing and before any component is
    created.
@@ -36,7 +36,7 @@ violations); the open autocomplete issues #574, #2013, #1996 and #1301, to be ch
 this by #2841.
 
 ### EDITOR-2.2: one source: the editor reads the core's resolution
-Autocomplete, help and the load checks read the same load-time resolution, as D45 item 2 already
+Autocomplete, help and the load checks read the same load-time resolution, as TYPES-2.1 already
 says for property types. The editor never keeps its own copy of a rule. When the editor and the
 core disagree, the editor is wrong.
 

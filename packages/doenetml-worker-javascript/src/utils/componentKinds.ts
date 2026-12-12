@@ -70,7 +70,7 @@ function baseValueType(
  * `undefined` for a tag not known, or for an input whose value's type isn't
  * known at load. The type of a `<slider>`'s or `<choiceInput>`'s value is
  * not its tag's but its own, decided from the DoenetML when it loads
- * (`propertyTypes`, its `doenetAttributes.propertyTypes`, TYPES-1.1, D45).
+ * (`propertyTypes`, its `doenetAttributes.propertyTypes`, TYPES-1.1).
  */
 export function kindOfComponentType(
     componentType: string,

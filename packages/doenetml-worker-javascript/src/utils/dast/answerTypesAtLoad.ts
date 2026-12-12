@@ -47,7 +47,7 @@
  *
  * `<considerAsResponses>`, `referencesAreResponses` and a `forAnswer` input
  * don't decide the type. A `<when>` reads its literal text by detection
- * (D45 decision 7), not by the answer's type.
+ * (TYPES-2.6), not by the answer's type.
  */
 import { collectsNoComponentType } from "./collectComponentTypeAtLoad";
 import type { ComponentInfoObjects } from "../componentInfoObjects";
@@ -751,7 +751,7 @@ export function decideAnswerTypesAtLoad({
             answer.attributes?.type;
         // As written, and as the type it names (`type` declares
         // `toLowerCase` and valid values, which trim). A type named in an
-        // attribute is a tag name matched exactly (D63 decision 4): another
+        // attribute is a tag name matched exactly (TYPES-2.5): another
         // case is applied for the fallback release, and its `w0197` is
         // still to come (PR 49 of #2509). That is the place to change.
         const writtenRaw =
@@ -988,7 +988,7 @@ export function decideAnswerTypesAtLoad({
                             code: "doenet-e0092",
                             args: {
                                 // quoted as written, trimmed: another case
-                                // is not the type (D63 decision 4)
+                                // is not the type (TYPES-2.5)
                                 typeWritten: writtenRaw!.trim(),
                                 type: written,
                                 input: tag,

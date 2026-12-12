@@ -3,6 +3,7 @@ import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -1238,8 +1239,8 @@ describe("Counting operator tag tests @group4", async () => {
 
     describe("malformed numbers and boundary bins", async () => {
         it(
-            "a number beside a text is an error at load, so no list of them is compared as text (D45 decision 6)",
-            { tags: ["internal"] },
+            "a number beside a text is an error at load, so no list of them is compared as text (TYPES-2.6)",
+            { tags: [...principle("TYPES-2.6"), "internal"] },
             async () => {
                 // `<number>x</number>` is numeric by type but `NaN` by value.
                 // Beside a `<text>`, it once survived as the text `NaN` in a list

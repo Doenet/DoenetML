@@ -176,7 +176,7 @@ buttons or checkboxes) shows its content and may hold an input
 pinned in `test-cypress/…/tagSpecific/choiceinput.cy.js`). **`inline` is a literal attribute, decided at load**
 (decided December 2026): whether a choice input is a dropdown or a list of choices is part of
 what it is, not a value that changes, so this error is decided at load (DIAGNOSTICS-1.1). A reference
-there (`inline="$b"`) is an error at load, as for other literal attributes (D63); `inline` was a
+there (`inline="$b"`) is an error at load, as for other literal attributes (TYPES-2.5); `inline` was a
 `<boolean>` attribute before. The converter (#2457) reports a document that wrote one. **The
 same for an inline `<answer>`** (decided December 2026): its choices are an inline choice
 input's, so an input in one is `e0100`, and an `<answer>`'s `inline` is literal too
@@ -455,7 +455,7 @@ That is worth doing there, not retrofitting into the JavaScript core.
     - a name inside a composite (`$s.go`) is each component of that name in its written
       descendants, including in what a copy among them copies. `<math name="go">` in one option
       and `<number name="go">` in another are two types;
-    - a property is typed at load (TYPES-1.1, D45; done by #2602 and #2603), and a repeat's
+    - a property is typed at load (TYPES-1.1; done by #2602 and #2603), and a repeat's
       `valueName` has the one type of its `for`'s items (D44, #2600). Only a property whose type
       the DoenetML doesn't decide is TYPES-2.3's **`doenet-e0091`**, at the reference (#2642).
       `doenet-e0067` remains only for a composite holding such a reference (#2646).

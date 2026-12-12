@@ -12,7 +12,7 @@ vi.mock("hyperformula");
  * `text`, `boolean`), the tag of an object (with the tags built on it, by
  * the tag written), or `content`. `integer`, a content tag and anything else
  * are `doenet-e0099`; an item the type doesn't admit is `doenet-e0076`; a tag
- * in another case is applied with `doenet-w0197` (D63.4).
+ * in another case is applied with `doenet-w0197` (TYPES-2.5).
  */
 describe("the type a <list> names (D83) @group3", async () => {
     async function load(doenetML: string) {

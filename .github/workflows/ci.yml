@@ -210,6 +210,52 @@ jobs:
             - name: Test doenetml-worker-javascript
               run: npm run test:${{ matrix.test-group }} -w packages/doenetml-worker-javascript
 
+    # The principle cases (docs/principles/cases/*.json), run on the JavaScript
+    # core and the cells core by one runner
+    # (packages/doenetml-worker-javascript/src/test/principles/), with the
+    # principle registry's checks. A check of its own, so it can be required;
+    # group4 of Test Worker JS leaves this directory out. The summary lists each
+    # case's result on each core.
+    principle-cases:
+        name: Principle cases (both cores)
+        runs-on: ubuntu-latest
+        needs: build
+        steps:
+            - uses: actions/checkout@v6
+            - name: Use Node.js 24.x
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24.x
+                  cache: "npm"
+            - run: npm ci
+            - name: Download build artifacts
+              uses: actions/download-artifact@v8
+              with:
+                  name: build-artifacts
+
+            # with the wireit cache saved, this build step should be fast.
+            - name: Build (cached)
+              run: |
+                  export NODE_OPTIONS="--max_old_space_size=6114"
+                  npm run build -w packages/doenetml-worker
+              env:
+                  WIREIT_CACHE: "local"
+
+            - name: Test the principle cases
+              run: npm run test:principles -w packages/doenetml-worker-javascript
+              env:
+                  PRINCIPLE_CASES_REPORT: ${{ runner.temp }}/principle-cases.txt
+
+            - name: Summary
+              if: always()
+              run: |
+                  {
+                      echo "### Principle cases (both cores)"
+                      echo '```'
+                      cat "$RUNNER_TEMP/principle-cases.txt" 2>/dev/null || echo "No report was written."
+                      echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
     # The performance harness (packages/doenetml-worker-javascript/src/test/perf,
     # Doenet/DoenetML#2126): loads each benchmark fixture once and writes the
     # component census and load time per fixture to the job summary. Counts and

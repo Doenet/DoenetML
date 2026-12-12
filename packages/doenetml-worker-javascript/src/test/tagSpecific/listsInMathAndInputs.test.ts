@@ -1033,16 +1033,20 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         },
     );
 
-    it("list is literal: a reference there is an error, and false is a plain input", async () => {
-        const { codes, sv, type } = await load(`
+    it(
+        "list is literal: a reference there is an error, and false is a plain input",
+        { tags: principle("TYPES-2.5") },
+        async () => {
+            const { codes, sv, type } = await load(`
     <boolean name="b">true</boolean>
     <mathInput list="$b" name="ref" />
     <mathInput list="false" name="plain" />
     `);
-        expect(codes("error")).eqls(["doenet-e0090"]);
-        await type("plain", "1, 2");
-        expect((await sv("plain")).value.tree).eq("＿");
-    });
+            expect(codes("error")).eqls(["doenet-e0090"]);
+            await type("plain", "1, 2");
+            expect((await sv("plain")).value.tree).eq("＿");
+        },
+    );
 
     it("a plain mathInput refuses a list entered, with an info while it is there", async () => {
         const { tree, codes, messages, type } = await load(`

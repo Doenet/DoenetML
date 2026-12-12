@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 
 /**
  * Every property's type is decided from the DoenetML when the document
- * loads (TYPES-1.1, D45, #2568):
+ * loads (TYPES-1.1, #2568):
  *
  * - a property its component declares a type for has that type, so a tag
  *   made from it (`<point extend="$n.value"/>`), or from what holds it, is
@@ -24,13 +24,13 @@ vi.mock("hyperformula");
  * - a `<slider>` and a `<choiceInput>` are values of those types in the
  *   one-type checks of `<sort>`, `<shuffle>` and a repeat's `for`;
  * - a mix of numbers and texts by tag is an error at load in a `<tally>`
- *   and in `<markers>` (D45 decision 6);
- * - `$g.grid` is not a property (D45 decision 4).
+ *   and in `<markers>` (TYPES-2.6);
+ * - `$g.grid` is not a property (TYPES-2.1).
  *
  * Each error is reported when the document loads, also where the tag is in
  * a case not shown (DIAGNOSTICS-1.1).
  */
-describe("Every property's type is decided at load (D45) @group4", () => {
+describe("Every property's type is decided at load (TYPES-1.1) @group4", () => {
     /** Load `doenetML`, with its errors and warnings as `code: message`. */
     async function load(doenetML: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -326,20 +326,24 @@ describe("Every property's type is decided at load (D45) @group4", () => {
         },
     );
 
-    it("a mix of numbers and texts is an error at load in a tally and in markers (D45 decision 6)", async () => {
-        const d = await load(`
+    it(
+        "a mix of numbers and texts is an error at load in a tally and in markers (TYPES-2.6)",
+        { tags: principle("TYPES-2.6") },
+        async () => {
+            const d = await load(`
 <p name="p1"><tally><number>1</number><text>a</text></tally></p>
 <p name="p2"><tally>1 2 apple</tally></p>
 <slider><markers><number>1</number><text>a</text></markers></slider>
 `);
-        expect(d.errors).eqls([
-            "doenet-e0076: `<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
-            "doenet-e0076: `<markers>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<markers>` of its own.",
-        ]);
-        // Text written in a tally is cut into pieces and typed together: all
-        // numbers or all texts, never a mix.
-        expect((await d.shown("p2")).text).eq("1, 1, 1");
-    });
+            expect(d.errors).eqls([
+                "doenet-e0076: `<tally>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<tally>` of its own.",
+                "doenet-e0076: `<markers>` takes items of one type, but it has a `<number>` and a `<text>`. Give each type a `<markers>` of its own.",
+            ]);
+            // Text written in a tally is cut into pieces and typed together: all
+            // numbers or all texts, never a mix.
+            expect((await d.shown("p2")).text).eq("1, 1, 1");
+        },
+    );
 
     it(
         "each component of a group in a tally or markers counts toward the one type (#2606 item 6)",
@@ -396,29 +400,39 @@ describe("Every property's type is decided at load (D45) @group4", () => {
         },
     );
 
-    it("a graph's grid is not a property (D45 decision 4)", async () => {
-        const d = await load(`
+    it(
+        "a graph's grid is not a property (TYPES-2.1)",
+        { tags: principle("TYPES-2.1") },
+        async () => {
+            const d = await load(`
 <graph name="g" grid="1 2"/>
 <p name="p">$g.grid</p>
 `);
-        // a property its tag doesn't have: the error at load (DIAGNOSTICS-2.7)
-        expect(d.warnings).eqls([]);
-        expect(d.errors).eqls([
-            "doenet-e0106: `$g.grid` names nothing: a `<graph>` has no property `grid`.",
-        ]);
-    });
+            // a property its tag doesn't have: the error at load (DIAGNOSTICS-2.7)
+            expect(d.warnings).eqls([]);
+            expect(d.errors).eqls([
+                "doenet-e0106: `$g.grid` names nothing: a `<graph>` has no property `grid`.",
+            ]);
+        },
+    );
 
-    it("a select whose type its text can't be read as reports it, and reads the text as math (D45 decision 7)", async () => {
-        const d = await load(`
+    it(
+        "a select whose type its text can't be read as reports it, and reads the text as math (TYPES-2.6)",
+        { tags: principle("TYPES-2.6") },
+        async () => {
+            const d = await load(`
 <select name="s" type="banana" numToSelect="2">x+x y</select>
 <p name="p">$s</p>
 `);
-        expect(d.warnings).eqls([
-            "doenet-w0145: Invalid type banana for select component. Must be one of math, text, number, or boolean. Ignoring it and reading the values as though no type had been given.",
-        ]);
-        // both options are picked, as maths
-        expect(["x + x, y", "y, x + x"]).toContain((await d.shown("p")).text);
-    });
+            expect(d.warnings).eqls([
+                "doenet-w0145: Invalid type banana for select component. Must be one of math, text, number, or boolean. Ignoring it and reading the values as though no type had been given.",
+            ]);
+            // both options are picked, as maths
+            expect(["x + x, y", "y, x + x"]).toContain(
+                (await d.shown("p")).text,
+            );
+        },
+    );
 
     it("a select of options, which its type doesn't change, is not reported for it", async () => {
         const d = await load(`

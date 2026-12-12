@@ -370,7 +370,7 @@ export async function getSchemaViolations(
                     directParentName,
                 );
                 // A `<list>`'s `type` names a value type, an object tag or
-                // `content` (D83), matched exactly (D63.4), and one naming
+                // `content` (D83), matched exactly (TYPES-2.5), and one naming
                 // no type of list is the core's error `doenet-e0099` (DIAGNOSTICS-2.8),
                 // not this warning: the core reports it as an error at the
                 // attribute, with the keywords a list's type may be and, for

@@ -1,6 +1,6 @@
 /**
  * The type of every property, decided from the DoenetML when the document
- * loads (TYPES-1.1, D45; Doenet/DoenetML#2568): every value a reference reaches
+ * loads (TYPES-1.1; Doenet/DoenetML#2568): every value a reference reaches
  * has one type, and what the reader enters, or saved state, never changes
  * it.
  *

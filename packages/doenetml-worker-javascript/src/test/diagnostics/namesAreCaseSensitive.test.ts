@@ -841,30 +841,34 @@ describe("Names are case-sensitive (D51) @group4", async () => {
         expect(await second.text("p")).eq("a, b, c");
     });
 
-    it("a sortByProp written as a reference is an error at the attribute (#2627 item 13)", async () => {
-        const doenetML = `<text name="t">x</text><p name="p"><sort sortByProp="$t"><point>(3,1)</point><point>(1,2)</point></sort></p>`;
-        const { text, errors, warnings } = await load(doenetML);
-        expect(warnings).toHaveLength(0);
-        expect(errors.map((e) => e.code)).toEqual(["doenet-e0090"]);
-        expect(errors[0].message).eq(
-            "The attribute `sortByProp` can't be written with a reference: it is read when the document loads, before references are. Write its value as text.",
-        );
-        expect(errors[0].position?.start.offset).eq(
-            doenetML.indexOf("sortByProp"),
-        );
-        expect(await text("p")).eq("");
+    it(
+        "a sortByProp written as a reference is an error at the attribute (#2627 item 13)",
+        { tags: principle("TYPES-2.5") },
+        async () => {
+            const doenetML = `<text name="t">x</text><p name="p"><sort sortByProp="$t"><point>(3,1)</point><point>(1,2)</point></sort></p>`;
+            const { text, errors, warnings } = await load(doenetML);
+            expect(warnings).toHaveLength(0);
+            expect(errors.map((e) => e.code)).toEqual(["doenet-e0090"]);
+            expect(errors[0].message).eq(
+                "The attribute `sortByProp` can't be written with a reference: it is read when the document loads, before references are. Write its value as text.",
+            );
+            expect(errors[0].position?.start.offset).eq(
+                doenetML.indexOf("sortByProp"),
+            );
+            expect(await text("p")).eq("");
 
-        // any attribute read as text, as a `<sort>`'s `type`
-        const typed = await load(
-            `<text name="t">number</text><p name="p"><sort type="$t">3 1 2</sort></p>`,
-        );
-        expect(typed.errors.map((e) => e.code)).toEqual(["doenet-e0090"]);
-        expect(typed.errors[0].message).toContain("The attribute `type`");
-    });
+            // any attribute read as text, as a `<sort>`'s `type`
+            const typed = await load(
+                `<text name="t">number</text><p name="p"><sort type="$t">3 1 2</sort></p>`,
+            );
+            expect(typed.errors.map((e) => e.code)).toEqual(["doenet-e0090"]);
+            expect(typed.errors[0].message).toContain("The attribute `type`");
+        },
+    );
 
     it(
         "so is one written on an extend or copy, and the rest of the document loads (DIAGNOSTICS-2.5)",
-        { tags: principle("DIAGNOSTICS-2.5") },
+        { tags: principle("DIAGNOSTICS-2.5", "TYPES-2.5") },
         async () => {
             for (const how of ["extend", "copy", "copyWithState"]) {
                 const doenetML = `<text name="t">x</text><sort name="s"><point>(3,1)</point><point>(1,2)</point></sort><p name="p">$s2</p><sort name="s2" ${how}="$s" sortByProp="$t"/><p name="q">after</p>`;
