@@ -481,7 +481,7 @@ impl<'c> Stamp<'c> {
                         .is_some_and(|f| Some(f) == flags_of.get(&comp))
             }
         };
-        let copy = |target| Def::Op(GraphOp::Spec(OpSpec::Copy), vec![target]);
+        let copy = |target| Def::op(GraphOp::Spec(OpSpec::Copy), vec![target]);
         let mut copies: FxMap<(GraphNode, Vec<GraphNode>), GraphNode> = FxMap::default();
         for (s, comp, pi) in held {
             let flags = flags_at(&comp, pi);

@@ -508,21 +508,26 @@ impl<'a, 'c> Constants<'a, 'c> {
             Def::Given(None) | Def::Const(None) | Def::Unset => Range::Top,
             Def::Alias(v) => self.read(u, *v),
             // A math constant's number, as the engine evaluates it.
-            Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), inputs) => match inputs[..] {
-                [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
-                _ => Range::Top,
-            },
-            Def::Op(GraphOp::Spec(spec), inputs) => {
-                let rs: Vec<Range> = inputs.iter().map(|&v| self.read(u, v)).collect();
-                apply(*spec, &rs, 0)
-            }
-            // A symbolic template: its value is the engine's.
-            Def::Op(GraphOp::Template(_), _) => Range::Top,
-            Def::VecOut(head, k) => match &self.g.defs[head.index()] {
-                Def::Op(GraphOp::Spec(spec), inputs) => {
-                    let rs: Vec<Range> = inputs.iter().map(|&v| self.read(*head, v)).collect();
-                    apply(*spec, &rs, *k as usize)
+            Def::Op(op, inputs) => match **op {
+                GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)) => match inputs[..] {
+                    [x] if self.edge(u, x) != Verdict::Missing => self.math_value(x),
+                    _ => Range::Top,
+                },
+                GraphOp::Spec(spec) => {
+                    let rs: Vec<Range> = inputs.iter().map(|&v| self.read(u, v)).collect();
+                    apply(spec, &rs, 0)
                 }
+                // A symbolic template: its value is the engine's.
+                GraphOp::Template(_) => Range::Top,
+            },
+            Def::VecOut(head, k) => match &self.g.defs[head.index()] {
+                Def::Op(op, inputs) => match **op {
+                    GraphOp::Spec(spec) => {
+                        let rs: Vec<Range> = inputs.iter().map(|&v| self.read(*head, v)).collect();
+                        apply(spec, &rs, *k as usize)
+                    }
+                    GraphOp::Template(_) => Range::Top,
+                },
                 _ => Range::Top,
             },
         }

@@ -95,8 +95,11 @@ impl Graph for Cells<'_> {
     }
 
     fn output_reads(&self, node: GraphNode) -> impl Iterator<Item = (GraphNode, u64)> + '_ {
-        let vec = match self.g.defs[node.index()] {
-            Def::Op(GraphOp::Spec(OpSpec::Vec(v)), _) => Some(v),
+        let vec = match &self.g.defs[node.index()] {
+            Def::Op(op, _) => match **op {
+                GraphOp::Spec(OpSpec::Vec(v)) => Some(v),
+                _ => None,
+            },
             _ => None,
         };
         let mask = move |k: u8| vec.map_or(u64::MAX, |v| v.output_reads(k as usize));
@@ -110,27 +113,31 @@ impl Graph for Cells<'_> {
     }
 
     fn writes(&self, node: GraphNode) -> u64 {
-        match self.g.defs[node.index()] {
-            Def::Op(GraphOp::Spec(spec), _) => spec.writes(),
-            // A `<matrix>`'s template writes its entries (ADR 0060).
-            Def::Op(GraphOp::Template(k), _)
-                if matches!(
-                    self.g.templates[k as usize].post,
-                    crate::program::Post::Matrix { .. }
-                ) =>
-            {
-                u64::MAX
-            }
+        match &self.g.defs[node.index()] {
+            Def::Op(op, _) => match **op {
+                GraphOp::Spec(spec) => spec.writes(),
+                // A `<matrix>`'s template writes its entries (ADR 0060).
+                GraphOp::Template(k)
+                    if matches!(
+                        self.g.templates[k as usize].post,
+                        crate::program::Post::Matrix { .. }
+                    ) =>
+                {
+                    u64::MAX
+                }
+                GraphOp::Template(_) => 0,
+            },
             _ => 0,
         }
     }
 
     fn kind(&self, node: GraphNode) -> RefuseKind {
-        match self.g.defs[node.index()] {
-            Def::Op(GraphOp::Spec(OpSpec::Vec(_)), _) => RefuseKind::Vector,
-            Def::Op(GraphOp::Spec(OpSpec::Sym(_)), _) | Def::Op(GraphOp::Template(_), _) => {
-                RefuseKind::Symbolic
-            }
+        match &self.g.defs[node.index()] {
+            Def::Op(op, _) => match **op {
+                GraphOp::Spec(OpSpec::Vec(_)) => RefuseKind::Vector,
+                GraphOp::Spec(OpSpec::Sym(_)) | GraphOp::Template(_) => RefuseKind::Symbolic,
+                GraphOp::Spec(_) => RefuseKind::Scalar,
+            },
             _ => RefuseKind::Scalar,
         }
     }

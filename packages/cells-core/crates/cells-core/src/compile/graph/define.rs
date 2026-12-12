@@ -59,8 +59,10 @@ impl<'a> CellDef<'a> {
     /// constant flag holds it.
     fn request_targets(&self) -> impl Iterator<Item = GraphNode> + 'a {
         let mask = match self.def {
-            Def::Op(GraphOp::Spec(spec), _) => spec.writes(),
-            Def::Op(GraphOp::Template(_), _) => self.template_writes,
+            Def::Op(op, _) => match **op {
+                GraphOp::Spec(spec) => spec.writes(),
+                GraphOp::Template(_) => self.template_writes,
+            },
             _ => u64::MAX,
         };
         let reads = if self.held_always {
@@ -187,8 +189,9 @@ impl Defined {
             flags: self.flags.get(&cell).map_or(&[], Vec::as_slice),
             held_always: self.held_always[cell.index()],
             template_writes: match def {
-                Def::Op(GraphOp::Template(k), _)
-                    if self.matrix_templates.get(*k as usize) == Some(&true) =>
+                Def::Op(op, _)
+                    if matches!(**op, GraphOp::Template(k)
+                        if self.matrix_templates.get(k as usize) == Some(&true)) =>
                 {
                     u64::MAX
                 }
@@ -442,18 +445,22 @@ impl Defined {
     ) -> bool {
         let leads_from = |s: GraphNode| leads[self.cell_of(s).index()];
         let turn = match at.get(g) {
-            (node, Def::Op(GraphOp::Spec(spec), inputs))
-                if inputs.len() == 2
+            (node, Def::Op(op, inputs))
+                if matches!(**op, GraphOp::Spec(_))
+                    && inputs.len() == 2
                     && author[node.index()]
                     && !leads_from(inputs[0])
                     && leads_from(inputs[1]) =>
             {
-                swapped(*spec).map(|turned| (turned, inputs[0], inputs[1]))
+                let GraphOp::Spec(spec) = **op else {
+                    unreachable!("matched above")
+                };
+                swapped(spec).map(|turned| (turned, inputs[0], inputs[1]))
             }
             _ => None,
         };
         if let Some((turned, a, b)) = turn {
-            *at.get_mut(g) = Def::Op(GraphOp::Spec(turned), vec![b, a]);
+            *at.get_mut(g) = Def::op(GraphOp::Spec(turned), vec![b, a]);
         }
         let (node, def) = at.get(g);
         let def = self.def_of(node, def);
