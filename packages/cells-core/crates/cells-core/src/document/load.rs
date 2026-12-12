@@ -7,7 +7,7 @@ use crate::trace::Span;
 
 /// How to load a document. The default: seed 0, curves compiled, cycles
 /// checked at every count.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct LoadOptions {
     /// The document seed load-time choices draw from: one seed gives one
     /// variant of the document.
@@ -54,6 +54,11 @@ pub struct LoadOptions {
     /// would be submitted with submits it, in the same tick
     /// (`Document::set_auto_submit`).
     pub auto_submit: bool,
+    /// The words the document shows in its language, by `@doenet/i18n`'s
+    /// message ids (`crate::words`, #2945): a host renders them for the
+    /// document's locale. Empty, the English the core has. A change of
+    /// locale is a new load: the words are planned into the compile.
+    pub words: crate::Words,
 }
 
 impl LoadOptions {
@@ -64,7 +69,10 @@ impl LoadOptions {
             .max_num_attempts
             .filter(|m| !m.is_nan() && *m != f64::INFINITY)
             .map(|m| m.floor().max(0.0));
-        crate::compile::HostSettings { max_num_attempts }
+        crate::compile::HostSettings {
+            max_num_attempts,
+            words: std::sync::Arc::new(self.words.clone()),
+        }
     }
 
     /// Whether the compile's check runs: always, outside tests.
@@ -121,6 +129,7 @@ impl Default for LoadOptions {
             share: true,
             max_num_attempts: None,
             auto_submit: false,
+            words: crate::Words::default(),
         }
     }
 }
