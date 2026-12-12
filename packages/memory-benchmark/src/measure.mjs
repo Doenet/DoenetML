@@ -318,6 +318,43 @@ function pssByProcessType(pids) {
     return { totalPssMB: Math.round(total), byType };
 }
 
+/**
+ * `BENCH_NPM_MIRROR=<dir>`, as packages/benchmark's browser harness reads
+ * it: requests to jsDelivr's npm CDN (`https://cdn.jsdelivr.net/npm/<package>@<version>/<file>`,
+ * MathJax and its font) are answered from `<dir>/<package>@<version>/<file>`,
+ * each package's npm tarball unpacked there, for a machine whose network
+ * does not reach the CDN. Without it there, the viewers would run without
+ * MathJax and measure less than a reader's browser holds. A file the
+ * mirror lacks fails as the CDN would.
+ */
+const NPM_MIRROR = process.env.BENCH_NPM_MIRROR;
+const MIRROR_TYPES = {
+    js: "text/javascript",
+    json: "application/json",
+    css: "text/css",
+    woff: "font/woff",
+    woff2: "font/woff2",
+};
+async function mirrorNpm(context) {
+    if (!NPM_MIRROR) return;
+    const root = path.resolve(NPM_MIRROR);
+    await context.route("https://cdn.jsdelivr.net/npm/**", (route) => {
+        const rel = new URL(route.request().url()).pathname.slice(
+            "/npm/".length,
+        );
+        const file = path.resolve(root, decodeURIComponent(rel));
+        if (!file.startsWith(root) || !fs.existsSync(file)) {
+            return route.fulfill({ status: 404 });
+        }
+        return route.fulfill({
+            body: fs.readFileSync(file),
+            contentType:
+                MIRROR_TYPES[file.split(".").pop() ?? ""] ??
+                "application/octet-stream",
+        });
+    });
+}
+
 async function runScenario({ name, url, expectInitialized }, idx) {
     const userDataDir = path.join(
         os.tmpdir(),
@@ -334,6 +371,7 @@ async function runScenario({ name, url, expectInitialized }, idx) {
             ? { executablePath: process.env.BENCH_CHROMIUM }
             : {}),
     });
+    await mirrorNpm(context);
     try {
         const page = context.pages()[0] ?? (await context.newPage());
         await page.goto(url, { waitUntil: "load", timeout: 60_000 });
