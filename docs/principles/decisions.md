@@ -343,6 +343,8 @@ That needs checking.
 
 ## D7. `fixed` through linked references
 
+**Partly folded into ATTRIBUTES-2.4 (where a change to a reference's `fixed` lands, as D65 decision 1 settled it).** The rest is left for its family's fold.
+
 **Today:**
 - A linked reference with its own `fixed="false"` reports `fixed=false`, but every write is
   refused at its fixed source (`baseComponentProperties.test.ts:370`).
@@ -534,6 +536,8 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 **Folded into DIAGNOSTICS-2.5 (a cycle is `e0005` at a component on it, and the rest renders) and NAMES-1.7. Left: #3071, #2854.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D15. Make inversion uniform, and say when it fails
+
+**Partly folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does: a boolean one only as a `<boolean>` does). Left to implement: #3178 (a binding that can never write is a warning).** The rest is left for its family's fold.
 
 **Problems found** (**[probe]** for each):
 - The projection operators behave differently from each other (INTERACTION-2.3).
@@ -3103,6 +3107,8 @@ come after its content and `displacement`, the reverse of a point's; decided (D6
 
 ## D51. Tag, attribute and property names are case-sensitive (decided, Tier 1; November 2026)
 
+**Partly folded into ATTRIBUTES-1.1 (decision 3).** The rest is left for its family's fold.
+
 From the review of #2603, which found #2605. Tag names were case-sensitive (`<MATH>` is
 `doenet-e0002`), names were case-sensitive (`$mm` doesn't find `name="Mm"`), but attribute and
 property names were matched without case. Some attributes were still matched exactly (`name`,
@@ -3118,10 +3124,7 @@ property names were matched without case. Some attributes were still matched exa
    Each message suggests the name the written one differs from only in case.
 2. **A tag written with `copy` or `extend` follows the same rule** (#2605). That settles #2580 item 3
    (`<Award copy>` in an `<answer>`) as an error, with no change to the answer's sugar.
-3. **Keywords in attribute values stay case-insensitive** (`simplify="FULL"`, `hide="True"`), since a
-   value can come from what a reader types.
-   A type named in an attribute (`type="math"`) is not a keyword but a tag name, matched exactly
-   (D63 decision 4).
+3. Folded into ATTRIBUTES-1.1: a keyword in an attribute's value is read without case.
 
 **Why not make tags case-insensitive instead?**
 - Names can't be: `$Mm` and `$mm` are different.
@@ -3371,12 +3374,12 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
+**Partly folded into ATTRIBUTES-2.4 (decision 1).** The rest is left for its family's fold.
+
 Each follows the recommendation in #2509, except where noted.
 
-1. **A write to `fixed` through a reference** (#2235; D7). It goes to the source for a component
-   reference that has no `fixed` of its own; it is refused for a property or a list entry;
-   default-fixed sequence entries can't be unfixed; a `copy` has its own `fixed`, an `extend`
-   shares the source's.
+1. Folded into ATTRIBUTES-2.4: a change to a reference's `fixed` lands on its source, unless the
+   reference writes its own; a `copy` has its own; through a property or a list entry it is refused.
 2. **A drag writing one value twice: the first write wins** (#2257), during the drag and on
    release alike. #1510 (a rectangle with `width="$l" height="$l"` flashing as its corner is
    dragged) is the same question.

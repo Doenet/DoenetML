@@ -17,7 +17,8 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's result, per core,
 to it.
 
-`diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES'.
+`diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES', and
+`attributes.json` ATTRIBUTES'.
 
 ## A case
 
