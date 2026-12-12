@@ -48,6 +48,9 @@ export class CellsTable {
     _cols: Columns;
     _decoder = new TextDecoder();
     _strings = new Map<number, string>();
+    /** The size of the core's string bytes at the last view, which only
+     * falls when the core frees runtime strings (#3151). */
+    _stringBytesLen = 0;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
         this.core = core;
@@ -63,6 +66,7 @@ export class CellsTable {
 
     _view(): Columns {
         const { core, memory } = this;
+        this._stringBytesLen = core.string_bytes_len();
         const n = core.n_components();
         const u32 = (ptr: number, len: number) =>
             new Uint32Array(memory.buffer, ptr, len);
@@ -118,7 +122,9 @@ export class CellsTable {
     sync() {
         const c = this._cols;
         const core = this.core;
+        const freed = core.string_bytes_len() < this._stringBytesLen;
         if (
+            freed ||
             c.cells.buffer !== this.memory.buffer ||
             c.cells.byteOffset !== core.cells_ptr() ||
             c.cells.length !== core.cells_len() ||
@@ -127,12 +133,31 @@ export class CellsTable {
         ) {
             this._cols = this._view();
         }
+        if (freed) this._dropFreedStrings();
     }
 
     /** After a rebuild every component and cell index is new. String ids
-     * are stable, so the decoded strings stay. */
+     * are stable, so the decoded strings stay, but those the core freed. */
     reload() {
+        const freed = this.core.string_bytes_len() < this._stringBytesLen;
         this._cols = this._view();
+        if (freed) this._dropFreedStrings();
+    }
+
+    /**
+     * Forget the decoded text of every string the core freed (#3151): a
+     * freed runtime string keeps its id, which is never reused, and its
+     * bytes leave the table, so its id now decodes to the empty string.
+     * Without this, a long typing session would keep the text of every
+     * string it ever read here though the core let it go. Asked only when
+     * the string bytes shrank, which only a reclaim does, so the scan of
+     * the cache is paid as often as the core's own.
+     */
+    _dropFreedStrings() {
+        const o = this._cols.stringOffsets;
+        for (const id of this._strings.keys()) {
+            if (o[id] === o[id + 1]) this._strings.delete(id);
+        }
     }
 
     get length(): number {
