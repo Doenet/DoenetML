@@ -20,8 +20,9 @@ number of a `<repeatForSequence>`), in order. In the k-th iteration, `$v`, the r
 the meaning it has where it is written. That holds for references inside the items the repeat
 goes over, too: when an item holds a reference with the same name as the `valueName`, the
 reference keeps its own meaning, and the repeat doesn't take it over. So a copy of an item
-changes what its original changes. A `valueName` and an `indexName` of one name are a warning at
-the repeat, and a `$v` then names two things, so it names neither (an error, NAMES-1.2).
+changes what its original changes. A `valueName` and an `indexName` of one name are one error, at
+the `indexName`: the repeat is made as if the `indexName` weren't written (DIAGNOSTICS-2.8), so
+`$v` is the value.
 
 **Examples.**
 | Written | Result |
@@ -29,7 +30,7 @@ the repeat, and a `$v` then names two things, so it names neither (an error, NAM
 | `<repeat for="x y z" valueName="v" indexName="i"><p>$i: $v</p></repeat>` | shows `1: x`, `2: y`, `3: z` |
 | `<text name="a">hi</text><repeat for="1 2" valueName="v"><p>$a $v</p></repeat>` | shows `hi`, `hi 1`, `hi 2` |
 | `<list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p><repeat for="$rounded" valueName="i">$i</repeat></p>` | the `<p>` shows `22, 33`: each item's `$i` is still `rounded`'s index, 2 then 3 |
-| `<repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>` | a warning at the `<repeatForSequence>` (today `w0189`), and an error at `$v` (`e0105`): a box in each iteration |
+| `<repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>` | one error, at `indexName="v"`: shows `1`, `2`, then a box |
 
 **Exceptions.** Names written inside an iteration are reached from outside only through the
 repeat: NAMES-1.4. A `valueName` written on a copy of a repeat: NAMES-1.5.
@@ -37,9 +38,10 @@ repeat: NAMES-1.4. A `valueName` written on a copy of a repeat: NAMES-1.5.
 **Why.** Read as the outer repeat's `i`, the `$i` inside an item would mean the item it sits
 inside, which is circular.
 
-**Related.** REPEATS-1.2, NAMES-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1.
+**Related.** REPEATS-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1, DIAGNOSTICS-2.8.
 
-**Status.** Holds.
+**Status.** Known violations: #3189 (a `valueName` and an `indexName` of one name are a warning at
+the repeat and an error at each `$v`).
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
 
@@ -71,18 +73,20 @@ has more again, they come back with what the reader did in them: what was typed,
 dragged, and what a selection inside picked. That holds through a reload while they are withheld,
 and when the repeat goes to no items and back.
 
+The reader's work in an iteration stays with its position. When the items change, rather than
+their number, nothing follows an item to its new position: iteration k keeps the work done in
+iteration k. A change that rebuilds every iteration (a changed `exclude`, a component in the `for`
+replaced by another) may lose the reader's work in all of them, and that is accepted.
+
 **Examples.**
 | Written | Result |
 |---|---|
 | `<mathInput name="n" prefill="2"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput name="mi"/></repeatForSequence>` | two empty inputs. Type `x` in the second (`$r[2].mi`), then `n` = 1: one input. `n` = 2: the second shows `x` again. `n` = 0, a reload, then `n` = 2: the second still shows `x` |
-
-**Exceptions.** What happens to the reader's work when the items change, rather than their number,
-is open (Status).
+| `<mathInput name="a" prefill="1"/><repeat name="r" for="$a 5" valueName="v"><p>$v: <mathInput name="mi"/></p></repeat>` | shows `[1] 1: [] 5: []`. Type `x` in the first (`$r[1].mi`), then `a` = 7: shows `[7] 7: [x] 5: []`, the `x` staying with the first iteration |
 
 **Related.** SAVING-1.1, CHOICES-1.1.
 
-**Status.** Holds. Open: #3187 (whether the reader's work in an iteration stays with its position
-when the items change).
+**Status.** Holds.
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
 

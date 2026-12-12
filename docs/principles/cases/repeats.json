@@ -34,27 +34,25 @@
         },
         {
             "principle": "REPEATS-1.1",
-            "name": "a value and an index of one name are a warning at load, and the name names nothing",
+            "name": "a value and an index of one name are one error at the attribute",
             "doenetML": "<repeatForSequence from=\"1\" to=\"2\" valueName=\"v\" indexName=\"v\"><p>$v</p></repeatForSequence>",
             "expect": {
-                "shows": "⟦e0105⟧ ⟦e0105⟧",
+                "shows": "1 2 ⟦⟧",
                 "diagnostics": [
                     {
-                        "level": "warning",
-                        "marks": "<repeatForSequence from=\"1\" to=\"2\" valueName=\"v\" indexName=\"v\"><p>$v</p></repeatForSequence>",
-                        "code": "doenet-w0189"
-                    },
-                    {
                         "level": "error",
-                        "marks": "$v",
-                        "code": "doenet-e0105"
+                        "marks": "indexName=\"v\""
                     }
                 ]
             },
             "expectedFailures": {
+                "js": {
+                    "ref": "#3189",
+                    "reason": "a warning at the repeat, then an error at each `$v`, with a box in each iteration"
+                },
                 "cells": {
                     "ref": "#3163",
-                    "reason": "the load refuses the repeat as a bad indexName: one error box at the tag, no warning"
+                    "reason": "one error, but at the whole tag, with a box in place of the repeat"
                 }
             }
         },
@@ -165,6 +163,38 @@
                     "reason": "an iteration withheld at a reload comes back empty: its input's value is not saved"
                 }
             }
+        },
+        {
+            "principle": "REPEATS-1.3",
+            "name": "the reader's work stays with an iteration's position when the items change",
+            "doenetML": "<mathInput name=\"a\" prefill=\"1\"/><repeat name=\"r\" for=\"$a 5\" valueName=\"v\"><p>$v: <mathInput name=\"mi\"/></p></repeat>",
+            "expect": {
+                "shows": "[1] 1: [] 5: []"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "r[1].mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[1] 1: [x] 5: []"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "a",
+                    "value": "7",
+                    "expect": {
+                        "shows": "[7] 7: [x] 5: []"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[7] 7: [x] 5: []"
+                    }
+                }
+            ]
         },
         {
             "principle": "REPEATS-2.1",
