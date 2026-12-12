@@ -3,7 +3,16 @@
  * names the variant and the state a load restores, and `returnDast` can name
  * another variant.
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
+import { data_format_version } from "@doenet/utils";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
@@ -18,8 +27,13 @@ vi.hoisted(() => {
     realm.addEventListener ??= () => {};
 });
 
-const { CellsCoreWorker, STATE_REPORT_DELAY_MS, attemptsCap, displayFlags } =
-    await import("./worker");
+const {
+    CellsCoreWorker,
+    STATE_REPORT_DELAY_MS,
+    attemptsCap,
+    displayFlags,
+    localStateStore,
+} = await import("./worker");
 
 beforeAll(async () => {
     await initCellsCore(
@@ -502,5 +516,100 @@ describe("the host's display flags", () => {
             showHints: false,
             solutionDisplayMode: "none",
         });
+    });
+});
+
+describe("saved state, local and the host's", () => {
+    const SOURCE = `<booleanInput name="b"/><boolean>$b</boolean>`;
+    const ATTEMPT = { activityId: "act", docId: "doc", attemptNumber: 1 };
+    let kept: Map<string, unknown>;
+
+    beforeEach(() => {
+        kept = new Map();
+        vi.spyOn(localStateStore, "get").mockImplementation(async (k) =>
+            kept.get(k),
+        );
+        vi.spyOn(localStateStore, "set").mockImplementation(async (k, v) => {
+            kept.set(k, v);
+        });
+    });
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    async function open(flags: Record<string, unknown>, initialState?: any) {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({
+            flags: { ...FLAGS, ...flags },
+            ...ATTEMPT,
+            initialState,
+        });
+        const root = await worker.returnDast();
+        const props = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name).data.props;
+        return { worker, root, reports, props };
+    }
+
+    it("keeps the state locally with allowLocalState, under a key of its own, and restores it", async () => {
+        const first = await open({ allowLocalState: true });
+        await check(first.worker, first.root, true);
+        await first.worker.flushState();
+        expect([...kept.keys()]).toEqual(["cells|act|doc|1"]);
+        expect(kept.get("cells|act|doc|1")).toMatchObject({
+            coreKind: "cells",
+        });
+
+        const second = await open({ allowLocalState: true });
+        expect(await second.worker.stateRestore()).toBe("restored");
+        expect(second.props("boolean").value).toBe(true);
+    });
+
+    it("ignores a local record it cannot read, unannounced", async () => {
+        kept.set("cells|act|doc|1", { data_format_version: "0.8" });
+        const { worker, props } = await open({ allowLocalState: true });
+        expect(await worker.stateRestore()).toBe("none");
+        expect(props("boolean").value).toBe(false);
+    });
+
+    it("reports to the host only with allowSaveState, and loads its state only with allowLoadState", async () => {
+        const quiet = await open({
+            allowSaveState: false,
+            allowLocalState: true,
+        });
+        await check(quiet.worker, quiet.root, true);
+        await quiet.worker.flushState();
+        expect(quiet.reports).toHaveLength(0);
+        expect(kept.size).toBe(1);
+
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const report = host.reports[0].state;
+
+        const refused = await open({ allowLoadState: false }, report);
+        expect(await refused.worker.stateRestore()).toBe("none");
+        expect(refused.props("boolean").value).toBe(false);
+    });
+
+    it("loads fresh when the core cannot restore a state that passed the checks", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const broken = { ...host.reports[0].state, state: "not a state" };
+        const { worker, props } = await open({}, broken);
+        expect(await worker.stateRestore()).toBe("unrestorable");
+        expect(props("boolean").value).toBe(false);
+    });
+
+    it("writes a report the JavaScript viewer refuses as another version's", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        // DocViewer's `savedStateIsReadable` compares this field alone.
+        expect(host.reports[0].state.data_format_version).not.toBe(
+            data_format_version,
+        );
     });
 });
