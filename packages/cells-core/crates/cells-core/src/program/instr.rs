@@ -197,7 +197,7 @@ pub enum SymKind {
         opts: crate::sym::CompareOpts,
     },
     /// 1 when input 0 stands in relation `rel` to input 1 (`∈`, `∋`, `⊂`,
-    /// `⊃`), sets compared as D89 says; 0 otherwise, also with a blank or
+    /// `⊃`), sets compared as ANSWERS-1.6 says; 0 otherwise, also with a blank or
     /// a non-math input.
     SetRelation {
         /// Which relation.

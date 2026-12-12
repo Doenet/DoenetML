@@ -157,7 +157,7 @@ its own, one per principle code, so the switch is a rename
 - **Keep the representation as the type and translate at the edges**
   (report `<point>` as `<math>` in diagnostics, allow point↔math
   extends). Rejected: every rule the principles state in types (REFERENCES-2.2,
-  CHOICES-1.5, TYPES-2.2's entry types, D55's answer type) would need the same
+  CHOICES-1.5, TYPES-2.2's entry types, ANSWERS-1.3's answer type) would need the same
   translation, and a `<math>(x,1)</math>` already showed that a type read
   off the text is wrong in a way a translation can't fix.
 - **Decide a math's shape as it runs** (a tuple now, a scalar later).
@@ -257,7 +257,7 @@ its own, one per principle code, so the switch is a rename
    the order type mix alone and refused elsewhere. Test:
    `references_2_2_a_math_reads_a_text_as_the_expression_it_writes`.
 5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
-   input (D55): `<answer><textInput/>…</answer>` is a text answer
+   input (ANSWERS-1.3): `<answer><textInput/>…</answer>` is a text answer
    (`answer_inputs_kind`).
 3. Begun (2026-11-24): an input made from a value
    (`<mathInput extend="$m"/>`) is refused, `cells-input-from-value`

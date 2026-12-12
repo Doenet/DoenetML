@@ -888,7 +888,7 @@ impl<'t> CondParser<'t> {
         }
         let a = self.operand(cp)?;
         // `a ∈ b`, `a ⊂ b` and their negations, compared in the engine as
-        // sets (D89), a blank operand false and its negation true.
+        // sets (ANSWERS-1.6), a blank operand false and its negation true.
         if let Some(Token::Ident(w)) = self.peek(0)
             && let Some((rel, negated)) = set_relation(w)
         {
@@ -1350,7 +1350,7 @@ fn is_condition_token(t: &Token) -> bool {
 }
 
 /// A set relation written as a word (or a symbol the tokenizer spells as
-/// one): the relation, and whether it is negated (D89; D88 item 9: a
+/// one): the relation, and whether it is negated (ANSWERS-1.6; D88 item 9: a
 /// negated relation is the negation of its relation).
 fn set_relation(w: &str) -> Option<(crate::sym::SetRel, bool)> {
     use crate::sym::SetRel::*;

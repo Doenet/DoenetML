@@ -23,7 +23,7 @@ pub enum Place {
     /// `<answer>`), as that element types them.
     Owner,
     /// The one type the inputs written in the element share, through the
-    /// composites they are written in (D55, D84 item 8).
+    /// composites they are written in (ANSWERS-1.3, ANSWERS-1.2).
     Inputs,
 }
 
@@ -66,7 +66,7 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
     ),
     (C::UpdateValue, Place::Attr("target"), Want::Component(&[])),
     // An answer compares what its inputs are, and an award holds a value
-    // of what its answer compares (D55); a literal `type` names it
+    // of what its answer compares (ANSWERS-1.3); a literal `type` names it
     // instead (TYPES-2.5).
     (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
     (C::Award, Place::Children, Want::SameAs(Place::Owner)),

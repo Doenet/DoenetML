@@ -460,7 +460,7 @@ impl Core {
     }
 
     /// The name of each input an answer's responses read, in the order of
-    /// `answer_inputs`, as a field of its responses reaches it (D84): ""
+    /// `answer_inputs`, as a field of its responses reaches it (ANSWERS-1.2): ""
     /// for one with no name.
     pub fn answer_response_names(&self, answer: u32) -> Vec<String> {
         if (answer as usize) >= self.doc.n_components() {

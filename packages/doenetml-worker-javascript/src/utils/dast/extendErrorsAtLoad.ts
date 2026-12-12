@@ -31,7 +31,7 @@
  * object is what it holds. A container presents what it holds, and its
  * extend may be given more (`childrenOfValueOrObjectError`).
  *
- * An `<award>` or a `<choice>` can only be copied (D42, `doenet-e0078`), so
+ * An `<award>` or a `<choice>` can only be copied (ANSWERS-2.2, `doenet-e0078`), so
  * an extend or a `copyWithState` written as one is marked here too, decided
  * by the tag written alone, whatever it is of, unless the type check found it
  * in error first or its reference names nothing, which is shown instead.
@@ -790,7 +790,7 @@ export function checkExtendErrorsAtLoad({
         if (!ref) {
             continue;
         }
-        // An `<award>` or a `<choice>` can only be copied (D42): an extend
+        // An `<award>` or a `<choice>` can only be copied (ANSWERS-2.2): an extend
         // or a `copyWithState` written as one is an error, whatever it is
         // of, so it is decided by the tag written alone.
         const onlyCopied: ExtendErrorAtLoad[] = onlyCopiedErrors({

@@ -14,7 +14,7 @@ use math_expressions as me;
 use me::expr::SeqKind;
 use me::{EqOptions, Expr};
 
-/// A relation between a value and a set, or two sets (D89): `∈`, `∋`,
+/// A relation between a value and a set, or two sets (ANSWERS-1.6): `∈`, `∋`,
 /// `⊂` (and `⊆`), `⊃` (and `⊇`). A negated one is the negation of its
 /// relation, so it holds with a blank operand (D88 item 9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -32,7 +32,7 @@ pub enum SetRel {
 /// Whether `a` stands in relation `rel` to `b`. A side that must be a set
 /// and is a lone value makes it false (`x ∈ x`, `x ⊂ x`), and elements
 /// compare by value as [`check_equality`] does, so `1 ∈ {{1}, 2}` is false
-/// (D89 item 1, amended). A blank operand makes it false (D88 item 3).
+/// (ANSWERS-1.6, amended). A blank operand makes it false (D88 item 3).
 pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> bool {
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
@@ -250,7 +250,7 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         (Set, Tuple | Array) | (Tuple | Array, Set) => return 0.0,
         // Sets compare as sets: order never matters, and repeats don't
         // by value; as written (`symbolicEquality`) each element counts as
-        // often as it is written (D89 item 2).
+        // often as it is written (ANSWERS-1.6).
         (Set, Set) if opts.syntactic => {
             unordered = true;
             (entries(&a), entries(&b))
@@ -260,7 +260,7 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             (distinct(entries(&a)), distinct(entries(&b)))
         }
         // A lone value never matches a set, `x` against `{x}` included
-        // (D89 item 1).
+        // (ANSWERS-1.6).
         (Set, _) | (_, Set) => return 0.0,
         (Tuple, Array) | (Array, Tuple) => return 0.0,
         (Tuple, Tuple) | (Array, Array) => (entries(&a), entries(&b)),

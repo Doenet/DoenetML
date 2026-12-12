@@ -553,12 +553,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D16. Is credit a record of the submission, or derived?
 
-**Today.** It is a record (ANSWERS-1.1), and gradebooks rely on that. Cells-core ADR 0017 says the
-answer regrades.
-
-**Recommendation.** Keep credit as a record of the submission. Derive only "just submitted" by
-comparing a stored hash of what the credit depended on with the live one. That also fixes the
-stale "just submitted" in #2325.
+**Folded into ANSWERS-1.1 (credit is set at a submission and changes only at the next). Left: #3009.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D17. Variant stability under edits
 
@@ -2582,28 +2577,7 @@ names nothing (D27 revised, #2518).
 
 ## D42. An award or a choice can only be copied (decided, Tier 1)
 
-**Decided** (November 2026). **Done by #2571** (closing #2531): `extend` and `copyWithState` of
-an award or a choice are **`doenet-e0078`** at load, whose message suggests the `copy` to write.
-
-An `<award>`'s state (`awarded`) and a `<choice>`'s (`submitted`) record the last submission of
-the answer or choice input that holds them (ANSWERS-1.1), and a choice's `selected` comes from its place
-in its choice input. So:
-- an `extend`, the same component again sharing state (REFERENCES-2.3), has no coherent meaning: another
-  answer's credit would come from this one's submission. The code already doesn't share this
-  state (`doNotShadowEssential`), so today an extend behaves as a copy. **[probe]**: an
-  `<award extend="$aw"/>` in another answer is awarded only when its own answer is submitted;
-- a `copyWithState` would start a new award or choice from another submission's record, which is
-  just as meaningless;
-- a `copy`, written again here (D33), is what every existing use wants: a tolerance ladder in one
-  answer, an award or choice defined in a `<setup>` and reused, a choice reused with another
-  `credit`.
-
-So `extend` and `copyWithState` of an award or a choice are an error at load whose message
-suggests `copy`, and the converter (#2457) rewrites the extend. An award or a choice outside an
-answer or choice input gets **no** warning: defining one in a `<setup>` and copying it into
-several is a supported use, and nothing else is required to be in a `<setup>`. A bare `$aw` or
-`$c` stays the value (whether awarded or submitted, REFERENCES-1.3). `<answer extend>` is unchanged: two
-answers sharing state is coherent (REFERENCES-2.3; `answer.test.ts:5685`).
+**Folded into ANSWERS-2.2 (an award or a choice can only be copied; `extend` and `copyWithState` are an error at load suggesting `copy`).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D43. A reference inside an extend to something inside it means the extend's counterpart (decided, Tier 1; revises REFERENCES-1.8)
 
@@ -3180,34 +3154,7 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 
 ## D55. An answer's type comes from its input (decided, Tier 1; November 2026; done by #2648)
 
-`<answer><textInput/>hello there</answer>` earned no credit without `type="text"`: the answer's
-sugar worked out a type but never gave it to the awards, which read plain text as math (#2608).
-
-**Decided** (ANSWERS-1.3 in [answers.md](answers.md)):
-1. The input written inside the answer decides its type; an award's content is compared with that
-   input.
-2. With no input inside, the awards' typed content decides it, references included (typed at
-   load), and so decides the input the answer adds.
-3. Plain text in every award of the answer is read as that type. For answers, this replaces D45
-   decision 7's "math unless `type`".
-4. `type` is needed only when nothing else decides; a `type` that disagrees with the input is an
-   error at load. `type="videoWatched"` is a different use and stays.
-5. Award content of another type than the input is a type-mix warning at load.
-6. With more than one input, an award with content and no `<when>` is compared with nothing: a
-   warning at load.
-7. An answer with a `forAnswer` input whose award has content and no `<when>` adds an input of its
-   own: a warning at load.
-8. **Whether the answer adds an input is decided at load too** (decided December 2026), from the
-   type of what is written, never from the award's current value (TYPES-2.1, DIAGNOSTICS-1.1). An award
-   holding a value of a type that needs an input gives the answer that input from the start,
-   whatever the value is now: `<answer name="b">$a</answer>` of an answer `a` has a `<mathInput>`
-   before `a` is submitted, compares with a blank then (D88: no credit), and the input never
-   comes or goes as values change (INTERACTION-1.1, SAVING-2.1). The same for an award past the end of a list
-   (`<answer>$pl[3]</answer>`) or of a point in error. The run-time "does an award require an
-   input?" check goes for the input the sugar adds. Issue: #2764 item 3.
-
-Not part of the type: `<considerAsResponses>` (what is recorded), `referencesAreResponses` (what a
-`<when>` reads), and a `forAnswer` input (reached only through a `<when>`).
+**Folded into ANSWERS-1.3 (the input decides the answer's type, the awards' typed content when there is none, and whether the answer adds an input is decided at load). Left: #2764, #2580.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D56. A section's own number is a number; `sectionNumber` stays a text (decided, Tier 1; November 2026; done by #2635)
 
@@ -3426,14 +3373,13 @@ Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
-**Partly folded into PLACEMENT-1.3 (decision 18). Left: #2013.** The rest is left for its family's fold.
+**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14) and ANSWERS' Tier 3 note (decision 15). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
 
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
 
 1. **D9 (#246): (a).** A component's own `hide` carries to every reference to it.
-2. **An `<answer>`'s `<label>` labels its one input** when the input is written out and has no
-   label of its own (#1674); with several inputs, a warning.
+2. Folded into ANSWERS-1.7: an answer's `<label>` labels its one input; with several, a warning. Left: #2580, #2754.
 3. **`$x{…}` is removed from the reference grammar** (#1910, #1911, #1858; changed from the
    recommendation): now, on the 0.8 branch, with no warning first. 0.7 has been out for a while,
    and the braces did nothing there either. The braces are then plain text. The docs examples
@@ -3465,10 +3411,8 @@ each following the recommendation except where noted:
     (`<selectFromSequence to="$a">` is the same kind). Unique variants are extended to count
     such selections, using CHOICES-2.5's enumeration (#2653); until then they are not claimed.
 13. **#1510 is #2257**: the first write wins (D65 decision 2).
-14. **A page with nothing to score gets full credit** (#388; changed): `creditAchieved` already
-    does this, and #2634 makes `creditAchievedIfSubmit` follow it.
-15. **One `submitLabel`** (#349), its default depending on `showCorrectness`;
-    `submitLabelNoCorrectness` is retired.
+14. Folded into ANSWERS-1.5: a page with nothing to score has full credit.
+15. Folded into ANSWERS' Tier 3 note: one `submitLabel`, its default depending on `showCorrectness`.
 16. **Sections are numbered among themselves; titled blocks** (`<aside>`, `<definition>`,
     `<example>`, `<problem>`, …) **share one counter within their section**, as PreTeXt does
     (#1490, #1262).
@@ -3491,20 +3435,17 @@ already decided.
 
 ## D67. Decisions from the leftovers of #2648, #2650 and #2651, and `$slider.items` (decided, November 2026)
 
+**Partly folded into ANSWERS-1.3 (decisions 2–5). Left: #2647.** The rest is left for its family's fold.
+
 Each follows the recommendation in its issue.
 
 1. **`<number convertBoolean>` counts every boolean in its expression as `1` or `0`** (#2656 item
    2): `<number convertBoolean>$b + 1</number>` is `2` when `b` is true. The author asked for
    the conversion. Elsewhere a boolean in arithmetic stays a type mix (D47 decision 3).
-2. **An answer's `type` is matched exactly, `videoWatched` included** (#2657 item 1): one rule for
-   one attribute (D63 decision 4), with `w0197` for another case in the fallback release. The
-   value is trimmed.
-3. **One warning where two would pull apart** (#2657 item 2): content in an answer that is both a
-   boolean–number mix and of another type than the input (`<number>$b</number>` in a
-   `<booleanInput>` answer) gets only `w0205`, whose advice resolves both (DIAGNOSTICS-2.3).
-4. **A warning about a reference names its value** (#2657 item 3): "`$ti` gives a text", as
-   `e0065` does, not "this `<textInput>`".
-5. **`w0078` is at the `type` attribute** whichever part reports it (#2657 item 4; DIAGNOSTICS-2.4).
+2. Folded into ANSWERS-1.3: an answer's `type` is matched exactly, after trimming. Left: #2647.
+3. Folded into ANSWERS-1.3: where award content is both of another type and a boolean–number mix, the one warning is the type's.
+4. Folded into ANSWERS-1.3: a warning about a reference names its value.
+5. Folded into ANSWERS-1.3: a `type` that names no type is a warning at `type`.
 6. **A vector takes the point's order** (#2655 item 1; D49): `x`/`y`/`z`, then `displacement`,
    then its content, coordinate by coordinate, with `w0202` for content they override entirely.
    A vector's value changes where both are written, and so does what a drag writes: a changeset.
@@ -3960,6 +3901,8 @@ leftovers #2853.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
+**Partly folded into ANSWERS-1.8 (decision 4).** The rest is left for its family's fold.
+
 **Why.** D46.9 first merged a math whose value is a list into the list holding it, which made an
 entry's place follow a value and pulled against D79 (an index reads one entry). A math that is
 several values also gives two ways to write a list (`<math>2,3</math>` and `<list>2, 3</list>`),
@@ -3992,8 +3935,7 @@ two types for one thing, and special cases in every list, operator and answer.
    as its source (REFERENCES-1.4), so `list` written on it is `e0056` (REFERENCES-1.9, D76 item 4); a copy is an
    input of its own (COPIES-1.1), so its own written `list` decides (`list="false"` makes a plain
    input), and one that writes none keeps its source's (INHERITANCE-1.7).
-4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
-   partial credit, systems of equations), D55's type following the input.
+4. Folded into ANSWERS-1.8: answers compare lists through a list input and a `<list>` in the award, in order unless `unorderedCompare`.
 5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
    (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
    `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
@@ -4086,55 +4028,7 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
-**Partly folded into TYPES-2.2 (decision 7: each response has its own type, reached by name) and TYPES-2.5 (decision 9: `selectMultiple` is literal).** The rest is left for its family's fold.
-
-**Why.** `currentResponses` and `submittedResponses` are a positionally typed array today: each
-response has its own type (TYPES-2.2), with positional properties (`submittedResponse2`), so
-`$a.currentResponses[$i]` has no one type and `e0091` covers responses whose types the load
-can't fix. A collection with items of different types is not a list (LISTS-2.5, D46 part 1 item
-16); reached by name, it is a group of several (D46 part 2).
-
-**Decided** (revised December 2026 on review):
-1. `currentResponses` and `submittedResponses` (they work alike) are a record of the responses.
-   A field is reached by **the path that reaches the response's source**, resolved as a
-   reference would be (NAMES): `$a.submittedResponses.mi` for `<mathInput name="mi">` or `$mi` in
-   an award, `$a.submittedResponses.sec1.m` where `sec1.m` and `sec2.m` are both responses (`m`
-   alone is then ambiguous, as `$m` would be), `$a.submittedResponses.r[2].mi` for an input in a
-   `<repeat>`. A component with several values (a `<choiceInput selectMultiple>`) is one field
-   holding a list (`.ci[2]`), not several responses. No positional names.
-2. No index right after the record: `$a.currentResponses[2]` is the error for an index into a
-   group of several (D75).
-3. **`$a.submittedResponse` and `$a.currentResponse` (singular) name the one response** of an
-   answer that has one (decided: the most common case, and a beginning author needn't know an
-   answer can have several); so does the record itself (LISTS-2.4). With several, the singular is
-   an error at load suggesting the record and a name. The positional `submittedResponse2` is
-   retired.
-4. A list when the responses share a type: `<list extend="$a.submittedResponses"/>` (D26).
-5. A response whose source has no name and isn't the only one (the sugar's input beside another
-   response, several unnamed inputs written in the answer) can't be reached by name: name the
-   input. The few forms that make the sugar's input *and* another response (`<answer>$m</answer>`
-   with `<mathInput name="m" forAnswer="$a"/>`, an `isResponse` reference in an award) leave the
-   sugar's input unreachable; accepted as too rare to add a mechanism for. The converter (#2457)
-   names inputs where `submittedResponses[2]` was written.
-6. **Hosts:** the submitted event keeps its ordered list of responses, and each entry gains the
-   name (path) of its source, or none; no host breaks, and hosts can show names.
-7. Positional typing (TYPES-2.2's per-index types) and most of `e0091`'s cases go away.
-
-Issue: #2721. **Done by #2752** (closing #2721): fields by path, resolved from the answer at load
-and as the document runs; a component with several values is one field holding a list; new
-`doenet-e0101` (a field naming nothing, several things, a non-response, an entry of one value)
-and `doenet-e0102` (the singular with several responses, or a retired positional name); an index
-right after the record is `w0188` at error level; the submitted event names each source.
-Leftovers #2756.
-
-**Decided December 2026 (#2756 items 1, 2):**
-8. **Every input written in the answer is one of its responses**, wherever a composite inside the
-   answer shows it (a `<repeat>`, a case), its field the path to it (`$a.submittedResponses.r[2].ri`).
-   The count can change as the document runs, which a record reached by name allows. Breaking:
-   it changes which inputs an answer records.
-9. **`selectMultiple` is literal, decided at load**, as `inline` and `<mathInput list>` are: it
-   decides whether a `<choiceInput>`'s value is one value or a list (TYPES-2.1, TYPES-2.5). A reference
-   there is `e0090`; the converter (#2457) reports one.
+**Folded into ANSWERS-1.2 (the responses are the inputs, reached by the path to their input; the singular with one response; every input written in the answer), TYPES-2.2 (decision 7) and TYPES-2.5 (decision 9). Left: #2756, #3192.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
 
@@ -4227,32 +4121,7 @@ entry that is fixed), an info when a value decides it (DIAGNOSTICS-2.2); an inde
 
 ## D86. A cascade step's own `aggregateScores`, and a section's title color (decided, December 2026; #2757)
 
-**Why.** `<cascade>` sets `childrenAggregateScores`, which a step's own `aggregateScores="false"`
-can't override, so an author can't keep a step with nothing to answer (an `<aside>` of
-explanation) from being scored, and its title turns the completed color as soon as it is
-revealed. A component's own written attribute decides over what it sits in (INHERITANCE), and an
-attribute silently overruled is what DIAGNOSTICS-2.1 rules out.
-
-1. **A step's written `aggregateScores="false"` wins over the cascade.** The step is complete as
-   soon as it is reached, and its answers don't gate the cascade.
-2. **`colorCorrectness="false"` on a section also turns off its title's completion color.** It
-   already means "don't show correctness colors" for the answers in it; no new attribute.
-3. **Nothing to score is still complete**, green included, so a text-only step meant to show as
-   done still does.
-4. **Only tags that take `aggregateScores` can opt out** (sections, `<div>`, `<span>`). A `<p>`,
-   `<graph>` or `<tabular>` step is wrapped in a `<div>` to opt out.
-
-Implementation: #2757.
-
-**Amended (December 2026, on #2808, merged): item 1 dropped, item 4 moot.** #2808 has a `<cascade>` track
-its steps' progress (`childrenTrackProgress`) instead of making them aggregate, so a step
-aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
-`<problem>`), and a cascade no longer changes how the document is scored. A written
-`aggregateScores="false"` then overrules nothing, and making it also stop the step's answers from
-gating the cascade would make writing a step's default value differ from leaving it out (INHERITANCE, as
-D87 states it). The reported aside is fixed by #2808 (scoring) and item 2 (its title color). A step
-whose answers don't gate the cascade would be its own attribute, decided when an author needs one.
-Items 2 and 3 stand; PR 101 is item 2 alone, based on #2808.
+**Folded into ANSWERS-1.5 (a section with nothing to score is complete; `colorCorrectness="false"` turns off its title's completion color). Left: #2757.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D87. What a style number means for text: style 0 is the page's text (decided, December 2026; #2695)
 
@@ -4290,6 +4159,8 @@ Issues: #2695, #911, #2694.
 
 ## D88. `＿` is one value, "no usable value", and logic over it is two-valued (decided, December 2026; reverses D70)
 
+**Partly folded into ANSWERS-1.9 (decision 2: an answer with nothing entered earns no credit) and ANSWERS-1.2 (decision 6: a response before the first submission is blank in every form).** The rest is left for its family's fold.
+
 **Why.** An author's activity passed an answer's response, blank before the first submission,
 into a `<number>` module attribute and compared it: `<boolean name="selected">$doorNum=$doorSelected</boolean>`
 with `hide="not $selected"`. By D40/#2460 the blank-caused `NaN` was missing, by D70 the
@@ -4306,17 +4177,7 @@ yet" condition fail this way.
    (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
    (`x + ＿`, `x ＿ y`, VALUES-1.2), is shown as written, and equals nothing. For a text, an empty input
    or `<text/>` is the empty string, not `＿` (item 10).
-2. **It equals nothing** (VALUES-1.2), so an `=` condition never credits a blank. **Amended (December
-   2026, on review of #2815): the answer guards the response, not the condition.** An award
-   credits exactly when its condition is true, the same value the condition shows anywhere else
-   (in a `<boolean>` on the page). **An answer with nothing entered earns no credit** unless
-   `matchBlanks`: every response wholly blank (empty inputs, or the response before the first
-   submission; an empty text counts, item 10). Its `credit="0"` awards still fire, so their
-   feedback shows. Nothing is followed through the condition's booleans: a partly blank response
-   (one of two inputs empty, `x + ＿`) earns credit only from a condition that is true of it
-   (`≠`, `not`), the author's own logic. Replaces the tracking #2815 first built (`readsBlank` on
-   every boolean, which gave `<when>$m = 2 or $m = $u</when>` 0 with `u` blank while the same
-   `<boolean>` shows `true`, and leaked, #2827).
+2. Folded into ANSWERS-1.9 (an answer with nothing entered earns no credit, unless `matchBlanks`; its `credit="0"` awards still fire); that a blank equals nothing stays with VALUES-1.2.
 3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
    is `false` (`=`, `<`, `>`, `≤`, `≥`; `≠` is `not =`, item 9); a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
    `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
@@ -4328,9 +4189,7 @@ yet" condition fail this way.
    its text was empty or unreadable is the input's business, if authors ever need it.
 5. **`<isBlank>` and `isblank()`** (#2782) are true for any `＿`, false otherwise, and never blank.
    `valueOnMissing` and the missing-condition info (briefly decided under D70) are dropped.
-6. **An answer's response before the first submission is blank in every form:** `$a`,
-   `$a.submittedResponse` and the fields of `$a.submittedResponses` (today the singular names
-   nothing while `$a` is blank).
+6. Folded into ANSWERS-1.2: an answer's response before the first submission is blank in every form.
 7. **`valueOnBlank`** (decided December 2026) on `<math>`, `<number>`, `<integer>` and `<text>` (a
    `<boolean>` is never blank): when the tag's value would be `＿`, it is this value instead, read
    as the tag's type, and an ordinary value from then on (shown, compared; `<isBlank>` of it is
@@ -4397,43 +4256,7 @@ unchanged.
 
 ## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)
 
-**Why.** An author's probability activity gave full credit for `HT` against `{HT}` (a lone value is
-turned into a one-element set before comparing, also for tuples and arrays) and for `{HT, TH, TH}`
-against `{HT, TH}` (repeated elements are dropped), with no way to turn either off.
-
-**Decided:**
-1. **A lone value never matches a set,** in any comparison (an award, a `<when>`, `=`). `{x}` is a
-   set of one, distinct from `x`. Braces are the one bracket that can't mean grouping in written
-   math, so a set of one stays a set; round, square and angle brackets also group, so `(x)`, `[x]`
-   and `⟨x⟩` are `x` (D82: no one-element tuple, array or vector) and match `x`:
-
-   | Response | Award `x` | Award `{x}` |
-   |---|---|---|
-   | `x` | match | no match |
-   | `(x)`, `[x]`, `⟨x⟩` | match | no match |
-   | `{x}` | no match | match |
-2. **Sets compare as sets by default:** order and repeated elements don't matter
-   (`{HT, TH, TH}` is `{HT, TH}`), as in mathematics. **Under `symbolicEquality` they compare as
-   written:** order still doesn't matter, but each element counts as often as it is written, so
-   `{HT, TH, TH}` doesn't match `{HT, TH}`, which is what `symbolicEquality` means for an answer.
-3. Counting a set's elements (`numListItems` is 1 for a set) waits until authors need it after 1–2.
-
-Issue: #2792.
-
-**Done by #2817** (closing #2792): items 1 and 2, in every comparison of maths (an award, a
-`<when>`, `=` and `≠`); with `matchPartial` a lone value gets no partial credit against a set. A
-set with a blank element is compared by value, the blank equal to nothing (D88), so blanks are
-never merged as repeats unless `matchBlanks`. Membership and containment (`elementof`,
-`subset`) still read a lone value as a set of one (`x ∈ x`), but compare elements by this rule, so
-`x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
-subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
-
-**Amended (December 2026, #2830):** item 1 holds for membership and containment too. A relation
-that needs a set on one side (`∈`, `∋`, `⊂`, `⊆`, `⊃`, `⊇`) and gets a lone value there is
-`false`, and its negation `true`: `x ∈ x`, `x ⊂ x` and `x ⊆ x` are `false`, as `x = {x}` is.
-Elements compare by item 1, so `1 ∈ {{1}, 2}` is `false` too (`{1}` isn't `1`). Implementation:
-#2830.
-
+**Folded into ANSWERS-1.6 (a lone value never matches a set, in every comparison; sets compare as sets, except under `symbolicEquality`) and its Tier 3 note (counting a set's elements). Left: #2830, #2818.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
 

@@ -659,7 +659,7 @@ reference-index-selects-nothing = `{ $reference }`: an index cannot select anyth
 # name (or `x`, for a child with no name), followed by the arguments when
 # $reference has them. Tags, references and attributes stay as written.
 # $container is `record` for an index right after an `<answer>`'s
-# `currentResponses` or `submittedResponses` (D84), a record of its responses
+# `currentResponses` or `submittedResponses` (ANSWERS-1.2), a record of its responses
 # reached by name ($component is then `answer`, $child `named` when the
 # response at that place comes from a named input, else `unnamed`, also when
 # the index isn't a number or no response is at that place, and $suggestion
@@ -1839,7 +1839,7 @@ extend-module-attribute = A `<module>` makes its content from its attributes. An
 extend-part-of-choosing-tag = `<{ $componentType }>` is part of a `<{ $parentType }>`, and means something only there, so it can't be extended.
 
 # An `extend` or `copyWithState` ($how) of an `<award>` or a `<choice>`
-# ($componentType), which can only be copied (D42). Its state records the last
+# ($componentType), which can only be copied (ANSWERS-2.2). Its state records the last
 # submission of the `<answer>` or `<choiceInput>` ($parentType) holding it, so
 # neither sharing that record nor starting from another one means anything.
 # $source is the reference as written, as `$aw`.
@@ -3207,7 +3207,7 @@ sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a
 # `<conditionalContent>`. The tags stay in English.
 answer-responses-of-several-types = An `<answer>` reads a response from this `<conditionalContent>` that is a `<{ $firstType }>` in one case and a `<{ $secondType }>` in another, but a response has one type, decided from what is written. Give it one type in every case.
 
-# A field of an `<answer>`'s record of responses (D84) that names nothing:
+# A field of an `<answer>`'s record of responses (ANSWERS-1.2) that names nothing:
 # `$a.submittedResponses.m`, where the field (`m`, $field) is the path that
 # reaches a response's source, resolved from the answer as a reference
 # written in it would be. $reference is the reference as written, with its
@@ -3232,7 +3232,7 @@ answer-response-field-names-nothing = `{ $reference }` names nothing: { $reason 
     }
 
 # `$a.submittedResponse` or `$a.currentResponse` (singular, $property) names
-# the one response of an answer that has one (D84). $reason is `several`
+# the one response of an answer that has one (ANSWERS-1.2). $reason is `several`
 # when the answer has several responses, so the singular names none, or
 # `positional` for a retired positional name such as `submittedResponse2`
 # ($property as written). $record is `submittedResponses` or
@@ -3257,7 +3257,7 @@ property-type-undecided =
        *[other] `{ $source }` reads a property whose type isn't decided by what is written, so it can't be read.
     }
 
-# An `<answer>`'s type is its input's (ANSWERS-1.3, D55): the awards compare their
+# An `<answer>`'s type is its input's (ANSWERS-1.3): the awards compare their
 # content with the input written inside it. This `type` disagrees, so it is
 # ignored. $typeWritten is the `type` as written (trimmed), $type the type it
 # names (`math`, `text` or `boolean`), $input the input's tag (DoenetML, which
@@ -3345,7 +3345,7 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
     }
 
 # The content of an `<award>` (or written in the `<answer>`) is of another type
-# than the input it is compared with (ANSWERS-1.3, D55), so it never earns credit.
+# than the input it is compared with (ANSWERS-1.3), so it never earns credit.
 # $contentType is the content's tag, $type the type it gives (`math`, `text`
 # or `boolean`), $input the input's tag and $inputType the type the input
 # gives. $isReference is `true` when the content is a reference, named by the
@@ -3368,7 +3368,7 @@ award-list-compared-with-one-value =
     }
 
 # An answer with more than one input compares an award's content with none of
-# them (ANSWERS-1.3, D55). $numInputs is how many inputs are written in it.
+# them (ANSWERS-1.3). $numInputs is how many inputs are written in it.
 # $ownContent is `true` when the content is written directly in the `<answer>`
 # and `false` when it is in an `<award>`. Tags stay in English.
 award-content-several-inputs =
@@ -3377,7 +3377,7 @@ award-content-several-inputs =
        *[false] This `<award>`'s content is compared with none of the answer's { $numInputs } inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`.
     }
 
-# An answer with an input written outside it with `forAnswer` (ANSWERS-1.3, D55): an
+# An answer with an input written outside it with `forAnswer` (ANSWERS-1.3): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a
 # `<considerAsResponses>`, or its content needs no input), with no input at
@@ -3411,7 +3411,7 @@ answer-label-not-on-input =
 
 # A bare reference to a `<choice>` (`$c1`) in a `<choiceInput>` is whether the
 # choice was submitted, a boolean (REFERENCES-1.3, D21), not the choice, which can only
-# be copied (D42). $reference is the reference as written. Tags and attribute
+# be copied (ANSWERS-2.2). $reference is the reference as written. Tags and attribute
 # names stay in English.
 choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` was submitted, not the choice, so it adds no choice to this `<choiceInput>`. To include the choice, write `<choice copy="{ $reference }"/>`.
 

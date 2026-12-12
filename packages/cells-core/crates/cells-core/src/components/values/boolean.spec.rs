@@ -174,11 +174,11 @@ spec! {
         }
     }
 
-    // D89 (amended) and D88 item 9: membership and containment compare
+    // ANSWERS-1.6 (amended) and D88 item 9: membership and containment compare
     // elements as sets do; a lone value where a set is needed is false;
     // a negated relation is the negation of its relation, so true with a
     // blank operand.
-    case "set relations (D89)" {
+    case "set relations (ANSWERS-1.6)" {
         doenet r#"<mathInput name="mi"><label>m</label></mathInput>
                   <boolean name="in">2 elementof {1, 2}</boolean>
                   <boolean name="sym">2 ∈ {1, 2}</boolean>
