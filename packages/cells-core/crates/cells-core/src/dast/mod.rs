@@ -15,6 +15,7 @@ mod binary;
 mod json;
 mod parse_errors;
 
+pub use crate::limits::MAX_DAST_DEPTH;
 pub use attrs::{AttrValue, LiteralAttrs};
 pub use parse_errors::{ParseError, Severity};
 
@@ -124,12 +125,16 @@ impl NodeKind {
 }
 
 /// Deduplicated strings: `bytes[offsets[i]..offsets[i+1]]` is string `i`.
+///
+/// The offsets rise from 0 to the end of `bytes` and fall on character
+/// boundaries: the binary loader checks them ([`Dast::from_binary`]), and
+/// [`StringTable::push`] keeps them so.
 #[derive(Debug, Clone, Default)]
 pub struct StringTable {
     /// Byte offset where each string starts, then the end of the last one.
     pub offsets: Vec<u32>,
-    /// Every string's UTF-8, end to end.
-    pub bytes: Vec<u8>,
+    /// Every string, end to end.
+    pub bytes: String,
 }
 
 impl StringTable {
@@ -137,7 +142,7 @@ impl StringTable {
     pub fn new() -> Self {
         StringTable {
             offsets: vec![0],
-            bytes: Vec::new(),
+            bytes: String::new(),
         }
     }
 
@@ -158,13 +163,12 @@ impl StringTable {
             self.offsets[i.index()] as usize,
             self.offsets[i.index() + 1] as usize,
         );
-        // Validated once at load (binary) or produced from `str` (JSON).
-        unsafe { std::str::from_utf8_unchecked(&self.bytes[a..b]) }
+        &self.bytes[a..b]
     }
 
     /// Append without deduplication.
     pub fn push(&mut self, s: &str) -> StrId {
-        self.bytes.extend_from_slice(s.as_bytes());
+        self.bytes.push_str(s);
         self.offsets.push(self.bytes.len() as u32);
         StrId::from_index(self.offsets.len() - 2)
     }
@@ -230,6 +234,7 @@ impl Dast {
         let mut h = self
             .strings
             .bytes
+            .as_bytes()
             .chunks(8)
             .fold(0x5eed_d457_0000_0017, |h, c| {
                 let mut w = [0u8; 8];
@@ -671,7 +676,12 @@ impl DastWriter {
     }
 }
 
-/// Load from either format, detected by the magic bytes.
+/// Load from either format, detected by the magic bytes: `CDST` is the
+/// binary format and anything else must be JSON, which cannot start with
+/// `C`, so no bytes are read as the wrong one. Each loader checks all it
+/// reads ([`Dast::from_binary`]; serde_json, whose nesting limit bounds
+/// the JSON tree), so bytes from outside the core are an error, never a
+/// panic.
 pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
     if bytes.starts_with(b"CDST") {
         Dast::from_binary(bytes)
