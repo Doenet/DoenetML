@@ -205,6 +205,7 @@ fn the_exports_without_an_index_answer() {
     let _ = core.resolve_path("");
     let _ = (core.interactive_cells(), core.output_cells());
     let _ = (core.last_rebuilt(), core.last_rebuild_error());
+    let _ = core.last_rebuild_diagnostic_json();
     let _ = core.last_warnings();
     for v in [0.0, f64::NAN, f64::INFINITY, -1e300, 1e-300] {
         let _ = core.number_display_latex(v, DISPLAY);
@@ -217,4 +218,45 @@ fn the_exports_without_an_index_answer() {
     let mi = core.resolve_path("mi");
     let _ = core.parse_math_for(mi, "y");
     let _ = core.set_evaluator("full");
+}
+
+// A rebuild that fails is a diagnostic the bridge can show (#3042): what
+// `last_rebuild_diagnostic_json` returns after a change past the size
+// budget, and `None` after one that rebuilds.
+#[test]
+fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
+    let src = r#"<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>"#;
+    let mut core = Core::new(
+        dast_json(src).into_bytes(),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .unwrap_or_else(|_| panic!("loads"));
+    let n = core.resolve_path("n");
+    let cell = core.prop_cells(n, "value")[0];
+    assert_eq!(core.last_rebuild_diagnostic_json(), None);
+    core.request(&[cell], &[3000.0]);
+    let json = core.last_rebuild_diagnostic_json().expect("a diagnostic");
+    let d: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(d["kind"], "warning", "{json}");
+    assert_eq!(d["code"], "cells-too-large");
+    assert!(
+        d["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("A change was refused")
+    );
+    assert!(d["node"].is_number(), "located: {json}");
+    assert!(core.last_rebuild_error().is_some());
+    core.request(&[cell], &[3.0]);
+    assert!(core.last_rebuilt());
+    assert_eq!(core.last_rebuild_diagnostic_json(), None);
 }
