@@ -31,7 +31,7 @@ migration is done, even though its status may still say *proposed*.
 | [0016](0016-component-definitions.md) | Components are defined without knowing the core | proposed | 2026-10-20 |  |
 | [0017](0017-saved-state-across-document-edits.md) | Saved state carries over only edits that are safe for every student | proposed | 2026-10-23 | yes |
 | [0018](0018-essential-means-a-student-can-write-it.md) | Essential means a student can write it | proposed | 2026-10-24 | yes |
-| [0019](0019-outputs.md) | Compute only what leaves the core: outputs, decided once per load | proposed | 2026-10-28 | yes |
+| [0019](0019-outputs.md) | Compute only what leaves the core: outputs, decided once per load | accepted | 2026-12-11 | yes |
 | [0020](0020-cells-behind-the-shared-renderer-interface.md) | Cells behind the shared renderer interface | proposed | 2026-10-28 |  |
 | [0021](0021-an-attribute-nothing-reads-is-refused.md) | An attribute nothing reads is refused | accepted | 2026-10-29 |  |
 | [0022](0022-fixed-is-inherited-from-the-nearest-container.md) | `fixed` is inherited from the nearest container that gives it | accepted | 2026-10-29 |  |
@@ -54,7 +54,7 @@ migration is done, even though its status may still say *proposed*.
 | [0039](0039-the-declaration-language-has-two-tiers.md) | The declaration language has two tiers, and the machinery keeps its contracts | proposed | 2026-11-09 |  |
 | [0040](0040-relations-between-components-are-declared.md) | Relations between components are declared: context, items and actions | proposed | 2026-11-10 |  |
 | [0041](0041-every-list-is-a-sequence-laid-out-by-when-its-count-settles.md) | Every list is a sequence, laid out by when its count settles | proposed | 2026-11-10 |  |
-| [0042](0042-a-button-pressed-by-the-document-is-a-follow-up-tick.md) | A button pressed by the document is a follow-up tick | proposed | 2026-11-23 | yes |
+| [0042](0042-a-button-pressed-by-the-document-is-a-follow-up-tick.md) | A button pressed by the document is a follow-up tick | accepted | 2026-12-11 | yes |
 | [0043](0043-an-operator-is-numeric-or-symbolic-by-its-operands-types.md) | An operator is numeric or symbolic by its operands' types | proposed | 2026-11-23 |  |
 | [0044](0044-document-wide-counters-are-counted-when-read.md) | Document-wide counters are counted when read | proposed | 2026-11-23 |  |
 | [0045](0045-a-type-owns-a-fixed-set-of-inner-inputs.md) | A type owns a fixed set of inner inputs, which its planner wires | proposed | 2026-11-23 |  |
