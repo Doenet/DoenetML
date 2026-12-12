@@ -595,6 +595,8 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D19. Smaller rules to settle
 
+**Partly folded into PROPERTIES-1.3 (deep property chains).** The rest is left for its family's fold.
+
 - **`labelIsName` on a copy.** Today it is dropped, and the copy shows the source's name. Keep
   this as a named exception, "a copy shows the label its source showed", rather than pasting it.
   It is the less surprising outcome.
@@ -603,18 +605,8 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   own class declares" for both.
 - **Display settings through arithmetic.** These are open from #2127. Keep "a sole child passes
   its formatting up" (VALUES-2.1) unless authors ask for more.
-- **Deep property chains** (`$l.points[1].coords`). Either commit to supporting them, and restore
-  the 20 commented-out assertions, or document "one property after an index" as the limit.
-  **Decided December 2026: support them** (PROPERTIES-1.1, NAMES-1.3). Each step after a property is a
-  property of the value so far: `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex`
-  is; `$l.points[1].coords` is `.coords` of the point `$l.points[1]` gives; `$P.xs[1].text` is
-  `.text` of that math. A list's own properties still come first (D59): `$l.points.x` names
-  nothing. A step that names nothing gets the warning and suggestion a single property gets (D75),
-  not `i0018` ("Could not find prop …", an info naming an internal path). On `main` (probed,
-  December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
-  other property after a property is `＿` with `i0018`. The 20 assertions in
-  `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
-  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**; leftovers #2852.
+- **Deep property chains.** Folded into PROPERTIES-1.3: each step after a property is a property
+  of the value so far, and a step that names nothing is an error at the reference. Left: #2852.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
@@ -623,15 +615,7 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D20. Make what a property carries data-driven
 
-**Today** three per-variable mechanisms, in about 40 files, decide which attributes `$x.prop`
-carries.
-
-**Recommendation.** One default: a numeric property carries the five display settings. Declare an
-exception only where a property needs more, such as list entries carrying `fixed`, `hide`,
-`styleNumber`, `draggable` and `renderMode`. Keep `hide` on that list: an entry carrying its
-source's `hide` is what makes `$l[1].hide` true for a hidden source (#2265, D29). (#2339 already removed the third mechanism,
-`propagateToProps`, which only `modifyIndirectly` used.) This is
-mostly internal, but it makes PROPERTIES-1.1 true by construction.
+**Folded into PROPERTIES-1.1 (a property keeps its source's display settings and nothing else). Left: #3182.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D21. Which components does a bare reference read as a value?
 
@@ -3374,7 +3358,7 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1) and PROPERTIES-2.1 (decision 10).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
@@ -3445,17 +3429,8 @@ Each follows the recommendation in #2509, except where noted.
 9. **The older count names on authored lists** (`numComponents`, `numPoints`, `numVertices`, …)
    are retired in favor of `numItems`, so that eventually every collection has the same names.
    As in D60, an old property spelling names nothing, with a suggestion of `numItems`.
-10. **A property that echoes an attribute stays** (changed from the recommendation). A public
-    attribute's default definition already makes a property of the same name; this lets
-    DoenetML read the value without reasoning about attributes, which matters most when layers
-    of `extend` build up. A list's `maxNumber`, `unordered` and `mergeMathLists`, `<tally>`'s
-    `categories` and a sampler's `mean`, `variance`, … stay as the collection's own properties
-    (since D59 they can't collide with an item's).
-
-    **Applied (December 2026, #2833):** `<vector>`'s `xs` attribute had no property: `$v.xs` named
-    nothing, though `$P.xs` lists a point's coordinates. `$v.xs` is the displacement's entries as
-    a list, what the attribute sets and what `$v.x`, `$v.y` and `$v.z` read one at a time (the
-    head's are `$v.head.xs`, D19). A write through it goes to the displacement.
+10. Folded into PROPERTIES-2.1: a property with an attribute's name is the attribute's value,
+    written or default (not every attribute has one; #3181 decided not to add them all).
 
 Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).

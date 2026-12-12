@@ -9,11 +9,11 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Deep property chains (D19, decided December 2026; Doenet/DoenetML#2810):
+ * Deep property chains (PROPERTIES-1.3; Doenet/DoenetML#2810):
  * each step after a property is a property of the value so far, so
  * `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex` is
- * (PROPERTIES-1.1, NAMES-1.3). A list's own properties still come first (D59), and a
- * step that names nothing gets the warning a single property gets (DIAGNOSTICS-2.7).
+ * (NAMES-1.3). A list's own properties still come first (D59), and a step that
+ * names nothing gets what a single property gets (DIAGNOSTICS-2.7).
  */
 describe("Deep property chains @group4", async () => {
     /**
@@ -116,8 +116,8 @@ describe("Deep property chains @group4", async () => {
     }
 
     it(
-        "a property after a vertex, a point of a line, a vector's head or a circle's center is that point's (PROPERTIES-1.1, NAMES-1.3)",
-        { tags: principle("PROPERTIES-1.1", "NAMES-1.3") },
+        "a property after a vertex, a point of a line, a vector's head or a circle's center is that point's (PROPERTIES-1.3, NAMES-1.3)",
+        { tags: principle("PROPERTIES-1.3", "NAMES-1.3") },
         async () => {
             const diagnostics = await check([
                 // worked before: a coordinate or index after one property
@@ -147,8 +147,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a property after a point's property is that value's, as after a math (PROPERTIES-1.1)",
-        { tags: principle("PROPERTIES-1.1") },
+        "a property after a point's property is that value's, as after a math (PROPERTIES-1.3)",
+        { tags: principle("PROPERTIES-1.3") },
         async () => {
             const diagnostics = await check([
                 ["$Q.latex", "\\left( \\frac{1}{2}, 2 \\right)"],
@@ -249,8 +249,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain after an entry of a list is a property of that entry's value (PROPERTIES-1.1, NAMES-1.3, DIAGNOSTICS-2.1)",
-        { tags: principle("PROPERTIES-1.1", "NAMES-1.3", "DIAGNOSTICS-2.1") },
+        "a chain after an entry of a list is a property of that entry's value (PROPERTIES-1.3, NAMES-1.3, DIAGNOSTICS-2.1)",
+        { tags: principle("PROPERTIES-1.3", "NAMES-1.3", "DIAGNOSTICS-2.1") },
         async () => {
             const { text, type, diagnostics } = await load(`
     <graph name="gr"><point>(3,2)</point><point>(5,4)</point></graph>
@@ -312,8 +312,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain follows its source as it moves (PROPERTIES-1.1)",
-        { tags: principle("PROPERTIES-1.1") },
+        "a chain follows its source as it moves (PROPERTIES-1.3)",
+        { tags: principle("PROPERTIES-1.3") },
         async () => {
             const { core, resolvePathToNodeIdx, text } = await load(`
     ${SHAPES}
@@ -337,8 +337,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain written as a tag follows its source as it moves (PROPERTIES-1.1)",
-        { tags: principle("PROPERTIES-1.1") },
+        "a chain written as a tag follows its source as it moves (PROPERTIES-1.3)",
+        { tags: principle("PROPERTIES-1.3") },
         async () => {
             const { core, resolvePathToNodeIdx, text, diagnostics } =
                 await load(`
@@ -369,8 +369,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain read in an attribute, and written as a tag (PROPERTIES-1.1, NAMES-1.3)",
-        { tags: principle("PROPERTIES-1.1", "NAMES-1.3") },
+        "a chain read in an attribute, and written as a tag (PROPERTIES-1.3, NAMES-1.3)",
+        { tags: principle("PROPERTIES-1.3", "NAMES-1.3") },
         async () => {
             const { text, sv, diagnostics } = await load(`
     ${SHAPES}
@@ -463,8 +463,8 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a chain after an entry of a vector's xs is a property of that math, and a write reaches the displacement (PROPERTIES-1.1, LISTS-2.3, INTERACTION-1.2)",
-        { tags: principle("PROPERTIES-1.1", "LISTS-2.3", "INTERACTION-1.2") },
+        "a chain after an entry of a vector's xs is a property of that math, and a write reaches the displacement (PROPERTIES-1.3, LISTS-2.3, INTERACTION-1.2)",
+        { tags: principle("PROPERTIES-1.3", "LISTS-2.3", "INTERACTION-1.2") },
         async () => {
             const { text, type, diagnostics } = await load(`
     <graph><vector name="v" tail="(1,1)" head="(4,5)"/></graph>
@@ -508,8 +508,14 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a write through a chain whose last step is invertible moves the source (INTERACTION-1.2, PROPERTIES-1.2)",
-        { tags: principle("INTERACTION-1.2", "PROPERTIES-1.2") },
+        "a write through a chain whose last step is invertible moves the source (INTERACTION-1.2, PROPERTIES-1.2, PROPERTIES-1.3)",
+        {
+            tags: principle(
+                "INTERACTION-1.2",
+                "PROPERTIES-1.2",
+                "PROPERTIES-1.3",
+            ),
+        },
         async () => {
             const { text, sv, type } = await load(`
     ${SHAPES}
