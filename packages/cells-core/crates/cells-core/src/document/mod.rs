@@ -30,6 +30,7 @@ mod list_items;
 mod load;
 mod outputs;
 mod paths;
+mod reclaim;
 mod request;
 mod sections;
 mod state;
@@ -75,6 +76,9 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// What reclaiming the session's dead values keeps between ticks
+    /// (#3023).
+    reclaim: reclaim::Reclaim,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -285,6 +289,7 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            reclaim: reclaim::Reclaim::default(),
         }
     }
 
@@ -357,12 +362,19 @@ impl Document {
     /// request on a text cell (a `<textInput>`'s). Interns the text if the
     /// table does not have it yet; equal text gets equal ids.
     pub fn intern(&mut self, text: &str) -> f64 {
-        crate::program::Texts {
+        let before = self.built.strings.len();
+        let id = crate::program::Texts {
             strings: &mut self.built.strings,
             interned: &mut self.built.interned,
             added: &mut self.session.runtime_strings,
         }
-        .intern(text)
+        .intern(text);
+        // Text the table had: held through the next tick, as a new one is
+        // (`reclaim`).
+        if id < before as f64 {
+            self.hold_string(id);
+        }
+        id
     }
 
     /// What a reader of math cell `cell` finds. A cell past the table,

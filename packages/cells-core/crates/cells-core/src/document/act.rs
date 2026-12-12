@@ -266,6 +266,22 @@ impl Document {
         checked: bool,
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
+        self.begin_tick();
+        let out = self.tick_and_follow_ups(requests, groups, checked, fired);
+        // What the session no longer holds, once enough was made (#3023).
+        self.maybe_reclaim();
+        out
+    }
+
+    /// [`Self::tick_and_follow`], between the start of the tick and the
+    /// reclaim after it.
+    fn tick_and_follow_ups(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
         if self.pressed.is_empty() {
             let mut out = self.tick(requests, groups, checked);
             // The copies the tick showed are made first (ADR 0056).

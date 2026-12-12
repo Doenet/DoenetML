@@ -7,10 +7,10 @@
 //! The counts are exact and recorded in `long_session.json` beside this
 //! file: a change that moves one, up or down, fails here until the file is
 //! rewritten in the same change (`SPEC_UPDATE=1`, as the components' cost
-//! snapshots are), so the difference shows in its diff. There is no
-//! ceiling: what the counts should be is #3023's to set, as a fixed
-//! assertion of its own (retained strings that do not grow with the
-//! keystrokes).
+//! snapshots are), so the difference shows in its diff. What a session
+//! keeps is bounded besides (#3023, `document/reclaim.rs`): the strings
+//! 5,000 keystrokes leave are under 1 MiB, and the expressions 10,000
+//! drags leave are few, whatever the number of drags.
 //!
 //! The wasm side, linear memory over the same drives and over reloads in
 //! one instance, is `scripts/wasm-memory.mjs --session`.
@@ -82,7 +82,9 @@ fn symbolic_drags() {
         }]);
         assert!(!t.changed.is_empty());
     }
-    // Today: one expression per distinct drag.
+    // What the session holds, not one expression per drag (#3023).
+    let after = doc.math.engine.len();
+    assert!(after <= 32, "{after} expressions after {DRAGS} drags");
     check(
         "symbolic_drags",
         BTreeMap::from([
@@ -118,8 +120,11 @@ fn text_input_keystrokes() {
             value: v,
         }]);
     }
-    // Today every prefix is interned once (the `<text>` echoes the same
-    // string): bytes quadratic in the typed length, n(n + 1)/2.
+    // Every prefix is interned once (the `<text>` echoes the same string),
+    // and the ones nothing holds are reclaimed (#3023): what is left is the
+    // last few prefixes, not n(n + 1)/2 bytes.
+    let kept = runtime_string_bytes(&doc);
+    assert!(kept < 1 << 20, "{kept} bytes after {KEYS} keystrokes");
     check(
         "text_input_keystrokes",
         BTreeMap::from([
