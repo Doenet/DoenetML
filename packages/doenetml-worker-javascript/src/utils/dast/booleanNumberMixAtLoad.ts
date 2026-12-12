@@ -58,7 +58,7 @@
  *
  * What a child is, is read as `itemReader` reads the items of a `<sort>`
  * (`reorderedItemsAtLoad.ts`): a bare reference is its referent's type, a
- * property its declared or decided type (TYPES-1.1, D45), a list its entries'
+ * property its declared or decided type (TYPES-1.1), a list its entries'
  * type, and a wrapper of one component that component. A child whose type
  * the DoenetML doesn't decide, or a wrapper holding several, is not judged.
  * A composite (and a reference to one) is read once (`summaryOf`), so

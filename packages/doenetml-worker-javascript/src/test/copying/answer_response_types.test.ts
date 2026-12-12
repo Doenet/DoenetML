@@ -15,7 +15,7 @@ vi.mock("hyperformula");
 
 /**
  * An `<answer>`'s responses are typed from the DoenetML when the document
- * loads (TYPES-2.2, TYPES-2.4, D45 decision 3, #2568):
+ * loads (TYPES-2.2, TYPES-2.4, #2568):
  *
  * - each response is its input's type, or its component's tag, and
  *   responses may differ: `$a.currentResponses.ti`, the field of the
@@ -24,7 +24,7 @@ vi.mock("hyperformula");
  *   rule, so cases of different types are an error at load (`doenet-e0082`);
  * - `submittedResponses` has the types the DoenetML gives, not ones saved.
  */
-describe("An answer's responses are typed at load (D45) @group4", () => {
+describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
     const e0065 = (T: string, source: string, sourceType: string) =>
         `doenet-e0065: A \`<${T}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`${source}\`.`;
 

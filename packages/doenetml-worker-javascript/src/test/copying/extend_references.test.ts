@@ -7526,7 +7526,7 @@ describe("Extend and references tests @group2", async () => {
             }
         });
 
-        it("is decided by the entry's type, whether or not the entry is there (TYPES-1.1, D45)", async () => {
+        it("is decided by the entry's type, whether or not the entry is there (TYPES-1.1)", async () => {
             // `x3` of a point is a math, as `x1` is, though this point has no
             // third coordinate: an `<md>` can't be made from a math, so it is
             // an error at load, as `<md extend="$P.x" />` is.

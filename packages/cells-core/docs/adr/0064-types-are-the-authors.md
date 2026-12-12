@@ -2,8 +2,8 @@
 
 Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
-`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5
-(D45), REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
+`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5,
+REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
 D68, values with entries (D27, "Values with entries"; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
