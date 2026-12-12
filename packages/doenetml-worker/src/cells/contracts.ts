@@ -254,6 +254,18 @@ export type Contract = {
     noChildren?: boolean;
 };
 
+/** The element a ref's `to` names (`to="$sec"`, which the core plans as
+ * the `url` `#sec`), as the ref sees it; null for an address, or a name
+ * that resolves to no element. */
+function refTarget(r: Reads, c: number, planned: string | null): number | null {
+    const name = planned?.startsWith("#") ? planned.slice(1) : "";
+    if (name === "") return null;
+    const target = r.table.core.resolve_path_from(name, c);
+    if (target === NONE || target === c) return null;
+    const id = r.idOf(target);
+    return id === undefined ? null : id;
+}
+
 /** How a number shows as text: `displayDecimals` when the author gave it,
  * else ten significant digits, as the other cores' default. */
 export function formatNumber(v: number, decimals: string | null): string {
@@ -1433,10 +1445,17 @@ export const CONTRACTS: Record<string, Contract> = {
     hint: {
         props: (r, c) => ({ open: r.num(c, "open") === 1 }),
     },
+    // A web address it links to, or the element it names (`to="$sec"`),
+    // resolved from where the ref is written, so a ref in a repeat's
+    // iteration names that iteration's section (#2947).
     ref: {
         props: (r, c) => {
             const to = r.table.attr(c, "to");
-            return { url: to && /^https?:/.test(to) ? to : null };
+            const url = to && /^https?:/.test(to) ? to : null;
+            // A reference in `to` is no literal attribute: the core's
+            // `url` is `#` and the name it shows (`#sec`).
+            const planned = to === null ? r.text(c, "url") : null;
+            return { url, targetId: refTarget(r, c, planned) };
         },
     },
     // Its panels' widths, margins, gap and alignments, in percent of the

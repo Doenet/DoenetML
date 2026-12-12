@@ -89,7 +89,9 @@ export class CellsSession {
 
     /** The element a name path names, from the document, whatever the
      * origin. */
-    resolvePath(path: FlatPathPart[]): RefResolution {
+    /** The element a path names, from the document or, with `origin` (an
+     * element id), as a reference written there resolves it (#2947). */
+    resolvePath(path: FlatPathPart[], origin?: number): RefResolution {
         if (!this.bridge) {
             throw Error("Cannot resolve a path before returning dast");
         }
@@ -100,7 +102,7 @@ export class CellsSession {
                     part.index.map((i) => `[${i.value.join("")}]`).join(""),
             )
             .join(".");
-        const nodeIdx = this.bridge.resolveName(name);
+        const nodeIdx = this.bridge.resolveName(name, origin);
         return {
             nodeIdx,
             nodesInResolvedPath: [],

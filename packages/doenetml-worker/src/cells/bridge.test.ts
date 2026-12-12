@@ -2820,3 +2820,31 @@ describe("content and display (sweep 6)", () => {
         }
     });
 });
+
+describe("refs and navigation (#2947)", () => {
+    it("links a ref in a repeat to its own iteration's section", async () => {
+        const bridge =
+            await load(`<repeatForSequence name="r" length="3"><section name="sec"><title>Part $v</title></section>
+<p><ref to="$sec">go</ref></p></repeatForSequence>
+<p><ref to="https://doenet.org">site</ref> <ref to="$nope">none</ref></p>`);
+        const root = bridge.flatDast();
+        const sections = byName(root, "division").map((e) => e.data.id);
+        const refs = byName(root, "ref");
+        expect(sections).toHaveLength(3);
+        expect(new Set(sections).size).toBe(3);
+        expect(
+            refs.slice(0, 3).map((e) => (e.data as any).props.targetId),
+        ).toEqual(sections);
+        // Resolved from where each ref is written, as the worker's
+        // `resolvePath` with its origin.
+        refs.slice(0, 3).forEach((ref, i) => {
+            expect(bridge.resolveName("sec", ref.data.id)).toBe(sections[i]);
+        });
+        // An address links out; a name that names nothing links nowhere.
+        expect((refs[3].data as any).props).toMatchObject({
+            url: "https://doenet.org",
+            targetId: null,
+        });
+        expect((refs[4].data as any).props.targetId).toBeNull();
+    });
+});
