@@ -122,6 +122,37 @@ describe("setValue and submit", () => {
         expect(positions.size).toBeGreaterThan(1);
     });
 
+    it("refuses a disabled choice at the position the reader sees it, when shuffled", async () => {
+        const positions = new Set<number>();
+        for (const variantIndex of [1, 2, 3, 4, 5]) {
+            const core = await createHeadlessCore({
+                doenetML: `<answer name="c"><choiceInput name="ci" shuffleOrder>
+                    <choice>red</choice><choice disabled>green</choice><choice credit="1">blue</choice>
+                </choiceInput></answer>`,
+                variantIndex,
+            });
+            try {
+                const resolved = await core.resolvePath("ci");
+                if (resolved.status !== "resolved") throw Error("ci");
+                const { choiceTexts } = (await core.readProperties(
+                    resolved.component.componentIdx,
+                    ["choiceTexts"],
+                )) as { choiceTexts: string[] };
+                const green = choiceTexts.indexOf("green") + 1;
+                positions.add(green);
+                await expect(setValue(core, "ci", green)).rejects.toMatchObject(
+                    { code: "targetDisabled" },
+                );
+                await setValue(core, "ci", choiceTexts.indexOf("blue") + 1);
+                expect((await credits(core)).c.ifSubmit).toBe(1);
+            } finally {
+                await core.terminate();
+            }
+        }
+        // The shuffle moved it, so the positions were not the written order
+        expect(positions.size).toBeGreaterThan(1);
+    });
+
     it("drives an answer with several inputs, by name and by position", async () => {
         await withCore(
             `<answer name="ans"><mathInput name="x" /><mathInput name="y" />

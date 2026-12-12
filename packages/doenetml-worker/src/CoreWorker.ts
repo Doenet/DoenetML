@@ -35,16 +35,17 @@ import {
     RequestSolutionView,
     SendEvent,
     UpdateRenderersCallback,
-} from "@doenet/doenetml-worker-javascript";
-
-import { flatDastFromJS } from "./flatDastFromJS";
-import type { UpdateInstruction } from "./flatDastFromJS";
-import {
+    flatDastFromJS,
     collectInstructionMaps,
     flatDastUpdateFromJS,
     seedInstructionMaps,
     type FlatDastElementUpdateFromJS,
-} from "./flatDastUpdateFromJS";
+    type UpdateInstruction,
+} from "@doenet/doenetml-worker-javascript";
+// The flat DAST's `data.props` (a module augmentation). A re-export, not a
+// bare `import`, so that the declaration files keep it and a package that
+// reads this one's types sees `props` too.
+export type * from "./elementDataProps";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 // The WASM is not inlined into this bundle: it is located and fetched at run
