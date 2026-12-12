@@ -10,12 +10,20 @@ import { initCellsCore, takeCellsPanicMessage } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { CellsSession } from "./session";
 
+/** Panic in the core, in a method that holds it mutably borrowed, as a bug
+ * in a tick would: `Core.panic_for_test`, which only the test build has
+ * (test-trap, ADR 0114), so the shipped binding's types lack it. */
+function trap(core: object, message: string) {
+    (core as { panic_for_test(message: string): void }).panic_for_test(message);
+}
+
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
             path.resolve(
                 __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
+                // The test build, with `Core.panic_for_test` (test-trap).
+                "../../../cells-core/pkg-test/cells_wasm_bg.wasm",
             ),
         ),
     );
@@ -89,7 +97,7 @@ describe("recovery from a trap", () => {
         const core = session.bridge!.core;
         let thrown: any;
         try {
-            session._recovering(() => core.panic_for_test("boom in a tick"));
+            session._recovering(() => trap(core, "boom in a tick"));
         } catch (e) {
             thrown = e;
         }
@@ -137,7 +145,7 @@ describe("recovery from a trap", () => {
         await expect(
             session._recovering(async () => {
                 await session.load();
-                session.bridge!.core.panic_for_test("boom at load");
+                trap(session.bridge!.core, "boom at load");
             }),
         ).rejects.toMatchObject({
             name: DOCUMENT_BUILD_ERROR_NAME,

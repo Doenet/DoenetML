@@ -21,25 +21,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const pkg = path.join(root, "pkg");
 const OUT_NAME = "cells_wasm";
 
 function run(cmd, args, opts = {}) {
     execFileSync(cmd, args, { stdio: "inherit", cwd: root, ...opts });
 }
-
-run("npx", [
-    "wasm-pack",
-    "build",
-    "crates/cells-wasm",
-    "--target",
-    "web",
-    "--release",
-    "--out-dir",
-    "../../pkg",
-    "--out-name",
-    OUT_NAME,
-]);
 
 /** The wasm-bindgen version the lockfile pins, which the glue must match. */
 function lockedVersion() {
@@ -109,27 +95,57 @@ function findWasmBindgen(version) {
 }
 
 const wasmBindgen = findWasmBindgen(lockedVersion());
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cells-glue-"));
-try {
-    const targetDir = process.env.CARGO_TARGET_DIR ?? path.join(root, "target");
-    run(wasmBindgen, [
-        path.join(
-            targetDir,
-            "wasm32-unknown-unknown",
-            "release",
-            `${OUT_NAME}.wasm`,
-        ),
+
+/** Build the binding into `outDir` with `features`: wasm-pack, then its
+ * glue again with the reset function. */
+function build(outDir, features) {
+    run("npx", [
+        "wasm-pack",
+        "build",
+        "crates/cells-wasm",
         "--target",
         "web",
+        "--release",
         "--out-dir",
-        tmp,
+        path.join("../..", outDir),
         "--out-name",
         OUT_NAME,
-        "--experimental-reset-state-function",
+        ...(features.length > 0
+            ? ["--", "--features", features.join(",")]
+            : []),
     ]);
-    for (const file of [`${OUT_NAME}.js`, `${OUT_NAME}.d.ts`]) {
-        fs.copyFileSync(path.join(tmp, file), path.join(pkg, file));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cells-glue-"));
+    try {
+        const targetDir =
+            process.env.CARGO_TARGET_DIR ?? path.join(root, "target");
+        run(wasmBindgen, [
+            path.join(
+                targetDir,
+                "wasm32-unknown-unknown",
+                "release",
+                `${OUT_NAME}.wasm`,
+            ),
+            "--target",
+            "web",
+            "--out-dir",
+            tmp,
+            "--out-name",
+            OUT_NAME,
+            "--experimental-reset-state-function",
+        ]);
+        for (const file of [`${OUT_NAME}.js`, `${OUT_NAME}.d.ts`]) {
+            fs.copyFileSync(
+                path.join(tmp, file),
+                path.join(root, outDir, file),
+            );
+        }
+    } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
     }
-} finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
 }
+
+// The shipped binding, and the one the worker's tests load (`pkg-test/`),
+// which adds `Core.panic_for_test` (`test-trap`) for its tests of the
+// recovery from a trap. No shipped export panics on purpose (ADR 0114).
+build("pkg", []);
+build("pkg-test", ["test-trap"]);

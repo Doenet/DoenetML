@@ -39,7 +39,8 @@
                 "Cargo.lock"
             ],
             "output": [
-                "pkg/**"
+                "pkg/**",
+                "pkg-test/**"
             ],
             "dependencies": [
                 "../doenetml-worker-rust:build:rust"
