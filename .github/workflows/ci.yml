@@ -624,6 +624,11 @@ jobs:
             # are caught before they break checkouts or imports on those
             # platforms. Relies on GNU sed (the `s///i` flag is non-POSIX),
             # which the ubuntu runner provides.
+            # Every test, benchmark and check file belongs to a kind in
+            # scripts/test-inventory.mjs, and docs/TEST_INVENTORY.md is current.
+            - name: Check the test inventory
+              run: node scripts/check-test-inventory.mjs
+
             - name: Check for case-insensitive filename collisions
               run: |
                   COLLISIONS=$(git ls-files | grep -Ei '\.(ts|tsx|js|jsx)$' | sed -E 's/\.(ts|tsx|js|jsx)$//i' | tr '[:upper:]' '[:lower:]' | sort | uniq -d)

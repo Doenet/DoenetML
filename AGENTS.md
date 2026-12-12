@@ -97,7 +97,7 @@ Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static
 
 ### What tests exist
 
-[docs/TESTING.md](docs/TESTING.md) lists every kind of test, benchmark and check, grouped by what it guards. Check it before adding a new kind, and add a row when you do.
+[docs/TEST_INVENTORY.md](docs/TEST_INVENTORY.md) lists every kind of test, benchmark and check, grouped by what it guards. It is generated from `scripts/test-inventory.mjs`, and CI fails when a test file belongs to no kind there. Before adding a new kind of test, check that page's Overlaps; to add one, add it to that file and run `npm run check:test-inventory -- --write`.
 
 ### Running the tests
 
