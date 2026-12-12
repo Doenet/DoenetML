@@ -1,5 +1,7 @@
 # `<math>` lowers to operators when its leaves are numeric
 
+Status: accepted. Written before ADRs carried a status line.
+
 Revised by ADR 0008: symbolic rewriting now runs inside a tick. Lowering is unchanged.
 Amended by ADR 0046: a lowered math's expression is made from its text while its
 value is missing, so it shows the blank (`＿ + 1`); otherwise it is NaN, as here.

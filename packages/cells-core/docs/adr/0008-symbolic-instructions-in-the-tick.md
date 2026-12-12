@@ -1,5 +1,7 @@
 # Symbolic instructions run inside a tick, dirty-gated
 
+Status: accepted. Written before ADRs carried a status line.
+
 Revises ADR 0005, which said a tick only evaluates expressions and never
 rewrites them. Lowering stays: an all-numeric `<math>` still becomes
 operators. A math cell may now be essential (a `mathInput`'s expression) or

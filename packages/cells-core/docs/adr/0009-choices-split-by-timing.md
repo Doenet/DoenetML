@@ -1,5 +1,7 @@
 # Choices split by timing, with one branch interface
 
+Status: accepted. Written before ADRs carried a status line.
+
 DoenetML's conditional tags are split by **when** they choose, not by how much
 their branches differ. A load-time choice (`<select>` and its relatives)
 draws once from the document seed while the document is built, so unchosen

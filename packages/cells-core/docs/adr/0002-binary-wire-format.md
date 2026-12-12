@@ -1,5 +1,7 @@
 # Binary wire format for the DAST
 
+Status: accepted. Written before ADRs carried a status line.
+
 The core receives its document as a flat, columnar binary (`CDST`): a
 deduplicated string table plus parallel `u32` arrays for nodes, attributes,
 children and reference paths. The existing TypeScript parser still produces

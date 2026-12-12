@@ -1,5 +1,7 @@
 # Graphs are drawn by JSXGraph, with Doenet's look
 
+Status: superseded by ADR 0020. The viewer it describes was retired in December 2026, and graphs are now drawn by the prototype's renderers.
+
 The viewer draws every graphical component (`graph`, `point`, `line`,
 `lineSegment`, `circle`, `polygon`, `polyline`) with JSXGraph 1.12, using
 the style constants, attribute builders, axis builders and `initBoard`
