@@ -13,7 +13,7 @@
 //! not scored and not in the text; a held-back section or cascade keeps
 //! its heading unless `hideFutureSections`. A step aggregates its own
 //! scores only when its author says so: the cascade tracks its steps'
-//! progress and does not change how the document is scored (D86,
+//! progress and does not change how the document is scored (ANSWERS-1.5,
 //! amended by #2808).
 //!
 //! A `<cascadeMessage>` is a block shown for a gap between the steps shown

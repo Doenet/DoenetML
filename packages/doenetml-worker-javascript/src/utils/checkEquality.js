@@ -44,8 +44,8 @@ export default function checkEquality({
       * will convert tuples to vectors, open intervals
       * will convert arrays to closed intervals
       * will convert singletons to vectors, tuples, lists, arrays,
-        but never to a set: a lone value never matches a set (D89)
-      * removes a set's repeated elements unless symbolicEquality (D89)
+        but never to a set: a lone value never matches a set (ANSWERS-1.6)
+      * removes a set's repeated elements unless symbolicEquality (ANSWERS-1.6)
 
     - If isUnordered is set, then check if elements match
       regardless of order.
@@ -497,7 +497,7 @@ export default function checkEquality({
         } else if (object1_operator === "set" || object2_operator === "set") {
             if (object1_operator !== "set" || object2_operator !== "set") {
                 // A lone value never matches a set, even a set of one
-                // (D89): braces can't mean grouping, so `{x}` is a set of
+                // (ANSWERS-1.6): braces can't mean grouping, so `{x}` is a set of
                 // one, distinct from `x`. (Round, square and angle brackets
                 // around one value group it, so `(x)` is `x`, D82.)
                 return { fraction_equal: 0 };
@@ -505,7 +505,7 @@ export default function checkEquality({
             // Sets compare as sets: order doesn't matter, and by default
             // neither do repeated elements (`{HT, TH, TH}` is `{HT, TH}`).
             // Under `symbolicEquality` a set compares as written, each
-            // element counting as often as it is written (D89).
+            // element counting as often as it is written (ANSWERS-1.6).
             object1 = object1.tree.slice(1);
             object2 = object2.tree.slice(1);
             if (!symbolicEquality) {

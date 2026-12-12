@@ -164,7 +164,7 @@ const documents: [string, string, string[]][] = [
         `<number name="nn">2</number>${inCase(`<repeat extend="$nn"/>`)}`,
         ["doenet-e0071"],
     ],
-    // an award or a choice can only be copied (D42)
+    // an award or a choice can only be copied (ANSWERS-2.2)
     [
         "an award extend in a case",
         `<setup><award name="aw"><when>$b</when></award></setup>${inCase(`<answer><award extend="$aw"/></answer>`)}`,

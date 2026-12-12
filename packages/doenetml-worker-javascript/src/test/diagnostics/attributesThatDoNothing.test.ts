@@ -239,7 +239,7 @@ describe("A tag placed where no parent uses it @group4", () => {
         }
     });
 
-    it("is not reported where it is defined to be used where it is referenced (D42)", async () => {
+    it("is not reported where it is defined to be used where it is referenced (ANSWERS-2.2)", async () => {
         for (const doenetML of [
             `<award name="aw"><when>$mi=x</when></award><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,
             `<section><award name="aw"><when>$mi=x</when></award></section><answer><mathInput name="mi"/><award copy="$aw"/></answer>`,

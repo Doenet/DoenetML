@@ -208,7 +208,7 @@ impl SourceReader<'_> {
                     _ => read,
                 }
             }
-            // What an answer's input decides (D55): a text answer's
+            // What an answer's input decides (ANSWERS-1.3): a text answer's
             // response is a text.
             Some(PropType::ByElement)
                 if ty.def().machinery == Some(crate::components::Machinery::Answer)

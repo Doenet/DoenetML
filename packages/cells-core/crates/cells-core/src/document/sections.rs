@@ -67,7 +67,7 @@ impl Document {
     }
 
     /// An answer's `response` components, in order: its own children,
-    /// and those in the iterations of a `<repeat>` in it (D84 item 8).
+    /// and those in the iterations of a `<repeat>` in it (ANSWERS-1.2).
     fn response_components(&self, answer: CompIdx) -> Vec<CompIdx> {
         let kids = |c: CompIdx| {
             let mut kids: Vec<CompIdx> = self
@@ -194,7 +194,7 @@ impl Document {
 
     /// The name of each input [`answer_inputs`](Self::answer_inputs)
     /// gives, in its order, as a field of the answer's responses reaches
-    /// it (D84 items 1 and 6): the names from the answer down to the
+    /// it (ANSWERS-1.2): the names from the answer down to the
     /// input (`sec1.m`), or its own name for one outside the answer (a
     /// `forAnswer` input); `None` for an input with no name, which no
     /// field reaches.

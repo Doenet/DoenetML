@@ -5,164 +5,218 @@ An answer's responses, its type, its credit, and when submission stops.
 Part of the [DoenetML principles](README.md). `ANSWERS-1.n` are Tier 1, author guarantees;
 `ANSWERS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/answers.json](cases/answers.json), run on the JavaScript core
+and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
+error box, and `＿` for a blank. An answer shows nothing in a result: what it holds is reached
+through its properties (`$a.creditAchieved`). "Type `x` in `mi`" is a reader entering `x` in the
+input `mi`, and "submit `a`" is a reader clicking the check-work button of the answer `a`. A
+diagnostic is given by its level and the text it marks; its code is today's (DIAGNOSTICS' Tier 3
+note).
 
 ---
 
 ### ANSWERS-1.1: credit records the last submission; it is not a live grade
-If what is correct changes after a submission, the recorded credit does not change. Only "just
-submitted" turns false (**[probe]**: the credit stays 1 after the award's value changes, after a
-reload, and after a reload into an edited award).
 
-Gradebooks depend on this. ADR 0017 in the cells core instead says "credit derived … the answer
-regrades". That needs a decision (D16).
+**Rule.** An answer's credit is set when a reader submits it, from the responses and the awards as
+they are at that moment, and changes only at the next submission. If what is correct changes
+afterwards (a value an award compares with, a reload, a reload into an edited document), the
+recorded credit stays; only "just submitted" turns false. An answer that submits itself (a
+`<answer type="videoWatched">`, each time a watched segment is recorded) follows the same rule:
+credit saved before a change to how watching is counted isn't re-graded on reload, and catches up
+at its next submission.
 
-Applied to `<answer type="videoWatched">` (#2539, decided): credit saved before a change to how
-watching is counted (#2532) isn't re-graded on reload. The answer submits itself each time a
-watched segment is recorded, so its credit catches up the next time the student watches. Since
-#2575, segments are kept through late polls and fast playback. **Known violation** (#2581): an
-HTML5 `<video source>` records no viewing, so its `videoWatched` answer can never give credit.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="m" prefill="x"/><answer name="a"><mathInput name="mi"/><award><when>$mi = $m</when></award></answer><p>$a.creditAchieved $a.justSubmitted</p>` | shows `0 false`. Type `x` in `mi`, submit `a`: `1 true`. Type `y` in `m`: `1 false`. A reload: `1 false` |
 
-Evidence: `T/tagSpecific/answer.test.ts:5214`, `:4565`, `:4634`, `:7663`, `:7875`, `:4957`,
-`:4988`.
+**Exceptions.** What a submission compares, and when it earns nothing: ANSWERS-1.3, ANSWERS-1.9.
+When submission stops: ANSWERS-1.4.
 
-### ANSWERS-1.2: an answer's responses are its inputs
-An answer's responses are the inputs inside it, and those written `forAnswer` it.
+**Why.** Gradebooks rely on it: a student's recorded score doesn't move when no one has submitted.
 
-- `forAnswer` on an input outside the answer makes it a response (#836).
-- A missing entry is an empty response that equals nothing (VALUES-1.2).
+**Related.** ANSWERS-1.4, ANSWERS-1.9, SAVING-2.1.
 
-### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
-Rules:
-- With no input, every *reference* in an award is a potential response (#826).
-- `<considerAsResponses>` and `referencesAreResponses` select references explicitly.
-- `referencesAreResponses` holds on an award made by `copy`, and on one reached through an
-  `extend` of what holds it, from load and after an update (#2529, closing #2151). An award
-  can't itself be extended (D42, done by #2571). A path through a `<group>` (`$g.gp.x`, a `<point name="gp">` in a
-  `<group name="g">`) and the
-  math of a `<select>` are marked too; #2575 pinned it with a test (closing #2538).
+**Status.** Known violations: #2581 (an HTML5 `<video source>` records no viewing, so its
+`videoWatched` answer can never give credit).
 
-Evidence: `answer.test.ts:3583-3947`, `:8892-9232`; the responses section of
-`T/copying/value_references.test.ts`.
+### ANSWERS-1.2: an answer's responses are its inputs, reached by name
+
+**Rule.** An answer's responses are the inputs written in it, wherever something inside the answer
+shows them (a `<repeat>`, a case), and the inputs written elsewhere with `forAnswer` naming it.
+They are recorded when the reader submits. `$a.submittedResponses` (and `$a.currentResponses`,
+which works alike for what is entered now) holds them, each reached by the path that reaches its
+input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput name="mi">`,
+`$a.submittedResponses.r[2].ri` for an input in a repeat `r`. A response with several values (a
+`<choiceInput selectMultiple>`) is one response holding a list.
+- **An answer with one response:** `$a.submittedResponse` is that response, and so are
+  `$a.submittedResponses` and a bare `$a`.
+- **With several responses:** `$a.submittedResponse` is an error at load that suggests naming the
+  input. An index right after the record (`$a.submittedResponses[2]`) is an error at load: name
+  the input instead. When the responses share a type, `<list extend="$a.submittedResponses"/>` is a
+  list of them.
+- **Before the first submission,** every response is a blank, `＿`, in every form: `$a`,
+  `$a.submittedResponse`, and each field. A response whose input has no name, beside another
+  response, can't be reached by name: name the input.
+- A host is sent each submission's responses in order, each with the path of its input.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>` | shows `＿ 0`. Type `x` in `mi`, submit `a`: `x 1` |
+| the same answer, with `<p>$a</p>` | shows `＿`. Type `x` in `mi`, submit `a`: `x` |
+| `<mathInput name="mi" forAnswer="$a"/><answer name="a"><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>` | shows `[] ＿ 0`. Type `x` in `mi`, submit `a`: `[x] x 1` |
+| `<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hello</when></award></answer><p>$a.submittedResponses.mi $a.submittedResponses.ti</p>` | shows `＿ ＿`. Type `x` in `mi` and `hello` in `ti`, submit `a`: `x hello` |
+| `<answer name="a"><repeatForSequence name="r" from="1" to="2"><mathInput name="ri"/></repeatForSequence><award><when>$r[1].ri = x and $r[2].ri = y</when></award></answer><p>$a.submittedResponses.r[2].ri $a.creditAchieved</p>` | shows `＿ 0`. Type `x` and `y` in the two inputs, submit `a`: `y 1` |
+| `<answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>` | an error at `$a.submittedResponse` (today `e0102`), a box in its place |
+| the same answer, with `<p>$a.submittedResponses[1]</p>` | an error at `$a.submittedResponses[1]` (today `w0188` at error level), a box in its place |
+
+**Exceptions.** What a bare `$a`, or the whole record, gives for an answer with several responses,
+and what the record is: open, #3192. An answer with no inputs: ANSWERS-2.1. Each response's type:
+TYPES-2.2.
+
+**Related.** ANSWERS-2.1, TYPES-2.2, NAMES-1.2, REFERENCES-1.3, LISTS-2.4, VALUES-1.2.
+
+**Status.** Known violations: #2756 (an input in a repeat or case in the answer isn't a response,
+and the fields of an extended or copied answer with content of its own name nothing). Open: #3192.
 
 ### ANSWERS-1.3: an answer's type comes from its input
-An award's content is compared with the input written inside the answer, so that input's type is
-the answer's type. Plain text in every award of the answer is read as that type. With no input
-inside, the awards' typed content decides it, references included, and so decides the input the
-answer adds. Authors write `type` only when nothing else decides it.
 
-```xml
-<answer><textInput/>hello there</answer>               <!-- a text: "hello there" earns credit -->
-<answer><booleanInput/>true</answer>                   <!-- a boolean -->
-<answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>
-                                                       <!-- a text input; "hi" is a text too -->
-<text name="t">hello</text> <answer>$t</answer>        <!-- a text input, since $t is a text -->
-<answer type="text">hello there</answer>               <!-- nothing else decides: type is needed -->
-```
-
-- A written `type` that disagrees with the input is an error at load.
-- Award content of another type than the input (`<textInput/>` with `<math>2</math>`) can never
-  earn credit: a type-mix warning at load.
-- With more than one input, an award with content and no `<when>` is compared with nothing: a
-  warning at load suggesting a `<when>`.
+**Rule.** An award's content is compared with the input written in the answer, so that input's
+type is the answer's type, and plain text in every award of the answer, a copied award included,
+is read as that type. With no input in the answer, the awards' typed content decides it,
+references included, and so decides the input the answer adds. Whether the answer adds an input,
+and which, is decided at load from what is written, never from a value as the document runs, so
+the input never comes or goes. Authors write `type` only when nothing else decides it; it is
+matched exactly, after trimming.
+- A written `type` that disagrees with the input is an error at load, at `type`, and is ignored.
+  A `type` that names no type is a warning at `type`.
+- Award content of another type than the input can never earn credit: a warning at load at the
+  content. Where the same content is also a boolean–number mix, this is the one warning. A
+  warning about a reference names its value ("`$t` gives a text").
+- With several inputs, an award with content and no `<when>` is compared with nothing: a warning
+  at load at the award, suggesting a `<when>`.
 - A `forAnswer` input is reached only through a `<when>`. An answer with one, whose award has
-  content and no `<when>`, adds an input of its own: a warning at load suggesting moving the input
-  inside, or a `<when>`.
+  content and no `<when>`, adds an input of its own: a warning at load at the award, suggesting
+  moving the input inside or a `<when>`.
 - `<considerAsResponses>` and `referencesAreResponses` decide what is recorded and what a
   `<when>` reads; they don't decide the type. A `<when>` reads its literal text by detection
   (TYPES-2.6).
+- An `<award>` inside something in the answer (a group, an option, a case, an iteration) is the
+  answer's award (PLACEMENT-1.1).
 
-**Done by #2648** (closing #2608; `W/utils/dast/answerTypesAtLoad.ts`): each example above earns
-credit. A `type` that disagrees with the input is **`doenet-e0092`**; award content of another
-type is **`doenet-w0205`**; an award with content in an answer with several inputs is
-**`doenet-w0206`**, and with a `forAnswer` input **`doenet-w0207`**. A bare reference to a
-`<when>` is a boolean value, so `<answer>$w</answer>` adds a `<booleanInput>`.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer name="a"><textInput name="ti"/>hello there</answer><p>$a.creditAchieved</p>` | type `hello there` in `ti`, submit `a`: `1` |
+| `<answer name="a"><booleanInput name="bi"/>true</answer><p>$a.creditAchieved</p>` | check `bi`, submit `a`: `1` |
+| `<setup><award name="aw">hello</award></setup><answer name="a"><textInput name="ti"/><award copy="$aw"/></answer><p>$a.creditAchieved</p>` | type `hello` in `ti`, submit `a`: `1` |
+| `<answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>` | no diagnostic: a text answer, `hi` a text too |
+| `<text name="t">hello</text><answer>$t</answer>` | shows `hello`, no diagnostic: a text answer, since `$t` is a text |
+| `<answer type="text">hello there</answer>` | no diagnostic: nothing else decides, so `type` is needed |
+| `<answer type="math"><textInput/>hello</answer>` | an error at `type="math"` (today `e0092`) |
+| `<answer><textInput/><award><math>2</math></award></answer>` | a warning at `<math>2</math>` (today `w0205`) |
+| `<textInput name="t"/><answer><mathInput/><award>$t</award></answer>` | a warning at `$t` quoting `$t` (today `w0205`) |
+| `<answer><mathInput/><mathInput/><award>x</award></answer>` | a warning at `<award>x</award>` (today `w0206`) |
+| `<mathInput forAnswer="$a"/><answer name="a"><award>x</award></answer>` | shows `[]`, a warning at `<award>x</award>` (today `w0207`) |
 
-**Fixed by #2671** (closing #2657; D67 decisions 2–5): an `<award copy>` from outside the answer
-reads plain text as the answer's type; no false `w0206`/`w0207` for an indexed reference to a
-composite holding a `<when>`; content of another type inside a composite gets `w0205`; `w0205` alone
-where it and `w0203` would both fire; a warning names a reference's value (`$ti` gives a `text`);
-`w0078` at the attribute; `type` trimmed. An `<award>` inside a composite in an answer (a group,
-an option, a case, an iteration) is the answer's award (PLACEMENT-1.1). Left: `w0197` for `type` in
-another case (PR 49, #2647).
+**Exceptions.** A list award: ANSWERS-1.8. What an answer records: ANSWERS-1.2, ANSWERS-2.1.
 
-**An answer's `<label>` labels its one written input** (D66 decision 2; done by #2671): with
-several inputs, or an input with a label of its own, it labels none, with **`doenet-w0209`**. Left
-(#2580): an input written inside a `<group>` in the answer, or with `copy`, doesn't take it, with no
-warning. **Fixed by #2751:** a copied or extended answer's own `<label>` labels its input (it
-took the source's). **Left** (#2754): a copy's own hidden `<label>` should leave its input
-unlabeled; it falls through to the source's. **Fixed by #2658** (D70): a boolean answer no longer credits "false" for plain text
-whose operand the boolean–number rule blanks (`<award>$b = 1</award>`) or that names nothing: the
-logic is missing, and a missing value equals nothing. **Under D88** (December 2026) such logic is
-`false` again, two-valued; a broken reference is caught at load by DIAGNOSTICS-2.7 (an error), and a blank
-response still earns nothing.
+**Related.** TYPES-1.1, TYPES-2.1, TYPES-2.6, ANSWERS-1.2, ANSWERS-1.8, DIAGNOSTICS-2.3,
+DIAGNOSTICS-2.4.
+
+**Status.** Known violations: #2764 (an answer whose award is a point past the end of a list, or in
+error, has no input), #2580 (an answer adds a `<mathInput>` for a copied award whose source isn't
+known at load), #2647 (`type` in another case has no `w0197` yet).
 
 ### ANSWERS-1.4: `maxNumAttempts` and `disableAfterCorrect` stop submission
-See INHERITANCE-1.10. Code: `effectiveMaxNumAttempts`, `invertMaxNumAttempts`, and the `maxNumAttempts` and
-`numAttemptsLeft` definitions in `W/utils/answer.js`.
 
-**The host can lower the limit** (#2498). A host page sets the flag `maxNumAttempts` without
-editing the document:
-- an answer allows the smaller of the author's `maxNumAttempts` and the flag. The flag only
-  lowers a limit, never raises it;
+**Rule.** An answer with `maxNumAttempts` takes that many submissions; one with
+`disableAfterCorrect` takes none after one with full credit. After that, a submission changes
+nothing, and the credit stays the last one recorded (ANSWERS-1.1). A container's own
+`maxNumAttempts` and `disableAfterCorrect` pass to the answers in it (INHERITANCE-1.10).
+
+**The host can lower the limit.** A host page sets the flag `maxNumAttempts` without editing the
+document:
+- an answer allows the smaller of the author's `maxNumAttempts` and the flag. The flag only lowers
+  a limit, never raises it;
 - inside a `sectionWideCheckWork` container, the flag caps the container's check-work button; a
   container without `sectionWideCheckWork` keeps the author's value;
-- **an exception to "the property is the attribute"** (PROPERTIES-1.1, ATTRIBUTES-1.2): `$ans.maxNumAttempts` is
-  the limit that applies, so "You have $ans.maxNumAttempts attempts" stays true under a cap;
-- a write to `maxNumAttempts` goes to the attribute, or to the `<number>` it references, or,
-  with no attribute, to a stored value rounded to an integer. The capped value is never stored
-  (INTERACTION-1.2, ATTRIBUTES-1.2, ATTRIBUTES-2.4);
-- the flag raises no diagnostic. The warnings that `maxNumAttempts` is ignored (`w0070`, `w0081`)
-  fire only for an attribute the author wrote (DIAGNOSTICS-2.2, DIAGNOSTICS-2.4).
+- `$a.maxNumAttempts` is the limit that applies, so "You have $a.maxNumAttempts attempts" stays
+  true under a cap;
+- a write to `maxNumAttempts` goes to the attribute, or to the `<number>` it references, or, with
+  no attribute, to a stored value rounded to an integer. The capped value is never stored;
+- the flag raises no diagnostic. The warnings that `maxNumAttempts` is ignored fire only for an
+  attribute the author wrote.
 
-Since #2496, a `"submitted"` event from an answer, a pretzel or a section-wide check work carries
-`numSubmissions`, `maxNumAttempts` and `numAttemptsLeft` in its `result`. Every event's
-`timestamp` is ISO 8601 UTC, and the event `version` is `0.2.0`.
+A `"submitted"` event from an answer, a pretzel or a section-wide check work carries
+`numSubmissions`, `maxNumAttempts` and `numAttemptsLeft` in its `result`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer name="a" maxNumAttempts="1"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.numAttemptsLeft $a.creditAchieved</p>` | shows `1 0`. Type `y` in `mi`, submit `a`: `0 0`. Type `x`, submit `a`: `0 0` |
+| `<answer name="a" disableAfterCorrect><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>` | type `x` in `mi`, submit `a`: `1`. Type `y`, submit `a`: `1` |
+
+**Exceptions.** `$a.maxNumAttempts` under a host's cap is the limit that applies, not the attribute
+written: an exception to PROPERTIES-1.1 and ATTRIBUTES-1.2, which this principle covers. Where a
+write lands: INTERACTION-1.2, ATTRIBUTES-1.2, ATTRIBUTES-2.4. The warnings for an ignored
+`maxNumAttempts`: DIAGNOSTICS-2.2, DIAGNOSTICS-2.4.
+
+**Related.** ANSWERS-1.1, INHERITANCE-1.10, PROPERTIES-1.1.
+
+**Status.** Holds.
 
 ### ANSWERS-1.5: a part with nothing to weigh carries no weight
-**A scored section with no answers, or with only `weight="0"` answers, behaves exactly as though
-it had `weight="0"`.** Its own credit is unchanged (a section with nothing to score is complete,
-D66 decision 14, D86 item 3), but it adds nothing to the credit of the container around it: one with
-no scored descendants at all is left out of its parent's parts, and is not one of the document's
-items; one whose scored descendants weigh nothing is a part of weight 0, so a section-wide check
-work whose other parts weigh nothing can still ask it. The rule composes: a container holding only
-empty containers is empty itself. `<cascade>` made this common, since it then scored every step:
-an activity started at 25.8% credit before any input, from its prose steps. Section-wide check work
-agrees with the score (wrapping zero-weight answers in a section makes no difference). **Done by
-#2801.** Breaking: a document with one answer beside an empty `<problem>` starts at 0, not 0.5.
 
-**`weight` reports the weight a section carries** (done by #2805): 0 when it doesn't aggregate
-or has nothing to weigh, as `fixed` reports the effective value; a `weight` written on a container
-that doesn't aggregate does nothing, so it gets a warning (`doenet-w0254`, DIAGNOSTICS-2.8), an info
-when a value decides `aggregateScores` or `sectionWideCheckWork` (DIAGNOSTICS-2.2), withdrawn when the
-container comes to aggregate. An aggregating container with nothing to weigh gets no diagnostic:
-its answers may not be shown yet, and a prose step of a cascade is routine. Breaking, rare:
-`<answer weight="$prob.weight">` inside `prob` is now a circular reference.
+**Rule.** A scored section with no answers, or with only `weight="0"` answers, behaves exactly as
+though it had `weight="0"`. Its own credit is unchanged (a section, or a whole document, with
+nothing to score is complete and has full credit), but it adds nothing to the credit of the
+container around it: one with no scored descendants is left out of its parent's parts and is not
+one of the document's items; one whose scored descendants weigh nothing is a part of weight 0. The
+rule composes: a container holding only empty containers is empty itself.
+- **`weight` reports the weight a section carries:** 0 when it doesn't aggregate or has nothing to
+  weigh. A `weight` written on a container that doesn't aggregate does nothing: a warning at the
+  container, an info when a value decides `aggregateScores` or `sectionWideCheckWork`
+  (DIAGNOSTICS-2.2), withdrawn when it comes to aggregate. An aggregating container with nothing
+  to weigh gets no diagnostic.
+- **A section's `creditAchieved` reports its credit whether or not it aggregates:** the weighted
+  credit of what it holds. `weight` says whether it counts as one part of the score around it.
+- **A `<cascade>` reveals its steps without changing how the document is scored.** A step
+  aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
+  `<problem>`); otherwise its answers count individually. A step completes when its answers'
+  weighted progress does, a prose step when it is shown, and a `weight="0"` answer doesn't count
+  toward completion.
+- **A section with nothing to score is complete,** its title in the completed color, unless it
+  has `colorCorrectness="false"`, which turns off its title's completion color as it turns off
+  the correctness colors of the answers in it.
 
-**A cascade reveals its steps without changing how the document is scored** (decided December
-2026; done by #2808). A `<cascade>` tracks its steps' progress (`childrenTrackProgress`) instead
-of making them aggregate, so a step is scored as the same section would be outside a cascade: it
-aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
-`<problem>`), otherwise its answers count individually and are the document's items. When steps
-are revealed, `numCompleted` and the heading bar are unchanged: a step completes when its answers'
-weighted progress does, a prose step when it is shown, and a `weight="0"` answer doesn't count
-toward completion (ANSWERS-1.5). A `weight` on a step that doesn't aggregate is ignored with `w0254`.
-Breaking: a section holding a cascade whose steps hold different numbers of answers scores
-differently; `aggregateScores` on the steps restores one part per step. D86 item 1 is dropped.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<document name="d"><problem><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer></problem><problem><p>Read this.</p></problem><p>$d.creditAchieved</p></document>` | shows `Read this. 0`. Type `x` in `mi`, submit `a`: `Read this. 1` |
+| `<document name="d"><p>Read this. $d.creditAchieved</p></document>` | shows `Read this. 1` |
+| `<section name="s"><p>hi</p></section><problem name="p"><p>text</p></problem><p>$s.weight $p.weight</p>` | shows `hi text 0 0` |
+| `<section weight="2"><answer><mathInput/><award><when>true</when></award></answer></section>` | a warning at the `<section>` (today `w0254`) |
+| `<section name="s"><answer name="a"><mathInput name="mi"/><award><when>$mi = x</when></award></answer><answer name="b"><mathInput name="mj"/><award><when>$mj = y</when></award></answer></section><p>$s.creditAchieved</p>` | type `x` in `mi`, submit `a`: `0.5` |
 
-**A section's `creditAchieved` reports its credit whether or not it aggregates** (decided December
-2026, on review of #2808; #2811, PR 118): the weighted credit of what it holds, as an aggregating
-section's is. `weight` says whether it counts as one part of the score around it; `creditAchieved`
-says how much of it is done, and agrees with its heading bar. Scoring is unchanged, since a
-container that doesn't aggregate is looked through. **Known violation** until #2811: it reads `0`
-(`$plain.creditAchieved` with one of two answers correct; a cascade step done).
+**Why.** A cascade's prose steps, scored, gave an activity credit before any input; a section with
+nothing to answer shouldn't change the score around it.
+
+**Related.** ANSWERS-1.4, DIAGNOSTICS-2.2, DIAGNOSTICS-2.8, INHERITANCE-1.10.
+
+**Status.** Known violations: #2811 (a section that doesn't aggregate reads `creditAchieved` `0`),
+#2757 (`colorCorrectness="false"` doesn't turn off a section title's completion color).
 
 ### ANSWERS-1.6: a value compares as written: a lone value never matches a set
-**Rule.** A value compares as written. A lone value never matches a set: `{x}` is a set of one,
+
+**Rule.** A value compares as written, in any comparison of maths: an award, a `<when>`, `=` and
+`≠`, and membership and containment. A lone value never matches a set: `{x}` is a set of one,
 distinct from `x`. Round, square and angle brackets around one value are only grouping, so
 `(x)`, `[x]` and `⟨x⟩` are `x`. Sets compare as sets: order and repeated elements don't matter,
-except under `symbolicEquality`, where each element counts as often as it is written.
+except under `symbolicEquality`, where each element counts as often as it is written. A relation
+that needs a set on one side (`∈`, `⊂`, `⊆`, …) and gets a lone value there is false, and its
+negation true, so `x ∈ x` is false.
 
 **Examples.**
 | Response | Award `x` | Award `{x}` |
@@ -171,10 +225,115 @@ except under `symbolicEquality`, where each element counts as often as it is wri
 | `(x)`, `[x]`, `⟨x⟩` | match | no match |
 | `{x}` | no match | match |
 
-`{HT, TH, TH}` matches `{HT, TH}`, but not under `symbolicEquality`.
+| Written | Result |
+|---|---|
+| `<answer name="a"><mathInput name="mi" prefill="{x}"/><award>{x}</award></answer><answer name="b"><mathInput name="mj" prefill="{x}"/><award>x</award></answer><answer name="c"><mathInput name="mk" prefill="(x)"/><award>x</award></answer><answer name="d"><mathInput name="ml" prefill="x"/><award>{x}</award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>` | submit each: `1 0 1 0` |
+| `<answer name="a"><mathInput name="mi" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><answer name="b" symbolicEquality><mathInput name="mj" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><p>$a.creditAchieved $b.creditAchieved</p>` | submit each: `1 0` |
 
-**Related.** ANSWERS-1.3, VALUES-1.2.
+**Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.2.
 
-**Status.** Holds in every comparison of maths (an award, a `<when>`, `=` and `≠`), done by
-#2817. Membership and containment (`elementof`, `subset`) still read a lone value as a set of one
-(`x ∈ x`), #2830.
+**Status.** Known violations: #2830 (membership and containment still read a lone value as a set
+of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
+`numSignErrorsMatched` makes `x = x` false).
+
+### ANSWERS-1.7: an answer's `<label>` labels its one written input
+
+**Rule.** A `<label>` written in an answer labels the one input written in it, when that input has
+no label of its own. With several inputs, or an input with a label of its own, it labels none: a
+warning at load at the `<label>`. A copied or extended answer's own `<label>` labels its input.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer><label>Speed</label><mathInput/><mathInput/><award><when>true</when></award></answer>` | a warning at `<label>Speed</label>` (today `w0209`) |
+| `<answer><label>Speed</label><mathInput><label>v</label></mathInput><award><when>true</when></award></answer>` | a warning at `<label>Speed</label>` (today `w0209`) |
+
+**Related.** ANSWERS-1.3, DIAGNOSTICS-2.1.
+
+**Status.** Known violations: #2580 (an input written inside a `<group>` in the answer, or with
+`copy`, doesn't take the label, with no warning), #2754 (a copy's own hidden `<label>` falls
+through to the source's).
+
+### ANSWERS-1.8: a list answer compares in order, unless told otherwise
+
+**Rule.** An award whose content is a list, by what is written (a `<list>`, a collection, a
+reference to one, whatever its count), compares with a list input: the answer adds a `<mathInput
+list>`, and the reader's list is one response. Lists, and systems of equations, are compared in
+order by default; `unorderedCompare` (or `unordered`) compares them as multisets, and
+`matchPartial` gives per-entry credit, also for another count. A plain input written beside a list
+award is a warning at load.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer name="a"><mathInput name="mi" list/><award><list>1 2</list></award></answer><answer name="b" unorderedCompare><mathInput name="mj" list/><award><list>1 2</list></award></answer><p>$a.creditAchieved $b.creditAchieved</p>` | type `2, 1` in `mi`, submit `a`: `0 0`. Type `2, 1` in `mj`, submit `b`: `0 1`. Type `1, 2` in `mi`, submit `a`: `1 1` |
+
+**Related.** ANSWERS-1.3, ANSWERS-1.6, LISTS-1.6.
+
+**Status.** Holds.
+
+### ANSWERS-1.9: an answer with nothing entered earns no credit
+
+**Rule.** An award credits exactly when its condition is true, the same value the condition shows
+anywhere else. But an answer with nothing entered (every response wholly blank: empty inputs, or
+the response before the first submission; an empty text counts) earns no credit, unless it has
+`matchBlanks`. Its `credit="0"` awards still fire, so their feedback shows. A response only partly
+blank (one of two inputs empty, `x + ＿`) earns credit only from a condition that is true of it.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer name="a"><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><boolean>$mi != 1</boolean><p>$a.creditAchieved</p>` | shows `true 0`. Submit `a`: `true 0`. Type `2` in `mi`, submit `a`: `true 1` |
+| `<answer name="a" matchBlanks><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><p>$a.creditAchieved</p>` | shows `0`. Submit `a`: `1` |
+
+**Related.** ANSWERS-1.1, VALUES-1.2.
+
+**Status.** Holds.
+
+### ANSWERS-2.1: with no inputs, its responses are the references inside its awards
+
+**Rule.** An answer with no input of its own records, as its responses, the references in its
+awards. `<considerAsResponses>` and `referencesAreResponses` select them explicitly; with
+`referencesAreResponses`, only those named are responses. `referencesAreResponses` holds on an
+award made by `copy`, on one reached through an `extend` of what holds it, and through a path
+(`$g.gp.x`) and the math of a `<select>`, from load and after an update.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><answer name="a"><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>` | shows `[] ＿ 0`. Type `x` in `mi`, submit `a`: `[x] x 1` |
+| `<mathInput name="mi"/><mathInput name="m2"/><answer name="a"><award referencesAreResponses="$mi"><when>$mi = x and $m2 = y</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>` | type `x` in `mi` and `y` in `m2`, submit `a`: `[x] [y] x 1` |
+
+**Related.** ANSWERS-1.2, ANSWERS-1.3.
+
+**Status.** Holds.
+
+### ANSWERS-2.2: an award or a choice can only be copied
+
+**Rule.** An `<award>` records the submissions of the answer holding it, and a `<choice>` those
+of its choice input, so neither can be made with `extend` or `copyWithState`: an error at load
+that suggests `copy`. A `copy` writes the award or choice again, a new one of the answer or input
+it is in: a tolerance ladder in one answer, or an award defined in a `<setup>` and copied into
+several. An award or choice outside an answer or choice input gets no warning. A bare `$aw` or
+`$c` is its value (REFERENCES-1.3); `<answer extend>` is two answers sharing state, and is
+allowed.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<answer><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><answer><mathInput/><award extend="$aw"/></answer>` | an error at `<award extend="$aw"/>` (today `e0078`), a box in its place |
+| `<answer name="a"><mathInput name="mi"/><award name="aw">x</award></answer><answer name="b"><mathInput name="mj"/><award copy="$aw"/></answer><p>$a.creditAchieved $b.creditAchieved</p>` | type `x` in `mj`, submit `b`: `0 1` |
+| `<choiceInput><choice name="c">a</choice><choice>b</choice></choiceInput><choiceInput><choice extend="$c"/><choice>d</choice></choiceInput>` | an error at `<choice extend="$c"/>` (today `e0078`), a box in its place |
+
+**Related.** ANSWERS-1.1, REFERENCES-1.3, REFERENCES-2.3, COPIES-1.1.
+
+**Status.** Holds.
+
+---
+
+## Tier 3
+
+- **The check-work button has one label,** `submitLabel`, whose default depends on
+  `showCorrectness`; `submitLabelNoCorrectness` is retired.
+- **Counting a set's elements** (`numListItems` is 1 for a set) waits until authors need it.
+- **A `"submitted"` event's `timestamp`** is ISO 8601 UTC, and the event `version` is `0.2.0`.

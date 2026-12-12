@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A set answer (D89, #2792). A lone value never matches a set, even a set of
+ * A set answer (ANSWERS-1.6, #2792). A lone value never matches a set, even a set of
  * one, in any comparison: an award, a `<when>`, `=`, `≠`. Round, square and
  * angle brackets around one value group it (D82), so `(x)`, `[x]` and `⟨x⟩`
  * are `x` and match `x`. Sets compare as sets: order and repeated elements
@@ -16,8 +16,9 @@ vi.mock("hyperformula");
  * matter but each element counts as often as it is written, in the award as
  * in the response.
  *
- * No principle states how maths are compared, so these are tagged only
- * `changed`; the blank case checks VALUES-1.2 (a blank equals nothing).
+ * These check ANSWERS-1.6 and are `changed`, except membership and
+ * containment, which still read a lone value as a set of one (#2830); the
+ * blank case checks VALUES-1.2 (a blank equals nothing).
  */
 describe("Set answers @group2", async () => {
     async function load(doenetML: string) {
@@ -49,7 +50,7 @@ describe("Set answers @group2", async () => {
 
         it(
             `a lone value doesn't match a set of one, and the award for it is the one given${suffix}`,
-            { tags: ["changed"] },
+            { tags: [...principle("ANSWERS-1.6"), "changed"] },
             async () => {
                 // the issue's first example
                 const { enter, stateValues } = await load(`
@@ -71,7 +72,7 @@ describe("Set answers @group2", async () => {
 
         it(
             `a lone value matches a value and a set matches a set, never one the other${suffix}`,
-            { tags: ["changed"] },
+            { tags: [...principle("ANSWERS-1.6"), "changed"] },
             async () => {
                 // the decision's table: rows are responses, columns the
                 // awards `x` and `{x}`
@@ -95,7 +96,7 @@ describe("Set answers @group2", async () => {
 
         it(
             `a lone value gets no partial credit against a set${suffix}`,
-            { tags: ["changed"] },
+            { tags: [...principle("ANSWERS-1.6"), "changed"] },
             async () => {
                 const { enter } = await load(`
 <answer name="a" matchPartial${attr}><mathInput name="mi" />{x, y}</answer>
@@ -108,7 +109,7 @@ describe("Set answers @group2", async () => {
 
         it(
             `a set in a when doesn't match a lone value${suffix}`,
-            { tags: ["changed"] },
+            { tags: [...principle("ANSWERS-1.6"), "changed"] },
             async () => {
                 const { enter } = await load(`
 <answer name="a"${attr}>
@@ -124,7 +125,7 @@ describe("Set answers @group2", async () => {
 
     it(
         "repeated elements of a set don't count by default",
-        { tags: ["changed"] },
+        { tags: [...principle("ANSWERS-1.6"), "changed"] },
         async () => {
             // the issue's second example, and duplicates in the award
             const { enter } = await load(`
@@ -147,7 +148,7 @@ describe("Set answers @group2", async () => {
 
     it(
         "under symbolicEquality each element of a set counts as often as written, in the award and the response",
-        { tags: ["changed"] },
+        { tags: [...principle("ANSWERS-1.6"), "changed"] },
         async () => {
             // the issue's second example, and duplicates in the award
             const { enter } = await load(`
@@ -170,7 +171,7 @@ describe("Set answers @group2", async () => {
 
     it(
         "a set's repeated elements count as written in a symbolicEquality comparison, not otherwise",
-        { tags: ["changed"] },
+        { tags: [...principle("ANSWERS-1.6"), "changed"] },
         async () => {
             const { stateValues } = await load(`
 <boolean name="numeric">{1, 2, 2} = {2, 1}</boolean>
@@ -189,7 +190,7 @@ describe("Set answers @group2", async () => {
 
     it(
         "under symbolicEquality repeated elements count in partial credit, after simplification, and among matched blanks",
-        { tags: ["changed"] },
+        { tags: [...principle("ANSWERS-1.6"), "changed"] },
         async () => {
             const { enter, stateValues } = await load(`
 <answer name="a" matchPartial symbolicEquality><mathInput name="mi" />{1, 2, 2}</answer>
@@ -215,7 +216,7 @@ describe("Set answers @group2", async () => {
 
     it(
         "a lone value never equals a set in a boolean comparison",
-        { tags: ["changed"] },
+        { tags: [...principle("ANSWERS-1.6"), "changed"] },
         async () => {
             const { stateValues } = await load(`
 <boolean name="setSet">{x} = {x}</boolean>

@@ -73,7 +73,7 @@ fn the_answer_shuffles_its_choices_as_asked() {
 }
 
 // An answer whose choice input selects several records a list (ADR 0077,
-// amended), and reached by name its response is the whole list (D84 item
+// amended), and reached by name its response is the whole list (ANSWERS-1.2 item
 // 1), as the input's own `selectedIndices` reads.
 #[test]
 fn a_list_response_reached_by_name_is_the_list() {

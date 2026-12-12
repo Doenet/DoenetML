@@ -1,6 +1,6 @@
 /**
  * The path of the source of an `<answer>`'s response, for the `submitted`
- * event (D84 item 6): what an author writes after `submittedResponses.` to
+ * event (ANSWERS-1.2): what an author writes after `submittedResponses.` to
  * reach that response, resolved from the answer as the field is.
  */
 

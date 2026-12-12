@@ -120,7 +120,7 @@ pub(in crate::compile) fn resolve(
 /// with its inputs: no text of its own, and no element but its inputs,
 /// its awards (each then decided by a `<when>`, which takes no type),
 /// what it considers as responses and its presentation. Its inputs may
-/// then be of several types (D55; `<when>$mi = x and $ti = hi</when>`).
+/// then be of several types (ANSWERS-1.3; `<when>$mi = x and $ti = hi</when>`).
 fn compares_nothing(rd: Reader<'_>, &(t, e, place): &Node) -> bool {
     use crate::components::Role;
     let el = &rd.outlined(t).elems[e.index()];
@@ -224,7 +224,7 @@ fn edge(rd: Reader<'_>, ar: &mut Arenas, (t, e, place): Node) -> Edge<Node> {
         ));
     }
     // An award decided by a `<when>` compares nothing with the answer's
-    // inputs, so takes no type from them (D55: what a `<when>` reads is not
+    // inputs, so takes no type from them (ANSWERS-1.3: what a `<when>` reads is not
     // part of the type).
     if place == Place::Children
         && ty.plays(crate::components::Role::Award)

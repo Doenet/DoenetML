@@ -17,7 +17,7 @@
  * unmarked, and the sugar decides as before. The marks are removed after the
  * sugar (`removeCopiedAwardMarks`).
  *
- * An `extend` or a `copyWithState` of an award is an error (D42,
+ * An `extend` or a `copyWithState` of an award is an error (ANSWERS-2.2,
  * `extendErrorsAtLoad.ts`), so only a `copy` is marked.
  */
 import type { ComponentInfoObjects } from "../componentInfoObjects";

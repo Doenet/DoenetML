@@ -12,7 +12,7 @@ sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, D55, D58, D68 and
+(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, ANSWERS-1.3, D58, D68 and
 DIAGNOSTICS-2.7.
 
 ## Context
@@ -132,7 +132,7 @@ it wants, in one of four forms:
 - **a type**: a point's `x` wants a number, `hide` a boolean;
 - **the same as another place**: an `<updateValue>`'s `newValue` wants
   its target's type (ACTIONS-1.3), an award's content its answer's, which the
-  answer's input decides (D55);
+  answer's input decides (ANSWERS-1.3);
 - **one type across its items**: a `<sort>`, `<shuffle>` or `<tally>`
   wants every item to be one type (LISTS-2.5), by *is a*;
 - **named by a literal attribute**: `type="text"` (TYPES-2.5).
@@ -329,7 +329,7 @@ The three questions this section held were decided by the user
   is done, from every place whose want is `Want::SameAs`. Two places
   exist for the graph alone: `Place::Owner` (an award's answer) and
   `Place::Inputs` (the one type the inputs written in an element share,
-  through composites, D84 item 8). An answer's content is the same as
+  through composites, ANSWERS-1.2). An answer's content is the same as
   its inputs and an award's the same as its owner's; a literal `type`
   ends a chain (TYPES-2.5), and an attribute that wants a component has its
   referent's type (an `<updateValue>`'s `target`). One pass follows each
@@ -340,7 +340,7 @@ The three questions this section held were decided by the user
   award), naming the chain and the types; the planner's default stands
   in its place. An award decided by a `<when>` takes no type from its
   answer, and an answer with no content of its own is no such place
-  (2026-12-09, D55: what a `<when>` reads is not part of the type), so
+  (2026-12-09, ANSWERS-1.3: what a `<when>` reads is not part of the type), so
   an answer's inputs may be of several types where its whens read them
   (types.md's `$mi = x and $ti = hi`). A place with nothing to take a type from (an answer with
   no input written, which makes its own) is no such chain, and keeps its
@@ -471,7 +471,7 @@ Each step leaves the tests passing.
    one, a choice's branches joined, an interface name over every
    branch), lists and tuples (`AuthorType`, `fit`); an extend of a group
    of one is of its component. An answer's type follows its input
-   (2026-11-30, D55): with no `type`, an answer whose inputs are all of
+   (2026-11-30, ANSWERS-1.3): with no `type`, an answer whose inputs are all of
    one kind compares that kind (`answer_inputs_kind`), so a
    `<textInput>`'s answer is a text answer, where it was refused. An
    extend of a reactive choice whose cases each hold one component of

@@ -191,7 +191,7 @@ describe("matching patterns answer tests @group2", async () => {
                         stateVariables[await resolvePathToNodeIdx("ans")]
                             .stateValues.creditAchieved,
                     ).eq(1);
-                    // the response of the named input, by name (D84); the
+                    // the response of the named input, by name (ANSWERS-1.2); the
                     // matches the `<considerAsResponses>` adds have no name
                     // to be reached by, and are read here by place
                     expect(
@@ -219,7 +219,7 @@ describe("matching patterns answer tests @group2", async () => {
                         stateVariables[await resolvePathToNodeIdx("ans")]
                             .stateValues.creditAchieved,
                     ).eq(0);
-                    // the response of the named input, by name (D84); the
+                    // the response of the named input, by name (ANSWERS-1.2); the
                     // matches the `<considerAsResponses>` adds have no name
                     // to be reached by, and are read here by place
                     expect(

@@ -278,7 +278,7 @@ describe("An index after a property @group4", async () => {
         "selects the entry of an answer's current response, as of its submitted one, not a response by position (NAMES-1.3)",
         { tags: [...principle("NAMES-1.3"), "changed"] },
         async () => {
-            // `currentResponse` names the one response (D84), so an index
+            // `currentResponse` names the one response (ANSWERS-1.2), so an index
             // after it selects the entries of its value (D80), as after
             // `submittedResponse`. It used to select a response by position:
             // `[1]` the whole response and `[2]` a blank.

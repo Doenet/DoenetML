@@ -12,7 +12,7 @@ information comes from:
 1. **The parser, the schema and the Rust name resolver:** tag and attribute names, what a name
    reaches, a repeat's names. These already follow each edit.
 2. **What the core decides at load:** the `…AtLoad` checks, each property's type (TYPES-1.1), an
-   answer's response fields (D84), a module's declared attributes, and every error (DIAGNOSTICS-1.1).
+   answer's response fields (ANSWERS-1.2), a module's declared attributes, and every error (DIAGNOSTICS-1.1).
    These run in `convertNormalizedDast`, after the Rust normalizing and before any component is
    created.
 3. **What depends on values:** the value-driven infos (DIAGNOSTICS-2.2), and anything a drag or an input
@@ -24,7 +24,7 @@ information comes from:
 - **Sound:** every name offered resolves without a diagnostic where it is offered.
 - **Complete:** every name that would resolve there, and that the DoenetML decides at load, is
   offered: a property, a named descendant, a repeat's `valueName`/`indexName`, a module's
-  declared attributes, an answer's response fields (D84), a name every branch of a choice
+  declared attributes, an answer's response fields (ANSWERS-1.2), a name every branch of a choice
   declares (CHOICES-1.5).
 - Each is spelled as the core spells it (NAMES-1.1).
 - What only a running document decides (a list's length, a value) isn't offered.
@@ -42,7 +42,7 @@ core disagree, the editor is wrong.
 
 Known violations: `lsp-tools` reads the schema and the Rust resolver, and keeps its own
 module-attribute allowlist (#1154) and alias tables; it doesn't read the load-time checks
-(`propertyTypesAtLoad.ts`, the D84 fields). #2838.
+(`propertyTypesAtLoad.ts`, the ANSWERS-1.2 fields). #2838.
 
 ### EDITOR-2.3: help covers everything autocomplete offers, at every depth of a chain
 - On a name that resolves, help says what it reaches: the component (its tag and line), or the

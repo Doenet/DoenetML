@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -269,7 +270,7 @@ describe("Cascade tag tests @group4", async () => {
 
     it(
         "a step whose answers all have weight 0 does not block the next step",
-        { tags: ["internal"] },
+        { tags: [...principle("ANSWERS-1.5"), "internal"] },
         async () => {
             // A step worth no points has nothing to withhold, so it stops blocking
             // as soon as it is reached — the rule that lets a step holding no
@@ -2864,7 +2865,7 @@ describe("Cascade tag tests @group4", async () => {
 
         await submitAnswer({ componentIdx: choiceAnsIdx, core });
 
-        // nothing chosen: one response, missing (D84, D52 decision 1)
+        // nothing chosen: one response, missing (ANSWERS-1.2, D52 decision 1)
         let stateVariables = await getStateVariables(core);
         expect(
             stateVariables[choiceAnsIdx].stateValues.submittedResponses,
@@ -3355,7 +3356,7 @@ describe("Cascade tag tests @group4", async () => {
     // as though the cascade were not there.
     it(
         "a section around a cascade is scored as though the cascade were not there",
-        { tags: ["internal"] },
+        { tags: [...principle("ANSWERS-1.5"), "internal"] },
         async () => {
             const doenetML = (stepAttributes: string) => `
 <section name="outer" aggregateScores>
@@ -3535,7 +3536,7 @@ describe("Cascade tag tests @group4", async () => {
     // answers counts on its own.
     it(
         "a cascade nested in a cascade is scored on its own steps",
-        { tags: ["internal"] },
+        { tags: [...principle("ANSWERS-1.5"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

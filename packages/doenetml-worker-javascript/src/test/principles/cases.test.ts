@@ -56,8 +56,10 @@ type Expectation = {
 
 type Step = (
     | { do: "typeMath"; name: string; value: string }
+    | { do: "typeText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
     | { do: "click"; name: string }
+    | { do: "submit"; name: string }
     | { do: "reload" }
 ) & { expect: Expectation };
 
@@ -129,6 +131,25 @@ function clickAction(componentType: string): string {
     }
 }
 
+/** What a text input's renderer sends on both cores: the text typed, then
+ * its commit (which the cells core, keeping no separate immediate value,
+ * takes as nothing). */
+function typeText(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateImmediateValue",
+            args: { text: value },
+        },
+        { componentIdx, actionName: "updateValue" },
+    ];
+}
+
+/** An answer's check-work button, the same on both cores. */
+function submitAnswer(componentIdx: number): HeadlessAction[] {
+    return [{ componentIdx, actionName: "submitAnswer", args: {} }];
+}
+
 /** What each core's renderer sends for a step: the actions of the inputs
  * the cases drive. The JavaScript core's math input takes LaTeX, then
  * commits it; the cells core's takes the text and parses it. */
@@ -136,8 +157,10 @@ const DRIVERS: Record<
     CoreName,
     {
         typeMath(componentIdx: number, value: string): HeadlessAction[];
+        typeText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
+        submit(componentIdx: number): HeadlessAction[];
     }
 > = {
     js: {
@@ -149,6 +172,7 @@ const DRIVERS: Record<
             },
             { componentIdx, actionName: "updateValue" },
         ],
+        typeText: typeText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -164,11 +188,13 @@ const DRIVERS: Record<
                 args: componentType === "point" ? { componentIdx } : {},
             },
         ],
+        submit: submitAnswer,
     },
     cells: {
         typeMath: (componentIdx, value) => [
             { componentIdx, actionName: "updateValue", args: { text: value } },
         ],
+        typeText: typeText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -184,6 +210,7 @@ const DRIVERS: Record<
                 args: componentType === "point" ? { componentIdx } : {},
             },
         ],
+        submit: submitAnswer,
     },
 };
 
@@ -318,9 +345,13 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         const actions =
                             step.do === "typeMath"
                                 ? driver.typeMath(idx, step.value)
-                                : step.do === "setBoolean"
-                                  ? driver.setBoolean(idx, step.value)
-                                  : driver.click(idx, componentType);
+                                : step.do === "typeText"
+                                  ? driver.typeText(idx, step.value)
+                                  : step.do === "setBoolean"
+                                    ? driver.setBoolean(idx, step.value)
+                                    : step.do === "submit"
+                                      ? driver.submit(idx)
+                                      : driver.click(idx, componentType);
                         for (const action of actions) {
                             await core.dispatchAction(action);
                         }
