@@ -31,7 +31,7 @@ import {
  *   (Currently supported types are `"math"`, `"number"`, `"text"`, and `"boolean"`.)
  *
  * A `type` that isn't one of those is reported (`doenet-w0145`, as the list
- * operators report it, D45 decision 7) when there is text to read, and the
+ * operators report it, TYPES-2.6) when there is text to read, and the
  * text is read as math. A `<select>` of `<option>`s, to which this sugar does
  * not apply, ignores its `type`, so is not reported.
  */

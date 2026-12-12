@@ -1,9 +1,9 @@
 /**
  * The entry type of each `<list>`, decided from the DoenetML when the
- * document loads (D46 part 1 item 2, TYPES-1.1, D45), before the sugar, which
+ * document loads (D46 part 1 item 2, TYPES-1.1), before the sugar, which
  * splits a list's text by its type:
  *
- * 1. a literal `type`, matched exactly (D63.4), naming (D83,
+ * 1. a literal `type`, matched exactly (TYPES-2.5), naming (D83,
  *    `listTypeNamed`) a value type (`math`, `number`, `text`, `boolean`),
  *    the tag of an object (`point`, `polygon`, `atom`), or `content`. A value
  *    type says how the entries are read and held: integer, number and math
@@ -1248,7 +1248,7 @@ export function decideListTypesAtLoad({
         list: SerializedComponent,
         mayWait: boolean,
     ): SerializedComponent[] | undefined {
-        // a literal `type`, a tag name matched exactly (D63.4), naming a
+        // a literal `type`, a tag name matched exactly (TYPES-2.5), naming a
         // value type, an object tag or `content` (D83)
         const typeAttribute = attributeOf(list, "type");
         let written: string | undefined;
@@ -1266,7 +1266,7 @@ export function decideListTypesAtLoad({
                 // `content` is no tag, so isn't given its spelling before
                 // the document loads as a tag is
                 // (`valueNamesComponentType`): another case is applied for
-                // now, with the same warning (D63.4)
+                // now, with the same warning (TYPES-2.5)
                 diagnostics.push(
                     codedDiagnostic({
                         type: "warning",

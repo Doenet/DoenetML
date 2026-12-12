@@ -1,7 +1,7 @@
 import type { ComponentInfoObjects } from "./componentInfoObjects";
 
 /**
- * The types with a typed list, each a tag name matched exactly (D63.4), with
+ * The types with a typed list, each a tag name matched exactly (TYPES-2.5), with
  * the typed list class a `<list>` of that type is made
  * (`utils/dast/listTypesAtLoad.ts`): the value types and the objects
  * `point`, `vector` and `interval`. A `<list>` of any other object, or of
@@ -44,7 +44,7 @@ export type ListTypeNamed =
     | { kind: "none"; suggestion?: "number" | "content" };
 
 /**
- * What `type`, written on a `<list>` (matched exactly, D63.4), names (D83):
+ * What `type`, written on a `<list>` (matched exactly, TYPES-2.5), names (D83):
  * 1. a value type: `math`, `number`, `text` or `boolean`; `integer` is no
  *    type of list, suggesting `number`;
  * 2. an object tag (D46 part 2: neither a value nor content, nor a

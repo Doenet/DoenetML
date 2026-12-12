@@ -616,7 +616,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         });
 
         it(
-            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1, D45)",
+            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1)",
             { tags: principle("TYPES-1.1") },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -667,7 +667,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // A text choice is written, so `selectedValue` is a text from
                 // the start, before the case holding it is shown: the type is
                 // the DoenetML's, never the value's, and the references are made
-                // once, as texts (TYPES-1.1, D45).
+                // once, as texts (TYPES-1.1).
                 expect(await state()).eqls({
                     x: 1,
                     y: true,

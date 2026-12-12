@@ -78,7 +78,7 @@ export default class List extends Shuffle {
 
         attributes.type = {
             createPrimitiveOfType: "string",
-            // a tag name, matched exactly (D63.4); one in another case is
+            // a tag name, matched exactly (TYPES-2.5); one in another case is
             // given the tag's spelling, with a warning, for now
             valueNamesComponentType: true,
             // a value type, an object tag or `content` (D83, `listTypeNamed`

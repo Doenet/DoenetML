@@ -1309,7 +1309,7 @@ export async function normalizedDastToSerializedComponents(
     // );
 
     // The type of each property its component doesn't declare, decided from
-    // what is written (TYPES-1.1, D45), marked on the component for the checks
+    // what is written (TYPES-1.1), marked on the component for the checks
     // below and the run time. After sugar, which splits a `<tally>`'s text
     // into the values it counts.
     // An answer's responses of different types from the cases of a
