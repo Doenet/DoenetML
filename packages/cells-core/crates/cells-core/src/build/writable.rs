@@ -9,7 +9,7 @@ use super::*;
 /// The writable walk: which value slots a student's action can write. Run by
 /// define, over what expand made.
 impl SlotCells {
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     /// Per slot, whether it is a value slot a student's action can write:
     /// one a request reaches from an input that no constant flag holds.
     pub(in crate::build) fn writable_slots(&self, x: &Expanded<'_>) -> Vec<bool> {

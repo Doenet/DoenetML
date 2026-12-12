@@ -11,7 +11,7 @@ use super::*;
 /// The live walk: which slots a document must compute, backward from the
 /// outputs and what the core reads. Run by define, over what expand made.
 impl SlotCells {
-    #[cfg(feature = "testing")]
+    #[cfg(feature = "slot-records")]
     /// Per slot, whether its cell is live by this build's own walk.
     pub(in crate::build) fn live_slots(&self, x: &Expanded<'_>) -> Vec<bool> {
         let n = x.sources.len();

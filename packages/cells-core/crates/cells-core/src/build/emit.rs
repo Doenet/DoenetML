@@ -29,9 +29,9 @@ impl Emit<'_> {
         } = defined;
         // What this build's own walks find, whatever the record says: what
         // the record is checked against (`tests/live.rs`, `every_count.rs`).
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let walked_slot = slot_cells.live_slots(&self.x);
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let walked_writable = slot_cells.writable_slots(&self.x);
         // A dead class gets no cell (ADR 0019): its slots name the one dead
         // cell, unless the load asked for every cell (`LoadOptions::prune`).
@@ -105,7 +105,7 @@ impl Emit<'_> {
         let mut fold_defs = Vec::new();
         let mut outputs = Vec::with_capacity(counts[3]);
         let mut dead_defs = Vec::new();
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         let mut walked_essential_slots = Vec::new();
         for slot in SlotId::below(n) {
             let s = slot.index();
@@ -116,7 +116,7 @@ impl Emit<'_> {
                 dead_defs.push(s);
                 continue;
             }
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             if walked_writable[s] && matches!(self.x.sources[s], BuiltSource::Given(_)) {
                 let (scope, tslot, _) = self.x.slots().essential_key(SlotId::from_index(s));
                 walked_essential_slots.push((scope, tslot));
@@ -273,7 +273,7 @@ impl Emit<'_> {
         };
         let live = crate::build::Live {
             cells: live_bits(&live_slot),
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             walked: live_bits(&walked_slot),
         };
         let slot_to_cell: Vec<CellIdx> = SlotId::below(n)
@@ -530,7 +530,7 @@ impl Emit<'_> {
                 &mut cells,
             );
         }
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         // What each template slot's cell is (`Structure::slot_classes`).
         let slot_classes: Vec<_> = {
             use crate::build::structure::SlotClass;
@@ -569,7 +569,7 @@ impl Emit<'_> {
                 })
                 .collect()
         };
-        #[cfg(feature = "testing")]
+        #[cfg(feature = "slot-records")]
         // What each template slot's cell holds (`Structure::slot_types`).
         let slot_types: Vec<_> = SlotId::below(n)
             .filter(|&s| Some(slot_to_cell[s.index()]) != dead_cell)
@@ -623,11 +623,11 @@ impl Emit<'_> {
             repeats: self.x.repeats,
             copy_seeds,
             late_seeds,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             walked_essential_slots,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             slot_classes,
-            #[cfg(feature = "testing")]
+            #[cfg(feature = "slot-records")]
             slot_types,
         };
 

@@ -27,6 +27,12 @@ testing = ["dast-builder"]
 # does: what the performance gate (crates/cells-gate) builds its shapes
 # with, so it measures the core as the browser runs it, without `testing`.
 dast-builder = []
+# What each build records of its template slots for tests to read
+# (`Structure::slot_classes`, `slot_types`, `walked_essential_slots`,
+# `BuildOutput::live_cells_walked`), with the two walks of its own the
+# record is checked against: about 1.3 KB per element and two walks at
+# every emit, so only this crate's own tests turn it on.
+slot-records = ["testing"]
 
 [dev-dependencies]
-cells-core = { path = ".", features = ["testing"] }
+cells-core = { path = ".", features = ["testing", "slot-records"] }
