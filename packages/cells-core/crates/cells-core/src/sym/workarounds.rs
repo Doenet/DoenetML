@@ -139,6 +139,60 @@ fn skip_spaces(s: &[char], mut i: usize) -> usize {
     i
 }
 
+// --- Reading: a long chain overflows the stack (request 4). ---
+
+/// The most terms `text` chains at one bracket level, between commas:
+/// counted lexically, a number, a letter (the engine reads `xy` as `x·y`),
+/// a cell leaf (`cellN<i>`) or a bracketed group each one term, whatever
+/// joins them. The engine builds a sum, a product or a juxtaposition as a
+/// chain of binary nodes and recurses through it, past about 2,000 terms
+/// overflowing a 1 MB stack; the compile refuses text over
+/// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH) terms before the
+/// engine reads it (ADR 0115). The count is an upper bound: `sin(x)` is
+/// four terms.
+pub(crate) fn longest_chain(text: &str) -> usize {
+    let s: Vec<char> = text.chars().collect();
+    // The terms of the segment open at each bracket level.
+    let mut open = vec![0usize];
+    let mut longest = 0;
+    let mut i = 0;
+    while i < s.len() {
+        let c = s[i];
+        let nested = open.len() > 1;
+        let level = open.last_mut().expect("the outermost level");
+        if c.is_ascii_digit() || c == '.' {
+            *level += 1;
+            while s.get(i).is_some_and(|c| c.is_ascii_digit() || *c == '.') {
+                i += 1;
+            }
+            continue;
+        }
+        if s[i..].starts_with(&['c', 'e', 'l', 'l']) && matches!(s.get(i + 4), Some('N' | 'M')) {
+            *level += 1;
+            i += 5;
+            while s.get(i).is_some_and(char::is_ascii_digit) {
+                i += 1;
+            }
+            continue;
+        }
+        match c {
+            '(' | '[' | '{' | '\u{27e8}' => open.push(0),
+            ')' | ']' | '}' | '\u{27e9}' if nested => {
+                longest = longest.max(open.pop().expect("an open level"));
+                *open.last_mut().expect("the outermost level") += 1;
+            }
+            ',' => {
+                longest = longest.max(*level);
+                *level = 0;
+            }
+            c if c.is_alphabetic() => *level += 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    open.into_iter().fold(longest, usize::max)
+}
+
 // --- Evaluating: no value at an infinity or a pole (request 1). ---
 
 /// `e` evaluated as `f64` arithmetic, with `var` bound: the value where

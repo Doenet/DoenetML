@@ -1,0 +1,1238 @@
+S	!a
+! unexpected '"'	", "+1
+! unexpected '"'	"x^2/3
+! unexpected '$'	$(the-base) y
+! unexpected '$'	$(the-base)+y
+! unexpected '$'	$5
+! unexpected '''	'-_^
+S	( cellN0  +  cellN1 ,  cellN2 )
+S	( cellN0  +  cellN1 , 1)
+N	( cellN0  + 1)
+S	( cellN0  = 1) and true
+S	( cellN0  > 1) +  cellN1
+S	( cellN0  > 1) = 1
+S	( cellN0  and true) + 1
+S	( cellN0  cellN1  != 1) +  cellN2
+S	( cellN0  cellN1  = 1) + 1
+S	( cellN0  cellN1 ,  cellN2  cellN3 )
+! Invalid location of ')' (at 39)	( cellN0  cellN1 ,  cellN2  cellN3 +0])
+S	( cellN0  cellN1 ,  cellN2  cellN3 ,  cellN4  cellN5 )
+S	( cellN0  cellN1 , -7)
+S	( cellN0  cellN1 , 0)
+S	( cellN0  cellN1 , 1)
+S	( cellN0  cellN1 , 2)
+S	( cellN0  cellN1 ^2, 1)
+S	( cellN0  elementof {1,2}) + 1
+S	( cellN0  t^ cellN1 ,  cellN2  t^ cellN3 )
+S	( cellN0  x+1)^2
+S	( cellN0  ∉ {1,2}) + 1
+S	( cellN0 (1), 2)
+N	( cellN0 )
+N	( cellN0 ) + 1
+S	( cellN0 ) + x
+N	( cellN0 + cellN1 )/2
+S	( cellN0 + cellN1 ,  cellN2 )
+S	( cellN0 + cellN1 ,  cellN2 + cellN3 +1)
+S	( cellN0 +1, 1.5* cellN1 )
+S	( cellN0 +1, 2)
+S	( cellN0 +1, cellN1 +2)
+S	( cellN0 +10,  cellN1 )
+S	( cellN0 +2* cellN1 ,  cellN2 )
+S	( cellN0 +4,  cellN1 -1)
+! Expecting ) or ] (at 17)	( cellN0 ,  cellN1
+S	( cellN0 ,  cellN1   cellN2 )
+S	( cellN0 ,  cellN1  - 1)
+S	( cellN0 ,  cellN1  cellN2 )
+S	( cellN0 ,  cellN1  cellN2 /10 +  cellN3 )
+S	( cellN0 ,  cellN1  cellN2 /10)
+S	( cellN0 ,  cellN1 ( cellN2 ))
+S	( cellN0 ,  cellN1 )
+S	( cellN0 ,  cellN1 +1)
+S	( cellN0 ,  cellN1 ,  cellN2 )
+S	( cellN0 ,  cellN1 , 0)
+S	( cellN0 ,  cellN1 ^2)
+S	( cellN0 , - cellN1 )
+S	( cellN0 , -2)
+S	( cellN0 , 0)
+S	( cellN0 , 1)
+S	( cellN0 , 10 cellN1 )
+S	( cellN0 , 10)
+S	( cellN0 , 2 cellN1  +  cellN2 )
+S	( cellN0 , 2 cellN1 )
+S	( cellN0 , 2)
+S	( cellN0 , 2, 3)
+S	( cellN0 , 3)
+S	( cellN0 , 4)
+S	( cellN0 , 5)
+S	( cellN0 , 5sin( cellN1 ))
+S	( cellN0 , 7)
+S	( cellN0 , 7]
+S	( cellN0 , cellN1 )
+S	( cellN0 , cellN1 +2)
+S	( cellN0 , sin( cellN1 ))
+S	( cellN0 , sin(x))
+S	( cellN0 , x)
+S	( cellN0 ,0)
+S	( cellN0 ,1)
+S	( cellN0 ,2)
+S	( cellN0 ,3)
+S	( cellN0 ,3- cellN1 )
+S	( cellN0 ,5)
+S	( cellN0 ,9)
+N	( cellN0 - cellN1 )^2
+N	( cellN0 -1)/( cellN1 -1)
+S	( cellN0 -1,  cellN1 )
+S	( cellN0 ^2,  cellN1 ^2)
+S	( cellN0 ^2, cellN1 )
+S	(( cellN0 ) + 1, 7)
+N	(( cellN0 ))
+S	(( cellN0 ), 7)
+S	(((((1,2),3),4),5),6)
+S	(((1,2),(3,4)),5)
+S	(((1,2),3),4)
+S	((1,2),(3,4))
+S	((1,2,3),(4,5),[6,7],(8,9],[10,11))
+! a missing operand	() cellN0 ^2+()
+! a missing operand	() cellN0 ^2+() cellN1 +()
+! a missing operand	()x+()
+! a missing operand	()x^2+()
+! a missing operand	()x^2+()x+()
+! a missing operand	(,-1)
+! a missing operand	(,]
+S	(- cellN0 ,  cellN1 ( cellN2 ))
+N	(-1)^(3/2)
+S	(-1,-1)
+S	(-1,-2)
+S	(-1,1)
+S	(-1,2)
+S	(-1,3)
+S	(-1,4)
+S	(-1,7)
+S	(-2,-5)
+S	(-2,1)
+S	(-2,14)
+S	(-2,4)
+S	(-2,6)
+N	(-27)^(-2/3)
+N	(-3)/4
+N	(-3)^2
+S	(-3,-4)
+S	(-3,1)
+S	(-3,2)
+S	(-3,4)
+S	(-3,5)
+S	(-3.9,4.5)
+N	(-32)^(3/5)
+S	(-4, 3)
+S	(-4,-1)
+S	(-4,-1,1)
+S	(-4,10)
+S	(-4,2)
+S	(-4,7)
+S	(-4.1, 7.4)
+S	(-5,-6)
+S	(-5,0)
+S	(-5,2)
+S	(-5,6)
+S	(-5,7)
+S	(-5,9)
+S	(-6,-8)
+S	(-6,2)
+S	(-6,5)
+S	(-6,6)
+S	(-6,7)
+S	(-7,-4)
+S	(-7,5)
+S	(-7,8)
+N	(-8)^(1/3)
+S	(-8,1)
+S	(0,  cellN0 )
+S	(0, 0)
+S	(0, 1)
+S	(0,-6)
+S	(0,0)
+S	(0,1)
+S	(0,2)
+S	(0,5)
+S	(0.000000000007, 1)
+S	(0.1, 1)
+S	(0.2, 1)
+S	(0.6, 0.8)
+S	(0.7, 5.43)
+N	(1)
+S	(1+i)(1-i)
+S	(1,  cellN0  cellN1  + 2)
+S	(1,  cellN0 )
+S	(1,  cellN0 ,  cellN1 , 2)
+! Expecting ) or ] (at 7)	(1, 2
+S	(1, 2)
+! Expecting ) (at 17)	(1, 2, 3, 4]
+S	(1, 5)
+S	(1, sqrt(-1))
+S	(1,-1)
+S	(1,-7)
+S	(1,0)
+S	(1,1)
+S	(1,2)
+S	(1,2) +  cellN0  cellN1
+S	(1,2) union (3,4)
+S	(1,2) union [3,4]
+! unexpected '''	(1,2)'
+S	(1,2)+(3,4)
+S	(1,2),(3,4)
+S	(1,2)^T
+S	(1,2,3)
+S	(1,2,3,2,1)
+S	(1,2,3,4)
+S	(1,2,a)
+S	(1,2,pi)
+S	(1,2]
+S	(1,3)
+S	(1,4)
+S	(1,5)
+S	(1,6)
+S	(1,6, a)
+S	(1,d)
+N	(1- cellN0 )/0
+S	(1.2,3.4)
+S	(1.2,3.6)
+S	(1.23456, 2.34567)
+S	(1.23456,2)
+S	(1.23456,2.34567)
+S	(1.2345678,2.3456789)
+S	(1.2345678,6.7891234)
+S	(1.23456789, 2)
+S	(1/2,2)
+S	(100,0)
+S	(12,3)
+N	(2 - -1)/4
+S	(2 cellN0 +1, 3)
+S	(2 cellN0 +1,1)
+S	(2 cellN0 , -4)
+S	(2+3i)/(3+i)
+S	(2,  cellN0 )
+S	(2, -1.8)
+S	(2, 3)
+S	(2,-3)
+S	(2,0)
+S	(2,1)
+S	(2,2)
+S	(2,3)
+S	(2,3,4)
+S	(2,4)
+S	(2,5)
+S	(2,7)
+S	(2.5, 1)
+S	(2.5,6)
+S	(200,0)
+N	(27)^(-2/3)
+S	(2x-3)(4-x) + sin(x)^2+cos(x)^2
+N	(3)
+S	(3,  cellN0 )
+S	(3, 0)
+S	(3, 1)
+S	(3, 1, 3)
+S	(3, 2 cellN0 +1)
+S	(3, 4)
+S	(3, 5.8)
+S	(3,-4)
+S	(3,0)
+S	(3,1)
+S	(3,2)
+S	(3,2,1)
+S	(3,3)
+S	(3,4)
+S	(3,4) + 2(1,-1)
+S	(3,4,5)
+S	(3,4]
+S	(3,5)
+S	(3,5,6)
+S	(3,6)
+S	(3,7)
+S	(3- cellN0 ,  cellN1 )
+S	(300,0)
+N	(32)^(3/5)
+S	(32.252609, 0.0672854, 5)
+S	(34.245023482352345, 245.23823402358234234)
+S	(4, 3)
+S	(4, 4)
+S	(4,-4)
+S	(4,-5)
+S	(4,1)
+S	(4,2)
+S	(4,3.99)
+S	(4,4)
+S	(4,4,7)
+S	(4,5)
+S	(4,5,6)
+S	(4,6)
+S	(4,7)
+S	(4.6,2.1)
+S	(4.9, -1.1)
+N	(5)
+S	(5,-4)
+S	(5,0)
+S	(5,1)
+S	(5,2)
+S	(5,3)
+S	(5,4)
+S	(5,5)
+S	(5,6)
+S	(5,6,7)
+S	(5,6]
+S	(5.3,6.2)
+S	(5.4, 5.3)
+S	(50, 0.5)
+S	(5t^3,3t^5)
+S	(6, 7)
+S	(6,-14)
+S	(6,1)
+S	(6,3)
+S	(6,5)
+S	(6,7)
+S	(6.1,7.6)
+S	(6.8, 9.1)
+N	(7)
+S	(7+f,3+g)
+S	(7, 7)
+S	(7,-1)
+S	(7,-1,5,x)
+S	(7,-2)
+S	(7,-3)
+S	(7,-4)
+S	(7,-5)
+S	(7,-8)
+S	(7,0)
+S	(7,1)
+S	(7,2)
+S	(7,3)
+S	(7,3,3,1,5)
+S	(7,7)
+S	(7,8)
+S	(7,8,9)
+S	(7.8912345,-1.2345678)
+S	(7.8912345,3.4567891)
+N	(8)^(1/3)
+S	(8,-1)
+S	(8,-6)
+S	(8,1)
+S	(8,2)
+S	(8,9)
+S	(9,0)
+S	(9,10)
+S	(9,3)
+S	(9,9)
+! Expecting ) (at 16)	([ cellN0 , 7)
+! unexpected '\'	(\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}, 5)
+S	(a+bi)(a-bi)
+S	(a+bi)(c+di)
+S	(a+c,b+d)
+S	(a,2,3)
+S	(a,b)
+! unexpected '''	(a,b)'
+S	(a,b)^T
+S	(a,b,c)
+S	(a,b,c)^T
+S	(a_2 b_2.1,b^2/c^2.1)
+S	(ac,bc)
+S	(c,2)
+S	(c,d)
+S	(cos( cellN0  pi/2), sin( cellN1  pi/2))
+S	(cos( cellN0 ), sin( cellN1 ))
+S	(e,f)
+S	(f(a)-g(b))(x)
+S	(f(a)-g(f))(x)
+S	(f(b)-g(a))(-x)
+S	(f(g)-g(a))(-x)
+S	(f^3(a)-g^2(b))(x)
+S	(f_3(a)-g_2(b))(x)
+S	(g(b)-f(a))(-x)
+S	(g(f)-f(a))(-x)
+S	(g,h)
+S	(g,h,i)
+S	(g^2(b)-f^3(a))(-x)
+S	(g^3(b)-f^2(a))(-x)
+S	(g_2(b)-f_3(a))(-x)
+S	(g_3(b)-f_2(a))(-x)
+S	(i,j)
+S	(j,k,l)
+S	(k,l)
+S	(log(32x+c), 42)
+S	(not a) = b
+S	(sqrt(-1), 1)
+S	(x+1)^2+x
+S	(x, y)
+S	(x,1)
+S	(x,2)
+S	(x,x^2)
+S	(x,y)
+S	(x,y,z)
+S	(x- cellN0 )(x+ cellN1 )
+S	(x-3)(2x+4)
+S	(x-3)(2x+4) - (3x+5)(7-x)
+S	(x^2, x^3)
+S	(⟨1,2,3⟩,⟨4,5⟩,[6,7],(8,9],[10,11))
+! Invalid location of ')' (at 1)	)
+N	+ cellN0
+S	+++
+N	+1
+S	-
+S	- ((q t)/(3 s ))
+N	- cellN0
+N	-(2* cellN0  * cellN1  * cellN2  + cellN3  * cellN4  *( cellN5  + cellN6  )+ cel
+N	-0
+N	-0 - 0
+N	-0.9
+N	-0/0
+N	-1
+N	-1/((-1)(-0))
+N	-1/((-1)(0))
+N	-1/((0)(-1))
+N	-1/(-0)
+N	-1/0
+N	-10
+N	-1200
+N	-135
+N	-17
+S	-1i
+N	-2
+N	-2/-0
+N	-2/3
+N	-20
+N	-3
+N	-3-4
+N	-3/0
+N	-3/4
+N	-4
+N	-4/-0
+N	-4/0
+N	-4/5
+N	-5
+S	-5 *e^(-t)
+S	-5 *exp(-t)
+N	-55.3
+S	-5e^(-t)
+S	-5x
+N	-6
+N	-6/-0
+N	-7
+N	-8
+N	-8/0
+N	-81
+N	-9
+N	-99
+N	-Infinity
+S	-i
+N	-pi
+! a missing operand	/
+! a missing operand	/a
+N	0
+N	0 + -0
+N	0 - - 0
+N	0 - 0
+! unexpected '"'	0">1
+! unexpected '"'	0">xy
+N	0*Infinity
+S	0+i
+S	0-i
+N	0.000000000000000000006
+N	0.000000000000000015382487
+N	0.00000000000000052523
+N	0.000000000000005
+N	0.000000000000005023481340324
+N	0.00000000000001234
+S	0.000000000007 x^2
+N	0.000000123
+N	0.0001
+N	0.0002
+N	0.0023823402358234234
+N	0.1
+N	0.1 + 0.2
+N	0.2
+N	0.28
+S	0.3004 x + 4pi
+N	0.35
+N	0.42
+N	0.5
+N	0.5  cellN0  cellN1
+N	0.5 ( cellN0  cellN1  -  cellN2  cellN3 )
+N	0.8
+N	0.9
+N	0.98765
+N	0/0
+N	0^0
+N	1
+N	1  cellN0
+N	1 +  cellN0
+N	1 +  cellN0  cellN1
+N	1 + 1
+S	1 > 2
+N	1+1
+S	1+2x
+N	1+3
+S	1, 2
+S	1,000
+S	1,2
+S	1,2,3,4,5
+N	1-1
+N	1.0000000000000002
+N	1.00000000000005
+N	1.0000000000001
+N	1.001
+N	1.23
+N	1.234
+N	1.2345
+N	1.23456
+N	1.234567
+N	1.23456789
+S	1.3 x + 4pi
+N	1.41421356
+N	1.5
+S	1.5E308
+N	1/ cellN0
+N	1/( cellN0 -1)
+N	1/((-0)(-1))
+N	1/((-1)(-0))
+N	1/((-1)(0))
+N	1/((0)(-1))
+N	1/(-0)
+N	1/(-1(-0))
+N	1/(-1(0))
+S	1/-i
+N	1/0
+N	1/2
+N	1/3
+S	1/3 + 0 y
+N	1/4
+S	1/i
+N	10
+N	10 cellN0
+N	10 cellN0 + cellN1
+N	100
+N	100 cellN0 +10 cellN1 + cellN2
+N	1000
+N	100000
+N	1001
+N	100100
+N	1021
+N	1033
+N	1039
+N	1064
+S	10e^(3y)
+N	11
+N	12
+N	120
+N	123456789012345678901234
+N	13
+N	135
+N	16
+N	162.1*10^(-3)
+N	17
+N	18
+N	180
+S	1E308
+N	1^Infinity
+S	1e308
+S	1i
+S	1x-0y+-3s
+S	1x^2+2-0x^2+3+x^2+3x^2+7+4
+S	1x^2-3 +0x^2 + 4 -2x^2-3 + 5x^2
+N	2
+N	2  cellN0
+N	2 +  cellN0
+S	2 > 1
+N	2 cellN0
+N	2 cellN0  - 3 cellN1
+N	2 cellN0 +1
+S	2 lambda^2
+S	2(1-x)(1+x)(-2)
+S	2(2,-3)+(3,4)
+S	2+
+! a missing operand	2+()
+! a missing operand	2+()+5
+S	2+0i
+! a missing operand	2+2+
+S	2+3i
+S	2, 3
+N	2.3456
+N	2.34567
+N	2.4
+N	2.5
+N	2.6
+N	2.7182818
+N	2.718281828
+N	2.8392634947
+N	2/3
+S	2/3 +  cellN0  x/4
+N	20
+N	20/ cellN0
+N	2000000000000000000000
+S	2000000000000000000000 x^2
+N	21
+N	22
+N	234234823.34235235324
+N	2345.1535268
+N	25
+! unexpected '%'	25%
+N	25236501.35
+! unexpected '\'	25\\%
+N	2E+3
+S	2E3
+S	2i
+S	2x
+S	2x + (1E-13)y
+S	2x + (1E-15)y
+S	2x-x
+S	2x^1y^23+z^456-a^(7+8-90)
+! unexpected '_'	2x_1y_23+z_456-a_(7+8-90)
+! unexpected '_'	2x_\\operatorname{x2}
+S	2x_x2
+! unexpected '_'	2x_{x2}
+N	3
+N	3 cellN0
+N	3 cellN0  cellN1
+N	3 cellN0 -1
+N	3 cellN0 -2
+N	3+1
+N	3+4
+S	3+4i
+S	3+i
+S	3.123456x
+N	3.14159
+N	3.14159265
+N	3.45678
+N	3.456789
+N	3.52343
+S	3/(1+e^(-x/2))
+N	3/-0
+N	3/0
+S	3/4 + (-1)/2i
+S	3/4 - 1/2i
+N	30
+N	300
+S	31.3835205397397634 x + 4pi
+N	34.9
+N	35203423.02352343201
+N	36.7
+N	3^2
+S	3^x2
+S	3i
+S	3x
+S	3y
+N	4
+N	4 - 0
+S	4 - 2 t^2
+N	4 cellN0  cellN1
+N	4.5
+N	4/-0
+N	4/0
+N	40
+N	400
+N	41
+S	4E3
+N	5
+N	5 cellN0  cellN1
+S	5+ cellN0  i
+S	5+0i
+S	5+1i
+S	5+2i
+S	5+i
+N	5-2
+N	5-4
+N	5.123456
+N	5.4285023408250342
+N	5.4321
+N	5/0
+N	50
+! unexpected '%'	50%
+N	503
+N	54
+N	55.3
+N	55.3252326
+N	5E-324
+N	5e-324
+S	5x
+N	6
+N	6+2
+S	6-1i
+N	6/2
+S	60 deg
+! unexpected '\'	60^{\\circ}
+N	62.1
+N	621802.3520303639164826281
+N	63
+S	6x^2 -3x +8x-4 + (2x-3)(4-x)
+N	7
+N	7.123456
+N	70
+N	78
+N	7e-12
+N	8
+N	8.5203845251
+N	8.5203845251+582342.423835237238
+! a missing operand	8/
+N	8/2
+N	80
+N	81
+N	9
+N	90
+N	99
+! unexpected '@'	@
+! unexpected '\'	A \\cup B
+S	A union B
+S	A/b
+S	AAA b + b
+N	Infinity
+S	Infinity i
+N	Infinity+Infinity
+N	Infinity-Infinity
+N	Infinity/Infinity
+N	Infinity^0
+S	NaN
+S	P/3
+S	[ cellN0 , 7)
+S	[0, 1)
+S	[1, 2)
+! Expecting ] (at 13)	[1, 2, 7)
+S	[1, 2, 7]
+S	[1, 7)
+S	[1,2)
+S	[1,2,3]
+S	[1,2]
+S	[3,4]
+S	[5,6)
+S	[5,6]
+! a missing operand	[{}, 2)
+! unexpected '\'	\\$5
+! unexpected '\'	\\Im((2-4i)(3-i))
+! unexpected '\'	\\Im(2-4i)
+! unexpected '\'	\\Re((2-4i)(3-i))
+! unexpected '\'	\\Re(2-4i)
+! unexpected '\'	\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}a&b\\\\c&d\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}e\\\\f\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}g&h\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}i\\\\j\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}k\\\\l\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}m&n\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}n&o\\\\p&q\\end{bmatrix}
+! unexpected '\'	\\begin{bmatrix}o&p\\end{bmatrix}
+! unexpected '\'	\\begin{matrix}\\\\ & 3\\end{matrix}
+! unexpected '\'	\\begin{matrix}a & b\\\\c & d\\end{matrix}
+! unexpected '\'	\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1 & 6\\\\ 4 & 7\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1 & 6\\\\ 7 & 8\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1 & 6\\\\ 8 & 7\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1 & 8\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1\\\\8\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}1\\end{pmatrix}
+! unexpected '\'	\\begin{pmatrix}5 & 6\\\\ 7 & 8\\end{pmatrix}
+! unexpected '\'	\\exists x \\in A \\cup B
+! unexpected '\'	\\exists x \\in B \\cup A
+! unexpected '\'	\\forall x \\in A \\cap B
+! unexpected '\'	\\forall x \\in B \\cap A
+! unexpected '\'	\\frac{ cellN0 }{2}
+! unexpected '\'	\\frac{( cellN0 )}{2}
+! unexpected '\'	\\frac{1}{2}, 3
+! unexpected '\'	\\frac{1}{3}
+! unexpected '\'	\\frac{1}{5}
+! unexpected '\'	\\frac{\\partial f}{\\partial x}
+! unexpected '\'	\\frac{x}{z}
+! unexpected '\'	\\infty i
+! unexpected '\'	\\int f(x) dx
+! unexpected '\'	\\int x\\,dx
+! unexpected '\'	\\int_a^b f(x) dx
+! unexpected '\'	\\langle  cellN0  \\rangle
+! unexpected '\'	\\langle  cellN0  \\rangle +  cellN1
+! unexpected '\'	\\langle  cellN0 , 7 \\rangle
+! unexpected '\'	\\langle 1, 2 \\rangle
+! unexpected '\'	\\langle 5,6\\rangle
+! unexpected '\'	\\langle 8,9 \\rangle
+! unexpected '\'	\\langle a+c,b+d\\rangle
+! unexpected '\'	\\langle a,b\\rangle
+! unexpected '\'	\\langle ac,bc\\rangle
+! unexpected '\'	\\lceil  cellN0 / cellN1  \\rceil
+! unexpected '\'	\\lceil -6999.999999999999 \\rceil
+! unexpected '\'	\\lceil \\log(31.1) \\rceil
+! unexpected '\'	\\left( cellN0 \\right)
+! unexpected '\'	\\left(0, 1\\right)
+! unexpected '\'	\\left(1, 2\\right)
+! unexpected '\'	\\left(1,2\\right)
+! unexpected '\'	\\left(1,2\\right), 3
+! unexpected '\'	\\left(7,  cellN0 \\right)
+! unexpected '\'	\\left[ cellN0 \\right]
+! unexpected '\'	\\left[1, 2, 7\\right)
+! unexpected '\'	\\left\\langle  cellN0  \\right\\rangle
+! unexpected '\'	\\left\\langle  cellN0 , 7 \\right\\rangle
+! unexpected '\'	\\left\\{ \\right\\}
+! unexpected '\'	\\left\\{ cellN0 , 7\\right\\}
+! unexpected '\'	\\left\\{ cellN0 \\right\\}
+! unexpected '\'	\\lfloor  cellN0 / cellN1  \\rfloor
+! unexpected '\'	\\lfloor 3.999999999999999 \\rfloor
+! unexpected '\'	\\lfloor 55.3252326 \\rfloor
+! unexpected '\'	\\lnot a
+! unexpected '\'	\\neg a
+! unexpected '\'	\\operatorname{x2}_2x
+! unexpected '\'	\\operatorname{xyx}
+! unexpected '\'	\\operatorname{xyz}
+! unexpected '\'	\\operatorname{xy} \\operatorname{uv} x2y 2x x2
+! unexpected '\'	\\operatorname{xy}_\\operatorname{uv}
+! unexpected '\'	\\overline{AB}
+! unexpected '\'	\\pm \\sqrt{x}
+! unexpected '\'	\\sin(v)
+! unexpected '\'	\\sqrt[3]{-24x^6}
+! unexpected '\'	\\sqrt[6]{128x^6}
+! unexpected '\'	\\vec{a}
+! unexpected '\'	\\{ cellN0 , 7\\}
+! unexpected '\'	\\{ cellN0 \\}
+! unexpected '\'	\\{1, 2\\}
+! unexpected '\'	\\{1,2\\}
+! unexpected '\'	\\{1,2\\}, 3
+! unexpected '\'	\\{35203423.02352343201, \\{\\}\\}
+! unexpected '\'	\\{\\}
+! unexpected '_'	_6^14C
+! unexpected '`'	`y`
+S	a
+S	a = (not b)
+S	a = not b
+! unexpected '\'	a \\Leftarrow b
+! unexpected '\'	a \\Leftrightarrow b
+! unexpected '\'	a \\Longleftarrow b
+! unexpected '\'	a \\Longleftrightarrow b
+! unexpected '\'	a \\Longrightarrow b
+! unexpected '\'	a \\Rightarrow b
+! unexpected '\'	a \\gets b
+! unexpected '\'	a \\iff b
+! unexpected '\'	a \\impliedby b
+! unexpected '\'	a \\implies b
+! unexpected '\'	a \\leftarrow b
+! unexpected '\'	a \\leftrightarrow b
+! unexpected '\'	a \\longleftarrow b
+! unexpected '\'	a \\longleftrightarrow b
+! unexpected '\'	a \\longrightarrow b
+! unexpected '\'	a \\pm b
+! unexpected '\'	a \\rightarrow b
+! unexpected '\'	a \\to b
+S	a iff b
+S	a impliedby b
+S	a implies b
+S	a leftarrow b
+S	a leftrightarrow b
+S	a rightarrow b
+! unexpected '±'	a ± b
+! unexpected '←'	a ← b
+! unexpected '→'	a → b
+! unexpected '↔'	a ↔ b
+! unexpected '⇐'	a ⇐ b
+! unexpected '⇒'	a ⇒ b
+! unexpected '⇔'	a ⇔ b
+! unexpected '⟵'	a ⟵ b
+! unexpected '⟶'	a ⟶ b
+! unexpected '⟷'	a ⟷ b
+! unexpected '⟸'	a ⟸ b
+! unexpected '⟹'	a ⟹ b
+! unexpected '⟺'	a ⟺ b
+S	a,b,c,d,e
+S	a/B
+S	a/b
+S	a^2 - b_2
+N	abs( cellN0  -  cellN1 )
+N	abs( cellN0 - cellN1 )
+S	aibici
+S	alpha+x^2
+S	angle ABC
+S	angle(A,B,C)
+S	ax+847.29418392+5y
+S	b
+S	b(x)
+S	b,c,d
+S	bc
+S	beta
+S	c
+S	c(a,b)
+S	ca
+S	cbrt(32 x^2 y^5)
+S	cbrt(x^3)
+N	ceil -6999.999999999999
+N	ceil( cellN0 / cellN1 )
+N	ceil(log(31.1))
+N	cellN0
+N	cellN0   cellN1
+N	cellN0   cellN1  cellN2  +  cellN3
+S	cellN0  != true
+S	cellN0  != x
+N	cellN0  ( cellN1 )^2 +  cellN2  ( cellN3 )
+N	cellN0  * 12
+N	cellN0  *( cellN1  + cellN2  )+ cellN3  *( cellN4  + cellN5  )+ cellN6  *( cellN
+N	cellN0  **3/27 +  cellN1  **2/4
+N	cellN0  +  cellN1
+N	cellN0  +  cellN1  cellN2
+N	cellN0  + 0.1
+N	cellN0  + 1
+S	cellN0  + 1 = 2
+N	cellN0  + 2
+N	cellN0  + 3
+N	cellN0  + 3 cellN1
+S	cellN0  + True
+S	cellN0  + sin(x)
+S	cellN0  + t r u e
+N	cellN0  -  cellN1
+N	cellN0  - 0.1
+S	cellN0  - h
+N	cellN0  /(3*( cellN1  /2 + sqrt( cellN2  ))**(1/3)) - ( cellN3  /2 + sqrt( cellN
+N	cellN0  2
+N	cellN0  3
+N	cellN0  4
+N	cellN0  5
+N	cellN0  6
+N	cellN0  7
+N	cellN0  8
+N	cellN0  9
+S	cellN0  = 0
+S	cellN0  = 1
+S	cellN0  = 5
+S	cellN0  = true
+S	cellN0  > 0
+S	cellN0  and not  cellN1
+N	cellN0  cellN1
+S	cellN0  cellN1  != x
+N	cellN0  cellN1  +  cellN2
+N	cellN0  cellN1  +  cellN2  cellN3
+N	cellN0  cellN1  + 1
+S	cellN0  cellN1  = 1
+N	cellN0  cellN1  cellN2
+N	cellN0  cellN1  cellN2  cellN3  cellN4  cellN5
+N	cellN0  cellN1 (2)
+N	cellN0  cellN1 *0.01
+N	cellN0  cellN1 +10
+! Invalid location of ']' (at 19)	cellN0  cellN1 +1]
+! Invalid location of ']' (at 23)	cellN0  cellN1 -1+1]
+! Invalid location of ']' (at 19)	cellN0  cellN1 -1]
+! unexpected '.'	cellN0  cellN1 -1].m + 1
+S	cellN0  elementof {1,2}
+S	cellN0  m
+S	cellN0  notelementof {1,2}
+N	cellN0  sin( cellN1  cellN2  +  cellN3 )
+S	cellN0  x
+S	cellN0  x +  cellN1
+S	cellN0  x +  cellN1  cellN2  +  cellN3
+S	cellN0  x^2 +  cellN1
+S	cellN0  x^2 +  cellN1  x +  cellN2
+! unexpected '…'	cellN0  …
+N	cellN0 ( cellN1  cellN2 )
+N	cellN0 ( cellN1 ( cellN2 -1+ cellN3 ))* cellN4
+N	cellN0 ( cellN1 )
+N	cellN0 ( cellN1 ) +  cellN2
+N	cellN0 ( cellN1 )+1
+S	cellN0 ( cellN1 , 2) +  cellN2 (1,  cellN3 )
+N	cellN0 ( cellN1 -1+ cellN2 )
+S	cellN0 ((2,3))
+! a missing operand	cellN0 ()
+N	cellN0 (-8)
+N	cellN0 (1)
+S	cellN0 (1, 2)
+S	cellN0 (1,2)
+S	cellN0 (1,2,3)
+N	cellN0 (1.2)
+N	cellN0 (10)
+N	cellN0 (2)
+N	cellN0 (2)+1
+S	cellN0 (2, 3)
+S	cellN0 (2,3)
+N	cellN0 (3)
+S	cellN0 (3,1)
+S	cellN0 (3,4)
+S	cellN0 (5,2)
+N	cellN0 (50)
+S	cellN0 (x)
+S	cellN0 (x)+1
+S	cellN0 (x)+y
+S	cellN0 (y)
+N	cellN0 *1.23456
+N	cellN0 *10^( cellN1 -1)
+N	cellN0 *4
+N	cellN0 *40
+S	cellN0 +
+N	cellN0 + cellN1
+N	cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5
+N	cellN0 + cellN1 +2
+N	cellN0 +0.123456
+N	cellN0 +1
+N	cellN0 +10
+N	cellN0 +2
+N	cellN0 +2 cellN1
+N	cellN0 +3
+N	cellN0 +4
+N	cellN0 +5
+N	cellN0 +6
+N	cellN0 +7
+S	cellN0 +m cellN1
+S	cellN0 +y
+S	cellN0 , 1
+S	cellN0 , 2
+N	cellN0 - cellN1
+N	cellN0 - cellN1 - cellN2 - cellN3
+N	cellN0 -1
+N	cellN0 / cellN1
+N	cellN0 /( cellN1 -1)
+S	cellN0 /(1+e^(-x/ cellN1 ))
+N	cellN0 /12
+N	cellN0 /3
+S	cellN0 /3 x
+N	cellN0 /4
+! unexpected ':'	cellN0 : cellN1 ^2
+N	cellN0 ^2
+N	cellN0 ^2+ cellN1
+N	cellN0 ^3
+N	cellN0 ^4
+N	cellN0 ^5
+N	cellN0 ^6
+N	cellN0 ^7
+N	cellN0 ^8
+N	cellN0 ^9
+S	cos(pi x)
+S	cos(x)
+S	count( cellN0  cellN1  cellN2 )
+S	count( cellN0 )
+S	count( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+S	count( cellN0 , cellN1 , cellN2 )
+S	count(3 17 5-4)
+S	count(3,17,5-4)
+S	count([3,17,5-4])
+S	d
+N	e
+S	e,f
+S	e^(-x^2)
+S	exists x elementof A union B
+S	exists x elementof B union A
+N	exp(20) pi
+S	exp(3 pi i/2)
+S	exp(pi i/2)
+S	f
+S	f( cellN0 )
+S	f(1, 2)
+S	f(x)
+S	f(x)+g(y,z)+h(q)
+S	f(x)+m(x)
+S	f(x, y)
+S	false + 2
+N	floor 3.999999999999999
+N	floor( cellN0 / cellN1 )
+N	floor(55.3252326)
+S	forall x elementof A intersect B
+S	forall x elementof B intersect A
+S	g
+S	g( cellN0 )
+S	g(t)
+S	g(x)
+S	h
+S	h(x)
+S	h(z)
+S	hello
+S	hi
+S	i
+S	i^2
+S	i^3
+S	i^4
+S	im((2-4i)(3-i))
+S	im(2-4i)
+S	int dx f(x)
+S	int dxdy f(x,y)
+S	int f(x) dx
+S	int f(x,y) dxdy
+S	int_a dx f(x)
+S	int_a f(x) dx
+S	int_a^b dx f(x)
+S	int_a^b f(x) dx
+S	lambda^2
+S	linesegment(A,B)
+N	log(0.5/0.3)
+S	m cellN0
+S	m cellN0 + cellN1 *n
+S	m/2
+! max does not take 1 arguments	max( cellN0  cellN1  cellN2 )
+! max does not take 1 arguments	max( cellN0 )
+N	max( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+N	max( cellN0 , cellN1 , cellN2 )
+! max does not take 1 arguments	max(3 17 5-4)
+N	max(3,17,5-4)
+S	mean( cellN0  cellN1  cellN2 )
+S	mean( cellN0 )
+S	mean( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+S	mean( cellN0 , cellN1 , cellN2 )
+S	mean(3 17 5-4)
+S	mean(3,17,5-4)
+! min does not take 1 arguments	min( cellN0  cellN1  cellN2 )
+! min does not take 1 arguments	min( cellN0 )
+N	min( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+N	min( cellN0 , cellN1 , cellN2 )
+! min does not take 1 arguments	min(3 17 5-4)
+N	min(3,17,5-4)
+S	mod( cellN0 )
+S	mod( cellN0 , 2)
+S	mod( cellN0 , 3)
+S	mod( cellN0 , cellN1 )
+S	mod(17,3)
+S	not  cellN0  cellN1
+S	not (a = b)
+S	not a
+S	not a = b
+S	nthroot(32 x^2 y^5, 4)
+S	nthroot(a^(7) b^(6) c^(28), 5)
+S	nthroot(x^5, 5)
+S	p
+N	pi
+S	pi((y+2)(y-1))^2
+S	pi(y+2)^2(y-1)^2
+S	pi+e i
+N	pi/2
+N	pi/3
+S	prod( cellN0  cellN1  cellN2 )
+S	prod( cellN0 )
+S	prod( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+S	prod( cellN0 , cellN1 , cellN2 )
+S	prod(3 17 5-4)
+S	prod(3,17,5-4)
+S	q
+S	q^2 sin(pi q/2)/100
+S	r
+S	re((2-4i)(3-i))
+S	re(2-4i)
+N	round(min(0.8 cellN0 ,  cellN1 ))
+N	round(min(0.9 cellN0 - cellN1 ,  cellN2 ))
+N	round(min(0.95 cellN0 - cellN1 - cellN2 ,  cellN3 ))
+S	s
+N	sin( cellN0  cellN1 )
+N	sin(2 cellN0 ) +  cellN1
+N	sin(2)
+S	sin(55.3252326 x)
+S	sin(90 deg)
+S	sin(pi x)
+S	sin(x)
+S	sin(x+y^2)z
+S	sin(x_1+x_2^2)x_3
+N	sqrt(-1)
+N	sqrt(-4)
+N	sqrt(2)
+N	sqrt(3)
+S	sqrt(32 x^2 y^5)
+N	sqrt(40)
+S	sqrt(x^2)
+S	sqrt(x^4)
+S	std( cellN0  cellN1  cellN2 )
+S	std( cellN0 )
+S	std( cellN0 , cellN1 , cellN2 )
+S	std(13 25 5-4)
+S	std(13,25,5-4)
+S	sum( cellN0  cellN1  cellN2 )
+S	sum( cellN0 )
+S	sum( cellN0 ) + sum( cellN1 )
+S	sum( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
+S	sum( cellN0 , cellN1 , cellN2 )
+S	sum(3 17 5-4)
+S	sum(3,17,5-4)
+S	t
+S	t=4
+S	t^2
+S	true
+S	u
+S	v
+! unexpected '\'	v \\parallel u
+! unexpected '\'	v \\perp u
+S	v parallel u
+S	v perp u
+! unexpected '\'	v^\\perp
+S	v^perp
+S	variance( cellN0  cellN1  cellN2 )
+S	variance( cellN0 )
+S	variance( cellN0 ,  cellN1 ,  cellN2 , 13)
+S	variance( cellN0 ,  cellN1 , 13,  cellN2 )
+S	variance( cellN0 , cellN1 , cellN2 )
+S	variance(3 17 5-4)
+S	variance(3,17,5-4)
+S	vec a
+S	w
+S	x
+S	x + 1
+S	x + x
+! unexpected '＿'	x + ＿
+S	x +x
+S	x < y
+! a missing operand	x <= y
+! unexpected '\'	x \\le y
+! unexpected '\'	x \\lt y
+S	x+ cellN0
+S	x+1
+S	x+3y
+S	x+x
+S	x+x+x
+S	x+y
+S	x+y+z
+S	x+y-3+ cellN0
+S	x-3+ cellN0
+S	x-x+1
+S	x-x+3
+S	x/y
+S	x2
+S	x2_2x
+S	x=1, y=2
+S	x>y
+S	x^ cellN0
+! a missing operand	x^() + /2
+S	x^2
+S	x^2 + 2x + 1
+S	x^2+alpha + x/alpha
+S	x^2/2
+S	x^3
+S	x^4
+! unexpected '_'	x_{1, 2}
+S	xy
+! unexpected '\'	xy uv \\operatorname{x2y} 2x \\operatorname{x2}
+S	xy uv x2y 2x x2
+S	xy_uv
+S	xyx
+S	xyz
+S	y
+S	y+1
+S	y+y
+S	y/z
+S	y=2x
+S	y=x
+S	yz
+S	z
+S	z+z
+S	zx
+S	{ cellN0 , 7}
+S	{ cellN0 , cellN1 , cellN2 , cellN3 }
+S	{ cellN0 }
+! a missing operand	{ }
+S	{( cellN0 )}
+S	{1, 2}
+S	{1,2,3,2,1}
+S	{1,2,3}
+S	{1,2}
+! a missing operand	{35203423.02352343201, {}}
+S	{5,6}
+S	{x+x, y/2}
+! a missing operand	{x, {}}
+! a missing operand	{}
+! unexpected '±'	±sqrt(x)
+! unexpected '∂'	∂f/∂x
+S	⟨ cellN0 ,  cellN1 ⟩
+S	⟨ cellN0 , 7⟩
+S	⟨ cellN0 , x⟩
+N	⟨ cellN0 ⟩
+S	⟨1, 2⟩
+S	⟨1,2⟩
+! unexpected '''	⟨1,2⟩'
+S	⟨1,2⟩^T
+S	⟨5,6⟩
+S	⟨a,b,c⟩
+S	⟨a,b⟩
+! unexpected '''	⟨a,b⟩'
+S	⟨a,b⟩^T
+S	⟨p,q⟩
+S	⟨r,s,t⟩
+S	⟨⟨ cellN0 ⟩, 7⟩
+! unexpected '＿'	＿

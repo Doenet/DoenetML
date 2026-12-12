@@ -1,0 +1,300 @@
+//! Math text parsed by the symbolic engine and lowered into the parse arena
+//! (ADR 0115): the compile's one reading of math text.
+//!
+//! The text's tokens are spelled as the engine reads them, each `$ref` its
+//! leaf (`cellN<plan>`), parsed by math-expressions' text parser, and the
+//! engine's expression lowered node by node into the [`Arena`]. A sum or
+//! product of several terms becomes the chain of binary operators the
+//! numeric lowering and its inverses read; what the arena has no node for
+//! (a relation, logic, a call to another function) is
+//! [`Expr::Written`], symbolic, which the engine reads from the text.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use math_expressions as me;
+use me::{MathConst, TextToAst};
+
+use super::RefId;
+use super::expr::{Arena, Expr, ExprId, Func, Token, spelled, too_deep};
+use crate::limits::MAX_MATH_DEPTH;
+use crate::sym::engine::{compile_text_options, has_blank, leaf_of};
+use crate::sym::workarounds::{longest_chain, regroup_powers};
+
+thread_local! {
+    /// The engine's parser the compile reads math text with: building one
+    /// costs several parses (ADR 0115), so a thread keeps one.
+    static PARSER: RefCell<TextToAst> = RefCell::new(TextToAst::new(compile_text_options()));
+    /// What the engine parsed each text to, the text spelled with its
+    /// references numbered by where they first appear (`cellN0 + 1`): a
+    /// repeat's or a generated document's elements write the same text
+    /// over other references (`$c3 + 1`, `$c4 + 1`), parsed once.
+    static PARSED: RefCell<HashMap<String, Result<me::Expr, String>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// How many texts [`PARSED`] holds before it starts over.
+const PARSED_TEXTS: usize = 4096;
+
+/// The symbol the engine spells the blank as: no text at all.
+const BLANK: &str = "\u{ff3f}";
+
+/// `toks` parsed by the engine into `arena`, or why not: the one parse of
+/// math text (ADR 0115). No text at all is the blank expression; text the
+/// engine reads only by filling in a missing operand (`2 + * 3`, `x^()`)
+/// is refused, as is text the tokenizer did not read ([`Token::Opaque`]),
+/// which only a `<math>`'s own text hands to the engine whole (ADR 0083).
+pub(crate) fn parse(toks: &[Token], arena: &mut Arena<RefId>) -> Result<ExprId, String> {
+    let _s = crate::trace::tally("parse");
+    // No text at all (`<math/>`, an `<answer>` with only an input): the
+    // blank expression, a symbol the engine spells `＿`.
+    if toks.is_empty() {
+        return Ok(arena.push(Expr::Sym(BLANK.into())));
+    }
+    if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
+        return Err(reason.clone());
+    }
+    // The references numbered by where they first appear.
+    let mut refs: Vec<RefId> = Vec::new();
+    let numbered: Vec<Token> = toks
+        .iter()
+        .map(|t| match t {
+            Token::Cell(r) => {
+                let k = refs.iter().position(|x| x == r).unwrap_or_else(|| {
+                    refs.push(*r);
+                    refs.len() - 1
+                });
+                Token::Cell(RefId::from_index(k))
+            }
+            t => t.clone(),
+        })
+        .collect();
+    let text = spelled(&numbered);
+    PARSED.with(|parsed| {
+        let mut parsed = parsed.borrow_mut();
+        if !parsed.contains_key(&text) {
+            if parsed.len() >= PARSED_TEXTS {
+                parsed.clear();
+            }
+            let e = engine_parse(&text);
+            parsed.insert(text.clone(), e);
+        }
+        let e = parsed[&text].as_ref().map_err(String::clone)?;
+        let mut lower = Lower {
+            base: arena.nodes.len(),
+            arena,
+            refs: &refs,
+            depths: Vec::new(),
+        };
+        lower.expr(e)
+    })
+}
+
+/// Spelled math text as the engine parses it, flattened: a sum or product
+/// one node of its terms.
+fn engine_parse(text: &str) -> Result<me::Expr, String> {
+    // The engine recurses through a long chain of terms (request 4).
+    if longest_chain(text) > MAX_MATH_DEPTH {
+        return Err(too_deep(MAX_MATH_DEPTH));
+    }
+    let e = PARSER
+        .with(|p| p.borrow_mut().convert(&regroup_powers(text)))
+        .map_err(|e| engine_reason(&e.to_string()))?;
+    Ok(me::expr::flatten(e))
+}
+
+/// The engine's reason a text does not parse, as the compile gives it: its
+/// own words, but for nesting past its limit, which is
+/// [`too_deep`]'s.
+fn engine_reason(reason: &str) -> String {
+    if reason.contains("too deeply nested") {
+        format!("{reason}: deeper than math is read; split it into smaller maths")
+    } else {
+        reason.to_string()
+    }
+}
+
+/// Lowering an engine expression into the arena, counting how deep the
+/// tree it builds is (a sum of many terms is a chain, which every walk of
+/// the arena recurses through).
+struct Lower<'a> {
+    arena: &'a mut Arena<RefId>,
+    /// The reference each leaf `cellN<k>` of the text stands for.
+    refs: &'a [RefId],
+    /// The first node this lowering made, and the depth of each one since.
+    base: usize,
+    depths: Vec<u32>,
+}
+
+impl Lower<'_> {
+    /// Pushes `e`, refusing it when its tree is deeper than
+    /// [`MAX_MATH_DEPTH`].
+    fn push(&mut self, e: Expr<RefId>) -> Result<ExprId, String> {
+        let depth = |l: &Self, id: &ExprId| l.depths[id.index() - l.base];
+        let below = match &e {
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => depth(self, a).max(depth(self, b)),
+            Expr::Neg(a) => depth(self, a),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().map(|a| depth(self, a)).max().unwrap_or(0),
+            Expr::Num(_) | Expr::Sym(_) | Expr::Cell(_) => 0,
+        };
+        if below as usize >= MAX_MATH_DEPTH {
+            return Err(too_deep(MAX_MATH_DEPTH));
+        }
+        // A constant folded as it is pushed keeps the depth of the text it
+        // was written as, which the engine reads too.
+        let id = self.arena.push(e);
+        debug_assert_eq!(id.index(), self.base + self.depths.len());
+        self.depths.push(below + 1);
+        Ok(id)
+    }
+
+    /// The reference leaf `cellN<k>` stands for. The text is spelled from
+    /// tokens, whose author words never spell a leaf (`expr::tokenize`
+    /// refuses them), so every leaf is one of [`Self::refs`].
+    fn leaf(&self, k: u32) -> Result<RefId, String> {
+        self.refs
+            .get(k as usize)
+            .copied()
+            .ok_or_else(|| format!("no reference {k} in the text"))
+    }
+
+    fn expr(&mut self, e: &me::Expr) -> Result<ExprId, String> {
+        use me::Expr as E;
+        match e {
+            E::Num(n) => self.push(Expr::Num(n.to_f64())),
+            E::Sym(s) => {
+                let name = s.name();
+                self.push(match leaf_of(&name) {
+                    Some((k, _)) => Expr::Cell(self.leaf(k)?),
+                    // π, which the parser reads as a symbol.
+                    None if name == "pi" => Expr::Num(std::f64::consts::PI),
+                    None => Expr::Sym(name),
+                })
+            }
+            E::Const(MathConst::Pi) => self.push(Expr::Num(std::f64::consts::PI)),
+            // Euler's number where math is numeric, a symbol where it is
+            // not (`named_constant`, ADR 0083).
+            E::Const(MathConst::E) => self.push(Expr::Sym("e".into())),
+            E::Const(MathConst::Inf) => self.push(Expr::Num(f64::INFINITY)),
+            E::Const(MathConst::NegInf) => self.push(Expr::Num(f64::NEG_INFINITY)),
+            E::Blank => Err("a missing operand".into()),
+            // `a - b` is the engine's `a + (-b)`, and `a - 3` its
+            // `a + (-3)`: a `Sub`, as written.
+            E::Add(terms) => self.chain(terms, |acc, t, l| match t {
+                E::Neg(b) => Ok(Expr::Sub(acc, l.expr(b)?)),
+                E::Num(n) if n.to_f64() < 0.0 => {
+                    let b = l.push(Expr::Num(-n.to_f64()))?;
+                    Ok(Expr::Sub(acc, b))
+                }
+                t => Ok(Expr::Add(acc, l.expr(t)?)),
+            }),
+            E::Mul(factors) => self.chain(factors, |acc, f, l| Ok(Expr::Mul(acc, l.expr(f)?))),
+            E::Div(a, b) => {
+                let (a, b) = (self.expr(a)?, self.expr(b)?);
+                self.push(Expr::Div(a, b))
+            }
+            E::Pow(a, b) => {
+                let (a, b) = (self.expr(a)?, self.expr(b)?);
+                self.push(Expr::Pow(a, b))
+            }
+            E::Neg(a) => {
+                let a = self.expr(a)?;
+                self.push(Expr::Neg(a))
+            }
+            E::Apply(head, args) => match &**head {
+                E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
+                    self.call(func, &f.name(), args)
+                }
+                _ => self.written(e),
+            },
+            // A subscripted symbol (`x_1`, a function's default variable,
+            // ADR 0081) is one symbol, as the engine reads it.
+            E::Index(base, sub) => match (&**base, &**sub) {
+                (E::Sym(x), E::Num(n)) => {
+                    self.push(Expr::Sym(format!("{}_{}", x.name(), n.to_f64())))
+                }
+                (E::Sym(x), E::Sym(i)) if leaf_of(&i.name()).is_none() => {
+                    self.push(Expr::Sym(format!("{}_{}", x.name(), i.name())))
+                }
+                _ => self.written(e),
+            },
+            // A value with entries (ADR 0041, decision 8).
+            E::Seq(_, xs) => self.shape(xs.iter()),
+            E::Interval { endpoints, .. } => self.shape([&endpoints.0, &endpoints.1].into_iter()),
+            E::Matrix(m) => self.shape(m.entries().iter()),
+            _ => self.written(e),
+        }
+    }
+
+    /// The terms of an n-ary sum or product as a left-to-right chain of
+    /// binary operators, each joined to what comes before by `join`.
+    fn chain(
+        &mut self,
+        terms: &[me::Expr],
+        join: impl Fn(ExprId, &me::Expr, &mut Self) -> Result<Expr<RefId>, String>,
+    ) -> Result<ExprId, String> {
+        let (first, rest) = terms.split_first().ok_or("an empty sum or product")?;
+        let mut acc = self.expr(first)?;
+        for t in rest {
+            let e = join(acc, t, self)?;
+            acc = self.push(e)?;
+        }
+        Ok(acc)
+    }
+
+    /// A call to a function the lowering knows, `name` as written.
+    fn call(&mut self, f: Func, name: &str, args: &[me::Expr]) -> Result<ExprId, String> {
+        if !f.takes(args.len()) {
+            return Err(format!("{name} does not take {} arguments", args.len()));
+        }
+        let args = args
+            .iter()
+            .map(|a| self.expr(a))
+            .collect::<Result<Vec<_>, _>>()?;
+        if f == Func::Clamp {
+            let bound = |e: ExprId| match self.arena.get(e) {
+                Expr::Num(v) if !v.is_nan() => Some(*v),
+                _ => None,
+            };
+            match (bound(args[1]), bound(args[2])) {
+                (Some(lo), Some(hi)) if lo <= hi => {}
+                (Some(_), Some(_)) => return Err("clamp's lower bound is above its upper".into()),
+                _ => return Err("clamp's bounds must be numbers".into()),
+            }
+        }
+        self.push(Expr::Call(f, args))
+    }
+
+    fn shape<'e>(&mut self, xs: impl Iterator<Item = &'e me::Expr>) -> Result<ExprId, String> {
+        let xs = xs.map(|x| self.expr(x)).collect::<Result<Vec<_>, _>>()?;
+        self.push(Expr::Shape(xs))
+    }
+
+    /// What the arena has no node for, which only the engine reads
+    /// (ADR 0083): over its references and its free symbols, which make it
+    /// symbolic.
+    fn written(&mut self, e: &me::Expr) -> Result<ExprId, String> {
+        if has_blank(e) {
+            return Err("a missing operand".into());
+        }
+        let mut args = Vec::new();
+        for name in me::variables(e) {
+            args.push(self.push(match leaf_of(&name) {
+                Some((k, _)) => Expr::Cell(self.leaf(k)?),
+                None => Expr::Sym(name),
+            })?);
+        }
+        self.push(Expr::Written(args))
+    }
+}
+
+#[cfg(test)]
+#[path = "lower.spec.rs"]
+mod spec;

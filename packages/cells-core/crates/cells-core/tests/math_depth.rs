@@ -1,10 +1,11 @@
 //! Math text too deep to read is refused at load with `cells-bad-math`,
-//! not parsed until the stack runs out (#3035). The core's parser, every
-//! walk of what it parses and the engine's recurse as the text is deep, so
-//! text past the limits loads on a 1 MB stack, wasm32's, which is smaller
-//! than a test thread's. Text at the limits does too in a release build,
-//! what wasm runs; a debug build's frames are several times larger, so
-//! there it is given more.
+//! not parsed until the stack runs out (#3035). The engine parses math
+//! text (ADR 0115) and bounds its own nesting; a long chain of terms, which
+//! it and every walk of the parse arena recurse through, is refused before
+//! it is read. So text past the limits loads on a 1 MB stack, wasm32's,
+//! which is smaller than a test thread's. Text at the limits does too in a
+//! release build, what wasm runs; a debug build's frames are several times
+//! larger, so there it is given more.
 
 mod common;
 use common::v;
@@ -84,7 +85,7 @@ fn math_a_hundred_thousand_deep_is_refused_on_a_small_stack() {
                 "<{tag}> of {what}: {diagnostics:?}"
             );
             let message = &diagnostics[0].message;
-            assert!(message.contains("levels deep"), "{what}: {message}");
+            assert!(message.contains("deep"), "{what}: {message}");
             // The message quotes the text's start, not all of it.
             assert!(message.len() < 400, "{what}: {} bytes", message.len());
         }
@@ -109,10 +110,11 @@ fn a_refused_math_is_located_and_the_rest_of_the_document_loads() {
     assert_eq!((a, c), (2.0, 3.0));
 }
 
-// Nesting is read to 128 levels and a chain of terms to 512, constants as
-// much as symbols: the engine reads the text as written.
+// A chain is read to 512 terms, constants as much as symbols: the engine
+// reads the text as written. Nesting is read as deep as the engine reads
+// it: 11 brackets or calls (`docs/math-expressions-requests.md`, item 5).
 #[test]
-fn the_limits_are_128_levels_of_nesting_and_512_terms() {
+fn the_limits_are_512_terms_and_the_engines_nesting() {
     let sum = |n: usize| vec!["1"; n].join("+");
     let (n, diagnostics) = on_stack(
         AT_LIMIT,
@@ -123,27 +125,30 @@ fn the_limits_are_128_levels_of_nesting_and_512_terms() {
     assert_eq!(n, 512.0);
     let diagnostics = load_small_stack(vec![el("number").name("n").text(&sum(513))]);
     assert_eq!(codes(&diagnostics), ["cells-bad-math"]);
-    assert!(diagnostics[0].message.contains("more than 512 levels"));
-    let signs = |n: usize| format!("{}1", "-".repeat(n));
-    let (n, diagnostics) = on_stack(
-        AT_LIMIT,
-        vec![el("number").name("n").text(&signs(126))],
-        |doc| v(doc, "n", "value"),
-    );
-    assert_eq!(codes(&diagnostics), Vec::<&str>::new());
-    assert_eq!(n, 1.0);
-    let diagnostics = load_small_stack(vec![el("number").name("n").text(&signs(128))]);
-    assert_eq!(codes(&diagnostics), ["cells-bad-math"]);
-    assert!(diagnostics[0].message.contains("more than 128 levels"));
-    // Brackets within the engine's own limit, which refuses about ten
-    // deep ("Expression too deeply nested").
-    let nested = format!("{}x+1{}", "(".repeat(8), ")".repeat(8));
-    let diagnostics = load_small_stack(vec![el("math").name("m").text(&nested)]);
-    assert_eq!(codes(&diagnostics), Vec::<&str>::new());
+    assert!(diagnostics[0].message.contains("more than 512 terms"));
+    let nested = |n: usize| format!("{}1{}", "(".repeat(n), ")".repeat(n));
+    let calls = |n: usize| format!("{}0{}", "sin(".repeat(n), ")".repeat(n));
+    for (what, text) in [("brackets", nested(11)), ("calls", calls(11))] {
+        let (n, diagnostics) =
+            on_stack(AT_LIMIT, vec![el("number").name("n").text(&text)], |doc| {
+                v(doc, "n", "value")
+            });
+        assert_eq!(codes(&diagnostics), Vec::<&str>::new(), "{what}");
+        assert!(n.abs() <= 1.0, "{what}: {n}");
+    }
+    for (what, text) in [("brackets", nested(12)), ("calls", calls(12))] {
+        let diagnostics = load_small_stack(vec![el("number").name("n").text(&text)]);
+        assert_eq!(codes(&diagnostics), ["cells-bad-math"], "{what}");
+        assert!(
+            diagnostics[0].message.contains("too deeply nested"),
+            "{what}: {}",
+            diagnostics[0].message
+        );
+    }
 }
 
-// Each kind of depth just under the limits loads: what the parser reads,
-// the walks of its tree and the engine's must fit.
+// Each kind of depth near the limits loads: what the engine reads and the
+// walks of what it parses must fit.
 #[test]
 fn math_just_under_the_limits_fits_the_stack() {
     let nested = deep(120).into_iter().take(5);

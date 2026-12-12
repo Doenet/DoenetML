@@ -69,6 +69,14 @@ impl SourceReader<'_> {
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
                 NodeKind::Text => {
+                    // A word spelled as a reference's leaf is refused even
+                    // in text only the engine reads (`Token::Opaque`).
+                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                        return Err(Error::BadMath {
+                            text: spell_math(d, &nodes[..=i]),
+                            reason: crate::sym::engine::reserved_leaf_reason(word),
+                        });
+                    }
                     let mut run = Vec::new();
                     match expr::tokenize(d.str(n), &mut run) {
                         Ok(()) => toks.append(&mut run),
@@ -709,7 +717,7 @@ impl SourceReader<'_> {
         src: MathSrc<'_>,
     ) -> Result<ExprId> {
         let _s = crate::trace::tally("parse");
-        Parser::parse(toks, &mut ar.arena).map_err(|reason| {
+        crate::compile::ir::lower::parse(toks, &mut ar.arena).map_err(|reason| {
             let mut text = src.text(self.dast);
             // Text too deep to read is long: its start says which it is.
             if expr::is_too_deep(&reason)
@@ -753,35 +761,6 @@ fn written(display: &str) -> String {
     } else {
         format!("${display}")
     }
-}
-
-/// Math tokens spelled as text the engine parses: a cell leaf by its leaf
-/// name, `pi` by name, a call's parenthesis glued to its name.
-pub(in crate::compile) fn spelled(toks: &[Token]) -> String {
-    let mut text = String::new();
-    for (k, tok) in toks.iter().enumerate() {
-        let glued = matches!(tok, Token::LParen)
-            && matches!(k.checked_sub(1).map(|j| &toks[j]), Some(Token::Ident(_)));
-        if k > 0 && !glued {
-            text.push(' ');
-        }
-        match tok {
-            Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
-            Token::Num(v) => text.push_str(&format!("{v}")),
-            Token::Ident(name) => text.push_str(name),
-            Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
-            Token::Op(c) => text.push(*c),
-            Token::LParen => text.push('('),
-            Token::RParen => text.push(')'),
-            Token::Comma => text.push(','),
-            Token::Eq => text.push('='),
-            Token::Open(c) | Token::Close(c) => text.push(*c),
-            // Only a `<math>`'s own text holds one (ADR 0083), which is
-            // never spelled from its tokens.
-            Token::Opaque(_) => text.push('\u{ff3f}'),
-        }
-    }
-    text
 }
 
 /// The names math text binds ([`Arenas::formula_binds`]).

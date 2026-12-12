@@ -112,6 +112,9 @@ impl Engine {
     /// Parse math text (a `mathInput`'s value). No cell references. Empty
     /// text is the blank expression, as `<math/>` is in DoenetML.
     pub fn parse(&mut self, text: &str) -> Result<Handle, String> {
+        if let Some(word) = reserved_leaf(text) {
+            return Err(reserved_leaf_reason(word));
+        }
         let e = self.convert_text(text)?;
         Ok(self.push(e))
     }
@@ -134,6 +137,7 @@ impl Engine {
             return v;
         }
         let x = match self.convert_text(text) {
+            _ if reserved_leaf(text).is_some() => f64::NAN,
             Ok(Expr::Blank) | Err(_) => f64::NAN,
             Ok(e) if has_blank(&e) => f64::NAN,
             Ok(e) => real(me::evaluate_to_constant(&e)),
@@ -151,7 +155,9 @@ impl Engine {
     /// shown as `＿`, as an unparsable `<mathInput>` is, and so is text of
     /// several values separated by commas: a math is one value (D81).
     pub fn math_of_text(&mut self, text: &str) -> Handle {
-        let e = if crate::components::one_value::comma_outside_brackets(text) {
+        let e = if crate::components::one_value::comma_outside_brackets(text)
+            || reserved_leaf(text).is_some()
+        {
             Expr::Blank
         } else {
             self.convert_text(text).unwrap_or(Expr::Blank)
@@ -1324,6 +1330,15 @@ pub(crate) fn text_options() -> TextToAstOptions {
     opts
 }
 
+/// The options the compile parses math text with (ADR 0115): the
+/// engine's ([`text_options`]), and `clamp`, which only the compile's
+/// numeric lowering computes (`Func::Clamp`), read as the call it is.
+pub(crate) fn compile_text_options() -> TextToAstOptions {
+    let mut opts = text_options();
+    opts.applied_function_symbols.push("clamp".to_string());
+    opts
+}
+
 /// The LaTeX parser's options: the engine's, with no scientific notation,
 /// as [`text_options`].
 pub(crate) fn latex_options() -> me::LatexToAstOptions {
@@ -1439,12 +1454,49 @@ pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
 }
 
 /// The cell leaf a symbol names, if it is one.
-fn leaf_of(name: &str) -> Option<(u32, bool)> {
+pub(crate) fn leaf_of(name: &str) -> Option<(u32, bool)> {
     match (name.strip_prefix("cellN"), name.strip_prefix("cellM")) {
         (Some(c), _) => Some((c.parse().ok()?, false)),
         (_, Some(c)) => Some((c.parse().ok()?, true)),
         _ => None,
     }
+}
+
+/// The first word of `text` spelled as a cell leaf (`cellN3`, `cellM0`), as
+/// the engine would read it: `cellN` or `cellM` and a digit, not preceded by
+/// a letter. The core spells each reference inside math so, and reads such
+/// a symbol back as a reference, so an author's or a student's own word of
+/// that spelling is refused rather than read as a reference the math does
+/// not have. `xcellN0`, one word, is no leaf.
+pub(crate) fn reserved_leaf(text: &str) -> Option<&str> {
+    let bytes = text.as_bytes();
+    let mut from = 0;
+    while let Some(at) = text[from..].find("cell").map(|i| i + from) {
+        let rest = &bytes[at + 4..];
+        let word_start = text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphabetic());
+        if word_start && matches!(rest, [b'N' | b'M', d, ..] if d.is_ascii_digit()) {
+            let end = at
+                + 5
+                + rest[1..]
+                    .iter()
+                    .take_while(|d| d.is_ascii_alphanumeric())
+                    .count();
+            return Some(&text[at..end]);
+        }
+        from = at + 4;
+    }
+    None
+}
+
+/// Why text holding [`reserved_leaf`] `word` is refused.
+pub(crate) fn reserved_leaf_reason(word: &str) -> String {
+    format!(
+        "`{word}`: a word spelled `cellN` or `cellM` and a number is how the core \
+         spells a reference inside math; rename it"
+    )
 }
 
 /// The cell leaves of an expression, in first-seen order.

@@ -1104,7 +1104,7 @@ impl<'t> CondParser<'t> {
             [] => return Err(self.err("expected a value".into())),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
-            _ => match Parser::parse(toks, &mut cp.ar.arena) {
+            _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {
                 Ok(id) if cp.ar.arena.is_numeric(id) && !expr::names_engine_math(toks) => {
                     Some(match cp.ar.arena.get(id) {
                         // A constant in a condition is not state.
