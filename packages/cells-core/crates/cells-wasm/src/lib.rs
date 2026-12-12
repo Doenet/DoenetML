@@ -8,7 +8,7 @@ use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request}
 use wasm_bindgen::prelude::*;
 
 mod panic;
-pub use panic::take_last_panic_message;
+pub use panic::{install_panic_hooks, take_last_panic_message};
 
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
