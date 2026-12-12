@@ -115,6 +115,7 @@ pub mod sym;
 pub mod testing;
 pub mod tick;
 pub mod trace;
+pub mod words;
 
 /// Reading paths through the crate, by what you came to do. The text of
 /// each chapter is a file under `docs/guide/`, readable on GitHub too.
@@ -149,6 +150,7 @@ pub use program::ValueType;
 pub use tick::eval::{DirtyClosure, Recompute};
 pub use tick::invert::PointRequest;
 pub use tick::{Request, TickOutcome};
+pub use words::Words;
 
 /// This build's release id: the crate version and the source revision.
 /// Saved state records it, and only a core with the same id restores it.
