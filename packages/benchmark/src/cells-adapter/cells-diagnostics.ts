@@ -24,17 +24,13 @@
 import { formatEnglishDiagnostic } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { allComponentClasses } from "../../../doenetml-worker-javascript/src/ComponentTypes";
-import { narrowPositionToOpeningTag } from "../../../doenetml-worker-javascript/src/utils/sourceLocation";
-
-/** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
-type CellsDiagnostic = {
-    kind: "error" | "warning" | "info" | "accessibility";
-    level?: 1 | 2;
-    code: string;
-    message: string;
-    node?: number;
-    args?: Record<string, string>;
-};
+import {
+    ARGS_FROM_MESSAGE,
+    argsOf,
+    type CellsDiagnostic,
+    cellsDiagnosticRecord,
+    dastNodes,
+} from "../../../doenetml-worker/src/cells/diagnostics";
 
 /** The cells core's codes for what it does not support, as opposed to a
  * finding about the document. */
@@ -52,33 +48,6 @@ const GAP_CODES = new Set([
     "cells-choice-not-constant",
     "cells-internal",
 ]);
-
-/** The cells core's code for one of the parser's error nodes that names
- * no code of its own (`Diagnostic::parse`). */
-const PARSE_ERROR_UNCODED = "cells-parse-error";
-
-/** The registry message's blanks, read from the cells core's sentence for
- * a code whose sentence carries them (`cells-core/src/error.rs`). */
-const ARGS_FROM_MESSAGE: Record<
-    string,
-    (message: string) => Record<string, string> | null
-> = {
-    // reference-no-referent
-    "doenet-w0104": (m) => {
-        const r = /^unknown reference '(\$.*)'$/.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // reference-multiple-referents
-    "doenet-w0105": (m) => {
-        const r = /^reference '(\$.*)' is ambiguous: /.exec(m);
-        return r ? { reference: r[1] } : null;
-    },
-    // component-type-invalid
-    "doenet-e0002": (m) => {
-        const r = /^unsupported tag <(.*)>$/.exec(m);
-        return r ? { componentType: r[1] } : null;
-    },
-};
 
 let jsClasses: Map<string, any> | null = null;
 /** The current core's class of component type `tag` (its tags are
@@ -124,49 +93,6 @@ function invalidAttribute(
         (a) => a.toLowerCase() === attribute.toLowerCase(),
     );
     return has ? null : { attribute, componentType };
-}
-
-/** The DAST's nodes, by the id the cells core's loader gives each
- * (`cells-core/src/dast/json.rs`): the root is 0, and every other node is
- * numbered after its contents, in the order the JSON lists them (a macro's
- * index expressions, an element's attributes' children, its children). */
-function dastNodes(root: any): any[] {
-    const out: any[] = [root];
-    const field = (o: any, key: string, f: (v: any) => void) => {
-        if (o && typeof o === "object" && o[key] !== undefined) f(o[key]);
-    };
-    const nodes = (list: any) => {
-        if (Array.isArray(list)) for (const n of list) node(n);
-    };
-    const node = (n: any) => {
-        for (const [key, v] of Object.entries(n)) {
-            if (v === undefined) continue;
-            if (key === "path" && Array.isArray(v)) {
-                for (const part of v)
-                    field(part, "index", (index) => {
-                        if (Array.isArray(index))
-                            for (const i of index) field(i, "value", nodes);
-                    });
-            } else if (key === "attributes" && v && typeof v === "object") {
-                for (const attr of Object.values(v))
-                    field(attr, "children", nodes);
-            } else if (key === "children") {
-                nodes(v);
-            } else if (key === "input" && n.type === "function") {
-                if (Array.isArray(v)) for (const arg of v) nodes(arg);
-            }
-        }
-        // A function macro, `$$f(a, b)`, is read as the `<evaluate>` it
-        // stands for: a macro of its path, a comma between two arguments,
-        // then the element, each at the function macro's position.
-        if (n.type === "function") {
-            const args = Array.isArray(n.input) ? n.input.length : 0;
-            for (let k = 0; k < Math.max(args, 1); k++) out.push(n);
-        }
-        out.push(n);
-    };
-    field(root, "children", nodes);
-    return out;
 }
 
 /** Whether DAST object `n` is `target` or holds it. */
@@ -260,31 +186,25 @@ export class CellsDiagnostics {
         return tag !== undefined && javascriptClass(tag) !== undefined;
     }
 
-    /** Diagnostic `d` as the current core's record of it. */
+    /** Diagnostic `d` as the current core's record of it: the worker's
+     * record (`cellsDiagnosticRecord`), with the registry's English where
+     * the code is the registry's and its blanks are known. */
     _record(d: CellsDiagnostic): DiagnosticRecord {
         const invalid = invalidAttribute(d, this._node(d.node));
         if (invalid) d = { ...d, code: "doenet-e0004", args: invalid };
-        const args =
-            d.args && Object.keys(d.args).length > 0
-                ? d.args
-                : (ARGS_FROM_MESSAGE[d.code]?.(d.message) ?? undefined);
+        const args = argsOf(d);
         const message =
             args && d.code.startsWith("doenet-")
                 ? formatEnglishDiagnostic(d.code as any, args)
                 : d.message;
-        const record: any = { type: d.kind, message };
-        // What the parser reported with no code the current core
-        // reports with none (`diagnosticCodeFrom`).
-        if (d.code !== PARSE_ERROR_UNCODED) record.code = d.code;
-        if (d.level !== undefined) record.level = d.level;
-        if (args) record.args = args;
-        let position = this._node(d.node)?.position;
-        // The current core points an accessibility finding at its
-        // element's opening tag only (`Core.addDiagnostic`).
-        if (d.kind === "accessibility")
-            position = narrowPositionToOpeningTag(position, this.source);
-        if (position) record.position = position;
-        return record as DiagnosticRecord;
+        this._nodes ??= dastNodes(this.dast);
+        return cellsDiagnosticRecord(
+            d,
+            this._nodes,
+            this.source,
+            args,
+            message,
+        );
     }
 
     /** The record of the error the element at DAST node `node` was built

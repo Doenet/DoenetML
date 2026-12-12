@@ -11,6 +11,8 @@ import { Provider } from "react-redux";
 import { store } from "../state/store";
 import { DownloadPretextDropdownItem } from "./components/download-pretext";
 import { DownloadInspector } from "./components/download-inspector";
+import { DiagnosticsList } from "./components/diagnostics-list";
+import type { DiagnosticFormatter } from "@doenet/i18n";
 import { Alert } from "./components/ui/alert";
 import { Button } from "./components/ui/button";
 import { ButtonGroup } from "./components/ui/button-group";
@@ -32,6 +34,11 @@ export type EditorViewerProps = {
     coreType?: CoreType;
     /** Called whenever the source in the editor changes. */
     onChange?: (source: string) => void;
+    /** Renders a diagnostic in the language of the editor's chrome: a
+     * formatter a host makes with `@doenet/i18n`'s
+     * `createDiagnosticFormatter`, from the copy of `@doenet/i18n` the rest
+     * of its page uses. Without one, the worker's English is shown. */
+    diagnosticFormatter?: DiagnosticFormatter;
 };
 
 /**
@@ -41,6 +48,7 @@ export function EditorViewer({
     doenetML = "",
     coreType = "rust",
     onChange,
+    diagnosticFormatter,
 }: EditorViewerProps) {
     const [sourceForRender, setSourceForRender] = React.useState(doenetML);
     const [sourceInEditor, setSourceInEditor] = React.useState(doenetML);
@@ -169,6 +177,7 @@ export function EditorViewer({
                                         }}
                                     />
                                 </div>
+                                <DiagnosticsList format={diagnosticFormatter} />
                                 <div className="editor-panel-footer">
                                     <Dropdown>
                                         <ButtonGroup>
