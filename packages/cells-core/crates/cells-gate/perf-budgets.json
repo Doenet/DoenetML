@@ -22,8 +22,8 @@
         "the gate's own."
     ],
     "peak_heap_bytes_per_element": {
-        "refs-10000": 4985,
-        "breadth-10000": 3300
+        "refs-10000": 4540,
+        "breadth-10000": 2585
     },
     "load_ms": {
         "refs-10000": 500
