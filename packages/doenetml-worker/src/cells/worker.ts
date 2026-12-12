@@ -198,6 +198,48 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
+     * The document's structure, as the viewer hands it to a host's
+     * `documentStructureCallback`: every variant it may be, and how many
+     * of each type of component it holds at its top level. `null` before
+     * a load.
+     */
+    documentStructure() {
+        return this._run(() => {
+            const info = this._cells.variantInfo();
+            if (!info) return null;
+            return {
+                activityId: this._attempt.activityId,
+                docId: this._attempt.docId,
+                args: {
+                    allPossibleVariants: info.allPossibleVariants,
+                    baseComponentCounts: info.baseComponentCounts,
+                },
+            };
+        });
+    }
+
+    /**
+     * The variant the document loaded as, as the viewer hands it to a
+     * host's `generatedVariantCallback`: what its variant components
+     * picked (`variantInfo`, the current core's `generatedVariantInfo`)
+     * and every variant it may be. `null` before a load, for a load at a
+     * seed (no variant requested), and where the core does not report what
+     * a variant component picked yet (ADR 0085).
+     */
+    generatedVariant() {
+        return this._run(() => {
+            const info = this._cells.variantInfo();
+            if (!info?.generatedVariantInfo) return null;
+            return {
+                variantInfo: info.generatedVariantInfo,
+                allPossibleVariants: info.allPossibleVariants,
+                activityId: this._attempt.activityId,
+                docId: this._attempt.docId,
+            };
+        });
+    }
+
+    /**
      * Send every report of state and score to `reporter`: a function the
      * main thread passes as a `Comlink.proxy`. A report follows the ticks
      * that change the state, `STATE_REPORT_DELAY_MS` after the last of them,
