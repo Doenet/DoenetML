@@ -7,7 +7,7 @@
 # checked exactly, so they move only with this pin: the wasm sizes
 # (packages/doenetml-worker/cells-size-budgets.json), the long-session
 # memory (packages/cells-core/scripts/wasm-memory-session.json) and the
-# performance gate's counts (packages/cells-core/crates/cells-bench/
+# performance gate's counts (packages/cells-core/crates/cells-gate/
 # perf-gate-counts.json). To bump it, change `channel` in one PR that
 # regenerates each of them in the same diff, so a reviewer sees what the
 # new compiler changed.

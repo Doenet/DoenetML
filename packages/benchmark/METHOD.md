@@ -177,7 +177,7 @@ limit.
 CI asks of every change to the cells core whether it costs more
 (`packages/cells-core/scripts/perf-gate.sh`, run by
 `.github/workflows/cells-core.yml`; the harness is
-`crates/cells-bench/examples/perf_gate.rs`). A gate that compares times
+`crates/cells-gate`, built without the core's `testing` feature, so it measures the core as the browser runs it). A gate that compares times
 with a committed baseline drifts: each change may be somewhat slower than
 the baseline, a deliberate slowdown is accepted by committing the new
 times, and nothing pulls the baseline down when the core gets faster. So
@@ -189,7 +189,7 @@ the cells a tick changes, and from a counting allocator in the harness
 the bytes and allocations of a load, its peak heap, the heap the loaded
 document keeps, and the bytes a tick allocates. These are identical on
 every run of the same code with the same toolchain (the job pins it), so
-any difference from `crates/cells-bench/perf-gate-counts.json` fails, up
+any difference from `crates/cells-gate/perf-gate-counts.json` fails, up
 or down. A change that moves one updates the file in the same PR, where
 review sees the difference, and an improvement is locked in at once.
 
@@ -209,7 +209,7 @@ release profile's single-unit pass would triple that, for a few percent
 both sides lack alike.
 
 **Fixed budgets.** A comparison with the merge base cannot see twenty
-changes that are each 3% slower. `crates/cells-bench/perf-budgets.json`
+changes that are each 3% slower. `crates/cells-gate/perf-budgets.json`
 holds a few absolute limits from product goals: the peak heap per element
 of a load (Doenet/DoenetML#3021 halves it, and each step lowers the
 budget), the load of refs at 10,000, and a tick at 10,000 elements against
