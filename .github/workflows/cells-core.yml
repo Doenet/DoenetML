@@ -11,16 +11,12 @@ on:
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
-            # The principle cases it runs (tests/principle_cases.rs).
-            - "docs/principles/cases/**"
             - ".github/workflows/cells-core.yml"
     pull_request:
         branches: ["**"]
         paths:
             - "packages/cells-core/**"
             - "packages/parser/**"
-            # The principle cases it runs (tests/principle_cases.rs).
-            - "docs/principles/cases/**"
             - ".github/workflows/cells-core.yml"
     workflow_dispatch:
 
