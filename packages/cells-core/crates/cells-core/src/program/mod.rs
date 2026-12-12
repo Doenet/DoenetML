@@ -62,6 +62,12 @@ pub struct SymState {
 }
 
 impl SymState {
+    /// The memo's values: the inputs and outputs the symbolic
+    /// instructions last saw, which may be string ids and handles.
+    pub(crate) fn memo(&self) -> &[f64] {
+        &self.memo
+    }
+
     /// The state of `program`'s symbolic instructions before any has run.
     pub fn new(program: &Program) -> Self {
         SymState {

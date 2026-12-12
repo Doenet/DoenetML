@@ -7,9 +7,9 @@
 //! adds a string, and it interns it: equal text gets the id it already
 //! has, so a text cell's id changes exactly when its text does, which the
 //! recompute's change test and `Eq` on string ids both rely on. A string
-//! added is appended to the session's runtime strings and never removed, so
-//! the table grows by the distinct strings the document has made, never by
-//! the ticks.
+//! added is appended to the session's runtime strings and keeps its id;
+//! once nothing holds it, a reclaim between ticks empties it, so its bytes
+//! leave the table (#3023, `document/reclaim.rs`).
 
 use std::collections::HashMap;
 

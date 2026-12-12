@@ -271,6 +271,7 @@ impl Document {
         let mut math = MathStore::default();
         let (built, session, _) = settle(&compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
+        doc.pin_made();
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
@@ -332,12 +333,17 @@ impl Document {
         self.session.counts = Arc::new(counts.clone());
         // The build borrows the document's math, which a failed rebuild
         // may have added to and leaves valid: it only grows.
-        let (built, session, passes) =
-            settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        // What the build stores is pinned (`reclaim`): its program and
+        // tables may name it.
+        self.math.engine.set_pinning(true);
+        let settled = settle(&compiled, &self.session, &mut self.math, counts, false);
+        self.math.engine.set_pinning(false);
+        let (built, session, passes) = settled?;
         // Replace what one build made; the session is the one the build
         // returned.
         self.built = built;
         self.session = session;
+        self.rebuilt();
         Ok(passes)
     }
 }

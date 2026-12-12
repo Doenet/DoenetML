@@ -46,7 +46,7 @@ pub struct Session {
     /// element key: it took its referent's state when it was first shown.
     pub made: Arc<HashSet<(ScopeId, ElemKey)>>,
     /// Strings interned since load, appended after every build's own
-    /// table.
+    /// table; one nothing holds any more is emptied, its id kept (#3023).
     pub runtime_strings: Vec<String>,
     /// The constant pool: the document constants every build has made, one
     /// cell per distinct value, at the front of every build's cells. It

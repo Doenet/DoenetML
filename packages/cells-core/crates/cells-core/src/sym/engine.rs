@@ -27,7 +27,24 @@ pub struct Engine {
     hasher: RandomState,
     parser: TextToAst,
     eq: EqOptions,
+    /// The tick each stored expression was stored or last handed out in
+    /// ([`Engine::begin_tick`]), or [`PINNED`] or [`FREE`] (#3023).
+    born: Vec<u32>,
+    /// The slots [`Engine::reclaim`] freed, which `push` stores into first.
+    free: Vec<Handle>,
+    /// The current tick.
+    tick: u32,
+    /// How many expressions were stored since the last reclaim.
+    stored: usize,
+    /// A build is storing: what it stores or finds is pinned.
+    pinning: bool,
 }
+
+/// An expression that is never freed: one a load or a build made, which
+/// the program, the compile and the build's tables may name.
+const PINNED: u32 = u32::MAX;
+/// A freed slot, holding [`Expr::Blank`] until `push` stores into it.
+const FREE: u32 = u32::MAX - 1;
 
 impl Default for Engine {
     fn default() -> Self {
@@ -45,6 +62,11 @@ impl Clone for Engine {
             hasher: self.hasher.clone(),
             parser: parser(),
             eq: self.eq.clone(),
+            born: self.born.clone(),
+            free: self.free.clone(),
+            tick: self.tick,
+            stored: self.stored,
+            pinning: self.pinning,
         }
     }
 }
@@ -65,6 +87,11 @@ impl Engine {
             hasher: RandomState::new(),
             parser: parser(),
             eq: EqOptions::default(),
+            born: Vec::new(),
+            free: Vec::new(),
+            tick: 0,
+            stored: 0,
+            pinning: false,
         }
     }
 
@@ -74,15 +101,106 @@ impl Engine {
         let key = self.hasher.hash_one(&e);
         if let Some(&h) = self.index.get(&key) {
             if self.exprs[h.index()] == e {
+                // Handed out again: as new as one stored now.
+                let born = &mut self.born[h.index()];
+                if self.pinning {
+                    *born = PINNED;
+                } else if *born != PINNED {
+                    *born = self.tick;
+                }
                 return h;
             }
-            self.exprs.push(e);
-            return Handle::from_index(self.exprs.len() - 1);
+            return self.store_new(e);
         }
-        self.exprs.push(e);
-        let h = Handle::from_index(self.exprs.len() - 1);
+        let h = self.store_new(e);
         self.index.insert(key, h);
         h
+    }
+
+    /// Store `e` in a freed slot, else a new one.
+    fn store_new(&mut self, e: Expr) -> Handle {
+        let born = if self.pinning {
+            PINNED
+        } else {
+            self.stored += 1;
+            self.tick
+        };
+        match self.free.pop() {
+            Some(h) => {
+                self.exprs[h.index()] = e;
+                self.born[h.index()] = born;
+                h
+            }
+            None => {
+                self.exprs.push(e);
+                self.born.push(born);
+                Handle::from_index(self.exprs.len() - 1)
+            }
+        }
+    }
+
+    /// Start a tick (#3023): what is stored from now is the new tick's.
+    pub fn begin_tick(&mut self) {
+        self.tick += 1;
+    }
+
+    /// Pin every expression stored so far: a load or a build has made
+    /// them, and the program, the compile and the build's tables may name
+    /// them where [`Engine::reclaim`] does not look.
+    pub fn pin(&mut self) {
+        for born in &mut self.born {
+            if *born != FREE {
+                *born = PINNED;
+            }
+        }
+        self.stored = 0;
+    }
+
+    /// While on, what is stored or found again is pinned: a build is
+    /// storing, and its program and tables may name it.
+    pub fn set_pinning(&mut self, on: bool) {
+        self.pinning = on;
+    }
+
+    /// How many expressions were stored since the last reclaim or pin.
+    pub fn stored_since_reclaim(&self) -> usize {
+        self.stored
+    }
+
+    /// Free every expression a tick stored that `live` does not hold and
+    /// that is older than the previous tick: what the caller was handed
+    /// between two ticks stays through the next one, which is where a
+    /// renderer requests it. A freed slot holds [`Expr::Blank`] and is
+    /// stored into again. Returns how many were freed.
+    pub fn reclaim(&mut self, live: &[bool]) -> usize {
+        let mut freed = 0;
+        for i in 0..self.exprs.len() {
+            let born = self.born[i];
+            if born == PINNED
+                || born == FREE
+                || born.saturating_add(1) >= self.tick
+                || live.get(i).copied().unwrap_or(true)
+            {
+                continue;
+            }
+            let h = Handle::from_index(i);
+            let e = std::mem::replace(&mut self.exprs[i], Expr::Blank);
+            let key = self.hasher.hash_one(&e);
+            if self.index.get(&key) == Some(&h) {
+                self.index.remove(&key);
+            }
+            self.leaves.remove(&h);
+            self.born[i] = FREE;
+            self.free.push(h);
+            freed += 1;
+        }
+        self.stored = 0;
+        freed
+    }
+
+    /// How many slots hold an expression: [`Engine::len`] less the freed.
+    pub fn live_len(&self) -> usize {
+        self.exprs.len() - self.free.len()
     }
 
     /// The expression `h` names, for an operation of the engine kept in a
