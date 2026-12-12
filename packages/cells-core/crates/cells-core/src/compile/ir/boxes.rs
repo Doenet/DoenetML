@@ -52,6 +52,19 @@ impl<'a> Boxes<'a> {
         }
     }
 
+    /// The same record, reading `prior` again: what a stage returns, its
+    /// borrows of that stage's own input ended (planning's of the parse,
+    /// which the compile then frees).
+    pub(in crate::compile) fn relink<'b>(self, prior: &'b HashSet<NodeId>) -> Boxes<'b> {
+        Boxes {
+            prior,
+            errors: self.errors,
+            here: self.here,
+            restart: self.restart,
+            stage: self.stage,
+        }
+    }
+
     /// Records `node` as boxed here, with its error.
     pub(in crate::compile) fn record(&mut self, node: NodeId, error: &Error) {
         self.errors.push(Diagnostic::error(Some(node), error));
