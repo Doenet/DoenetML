@@ -3435,7 +3435,7 @@ Each follows the recommendation in #2509, except where noted.
    are retired in favor of `numItems`, so that eventually every collection has the same names.
    As in D60, an old property spelling names nothing, with a suggestion of `numItems`.
 10. Folded into PROPERTIES-2.1: a property with an attribute's name is the attribute's value,
-    written or default. Open: #3181 (whether every attribute is also a property).
+    written or default (not every attribute has one; #3181 decided not to add them all).
 
 Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).
