@@ -5763,7 +5763,7 @@ describe("Vector Tag Tests @group4", function () {
 
     it(
         "change vector by binding to values",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.1", "PROPERTIES-1.2") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

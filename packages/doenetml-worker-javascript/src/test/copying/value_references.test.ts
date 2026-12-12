@@ -1855,77 +1855,87 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             expect(censusOfCore(core).copies).eq(0);
         });
 
-        it("a reference to a location cannot write to a referent at a fixed location", async () => {
-            // `fixLocation` keeps a location (`isLocation`: a point's
-            // coordinates, a line's equation) from changing, whether the
-            // reference reads it through an adapter (`$X`) or by name
-            // (`$X.x`). Any other value (an `<m>`'s, a `<text>`'s) takes the
-            // write: `fixLocation` keeps those where they are drawn.
-            for (const [referent, reference, latex, before, after, blocks] of [
-                [
-                    `<point name="X" $fl>(1,2)</point>`,
-                    "$X",
-                    "(7,8)",
-                    "(1, 2)",
-                    "(7, 8)",
-                    true,
-                ],
-                [
-                    `<point name="X" $fl>(1,2)</point>`,
-                    "$X.x",
-                    "7",
-                    "1",
-                    "7",
-                    true,
-                ],
-                [
-                    `<line name="X" $fl>y=2x+1</line>`,
-                    "$X",
-                    "y=3x+5",
-                    "y = 2 x + 1",
-                    "y = 3 x + 5",
-                    true,
-                ],
-                [`<m name="X" $fl>x</m>`, "$X", "y", "x", "y", false],
-                [`<text name="X" $fl>a</text>`, "$X", "b", "a", "b", false],
-            ] as const) {
-                for (const fixLocation of [true, false]) {
-                    const doenetML = `
+        it(
+            "a reference to a location cannot write to a referent at a fixed location",
+            { tags: principle("PROPERTIES-1.2") },
+            async () => {
+                // `fixLocation` keeps a location (`isLocation`: a point's
+                // coordinates, a line's equation) from changing, whether the
+                // reference reads it through an adapter (`$X`) or by name
+                // (`$X.x`). Any other value (an `<m>`'s, a `<text>`'s) takes the
+                // write: `fixLocation` keeps those where they are drawn.
+                for (const [
+                    referent,
+                    reference,
+                    latex,
+                    before,
+                    after,
+                    blocks,
+                ] of [
+                    [
+                        `<point name="X" $fl>(1,2)</point>`,
+                        "$X",
+                        "(7,8)",
+                        "(1, 2)",
+                        "(7, 8)",
+                        true,
+                    ],
+                    [
+                        `<point name="X" $fl>(1,2)</point>`,
+                        "$X.x",
+                        "7",
+                        "1",
+                        "7",
+                        true,
+                    ],
+                    [
+                        `<line name="X" $fl>y=2x+1</line>`,
+                        "$X",
+                        "y=3x+5",
+                        "y = 2 x + 1",
+                        "y = 3 x + 5",
+                        true,
+                    ],
+                    [`<m name="X" $fl>x</m>`, "$X", "y", "x", "y", false],
+                    [`<text name="X" $fl>a</text>`, "$X", "b", "a", "b", false],
+                ] as const) {
+                    for (const fixLocation of [true, false]) {
+                        const doenetML = `
     <graph>${referent.replace("$fl", fixLocation ? "fixLocation" : "")}</graph>
     <math name="h">${reference}</math>
     <mathInput name="mi" bindValueTo="$h" />
     `;
-                    const blocked = blocks && fixLocation;
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        { doenetML },
-                    );
-                    expect(censusOfCore(core).copies, doenetML).eq(0);
-                    const hIdx = await resolvePathToNodeIdx("h");
-                    let stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    expect(
-                        stateVariables[hIdx].stateValues.canBeModified,
-                        doenetML,
-                    ).eq(!blocked);
+                        const blocked = blocks && fixLocation;
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({ doenetML });
+                        expect(censusOfCore(core).copies, doenetML).eq(0);
+                        const hIdx = await resolvePathToNodeIdx("h");
+                        let stateVariables = await core.returnAllStateVariables(
+                            false,
+                            true,
+                        );
+                        expect(
+                            stateVariables[hIdx].stateValues.canBeModified,
+                            doenetML,
+                        ).eq(!blocked);
 
-                    await updateMathInputValue({
-                        latex,
-                        componentIdx: await resolvePathToNodeIdx("mi"),
-                        core,
-                    });
-                    stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    expect(
-                        stateVariables[hIdx].stateValues.value.toString(),
-                        doenetML,
-                    ).eq(blocked ? before : after);
+                        await updateMathInputValue({
+                            latex,
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                        stateVariables = await core.returnAllStateVariables(
+                            false,
+                            true,
+                        );
+                        expect(
+                            stateVariables[hIdx].stateValues.value.toString(),
+                            doenetML,
+                        ).eq(blocked ? before : after);
+                    }
                 }
-            }
-        });
+            },
+        );
 
         it("a math holding a location at a fixed location solves for its other operands", async () => {
             // The location is held at its referent's fixed location, so

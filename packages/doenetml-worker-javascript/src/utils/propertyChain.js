@@ -1,7 +1,7 @@
 import { typeHasEntries } from "./listEntryReference";
 
 /**
- * Deep property chains (D19, PROPERTIES-1.1, NAMES-1.3): each step after a property is a
+ * Deep property chains (PROPERTIES-1.3, NAMES-1.3): each step after a property is a
  * property of the value so far. `$Q.x.latex` is `.latex` of the math `$Q.x`
  * gives, as `$m.latex` is; `$l.points[1].coords` is `.coords` of the point
  * `$l.points[1]` gives; `$pl[2].coords.latex` is `.latex` of the math

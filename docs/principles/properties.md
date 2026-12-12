@@ -5,60 +5,124 @@ What `$x.prop` gives: a value, read and changed through the property.
 Part of the [DoenetML principles](README.md). `PROPERTIES-1.n` are Tier 1, author guarantees;
 `PROPERTIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/properties.json](cases/properties.json), run on the JavaScript
+core and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
+error box, `[…]` for an input's value and `＿` for a blank. A diagnostic is given by its level and
+the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 ---
 
 ### PROPERTIES-1.1: `$x.prop` is a new value, not the component
-`$x` stands for x itself. `$x.prop` is a new component that holds x's `prop`.
-- **Its type** is the one the prop declares (`createComponentOfType`). An array prop
-  (`$P.xs`) becomes one list.
-- **What it takes from x:** x's number formatting.
-- **What it does not take:** x's `hide`, label or style.
 
-| Written in a `<p>`, with `t` hidden | Shows |
+**Rule.** `$x` is x itself; `$x.prop` is a new value that holds x's `prop`, of the type the
+property has. A property that holds several values (`$P.xs`) is one list of them. The value keeps
+x's number display settings (`displayDigits`, `displayDecimals`, …) and none of x's other
+attributes: it is shown even when x is hidden, and it has no label and no style of its own.
+
+**Examples.**
+| Written | Result |
 |---|---|
-| `$t` | nothing: it is t, and t is hidden |
-| `$t.value` | the value |
+| `<text name="t" hide>a</text><p>$t $t.value</p>` | shows `a`: `$t` is t, hidden with it; `$t.value` is shown |
+| `<text name="t" hide>a</text><p><text extend="$t.value" name="v"/> $v.hide</p>` | shows `a false` |
+| `<point name="P" displayDigits="2">(1.2345, 2)</point><p>$P.x $P.coords</p>` | shows `(1.2, 2) 1.2 (1.2, 2)` |
+| `<point name="P" displayDigits="2">(1.2345, 2)</point><point extend="$P.coords"/>` | shows `(1.2, 2) (1.2, 2)` |
+| `<point name="P">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>` | shows `(1, 2) 1, 2 2` |
+| `<graph><vector name="v" styleNumber="2" head="(3,4)"><label>V</label></vector><point extend="$v.head" name="H"/></graph><p>label "$H.label", style $H.styleNumber</p>` | shows `[graph] label "", style 1` |
 
-Evidence:
-- `T/copying/drawn_value_references.test.ts:183` "a reference is shown as its referent is:
-  hidden with it, in its style and typesetting";
-- `T/graphical/labels.test.ts:1159` "props do not shadow label" (#260): `$line.point1` has no
-  label;
-- `T/copying/extend_references.test.ts:299-374` `check_copy_props` ("hide attribute is not
-  copied").
+**Exceptions.**
+- A bare `$x` of a component that reads as a value (an input, an answer) is that value, not a
+  property: REFERENCES-1.3.
+- Whether a property is fixed is its source's: INHERITANCE-1.6. A change to its `fixed` is
+  refused: ATTRIBUTES-2.4.
+- A property's type: TYPES-2.1.
 
-Exception, principled: the implicit prop of a same-type referent (`$n` for a number) is
-treated as the referent itself (`copiesReferent`, `W/utils/valueReference.ts:225`).
+**Related.** PROPERTIES-1.2, PROPERTIES-1.3, PROPERTIES-2.1, REFERENCES-1.2, VALUES-2.2,
+INHERITANCE-1.6, LISTS-1.4.
 
-Which attributes a property carries is declared per state variable by two separate mechanisms:
-- `attributesToShadow`;
-- `addAttributeComponentsShadowingStateVariables`, in about 40 component files.
+**Status.** Known violation: #3180 (a point made from `$P.coords` drops the display settings).
 
-A third mechanism, `propagateToProps`, was used only by `modifyIndirectly`, and was removed with
-it in #2339.
+### PROPERTIES-1.2: a change to `$x.prop` changes x
 
-The author-visible rule, "a value keeps its number formatting and nothing else", should be the
-data-driven default. See D20.
+**Rule.** A value written to `$x.prop`, from an input bound to it or by a drag, changes x so that
+its `prop` takes that value, as the property is worked out backward: setting a circle's diameter
+sets its radius. A tag made from the property (`<math extend="$P.x"/>`) passes a change on the same
+way.
 
-### PROPERTIES-1.2: a property reference is two-way
-A value written to `$x.prop` (typed into an input bound to it, or dragged) is written back to x
-through the prop's inverse.
-- **[probe]** `<mathInput bindValueTo="$c.diameter"/>` set to 10 sets the radius to 5.
-- `<mathInput bindValueTo="$P.x"/>` moves P.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P">(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` shows `(5, 2) [5]` |
+| `<graph><circle name="c" radius="1"/></graph><mathInput name="mi" bindValueTo="$c.diameter"/><p>$c.radius</p>` | shows `[graph] [2] 1`; typing `10` into `mi` shows `[graph] [10] 5` |
+| `<point name="P">(1,2)</point><math extend="$P.x" name="x"/><mathInput name="mi" bindValueTo="$x"/>` | shows `(1, 2) 1 [1]`; typing `5` into `mi` shows `(5, 2) 5 [5]` |
+| `<point name="P" fixed>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
+| `<point name="P" fixLocation>(1,2)</point><mathInput name="mi" bindValueTo="$P.x"/>` | shows `(1, 2) [1]`; typing `5` into `mi` changes nothing |
 
-What stops the write:
-- x being `fixed`;
-- `fixLocation`, for location props;
-- an index past the end;
-- a formula that cannot be run backward (see [interaction.md](interaction.md),
-  INTERACTION-1.3).
+**Exceptions.**
+- What refuses a change (`fixed`, `fixLocation`): INTERACTION-1.5, INHERITANCE-1.1, INHERITANCE-1.2.
+- A property worked out by a formula that doesn't run backward: INTERACTION-2.2.
 
-Evidence:
-- `T/copying/value_references.test.ts`:
-  - `:75` "follows the referent, and a write through it lands on the referent";
-  - `:961`, `:1819`;
-  - `:226`, `:1121`, `:1848`, `:509` (each kind of refusal).
-- `T/copying/extend_references.test.ts:511`.
+**Related.** PROPERTIES-1.1, INTERACTION-1.2, INTERACTION-1.3, ATTRIBUTES-2.1.
+
+**Status.** Holds.
+
+### PROPERTIES-1.3: a property after a property is a property of the value so far
+
+**Rule.** Each step after a property reads a property of the value the reference has reached:
+`$Q.x.latex` is `.latex` of the math `$Q.x`, as `$m.latex` is of a math `m`, and
+`$l.points[1].coords` is `.coords` of the point `$l.points[1]`. A chain follows its source as it
+changes, and a change through it reaches the source when each step runs backward
+(PROPERTIES-1.2). A step that names nothing is an error at the reference, as a single property
+that names nothing is.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="Q">(x^2,2)</point><p>$Q.x.latex</p>` | shows `(x^{2}, 2) x^{2}` |
+| `<graph><line name="l" through="(1,2) (3,4)"/></graph><p>$l.points[1].coords</p>` | shows `[graph] (1, 2)` |
+| `<vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>` | shows `(2, 3) 3, 4` |
+| `<point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/><p>$Q.x.latex</p>` | shows `(2 x, 2) [2 x] 2 x`; typing `3y` into `mi` shows `(3 y, 2) [3 y] 3 y` |
+| `<graph><line name="l" through="(1,2) (3,4)"/></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/><p>$l.points[1].coords</p>` | shows `[graph] [1] (1, 2)`; typing `3` into `mi` shows `[graph] [3] (3, 2)` |
+| `<point name="Q">(1,2)</point><p>$Q.x.bogus</p>` | error at `$Q.x.bogus`: shows `(1, 2)`, then a box |
+
+**Exceptions.**
+- After a list, a name is the list's own, so `$l.points.x` names nothing: LISTS-2.3.
+- Which references that name nothing are errors: DIAGNOSTICS-2.7.
+
+**Related.** PROPERTIES-1.1, PROPERTIES-1.2, NAMES-1.3, LISTS-2.3, DIAGNOSTICS-2.7.
+
+**Status.** Known violations: #2852 (a step that names nothing is a warning, or an info after an
+index from an input).
+
+### PROPERTIES-2.1: a property with an attribute's name is the attribute's value
+
+**Rule.** Where a tag has a property with the same name as one of its attributes, the property
+is the value the attribute sets: what is written, or the default when it isn't written. So a
+document can read a setting (`$g.xMin`, `$n.displayDigits`) without knowing whether it was written
+or how.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph name="g" xMin="-4"/><p>$g.xMin $g.xMax</p>` | shows `[graph] -4 10` |
+| `<number name="n" displayDigits="2">1.2345</number><p>$n.displayDigits</p>` | shows `1.2 2` |
+| `<math name="m" simplify>x+x</math><p>$m.simplify</p>` | shows `2 x full` |
+| `<text name="t" hide>a</text><p>$t.hide</p>` | shows `true` |
+
+**Exceptions.**
+- `$ans.maxNumAttempts` is the limit that applies, which a host can lower: ANSWERS-1.4.
+- A property of a collection, such as a list's `maxNumber`, is the collection's own: LISTS-2.3.
+
+**Related.** PROPERTIES-1.1, ATTRIBUTES-1.1, ATTRIBUTES-2.1, ANSWERS-1.4.
+
+**Status.** Open: #3181 (whether every attribute is also a property).
+
+---
+
+## Tier 3
+
+- **What a property keeps is declared property by property** in the JavaScript core, by two
+  mechanisms (`attributesToShadow`, and `addAttributeComponentsShadowingStateVariables` in about 40
+  component files), so a property that keeps more than the display settings, or fewer, is an
+  accident of its declaration. Making "the display settings, nothing else" the one default, with
+  an exception only where a list entry needs more (`fixed`, `hide`, `styleNumber`, `draggable`,
+  `renderMode`, LISTS-1.4), is #3182.
