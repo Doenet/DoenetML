@@ -288,7 +288,7 @@ async function indexParentReferenceOf({
  * That reference is then the fragment parent, and the `<setup>` is among its
  * children, so the node at the index is not made its own child: a parent
  * cycle that hung the resolver's search from it when an index in the chain
- * changed (D19).
+ * changed (PROPERTIES-1.3).
  */
 function replacementActingAsFragmentParent(
     serializedReplacements: any[],

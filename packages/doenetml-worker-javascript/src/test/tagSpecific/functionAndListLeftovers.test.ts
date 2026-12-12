@@ -715,7 +715,13 @@ describe("Functions, lists and their leftovers @group4", async () => {
     describe("a vector's `xs`: its displacement's entries as a list (D65 item 10)", () => {
         it(
             "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (PROPERTIES-1.1, LISTS-2.3)",
-            { tags: principle("PROPERTIES-1.1", "LISTS-2.3") },
+            {
+                tags: principle(
+                    "PROPERTIES-1.1",
+                    "PROPERTIES-2.1",
+                    "LISTS-2.3",
+                ),
+            },
             async () => {
                 const { text, codes } = await load(`
     <vector name="vd" displacement="(3,4)"/>
