@@ -39,7 +39,7 @@ How to *run* tests (rebuilds, Cypress, the non-interactive commands) is in [TEST
 | JS core document tests | A DoenetML document's values after load and after actions, by component | `doenetml-worker-javascript/src/test/` (`tagSpecific/`, `copying/`, `diagnostics/`, …), split into groups for CI | gate |
 | Cells component specs | What an author sees for one component: DoenetML, requests, expected public props | `cells-core/crates/cells-core/src/components/**/<name>.spec.rs`, macro in `src/testing/spec.rs` | gate |
 | Cells integration tests | Whole documents through the cells core, by topic | `cells-core/crates/cells-core/tests/*.rs` | gate |
-| Principle cases | The DoenetML principles (`docs/principles/`) as shared JSON cases, run on **both** cores | cases: `docs/principles/cases/*.json`; JS: `src/test/principles/cases.test.ts`; cells: `tests/principle_cases.rs` | gate |
+| Principle cases | The DoenetML principles (`docs/principles/`) as shared JSON cases, run on **both** cores by one runner through the core-neutral `HeadlessCore` interface, checking what a renderer would show | cases: `docs/principles/cases/*.json`; runner: `doenetml-worker-javascript/src/test/principles/cases.test.ts` (with `shows.ts`) | gate |
 | Principle tests (cells) | Cells-only cases named by principle id | `cells-core/crates/cells-core/tests/principles.rs` | gate |
 | Docs examples | Every example in the docs site loads, and examples that show an error still load | `doenetml-worker-javascript/src/test/docsExamples/` | gate |
 | Worker bridge tests | The cells worker bridge, session and actions, end to end through the wasm | `doenetml-worker/src/cells/*.test.ts`, `doenetml-worker/src/*.test.ts` | gate |
@@ -136,7 +136,7 @@ The fuzzer belongs here: it doesn't check that answers are right, only that no i
 
 ## 8. In open PRs
 
-New kinds of test proposed but not yet merged. When one merges, move its row into the section named. As of 2026-12-12:
+New kinds of test proposed but not yet merged. When one merges, move its row into the section named. As of 2026-12-12 (main at 5ff702d):
 
 | PR | Kind | Section | What it adds |
 | --- | --- | --- | --- |
