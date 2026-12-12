@@ -95,6 +95,10 @@ Two extra traps:
 
 Commonly edited packages that others consume: `utils`, `parser`, `i18n`, `static-assets`, `lsp-tools`, `doenetml-worker-javascript`, `ui-components`. When in doubt about the graph, `npm run build:all` is the blunt instrument.
 
+### What tests exist
+
+[docs/TEST_INVENTORY.md](docs/TEST_INVENTORY.md) lists every kind of test, benchmark and check, grouped by what it guards. It is generated from `scripts/test-inventory.mjs`, and CI fails when a test file belongs to no kind there. Before adding a new kind of test, check that page's Overlaps; to add one, add it to that file and run `npm run check:test-inventory -- --write`.
+
 ### Running the tests
 
 Read [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md) before running tests. Highlights:
