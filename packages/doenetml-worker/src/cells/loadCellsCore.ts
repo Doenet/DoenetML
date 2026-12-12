@@ -86,18 +86,45 @@ export type CellsLoadOptions = {
     variant?: number;
     /** A state `save_state` wrote, which the load restores. */
     state?: string;
+    /** The host's `maxNumAttempts` flag: a cap on every answer's
+     * submissions that only lowers a limit (#2498). */
+    maxNumAttempts?: number;
+    /** The host's `autoSubmit` flag: an answer submits as its response
+     * changes. */
+    autoSubmit?: boolean;
+    /** The words of the document's language, by `@doenet/i18n` message
+     * id (`CellsWords.core`); the core shows English without them. */
+    words?: Record<string, string>;
 };
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
     dast: DastRoot,
-    { seed = 0, variant, state }: CellsLoadOptions = {},
+    {
+        seed = 0,
+        variant,
+        state,
+        maxNumAttempts,
+        autoSubmit,
+        words,
+    }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
     const start = performance.now();
     const bytes = new TextEncoder().encode(JSON.stringify(dast));
     const encoded = performance.now();
-    const core = new Core(bytes, seed, undefined, state, variant);
+    const core = new Core(
+        bytes,
+        seed,
+        undefined,
+        state,
+        variant,
+        maxNumAttempts,
+        autoSubmit,
+        words && Object.keys(words).length > 0
+            ? JSON.stringify(words)
+            : undefined,
+    );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);
     bridge.loadTiming.encode = encoded - start;

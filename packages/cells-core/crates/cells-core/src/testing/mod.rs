@@ -54,7 +54,16 @@ pub fn par_map<'a, T: Sync, R: Send>(items: &'a [T], f: impl Fn(&'a T) -> R + Sy
 pub fn compile(
     dast: &crate::dast::Dast,
 ) -> crate::Result<std::sync::Arc<crate::compile::Compiled>> {
-    Ok(crate::compile::compile(dast.clone(), true, true, true, true, true)?.compiled)
+    Ok(crate::compile::compile(
+        dast.clone(),
+        true,
+        true,
+        true,
+        true,
+        true,
+        Default::default(),
+    )?
+    .compiled)
 }
 
 /// Each constant port's range as the check's evaluator finds it (ADR
@@ -73,7 +82,16 @@ pub fn constant_ranges(
 pub fn compile_unclassified(
     dast: &crate::dast::Dast,
 ) -> crate::Result<std::sync::Arc<crate::compile::Compiled>> {
-    Ok(crate::compile::compile(dast.clone(), true, false, true, true, true)?.compiled)
+    Ok(crate::compile::compile(
+        dast.clone(),
+        true,
+        false,
+        true,
+        true,
+        true,
+        Default::default(),
+    )?
+    .compiled)
 }
 
 /// The value of the one-cell prop at `path` (`"c.radius"`), for a unit

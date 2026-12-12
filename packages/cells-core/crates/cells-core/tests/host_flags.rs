@@ -1,0 +1,147 @@
+//! The host's behavior flags, as load options: `maxNumAttempts`, a cap on
+//! every answer's and every section-wide check work's submissions that
+//! only lowers a limit (#2498), and `autoSubmit`, which submits an answer
+//! as its response changes. The display flags are the worker's (its
+//! bridge withholds what they hide); `readOnly` is `tests/read_only.rs`.
+
+mod common;
+
+use cells_core::testing::test_utils::dast_json;
+use cells_core::{Document, LoadOptions};
+use common::{set, v};
+
+fn load_with(source: &str, options: LoadOptions) -> Document {
+    let json = dast_json(source);
+    Document::load(
+        json.as_bytes(),
+        LoadOptions {
+            prune: false,
+            ..options
+        },
+    )
+    .unwrap()
+    .0
+}
+
+fn capped(source: &str, cap: Option<f64>) -> Document {
+    load_with(
+        source,
+        LoadOptions {
+            max_num_attempts: cap,
+            ..Default::default()
+        },
+    )
+}
+
+fn answer(max: &str) -> String {
+    format!(
+        r#"<booleanInput name="b"/>
+        <answer name="a"{max}><award><when>$b</when></award></answer>"#
+    )
+}
+
+#[test]
+fn the_cap_limits_an_answer_with_no_limit_of_its_own() {
+    let mut doc = capped(&answer(""), Some(2.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 2.0);
+    assert_eq!(v(&doc, "a", "numAttemptsLeft"), 2.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    set(&mut doc, "b", "value", 1.0);
+    doc.submit(a);
+    assert_eq!(v(&doc, "a", "numAttemptsLeft"), 0.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
+    // No attempt left: a third submission is refused.
+    set(&mut doc, "b", "value", 0.0);
+    doc.submit(a);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 2.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
+}
+
+#[test]
+fn the_cap_only_lowers_a_limit() {
+    let doc = capped(&answer(r#" maxNumAttempts="1""#), Some(3.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 1.0);
+    let doc = capped(&answer(r#" maxNumAttempts="5""#), Some(2.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 2.0);
+}
+
+#[test]
+fn a_fraction_rounds_down_a_negative_cap_is_zero_and_no_number_caps_nothing() {
+    assert_eq!(
+        v(&capped(&answer(""), Some(2.7)), "a", "maxNumAttempts"),
+        2.0
+    );
+    let doc = capped(&answer(""), Some(-1.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 0.0);
+    assert_eq!(v(&doc, "a", "numAttemptsLeft"), 0.0);
+    assert_eq!(
+        v(
+            &capped(&answer(""), Some(f64::NEG_INFINITY)),
+            "a",
+            "maxNumAttempts"
+        ),
+        0.0
+    );
+    for cap in [None, Some(f64::NAN), Some(f64::INFINITY)] {
+        let doc = capped(&answer(""), cap);
+        assert_eq!(v(&doc, "a", "maxNumAttempts"), f64::INFINITY, "{cap:?}");
+    }
+}
+
+#[test]
+fn an_authors_limit_that_is_no_number_does_not_defeat_the_cap() {
+    // A literal that is no number is refused at load; one a reference
+    // gives is NaN.
+    let source = format!(
+        r#"<number name="n">x</number>{}"#,
+        answer(r#" maxNumAttempts="$n""#)
+    );
+    let doc = capped(&source, None);
+    assert!(v(&doc, "a", "maxNumAttempts").is_nan());
+    let doc = capped(&source, Some(2.0));
+    assert_eq!(v(&doc, "a", "maxNumAttempts"), 2.0);
+}
+
+#[test]
+fn the_cap_holds_on_section_wide_check_work_and_nowhere_else() {
+    let source = r#"<section name="wide" sectionWideCheckWork>
+            <booleanInput name="b"/><answer name="a"><award><when>$b</when></award></answer>
+        </section>
+        <section name="plain" maxNumAttempts="3">
+            <booleanInput name="c"/><answer name="d"><award><when>$c</when></award></answer>
+        </section>"#;
+    let doc = capped(source, Some(1.0));
+    assert_eq!(v(&doc, "wide", "maxNumAttempts"), 1.0);
+    assert_eq!(v(&doc, "wide", "numAttemptsLeft"), 1.0);
+    assert_eq!(v(&doc, "plain", "maxNumAttempts"), 3.0);
+    assert_eq!(v(&doc, "d", "maxNumAttempts"), 1.0);
+}
+
+#[test]
+fn auto_submit_submits_an_answer_as_its_response_changes() {
+    let source = answer("");
+    let mut doc = load_with(
+        &source,
+        LoadOptions {
+            auto_submit: true,
+            ..Default::default()
+        },
+    );
+    assert!(doc.auto_submit());
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 1.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
+    // A request that changes nothing submits nothing.
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 1.0);
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 2.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+
+    // Without the flag, only a submission changes the credit.
+    let mut doc = load_with(&source, LoadOptions::default());
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 0.0);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
+}

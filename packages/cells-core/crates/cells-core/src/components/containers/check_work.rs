@@ -37,6 +37,29 @@ pub(crate) struct Wired {
     pub(crate) literal: Option<bool>,
 }
 
+/// A `maxNumAttempts`, the author's (`max`, None when not written), under
+/// the host's cap (`HostSettings::max_num_attempts`, #2498): the smaller of
+/// the two, so a cap only lowers a limit. The cap alone when the author
+/// wrote none, or wrote no number.
+pub(crate) fn capped_max(
+    wiring: &mut ElemWiring,
+    max: Option<Source>,
+    cap: Option<f64>,
+) -> Option<Source> {
+    match (max, cap) {
+        (max, None) => max,
+        (None, Some(cap)) => Some(Source::constant(cap)),
+        (Some(max), Some(cap)) => {
+            let max = wiring.hidden(max);
+            let number = wiring.hidden(Source::op(
+                OpSpec::NanTo,
+                vec![Arg::Own(max), Arg::Const(cap)],
+            ));
+            Some(Source::computed_k(OpSpec::Min, number, cap))
+        }
+    }
+}
+
 /// What a container plans of its check work, from its
 /// `sectionWideCheckWork` and `maxNumAttempts` as given: the nearest
 /// enclosing container that may hold check work is the one it is under
@@ -65,6 +88,23 @@ pub(crate) fn plan(
         Wire::constant(0.0)
     };
     let given_max = max_num_attempts.is_some();
+    // The host's cap holds where the container has section-wide check
+    // work; any other keeps its limit (#2498).
+    let max_num_attempts = match (literal, ctx.host_attempts_cap()) {
+        (_, None) | (Some(false), _) => max_num_attempts,
+        (Some(true), cap) => capped_max(wiring, max_num_attempts, cap),
+        (None, cap) => {
+            let own = max_num_attempts.unwrap_or(Source::constant(f64::INFINITY));
+            let own = wiring.hidden(own);
+            let capped = capped_max(wiring, Some(Source::own(own)), cap).expect("a cap is given");
+            let capped = wiring.hidden(capped);
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, ports.section_wide, 1.0));
+            Some(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, own, capped],
+            ))
+        }
+    };
     let max = match max_num_attempts {
         Some(m) => Wire::from(m),
         None => Wire::constant(f64::INFINITY),

@@ -63,6 +63,8 @@ struct Planning<'a> {
     /// and element: whether it is blank decides whether anything was
     /// entered (D88 item 2).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
+    /// What the host set at load that planning reads.
+    host: crate::compile::HostSettings,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -76,6 +78,7 @@ pub(in crate::compile) fn plan<'a>(
     ar: Arenas,
     boxes: Boxes<'a>,
     work: Outline,
+    host: crate::compile::HostSettings,
 ) -> (Vec<Tables>, Arenas, Boxes<'a>, Planned) {
     let Outline {
         to_plan,
@@ -86,6 +89,7 @@ pub(in crate::compile) fn plan<'a>(
     } = work;
     let mut planning = Planning::new(rd, parsed, tables, ar, boxes, reads);
     planning.clones = clones;
+    planning.host = host;
     crate::trace::span("plan all").run(|| planning.plan_all(to_plan, macros));
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
@@ -138,6 +142,7 @@ impl<'a> Planning<'a> {
             },
             clones: Clones::default(),
             response_kinds: Vec::new(),
+            host: Default::default(),
         }
     }
 
