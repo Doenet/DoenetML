@@ -12,7 +12,7 @@ sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, D54, D55, D58, D68 and
+(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, D55, D58, D68 and
 DIAGNOSTICS-2.7.
 
 ## Context
@@ -131,7 +131,7 @@ it wants, in one of four forms:
 
 - **a type**: a point's `x` wants a number, `hide` a boolean;
 - **the same as another place**: an `<updateValue>`'s `newValue` wants
-  its target's type (D54), an award's content its answer's, which the
+  its target's type (ACTIONS-1.3), an award's content its answer's, which the
   answer's input decides (D55);
 - **one type across its items**: a `<sort>`, `<shuffle>` or `<tally>`
   wants every item to be one type (LISTS-2.5), by *is a*;

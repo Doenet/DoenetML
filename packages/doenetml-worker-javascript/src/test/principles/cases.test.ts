@@ -57,6 +57,7 @@ type Expectation = {
 type Step = (
     | { do: "typeMath"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    | { do: "click"; name: string }
     | { do: "reload" }
 ) & { expect: Expectation };
 
@@ -110,6 +111,24 @@ function factory(core: CoreName) {
     return factories.get(core)!;
 }
 
+/** The action a button sends when clicked, the same on both cores: an
+ * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
+ * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`. */
+function clickAction(componentType: string): string {
+    switch (componentType) {
+        case "updateValue":
+            return "updateValue";
+        case "callAction":
+            return "callAction";
+        case "triggerSet":
+            return "triggerActions";
+        case "point":
+            return "pointClicked";
+        default:
+            throw Error(`no click for a <${componentType}>`);
+    }
+}
+
 /** What each core's renderer sends for a step: the actions of the inputs
  * the cases drive. The JavaScript core's math input takes LaTeX, then
  * commits it; the cells core's takes the text and parses it. */
@@ -118,6 +137,7 @@ const DRIVERS: Record<
     {
         typeMath(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
+        click(componentIdx: number, componentType: string): HeadlessAction[];
     }
 > = {
     js: {
@@ -136,6 +156,14 @@ const DRIVERS: Record<
                 args: { boolean: value },
             },
         ],
+        click: (componentIdx, componentType) => [
+            {
+                componentIdx,
+                actionName: clickAction(componentType),
+                // A point's click names the point clicked.
+                args: componentType === "point" ? { componentIdx } : {},
+            },
+        ],
     },
     cells: {
         typeMath: (componentIdx, value) => [
@@ -146,6 +174,14 @@ const DRIVERS: Record<
                 componentIdx,
                 actionName: "updateBoolean",
                 args: { boolean: value },
+            },
+        ],
+        click: (componentIdx, componentType) => [
+            {
+                componentIdx,
+                actionName: clickAction(componentType),
+                // A point's click names the point clicked.
+                args: componentType === "point" ? { componentIdx } : {},
             },
         ],
     },
@@ -228,12 +264,15 @@ async function check(
 }
 
 /** The component a step names, from the document's root. */
-async function resolve(core: HeadlessCore, name: string): Promise<number> {
+async function resolve(
+    core: HeadlessCore,
+    name: string,
+): Promise<{ componentIdx: number; componentType: string }> {
     const resolved = await core.resolvePath(name);
     if (resolved.status !== "resolved") {
         throw Error(`"${name}" does not resolve: ${resolved.status}`);
     }
-    return resolved.component.componentIdx;
+    return resolved.component;
 }
 
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
@@ -274,11 +313,14 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                             savedState,
                         });
                     } else {
-                        const idx = await resolve(core, step.name);
+                        const { componentIdx: idx, componentType } =
+                            await resolve(core, step.name);
                         const actions =
                             step.do === "typeMath"
                                 ? driver.typeMath(idx, step.value)
-                                : driver.setBoolean(idx, step.value);
+                                : step.do === "setBoolean"
+                                  ? driver.setBoolean(idx, step.value)
+                                  : driver.click(idx, componentType);
                         for (const action of actions) {
                             await core.dispatchAction(action);
                         }

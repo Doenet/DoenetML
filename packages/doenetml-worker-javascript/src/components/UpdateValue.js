@@ -127,7 +127,7 @@ export default class UpdateValue extends InlineComponent {
 
         // Not needed: `newValue` is read as the target's type, decided
         // when the document loads and written here
-        // (`updateValueTypesAtLoad.ts`, ACTIONS-1.3, D54). One written that
+        // (`updateValueTypesAtLoad.ts`, ACTIONS-1.3). One written that
         // disagrees with the target is an error there, and ignored. Not a
         // `defaultPrimitiveValue`, which would be written before the load
         // can tell it from one the author wrote.
@@ -696,7 +696,7 @@ export default class UpdateValue extends InlineComponent {
         stateVariableDefinitions.newValue = {
             returnDependencies: () => ({
                 // targets of more than one type, reported at load
-                // (`doenet-e0097`, D54 decision 3): nothing is changed
+                // (`doenet-e0097`, ACTIONS-1.3): nothing is changed
                 targetTypesDifferAtLoad: {
                     dependencyType: "doenetAttribute",
                     attributeName: "targetTypesDifferAtLoad",
