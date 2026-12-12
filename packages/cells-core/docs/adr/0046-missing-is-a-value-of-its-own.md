@@ -7,8 +7,8 @@ Amended 2026-12-09 by the principles' DIAGNOSTICS-2.7 and D88 item 4: a referenc
 DoenetML proves names nothing (no referent, an ambiguous name, a property
 or index the referent lacks, a literal index below 1 or past an end the
 DoenetML fixes) is an **error** at the reference, not a warning. It still
-boxes nothing: the element it is in builds, holding the missing value
-(DIAGNOSTICS-2.5), and its box is shown where the document places it (DIAGNOSTICS-1.2). A
+replaces nothing with an error box: the element it is in builds, holding the
+missing value (DIAGNOSTICS-2.5), and its error box is shown where the document places it (DIAGNOSTICS-1.2). A
 reference that may name something as the document runs stays as it was.
 The author's own math that doesn't parse is a warning, and the value the
 blank.

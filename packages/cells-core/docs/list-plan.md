@@ -89,7 +89,7 @@ Each step leaves the suite passing.
    in a `<list>`), `doenet-w0213` (an untyped list the load can't read).
    **Begun** (2026-12-02): the two hints (`list::hint`, given by
    `settle_lists` for a `<list>` with no `type` written as text alone).
-   Open: `doenet-w0212` (an `<li>` in a `<list>` is boxed today, not left
+   Open: `doenet-w0212` (an `<li>` in a `<list>` is replaced by an error box today, not left
    out) and `doenet-w0213`.
    **Done** (2026-12-02): an `<li>` written directly in a `<list>` is left
    out with `doenet-w0212` (outlining and the record both skip it,

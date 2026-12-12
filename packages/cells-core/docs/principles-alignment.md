@@ -69,7 +69,7 @@ now decides each such read while planning, from what the referent is
 (`ref_value_kind`), on every path these probes reach.
 
 Three ADRs differed from a decided principle (§4): ADR 0046 against DIAGNOSTICS-2.7
-and D70, ADR 0021's boxing against DIAGNOSTICS-2.8, and the typed lists with
+and D70, ADR 0021's error boxes against DIAGNOSTICS-2.8, and the typed lists with
 `mergeMathLists` against D46 part 1 and D81. The first two now follow the
 principles, and the ADRs are amended (§6.2).
 
@@ -112,7 +112,7 @@ Still open from the earlier review, probed again:
 - **ACTIONS-2.1.** A triggerSet doing `$n+10` and then `$n+100` from 3 gives
   103, not 113.
 - **CHOICES-1.5, now D74.** A name some branch lacks is an error, as D74 asks,
-  but the error boxes the whole `<conditionalContent>`: its shown case
+  but the error replaces the whole `<conditionalContent>` with an error box: its shown case
   disappears, where DIAGNOSTICS-2.5 puts the error at the reader.
 
 ## 3. Status of the new decisions
@@ -129,9 +129,9 @@ answer. "Departs" means a different answer.
 | D71 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
 | D72 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as D72.2 says |
 | D73 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
-| D74 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is boxed, not the reader. An index into branches is refused as a warning, where D74.2 reaches in when the branches qualify and is `e0095` when not |
+| D74 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is replaced by an error box, not the reader. An index into branches is refused as a warning, where D74.2 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
-| DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it boxes the element: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
+| DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | D77 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); D77 wants one `e0065` naming `<group>$m</group>` |
 | D78 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
 | D79 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
@@ -176,7 +176,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 5. **A top-level comma in math (§2.9).** Done: `doenet-e0098` in the
    content of a `<math>`, `<function>`, `<number>`, `<integer>`, `<point>`,
    `<vector>`, `<interval>` and `<mathInput>`, and in a point's or a
-   vector's coordinates and a `prefill`, the element boxed (ADR 0021's
+   vector's coordinates and a `prefill`, the element replaced by an error box (ADR 0021's
    convention; #2748 keeps the tag, the attribute a blank); typed into a
    plain `<mathInput>`, refused; a text read as math, the blank. Left:
    `newValue` for a math target, `assumptions` (not read here), and
@@ -188,7 +188,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
    refuse `$s[k]` until then.
 8. **The carried defects:** ANSWERS-1.2, VALUES-1.1, PROPERTIES-1.1, PLACEMENT-1.1 and ACTIONS-2.1, as the
    earlier review sized them.
-9. **D74 at the reader (S then M).** Box the reader, not the choice; then
+9. **D74 at the reader (S then M).** Replace the reader with an error box, not the choice; then
    index into branches that qualify.
 10. **Messages:** one error for D77 and for `<label extend="$m"/>`; say
     "a list" where `cells-bad-math` refuses one in math; drop the load-time
@@ -215,12 +215,12 @@ expression, extends of a select or a conditionalContent).
   error that leaves its element built needs that meaning amended, or a
   kind of its own. D70 is S once decided, and the test that pins `false`
   changes with it.
-- **ADR 0021 against DIAGNOSTICS-2.8.** An attribute nothing reads boxes its
-  element, so a feature this core lacks is never silently ignored. DIAGNOSTICS-2.8
+- **ADR 0021 against DIAGNOSTICS-2.8.** An attribute nothing reads replaces its
+  element with an error box, so a feature this core lacks is never silently ignored. DIAGNOSTICS-2.8
   makes the tag without an attribute the tag doesn't have. The two can
   split: an attribute the tag doesn't have (`e0004`) is dropped and
-  reported, and one the tag has but this core doesn't read yet keeps
-  boxing.
+  reported, and one the tag has but this core doesn't read yet still
+  replaces its element with an error box.
 - **The typed lists against D46 part 1 and D81.** ADR 0041 already
   decides each list's entry kind at load, so `<list type>` can map onto
   it. `mergeMathLists` goes (D46.9), and a math holding a list becomes
@@ -236,7 +236,7 @@ expression, extends of a select or a conditionalContent).
 - **DIAGNOSTICS-2.5 and NAMES-1.7.** `diagnostics.md` still lists, under "Left", a cycle
   after an update or first reached after load stopping the document "for
   the cells core". That is not so: every count is checked at load, a
-  cycle boxes its component and the rest renders, and no cycle can appear
+  cycle replaces its component with an error box and the rest renders, and no cycle can appear
   after an update. The line can go.
 - **DIAGNOSTICS-2.7, "proves".** The cells core decides every count at load (ADR
   0012, ADR 0041), so it can prove more than the JavaScript core, such as
@@ -288,7 +288,7 @@ differ from ADR 0046 and ADR 0013 (both amended):
   `x="1+"`, `<number>1+</number>`) is a warning, and its value `＿`. An
   attribute nothing reads is an error, and the tag is made without it
   (DIAGNOSTICS-2.8).
-- **DIAGNOSTICS-1.2, error boxes** (`611b1e319`). Every error shows as a box:
+- **DIAGNOSTICS-1.2, error boxes** (`611b1e319`). Every error shows as an error box:
   in place of a reference that names nothing, after a tag whose
   attribute is in error, after a math or a graph that cannot hold one,
   and before the outermost content not shown (a `<setup>`, a hidden
@@ -367,8 +367,8 @@ No decision needed:
    non-graphical component, style 1's text color, and a palette that
    restyles from 1; a readable `styleNumber` is left (§6.2).
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
-   keeps the tag, with a box after it; an error in unrendered content gets
-   a box at the nearest rendered place.
+   keeps the tag, with an error box after it; an error in unrendered content
+   gets an error box at the nearest rendered place.
 8. **Coverage, left:** `<list type="vector">` (D90), `xs` as a property of a
    vector and a point (D65 item 10).
 

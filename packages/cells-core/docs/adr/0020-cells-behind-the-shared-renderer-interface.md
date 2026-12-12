@@ -8,9 +8,9 @@ Revised).
 
 The viewer (`packages/cells-viewer`) was retired in December 2026: the
 prototype's renderers are the cells core's only ones. Before it was
-removed, what it did that the prototype path did not was listed; the box
-of an error no `_error` component shows (DIAGNOSTICS-1.2) was the one gap in what
-a document shows, and the bridge now sends those boxes. Still only in the
+removed, what it did that the prototype path did not was listed; the error
+box of an error no `_error` component shows (DIAGNOSTICS-1.2) was the one gap in what
+a document shows, and the bridge now sends those error boxes. Still only in the
 viewer when it went, and not carried over: Doenet's graph styling (style
 numbers, `layer`, legend swatch colours), a marker for a point off the
 board, keeping a dragged point inside the board, blurring a focused input

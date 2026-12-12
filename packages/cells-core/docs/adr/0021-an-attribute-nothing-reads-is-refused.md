@@ -2,20 +2,20 @@
 
 Status: accepted 2026-10-29. Amended 2026-12-09 by the principles' DIAGNOSTICS-2.8
 and DIAGNOSTICS-1.2: an attribute nothing reads is still an error, but the
-element is made without it rather than boxed; the error is shown at the
-element (DIAGNOSTICS-1.2). A layout attribute written with a reference is still
-boxed.
+element is made without it rather than replaced by an error box; the error
+is shown at the element (DIAGNOSTICS-1.2). An element with a layout attribute
+written with a reference is still replaced by an error box.
 
 An attribute an author writes on an element is accepted only if the core
 read it while the document was planned and checked, or a renderer reads
 it from the document's literal attributes. Any other attribute is an
-error on its element: the element is boxed (ADR 0013), the diagnostic
+error on its element: the element is replaced by an error box (ADR 0013), the diagnostic
 names the attribute and the tag (`cells-unsupported-attribute`), and the
 rest of the document loads. `Dast::attr`, the one way the core looks an
 attribute up by name, records each lookup; after a compile and its check
-succeed, the check walks the source outside the boxes, boxes every
-element with an attribute never looked up, all at once, and compiles
-again.
+succeed, the check walks the source outside the error boxes, replaces
+with an error box every element with an attribute never looked up, all at
+once, and compiles again.
 
 We chose this because an attribute the core ignores is a wrong answer
 with no diagnostic, which ADR 0016 already forbids for a combination of
@@ -47,7 +47,7 @@ what it supports.
 - Refusing one element per compile, as other failures do. Rejected: a
   document with twenty `draggable="false"` would compile and abstract build
   twenty times more. The unread check knows every offending element, so
-  it boxes them in one round.
+  it replaces them with error boxes in one round.
 
 ## Consequences
 

@@ -21,7 +21,7 @@ settings travel with the value"), and because REFERENCES-1.6 says children writt
 inside an extend are appended after the source's. The cells core had
 dropped a container extend's own children (`<p extend="$p">b</p>` showed
 only `p`'s content), refused a `<label>` child on a point as an unknown
-constraint, which boxed the point and every reference to it, and read a
+constraint, which replaced the point and every reference to it with error boxes, and read a
 label or a display setting from the element's own literal attributes
 alone, so `$P` of a labelled point had no label and `$n` of a number with
 `displayDecimals` showed ten digits (`docs/principles-alignment.md` §3.5

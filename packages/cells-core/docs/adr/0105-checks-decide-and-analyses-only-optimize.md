@@ -7,7 +7,7 @@ them. Amends ADR 0076: its §1's sentence on refinements and its §9 are
 replaced by this; its types, relations, places and typing stage stand.
 Builds on ADR 0027 (the compile runs in stages), ADR 0032 (plans are
 typed ports), ADR 0043 (numeric or symbolic), ADR 0028 (constants) and
-ADR 0050 (a failure is a box).
+ADR 0050 (a failure is replaced by an error box).
 
 ## Context
 
