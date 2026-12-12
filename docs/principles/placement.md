@@ -7,105 +7,172 @@ documents: [lists.md](lists.md), [repeats.md](repeats.md), [choices.md](choices.
 Part of the [DoenetML principles](README.md). `PLACEMENT-1.n` are Tier 1, author guarantees;
 `PLACEMENT-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/placement.json](cases/placement.json), run on the JavaScript
+core and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
+error box, `[…]` for an input's value and `＿` for a blank. A diagnostic is given by its level and
+the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
-How the JavaScript core builds these tags, which the principles leave out:
-
-A *composite* (`group`, `repeat`, `repeatForSequence`, `select`, `selectFromSequence`, `shuffle`,
-`sort`, `collect`, `conditionalContent`, `module`, `setup`) produces content that stands where the
-composite was written. A *value list* (`mathList`, `numberList`, `pointList`, `sequence`, …) holds
-an array and presents it as one item per entry.
-
-Main uses two mechanisms that authors should not be able to tell apart:
-- **real composites**, which splice replacements into their parent
-  (`W/core/CompositeExpander.ts:892`);
-- **list components** (`W/components/abstract/ValueListComponent.js`). The `listForms.ts` and
-  `repeatLists.ts` passes turn `collect`, `sort`, `shuffle` and single-value repeat templates
-  into these whenever the result looks the same.
-
-The cells core keeps neither mechanism. It stamps templates per scope, rebuilds on a count
-change (ADR 0004), and splits choices by timing (ADR 0009).
-
-**"Composite" is an implementation term, not an author concept.** The tags grouped here do
-different jobs:
-- grouping: `group`, `module`, `setup`;
-- repeating: `repeat`, `repeatForSequence`;
-- choosing: `select`, `conditionalContent`, `shuffle`;
-- gathering: `collect`, `sort`.
-
-That they all "replace themselves with their content" is how the current core works. Authors
-should not have to think about it. The principles below are stated so that each can be taught
-as part of its own tag ("a repeat shows its content once per item, where the repeat is
-written"), without the category. D24 proposes how to present them.
+These principles are stated tag by tag, by what each tag shows ("a repeat shows its content once
+per item, where the repeat is written"), so that each can be taught with its own tag. No author
+needs a word for the tags that show content made from what is written in them.
 
 ---
 
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
-This holds inside typed containers too. `<setup>` contributes nothing.
 
+**Rule.** What a `<group>`, `<module>`, `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>`
+or `<sort>` shows appears where the tag is written, in the order written, and the tag around it
+reads it as if it had been written there: a `<p>` shows it, a `<math>` reads it as part of its
+expression, a `<list>` as its items. That holds whatever the tag holds and wherever it is, also
+inside a tag that reads its content as one value. An attribute that sets how a tag shows its
+content (`asList`, to be named `displayWithCommas`) never changes that value: a `<group>`'s value
+is its content, with or without commas.
+
+**Examples.**
 | Written | Result |
 |---|---|
-| `<math>1 + <group>2 3</group></math>` | `1 + 2 * 3` |
-| `<numberList><group><number>1</number><number>2</number></group> 5</numberList>` | `[1, 2, 5]` |
-| `<math>1+<setup><number name="n">5</number></setup>2</math>` | `1 + 2` |
+| `<p>a<group><text>b</text> <math>x</math></group>c</p>` | shows `ab xc` |
+| `<math>1 + <group>2 3</group></math>` | shows `1 + 2 3`: the product `2 * 3`, added to 1 |
+| `<math>1 + <select><option><math>2</math></option></select></math>` | shows `1 + 2` |
+| `<math>(<repeat for="1 2 3" valueName="v">$v</repeat>)</math>` | shows `(1, 2, 3)` |
+| `<list type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>` | shows `1, 2, 5` |
+| `<booleanInput name="b"/><p>a<conditionalContent><case condition="$b"><text>b</text></case></conditionalContent>c</p>` | shows `[false] ac`; checking `b` shows `[true] abc` |
+| `<math>(<group asList><math>x</math><math>t</math></group>)</math>` | shows `x t`, the product, as without `asList` |
 
-Evidence: `T/tagSpecific/compositesInTypedContainers.test.ts`. Its header states the
-principle, and it has one test per composite:
-- `:41`, `:50`, group in math and in numberList;
-- `:59`, `:68`, repeat and repeatForSequence in math;
-- `:77`, select in math; `:86`, module in math;
-- `:95`, shuffle in numberList; `:109`, sort in numberList;
-- `:118`, collect in math;
-- `:130`, `:139`, setup.
+**Exceptions.**
+- Several items that a tag repeats, picks or gathers are a list: they show with commas, and in a
+  `<math>` outside brackets a list is a blank: LISTS-1.1.
+- In a `<list>`, a `<sort>` or a `<shuffle>`, a `<group>` of several components is one item, not
+  its components: LISTS-2.5.
+- A `<setup>` shows nothing, wherever it is written: PLACEMENT-1.4.
+- Which names inside such a tag can be reached from outside it: NAMES-1.4, CHOICES-1.5.
 
-Gaps:
-- Only `<math>` and `<numberList>` are tested as containers, not `<mathList>`, `<textList>`,
-  `<pointList>`, `<text>` or `<boolean>`.
-- `conditionalContent` and `sequence` are not in the file.
+**Related.** PLACEMENT-1.2, PLACEMENT-1.4, LISTS-1.1, LISTS-2.4, LISTS-2.5, VALUES-1.1.
 
-The one deliberate exception is LISTS-1.1: commas.
+**Status.** Known violation: #2747 (`asList` makes a `<group>` in a `<math>` a list).
 
 ### PLACEMENT-1.2: a `<group>` is its children
-- A group is its children.
-- `rendered="false"` withholds them, and they return unchanged.
-- Tier 3: that the children are not created until first rendered (`group.test.ts:800`).
+
+**Rule.** A `<group>` shows what is written in it, in its place, and adds nothing of its own:
+no box, no line, no value but its content. `rendered="false"` withholds its children while it
+holds; when it no longer does, they come back as they were, with what the reader entered in them.
+An `extend` of a group shows the same children again, and children written inside the extend come
+after them.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="g"><text>a</text></group><group extend="$g"><text>b</text></group>` | shows `a a b` |
+| `<booleanInput name="r"/><group rendered="$r"><p>a</p></group><p>b</p>` | shows `[false] b` |
+| `<booleanInput name="r" prefill="true"/><group rendered="$r"><mathInput name="mi"/></group>` | shows `[true] []`; typing `5` into `mi` shows `[true] [5]`; unchecking `r` shows `[false]`; checking it again shows `[true] [5]` |
+
+**Exceptions.**
+- A group holding one component stands for it; an empty group shows nothing, bare or by
+  reference; a group made from a component that isn't a group is an error: LISTS-2.4.
+- Commas between a group's items: LISTS-1.1.
+- What an extend of another tag may add: REFERENCES-1.6, REFERENCES-1.9.
+
+**Related.** PLACEMENT-1.1, PLACEMENT-1.3, LISTS-2.4, REFERENCES-1.6, SAVING-1.1.
+
+**Status.** Holds.
 
 ### PLACEMENT-1.3: a `<module>`'s attributes are parameters, set by a copy and not by an extend
-- A module is a group whose `<moduleAttributes>` are parameters.
-- A **copy** can override them: `<module copy="$m" item="banana"/>`.
-- An **extend** cannot. It shows the same content, linked to the source, and a module
-  attribute written on it is an error, `doenet-e0060` (D32, #2409; `module.test.ts:1474`,
-  `:1571`). Like a group's extend, it can add children, `hide` or a name.
-- References in a supplied attribute resolve where the copy is written (NAMES-1.5).
-- A supplied value replaces the default's whole value, as a copy's written content does (D78
-  decision 2): with `<point name="P" xs="1 2"/>` in `<moduleAttributes>`, `P="(3,4)"` is
-  `(3, 4)`, the default's coordinate attributes dropped and its other attributes
-  (`displayDigits`) kept (done by #2730).
-- A declared attribute acts as a built-in one of its type (D66): a boolean written with no
-  value is `true`, and a number left empty is `e0072`. **Known violation** (#2013): the bare
-  boolean is `false`, and the empty number `NaN` with no diagnostic.
-- **`<module copy="$m" …/>` is the pattern for a module defined in `<setup>`** (D33): each use
-  is written again, with its own random values. `<module copyWithState="$m"/>` repeats the
-  source's draws and reader state (COPIES-1.3); an attribute on it that changes a nested choice
-  gives a warning, and the source's choices win.
-- **Known violation:** through 0.7, `copy` repeats the source's draws, so every `<module copy>`
-  of one module shows the same values, and an attribute that changes a nested choice shows
-  nothing (**[probe]**, `numToSelect="$k"`).
-- Evidence: `module.test.ts:68`, `:539`, `:1606-1910`.
+
+**Rule.** A `<module>` is a group whose `<moduleAttributes>` declare its parameters: each
+component written there is a default, and its name is an attribute of the module.
+- **A copy sets them.** `<module copy="$m" item="banana"/>` makes the module again with `item`
+  banana. A value supplied replaces the default's whole value, as content written in a copy
+  replaces its source's: the default's other attributes (`displayDigits`) stay. A reference in a
+  supplied value means what it means where the copy is written (NAMES-1.5).
+- **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
+  value is `true`, and a number left empty is an error.
+- **An extend can't set them.** It is the same module again, linked to its source, so a declared
+  attribute written on it is an error, located on the extend, which shows the box in place of its
+  content. Like a group's extend, it can add children, a name or `hide`.
+- **To use a module several times, define it in a `<setup>` and copy it.** Each copy is written
+  again: it has its own random choices. `copyWithState` repeats the source's choices and reader
+  state; a declared attribute on it that reaches a choice inside gives a warning, and the source's
+  choices stay.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>` | shows `I like apple. I like banana.` |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>$item</p></module><text name="fruit">pear</text><module copy="$m" item="$fruit"/>` | shows `apple pear pear` |
+| `<module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>` | shows `(1, 2) (3.1, 4)` |
+| `<module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>` | shows `false true` |
+| `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | error at `n=""`: shows `1 1`, then a box |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then a box |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>` | shows `I like apple. I like apple. Me too.` |
+| `<setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>` | shows `1, 2, 3, 4 1, 2`; a warning at the `copyWithState` (`w0186`), and an info at the `<selectFromSequence>` (`i0023`, its unique variants can't be counted) |
+
+**Exceptions.**
+- What a copy may change that an extend can't: COPIES-1.12, REFERENCES-1.9.
+- An attribute the module doesn't declare is an error at the attribute: DIAGNOSTICS-2.8.
+- A copy's own random choices, and `copyWithState`'s: COPIES-1.1, COPIES-1.3.
+
+**Related.** PLACEMENT-1.2, PLACEMENT-1.4, COPIES-1.12, REFERENCES-1.9, NAMES-1.5, ATTRIBUTES-1.1.
+
+**Status.** Known violation: #2013 (a declared boolean written with no value is `false`, and an
+empty number is `NaN`, with no diagnostic).
 
 ### PLACEMENT-1.4: `<setup>` content exists and can be referenced, but is never shown
-- Its content exists and can be referenced, but is never shown.
-- Evidence: `compositesInTypedContainers.test.ts:130`, `:139`.
+
+**Rule.** What is written in a `<setup>` is made, and a reference reaches it as it reaches
+anything written, but the `<setup>` shows nothing where it is written, and adds nothing to the
+tag around it.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<setup><number name="n">5</number></setup><p>$n</p>` | shows `5` |
+| `<p>a<setup><text>b</text></setup>c</p>` | shows `ac` |
+| `<math>1+<setup><number name="n">5</number></setup>2</math>` | shows `1 + 2` |
+
+**Exceptions.** An error inside a `<setup>` shows its box at the `<setup>`'s place: DIAGNOSTICS-1.2.
+
+**Related.** PLACEMENT-1.1, PLACEMENT-1.3, DIAGNOSTICS-1.2.
+
+**Status.** Holds.
 
 ### PLACEMENT-1.5: a `<solution>`'s content is not sent to the reader until revealed
-- Its content is not sent to the viewer until revealed.
-- Evidence: `solution.test.ts:221`, `:655`, `:692`.
-- Tier 3: that the content is not *created* first (`:50`).
+
+**Rule.** Until a reader opens a `<solution>` (or the host shows it), what it holds is not sent to
+the reader's page at all: it is not drawn, and it can't be found in the page.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<solution><p>secret</p></solution><p>after</p>` | shows `after` |
+
+**Exceptions.** How a host lets a reader open a solution (`solutionDisplayMode`) is the host's.
+
+**Related.** SAVING-1.1.
+
+**Status.** Holds.
 
 ---
 
-## `extend` and `copy` of groups, repeats, choices and gathering tags
+## Tier 3
+
+- **That a `<group>`'s or a `<solution>`'s content is not created** until it is first shown,
+  rather than created and withheld. What an author sees is PLACEMENT-1.2's and PLACEMENT-1.5's.
+- **A typed list tag reads a `<group>`'s components as its items:**
+  `<numberList><group><number>1</number><number>2</number></group> 5</numberList>` is `1, 2, 5`.
+  A `<list>` doesn't: there a group of several is one item (LISTS-2.5), so
+  `<list type="number">` with the same content is an error. The typed list tags are being phased
+  out.
+- **How the JavaScript core builds these tags.** It splices what a tag produces into the tag's
+  parent, and turns a `collect`, `sort`, `shuffle` or a repeat of single values into one list
+  component when the result looks the same. The cells core does neither: it stamps what a repeat
+  holds per scope, rebuilds on a count change (ADR 0004), and splits choices by timing (ADR 0009).
+  Neither is something an author can tell apart (LISTS-2.2).
+
+## Left for other families: `extend` and `copy` of repeats, choices and gathering tags
+
+These notes belong to REFERENCES, COPIES, INHERITANCE, LISTS, REPEATS and CHOICES, and stay here
+until those families are folded. A `<group>`'s and a `<module>`'s rows are PLACEMENT-1.2's and
+PLACEMENT-1.3's.
 
 | | `extend` | `copy` |
 |---|---|---|
@@ -133,7 +200,7 @@ Evidence:
 
 ---
 
-## Tier 3 candidates (placement, lists, repeats and choices)
+## Tier 3 candidates (lists, repeats and choices)
 
 - **What was built.** Census and type checks: `repeatIterationValues.test.ts:387-468`, the
   `_repeatValueList` assertions and the guard list in `repeatValueLists.test.ts:836-920`,
@@ -145,7 +212,6 @@ Evidence:
 - **Saved-state key formats:** `conditionalcontent_case_state.test.ts:385-478`, and the stateId
   prefixes in `shuffle`, `sort` and `collect`.
 - **Evaluation order:** `conditionalcontent_case_state.test.ts:188`.
-- **Lazy creation:** `group.test.ts:800`, `solution.test.ts:50`.
 - **Forms that D13 and D22 ban** (names some branch lacks, or of different types), and the
   tests that assert a plain `$x` from outside finds nothing. #2281's
   `conditionalContentSelectInterfaceNames.test.ts` rewrites several of them:
@@ -166,10 +232,9 @@ Evidence:
 - **Crash regressions** (`conditionalcontent.test.ts:1651`, `:1721`, `repeat.test.ts:2522-2609`):
   keep them only as "loads without error" smoke tests.
 
-## Coverage gaps (placement, lists, repeats and choices)
+## Coverage gaps (lists, repeats and choices)
 
-- Typed containers beyond `<math>` and `<numberList>`, and commas in math for repeat, select,
-  collect and sequence.
+- Commas in math for repeat, select, collect and sequence.
 - Iteration state when items change identity or `exclude` changes.
 - A select or shuffle inside a case, and nested choices: a case inside a case, or a case inside a
   repeat inside a case.
