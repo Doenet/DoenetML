@@ -14,6 +14,7 @@
 //! domain no earlier piece takes, with the ends between pieces tried
 //! alone. The values are the current core's: a pole is infinite.
 
+use crate::fmath;
 use std::collections::HashMap;
 
 use math_expressions as me;
@@ -111,7 +112,7 @@ fn real(e: &Expr, env: &HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
             if p.fract() == 0.0 && p.abs() <= i32::MAX as f64 {
                 b.powi(p as i32)
             } else if b >= 0.0 || b.is_nan() || p.is_nan() {
-                b.powf(p)
+                fmath::powf(b, p)
             } else {
                 complex(e, env)
             }
@@ -122,12 +123,12 @@ fn real(e: &Expr, env: &HashMap<String, Complex64>, var: &str, x: f64) -> f64 {
             };
             let a = r(&args[0]);
             match name.name().as_str() {
-                "sin" => a.sin(),
-                "cos" => a.cos(),
-                "tan" => a.tan(),
-                "exp" => a.exp(),
+                "sin" => fmath::sin(a),
+                "cos" => fmath::cos(a),
+                "tan" => fmath::tan(a),
+                "exp" => fmath::exp(a),
                 "abs" => a.abs(),
-                "log" | "ln" if a >= 0.0 => a.ln(),
+                "log" | "ln" if a >= 0.0 => fmath::ln(a),
                 "sqrt" if a >= 0.0 => a.sqrt(),
                 _ => complex(e, env),
             }

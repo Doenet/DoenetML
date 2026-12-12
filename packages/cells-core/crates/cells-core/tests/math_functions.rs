@@ -5,6 +5,7 @@
 //! as written.
 
 mod common;
+use cells_core::fmath;
 use common::{close, move_point, set, type_into, v};
 
 use cells_core::testing::test_utils::load;
@@ -18,17 +19,17 @@ fn a_function_of_a_number_cell_follows_it() {
            <graph><point name="P" x="cos($t)" y="sin($t)"/></graph>"#,
     )
     .unwrap();
-    assert!(close(v(&doc, "s", "value"), 5.0 * 1f64.sin()));
-    assert!(close(v(&doc, "P", "x"), 1f64.cos()));
+    assert!(close(v(&doc, "s", "value"), 5.0 * fmath::sin(1f64)));
+    assert!(close(v(&doc, "P", "x"), fmath::cos(1f64)));
     set(&mut doc, "t", "value", 2.0);
-    assert!(close(v(&doc, "s", "value"), 5.0 * 2f64.sin()));
-    assert!(close(v(&doc, "P", "y"), 2f64.sin()));
+    assert!(close(v(&doc, "s", "value"), 5.0 * fmath::sin(2f64)));
+    assert!(close(v(&doc, "P", "y"), fmath::sin(2f64)));
 }
 
 #[test]
 fn a_point_with_a_function_in_a_coordinate_has_its_value_and_drags() {
     let mut doc = load(r#"<graph><point name="P">(1, 5sin(1))</point></graph>"#).unwrap();
-    assert!(close(v(&doc, "P", "y"), 5.0 * 1f64.sin()));
+    assert!(close(v(&doc, "P", "y"), 5.0 * fmath::sin(1f64)));
     move_point(&mut doc, "P", 3.0, 4.0);
     assert_eq!(v(&doc, "P", "x"), 3.0);
     assert_eq!(v(&doc, "P", "y"), 4.0);

@@ -5,6 +5,7 @@
 //! column at a time: each op works on whole columns of `n` samples.
 
 use super::Tree;
+use crate::fmath;
 use crate::index::CellIdx;
 
 /// A function a tape applies to the top column.
@@ -189,11 +190,11 @@ impl Tape {
                 TapeOp::Apply(f) => {
                     let col = &mut stack[(top - 1) * n..top * n];
                     let g: fn(f64) -> f64 = match f {
-                        Func::Sin => f64::sin,
-                        Func::Cos => f64::cos,
-                        Func::Tan => f64::tan,
-                        Func::Exp => f64::exp,
-                        Func::Ln => f64::ln,
+                        Func::Sin => fmath::sin,
+                        Func::Cos => fmath::cos,
+                        Func::Tan => fmath::tan,
+                        Func::Exp => fmath::exp,
+                        Func::Ln => fmath::ln,
                         Func::Sqrt => f64::sqrt,
                         Func::Abs => f64::abs,
                     };
@@ -214,9 +215,9 @@ fn pow(b: f64, e: f64) -> f64 {
     } else if e.fract() == 0.0 && e.abs() <= 16.0 {
         b.powi(e as i32)
     } else if b < 0.0 && odd_denominator(e) {
-        -(-b).powf(e)
+        -fmath::powf(-b, e)
     } else {
-        b.powf(e)
+        fmath::powf(b, e)
     }
 }
 

@@ -4,6 +4,7 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::fmath;
 
 /// Planning, display settings: each setting the element writes itself onto
 /// the type's prop for it, after the type's own planner. Reads the
@@ -401,7 +402,7 @@ fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
         Expr::Sub(a, b) => v(*a)? - v(*b)?,
         Expr::Mul(a, b) => v(*a)? * v(*b)?,
         Expr::Div(a, b) => v(*a)? / v(*b)?,
-        Expr::Pow(a, b) => v(*a)?.powf(v(*b)?),
+        Expr::Pow(a, b) => fmath::powf(v(*a)?, v(*b)?),
         Expr::Neg(a) => -v(*a)?,
         Expr::Call(f, args) => {
             let args = args.iter().map(|&a| v(a)).collect::<Option<Vec<f64>>>()?;

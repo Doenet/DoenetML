@@ -110,6 +110,7 @@ pub mod dast;
 pub(crate) mod diagnostics;
 mod document;
 mod error;
+pub mod fmath;
 pub(crate) mod limits;
 mod profile;
 pub mod program;

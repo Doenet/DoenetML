@@ -102,6 +102,7 @@
 //! Inverses that move several points at once hand them to the request
 //! engine as one *point group* ([`Produced::group`]).
 
+use crate::fmath;
 use crate::index::CellIdx;
 use crate::program::Range;
 use crate::program::scalar::{nan_max, nan_min};
@@ -1528,9 +1529,9 @@ pub(super) fn normal_quantile(p: f64) -> f64 {
             / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0)
     };
     let x = if p < 0.02425 {
-        tail((-2.0 * p.ln()).sqrt())
+        tail((-2.0 * fmath::ln(p)).sqrt())
     } else if p > 1.0 - 0.02425 {
-        -tail((-2.0 * (1.0 - p).ln()).sqrt())
+        -tail((-2.0 * fmath::ln(1.0 - p)).sqrt())
     } else {
         let q = p - 0.5;
         let r = q * q;
@@ -1539,7 +1540,7 @@ pub(super) fn normal_quantile(p: f64) -> f64 {
     };
     // One Halley step against the normal distribution function.
     let e = 0.5 * erfc(-x / std::f64::consts::SQRT_2) - p;
-    let u = e * (2.0 * std::f64::consts::PI).sqrt() * (x * x / 2.0).exp();
+    let u = e * (2.0 * std::f64::consts::PI).sqrt() * fmath::exp(x * x / 2.0);
     x - u / (1.0 + x * u / 2.0)
 }
 
@@ -1548,8 +1549,8 @@ pub(super) fn normal_quantile(p: f64) -> f64 {
 fn erfc(x: f64) -> f64 {
     let z = x.abs();
     let t = 1.0 / (1.0 + 0.5 * z);
-    let r = t
-        * (-z * z - 1.265_512_23
+    let r = t * fmath::exp(
+        -z * z - 1.265_512_23
             + t * (1.000_023_68
                 + t * (0.374_091_96
                     + t * (0.096_784_18
@@ -1557,8 +1558,8 @@ fn erfc(x: f64) -> f64 {
                             + t * (0.278_868_07
                                 + t * (-1.135_203_98
                                     + t * (1.488_515_87
-                                        + t * (-0.822_152_23 + t * 0.170_872_77)))))))))
-            .exp();
+                                        + t * (-0.822_152_23 + t * 0.170_872_77)))))))),
+    );
     if x >= 0.0 { r } else { 2.0 - r }
 }
 
@@ -2306,13 +2307,13 @@ impl VecOp {
             VecOp::CircleCenterPoint => {
                 out[0] = inp[0];
                 out[1] = inp[1];
-                out[2] = (inp[2] - inp[0]).hypot(inp[3] - inp[1]);
+                out[2] = fmath::hypot(inp[2] - inp[0], inp[3] - inp[1]);
             }
             VecOp::CirclePoints { n } => {
                 let (cx, cy) = center_of_points(inp, n as usize);
                 out[0] = cx;
                 out[1] = cy;
-                out[2] = (inp[0] - cx).hypot(inp[1] - cy);
+                out[2] = fmath::hypot(inp[0] - cx, inp[1] - cy);
             }
             VecOp::CircleTwoPointsRadius => {
                 let (cx, cy) = circle_two_points_radius(inp[0], inp[1], inp[2], inp[3], inp[4]);
@@ -2433,7 +2434,7 @@ impl VecOp {
             VecOp::SegmentMeasures => {
                 let (dx, dy) = (inp[2] - inp[0], inp[3] - inp[1]);
                 out[0] = dy / dx;
-                out[1] = dx.hypot(dy);
+                out[1] = fmath::hypot(dx, dy);
             }
             VecOp::Attract => {
                 let (dx, dy) = (inp[0] - inp[2], inp[1] - inp[3]);
@@ -2443,10 +2444,18 @@ impl VecOp {
             }
             VecOp::Turn => {
                 let [x1, y1, vx, vy, a] = [inp[0], inp[1], inp[2], inp[3], inp[4]];
-                let theta = (y1 - vy).atan2(x1 - vx) + a;
+                let theta = fmath::atan2(y1 - vy, x1 - vx) + a;
                 let finite = [x1, y1, vx, vy, a].iter().all(|v| v.is_finite());
-                out[0] = if finite { vx + theta.cos() } else { f64::NAN };
-                out[1] = if finite { vy + theta.sin() } else { f64::NAN };
+                out[0] = if finite {
+                    vx + fmath::cos(theta)
+                } else {
+                    f64::NAN
+                };
+                out[1] = if finite {
+                    vy + fmath::sin(theta)
+                } else {
+                    f64::NAN
+                };
             }
             VecOp::RegularFrame { by } => {
                 let ([cx, cy], [vx, vy]) = regular_center_vertex(inp[4], by, inp);
@@ -2658,7 +2667,7 @@ impl VecOp {
             }
             VecOp::PolarSlope => {
                 let (dx, dy) = (want(0) - inp[0], want(1) - inp[1]);
-                let d = dx.hypot(dy);
+                let d = fmath::hypot(dx, dy);
                 // The distance carries the sign of dx, as in the current core.
                 let d = if dx < 0.0 { -d } else { d };
                 out.write(inputs[2], dy / dx);
@@ -2667,7 +2676,7 @@ impl VecOp {
             }
             VecOp::PolarDirection { perpendicular } => {
                 let (dx, dy) = (want(0) - inp[0], want(1) - inp[1]);
-                let d = dx.hypot(dy);
+                let d = fmath::hypot(dx, dy);
                 // A zero displacement has no direction: keep the current one.
                 if d > 0.0 {
                     let (ux, uy) = unit(dx, dy);
@@ -2759,7 +2768,7 @@ impl VecOp {
                     return false;
                 }
                 let (cx, cy) = ((x1 + x2) / 2.0, (y1 + y2) / 2.0);
-                let len = (x2 - x1).hypot(y2 - y1);
+                let len = fmath::hypot(x2 - x1, y2 - y1);
                 let (cur_x, cur_y) = ((x2 - x1) / len, (y2 - y1) / len);
                 let (half, (dx, dy)) = match (desired[0], desired[1]) {
                     (_, Some(l)) => {
@@ -2953,7 +2962,7 @@ impl VecOp {
                     RegularBy::CenterOffset => [center[0], center[1], u[0], u[1]],
                     RegularBy::VertexOffset => [v[0], v[1], -u[0], -u[1]],
                     RegularBy::Adjacent => {
-                        let (s, c) = (TAU / n).sin_cos();
+                        let (s, c) = fmath::sin_cos(TAU / n);
                         [
                             v[0],
                             v[1],
@@ -2972,7 +2981,7 @@ impl VecOp {
             VecOp::RegularVertex => {
                 let (n, k) = (inp[4], inp[5]);
                 let (dx, dy) = (want(0) - inp[0], want(1) - inp[1]);
-                let (s, c) = (-k * TAU / n).sin_cos();
+                let (s, c) = fmath::sin_cos(-k * TAU / n);
                 let v = [inp[0] + dx * c - dy * s, inp[1] + dx * s + dy * c];
                 if v.iter().any(|x| !x.is_finite()) {
                     return false;
@@ -3089,7 +3098,7 @@ fn angle_at(inp: &[f64], reflex: Reflex) -> f64 {
         return f64::NAN;
     }
     let (vx, vy) = (inp[2], inp[3]);
-    let mut r = (inp[5] - vy).atan2(inp[4] - vx) - (inp[1] - vy).atan2(inp[0] - vx);
+    let mut r = fmath::atan2(inp[5] - vy, inp[4] - vx) - fmath::atan2(inp[1] - vy, inp[0] - vx);
     if r < 0.0 {
         r += TAU;
     }
@@ -3113,7 +3122,7 @@ fn regular_center_vertex(n: f64, by: RegularBy, inp: &[f64]) -> ([f64; 2], [f64;
         RegularBy::Adjacent => {
             let (sx, sy) = (q[0] - p[0], q[1] - p[1]);
             let side = (sx.powi(2) + sy.powi(2)).sqrt();
-            let inradius = side / (2.0 * (PI / n).tan());
+            let inradius = side / (2.0 * fmath::tan(PI / n));
             let (ux, uy) = (-sy / side, sx / side);
             (
                 [
@@ -3130,7 +3139,7 @@ fn regular_center_vertex(n: f64, by: RegularBy, inp: &[f64]) -> ([f64; 2], [f64;
 /// whose first is `V`, from inputs (cx, cy, vx, vy, n, k).
 fn regular_vertex(inp: &[f64]) -> [f64; 2] {
     let ([cx, cy], [vx, vy], n, k) = ([inp[0], inp[1]], [inp[2], inp[3]], inp[4], inp[5]);
-    let (s, c) = (k * TAU / n).sin_cos();
+    let (s, c) = fmath::sin_cos(k * TAU / n);
     let (ux, uy) = (vx - cx, vy - cy);
     [cx + ux * c - uy * s, cy + ux * s + uy * c]
 }
@@ -3139,10 +3148,10 @@ fn regular_vertex(inp: &[f64]) -> [f64; 2] {
 /// perimeter, 3 the area) per its circumradius `r`, of `n` vertices.
 fn regular_size(k: u8, r: f64, n: f64) -> f64 {
     match k {
-        0 => r * (PI / n).cos(),
-        1 => r * 2.0 * (PI / n).sin(),
-        2 => r * 2.0 * n * (PI / n).sin(),
-        _ => r * r * n / 2.0 * (TAU / n).sin(),
+        0 => r * fmath::cos(PI / n),
+        1 => r * 2.0 * fmath::sin(PI / n),
+        2 => r * 2.0 * n * fmath::sin(PI / n),
+        _ => r * r * n / 2.0 * fmath::sin(TAU / n),
     }
 }
 
@@ -3645,7 +3654,7 @@ fn invert_rigid(
             let (mx, my) = (requested[2 * i] - px, requested[2 * i + 1] - py);
             let om2 = ox * ox + oy * oy;
             let (c, s) = if rotate {
-                let theta = my.atan2(mx) - oy.atan2(ox);
+                let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
                     if om2 == 0.0 {
                         1.0
@@ -3655,7 +3664,7 @@ fn invert_rigid(
                 } else {
                     1.0
                 };
-                (stretch * theta.cos(), stretch * theta.sin())
+                (stretch * fmath::cos(theta), stretch * fmath::sin(theta))
             } else {
                 // Dilation only: project the drag onto the vertex's ray and
                 // refuse to shrink below `min_shrink`.
@@ -3714,7 +3723,7 @@ fn close_rel(a: f64, b: f64) -> bool {
 }
 
 fn unit(x: f64, y: f64) -> (f64, f64) {
-    let m = x.hypot(y);
+    let m = fmath::hypot(x, y);
     if m == 0.0 {
         (f64::NAN, f64::NAN)
     } else {
@@ -3724,7 +3733,7 @@ fn unit(x: f64, y: f64) -> (f64, f64) {
 
 /// Unit direction, or straight up when the two points coincide.
 fn direction_or_up(x: f64, y: f64) -> (f64, f64) {
-    let m = x.hypot(y);
+    let m = fmath::hypot(x, y);
     if m == 0.0 || !m.is_finite() {
         (0.0, 1.0)
     } else {
@@ -3741,8 +3750,8 @@ fn slope_direction(m: f64) -> (f64, f64) {
     } else if m == f64::NEG_INFINITY {
         (0.0, -1.0)
     } else {
-        let t = m.atan();
-        (t.cos(), t.sin())
+        let t = fmath::atan(m);
+        (fmath::cos(t), fmath::sin(t))
     }
 }
 
@@ -3782,7 +3791,7 @@ fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f
             dy.abs(),
         )
     } else {
-        (dy / dx, dx.hypot(dy) * dx.signum())
+        (dy / dx, fmath::hypot(dx, dy) * dx.signum())
     }
 }
 
@@ -3894,7 +3903,7 @@ impl VecOp {
 
 fn project_circle(x: f64, y: f64, cx: f64, cy: f64, r: f64) -> (f64, f64) {
     let (dx, dy) = (x - cx, y - cy);
-    let m = dx.hypot(dy);
+    let m = fmath::hypot(dx, dy);
     if m == 0.0 {
         return (cx, cy + r);
     }
@@ -4456,7 +4465,7 @@ mod writes {
                         && inp.iter().all(|v| v.is_finite())
                     {
                         let d = |p: &[f64], i: usize, j: usize| {
-                            (p[2 * i] - p[2 * j]).hypot(p[2 * i + 1] - p[2 * j + 1])
+                            fmath::hypot(p[2 * i] - p[2 * j], p[2 * i + 1] - p[2 * j + 1])
                         };
                         for i in 0..n as usize {
                             for j in i + 1..n as usize {

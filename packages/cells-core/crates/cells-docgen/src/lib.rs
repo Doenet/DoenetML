@@ -3,6 +3,10 @@
 //! generator writes plain DoenetML (no prototype-only tags), so the same
 //! documents can be fed to the current core.
 
+// Generated coordinates are rounded to hundredths, so the last bit of
+// `cos` and `sin` never reaches a document.
+#![allow(clippy::disallowed_methods)]
+
 use std::fmt::Write;
 
 /// N free points in one graph. Cells: 2N + 4. No derived cells.

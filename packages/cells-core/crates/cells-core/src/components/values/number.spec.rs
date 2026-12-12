@@ -1,6 +1,7 @@
 //! `<number>`: its content read as math and evaluated to a number, and a
 //! literal number a request reaches written by it.
 
+use crate::fmath;
 use crate::spec;
 
 spec! {
@@ -31,7 +32,7 @@ spec! {
                   <number name="ce">ceil(2.1)</number>
                   <number name="sh">cosh(0)</number>"#;
         expect {
-            "s.value" = 1f64.sin(), "c.value" = 5.0 * 2f64.cos(), "r.value" = 2f64.sqrt(),
+            "s.value" = fmath::sin(1f64), "c.value" = 5.0 * fmath::cos(2f64), "r.value" = 2f64.sqrt(),
             "l.value" = 2, "l10.value" = 3, "x.value" = std::f64::consts::E,
             "e.value" = std::f64::consts::E, "t.value" = std::f64::consts::FRAC_PI_4,
             "sec.value" = 1, "acot.value" = std::f64::consts::FRAC_PI_4, "ab.value" = 3,
@@ -44,9 +45,9 @@ spec! {
                   <mathInput name="mi" bindValueTo="$t"><label>t</label></mathInput>
                   <number name="s">5sin($t)</number>
                   <number name="c">cos($t)</number>"#;
-        expect { "s.value" = 5.0 * 1f64.sin(), "c.value" = 1f64.cos() }
+        expect { "s.value" = 5.0 * fmath::sin(1f64), "c.value" = fmath::cos(1f64) }
         request { "mi.value" = 2 }
-        expect { "s.value" = 5.0 * 2f64.sin(), "c.value" = 2f64.cos() }
+        expect { "s.value" = 5.0 * fmath::sin(2f64), "c.value" = fmath::cos(2f64) }
     }
 
     case "named constants and division by zero are numbers" {
