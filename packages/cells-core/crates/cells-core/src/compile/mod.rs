@@ -122,12 +122,15 @@ pub(crate) struct CompileOutput {
 /// the seed, the one input a compile has (ADR 0015). A host flag the
 /// planners read; the diagnostics and the version comparison, which are
 /// about the source, plan without one.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct HostSettings {
     /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
     /// and each section-wide check work allows at most this many
     /// submissions; None for no cap.
     pub(crate) max_num_attempts: Option<f64>,
+    /// The words the host rendered in the document's language
+    /// (`LoadOptions::words`, #2945); empty for English.
+    pub(crate) words: std::sync::Arc<crate::Words>,
 }
 
 pub(crate) fn compile(
@@ -279,7 +282,7 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share, host);
+            let planned = Compiler::compile(dast, &boxed, share, host.clone());
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
