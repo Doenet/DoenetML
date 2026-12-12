@@ -414,3 +414,38 @@ impl Arenas {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plan(hops: u32) -> RefPlan {
+        RefPlan {
+            hops,
+            steps: vec![Step::Nothing],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node: NodeId::NONE,
+        }
+    }
+
+    /// A walk's result stays what was walked when a pass changes the
+    /// first use's plan in place: a later use gets the plan as walked.
+    #[test]
+    fn walked_plan_survives_a_change_in_place() {
+        let mut ar = Arenas::default();
+        ar.freeze_walks();
+        let p = ar.push_ref(plan(1));
+        ar.mark_walked(p);
+        assert_eq!(ar.walked_plan(p).hops, 1);
+        ar.ref_mut(p).hops = 7;
+        ar.ref_mut(p).hops = 8;
+        assert_eq!(ar.refs[p.index()].hops, 8);
+        assert_eq!(ar.walked_plan(p).hops, 1);
+        // A plan no walk made is not kept.
+        let q = ar.push_ref(plan(2));
+        ar.ref_mut(q).hops = 3;
+        assert!(!ar.walked_before.contains_key(&q));
+    }
+}
