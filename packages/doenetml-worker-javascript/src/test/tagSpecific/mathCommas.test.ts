@@ -186,7 +186,7 @@ describe("A comma in an authored math @group3", async () => {
     });
 
     // D85 item 1: `newValue` for a list target is a list, not one math
-    // The target decides how `newValue` is read (D54): a `<mathInput list>`
+    // The target decides how `newValue` is read (ACTIONS-1.3): a `<mathInput list>`
     // takes what is typed into it (D85 item 5), a list target's `newValue`
     // is built as a list (D85 item 1), and a math target's (`$P.xs` too,
     // one tuple) is one math, where a top-level comma is the error
@@ -220,7 +220,7 @@ describe("A comma in an authored math @group3", async () => {
         },
     );
 
-    // A wrapper standing for one `<mathInput list>` (LISTS-2.4, D54), and its
+    // A wrapper standing for one `<mathInput list>` (LISTS-2.4, ACTIONS-1.3), and its
     // `value`, is the input: `newValue` is what is typed into it (D85 item
     // 5), its commas kept (D81 item 3), as for `$mi`, live and after a
     // reload. A plain `<mathInput>` through the same wrappers is one math.

@@ -537,7 +537,7 @@ impl ComponentType {
             ],
             Award => &[("awarded", Is(Boolean)), ("fractionSatisfied", Is(Number))],
             UpdateValue => &[
-                // The reference it writes, and a value of its type (D54).
+                // The reference it writes, and a value of its type (ACTIONS-1.3).
                 ("target", Code),
                 ("newValue", ByElement),
                 ("targetExpr", Code),

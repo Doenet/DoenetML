@@ -39,7 +39,7 @@ pub enum Want {
     /// setting (`simplify`, `numVertices="5"`, `type="text"`), never a
     /// reference (TYPES-2.1).
     Literal(ComponentType),
-    /// The type another place of the element wants (D54): an
+    /// The type another place of the element wants (ACTIONS-1.3): an
     /// `<updateValue>`'s `newValue` its `target`'s.
     SameAs(Place),
     /// A component, not a value: what an action acts on, what presses an
@@ -58,7 +58,7 @@ use ComponentType as C;
 /// The places whose want neither a prop nor an attribute's parse form
 /// says.
 pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
-    // A value of the type of what it writes (D54).
+    // A value of the type of what it writes (ACTIONS-1.3).
     (
         C::UpdateValue,
         Place::Attr("newValue"),

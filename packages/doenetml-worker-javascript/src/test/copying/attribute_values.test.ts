@@ -787,7 +787,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         });
 
         it("a write to a text literal is a text", async () => {
-            // `newValue` is read as the target's type (D54): `type="number"`
+            // `newValue` is read as the target's type (ACTIONS-1.3): `type="number"`
             // disagrees, an error at load, and is ignored, so `5` is written
             // as a text.
             const { core, resolvePathToNodeIdx } = await createTestCore({
