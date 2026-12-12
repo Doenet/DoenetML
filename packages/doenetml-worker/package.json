@@ -58,7 +58,7 @@
                 "../utils:build",
                 "../doenetml-worker-javascript:build",
                 "../doenetml-worker-rust:build",
-                "../cells-core:build"
+                "../cells-core:build:rust"
             ]
         }
     },
