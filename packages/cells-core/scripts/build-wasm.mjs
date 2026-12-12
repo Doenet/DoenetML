@@ -94,8 +94,6 @@ function findWasmBindgen(version) {
     return found;
 }
 
-const wasmBindgen = findWasmBindgen(lockedVersion());
-
 /** Build the binding into `outDir` with `features`: wasm-pack, then its
  * glue again with the reset function. A `dev` build is unoptimized, with
  * no link-time optimization. */
@@ -115,6 +113,9 @@ function build(outDir, features, { dev = false } = {}) {
             ? ["--", "--features", features.join(",")]
             : []),
     ]);
+    // Looked for after wasm-pack has run: on a fresh machine it downloads
+    // this wasm-bindgen into its cache the first time.
+    const wasmBindgen = findWasmBindgen(lockedVersion());
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cells-glue-"));
     try {
         const targetDir =
