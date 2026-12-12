@@ -23,6 +23,9 @@ export default defineConfig({
                 mathInputFunctionNames:
                     "./src/components/mathInputFunctionNames.ts",
                 mathjax: "./src/math/MathJaxContext.tsx",
+                // Its own entry, so the cells worker reads a saved state's
+                // core and release without the root barrel.
+                savedState: "./src/savedState/index.ts",
             },
             formats: ["es"],
         },
