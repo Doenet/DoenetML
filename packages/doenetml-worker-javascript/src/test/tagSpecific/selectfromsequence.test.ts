@@ -756,7 +756,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
 
     it(
         "select doesn't resample in dynamic repeat",
-        { tags: ["internal"] },
+        { tags: [...principle("REPEATS-1.3"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

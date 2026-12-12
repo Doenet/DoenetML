@@ -5,114 +5,130 @@
 Part of the [DoenetML principles](README.md). `REPEATS-1.n` are Tier 1, author guarantees;
 `REPEATS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/repeats.json](cases/repeats.json), run on the JavaScript core
+and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
+error box, and `＿` for a blank. A diagnostic is given by its level and the text it marks; its
+code is today's (DIAGNOSTICS' Tier 3 note).
 
 ---
 
 ### REPEATS-1.1: a repeat writes its content once per item; `valueName` and `indexName` are per iteration
-In iteration k, `$v` is item k and `$i` is k. A reference inside the template keeps the referent
-it had where it was written.
 
-That holds for references inside the items a repeat goes over, too. If an item contains a
-reference with the same name as the repeat's `valueName`, the reference keeps its original
-meaning; the repeat does not take it over:
+**Rule.** What is written inside a repeat is shown once for each item of its `for` (or each
+number of a `<repeatForSequence>`), in order. In the k-th iteration, `$v`, the repeat's
+`valueName`, is item k, and `$i`, its `indexName`, is k. Any other reference written inside keeps
+the meaning it has where it is written. That holds for references inside the items the repeat
+goes over, too: when an item holds a reference with the same name as the `valueName`, the
+reference keeps its own meaning, and the repeat doesn't take it over. So a copy of an item
+changes what its original changes. A `valueName` and an `indexName` of one name are a warning at
+the repeat, and a `$v` then names two things, so it names neither (an error, NAMES-1.2).
 
-```xml
-<mathList name="m">11 22 33 44</mathList>
-<repeatForSequence from="2" to="3" valueName="i" name="rounded">
-  <round>$m[$i]</round>
-</repeatForSequence>
+**Examples.**
+| Written | Result |
+|---|---|
+| `<repeat for="x y z" valueName="v" indexName="i"><p>$i: $v</p></repeat>` | shows `1: x`, `2: y`, `3: z` |
+| `<text name="a">hi</text><repeat for="1 2" valueName="v"><p>$a $v</p></repeat>` | shows `hi`, `hi 1`, `hi 2` |
+| `<list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p><repeat for="$rounded" valueName="i">$i</repeat></p>` | the `<p>` shows `22, 33`: each item's `$i` is still `rounded`'s index, 2 then 3 |
+| `<repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>` | a warning at the `<repeatForSequence>` (today `w0189`), and an error at `$v` (`e0105`): a box in each iteration |
 
-<p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
-```
+**Exceptions.** Names written inside an iteration are reached from outside only through the
+repeat: NAMES-1.4. A `valueName` written on a copy of a repeat: NAMES-1.5.
 
-`p` shows `22, 33`. Each item is a copy of `<round>$m[$i]</round>`, whose `$i` still means
-`rounded`'s index, 2 then 3. Read as the outer repeat's `i`, it would mean the item it sits
-inside, which is circular; before #1838 that took the whole document down. The same holds for
-an `$i` inside an item's attribute, such as `<updateValue target="$m[$i]">`: a copy changes the
-entry its original changes.
+**Why.** Read as the outer repeat's `i`, the `$i` inside an item would mean the item it sits
+inside, which is circular.
 
-A `valueName` that equals the `indexName` is warning `doenet-w0189`, decided at load (#2529,
-closing #2175).
+**Related.** REPEATS-1.2, NAMES-1.2, NAMES-1.4, NAMES-1.5, LISTS-1.1.
 
-Evidence:
-- `T/tagSpecific/repeatIterationValues.test.ts:29`, `:64`, `:137`, `:169`, `:188`, `:263`, `:277`;
-- `repeat.test.ts:17-230`, `:2420`, `:2444`, `:2481`;
-- `repeatForSequence.test.ts:19-150`, `:2716-2860`.
+**Status.** Holds.
 
 ### REPEATS-1.2: `$r[k]` is iteration k, and `$r[k].x` is the `x` inside it
-The index can be dynamic (`$r[$n]`), and repeats can nest (`$a[2].b[3].c`).
 
-Evidence: `repeatForSequence.test.ts:156`, `:2800`; `repeatValueLists.test.ts:395`.
+**Rule.** An index after a repeat selects an iteration, and a name after that reaches what is
+written inside it. The index can come from a value (`$r[$n]`). Repeats nest, with one index per
+level: `$a[2].b[3].c` is the `c` in iteration 3 of the repeat `b` in iteration 2 of `a`. An
+iteration that holds just one repeat passes the next index to it, so `$r[2][1]` is iteration 1 of
+the repeat inside iteration 2 of `r`. An index never selects a component among those an iteration
+holds: name it instead.
 
-Positional double indexing, `$a[2][1][3]`, reaches the j-th component of an iteration. That
-exposes the internal iteration group. It is Tier 3. It is why `$r[1][2]` does not reach into a
-nested repeat today. D27 decides that an index selects only instances (entries, iterations,
-picks), and that an iteration holding one repeat passes the next index through to it.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<repeat name="r" for="a b c" valueName="v"><text name="t">$v!</text></repeat><p>$r[2].t</p>` | the `<p>` shows `b!` |
+| the same `r`, then `<mathInput name="n" prefill="2"/><p>$r[$n].t</p>` | the `<p>` shows `b!`; typing `3` shows `c!` |
+| `<repeat name="r" for="1 2" valueName="i"><repeat name="s" for="x y" valueName="j"><math name="m">$i $j</math></repeat></repeat><p>$r[2].s[1].m</p><p>$r[2][1]</p>` | both `<p>`s show `2 x` |
+
+**Exceptions.** An index past the last iteration: DIAGNOSTICS-2.2. An index after a component
+that holds several: NAMES-1.3.
+
+**Related.** REPEATS-1.1, NAMES-1.3, NAMES-1.4.
+
+**Status.** Holds.
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
-When a repeat shrinks, the extra iterations are withheld, not destroyed. When it grows again they
-return with the reader's inputs, answers and drags. A select inside a dynamic repeat does not
-resample when the repeat goes to zero and back.
 
-Evidence:
-- `repeatIterationValues.test.ts:325` (answers through a shrink, a regrow and a reload);
-- `repeatTemplateLists.test.ts:362`, `repeatValueLists.test.ts:770`,
-  `repeatPointLists.test.ts:396`;
-- `select.test.ts:643`, `selectfromsequence.test.ts:753`;
-- **[probe]**.
+**Rule.** When a repeat has fewer items, its extra iterations are withheld, not destroyed. When it
+has more again, they come back with what the reader did in them: what was typed, answered,
+dragged, and what a selection inside picked. That holds through a reload while they are withheld,
+and when the repeat goes to no items and back.
 
-The cells core does the same (ADR 0004).
-
-**Iteration state when items change, rather than the count, is not uniform** (D12, **[probe]**):
-
-| Change | What happens to reader state |
+**Examples.**
+| Written | Result |
 |---|---|
-| A list item changes value | stays at its position |
-| A sequence's `from` changes | stays at its position |
-| A `<sort>` reorders | stays at its position |
-| `<repeatForSequence exclude=…>` changes its `exclude` | **every iteration is rebuilt, and state is lost** (`RepeatForSequence.js:511-535`, #2319) |
-| A `<repeat>` over components whose identity changes | rebuilt, and state is lost (`Repeat.js:466-519`) |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><mathInput name="mi"/></repeatForSequence>` | two empty inputs. Type `x` in the second (`$r[2].mi`), then `n` = 1: one input. `n` = 2: the second shows `x` again. `n` = 0, a reload, then `n` = 2: the second still shows `x` |
 
-The simple rule is "reader state belongs to iteration k", which the cells core gives for free.
-No test pins the loss, so adopting the rule breaks nothing.
+**Exceptions.** What happens to the reader's work when the items change, rather than their number,
+is open (Status).
+
+**Related.** SAVING-1.1, CHOICES-1.1.
+
+**Status.** Holds. Open: #3187 (whether the reader's work in an iteration stays with its position
+when the items change).
 
 ### REPEATS-2.1: a repeat's `for` holds one type, decided at load
-- **Items:** as in LISTS-2.5. Literal text is cut by LISTS-1.6, a list or collection is flattened, a
-  wrapper with one component stands for it, and a wrapper with several is one item:
-  `for="$g"` of a group of several is one iteration.
-- **One type,** found from the DoenetML by REFERENCES-2.2's typing of parts. A mix is an error at load.
-  Integer, number and math count as one type, and `$v` is the widest present. A wrapper of
-  several is content (D46), so it may share a `for` with `<p>`s.
-- **`type`** types the literals and, when written, every item.
-- So `$v` has one type in every iteration, and the template is checked at load.
-- **A name after `$v`** when the items are wrappers follows LISTS-2.3 and CHOICES-1.5: `$v.P` resolves
-  when every item declares `P` with one type, decided at load. If an item lacks it, it names
-  nothing in every iteration (an error, `e0093`, since #2679); two types are an error. A repeat's iterations satisfy
-  this by construction, so a repeat over another repeat goes over records.
 
-**Done by #2600** (closing #2567):
-- a `for` of more than one type is **`doenet-e0081`** at load, at the `for`, shown in place of
-  the iterations; the types are D46's kinds (`kindOfComponentType`), read by the same
-  `itemReader` as `<sort>` and `<shuffle>`;
-- a wrapper of several in `for` is one item, so a repeat over another repeat's iterations goes
-  over records: `$d.P is labelled $d.L.` works (it was six blanks). `$d` follows the wrapper as
-  what it holds changes;
-- `type`, when written, applies to every item: `for="2 $t"` with `t` a `<text>`, and
-  `<repeat type="text" for="$n">`, are `e0081`;
-- `$v` is typed for the checks at load: `<point extend="$v"/>` over texts is `e0065`, and a
-  `<sort>` of `$v` beside a `<text>` in a repeat over maths is `e0076`;
-- a name after `$v` follows the every-item rule: an item lacking it is `e0093`, two tags are
-  `e0094` (since #2679; they were `w0183` and `w0184`), each naming the item ("item 2 of the `for`") where its
-  place is fixed;
-- a `<group>` written as an `extend` or `copy` of another, with children of its own, holds the
-  other's children and its own (REFERENCES-1.6), also in a `<sort>` or `<shuffle>`.
+**Rule.** The items of a `for` are found as a `<sort>`'s are (LISTS-2.5): literal text is cut into
+items (LISTS-1.6), a list or a collection is its items, a `<group>` or iteration holding one
+component stands for that component, and one holding several is one item. The items have one
+type, found from the DoenetML (TYPES-1.1); items of more than one type are an error at load, at
+the `for`, shown in place of the iterations.
+- Integer, number and math count as one type, and `$v` is the widest present.
+- Several components held together are content, so they share a `for` with `<p>`s.
+- `type` types the literals and, when written, every item.
+- So `$v` has one type in every iteration, and what is written inside is checked at load like any
+  other reference.
+- A name after `$v`, when the items each hold several components, follows CHOICES-1.5: `$v.P`
+  names the `P` of each item when every item names one, with one type. When an item names none,
+  `$v.P` is an error at load in every iteration; two types are an error too. A repeat's
+  iterations name the same components, so a repeat over another repeat goes over records.
 
-**Known violations** (#2569): `$r[2].d.P` (a name after the value, from outside the iteration)
-names nothing, and its `w0193` suggests `$r[2].d.P.P`, which names nothing either; a property
-after a repeat in error (`$rmix.x`) adds `w0104` (DIAGNOSTICS-2.5); the `item` wording of `e0093` and
-`e0094` is English only. **Fixed by #2602:** a `<slider>` or `<choiceInput>` in `for` is checked at
-load with its type.
+**Examples.**
+| Written | Result |
+|---|---|
+| `<text name="t">hi</text><repeat for="2 $t" valueName="v"><p>$v</p></repeat>` | an error at `for="2 $t"` (today `e0081`): shows `hi`, then a box |
+| the same, with `type="text"` on the repeat | shows `hi`, `2`, `hi` |
+| `<number name="n">3</number><repeat for="$n x" valueName="v"><math>$v + 1</math></repeat>` | shows `3`, `3 + 1`, `x + 1` |
+| `<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>` | one iteration: shows `ab`, `item: ab` |
+| `<repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>` | the second repeat shows `1 is labelled P1.` and `4 is labelled P2.` |
+| `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): a box in each iteration |
 
-The Tier 3 candidates and coverage gaps of repeats are in [placement.md](placement.md).
+**Exceptions.** Graphical objects of different tags (a point and a line) are not one type: write a
+repeat for each. A property set on each item without a repeat: LISTS-2.3.
+
+**Related.** LISTS-2.5, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
+
+**Status.** Known violations: #2569 (`$r[2].d.P`, a name after the value from outside the
+iteration, names nothing, and its suggestion names nothing either; a property after a repeat in
+error adds a warning).
+
+---
+
+## Tier 3
+
+- **`fixed="false"` on a repeat** lets a reader drag its value and index (#2229). The reference
+  pages don't document it.
+- **Whether the JavaScript core reuses or rebuilds an iteration** when the `for` changes, and
+  whether it builds a repeat of single values as one list component, are not something an author
+  can tell apart (PLACEMENT's Tier 3, LISTS-2.2). Its tests of a repeat that once rebuilt without
+  end (#2319), and of documents that once crashed it, pin how it is built.
+- **The typed list tags** (`<mathList>`, `<numberList>`, …) in a `for` are lists like `<list>`, and
+  are being phased out.

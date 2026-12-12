@@ -104,10 +104,13 @@ describe("Repeat tag tests @group1", async () => {
         expect(maths.map((math) => math.tree)).eqls([1, 4, 9, 16, 25]);
     });
 
-    it("triple parallel repeat", async () => {
-        // Mimicked behavior of the old parallel map with a repeat
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "triple parallel repeat",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // Mimicked behavior of the old parallel map with a repeat
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <setup>
         <sequence name="s1" from="1" to="5"/>   
         <sequence name="s2" from="21" to="23"/>
@@ -117,36 +120,41 @@ describe("Repeat tag tests @group1", async () => {
       <math>($s1[$i], $s2[$i], $s3[$i])</math>: <math>($i, $i, $i)</math>
     </repeat></p>
     `,
-        });
+            });
 
-        let options1 = [1, 2, 3, 4, 5];
-        let options2 = [21, 22, 23];
-        let options3 = [-5, -8, -11, -14, -17, -20];
+            let options1 = [1, 2, 3, 4, 5];
+            let options2 = [21, 22, 23];
+            let options3 = [-5, -8, -11, -14, -17, -20];
 
-        let nValues = Math.min(
-            options1.length,
-            options2.length,
-            options3.length,
-        );
+            let nValues = Math.min(
+                options1.length,
+                options2.length,
+                options3.length,
+            );
 
-        let values: number[][] = [];
-        let indices: number[][] = [];
+            let values: number[][] = [];
+            let indices: number[][] = [];
 
-        for (let i = 0; i < nValues; i++) {
-            values.push([options1[i], options2[i], options3[i]]);
-            indices.push([i + 1, i + 1, i + 1]);
-        }
+            for (let i = 0; i < nValues; i++) {
+                values.push([options1[i], options2[i], options3[i]]);
+                indices.push([i + 1, i + 1, i + 1]);
+            }
 
-        let pText = values
-            .map((v, i) => `(${v.join(", ")}): (${indices[i].join(", ")})`)
-            .join(", ");
+            let pText = values
+                .map((v, i) => `(${v.join(", ")}): (${indices[i].join(", ")})`)
+                .join(", ");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq(pText);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq(pText);
+        },
+    );
 
     it("triple combination repeat", async () => {
         // Mimicked the combination behavior of a map with nested repeats
@@ -193,7 +201,7 @@ describe("Repeat tag tests @group1", async () => {
         ).eq(pText);
     });
 
-    it("two nested repeats", async () => {
+    it("two nested repeats", { tags: principle("REPEATS-1.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <setup>
@@ -2478,14 +2486,17 @@ describe("Repeat tag tests @group1", async () => {
         },
     );
 
-    it("valueName matching a name inside an index of the items does not capture it", async () => {
-        // The repeat names each item after its `valueName`, and the items here are copies
-        // of iterations that carry a `$i` of their own inside the index of `$m[$i]`. That
-        // copied `$i` still means the iteration's `i`, not the item the repeat just named
-        // `i` — which is the item the index sits inside, so reading it that way is circular
-        // and puts an `_error` where the index belongs, taking the whole document down.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "valueName matching a name inside an index of the items does not capture it",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // The repeat names each item after its `valueName`, and the items here are copies
+            // of iterations that carry a `$i` of their own inside the index of `$m[$i]`. That
+            // copied `$i` still means the iteration's `i`, not the item the repeat just named
+            // `i` — which is the item the index sits inside, so reading it that way is circular
+            // and puts an `_error` where the index belongs, taking the whole document down.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathList name="m">11 22 33 44</mathList>
     <repeatForSequence from="2" to="3" valueName="i" name="rounded">
       <round>$m[$i]</round>
@@ -2493,21 +2504,29 @@ describe("Repeat tag tests @group1", async () => {
 
     <p name="p"><repeat for="$rounded" valueName="i">$i</repeat></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("22, 33");
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("22, 33");
+        },
+    );
 
-    it("an index inside an attribute of the items survives being copied", async () => {
-        // Each button's target names the entry of `m` that its iteration's `i` picks out.
-        // The copies the repeat makes carry that `$i` along with the button, so each copy
-        // must still change the same entry the button it copied changes.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an index inside an attribute of the items survives being copied",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // Each button's target names the entry of `m` that its iteration's `i` picks out.
+            // The copies the repeat makes carry that `$i` along with the button, so each copy
+            // must still change the same entry the button it copied changes.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="m">11 22 33 44</numberList>
     <repeatForSequence from="2" to="3" valueName="i" name="items">
       <updateValue target="$m[$i]" newValue="99" type="number" name="uv" />
@@ -2516,34 +2535,43 @@ describe("Repeat tag tests @group1", async () => {
     <p name="p">$m</p>
     <repeat for="$items" valueName="v" name="r">$v</repeat>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("11, 22, 33, 44");
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 22, 33, 44");
 
-        // press only the copies, not the buttons they were copied from
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("r[1].v"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("r[2].v"),
-            core,
-        });
+            // press only the copies, not the buttons they were copied from
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[1].v"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[2].v"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("11, 99, 99, 44");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 99, 99, 44");
+        },
+    );
 
-    it("valueName matching a name inside an index of an attribute of the items does not capture it", async () => {
-        // As above, but the repeat names each item `i` as well, so a copied `$i` that were
-        // read as the item it sits inside would be circular.
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "valueName matching a name inside an index of an attribute of the items does not capture it",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // As above, but the repeat names each item `i` as well, so a copied `$i` that were
+            // read as the item it sits inside would be circular.
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="m">11 22 33 44</numberList>
     <repeatForSequence from="2" to="3" valueName="i" name="items">
       <updateValue target="$m[$i]" newValue="99" type="number" name="uv" />
@@ -2552,22 +2580,27 @@ describe("Repeat tag tests @group1", async () => {
     <p name="p">$m</p>
     <repeat for="$items" valueName="i" name="r">$i</repeat>
     `,
-        });
+            });
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("r[1].i"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("r[2].i"),
-            core,
-        });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[1].i"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("r[2].i"),
+                core,
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq("11, 99, 99, 44");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq("11, 99, 99, 44");
+        },
+    );
     // A `<repeat>` over a repeat whose body holds a `<setup>` blanked the whole
     // document with "Cannot read properties of undefined (reading
     // 'source:sequence')" (#1950). The iteration's replacements are then not

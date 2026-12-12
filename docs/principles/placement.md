@@ -202,7 +202,7 @@ Evidence:
 
 ## Tier 3 candidates (lists, repeats and choices)
 
-- **What was built.** Census and type checks: `repeatIterationValues.test.ts:387-468`, the
+- **What was built.** Census and type checks: the
   `_repeatValueList` assertions and the guard list in `repeatValueLists.test.ts:836-920`,
   `repeatPointLists.test.ts:874`, `listcomponentcollections.test.ts:1263`, `:1283`.
 - **Reuse and rebuild heuristics.**
@@ -225,19 +225,15 @@ Evidence:
   PR #2281 already rewrites these in `conditionalContentSelectInterfaceNames.test.ts`.
 - **Tests that state their own behavior is undesired:** `select.test.ts:2493`, `:2545`, `:2636`,
   which encode #246.
-- **Regression pins for a loop bug:** `repeatForSequence.test.ts:2936`, `:3003` (#2319). They hold
-  trivially under "state by index".
 - **Known differences between the list and composite forms:** `repeatValueLists.test.ts:177`,
   `repeatPointLists.test.ts:271` (#2229, #2255).
-- **Crash regressions** (`conditionalcontent.test.ts:1651`, `:1721`, `repeat.test.ts:2522-2609`):
+- **Crash regressions** (`conditionalcontent.test.ts:1651`, `:1721`):
   keep them only as "loads without error" smoke tests.
 
 ## Coverage gaps (lists, repeats and choices)
 
 - Commas in math for repeat, select, collect and sequence.
-- Iteration state when items change identity or `exclude` changes.
 - A select or shuffle inside a case, and nested choices: a case inside a case, or a case inside a
   repeat inside a case.
 - Attributes on a copy of a composite (`condition`, `valueName`).
 - The extend warnings for collect, sort, shuffle, selectFromSequence and conditionalContent.
-- The meaning of `fixed="false"` on a repeat is not documented on the reference pages (#2229).

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -385,7 +386,7 @@ describe("Repeat templates that are one value @group3", async () => {
 
     it(
         "a repeat that shrinks and grows again keeps what was dragged",
-        { tags: ["internal"] },
+        { tags: [...principle("REPEATS-1.3"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
