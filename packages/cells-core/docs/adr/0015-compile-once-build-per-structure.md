@@ -463,3 +463,11 @@ are about the source and plan without it. The host's other behavior
 flags are the document's, not the compile's: `readOnly` refuses every
 tick, and `autoSubmit` submits in the tick that changes a response. The
 display flags are the worker's (its bridge withholds what they hide).
+
+## Amendment: a host's words are an input of the compile, 2026-12-12
+
+`HostSettings` also holds the words of the document's language
+(`LoadOptions::words`, #2945; ADR 0001's amendment of the same date): a
+section's planner reads its name and title template there. The
+diagnostics and the version comparison are about the source and plan
+without them, and a locale change is a new load.
