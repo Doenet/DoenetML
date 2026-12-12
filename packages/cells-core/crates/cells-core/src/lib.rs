@@ -111,7 +111,7 @@ pub mod program;
 pub mod session;
 mod style;
 pub mod sym;
-#[cfg(feature = "testing")]
+#[cfg(feature = "dast-builder")]
 pub mod testing;
 pub mod tick;
 pub mod trace;

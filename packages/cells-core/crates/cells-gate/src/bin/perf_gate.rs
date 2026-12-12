@@ -36,9 +36,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
-use cells_bench::shapes::{Shape, cell, shape};
 use cells_core::testing::dast::{Element, Node, build, el};
 use cells_core::{CellIdx, Document, LoadOptions, Request};
+use cells_gate::shapes::{Shape, cell, shape};
 use serde_json::{Value, json};
 
 /// The heap, counted: every allocation goes through the system allocator
@@ -363,8 +363,8 @@ fn check_counts(now: &Value, base: &Value) {
         &table,
         &fails,
         "These counts are the same on every run of the same code and toolchain. A change that \
-         moves one, up or down, updates `crates/cells-bench/perf-gate-counts.json` in the same \
-         PR (`perf_gate --counts=crates/cells-bench/perf-gate-counts.json`), where review sees \
+         moves one, up or down, updates `crates/cells-gate/perf-gate-counts.json` in the same \
+         PR (`perf_gate --counts=crates/cells-gate/perf-gate-counts.json`), where review sees \
          the difference.",
     );
 }
@@ -453,7 +453,7 @@ fn compare(base: &[Value], change: &[Value], budgets: &Value, counts: &Value) {
         &table,
         &fails,
         "A change slower than its merge base, or one scaling above its limit, is a regression \
-         to fix. A budget (`crates/cells-bench/perf-budgets.json`) moves only by a decision, \
+         to fix. A budget (`crates/cells-gate/perf-budgets.json`) moves only by a decision, \
          reviewed in the PR's diff, never to make a run pass.",
     );
 }
