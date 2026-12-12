@@ -18,7 +18,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', and `answers.json` ANSWERS'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', and `saving.json` SAVING'.
 
 ## A case
 
@@ -59,6 +59,7 @@ to it.
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
 | `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
+| `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` |
@@ -67,7 +68,7 @@ to it.
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
-with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on both; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
+with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
 (`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on both. `reload` is `serializeState`, then a
 new core created with that as its `savedState`.
 

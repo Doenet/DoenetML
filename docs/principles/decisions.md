@@ -569,18 +569,8 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D18. Saved state across edits, and withheld content
 
-**Today:**
-- The core keys state so that it survives an edit, but the viewer discards it on any `cid`
-  change.
-- Restored derived values are trusted.
-- #2149 says withheld content "behaves as deleted", while #2318 keeps it.
+**Folded into SAVING-1.1 (hidden or withheld content keeps the reader's work), SAVING-2.1 (only what can't be computed again is saved; the rest is computed again) and saving.md's Tier 3 note on a reload into an edited document.** The reasoning is in the issues and PRs that decided and did it.
 
-**Recommendations:**
-- State officially that "hidden or withheld content keeps the reader's work" (SAVING-1.1), and retire
-  the #2149 wording.
-- Save only true sources and recompute the rest.
-- Adopting ADR 0017's safe-edit carry-over is a product decision. Until it is made, treat the
-  "survives an edit" keying tests as Tier 3.
 
 ## D19. Smaller rules to settle
 
@@ -1316,65 +1306,8 @@ nothing in any family, while `$n.hide` is writable (**[probe]**). LISTS-1.4 note
 
 ## D30. Should identity that leaves the core be stable across a reload?
 
-**Today** a component's index is not stable (a Tier 3 note in `saving.md`), but it still leaks into the identity
-handed to the outside, in three places:
-- **`componentIdx` on recorded events.** Most components' events name their object only as
-  `{ componentIdx, componentType }`, such as a point's drag event
-  (`W/components/Point.js:1440`).
-- **`rootName` on an answer's submission event** (`W/components/Answer.js:2829`).
-  - `rootName` is the component's shortest unique path from the document root, such as `ans` or
-    `sec.ans`.
-  - A component with no such path has `"_id_" + componentIdx` instead
-    (`W/core/ComponentBuilder.ts:712`). That includes an unnamed answer, and an answer inside
-    an unnamed copy.
-  - The event also carries `answerNumber`, which counts answers in document order.
-- **DOM ids.** The viewer builds them from the same `rootName`, so unnamed components get
-  `_id_<index>`.
-- **A section's or document's `"submitted"` event** names its object only as
-  `{ componentIdx, componentType }`, with no `rootName` (`submitAllAnswers` in
-  `W/utils/scoredSection.js`). Since #2496 these events carry attempt counts (`numSubmissions`,
-  `maxNumAttempts`, `numAttemptsLeft`), so a host has a reason to match them across a reload,
-  and can't. doenet.org is not affected: its `recordSubmittedEvent` skips events without a
-  `rootName`.
+**Folded into SAVING-2.5 (what names a component to a host is the same on every load). Left: #3195.** The reasoning is in the issues and PRs that decided and did it.
 
-**What doenet.org does with them** (DoenetApps, checked at `8954212`):
-- **Only submissions are recorded.** The assignment viewer records only `submitted` events, and
-  ignores the rest (`apps/app/src/paths/AssignmentViewer.tsx:459-471`).
-- **They are keyed by `rootName`.** Each submission is stored with `answerId = object.rootName`
-  (`:842`). Responses are counted grouped by `answerId` and the problem's position
-  (`apps/api/src/query/assign.ts:1304`), and the instructor's response drawer fetches by
-  `answerId`.
-- **Nothing else is used.** `answerNumber` is stored but never used, and nothing in DoenetApps
-  reads `componentIdx`.
-- **Edits are not a risk.** Once content is assigned, its source and DoenetML version cannot
-  change (`apps/api/src/query/activity.ts:450`). Only a reload with the reader's work can shift
-  an id.
-
-**The live problem is #2365.** An unnamed answer written directly in the document keeps its
-`_id_<n>` across a reload, because written components are numbered by their position in the
-source. One made by a copy, repeat or select at load is numbered in creation order, and can
-shift: `_id_27` became `_id_29` (**[probe]**, #2349's document with answers added). On
-doenet.org, that answer's submissions are then split between two ids.
-
-**Principle (Tier 2):**
-
-> Whatever the core hands to the outside to name a component is the same on every load of the
-> same document with the same saved state. It comes from the name path or the `stateId`, never
-> from the allocation index.
-
-**Recommendation.**
-- For a component without a root name, report a key that does not depend on allocation order,
-  most simply its `stateId`, which saved state already uses. Do this in `rootName` itself, so
-  that DoenetApps needs no change, at least for answers.
-- Account for existing data: ids already recorded as `_id_<n>` stay as they are, so the change
-  causes a one-time split for any answer whose id changes (see #2365). **Moot for saved state**
-  (SAVING-2.3, November 2026): state saved before 0.8 isn't carried over, so 0.8 can choose its ids
-  freely; a split at the 0.7 → 0.8 boundary happens anyway.
-- Keep `componentIdx` in event payloads for debugging, documented as unstable. No host reads it.
-- Keep root names that use child indices (`g:1`) in mind when deciding D27. Components reached
-  only through such an index would lose their root name and fall back.
-- The fix belongs in what events report, not in the core's creation order. #2349 closed that
-  route as not planned.
 
 ## D31. An explicit way to set attributes on many components at once (deferred until authors ask)
 
@@ -2404,7 +2337,7 @@ variant misses a blank another variant shows.
 
 ## D40. Decisions from the review of open issues (November 2026)
 
-**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info).** The rest is left for its family's fold.
+**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info) and SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it).** The rest is left for its family's fold.
 
 A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
 decided here; the rest are listed as still open.
@@ -3054,20 +2987,7 @@ come after its content and `displacement`, the reverse of a point's; decided (D6
 
 ## D50. Decisions from the review of #2597 (November 2026)
 
-1. **An input that isn't focused never shows an edit that wasn't entered** (#2598 item 5; SAVING-2.1;
-   done by #2611, leftovers #2614).
-   The renderer commits an edit on blur, but a graph drag doesn't blur the input, and a condition
-   can read `$mi.immediateValue` as the reader types. So the core commits, when it is made, any
-   input made from saved state or carried by a copy (`copyWithState`) that isn't the input being
-   edited: its `immediateValue` becomes its `value`, and `valueUnderEdit` is cleared. This keeps
-   the rule in the core, and takes over `__componentNeedingUpdateValue`'s job at reload.
-2. **A disabled input enters its edit when it becomes disabled** (#2614 item 4; decided November 2026;
-   done by #2616).
-   A disabled input can't be focused, so it is treated as a withheld one is: an unentered edit is
-   entered when the input becomes disabled, or when it is made disabled, as at a reload. The entry
-   records the `answered` event a blur would.
-3. **Read-only enters the edit without an event** (#2614 item 5; done by #2616). Under `readOnly`, an unentered
-   edit is entered so the input shows its value, and nothing is saved or reported.
+**Folded into SAVING-2.4 (an input that isn't being edited shows its edit entered: at a reload, shown again, disabled, in a `copyWithState`; under `readOnly` with nothing saved). Left: #3196.** The reasoning is in the issues and PRs that decided and did it.
 
 
 ## D51. Tag, attribute and property names are case-sensitive (decided, Tier 1; November 2026)
@@ -3294,7 +3214,7 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1) and PROPERTIES-2.1 (decision 10).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1), PROPERTIES-2.1 (decision 10) and SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
