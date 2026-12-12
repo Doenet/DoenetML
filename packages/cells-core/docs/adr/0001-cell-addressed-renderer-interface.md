@@ -37,3 +37,21 @@ and write paths, which is the symmetry break the prototype is exploring.
   removed in the October 2026 cleanup.
 - Named actions, if reintroduced, become a thin table in the web layer, not a
   core concept.
+
+## Amendment: the core holds no translated text, 2026-12-12
+
+The words the core makes into a document (a section's name in its
+automatic title, "Problem 3") are in the document's language, and the
+core holds none of them but the English it falls back to (#2945). A host
+renders `@doenet/i18n`'s messages for the document's locale and hands
+them to the load as `LoadOptions::words`, keyed by catalog message id
+(`section-name.problem`). A message that composes other text
+(`section-title-prefix`, whose selector orders the name and the number)
+comes as one template per variant, with private-use placeholders the
+core fills in, so no Fluent selector or plural rule runs in the core. A
+word holding a placeholder character where it would be misread is
+refused, and its English stays. The words are an input of the compile
+(ADR 0015's `HostSettings`), so a locale change is a new load, not a
+tick. Words the renderer shows that no prop holds (a "Solution" toggle,
+a cross-reference's label) are the worker's and the renderer's to
+translate.

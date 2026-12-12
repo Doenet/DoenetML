@@ -154,7 +154,7 @@ fn load(source: &str, variant: Option<u32>) -> Result<Loaded, String> {
         variant: variant.map(f64::from),
         ..Default::default()
     };
-    let (doc, _) = Document::load(json.as_bytes(), options).map_err(|e| e.to_string())?;
+    let (doc, _) = Document::load(json.as_bytes(), options.clone()).map_err(|e| e.to_string())?;
     Ok(Loaded {
         doc,
         spans,
@@ -508,7 +508,7 @@ fn step(loaded: &mut Loaded, step: &Value) -> Result<(), String> {
         }
         Some("reload") => {
             let saved = doc.save_state();
-            let (mut again, _) = Document::load(loaded.json.as_bytes(), loaded.options)
+            let (mut again, _) = Document::load(loaded.json.as_bytes(), loaded.options.clone())
                 .map_err(|e| format!("does not load again: {e}"))?;
             again
                 .restore_state(&saved)
