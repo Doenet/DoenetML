@@ -1,0 +1,419 @@
+{
+    "family": "SAVING",
+    "format": "docs/principles/cases/README.md",
+    "cases": [
+        {
+            "principle": "SAVING-1.1",
+            "name": "an iteration removed and brought back keeps what was typed in it",
+            "doenetML": "<mathInput name=\"n\" prefill=\"2\"/><repeatForSequence name=\"r\" length=\"$n\"><mathInput name=\"mi\"/></repeatForSequence>",
+            "expect": {
+                "shows": "[2] [] []"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "r[2].mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[2] [] [x]"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "n",
+                    "value": "1",
+                    "expect": {
+                        "shows": "[1] []"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "n",
+                    "value": "2",
+                    "expect": {
+                        "shows": "[2] [] [x]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-1.1",
+            "name": "a case switched away and back keeps what was typed in it",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><mathInput name=\"mi\"/></case></conditionalContent>",
+            "expect": {
+                "shows": "[false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] []"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "cc.mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[true] [x]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": false,
+                    "expect": {
+                        "shows": "[false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [x]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-1.1",
+            "name": "hidden content keeps what was typed in it",
+            "doenetML": "<booleanInput name=\"b\"/><mathInput name=\"mi\" hide=\"$b\"/><p>$mi</p>",
+            "expect": {
+                "shows": "[false] [] ＿"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[false] [x] x"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] x"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": false,
+                    "expect": {
+                        "shows": "[false] [x] x"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "hide on a <mathInput> is an unsupported attribute: an error box, and the input stays shown"
+                }
+            }
+        },
+        {
+            "principle": "SAVING-1.1",
+            "name": "a case withheld at a reload comes back with what was typed in it",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><mathInput name=\"mi\"/></case></conditionalContent>",
+            "expect": {
+                "shows": "[false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] []"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "cc.mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[true] [x]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": false,
+                    "expect": {
+                        "shows": "[false]"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [x]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.1",
+            "name": "a reload restores what the reader entered",
+            "doenetML": "<mathInput name=\"mi\"/><textInput name=\"ti\"/><booleanInput name=\"bi\"/><p>$mi, $ti, $bi</p>",
+            "expect": {
+                "shows": "[] [] [false] ＿, , false"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "x+1",
+                    "expect": {
+                        "shows": "[x+1] [] [false] x+1, , false"
+                    }
+                },
+                {
+                    "do": "typeText",
+                    "name": "ti",
+                    "value": "hello",
+                    "expect": {
+                        "shows": "[x+1] [hello] [false] x+1 hello false"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "[x+1] [hello] [true] x+1 hello true"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[x+1] [hello] [true] x+1 hello true"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.1",
+            "name": "a reload restores a value an action changed",
+            "doenetML": "<number name=\"n\">1</number><updateValue name=\"u\" target=\"$n\" newValue=\"$n+1\"/>",
+            "expect": {
+                "shows": "1"
+            },
+            "steps": [
+                {
+                    "do": "click",
+                    "name": "u",
+                    "expect": {
+                        "shows": "2"
+                    }
+                },
+                {
+                    "do": "click",
+                    "name": "u",
+                    "expect": {
+                        "shows": "3"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "3"
+                    }
+                },
+                {
+                    "do": "click",
+                    "name": "u",
+                    "expect": {
+                        "shows": "4"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.1",
+            "name": "a reload restores what the reader saw, values computed from the work included",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"1\"/><p>$mi + 1 = <math simplify>$mi + 1</math></p>",
+            "expect": {
+                "shows": "[1] 1 + 1 = 2"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[3] 3 + 1 = 4"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[3] 3 + 1 = 4"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.2",
+            "name": "an input shown twice is one input, before and after a reload",
+            "doenetML": "<mathInput name=\"mi\"/><mathInput name=\"mi2\" extend=\"$mi\"/><p>$mi</p>",
+            "expect": {
+                "shows": "[] [] ＿"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi2",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[x] [x] x"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[x] [x] x"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "y",
+                    "expect": {
+                        "shows": "[y] [y] y"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.3",
+            "name": "each iteration's work comes back to that iteration",
+            "doenetML": "<repeatForSequence name=\"r\" length=\"3\"><mathInput name=\"mi\"/></repeatForSequence>",
+            "expect": {
+                "shows": "[] [] []"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "r[2].mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[] [x] []"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "r[3].mi",
+                    "value": "y",
+                    "expect": {
+                        "shows": "[] [x] [y]"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[] [x] [y]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.4",
+            "name": "an edit not entered is entered at a reload",
+            "doenetML": "<textInput name=\"ti\"/><p>$ti</p>",
+            "expect": {
+                "shows": "[]"
+            },
+            "steps": [
+                {
+                    "do": "editText",
+                    "name": "ti",
+                    "value": "hello",
+                    "expect": {}
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[hello] hello"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.4",
+            "name": "an edit not entered is entered when its input is shown again",
+            "doenetML": "<booleanInput name=\"b\" prefill=\"true\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><textInput name=\"ti\"/><p>$ti</p></case></conditionalContent>",
+            "expect": {
+                "shows": "[true] []"
+            },
+            "steps": [
+                {
+                    "do": "editText",
+                    "name": "cc.ti",
+                    "value": "hello",
+                    "expect": {}
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": false,
+                    "expect": {
+                        "shows": "[false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [hello] hello"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "SAVING-2.4",
+            "name": "an edit not entered is entered when its input is disabled",
+            "doenetML": "<booleanInput name=\"b\"/><textInput name=\"ti\" disabled=\"$b\"/><p>$ti</p>",
+            "expect": {
+                "shows": "[false] []"
+            },
+            "steps": [
+                {
+                    "do": "editText",
+                    "name": "ti",
+                    "value": "hello",
+                    "expect": {}
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [hello] hello"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "disabled on a <textInput> is an unsupported attribute: an error box"
+                }
+            }
+        }
+    ]
+}

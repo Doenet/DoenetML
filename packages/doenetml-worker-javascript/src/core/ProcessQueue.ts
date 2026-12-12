@@ -182,7 +182,7 @@ export class ProcessQueue {
                 nextUpdateInfo.type === "action"
             ) {
                 // The inputs the request made, or showed again, show no edit
-                // that wasn't entered (D50). Outside the request's `try`: the
+                // that wasn't entered (SAVING-2.4). Outside the request's `try`: the
                 // request's work is done, so an error committing an input
                 // doesn't reject it, and each input is committed on its own
                 // (`commitUnenteredEdits`), so it doesn't drop the others

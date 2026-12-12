@@ -1,5 +1,5 @@
 /**
- * An input that isn't focused never shows an edit that wasn't entered (D50,
+ * An input that isn't focused never shows an edit that wasn't entered (SAVING-2.4,
  * #2598 item 5), whatever a drag in a graph does to its focus. The renderer
  * enters an edit when the input loses focus; where a drag doesn't take focus
  * from it (JSXGraph calls `preventDefault()` on `pointerdown`), the core
