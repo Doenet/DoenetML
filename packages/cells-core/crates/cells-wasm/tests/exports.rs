@@ -42,8 +42,27 @@ fn core() -> Core {
         None,
         None,
         None,
+        None,
     )
     .unwrap_or_else(|_| panic!("loads"))
+}
+
+#[test]
+fn words_reach_the_load_and_a_refused_one_is_reported() {
+    let words = r#"{"section-name.problem": "Problema", "section-name.section": "Sec\ue000ción"}"#;
+    let loaded = Core::new(
+        dast_json(SOURCE).into_bytes(),
+        None,
+        Some(false),
+        None,
+        None,
+        None,
+        None,
+        Some(words.into()),
+    )
+    .unwrap_or_else(|_| panic!("loads"));
+    assert_eq!(loaded.refused_words_json(), r#"["section-name.section"]"#);
+    assert_eq!(core().refused_words_json(), "[]");
 }
 
 /// Component indices to try: every one, one past the end, and the largest.
@@ -212,6 +231,7 @@ fn a_failed_rebuild_is_a_diagnostic_at_the_input() {
 </repeatForSequence>"#;
     let mut core = Core::new(
         dast_json(src).into_bytes(),
+        None,
         None,
         None,
         None,

@@ -96,6 +96,9 @@ export type CellsLoadOptions = {
      * reads them, not only those a renderer or a grader reads (true by
      * default). */
     prune?: boolean;
+    /** The words of the document's language, by `@doenet/i18n` message
+     * id (`CellsWords.core`); the core shows English without them. */
+    words?: Record<string, string>;
 };
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
@@ -108,6 +111,7 @@ export async function loadCellsDocument(
         maxNumAttempts,
         autoSubmit,
         prune,
+        words,
     }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
@@ -122,6 +126,9 @@ export async function loadCellsDocument(
         variant,
         maxNumAttempts,
         autoSubmit,
+        words && Object.keys(words).length > 0
+            ? JSON.stringify(words)
+            : undefined,
     );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);

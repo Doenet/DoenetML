@@ -127,11 +127,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * The variant to load as, the state to restore, and the host's flags.
      * Of the flags, the core takes `readOnly`, `autoSubmit` and
      * `maxNumAttempts`; the bridge withholds what the display flags hide.
-     * The cells core takes no locale yet. The activity, document and
-     * attempt number name the state a later save reports.
+     * The locale (`localeData`, unless the root `<document lang>` names
+     * another) gives the words the document shows (`cellsWords`). The
+     * activity, document and attempt number name the state a later save
+     * reports.
      */
     initialize({
         flags,
+        localeData,
         requestedVariantIndex,
         initialState,
         activityId,
@@ -178,6 +181,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
                 display: displayFlags(flags),
+                localeData,
             });
         });
     }
