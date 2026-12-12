@@ -90,7 +90,9 @@ impl SlotCells {
         author: &[bool],
     ) -> bool {
         let leads_from = |s: SlotId| leads[self.cell_of(s).index()];
-        if let BuiltSource::Op(PlannedOp::Spec(spec), start, 2) = x.sources[at.index()]
+        if let BuiltSource::Op(op, start, 2) = &x.sources[at.index()]
+            && let PlannedOp::Spec(spec) = **op
+            && let start = *start
             && author[at.index()]
             && let Some(turned) = swapped(spec)
             && !leads_from(x.op_inputs[start.index()])
@@ -98,7 +100,7 @@ impl SlotCells {
         {
             x.op_inputs.swap(start.index(), start.index() + 1);
             if let BuiltSource::Op(op, ..) = &mut x.sources[at.index()] {
-                *op = PlannedOp::Spec(turned);
+                **op = PlannedOp::Spec(turned);
             }
         }
         let def = self.def_of(x, at, &x.sources[at.index()]);

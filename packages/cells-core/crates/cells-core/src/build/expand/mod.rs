@@ -92,7 +92,7 @@ pub(in crate::build) enum BuiltSource {
     Alias(SlotId),
     /// Operator over `op_inputs[start..start + n]`; for a vector operator,
     /// the head (output 0).
-    Op(PlannedOp, OpInputIdx, u8),
+    Op(Box<PlannedOp>, OpInputIdx, u8),
     /// Output `k` of the vector instruction headed at `head`.
     VecOut(SlotId, u8),
 }
@@ -714,7 +714,21 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// Room for `n` more slots in the slot columns. Past the guess `new`
+    /// sized them by (anonymous slots aren't in it), grow them by an eighth
+    /// rather than letting `Vec` double them: the build's peak is here.
+    fn reserve_slots(&mut self, n: usize) {
+        let len = self.sources.len();
+        if len + n > self.sources.capacity() {
+            let more = n.max(len / 8);
+            self.sources.reserve_exact(more);
+            self.slot_comp.reserve_exact(more);
+            self.slot_scope.reserve_exact(more);
+        }
+    }
+
     pub(in crate::build) fn allocate_slots(&mut self, comp: CompIdx, n: usize) {
+        self.reserve_slots(n);
         self.slot_base[comp.index()] = SlotId::from_index(self.sources.len());
         self.sources
             .extend(std::iter::repeat_n(BuiltSource::Unset, n));
@@ -751,6 +765,7 @@ impl<'c> Builder<'c> {
     /// a lowered math subexpression, a shared constant, the missing-referent
     /// cell.
     pub(in crate::build) fn anon_slot(&mut self, source: BuiltSource, scope: ScopeId) -> SlotId {
+        self.reserve_slots(1);
         let s = SlotId::from_index(self.sources.len());
         self.sources.push(source);
         self.slot_comp.push(CompIdx::NONE);
@@ -1850,7 +1865,7 @@ impl<'c> Builder<'c> {
                         }
                         self.op_inputs.push(slot);
                     }
-                    BuiltSource::Op(PlannedOp::Spec(**spec), start, byte(args.len()))
+                    BuiltSource::Op(Box::new(PlannedOp::Spec(**spec)), start, byte(args.len()))
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {
@@ -1995,7 +2010,7 @@ impl<'c> Builder<'c> {
     ) -> BuiltSource {
         let start = OpInputIdx::from_index(self.op_inputs.len());
         self.op_inputs.extend_from_slice(inputs);
-        BuiltSource::Op(op, start, byte(inputs.len()))
+        BuiltSource::Op(Box::new(op), start, byte(inputs.len()))
     }
 
     pub(in crate::build) fn op_slot(
