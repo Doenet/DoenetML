@@ -98,6 +98,16 @@ jobs:
             - name: Check for duplicate i18n instances
               run: npm run check:i18n-instances
 
+            # The cells core's session memory only grows (Doenet/DoenetML#3022):
+            # 10,000 symbolic drags, 100 reloads and 5,000 keystrokes in one
+            # wasm instance of the build above. Linear memory, in 64 KiB pages,
+            # and the runtime strings' bytes must equal what
+            # packages/cells-core/scripts/wasm-memory-session.json records (the
+            # toolchain is pinned, so they are exact), and the 100th reload must
+            # hold what the first does. A few seconds.
+            - name: Check cells core long-session memory
+              run: node packages/cells-core/scripts/wasm-memory.mjs --session --check
+
             - name: Debug Build Artifacts
               run: |
                   ls -la ./packages/*/.wireit/ || echo "No .wireit directory found"
@@ -454,11 +464,9 @@ jobs:
             - name: Checkout sources
               uses: actions/checkout@v6
 
+            # The toolchain rust-toolchain.toml pins, with rustfmt and clippy.
             - name: Install toolchain
-              run: |
-                  rustup set profile minimal
-                  rustup toolchain install stable --component rustfmt --component clippy
-                  rustup default stable
+              run: rustup toolchain install
 
             - name: Cargo fmt
               working-directory: ./packages/doenetml-worker-rust
