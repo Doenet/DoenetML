@@ -137,11 +137,18 @@ const CASES: &[(&str, usize)] = &[
     ("poly", 1000),
     ("poly", 10000),
     ("symbolic", 1000),
+    ("symbolic", 10000),
+    ("symrepeat", 1000),
+    ("symrepeat", 10000),
 ];
 /// Loads per case in a timing run; the median is kept.
 const LOADS: usize = 3;
 /// Timed ticks per case in a timing run, after 3 warm-up ticks.
 const TICKS: usize = 41;
+/// A slow case's timed ticks stop once they add up to this, after at
+/// least `MIN_TICKS`: a symbolic tick at 10,000 takes hundreds of ms.
+const TICK_BUDGET_MS: f64 = 2000.0;
+const MIN_TICKS: usize = 5;
 
 /// A change's median over the merge base's, beyond which `--compare`
 /// fails: a load, a tick. Set from the noise of the comparison itself
@@ -258,6 +265,9 @@ fn time(name: &str, n: usize) -> Value {
         }]);
         if k >= 3 {
             ticks.push(t.elapsed().as_secs_f64() * 1e3);
+            if ticks.len() >= MIN_TICKS && ticks.iter().sum::<f64>() > TICK_BUDGET_MS {
+                break;
+            }
         }
         x = if x == 2.0 { 3.0 } else { 2.0 };
     }
