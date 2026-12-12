@@ -234,6 +234,29 @@ pub enum Error {
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
     ListTypeUnknown(String),
+    /// A select's options name a variant in a number of options other than
+    /// it picks (`doenet-e0032`, ADR 0085).
+    #[error(
+        "Invalid variant name for select.  Variant name {variant} appears in {options} options but number to select is {num_to_select}."
+    )]
+    SelectVariantOptionCount {
+        /// The variant name, as the options write it.
+        variant: String,
+        /// How many options name it.
+        options: usize,
+        /// How many options the select picks.
+        num_to_select: u32,
+    },
+    /// Some of a select's options name the variants they are picked for,
+    /// and none names this one of the section's (`doenet-e0033`, ADR 0085).
+    #[error(
+        "Some variants are specified for select but no options are specified for possible variant name: {0}."
+    )]
+    SelectVariantWithoutOptions(String),
+    /// A select's option names a variant the section does not have
+    /// (`doenet-e0034`, ADR 0085).
+    #[error("Variant name {0} that is specified for select is not a possible variant name.")]
+    SelectVariantNotPossible(String),
     /// Saved state handed to the core was written by another core release.
     #[error("saved state from core release {saved} cannot be restored by release {core}")]
     OtherRelease {
