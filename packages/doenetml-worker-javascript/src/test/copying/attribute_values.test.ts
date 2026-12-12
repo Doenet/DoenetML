@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import me from "math-expressions";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     moveMath,
     updateBooleanInputValue,
@@ -374,8 +375,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ]);
         });
 
-        it("a reader's write to a literal attribute is kept and restored", async () => {
-            const doenetML = `
+        it(
+            "a reader's write to a literal attribute is kept and restored",
+            { tags: principle("ATTRIBUTES-2.1") },
+            async () => {
+                const doenetML = `
     <text name="t1" hide="false">a</text>
     <text name="t2">b</text>
     <text name="t3" hide>c</text>
@@ -383,100 +387,101 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <booleanInput name="b2" bindValueTo="$t2.hide" />
     <booleanInput name="b3" bindValueTo="$t3.hide" />
     `;
-            const first = await createTestCore({ doenetML });
-            async function hiddens(
-                core: any,
-                resolvePathToNodeIdx: (name: string) => Promise<number>,
-            ) {
-                const stateVariables = await core.returnAllStateVariables(
+                const first = await createTestCore({ doenetML });
+                async function hiddens(
+                    core: any,
+                    resolvePathToNodeIdx: (name: string) => Promise<number>,
+                ) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    return [
+                        stateVariables[await resolvePathToNodeIdx("t1")]
+                            .stateValues.hidden,
+                        stateVariables[await resolvePathToNodeIdx("t2")]
+                            .stateValues.hidden,
+                        stateVariables[await resolvePathToNodeIdx("t3")]
+                            .stateValues.hidden,
+                    ];
+                }
+                expect(
+                    await hiddens(first.core, first.resolvePathToNodeIdx),
+                ).eqls([false, false, true]);
+
+                // a literal `hide`, an absent one, and one with no value
+                for (const [input, boolean] of [
+                    ["b1", true],
+                    ["b2", true],
+                    ["b3", false],
+                ] as const) {
+                    await updateBooleanInputValue({
+                        boolean,
+                        componentIdx: await first.resolvePathToNodeIdx(input),
+                        core: first.core,
+                    });
+                }
+                expect(
+                    await hiddens(first.core, first.resolvePathToNodeIdx),
+                ).eqls([true, true, false]);
+
+                await first.core.saveImmediately();
+                const saved = first.scoreState.state as string;
+                const second = await createTestCore({
+                    doenetML,
+                    initialState: saved,
+                });
+                expect(
+                    await hiddens(second.core, second.resolvePathToNodeIdx),
+                ).eqls([true, true, false]);
+            },
+        );
+
+        it(
+            "a dragged literal anchor is kept and restored",
+            { tags: principle("ATTRIBUTES-2.1") },
+            async () => {
+                const doenetML = `<graph><math name="m" anchor="(1,2)" draggable>x</math></graph>`;
+                const first = await createTestCore({ doenetML });
+                const mIdx = await first.resolvePathToNodeIdx("m");
+                let stateVariables = await first.core.returnAllStateVariables(
                     false,
                     true,
                 );
-                return [
-                    stateVariables[await resolvePathToNodeIdx("t1")].stateValues
-                        .hidden,
-                    stateVariables[await resolvePathToNodeIdx("t2")].stateValues
-                        .hidden,
-                    stateVariables[await resolvePathToNodeIdx("t3")].stateValues
-                        .hidden,
-                ];
-            }
-            expect(await hiddens(first.core, first.resolvePathToNodeIdx)).eqls([
-                false,
-                false,
-                true,
-            ]);
+                expect(stateVariables[mIdx].stateValues.anchor.toString()).eq(
+                    "(1, 2)",
+                );
 
-            // a literal `hide`, an absent one, and one with no value
-            for (const [input, boolean] of [
-                ["b1", true],
-                ["b2", true],
-                ["b3", false],
-            ] as const) {
-                await updateBooleanInputValue({
-                    boolean,
-                    componentIdx: await first.resolvePathToNodeIdx(input),
+                await moveMath({
+                    componentIdx: mIdx,
+                    x: 3,
+                    y: -5,
                     core: first.core,
                 });
-            }
-            expect(await hiddens(first.core, first.resolvePathToNodeIdx)).eqls([
-                true,
-                true,
-                false,
-            ]);
+                stateVariables = await first.core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(stateVariables[mIdx].stateValues.anchor.toString()).eq(
+                    "(3, -5)",
+                );
 
-            await first.core.saveImmediately();
-            const saved = first.scoreState.state as string;
-            const second = await createTestCore({
-                doenetML,
-                initialState: saved,
-            });
-            expect(
-                await hiddens(second.core, second.resolvePathToNodeIdx),
-            ).eqls([true, true, false]);
-        });
-
-        it("a dragged literal anchor is kept and restored", async () => {
-            const doenetML = `<graph><math name="m" anchor="(1,2)" draggable>x</math></graph>`;
-            const first = await createTestCore({ doenetML });
-            const mIdx = await first.resolvePathToNodeIdx("m");
-            let stateVariables = await first.core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(stateVariables[mIdx].stateValues.anchor.toString()).eq(
-                "(1, 2)",
-            );
-
-            await moveMath({
-                componentIdx: mIdx,
-                x: 3,
-                y: -5,
-                core: first.core,
-            });
-            stateVariables = await first.core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(stateVariables[mIdx].stateValues.anchor.toString()).eq(
-                "(3, -5)",
-            );
-
-            await first.core.saveImmediately();
-            const second = await createTestCore({
-                doenetML,
-                initialState: first.scoreState.state as string,
-            });
-            stateVariables = await second.core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[
-                    await second.resolvePathToNodeIdx("m")
-                ].stateValues.anchor.toString(),
-            ).eq("(3, -5)");
-        });
+                await first.core.saveImmediately();
+                const second = await createTestCore({
+                    doenetML,
+                    initialState: first.scoreState.state as string,
+                });
+                stateVariables = await second.core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[
+                        await second.resolvePathToNodeIdx("m")
+                    ].stateValues.anchor.toString(),
+                ).eq("(3, -5)");
+            },
+        );
 
         it("a drag keeps an anchor's other coordinates, and an unlinked copy keeps the anchor it showed through a reload, as a math", async () => {
             const doenetML = `<graph>
@@ -629,8 +634,11 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             expect(await u.stateValues.text).eq("1.235");
         });
 
-        it("a write to a literal attribute reaches the copies that read it, not one with its own", async () => {
-            const doenetML = `
+        it(
+            "a write to a literal attribute reaches the copies that read it, not one with its own",
+            { tags: principle("ATTRIBUTES-2.1", "ATTRIBUTES-2.4") },
+            async () => {
+                const doenetML = `
     <text name="t" hide="false">a</text>
     <text extend="$t" name="c" />
     <text extend="$t" name="d" hide="false" />
@@ -638,59 +646,60 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <graph name="g" xMin="-4" xMax="6" />
     <updateValue name="uv" target="$g.xScale" newValue="20" type="number" />
     `;
-            const first = await createTestCore({ doenetML });
-            const r = first.resolvePathToNodeIdx;
-            async function values(core: any, resolve: typeof r) {
-                const stateVariables = await core.returnAllStateVariables(
+                const first = await createTestCore({ doenetML });
+                const r = first.resolvePathToNodeIdx;
+                async function values(core: any, resolve: typeof r) {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const sv = async (name: string) =>
+                        stateVariables[await resolve(name)].stateValues;
+                    return [
+                        (await sv("t")).hidden,
+                        (await sv("c")).hidden,
+                        (await sv("d")).hidden,
+                        (await sv("g")).xMin,
+                        (await sv("g")).xMax,
+                    ];
+                }
+                expect(await values(first.core, r)).eqls([
                     false,
+                    false,
+                    false,
+                    -4,
+                    6,
+                ]);
+
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await r("b"),
+                    core: first.core,
+                });
+                // two literal attributes written in one update both change
+                await first.core.requestAction({
+                    componentIdx: await r("uv"),
+                    actionName: "updateValue",
+                    args: {},
+                });
+                expect(await values(first.core, r)).eqls([
                     true,
-                );
-                const sv = async (name: string) =>
-                    stateVariables[await resolve(name)].stateValues;
-                return [
-                    (await sv("t")).hidden,
-                    (await sv("c")).hidden,
-                    (await sv("d")).hidden,
-                    (await sv("g")).xMin,
-                    (await sv("g")).xMax,
-                ];
-            }
-            expect(await values(first.core, r)).eqls([
-                false,
-                false,
-                false,
-                -4,
-                6,
-            ]);
+                    true,
+                    false,
+                    -9,
+                    11,
+                ]);
 
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await r("b"),
-                core: first.core,
-            });
-            // two literal attributes written in one update both change
-            await first.core.requestAction({
-                componentIdx: await r("uv"),
-                actionName: "updateValue",
-                args: {},
-            });
-            expect(await values(first.core, r)).eqls([
-                true,
-                true,
-                false,
-                -9,
-                11,
-            ]);
-
-            await first.core.saveImmediately();
-            const second = await createTestCore({
-                doenetML,
-                initialState: first.scoreState.state as string,
-            });
-            expect(await values(second.core, second.resolvePathToNodeIdx)).eqls(
-                [true, true, false, -9, 11],
-            );
-        });
+                await first.core.saveImmediately();
+                const second = await createTestCore({
+                    doenetML,
+                    initialState: first.scoreState.state as string,
+                });
+                expect(
+                    await values(second.core, second.resolvePathToNodeIdx),
+                ).eqls([true, true, false, -9, 11]);
+            },
+        );
 
         it("a copyWithState of a repeat takes a write to a boolean literal in an iterate", async () => {
             // The iterates of a `copyWithState` take the essential state of
@@ -876,48 +885,53 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ]).eqls([false, false, -4, -4]);
         });
 
-        it("a write to a reference's own literal fixLocation stays on the reference", async () => {
-            // `fixLocation="false"` on the extend is a literal; a reader's
-            // write to it is the extend's, as it was to its attribute
-            // component, and does not reach the source
-            const doenetML = `
+        it(
+            "a write to a reference's own literal fixLocation stays on the reference",
+            { tags: principle("ATTRIBUTES-2.4") },
+            async () => {
+                // `fixLocation="false"` on the extend is a literal; a reader's
+                // write to it is the extend's, as it was to its attribute
+                // component, and does not reach the source
+                const doenetML = `
     <graph>
         <point name="A">(1,2)</point>
         <point extend="$A" name="B" fixLocation="false" />
     </graph>
     <booleanInput name="bi" bindValueTo="$B.fixLocation" />
     `;
-            const first = await createTestCore({ doenetML });
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await first.resolvePathToNodeIdx("bi"),
-                core: first.core,
-            });
-            async function fixLocations(tc: typeof first) {
-                const stateVariables = await tc.core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return [
-                    stateVariables[await tc.resolvePathToNodeIdx("A")]
-                        .stateValues.fixLocation,
-                    stateVariables[await tc.resolvePathToNodeIdx("B")]
-                        .stateValues.fixLocation,
-                ];
-            }
-            expect(await fixLocations(first)).eqls([false, true]);
+                const first = await createTestCore({ doenetML });
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await first.resolvePathToNodeIdx("bi"),
+                    core: first.core,
+                });
+                async function fixLocations(tc: typeof first) {
+                    const stateVariables =
+                        await tc.core.returnAllStateVariables(false, true);
+                    return [
+                        stateVariables[await tc.resolvePathToNodeIdx("A")]
+                            .stateValues.fixLocation,
+                        stateVariables[await tc.resolvePathToNodeIdx("B")]
+                            .stateValues.fixLocation,
+                    ];
+                }
+                expect(await fixLocations(first)).eqls([false, true]);
 
-            await first.core.saveImmediately();
-            const second = await createTestCore({
-                doenetML,
-                initialState: first.scoreState.state as string,
-            });
-            expect(await fixLocations(second)).eqls([false, true]);
-        });
+                await first.core.saveImmediately();
+                const second = await createTestCore({
+                    doenetML,
+                    initialState: first.scoreState.state as string,
+                });
+                expect(await fixLocations(second)).eqls([false, true]);
+            },
+        );
 
-        it("an attribute that is one reference follows its referent and writes to it", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an attribute that is one reference follows its referent and writes to it",
+            { tags: principle("ATTRIBUTES-1.2", "ATTRIBUTES-2.2") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <boolean name="b">false</boolean>
     <number name="n">-3</number>
     <p name="p" hide="$b">a</p>
@@ -925,82 +939,83 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <booleanInput name="bi" bindValueTo="$p.hide" />
     <mathInput name="mi" bindValueTo="$g.xMin" />
     `,
-            });
-            async function values() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                const sv = async (name: string) =>
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .stateValues;
-                return [
-                    (await sv("p")).hidden,
-                    (await sv("b")).value,
-                    (await sv("g")).xMin,
-                    (await sv("n")).value,
-                    (await sv("p")).text,
-                ];
-            }
-            expect(await values()).eqls([false, false, -3, -3, "a"]);
+                });
+                async function values() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const sv = async (name: string) =>
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .stateValues;
+                    return [
+                        (await sv("p")).hidden,
+                        (await sv("b")).value,
+                        (await sv("g")).xMin,
+                        (await sv("n")).value,
+                        (await sv("p")).text,
+                    ];
+                }
+                expect(await values()).eqls([false, false, -3, -3, "a"]);
 
-            // written through the attribute, the value lands on the referent
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("bi"),
-                core,
-            });
-            await updateMathInputValue({
-                latex: "-7",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            expect(await values()).eqls([true, true, -7, -7, "a"]);
+                // written through the attribute, the value lands on the referent
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("bi"),
+                    core,
+                });
+                await updateMathInputValue({
+                    latex: "-7",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    core,
+                });
+                expect(await values()).eqls([true, true, -7, -7, "a"]);
 
-            // the attribute's reference is held in place of a component of
-            // the attribute's type (B2)
-            const components = (core as any).core._components;
-            expect(
-                components[await resolvePathToNodeIdx("p")].attributes.hide
-                    .component.componentType,
-            ).eq("_ref");
-            expect(
-                components[await resolvePathToNodeIdx("g")].attributes.xMin
-                    .component.componentType,
-            ).eq("_ref");
-            // and is not drawn, though a `<p>` draws a reference it holds
-            // as a child
-            expect(
-                components[await resolvePathToNodeIdx("p")].attributes.hide
-                    .component.isDrawn,
-            ).eq(false);
+                // the attribute's reference is held in place of a component of
+                // the attribute's type (B2)
+                const components = (core as any).core._components;
+                expect(
+                    components[await resolvePathToNodeIdx("p")].attributes.hide
+                        .component.componentType,
+                ).eq("_ref");
+                expect(
+                    components[await resolvePathToNodeIdx("g")].attributes.xMin
+                        .component.componentType,
+                ).eq("_ref");
+                // and is not drawn, though a `<p>` draws a reference it holds
+                // as a child
+                expect(
+                    components[await resolvePathToNodeIdx("p")].attributes.hide
+                        .component.isDrawn,
+                ).eq(false);
 
-            // a reader of the attribute is told the type it presents as, as
-            // it was told the type of the component that held it
-            const attributeDependencyType = async (
-                name: string,
-                variable: string,
-                attributeName: string,
-            ) => {
-                const dependencies = Object.values<any>(
-                    (core as any).core.dependencies.downstreamDependencies[
-                        await resolvePathToNodeIdx(name)
-                    ][variable],
+                // a reader of the attribute is told the type it presents as, as
+                // it was told the type of the component that held it
+                const attributeDependencyType = async (
+                    name: string,
+                    variable: string,
+                    attributeName: string,
+                ) => {
+                    const dependencies = Object.values<any>(
+                        (core as any).core.dependencies.downstreamDependencies[
+                            await resolvePathToNodeIdx(name)
+                        ][variable],
+                    );
+                    const dependency = dependencies.find(
+                        (dep) =>
+                            dep.dependencyType === "attributeComponent" &&
+                            dep.attributeName === attributeName,
+                    );
+                    return (await dependency.getValue()).value.componentType;
+                };
+                expect(await attributeDependencyType("p", "hide", "hide")).eq(
+                    "boolean",
                 );
-                const dependency = dependencies.find(
-                    (dep) =>
-                        dep.dependencyType === "attributeComponent" &&
-                        dep.attributeName === attributeName,
-                );
-                return (await dependency.getValue()).value.componentType;
-            };
-            expect(await attributeDependencyType("p", "hide", "hide")).eq(
-                "boolean",
-            );
-            expect(await attributeDependencyType("g", "xminPrelim", "xMin")).eq(
-                "number",
-            );
-        });
+                expect(
+                    await attributeDependencyType("g", "xminPrelim", "xMin"),
+                ).eq("number");
+            },
+        );
 
         it("a diagnostic about an attribute that is one reference points to the attribute, one about the reference to the reference", async () => {
             const doenetML = `<boolean name="c">true</boolean><point name="P">(1,2)</point><mathInput name="i" prefill="x" />
