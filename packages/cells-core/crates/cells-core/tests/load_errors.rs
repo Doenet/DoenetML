@@ -567,3 +567,48 @@ fn an_element_in_an_index_or_an_argument_is_refused() {
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "9");
 }
+
+// A document has one `<document>`, the parser's root around everything.
+// Another, written inside an element, once panicked the template graph's
+// define (found by the fuzzer, `fuzz/regressions/load_json`): it is boxed
+// at its own element, and the rest of the document loads.
+#[test]
+fn a_document_inside_an_element_is_refused_where_it_is() {
+    let doc = load(r#"<p><document/></p><number name="n">2</number>"#).unwrap();
+    let banned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-banned")
+        .collect();
+    assert_eq!(banned.len(), 1, "{:?}", doc.diagnostics());
+    assert!(
+        banned[0]
+            .message
+            .contains("<document> inside another element")
+    );
+    assert!(banned[0].node.is_some());
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+}
+
+// A reference (`$a.b`) always has a path of at least one part as the
+// parser writes it, but bytes from a host need not: one with none once
+// panicked every reader of its first part (found by the fuzzer,
+// `fuzz/regressions/load_binary`). It is malformed input, refused as such
+// by the load, by `diagnose` and by the version comparison.
+#[test]
+fn a_reference_with_an_empty_path_is_refused() {
+    use cells_core::testing::dast::{Node, build, el};
+    let dast = build([Node::from(
+        el("document").child(el("p").child(Node::Macro(Vec::new()))),
+    )]);
+    let Err(error) = cells_core::Document::load_dast(dast.clone(), LoadOptions::default()) else {
+        panic!("loaded");
+    };
+    assert!(error.to_string().contains("empty path"), "{error}");
+    let listed = cells_core::diagnose(&dast);
+    assert_eq!(listed.len(), 1, "{listed:?}");
+    assert!(listed[0].message.contains("empty path"));
+    // Each wire format, as a host hands it.
+    let bytes = dast.to_binary();
+    assert!(cells_core::Document::from_bytes(&bytes).is_err());
+}

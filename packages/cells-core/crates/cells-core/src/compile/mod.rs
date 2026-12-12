@@ -126,6 +126,8 @@ pub(crate) fn compile(
     fold: bool,
     share: bool,
 ) -> Result<CompileOutput> {
+    // What every stage reads of a reference, its first part, exists.
+    dast.check_references()?;
     let mut list = {
         let _s = crate::trace::span("lint");
         stages::lint::lint(&dast)
@@ -174,6 +176,9 @@ pub(crate) fn compile(
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
+    if let Err(error) = dast.check_references() {
+        return vec![Diagnostic::error(None, &error)];
+    }
     let mut list = stages::lint::lint(dast);
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
@@ -194,6 +199,7 @@ pub(crate) fn signature_renamed(
     dast: &Dast,
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
+    dast.check_references()?;
     let (_, signature) = plan_and_check(dast, &mut Vec::new(), true, |dast, plans| {
         let compiled = CompiledRef { dast, plans };
         let mut g = graph::template_graph_with_parents(compiled)?;
