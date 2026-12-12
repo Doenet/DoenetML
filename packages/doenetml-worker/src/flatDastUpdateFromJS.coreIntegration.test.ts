@@ -12,7 +12,15 @@ import init, {
     ContentVector,
     NodeList,
 } from "@doenet/doenetml-worker-rust";
-import { PublicDoenetMLCore as PublicDoenetMLCoreJavascript } from "@doenet/doenetml-worker-javascript";
+import {
+    PublicDoenetMLCore as PublicDoenetMLCoreJavascript,
+    flatDastFromJS,
+    collectInstructionMaps,
+    flatDastUpdateFromJS,
+    seedInstructionMaps,
+    type ComponentInstruction,
+    type UpdateInstruction,
+} from "@doenet/doenetml-worker-javascript";
 import {
     expandExternalReferences,
     lezerToDast,
@@ -20,13 +28,6 @@ import {
 } from "@doenet/parser";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 
-import type { ComponentInstruction, UpdateInstruction } from "./flatDastFromJS";
-import { flatDastFromJS } from "./flatDastFromJS";
-import {
-    collectInstructionMaps,
-    flatDastUpdateFromJS,
-    seedInstructionMaps,
-} from "./flatDastUpdateFromJS";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 
 // The JS core posts diagnostics; silence it so test output stays readable.
