@@ -71,7 +71,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
         }
     });
 
-    it("letters sequence", async () => {
+    it("letters sequence", { tags: principle("REPEATS-1.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p name="p"><repeatForSequence asList="false" type="letters" from="f" to="l" step="3" exclude="i" valueName="l" name="r">
@@ -159,9 +159,12 @@ describe("RepeatForSequence tag tests @group3", async () => {
         ).eqls([["+", ["-", "h"], "x"], "x", ["+", "h", "x"]]);
     });
 
-    it("two nested repeatForSequences", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "two nested repeatForSequences",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p name="p"><repeatForSequence from="-10" to="10" step="15" valueName="n" indexName="j">
       <repeatForSequence from="1" to="2" valueName="m" indexName="i">
           <math simplify>$m+$n</math> and <math simplify>$i+2$j</math>
@@ -169,42 +172,52 @@ describe("RepeatForSequence tag tests @group3", async () => {
     </repeatForSequence></p>
 
     `,
-        });
+            });
 
-        let options1 = [1, 2];
-        let options2 = [-10, 5];
-        let values1: number[] = [];
-        let values2: number[] = [];
+            let options1 = [1, 2];
+            let options2 = [-10, 5];
+            let values1: number[] = [];
+            let values2: number[] = [];
 
-        for (let [j, n] of options2.entries()) {
-            for (let [i, m] of options1.entries()) {
-                values1.push(m + n);
-                values2.push(i + 1 + 2 * (j + 1));
+            for (let [j, n] of options2.entries()) {
+                for (let [i, m] of options1.entries()) {
+                    values1.push(m + n);
+                    values2.push(i + 1 + 2 * (j + 1));
+                }
             }
-        }
 
-        let pText = values1.map((v, i) => `${v} and ${values2[i]}`).join(", ");
+            let pText = values1
+                .map((v, i) => `${v} and ${values2[i]}`)
+                .join(", ");
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
-        ).eq(pText);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p")].stateValues
+                    .text,
+            ).eq(pText);
+        },
+    );
 
-    it("index into a nested repeatForSequence from outside a block", async () => {
-        // The `extend` of a component sitting directly in the document is
-        // resolved before the inner repeat has expanded, so its resolution has
-        // to be redone once that repeat supplies index resolutions. The same
-        // references written as child content, or inside a `<p>`, are resolved
-        // after the expansion and were already correct.
-        //
-        // The `<p>` around the repeats is load-bearing, so don't "simplify" it
-        // away: with the repeats at the top level of the document, every form
-        // below resolves correctly even with the bug present. Any element around
-        // them will do — `<section>` reproduces it too.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "index into a nested repeatForSequence from outside a block",
+        { tags: principle("REPEATS-1.2") },
+        async () => {
+            // The `extend` of a component sitting directly in the document is
+            // resolved before the inner repeat has expanded, so its resolution has
+            // to be redone once that repeat supplies index resolutions. The same
+            // references written as child content, or inside a `<p>`, are resolved
+            // after the expansion and were already correct.
+            //
+            // The `<p>` around the repeats is load-bearing, so don't "simplify" it
+            // away: with the repeats at the top level of the document, every form
+            // below resolves correctly even with the bug present. Any element around
+            // them will do — `<section>` reproduces it too.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><repeatForSequence from="1" to="3" valueName="i" name="a">
       <repeatForSequence from="1" to="3" valueName="j" name="b">
         <number name="c">$i + 3$j</number>
@@ -222,41 +235,45 @@ describe("RepeatForSequence tag tests @group3", async () => {
     <p name="p1">$a[2][3]</p>
     <p name="p2">$a[2].b[3]</p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        // Collected into one object so a failure names every form that broke,
-        // not just the first.
-        let values: Record<string, unknown> = {};
-        for (let i = 1; i <= 8; i++) {
-            let name = `n${i}`;
-            values[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.value;
-        }
-        for (let name of ["p1", "p2"]) {
-            values[name] =
-                stateVariables[
-                    await resolvePathToNodeIdx(name)
-                ].stateValues.text;
-        }
+            // Collected into one object so a failure names every form that broke,
+            // not just the first.
+            let values: Record<string, unknown> = {};
+            for (let i = 1; i <= 8; i++) {
+                let name = `n${i}`;
+                values[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.value;
+            }
+            for (let name of ["p1", "p2"]) {
+                values[name] =
+                    stateVariables[
+                        await resolvePathToNodeIdx(name)
+                    ].stateValues.text;
+            }
 
-        // Every form names the same number: $i + 3$j at i=2, j=3.
-        expect(values).toEqual({
-            n1: 11,
-            n2: 11,
-            n3: 11,
-            n4: 11,
-            n5: 11,
-            n6: 11,
-            n7: 11,
-            n8: 11,
-            p1: "11",
-            p2: "11",
-        });
-    });
+            // Every form names the same number: $i + 3$j at i=2, j=3.
+            expect(values).toEqual({
+                n1: 11,
+                n2: 11,
+                n3: 11,
+                n4: 11,
+                n5: 11,
+                n6: 11,
+                n7: 11,
+                n8: 11,
+                p1: "11",
+                p2: "11",
+            });
+        },
+    );
 
     it(
         "three nested repeatForSequences with graphs and copied",
@@ -2839,29 +2856,37 @@ describe("RepeatForSequence tag tests @group3", async () => {
         },
     );
 
-    it("reference to an iteration keeps the referent of a reference nested inside it", async () => {
-        // The copy of `<number>$i</number>` that `$r[3]` creates lands in the `<m>`,
-        // where the repeat's `i` is out of scope. The copy still refers to the third
-        // iteration's `i`, so it resolves where the component it shadows sits rather
-        // than reporting no referent for `$i`.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to an iteration keeps the referent of a reference nested inside it",
+        { tags: principle("REPEATS-1.1") },
+        async () => {
+            // The copy of `<number>$i</number>` that `$r[3]` creates lands in the `<m>`,
+            // where the repeat's `i` is out of scope. The copy still refers to the third
+            // iteration's `i`, so it resolves where the component it shadows sits rather
+            // than reporting no referent for `$i`.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p><repeatForSequence from="1" to="5" valueName="i" name="r">
       <number>$i</number>
     </repeatForSequence></p>
 
     <p name="p2"><m>x_3 = $r[3]</m></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("x₃ = 3");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("x₃ = 3");
 
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
-    });
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+        },
+    );
 
     it("reference to a reference to an iteration keeps the nested referent", async () => {
         // Referencing the `<m>` copies the copy of `$i` again, so the reference that has
@@ -2934,12 +2959,15 @@ describe("RepeatForSequence tag tests @group3", async () => {
         },
     );
 
-    it("reference to an iteration keeps the nested referent when the index changes", async () => {
-        // The cases above resolve once, while the document is being built. Changing the
-        // index makes the reference copy a *different* iteration and re-resolve, so this
-        // covers the fallback on the update path rather than only the initial one.
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "reference to an iteration keeps the nested referent when the index changes",
+        { tags: principle("REPEATS-1.1", "REPEATS-1.2") },
+        async () => {
+            // The cases above resolve once, while the document is being built. Changing the
+            // index makes the reference copy a *different* iteration and re-resolve, so this
+            // covers the fallback on the update path rather than only the initial one.
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="n" prefill="3" />
 
     <p><repeatForSequence from="1" to="5" valueName="i" name="r">
@@ -2948,26 +2976,32 @@ describe("RepeatForSequence tag tests @group3", async () => {
 
     <p name="p2"><m>x = $r[$n]</m></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("x = 3");
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("x = 3");
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("n"),
-            core,
-        });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("n"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
-        ).eq("x = 5");
-        expect(getDiagnosticsByType(core).warnings).eqls([]);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("p2")].stateValues
+                    .text,
+            ).eq("x = 5");
+            expect(getDiagnosticsByType(core).warnings).eqls([]);
+        },
+    );
 
     it("reference into nested repeats keeps both nested referents", async () => {
         // Lifting an iteration out of two nested repeats carries references to two
