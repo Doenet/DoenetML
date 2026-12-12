@@ -11,7 +11,12 @@ import type {
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
 import type { CellsBridge, RendererAction } from "./bridge";
-import { loadCellsDocument } from "./loadCellsCore";
+import {
+    loadCellsDocument,
+    resetCellsCore,
+    takeCellsPanicMessage,
+} from "./loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 
 /** Renderer actions that say where something is, not how far it moved: a
  * later one makes an earlier one that has not run yet pointless. */
@@ -58,8 +63,55 @@ export class CellsSession {
             throw Error("Cannot return dast before setting source and flags");
         }
         this.free();
-        this.bridge = await loadCellsDocument(this._dast);
-        return this.bridge.flatDast();
+        const dast = this._dast;
+        return this._recovering(async () => {
+            this.bridge = await loadCellsDocument(dast);
+            return this.bridge.flatDast();
+        });
+    }
+
+    /**
+     * Run a call into the cells core, recovering from a trap in it: a panic
+     * in wasm, which reaches here as a `RuntimeError` (`unreachable`) with
+     * the panic's message recorded by the core's hook. The instance is then
+     * poisoned, so the loaded core is dropped without `free` and the module
+     * instantiated afresh, and the error is rethrown with the panic's
+     * message, marked as the document's (`DOCUMENT_BUILD_ERROR_NAME`), so
+     * the viewer shows its failure screen instead of retrying. The next
+     * `setSource` and load run on the new instance.
+     *
+     * Any other error (a `JsError` from a document that does not load, a
+     * bridge error) leaves the instance sound and is rethrown as it is.
+     */
+    _recovering<T>(call: () => T): T {
+        let result: T;
+        try {
+            result = call();
+        } catch (err) {
+            this._recover(err);
+        }
+        if (result instanceof Promise) {
+            return result.catch((err) => this._recover(err)) as T;
+        }
+        return result;
+    }
+
+    _recover(err: unknown): never {
+        const panic = takeCellsPanicMessage();
+        if (panic === undefined && !(err instanceof WebAssembly.RuntimeError)) {
+            throw err;
+        }
+        console.error("the cells core trapped:", panic ?? err);
+        this.bridge = undefined;
+        this._latest.clear();
+        resetCellsCore();
+        const error =
+            err instanceof Error
+                ? err
+                : new Error(String(err ?? "unknown error"));
+        error.name = DOCUMENT_BUILD_ERROR_NAME;
+        if (panic) error.message = panic;
+        throw error;
     }
 
     /**
@@ -84,7 +136,8 @@ export class CellsSession {
             throw Error("Cannot handle action before returning dast");
         }
         if (!current()) return { payload: {} };
-        return this.bridge.dispatch(action);
+        const bridge = this.bridge;
+        return this._recovering(() => bridge.dispatch(action));
     }
 
     /** The element a name path names, from the document, whatever the
@@ -100,7 +153,8 @@ export class CellsSession {
                     part.index.map((i) => `[${i.value.join("")}]`).join(""),
             )
             .join(".");
-        const nodeIdx = this.bridge.resolveName(name);
+        const bridge = this.bridge;
+        const nodeIdx = this._recovering(() => bridge.resolveName(name));
         return {
             nodeIdx,
             nodesInResolvedPath: [],
@@ -110,7 +164,9 @@ export class CellsSession {
     }
 
     submitAllAnswers(): ActionResponse | undefined {
-        return this.bridge?.submitAllAnswers();
+        const bridge = this.bridge;
+        if (!bridge) return undefined;
+        return this._recovering(() => bridge.submitAllAnswers());
     }
 
     /** For the benchmark: where the load and the ticks since the last call

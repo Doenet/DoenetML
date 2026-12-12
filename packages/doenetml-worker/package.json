@@ -30,7 +30,7 @@
     },
     "scripts": {
         "watch": "vite build --watch",
-        "test": "vitest run && echo 'tests complete (keep this message at the end of the tests)'",
+        "test": "npm run build:rust:test -w @doenet/cells-core && vitest run && echo 'tests complete (keep this message at the end of the tests)'",
         "build": "wireit"
     },
     "wireit": {

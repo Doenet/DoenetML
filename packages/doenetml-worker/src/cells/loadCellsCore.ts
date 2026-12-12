@@ -4,7 +4,11 @@
  * `.wasm` is fetched from beside the worker script, as the Rust core's is (see
  * `../wasmLoading.ts`).
  */
-import init, { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import init, {
+    Core,
+    __wbg_reset_state,
+    take_last_panic_message,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastRoot } from "@doenet/parser";
 import { resolveWasmInput } from "../wasmLoading";
 import { CellsBridge } from "./bridge";
@@ -31,6 +35,36 @@ export function initCellsCore(
         });
     }
     return memoryPromise;
+}
+
+/**
+ * Drop the wasm instance after a trap and instantiate the module afresh, from
+ * the module already compiled. A trap aborts out of the instance with its
+ * borrows held and its stack pointer where the panic left it, so nothing
+ * loaded in it can be trusted again; every `Core` of the old instance is
+ * dropped with it, and must not be freed (its `free` would reach the new
+ * instance). The next load reads the new instance's memory.
+ */
+export function resetCellsCore() {
+    if (!memoryPromise) return;
+    __wbg_reset_state();
+    // `init` answers with the current instance once there is one.
+    memoryPromise = init().then((output) => output.memory);
+}
+
+/**
+ * The message of the latest panic in the cells core, which the hook it
+ * installs at instantiation records, clearing it; `undefined` when none was
+ * recorded or the read fails. Guarded, because it only improves a message: a
+ * throw from it must not replace the error being reported.
+ */
+export function takeCellsPanicMessage(): string | undefined {
+    try {
+        return take_last_panic_message() ?? undefined;
+    } catch (e) {
+        console.error(e);
+        return undefined;
+    }
 }
 
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
