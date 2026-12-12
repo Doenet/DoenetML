@@ -251,11 +251,17 @@ when the first core is made). A host that keeps that file elsewhere names it
 with the `DOENET_HEADLESS_RESOLVER_WASM` environment variable. Another core
 plugs in by passing its factory as the `coreFactory` option of `createHeadlessCore`,
 `gradeState` or `check`; making it the default is a change to one file,
-`src/defaultCore.ts`. The cells core has one,
-`createCellsHeadlessCoreFactory` in `@doenet/doenetml-worker`'s
-`src/cells/headless.ts`, which the principle cases run on. It does not grade,
-so `gradeState` and `check` (which read the answers) and `setValue` with an
-`{ answer, position }` target cannot use it, and no package entry exports it.
+`src/defaultCore.ts`. The cells core has one, `createCellsHeadlessCoreFactory`
+in `@doenet/doenetml-worker`'s `src/cells/headless.ts`, which the principle
+cases run on, and no package entry exports it. It does not grade, so
+`gradeState` and `check` (which read the answers) and `setValue` with an
+`{ answer, position }` target reject. `setValue` sends the JavaScript core's
+actions, such as a `<mathInput>`'s `updateRawValue` and a point's `movePoint`,
+and the cells bridge has no entry for them; it refuses a disabled input or
+choice by reading what the cells core does not have (an input's `disabled`
+property, a `<choice disabled>` drawn disabled in its flat DAST). On the cells
+core it sets only a text, boolean or choice input, and does not refuse a
+disabled one. The principle cases drive the cells core with its own actions.
 
 The JavaScript core computes in English, even for a document that declares
 another language with `lang` or that a viewer shows with a non-English
