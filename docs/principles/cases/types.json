@@ -1,0 +1,444 @@
+{
+    "family": "TYPES",
+    "format": "docs/principles/cases/README.md",
+    "cases": [
+        {
+            "principle": "TYPES-1.1",
+            "name": "a select's type decides, in every variant, that a point can't be made from it",
+            "doenetML": "<select name=\"s\" type=\"text\">a b</select><point extend=\"$s\"/>",
+            "variants": [1, 2, 3],
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<point extend=\"$s\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["TYPES-1.1", "TYPES-2.2"],
+            "name": "a text response can't make a point, decided before anything is typed",
+            "doenetML": "<answer name=\"a\"><mathInput name=\"mi\"/><textInput name=\"ti\"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend=\"$a.currentResponses.ti\"/>",
+            "expect": {
+                "shows": "[answer] ⟦e0065⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<point extend=\"$a.currentResponses.ti\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["TYPES-1.1", "TYPES-2.1"],
+            "name": "a choice input with a text choice has text values, whichever is selected",
+            "doenetML": "<choiceInput name=\"c\"><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput><point extend=\"$c.selectedValue\"/>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<point extend=\"$c.selectedValue\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "TYPES-2.1",
+            "name": "a circle's center is a point: a point can be made from it, a text can't",
+            "doenetML": "<circle name=\"c\" center=\"(1,2)\"/><point extend=\"$c.center\"/><text extend=\"$c.center\"/>",
+            "expect": {
+                "shows": "(1, 2) ⟦e0065⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<text extend=\"$c.center\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a text is made from a point, with no error"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.1",
+            "name": "a choice input whose choices are all maths has math values",
+            "doenetML": "<choiceInput name=\"c\"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend=\"$c.selectedValue\"/>",
+            "expect": {
+                "diagnostics": []
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a point from a choice input's selected value is an error (one cell for two coordinates)"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.1",
+            "name": "a graph's grid is not a property",
+            "doenetML": "<graph name=\"g\"/><p>$g.grid</p>",
+            "expect": {
+                "shows": "[graph] ⟦e0106⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "$g.grid",
+                        "code": "doenet-e0106"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "`$g.grid` reads the grid"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.2",
+            "name": "a math response and a text response, each reached by name with its own type",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"x\"/><textInput name=\"ti\" prefill=\"hi\"/><answer name=\"a\"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend=\"$a.currentResponses.mi\"/> <text extend=\"$a.currentResponses.ti\"/></p>",
+            "expect": {
+                "shows": "[x] [hi] [answer] x hi"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a text response reached by name shows nothing"
+                }
+            }
+        },
+        {
+            "principle": ["TYPES-2.2", "VALUES-1.2"],
+            "name": "a missing response has the type of its entry: a missing text can't make a boolean",
+            "doenetML": "<list name=\"l\" type=\"text\">a b</list><answer name=\"a\"><award><when>$l[3] = c</when></award></answer><p><boolean extend=\"$a.currentResponse\"/></p>",
+            "expect": {
+                "shows": "a, b [answer] ⟦e0065⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<boolean extend=\"$a.currentResponse\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a text list entry in a condition is unsupported"
+                }
+            }
+        },
+        {
+            "principle": ["TYPES-2.2", "CHOICES-1.5"],
+            "name": "a response that is a math in one case and a text in another is an error at the conditional",
+            "doenetML": "<booleanInput name=\"b\"/><answer name=\"a\"><award><when><conditionalContent><case condition=\"$b\"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>",
+            "expect": {
+                "shows": "[false] ⟦e0082⟧ = x",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<conditionalContent><case condition=\"$b\"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent>",
+                        "code": "doenet-e0082"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a <conditionalContent> inside a <when> is unsupported"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.2",
+            "name": "a response from a conditional whose cases are all maths is a math, decided at load",
+            "doenetML": "<booleanInput name=\"b\"/><conditionalContent name=\"cc\"><case condition=\"$b\"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name=\"a\"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend=\"$a.currentResponse\"/></p>",
+            "expect": {
+                "shows": "[false] y [answer] y",
+                "diagnostics": []
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] x [answer] x",
+                        "diagnostics": []
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2646",
+                    "reason": "`$a.currentResponse` is `e0091` at the `<text extend>`, a type the DoenetML decides"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a `<considerAsResponses>` naming a `<conditionalContent>` is unsupported, an error at the answer"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.3",
+            "name": "responses of two types in places known only as the document runs: the reference is the error",
+            "doenetML": "<mathInput name=\"mi\"/><textInput name=\"ti\"/><answer name=\"a\"><award><when><repeat for=\"1 2\" valueName=\"v\"><math isResponse>$v$mi</math></repeat><text isResponse>$ti</text></when></award></answer><p>$a.currentResponses</p>",
+            "expect": {
+                "shows": "[] [] [answer] ⟦e0091⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "$a.currentResponses",
+                        "code": "doenet-e0091"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a <repeat> inside a <when> is unsupported"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.4",
+            "name": "a reload gives the types the DoenetML gives",
+            "doenetML": "<answer name=\"a\"><mathInput name=\"mi\"/><textInput name=\"ti\"/><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend=\"$a.currentResponses.mi\"/></p><point extend=\"$a.currentResponses.ti\"/>",
+            "expect": {
+                "shows": "[answer] ＿ ⟦e0065⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<point extend=\"$a.currentResponses.ti\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[answer] x ⟦e0065⟧",
+                        "diagnostics": [
+                            {
+                                "level": "error",
+                                "marks": "<point extend=\"$a.currentResponses.ti\"/>",
+                                "code": "doenet-e0065"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[answer] x ⟦e0065⟧",
+                        "diagnostics": [
+                            {
+                                "level": "error",
+                                "marks": "<point extend=\"$a.currentResponses.ti\"/>",
+                                "code": "doenet-e0065"
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "TYPES-2.5",
+            "name": "a select's type written with a reference is an error at the attribute",
+            "doenetML": "<text name=\"t\">text</text><select type=\"$t\">a b</select>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "type=\"$t\"",
+                        "code": "doenet-e0090"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no error: the reference is read"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.5",
+            "name": "a sort's sortByProp written with a reference is an error at the attribute",
+            "doenetML": "<text name=\"p\">x</text><sort sortByProp=\"$p\"><point>(2,1)</point><point>(1,2)</point></sort>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "sortByProp=\"$p\"",
+                        "code": "doenet-e0090"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the error is at the whole tag, not the attribute"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.5",
+            "name": "a collect's componentType written with a reference is an error at the attribute",
+            "doenetML": "<group name=\"g\"><math>x</math></group><text name=\"t\">math</text><collect componentType=\"$t\" from=\"$g\"/>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "componentType=\"$t\"",
+                        "code": "doenet-e0090"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2647",
+                    "reason": "componentType takes a reference, matched as the document runs"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the error is at the whole tag, not the attribute"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.5",
+            "name": "a choice input's selectMultiple written with a reference is an error at the attribute",
+            "doenetML": "<boolean name=\"b\">true</boolean><choiceInput selectMultiple=\"$b\"><choice>a</choice><choice>b</choice></choiceInput>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "selectMultiple=\"$b\"",
+                        "code": "doenet-e0090"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2756",
+                    "reason": "selectMultiple takes a reference"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the error is at the whole tag, not the attribute"
+                }
+            }
+        },
+        {
+            "principle": ["TYPES-2.5", "NAMES-1.1"],
+            "name": "a type in another case is applied, with a warning",
+            "doenetML": "<select name=\"s\" type=\"Text\">a b</select><point extend=\"$s\"/>",
+            "expect": {
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "type=\"Text\"",
+                        "code": "doenet-w0197"
+                    },
+                    {
+                        "level": "error",
+                        "marks": "<point extend=\"$s\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2647",
+                    "reason": "type=\"Text\" is w0145 and read as no type, so the values are maths"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "type=\"Text\" is w0145 and read as no type, so the values are maths"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "numbers by detection sort as numbers",
+            "doenetML": "<sort>10 2 1</sort>",
+            "expect": {
+                "shows": "1, 2, 10"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a piece that is no number makes them all texts",
+            "doenetML": "<sort>b 10 a</sort>",
+            "expect": {
+                "shows": "10, a, b"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a written type wins over detection",
+            "doenetML": "<sort type=\"text\">10 2 1</sort>",
+            "expect": {
+                "shows": "1, 10, 2"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a detected number keeps its value only",
+            "doenetML": "<sort>007 3</sort>",
+            "expect": {
+                "shows": "3, 7"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a text keeps what is written",
+            "doenetML": "<sort type=\"text\">007 3</sort>",
+            "expect": {
+                "shows": "007, 3"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a repeat's text is math",
+            "doenetML": "<repeat for=\"1 x\" valueName=\"v\"><math>2$v</math></repeat>",
+            "expect": {
+                "shows": "2 1, 2 x"
+            }
+        },
+        {
+            "principle": ["TYPES-2.6", "LISTS-2.5"],
+            "name": "a number beside a text in a tally is an error at the tally",
+            "doenetML": "<tally><number>1</number><text>a</text></tally>",
+            "expect": {
+                "shows": "⟦e0076⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<tally><number>1</number><text>a</text></tally>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no error: the tally counts both"
+                }
+            }
+        }
+    ]
+}

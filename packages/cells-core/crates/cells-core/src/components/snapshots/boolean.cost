@@ -11,7 +11,7 @@ a lone reference is its referent, and a write through a copy writes the input: c
 equal joined texts compare equal: cells 20 · essential 2 · constant 16 · instrs 2 · components 12
 a text never compares as a number: cells 11 · essential 2 · constant 9 · instrs 0 · components 3
 logic over a blank is two-valued (D88): cells 32 · essential 2 · constant 21 · instrs 9 · components 11
-set relations (D89): cells 29 · essential 2 · constant 23 · instrs 4 · components 13
+set relations (ANSWERS-1.6): cells 29 · essential 2 · constant 23 · instrs 4 · components 13
 isblank (D88): cells 22 · essential 2 · constant 14 · instrs 6 · components 10
 isblank of a text (D88): cells 21 · essential 2 · constant 14 · instrs 5 · components 9
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3

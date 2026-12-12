@@ -2,7 +2,7 @@
  * A bare reference to a `<choice>` written in a `<choiceInput>` adds no
  * choice (#2097). `$c1` is whether the choice was submitted, a boolean
  * (REFERENCES-1.3, D21: a `<choice>`'s implicit property is `submitted`), and a
- * choice can only be copied (D42). So `<choiceInput>$c1 $c2</choiceInput>`
+ * choice can only be copied (ANSWERS-2.2). So `<choiceInput>$c1 $c2</choiceInput>`
  * made a choice input holding two booleans, with no choices, and the only
  * hint was `doenet-w0107` ("Found invalid children: `<boolean>`"), which says
  * nothing about the choice.

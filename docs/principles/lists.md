@@ -334,7 +334,7 @@ so a `<choiceInput>` of text choices beside a `<number>` is `e0076` at load (it 
 **Known violations** (#2569):
 - **fixed by #2599:** `<sort><p>b</p><p>a</p></sort>` showed nothing, silently; it is `e0080`;
 - not checked at load: a `copy` with another `type`, a wrapper of several the DoenetML doesn't
-  reveal, and items whose type isn't known at load (a `valueName`, until D44 and D45);
+  reveal, and items whose type isn't known at load (a `valueName`, until D44 and TYPES-1.1);
 - text beside a reference isn't read as its type: `<sort>$A (0,1)</sort>` with `A` a point is
   `e0076`, where a written `<point>` works (TYPES-2.1 types `$A` at load);
 - `e0077`'s suggested `<collect>` names one tag, so for a group of a `<number>` and a `<math>`

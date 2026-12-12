@@ -448,7 +448,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 m6: "7",
                 m8: "3",
             });
-            // `$P.x` is a math, as a point declares (TYPES-1.1, D45)
+            // `$P.x` is a math, as a point declares (TYPES-1.1)
             expect(await d.texts(["p3"])).eqls({ p3: "1" });
             expect(await d.replacedBy("p5")).eqls(["_error"]);
             expect(await d.replacedBy("p7")).eqls(["math"]);

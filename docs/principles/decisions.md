@@ -343,6 +343,8 @@ That needs checking.
 
 ## D7. `fixed` through linked references
 
+**Partly folded into ATTRIBUTES-2.4 (where a change to a reference's `fixed` lands, as D65 decision 1 settled it).** The rest is left for its family's fold.
+
 **Today:**
 - A linked reference with its own `fixed="false"` reports `fixed=false`, but every write is
   refused at its fixed source (`baseComponentProperties.test.ts:370`).
@@ -478,13 +480,7 @@ never finds references, only the components they stand for, once each. Changes:
 
 ## D12. Iteration state belongs to iteration k
 
-**Today** (REPEATS-1.3) reader state stays with an iteration's position, except when `exclude` changes
-or component sources change identity. In those cases everything is rebuilt and the reader's work
-is lost.
-
-**Recommendation.** Make "reader state belongs to iteration k" the rule. No test pins the loss.
-The cells core gives this for free, and it deletes most of `Repeat.js:440-686` and the exclude
-rebuild.
+**Folded into REPEATS-1.3 (a reader's work stays with an iteration's position; a change that rebuilds every iteration loses it).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D13. Accept ADR 0009's branch interface for choices?
 
@@ -535,6 +531,8 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D15. Make inversion uniform, and say when it fails
 
+**Partly folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does: a boolean one only as a `<boolean>` does). Left to implement: #3178 (a binding that can never write is a warning).** The rest is left for its family's fold.
+
 **Problems found** (**[probe]** for each):
 - The projection operators behave differently from each other (INTERACTION-2.3).
 - One request that writes one source twice keeps the *first* value for a dragged point
@@ -555,12 +553,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D16. Is credit a record of the submission, or derived?
 
-**Today.** It is a record (ANSWERS-1.1), and gradebooks rely on that. Cells-core ADR 0017 says the
-answer regrades.
-
-**Recommendation.** Keep credit as a record of the submission. Derive only "just submitted" by
-comparing a stored hash of what the credit depended on with the live one. That also fixes the
-stale "just submitted" in #2325.
+**Folded into ANSWERS-1.1 (credit is set at a submission and changes only at the next). Left: #3009.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D17. Variant stability under edits
 
@@ -576,20 +569,12 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D18. Saved state across edits, and withheld content
 
-**Today:**
-- The core keys state so that it survives an edit, but the viewer discards it on any `cid`
-  change.
-- Restored derived values are trusted.
-- #2149 says withheld content "behaves as deleted", while #2318 keeps it.
+**Folded into SAVING-1.1 (hidden or withheld content keeps the reader's work), SAVING-2.1 (only what can't be computed again is saved; the rest is computed again) and saving.md's Tier 3 note on a reload into an edited document.** The reasoning is in the issues and PRs that decided and did it.
 
-**Recommendations:**
-- State officially that "hidden or withheld content keeps the reader's work" (SAVING-1.1), and retire
-  the #2149 wording.
-- Save only true sources and recompute the rest.
-- Adopting ADR 0017's safe-edit carry-over is a product decision. Until it is made, treat the
-  "survives an edit" keying tests as Tier 3.
 
 ## D19. Smaller rules to settle
+
+**Partly folded into PROPERTIES-1.3 (deep property chains).** The rest is left for its family's fold.
 
 - **`labelIsName` on a copy.** Today it is dropped, and the copy shows the source's name. Keep
   this as a named exception, "a copy shows the label its source showed", rather than pasting it.
@@ -599,18 +584,8 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
   own class declares" for both.
 - **Display settings through arithmetic.** These are open from #2127. Keep "a sole child passes
   its formatting up" (VALUES-2.1) unless authors ask for more.
-- **Deep property chains** (`$l.points[1].coords`). Either commit to supporting them, and restore
-  the 20 commented-out assertions, or document "one property after an index" as the limit.
-  **Decided December 2026: support them** (PROPERTIES-1.1, NAMES-1.3). Each step after a property is a
-  property of the value so far: `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex`
-  is; `$l.points[1].coords` is `.coords` of the point `$l.points[1]` gives; `$P.xs[1].text` is
-  `.text` of that math. A list's own properties still come first (D59): `$l.points.x` names
-  nothing. A step that names nothing gets the warning and suggestion a single property gets (D75),
-  not `i0018` ("Could not find prop …", an info naming an internal path). On `main` (probed,
-  December 2026) a coordinate after a property works (`$pg.vertices[3].x`, `$v.head[1]`) and any
-  other property after a property is `＿` with `i0018`. The 20 assertions in
-  `copying/extend_references.test.ts` (`XXX: restore`) come back, rewritten where D59 changed
-  what `$l.points.x` means. Implementation: #2810 (PR 117, Stack C); **done by #2834**; leftovers #2852.
+- **Deep property chains.** Folded into PROPERTIES-1.3: each step after a property is a property
+  of the value so far, and a step that names nothing is an error at the reference. Left: #2852.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
@@ -619,15 +594,7 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D20. Make what a property carries data-driven
 
-**Today** three per-variable mechanisms, in about 40 files, decide which attributes `$x.prop`
-carries.
-
-**Recommendation.** One default: a numeric property carries the five display settings. Declare an
-exception only where a property needs more, such as list entries carrying `fixed`, `hide`,
-`styleNumber`, `draggable` and `renderMode`. Keep `hide` on that list: an entry carrying its
-source's `hide` is what makes `$l[1].hide` true for a hidden source (#2265, D29). (#2339 already removed the third mechanism,
-`propagateToProps`, which only `modifyIndirectly` used.) This is
-mostly internal, but it makes PROPERTIES-1.1 true by construction.
+**Folded into PROPERTIES-1.1 (a property keeps its source's display settings and nothing else). Left: #3182.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D21. Which components does a bare reference read as a value?
 
@@ -756,6 +723,8 @@ author was likely to want that distinction from `fixed`.
 - Its tests were ported to `fixed` on the consumer.
 
 ## D24. How to present repeating, choosing and grouping to authors
+
+**Partly folded into PLACEMENT-1.1 (content a tag produces appears where it is written, and each tag is taught by what it shows).** The rest is left for its family's fold.
 
 **Today.** The docs and these principles group `group`, `repeat`, `select`, `conditionalContent`,
 `collect`, `module` and others as "composites" that disappear and are replaced by their content.
@@ -914,6 +883,8 @@ passing. `extend_references.test.ts` "handle extending or copying with invalid c
 about an unrecognized tag name, not an unrelated pair, and is unaffected.
 
 ## D27. What may an index select?
+
+**Partly folded into REPEATS-1.2 (an index after a repeat selects an iteration; nested repeats take one index per level, an iteration holding one repeat passing the next index to it).** The rest is left for its family's fold.
 
 **Decided: an index never selects among a container's children. Done by #2424** (closing #2420; value half done by #2431, closing #2421).
 
@@ -1335,65 +1306,8 @@ nothing in any family, while `$n.hide` is writable (**[probe]**). LISTS-1.4 note
 
 ## D30. Should identity that leaves the core be stable across a reload?
 
-**Today** a component's index is not stable (a Tier 3 note in `saving.md`), but it still leaks into the identity
-handed to the outside, in three places:
-- **`componentIdx` on recorded events.** Most components' events name their object only as
-  `{ componentIdx, componentType }`, such as a point's drag event
-  (`W/components/Point.js:1440`).
-- **`rootName` on an answer's submission event** (`W/components/Answer.js:2829`).
-  - `rootName` is the component's shortest unique path from the document root, such as `ans` or
-    `sec.ans`.
-  - A component with no such path has `"_id_" + componentIdx` instead
-    (`W/core/ComponentBuilder.ts:712`). That includes an unnamed answer, and an answer inside
-    an unnamed copy.
-  - The event also carries `answerNumber`, which counts answers in document order.
-- **DOM ids.** The viewer builds them from the same `rootName`, so unnamed components get
-  `_id_<index>`.
-- **A section's or document's `"submitted"` event** names its object only as
-  `{ componentIdx, componentType }`, with no `rootName` (`submitAllAnswers` in
-  `W/utils/scoredSection.js`). Since #2496 these events carry attempt counts (`numSubmissions`,
-  `maxNumAttempts`, `numAttemptsLeft`), so a host has a reason to match them across a reload,
-  and can't. doenet.org is not affected: its `recordSubmittedEvent` skips events without a
-  `rootName`.
+**Folded into SAVING-2.5 (what names a component to a host is the same on every load). Left: #3195.** The reasoning is in the issues and PRs that decided and did it.
 
-**What doenet.org does with them** (DoenetApps, checked at `8954212`):
-- **Only submissions are recorded.** The assignment viewer records only `submitted` events, and
-  ignores the rest (`apps/app/src/paths/AssignmentViewer.tsx:459-471`).
-- **They are keyed by `rootName`.** Each submission is stored with `answerId = object.rootName`
-  (`:842`). Responses are counted grouped by `answerId` and the problem's position
-  (`apps/api/src/query/assign.ts:1304`), and the instructor's response drawer fetches by
-  `answerId`.
-- **Nothing else is used.** `answerNumber` is stored but never used, and nothing in DoenetApps
-  reads `componentIdx`.
-- **Edits are not a risk.** Once content is assigned, its source and DoenetML version cannot
-  change (`apps/api/src/query/activity.ts:450`). Only a reload with the reader's work can shift
-  an id.
-
-**The live problem is #2365.** An unnamed answer written directly in the document keeps its
-`_id_<n>` across a reload, because written components are numbered by their position in the
-source. One made by a copy, repeat or select at load is numbered in creation order, and can
-shift: `_id_27` became `_id_29` (**[probe]**, #2349's document with answers added). On
-doenet.org, that answer's submissions are then split between two ids.
-
-**Principle (Tier 2):**
-
-> Whatever the core hands to the outside to name a component is the same on every load of the
-> same document with the same saved state. It comes from the name path or the `stateId`, never
-> from the allocation index.
-
-**Recommendation.**
-- For a component without a root name, report a key that does not depend on allocation order,
-  most simply its `stateId`, which saved state already uses. Do this in `rootName` itself, so
-  that DoenetApps needs no change, at least for answers.
-- Account for existing data: ids already recorded as `_id_<n>` stay as they are, so the change
-  causes a one-time split for any answer whose id changes (see #2365). **Moot for saved state**
-  (SAVING-2.3, November 2026): state saved before 0.8 isn't carried over, so 0.8 can choose its ids
-  freely; a split at the 0.7 → 0.8 boundary happens anyway.
-- Keep `componentIdx` in event payloads for debugging, documented as unstable. No host reads it.
-- Keep root names that use child indices (`g:1`) in mind when deciding D27. Components reached
-  only through such an index would lose their root name and fall back.
-- The fix belongs in what events report, not in the core's creation order. #2349 closed that
-  route as not planned.
 
 ## D31. An explicit way to set attributes on many components at once (deferred until authors ask)
 
@@ -1453,6 +1367,8 @@ Rejected shapes:
 the `<collect>` and list reference pages.
 
 ## D32. An extend cannot change what a tag makes
+
+**Partly folded into PLACEMENT-1.3 (a declared attribute on a `<module>`'s extend is an error) and PLACEMENT-1.2 (an extend of a `<group>` or `<module>` adds children).** The rest is left for its family's fold.
 
 **Decided. Done by #2409** (closing #2404). REFERENCES-1.9 states the rule as it now stands, with the
 error codes `doenet-e0056`–`e0061`. What #2409 adds or leaves:
@@ -1615,6 +1531,8 @@ they need no rewriting to `$x`.
 
 ## D33. Two kinds of copy: written again here, or duplicated with its state (decided, Tier 1)
 
+**Partly folded into PLACEMENT-1.3 (a module defined in a `<setup>` is used by `copy`, each with its own choices; `copyWithState` keeps the source's).** The rest is left for its family's fold.
+
 **Decided.** `copy` is the fresh form: the source's DoenetML written again here, with no reader
 state and random choices of its own. `copyWithState` is the duplicating form: what `copy` did
 through 0.7, the DoenetML plus the reader's current state and the source's random choices. COPIES-1.1,
@@ -1773,8 +1691,7 @@ work is not affected. The spec is item 1 of #2457, which tracks every 0.8 migrat
   case. Its resampling becomes the error (by attribute name) or the warning (at run time). Its
   per-class lists of attributes that decide choices (`attributesDeterminingChoices`) become what
   the error checks.
-- **PLACEMENT-1.3.** The module pattern is `copy` with attributes. `copyWithState` of a module with
-  attributes stays allowed, as a duplicate.
+- Folded into PLACEMENT-1.3: the module pattern is `copy` with attributes.
 - **Documents that promise a new choice from a copy:**
   - `reference/pretzel.mdx` says a copy with added problems, or a `mode` that does not allow the
     source's order, makes a new order. That is still true of `copy`, which now always makes a new
@@ -2420,6 +2337,8 @@ variant misses a blank another variant shows.
 
 ## D40. Decisions from the review of open issues (November 2026)
 
+**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info) and SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it).** The rest is left for its family's fold.
+
 A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
 decided here; the rest are listed as still open.
 
@@ -2591,28 +2510,7 @@ names nothing (D27 revised, #2518).
 
 ## D42. An award or a choice can only be copied (decided, Tier 1)
 
-**Decided** (November 2026). **Done by #2571** (closing #2531): `extend` and `copyWithState` of
-an award or a choice are **`doenet-e0078`** at load, whose message suggests the `copy` to write.
-
-An `<award>`'s state (`awarded`) and a `<choice>`'s (`submitted`) record the last submission of
-the answer or choice input that holds them (ANSWERS-1.1), and a choice's `selected` comes from its place
-in its choice input. So:
-- an `extend`, the same component again sharing state (REFERENCES-2.3), has no coherent meaning: another
-  answer's credit would come from this one's submission. The code already doesn't share this
-  state (`doNotShadowEssential`), so today an extend behaves as a copy. **[probe]**: an
-  `<award extend="$aw"/>` in another answer is awarded only when its own answer is submitted;
-- a `copyWithState` would start a new award or choice from another submission's record, which is
-  just as meaningless;
-- a `copy`, written again here (D33), is what every existing use wants: a tolerance ladder in one
-  answer, an award or choice defined in a `<setup>` and reused, a choice reused with another
-  `credit`.
-
-So `extend` and `copyWithState` of an award or a choice are an error at load whose message
-suggests `copy`, and the converter (#2457) rewrites the extend. An award or a choice outside an
-answer or choice input gets **no** warning: defining one in a `<setup>` and copying it into
-several is a supported use, and nothing else is required to be in a `<setup>`. A bare `$aw` or
-`$c` stays the value (whether awarded or submitted, REFERENCES-1.3). `<answer extend>` is unchanged: two
-answers sharing state is coherent (REFERENCES-2.3; `answer.test.ts:5685`).
+**Folded into ANSWERS-2.2 (an award or a choice can only be copied; `extend` and `copyWithState` are an error at load suggesting `copy`).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D43. A reference inside an extend to something inside it means the extend's counterpart (decided, Tier 1; revises REFERENCES-1.8)
 
@@ -2632,6 +2530,8 @@ the source's, and the change isn't worth making there. The cells core implements
 the examples that are its tests. #2537 items 2 and 3 wait for it.
 
 ## D44. A repeat's `for` holds one type, decided at load (decided, Tier 1; done by #2600, closing #2567)
+
+**Partly folded into REPEATS-2.1 (decisions 1, 2, 4, 5 and 6, and decision 3 for a repeat's `for`). Left: #2569.** Decision 3 beyond a `for` (a `<sort>` or `<shuffle>`, and wherever else integer, number and math are compared as one type) is left for its family's fold.
 
 **Decided** (November 2026). The principle is REPEATS-2.1 in
 [repeats.md](repeats.md).
@@ -2713,65 +2613,11 @@ D47 decision 3:** it is a type mix with a warning, unless the author asks with
 
 ## D45. Every value a reference reaches has one type, decided from the DoenetML (decided, Tier 1)
 
-**Decided** (November 2026). The principle is TYPES-1.1 in
-[types.md](types.md). Implementation: #2568, done by #2602 and #2603,
-and finished by #2642 (closing #2606, D52): no type is worked out as the document runs, and one the
-DoenetML doesn't decide is `e0091` at the reference. Leftovers #2646.
-
-**Why.** D36, REFERENCES-2.2, CHOICES-1.5, LISTS-2.5 and D44 each make a type known from the DoenetML. Eleven
-properties still set their type as they compute (`hasVariableComponentType` with
-`setCreateComponentOfType`), so a reference to one can't be typed at load: REFERENCES-2.2 makes
-`<T extend="$x.p"/>` that depends on it an error (`e0067`). Most are decided by what is written,
-so they can be typed at load. A few aren't (listed under TYPES-1.1).
-
-**Decided:**
-1. **The Tier 1 statement and TYPES-2.1 to TYPES-2.4**, including an error at load when a type can't be
-   decided.
-2. **Each property's type is worked out at load, by one function per property** over the
-   serialized DoenetML, which the run time then reads in place of `setCreateComponentOfType`.
-   The load-time type checks, the language server and the cells core use the same result.
-   Considered and not taken: giving every property one fixed type, splitting the rest (renames
-   that break documents, and an answer's responses really differ); keeping run-time types with a
-   warning on a change (not strict).
-3. **An answer's responses may differ in type**, as long as each is decided at load: a response
-   is its input's type or its component's tag. A response from a component in a
-   `<conditionalContent>` is typed by CHOICES-1.5's every-branch rule, and cases of different types
-   are an error. `submittedResponses` has the types the DoenetML gives, not those saved (TYPES-2.4).
-4. **`$g.grid` is not public** until someone asks for it, since its type follows its value.
-5. **A `<tally>`'s categories are already typed by what is written:** numeric only when every
-   value is a number by its tag, and literal text by its content, at load. They move to the
-   load-time function with no change.
-6. **A mix of numbers and texts by tag is an error at load,** in a `<tally>` and in `<markers>`,
-   as LISTS-2.5 makes it for `<sort>`, so every list operator follows one rule. Today
-   `<tally><number>1</number><text>a</text></tally>` counts as text and a `<markers>` with both
-   shows text, silently. Literal text is not a mix: it is cut into pieces and typed at load,
-   all numbers or all texts.
-7. **Literal text in a list is typed at load by one of two rules, kept as they are:**
-   - **Detected, number or text,** in the operators that compare or count values: `<sort>`,
-     `<sortIndices>`, `<shuffle>`, `<argMin>`, `<argMax>`, `<indexOf>`, `<searchSorted>`,
-     `<tally>` and `<binCounts>`. They share one function (`inferTypeFromStrings` in
-     `W/utils/listValues.js`): numbers if every piece reads as a real number, texts otherwise.
-     Detection matters here, because a number and a text behave very differently there
-     (`2 < 10`, but `"10" < "2"`).
-   - **Math unless `type` says otherwise,** where the pieces are values to show or compute
-     with: a `<repeat>`'s `for` (D44), `<select>`'s sugar and `<answer>`'s. Detecting a number
-     there would only choose between a number and a math, and reading a number as a math does
-     little harm, so it isn't worth a second detection rule.
-
-   Either way the type is decided from what is written (TYPES-2.1). A written `type` always wins.
-   Detection loses leading zeros once every piece is numeric (`007` is 7); write `type="text"`
-   to keep them.
-
-**Correction.** The first review of these properties said a tally of a `<textInput>` switched its
-categories from number to text as the student typed. It doesn't: a `<textInput>` is a text by
-its tag, so the categories are text throughout. `<number extend="$t.categories[1]"/>` gave `NaN` for
-`apple` because a text that isn't a number converts to `NaN` (REFERENCES-2.2), as it should.
-
-**Related:** a `<choiceInput>` whose choices are `<m>x^2</m>` and `cat` has text values, so its
-first value is the text `x²`, and `<math extend>` of it is blank. That follows from the type
-rule; the lost math is a display question for #2568 (a choice's value could keep its LaTeX).
+**Folded into TYPES-1.1 (one type, from the DoenetML), TYPES-2.1 (a property's type, worked out at load), TYPES-2.2 (an answer's responses), TYPES-2.3 (an undecided type is an error at load), TYPES-2.4 (saved state) and TYPES-2.6 (plain text in a list, and a number beside a text). Left: #2646.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D46. What a type is for a list, sort, shuffle or repeat: values, objects and content (decided; Tier 1)
+
+**Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content).** The rest is left for its family's fold.
 
 **Part 2 decided** (November 2026), from the review of #2565 (PR 14 of #2509). Builds on
 LISTS-1.3 to LISTS-2.5 (D41), D44 and D45. Implementation: #2570, **done by #2599**, and for a repeat's
@@ -3141,23 +2987,12 @@ come after its content and `displacement`, the reverse of a point's; decided (D6
 
 ## D50. Decisions from the review of #2597 (November 2026)
 
-1. **An input that isn't focused never shows an edit that wasn't entered** (#2598 item 5; SAVING-2.1;
-   done by #2611, leftovers #2614).
-   The renderer commits an edit on blur, but a graph drag doesn't blur the input, and a condition
-   can read `$mi.immediateValue` as the reader types. So the core commits, when it is made, any
-   input made from saved state or carried by a copy (`copyWithState`) that isn't the input being
-   edited: its `immediateValue` becomes its `value`, and `valueUnderEdit` is cleared. This keeps
-   the rule in the core, and takes over `__componentNeedingUpdateValue`'s job at reload.
-2. **A disabled input enters its edit when it becomes disabled** (#2614 item 4; decided November 2026;
-   done by #2616).
-   A disabled input can't be focused, so it is treated as a withheld one is: an unentered edit is
-   entered when the input becomes disabled, or when it is made disabled, as at a reload. The entry
-   records the `answered` event a blur would.
-3. **Read-only enters the edit without an event** (#2614 item 5; done by #2616). Under `readOnly`, an unentered
-   edit is entered so the input shows its value, and nothing is saved or reported.
+**Folded into SAVING-2.4 (an input that isn't being edited shows its edit entered: at a reload, shown again, disabled, in a `copyWithState`; under `readOnly` with nothing saved). Left: #3196.** The reasoning is in the issues and PRs that decided and did it.
 
 
 ## D51. Tag, attribute and property names are case-sensitive (decided, Tier 1; November 2026)
+
+**Partly folded into ATTRIBUTES-1.1 (decision 3).** The rest is left for its family's fold.
 
 From the review of #2603, which found #2605. Tag names were case-sensitive (`<MATH>` is
 `doenet-e0002`), names were case-sensitive (`$mm` doesn't find `name="Mm"`), but attribute and
@@ -3174,10 +3009,7 @@ property names were matched without case. Some attributes were still matched exa
    Each message suggests the name the written one differs from only in case.
 2. **A tag written with `copy` or `extend` follows the same rule** (#2605). That settles #2580 item 3
    (`<Award copy>` in an `<answer>`) as an error, with no change to the answer's sugar.
-3. **Keywords in attribute values stay case-insensitive** (`simplify="FULL"`, `hide="True"`), since a
-   value can come from what a reader types.
-   A type named in an attribute (`type="math"`) is not a keyword but a tag name, matched exactly
-   (D63 decision 4).
+3. Folded into ATTRIBUTES-1.1: a keyword in an attribute's value is read without case.
 
 **Why not make tags case-insensitive instead?**
 - Names can't be: `$Mm` and `$mm` are different.
@@ -3204,19 +3036,13 @@ all-lowercase compound names (`halign`, `xintercept`, …) to camelCase before t
 
 ## D52. Decisions from the review of #2603 (decided, November 2026)
 
+**Partly folded into TYPES-2.2 (decision 1) and TYPES-2.1 (decision 2). Decision 3 is left for its family's fold.**
+
 #2602 and #2603 type every property and an answer's responses at load where the DoenetML decides
 it. What's left of TYPES-2.3 (#2606) mostly follows from these three:
 
-1. **A missing response has its entry's type** (decided). An answer whose response is
-   `$l[3]` of a two-entry `<mathList>`, or a `<choiceInput>` with nothing selected, records it as
-   one blank math whatever its type; the run-time tests pin that ("a missing entry is recorded and
-   compared as an empty response"). TYPES-1.1 says a response has its entry's type, and VALUES-1.2 says a
-   missing T is still a T (D37). So `$l[3]` of a `<textList>` is a missing text, and the type is
-   known at load. A blank never equals anything (VALUES-1.2), so credit doesn't change.
-2. **A property made into points or vectors declares that type** (decided). `$c.center`,
-   `$pl.vertices`, `$l.points[1]` and `$v.displacement` are points or vectors when read, but their
-   classes declare a math, so they can't be typed at load. Declare what they give (point,
-   vector), as for any other property (TYPES-2.1). Decided.
+1. Folded into TYPES-2.2: a missing response has its entry's type.
+2. Folded into TYPES-2.1: a property made into points or vectors has that type.
 3. **`<answer copyWithState="$a">` with children of its own** (an `<award>`, an input). D32
    decides only `extend` (`e0083`/`e0084`). Decided: allowed, as for `copy`. A
    `copyWithState` is its own answer that starts from a snapshot (COPIES-1.2). Its saved credit is
@@ -3244,58 +3070,11 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 
 ## D54. `<updateValue>` reads `newValue` as its target's type (decided, Tier 1; November 2026)
 
-Authors had to write `type="boolean"` for `<updateValue target="$b" newValue="true"/>` to work,
-and without `type`, a text target was unchanged and a `<textInput>` target crashed the core
-(#2607). The target's type is known from the DoenetML (TYPES-1.1, D45), so the author shouldn't
-repeat it.
-
-**Decided** (ACTIONS-1.3 in [actions.md](actions.md)):
-1. `newValue` is read as the target's type, decided at load.
-2. A related type converts as REFERENCES-2.2 allows; booleans and numbers stay apart (D47).
-3. Targets of more than one type are an error at load.
-4. A written `type` that agrees is allowed; one that disagrees is an error at load. The docs drop it
-   from examples.
-5. A target whose type the DoenetML doesn't decide is TYPES-2.3's error at the `target` (#2606).
-6. An update that can't be applied gives a diagnostic, never silence or a throw.
-
-**Done by #2703** (closing #2607): a load-time pass (`updateValueTypesAtLoad.ts`) writes the
-target's type before the sugar reads `newValue`; a disagreeing `type` is
-`doenet-e0096`, targets of two types `doenet-e0097`, `true` on a number or math target the
-boolean–number mix `w0203`. **Left:** composite targets the pass doesn't read (`<collect>`,
-`<sequence>`, a wrapper made by `extend`/`copy`) and a `<choiceInput>` target (#2706; decided December 2026: `newValue`
-is read as a text and selects the choice with that text; no match is a warning naming the
-choices; with `selectMultiple`, a list of texts); a `fixed` target refused silently (#2693, PR 76).
+**Folded into ACTIONS-1.3 (`newValue` read as the target's type, decided at load, with the errors for targets of several types and a disagreeing `type`) and ACTIONS-1.2 (a target that can never take a change is a warning). Left: #2706, #3178, #3190.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D55. An answer's type comes from its input (decided, Tier 1; November 2026; done by #2648)
 
-`<answer><textInput/>hello there</answer>` earned no credit without `type="text"`: the answer's
-sugar worked out a type but never gave it to the awards, which read plain text as math (#2608).
-
-**Decided** (ANSWERS-1.3 in [answers.md](answers.md)):
-1. The input written inside the answer decides its type; an award's content is compared with that
-   input.
-2. With no input inside, the awards' typed content decides it, references included (typed at
-   load), and so decides the input the answer adds.
-3. Plain text in every award of the answer is read as that type. For answers, this replaces D45
-   decision 7's "math unless `type`".
-4. `type` is needed only when nothing else decides; a `type` that disagrees with the input is an
-   error at load. `type="videoWatched"` is a different use and stays.
-5. Award content of another type than the input is a type-mix warning at load.
-6. With more than one input, an award with content and no `<when>` is compared with nothing: a
-   warning at load.
-7. An answer with a `forAnswer` input whose award has content and no `<when>` adds an input of its
-   own: a warning at load.
-8. **Whether the answer adds an input is decided at load too** (decided December 2026), from the
-   type of what is written, never from the award's current value (TYPES-2.1, DIAGNOSTICS-1.1). An award
-   holding a value of a type that needs an input gives the answer that input from the start,
-   whatever the value is now: `<answer name="b">$a</answer>` of an answer `a` has a `<mathInput>`
-   before `a` is submitted, compares with a blank then (D88: no credit), and the input never
-   comes or goes as values change (INTERACTION-1.1, SAVING-2.1). The same for an award past the end of a list
-   (`<answer>$pl[3]</answer>`) or of a point in error. The run-time "does an award require an
-   input?" check goes for the input the sugar adds. Issue: #2764 item 3.
-
-Not part of the type: `<considerAsResponses>` (what is recorded), `referencesAreResponses` (what a
-`<when>` reads), and a `forAnswer` input (reached only through a `<when>`).
+**Folded into ANSWERS-1.3 (the input decides the answer's type, the awards' typed content when there is none, and whether the answer adds an input is decided at load). Left: #2764, #2580.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D56. A section's own number is a number; `sectionNumber` stays a text (decided, Tier 1; November 2026; done by #2635)
 
@@ -3329,6 +3108,8 @@ is a `sectionNumber`, the warning suggests `ownNumber` (D56). **Done by #2651:**
 naming each ordering as written.
 
 ## D59. A name or property after a collection is the collection's own (decided, Tier 1; November 2026; done by #2636)
+
+**Partly folded into ACTIONS-1.4 (decision 5: an action's target is named as any reference is, so `target="$r.mi"` names nothing).** The rest is left for its family's fold.
 
 Reverts D41 decision 1 for collections. With it, `$r.x` was each item's `x` but `$r.fixed` the
 repeat's own, and `$r.P` every iteration's `P`: authors found it hard to tell which a name or
@@ -3405,46 +3186,7 @@ isn't read as a keyword (D63 decision 4 may change this).
 
 ## D63. A type, tag or property named in an attribute is written literally (TYPES-2.5; November 2026)
 
-**Why.** #2641 made a reference in an attribute read at load `doenet-e0090` (`sortByProp="$t"`,
-`<sort type="$t">`). A check after it found that every `type` that sets a value's type refuses a
-reference: on `<select>`, `<selectFromSequence>`, `<sequence>`, `<repeat>`,
-`<repeatForSequence>`, `<sort>`, `<shuffle>`, `<tally>`, `<indexOf>`, `<answer>`,
-`<updateValue>`, `<slider>`, `<split>`, `<substitute>` and `<animateFromSequence>`. But
-`<collect componentType="$t">` was allowed, and matched only as the document ran, so the
-collect's type wasn't known at load (TYPES-1.1). This also left a `<collect>`'s passed-on attributes
-uncorrected (#2641).
-
-1. **Decided: `componentType` is written literally, like `type`.** A reference is `e0090`. The
-   rule is TYPES-2.5: an attribute that names a type, a tag or a property is read at load, so it is
-   written as text. In the repo, only three tests write `componentType="$t"`.
-2. **Decided (follows from TYPES-2.5): `<dataFrame columnTypes>`** says each column's type and is
-   written literally too. Its values are `number` and `string`; TYPES-1.1's name for the second is
-   `text`. Its "auto" type is worked out from a data file as the document runs; a file is not
-   the DoenetML, so this is outside TYPES-1.1.
-3. **Decided: (a). Three `type` attributes choose a kind, not a type,** and stay keywords that
-   may take a reference, like `simplify`. They are not under TYPES-2.5. `<chart type="bar">`,
-   a sampler's distribution (`<sampleRandomNumbers type="uniform">`,
-   `<selectRandomNumbers>`, `<sampleMultivariateRandomNumber>`) and `<extractMath
-   type="operand">` take a reference today. A test lets a reader pick the chart's type with a
-   `<textInput>`, and another the distribution.
-   - (a) **Recommended:** leave them as keywords that take a reference, like `simplify`. TYPES-2.5
-     is about types. But then "every `type` is literal" isn't true, and the word means two
-     things.
-   - (b) Make them literal too, so every attribute named `type` is literal. A reader can no
-     longer pick the chart or distribution.
-   - (c) Rename them (`<chart kind>`, `distribution`, …) with `w0197`'s fallback for one release,
-     so that `type` always means a type and is always literal. The most uniform, at the cost of
-     a rename.
-4. **Decided: a type named in an attribute is a tag name, matched exactly** (the recommendation
-   below). Case: D51 decision 3 reads keywords without case "since a value can come
-   from what a reader types". A `type` can't now (TYPES-2.5), so that reason no longer holds for
-   it. Today `type="Math"` is read as `math` on most tags, while `componentType="Math"` is a tag
-   name: given its spelling with `w0197` (D62). `<select type="Math">` is `w0145`.
-   - **Recommended:** a type named in an attribute is a tag name, matched exactly, like
-     `componentType`: `type="Math"` is applied with `w0197` for the fallback release, then an
-     error (#2627 item 8). One rule for every place a type is named. The keywords that aren't
-     types (`simplify="FULL"`, `hide="True"`, and item 3's, if kept) stay case-insensitive.
-   - Or keep `type` values as keywords, read without case, and do the same for `componentType`.
+**Folded into TYPES-2.5 (a type, tag or property named in an attribute is written literally, and is a tag name matched exactly; the three `type`s that choose a kind are its exception). Left: #2647.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D64. A collection keeps its kind when a tag is made from it (decided, November 2026)
 
@@ -3472,12 +3214,12 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
+**Partly folded into ATTRIBUTES-2.4 (decision 1), PROPERTIES-2.1 (decision 10) and SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195).** The rest is left for its family's fold.
+
 Each follows the recommendation in #2509, except where noted.
 
-1. **A write to `fixed` through a reference** (#2235; D7). It goes to the source for a component
-   reference that has no `fixed` of its own; it is refused for a property or a list entry;
-   default-fixed sequence entries can't be unfixed; a `copy` has its own `fixed`, an `extend`
-   shares the source's.
+1. Folded into ATTRIBUTES-2.4: a change to a reference's `fixed` lands on its source, unless the
+   reference writes its own; a `copy` has its own; through a property or a list entry it is refused.
 2. **A drag writing one value twice: the first write wins** (#2257), during the drag and on
    release alike. #1510 (a rectangle with `width="$l" height="$l"` flashing as its corner is
    dragged) is the same question.
@@ -3543,29 +3285,21 @@ Each follows the recommendation in #2509, except where noted.
 9. **The older count names on authored lists** (`numComponents`, `numPoints`, `numVertices`, …)
    are retired in favor of `numItems`, so that eventually every collection has the same names.
    As in D60, an old property spelling names nothing, with a suggestion of `numItems`.
-10. **A property that echoes an attribute stays** (changed from the recommendation). A public
-    attribute's default definition already makes a property of the same name; this lets
-    DoenetML read the value without reasoning about attributes, which matters most when layers
-    of `extend` build up. A list's `maxNumber`, `unordered` and `mergeMathLists`, `<tally>`'s
-    `categories` and a sampler's `mean`, `variance`, … stay as the collection's own properties
-    (since D59 they can't collide with an item's).
-
-    **Applied (December 2026, #2833):** `<vector>`'s `xs` attribute had no property: `$v.xs` named
-    nothing, though `$P.xs` lists a point's coordinates. `$v.xs` is the displacement's entries as
-    a list, what the attribute sets and what `$v.x`, `$v.y` and `$v.z` read one at a time (the
-    head's are `$v.head.xs`, D19). A write through it goes to the displacement.
+10. Folded into PROPERTIES-2.1: a property with an attribute's name is the attribute's value,
+    written or default (not every attribute has one; #3181 decided not to add them all).
 
 Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 (`$slider.items` of a `from`/`to`/`step` slider).
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
+**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14) and ANSWERS' Tier 3 note (decision 15). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
+
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
 
 1. **D9 (#246): (a).** A component's own `hide` carries to every reference to it.
-2. **An `<answer>`'s `<label>` labels its one input** when the input is written out and has no
-   label of its own (#1674); with several inputs, a warning.
+2. Folded into ANSWERS-1.7: an answer's `<label>` labels its one input; with several, a warning. Left: #2580, #2754.
 3. **`$x{…}` is removed from the reference grammar** (#1910, #1911, #1858; changed from the
    recommendation): now, on the 0.8 branch, with no warning first. 0.7 has been out for a while,
    and the braces did nothing there either. The braces are then plain text. The docs examples
@@ -3597,18 +3331,16 @@ each following the recommendation except where noted:
     (`<selectFromSequence to="$a">` is the same kind). Unique variants are extended to count
     such selections, using CHOICES-2.5's enumeration (#2653); until then they are not claimed.
 13. **#1510 is #2257**: the first write wins (D65 decision 2).
-14. **A page with nothing to score gets full credit** (#388; changed): `creditAchieved` already
-    does this, and #2634 makes `creditAchievedIfSubmit` follow it.
-15. **One `submitLabel`** (#349), its default depending on `showCorrectness`;
-    `submitLabelNoCorrectness` is retired.
+14. Folded into ANSWERS-1.5: a page with nothing to score has full credit.
+15. Folded into ANSWERS' Tier 3 note: one `submitLabel`, its default depending on `showCorrectness`.
 16. **Sections are numbered among themselves; titled blocks** (`<aside>`, `<definition>`,
     `<example>`, `<problem>`, …) **share one counter within their section**, as PreTeXt does
     (#1490, #1262).
 17. **An angle can be made from a math** (#478), the reverse of the allowed angle-as-math: a
     related pair for REFERENCES-2.2. Only from a value (math, number, text), not a point or vector (D69
     decision 3).
-18. **A `<module>`'s declared boolean written with no value is `true`** (#2013), as for a built-in
-    attribute, and a declared number left empty is `e0072` (PLACEMENT-1.3).
+18. Folded into PLACEMENT-1.3: a declared attribute reads as a built-in attribute of its type.
+    Left: #2013.
 
 **Done so far:** decision 1 by #2746 (closing #246; no migration warning, by the user's
 decision), decision 16 by #2749 (closing #1490); decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
@@ -3623,20 +3355,17 @@ already decided.
 
 ## D67. Decisions from the leftovers of #2648, #2650 and #2651, and `$slider.items` (decided, November 2026)
 
+**Partly folded into ANSWERS-1.3 (decisions 2–5). Left: #2647.** The rest is left for its family's fold.
+
 Each follows the recommendation in its issue.
 
 1. **`<number convertBoolean>` counts every boolean in its expression as `1` or `0`** (#2656 item
    2): `<number convertBoolean>$b + 1</number>` is `2` when `b` is true. The author asked for
    the conversion. Elsewhere a boolean in arithmetic stays a type mix (D47 decision 3).
-2. **An answer's `type` is matched exactly, `videoWatched` included** (#2657 item 1): one rule for
-   one attribute (D63 decision 4), with `w0197` for another case in the fallback release. The
-   value is trimmed.
-3. **One warning where two would pull apart** (#2657 item 2): content in an answer that is both a
-   boolean–number mix and of another type than the input (`<number>$b</number>` in a
-   `<booleanInput>` answer) gets only `w0205`, whose advice resolves both (DIAGNOSTICS-2.3).
-4. **A warning about a reference names its value** (#2657 item 3): "`$ti` gives a text", as
-   `e0065` does, not "this `<textInput>`".
-5. **`w0078` is at the `type` attribute** whichever part reports it (#2657 item 4; DIAGNOSTICS-2.4).
+2. Folded into ANSWERS-1.3: an answer's `type` is matched exactly, after trimming. Left: #2647.
+3. Folded into ANSWERS-1.3: where award content is both of another type and a boolean–number mix, the one warning is the type's.
+4. Folded into ANSWERS-1.3: a warning about a reference names its value.
+5. Folded into ANSWERS-1.3: a `type` that names no type is a warning at `type`.
 6. **A vector takes the point's order** (#2655 item 1; D49): `x`/`y`/`z`, then `displacement`,
    then its content, coordinate by coordinate, with `w0202` for content they override entirely.
    A vector's value changes where both are written, and so does what a drag writes: a changeset.
@@ -4092,6 +3821,8 @@ leftovers #2853.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
+**Partly folded into ANSWERS-1.8 (decision 4).** The rest is left for its family's fold.
+
 **Why.** D46.9 first merged a math whose value is a list into the list holding it, which made an
 entry's place follow a value and pulled against D79 (an index reads one entry). A math that is
 several values also gives two ways to write a list (`<math>2,3</math>` and `<list>2, 3</list>`),
@@ -4124,8 +3855,7 @@ two types for one thing, and special cases in every list, operator and answer.
    as its source (REFERENCES-1.4), so `list` written on it is `e0056` (REFERENCES-1.9, D76 item 4); a copy is an
    input of its own (COPIES-1.1), so its own written `list` decides (`list="false"` makes a plain
    input), and one that writes none keeps its source's (INHERITANCE-1.7).
-4. **Answers** compare lists through a list input and a `<list>` in the award (`unordered`,
-   partial credit, systems of equations), D55's type following the input.
+4. Folded into ANSWERS-1.8: answers compare lists through a list input and a `<list>` in the award, in order unless `unorderedCompare`.
 5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
    (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
    `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
@@ -4218,55 +3948,11 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
-**Why.** `currentResponses` and `submittedResponses` are a positionally typed array today: each
-response has its own type (TYPES-2.2), with positional properties (`submittedResponse2`), so
-`$a.currentResponses[$i]` has no one type and `e0091` covers responses whose types the load
-can't fix. A collection with items of different types is not a list (LISTS-2.5, D46 part 1 item
-16); reached by name, it is a group of several (D46 part 2).
-
-**Decided** (revised December 2026 on review):
-1. `currentResponses` and `submittedResponses` (they work alike) are a record of the responses.
-   A field is reached by **the path that reaches the response's source**, resolved as a
-   reference would be (NAMES): `$a.submittedResponses.mi` for `<mathInput name="mi">` or `$mi` in
-   an award, `$a.submittedResponses.sec1.m` where `sec1.m` and `sec2.m` are both responses (`m`
-   alone is then ambiguous, as `$m` would be), `$a.submittedResponses.r[2].mi` for an input in a
-   `<repeat>`. A component with several values (a `<choiceInput selectMultiple>`) is one field
-   holding a list (`.ci[2]`), not several responses. No positional names.
-2. No index right after the record: `$a.currentResponses[2]` is the error for an index into a
-   group of several (D75).
-3. **`$a.submittedResponse` and `$a.currentResponse` (singular) name the one response** of an
-   answer that has one (decided: the most common case, and a beginning author needn't know an
-   answer can have several); so does the record itself (LISTS-2.4). With several, the singular is
-   an error at load suggesting the record and a name. The positional `submittedResponse2` is
-   retired.
-4. A list when the responses share a type: `<list extend="$a.submittedResponses"/>` (D26).
-5. A response whose source has no name and isn't the only one (the sugar's input beside another
-   response, several unnamed inputs written in the answer) can't be reached by name: name the
-   input. The few forms that make the sugar's input *and* another response (`<answer>$m</answer>`
-   with `<mathInput name="m" forAnswer="$a"/>`, an `isResponse` reference in an award) leave the
-   sugar's input unreachable; accepted as too rare to add a mechanism for. The converter (#2457)
-   names inputs where `submittedResponses[2]` was written.
-6. **Hosts:** the submitted event keeps its ordered list of responses, and each entry gains the
-   name (path) of its source, or none; no host breaks, and hosts can show names.
-7. Positional typing (TYPES-2.2's per-index types) and most of `e0091`'s cases go away.
-
-Issue: #2721. **Done by #2752** (closing #2721): fields by path, resolved from the answer at load
-and as the document runs; a component with several values is one field holding a list; new
-`doenet-e0101` (a field naming nothing, several things, a non-response, an entry of one value)
-and `doenet-e0102` (the singular with several responses, or a retired positional name); an index
-right after the record is `w0188` at error level; the submitted event names each source.
-Leftovers #2756.
-
-**Decided December 2026 (#2756 items 1, 2):**
-8. **Every input written in the answer is one of its responses**, wherever a composite inside the
-   answer shows it (a `<repeat>`, a case), its field the path to it (`$a.submittedResponses.r[2].ri`).
-   The count can change as the document runs, which a record reached by name allows. Breaking:
-   it changes which inputs an answer records.
-9. **`selectMultiple` is literal, decided at load**, as `inline` and `<mathInput list>` are: it
-   decides whether a `<choiceInput>`'s value is one value or a list (TYPES-2.1, TYPES-2.5). A reference
-   there is `e0090`; the converter (#2457) reports one.
+**Folded into ANSWERS-1.2 (the responses are the inputs, reached by the path to their input; the singular with one response; every input written in the answer), TYPES-2.2 (decision 7) and TYPES-2.5 (decision 9). Left: #2756, #3192.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
+
+**Partly folded into ACTIONS-1.4 (decisions 1, 2, 7 and 8 for an action, decision 3 for an action's target, and decision 4's one entry as one target) and ACTIONS-1.5 (the list actions of #2690 follow decision 3). Left: #3178.** The rest (a bound input, an object's dimension, decisions 5, 6 and 9) is left for its family's fold.
 
 1. **A list target is the list, set as a whole** (#2689 item 1). `<updateValue target="$l">`
    reads `newValue` as a list of the entry type (ACTIONS-1.3), split and flattened as the list's own
@@ -4355,32 +4041,7 @@ entry that is fixed), an info when a value decides it (DIAGNOSTICS-2.2); an inde
 
 ## D86. A cascade step's own `aggregateScores`, and a section's title color (decided, December 2026; #2757)
 
-**Why.** `<cascade>` sets `childrenAggregateScores`, which a step's own `aggregateScores="false"`
-can't override, so an author can't keep a step with nothing to answer (an `<aside>` of
-explanation) from being scored, and its title turns the completed color as soon as it is
-revealed. A component's own written attribute decides over what it sits in (INHERITANCE), and an
-attribute silently overruled is what DIAGNOSTICS-2.1 rules out.
-
-1. **A step's written `aggregateScores="false"` wins over the cascade.** The step is complete as
-   soon as it is reached, and its answers don't gate the cascade.
-2. **`colorCorrectness="false"` on a section also turns off its title's completion color.** It
-   already means "don't show correctness colors" for the answers in it; no new attribute.
-3. **Nothing to score is still complete**, green included, so a text-only step meant to show as
-   done still does.
-4. **Only tags that take `aggregateScores` can opt out** (sections, `<div>`, `<span>`). A `<p>`,
-   `<graph>` or `<tabular>` step is wrapped in a `<div>` to opt out.
-
-Implementation: #2757.
-
-**Amended (December 2026, on #2808, merged): item 1 dropped, item 4 moot.** #2808 has a `<cascade>` track
-its steps' progress (`childrenTrackProgress`) instead of making them aggregate, so a step
-aggregates only when its author says so (`aggregateScores`, `sectionWideCheckWork`, a
-`<problem>`), and a cascade no longer changes how the document is scored. A written
-`aggregateScores="false"` then overrules nothing, and making it also stop the step's answers from
-gating the cascade would make writing a step's default value differ from leaving it out (INHERITANCE, as
-D87 states it). The reported aside is fixed by #2808 (scoring) and item 2 (its title color). A step
-whose answers don't gate the cascade would be its own attribute, decided when an author needs one.
-Items 2 and 3 stand; PR 101 is item 2 alone, based on #2808.
+**Folded into ANSWERS-1.5 (a section with nothing to score is complete; `colorCorrectness="false"` turns off its title's completion color). Left: #2757.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D87. What a style number means for text: style 0 is the page's text (decided, December 2026; #2695)
 
@@ -4418,6 +4079,8 @@ Issues: #2695, #911, #2694.
 
 ## D88. `＿` is one value, "no usable value", and logic over it is two-valued (decided, December 2026; reverses D70)
 
+**Partly folded into ANSWERS-1.9 (decision 2: an answer with nothing entered earns no credit) and ANSWERS-1.2 (decision 6: a response before the first submission is blank in every form).** The rest is left for its family's fold.
+
 **Why.** An author's activity passed an answer's response, blank before the first submission,
 into a `<number>` module attribute and compared it: `<boolean name="selected">$doorNum=$doorSelected</boolean>`
 with `hide="not $selected"`. By D40/#2460 the blank-caused `NaN` was missing, by D70 the
@@ -4434,17 +4097,7 @@ yet" condition fail this way.
    (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
    (`x + ＿`, `x ＿ y`, VALUES-1.2), is shown as written, and equals nothing. For a text, an empty input
    or `<text/>` is the empty string, not `＿` (item 10).
-2. **It equals nothing** (VALUES-1.2), so an `=` condition never credits a blank. **Amended (December
-   2026, on review of #2815): the answer guards the response, not the condition.** An award
-   credits exactly when its condition is true, the same value the condition shows anywhere else
-   (in a `<boolean>` on the page). **An answer with nothing entered earns no credit** unless
-   `matchBlanks`: every response wholly blank (empty inputs, or the response before the first
-   submission; an empty text counts, item 10). Its `credit="0"` awards still fire, so their
-   feedback shows. Nothing is followed through the condition's booleans: a partly blank response
-   (one of two inputs empty, `x + ＿`) earns credit only from a condition that is true of it
-   (`≠`, `not`), the author's own logic. Replaces the tracking #2815 first built (`readsBlank` on
-   every boolean, which gave `<when>$m = 2 or $m = $u</when>` 0 with `u` blank while the same
-   `<boolean>` shows `true`, and leaked, #2827).
+2. Folded into ANSWERS-1.9 (an answer with nothing entered earns no credit, unless `matchBlanks`; its `credit="0"` awards still fire); that a blank equals nothing stays with VALUES-1.2.
 3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
    is `false` (`=`, `<`, `>`, `≤`, `≥`; `≠` is `not =`, item 9); a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
    `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
@@ -4456,9 +4109,7 @@ yet" condition fail this way.
    its text was empty or unreadable is the input's business, if authors ever need it.
 5. **`<isBlank>` and `isblank()`** (#2782) are true for any `＿`, false otherwise, and never blank.
    `valueOnMissing` and the missing-condition info (briefly decided under D70) are dropped.
-6. **An answer's response before the first submission is blank in every form:** `$a`,
-   `$a.submittedResponse` and the fields of `$a.submittedResponses` (today the singular names
-   nothing while `$a` is blank).
+6. Folded into ANSWERS-1.2: an answer's response before the first submission is blank in every form.
 7. **`valueOnBlank`** (decided December 2026) on `<math>`, `<number>`, `<integer>` and `<text>` (a
    `<boolean>` is never blank): when the tag's value would be `＿`, it is this value instead, read
    as the tag's type, and an ordinary value from then on (shown, compared; `<isBlank>` of it is
@@ -4525,43 +4176,7 @@ unchanged.
 
 ## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)
 
-**Why.** An author's probability activity gave full credit for `HT` against `{HT}` (a lone value is
-turned into a one-element set before comparing, also for tuples and arrays) and for `{HT, TH, TH}`
-against `{HT, TH}` (repeated elements are dropped), with no way to turn either off.
-
-**Decided:**
-1. **A lone value never matches a set,** in any comparison (an award, a `<when>`, `=`). `{x}` is a
-   set of one, distinct from `x`. Braces are the one bracket that can't mean grouping in written
-   math, so a set of one stays a set; round, square and angle brackets also group, so `(x)`, `[x]`
-   and `⟨x⟩` are `x` (D82: no one-element tuple, array or vector) and match `x`:
-
-   | Response | Award `x` | Award `{x}` |
-   |---|---|---|
-   | `x` | match | no match |
-   | `(x)`, `[x]`, `⟨x⟩` | match | no match |
-   | `{x}` | no match | match |
-2. **Sets compare as sets by default:** order and repeated elements don't matter
-   (`{HT, TH, TH}` is `{HT, TH}`), as in mathematics. **Under `symbolicEquality` they compare as
-   written:** order still doesn't matter, but each element counts as often as it is written, so
-   `{HT, TH, TH}` doesn't match `{HT, TH}`, which is what `symbolicEquality` means for an answer.
-3. Counting a set's elements (`numListItems` is 1 for a set) waits until authors need it after 1–2.
-
-Issue: #2792.
-
-**Done by #2817** (closing #2792): items 1 and 2, in every comparison of maths (an award, a
-`<when>`, `=` and `≠`); with `matchPartial` a lone value gets no partial credit against a set. A
-set with a blank element is compared by value, the blank equal to nothing (D88), so blanks are
-never merged as repeats unless `matchBlanks`. Membership and containment (`elementof`,
-`subset`) still read a lone value as a set of one (`x ∈ x`), but compare elements by this rule, so
-`x ∈ {{x}, y}` and `{x} ⊆ {{x}, y}` are now false. Not done: numbers there are still read as
-subsets of the reals, which flattens a set inside a set, so `1 ∈ {{1}, 2}` is still true.
-
-**Amended (December 2026, #2830):** item 1 holds for membership and containment too. A relation
-that needs a set on one side (`∈`, `∋`, `⊂`, `⊆`, `⊃`, `⊇`) and gets a lone value there is
-`false`, and its negation `true`: `x ∈ x`, `x ⊂ x` and `x ⊆ x` are `false`, as `x = {x}` is.
-Elements compare by item 1, so `1 ∈ {{1}, 2}` is `false` too (`{1}` isn't `1`). Implementation:
-#2830.
-
+**Folded into ANSWERS-1.6 (a lone value never matches a set, in every comparison; sets compare as sets, except under `symbolicEquality`) and its Tier 3 note (counting a set's elements). Left: #2830, #2818.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
 
@@ -4626,6 +4241,8 @@ or inferred (EDITOR-2.3, #2840).
 
 ## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
 
+**Partly folded into PLACEMENT-1.1 (decision 2: no attribute changes a `<group>`'s value). Left: #2747.** The rest is left for its family's fold.
+
 **Why.** Since `<list>` exists, "list" in DoenetML should mean one thing: a `<list>`, whose items
 have one type (D46). `asList` predates it and sounds like it makes one. What it decides is already
 display everywhere but one place: in brackets a list is its items whatever `asList` says (D82), and
@@ -4640,10 +4257,10 @@ wrapper, so they are `x·t` and `(x·t)`, as without `asList` (PLACEMENT-1.1).
    prime-number samplers), with the same defaults (on, except `<group>`), and so is the property
    that echoes it (D65 item 10). It decides commas in text, on screen and in `<m>` (LISTS-1.1), never
    a value. The name follows `displayDigits`, `displaySmallAsZero` and `displayWithAngleBrackets`.
-2. **No attribute changes a value in its place.** A `<group>`'s value is its content, with or
-   without commas (PLACEMENT-1.1). Items of one type used as a list are a `<list>`; named items of
-   different types that act as separate values are the open question of how `submittedResponses`
-   is modelled (D84), not an attribute on `<group>`.
+2. Folded into PLACEMENT-1.1: no attribute changes a `<group>`'s value. Left: #2747. Items of
+   one type used as a list are a `<list>`; named items of different types that act as separate
+   values are the open question of how `submittedResponses` is modelled (D84), not an attribute
+   on `<group>`.
 3. **Deprecation:** until the cells core, `asList` is read as `displayWithCommas` with the
    deprecation warning `doenet-w0108` (the parser's attribute renames,
    `packages/parser/src/dast-normalize/deprecations.ts`), and both written is `w0109`. The

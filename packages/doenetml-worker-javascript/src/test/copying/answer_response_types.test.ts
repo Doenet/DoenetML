@@ -15,16 +15,16 @@ vi.mock("hyperformula");
 
 /**
  * An `<answer>`'s responses are typed from the DoenetML when the document
- * loads (TYPES-2.2, TYPES-2.4, D45 decision 3, #2568):
+ * loads (TYPES-2.2, TYPES-2.4, #2568):
  *
  * - each response is its input's type, or its component's tag, and
  *   responses may differ: `$a.currentResponses.ti`, the field of the
- *   response of `<textInput name="ti"/>` (D84), is a text;
+ *   response of `<textInput name="ti"/>` (ANSWERS-1.2), is a text;
  * - a response a `<conditionalContent>` holds follows CHOICES-1.5's every-branch
  *   rule, so cases of different types are an error at load (`doenet-e0082`);
  * - `submittedResponses` has the types the DoenetML gives, not ones saved.
  */
-describe("An answer's responses are typed at load (D45) @group4", () => {
+describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
     const e0065 = (T: string, source: string, sourceType: string) =>
         `doenet-e0065: A \`<${T}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`${source}\`.`;
 
@@ -188,7 +188,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ans.submittedResponses</p>
 `,
             });
-            // the responses are a record, reached by name (D84, DIAGNOSTICS-2.7)
+            // the responses are a record, reached by name (ANSWERS-1.2, DIAGNOSTICS-2.7)
             expect(errors(core)).eqls([
                 'doenet-w0188: `$ans.currentResponses[2]` names nothing: an `<answer>`\'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, name its input, such as `name="x"`, and write `$ans.currentResponses.x`.',
             ]);

@@ -2,8 +2,8 @@
 
 Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
-`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5
-(D45), REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
+`claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5,
+REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
 D68, values with entries (D27, "Values with entries"; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
@@ -157,7 +157,7 @@ its own, one per principle code, so the switch is a rename
 - **Keep the representation as the type and translate at the edges**
   (report `<point>` as `<math>` in diagnostics, allow point↔math
   extends). Rejected: every rule the principles state in types (REFERENCES-2.2,
-  CHOICES-1.5, TYPES-2.2's entry types, D55's answer type) would need the same
+  CHOICES-1.5, TYPES-2.2's entry types, ANSWERS-1.3's answer type) would need the same
   translation, and a `<math>(x,1)</math>` already showed that a type read
   off the text is wrong in a way a translation can't fix.
 - **Decide a math's shape as it runs** (a tuple now, a scalar later).
@@ -257,7 +257,7 @@ its own, one per principle code, so the switch is a rename
    the order type mix alone and refused elsewhere. Test:
    `references_2_2_a_math_reads_a_text_as_the_expression_it_writes`.
 5. Done (2026-11-30, ADR 0076 step 6): an answer's type comes from its
-   input (D55): `<answer><textInput/>…</answer>` is a text answer
+   input (ANSWERS-1.3): `<answer><textInput/>…</answer>` is a text answer
    (`answer_inputs_kind`).
 3. Begun (2026-11-24): an input made from a value
    (`<mathInput extend="$m"/>`) is refused, `cells-input-from-value`

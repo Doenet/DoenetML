@@ -204,11 +204,11 @@ pub enum Error {
     #[error("a type that depends on itself: {0}")]
     TypeCycle(String),
     /// A field of an answer's responses naming none of them
-    /// (`doenet-e0101`, D84).
+    /// (`doenet-e0101`, ANSWERS-1.2).
     #[error("'${0}' names no response of the answer: name an input it records")]
     NoResponse(String),
     /// An answer's one response named where it has several
-    /// (`doenet-e0102`, D84 item 3).
+    /// (`doenet-e0102`, ANSWERS-1.2).
     #[error(
         "'${0}' names the one response of an answer that has several: name the input, as $a.submittedResponses.mi"
     )]

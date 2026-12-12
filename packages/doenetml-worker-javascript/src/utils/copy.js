@@ -39,7 +39,7 @@ export function namesReachedThroughCopy(composite) {
  * The mark is the one an `<award referencesAreResponses>` gives a reference
  * it names (`Award.js`). In an award inside an extend (of the `<answer>` or
  * `<section>` holding it, or a bare `$s`; an award itself can't be extended,
- * D42), that reference is the shadow of a reference in the source award, and
+ * ANSWERS-2.2), that reference is the shadow of a reference in the source award, and
  * its replacements are copies of that reference's replacements, which have
  * no mark, so it is added here, both when the shadow first expands
  * (`CompositeExpander.ts`) and when its replacements are remade

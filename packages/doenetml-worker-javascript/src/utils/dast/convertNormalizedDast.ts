@@ -347,7 +347,7 @@ export async function normalizedDastToSerializedComponents(
         /**
          * The reference resolver's `resolve_path`, which resolves the path
          * of a field of an `<answer>`'s record of responses from the answer
-         * (D84, `responseRecordAtLoad.ts`). Without it, those fields are
+         * (ANSWERS-1.2, `responseRecordAtLoad.ts`). Without it, those fields are
          * left as written.
          */
         resolvePath?: ResolvePath;
@@ -1232,7 +1232,7 @@ export async function normalizedDastToSerializedComponents(
     });
 
     // An `<answer>`'s type comes from its input, or, with none written in
-    // it, from its awards' typed content, references included (ANSWERS-1.3, D55):
+    // it, from its awards' typed content, references included (ANSWERS-1.3):
     // decided now and written as its `type`, which the sugar of the answer
     // and of each award reads. After the copied awards are marked, so that
     // an `<award copy>` is read by what it will hold.
@@ -1244,8 +1244,8 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3,
-    // D54): decided now and written as its `type`, which the sugar of its
+    // An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3):
+    // decided now and written as its `type`, which the sugar of its
     // `newValue` reads.
     diagnostics.push(
         ...decideUpdateValueTypesAtLoad({
@@ -1309,12 +1309,12 @@ export async function normalizedDastToSerializedComponents(
     // );
 
     // The type of each property its component doesn't declare, decided from
-    // what is written (TYPES-1.1, D45), marked on the component for the checks
+    // what is written (TYPES-1.1), marked on the component for the checks
     // below and the run time. After sugar, which splits a `<tally>`'s text
     // into the values it counts.
     // An answer's responses of different types from the cases of a
     // `<conditionalContent>` are an error, reported now (`doenet-e0082`).
-    // An `<answer>`'s responses are a record reached by name (D84): a
+    // An `<answer>`'s responses are a record reached by name (ANSWERS-1.2): a
     // field's path is resolved from the answer, checked, and made a read of
     // one of the answer's field slots; an index right after the record, and
     // the singular `submittedResponse` of an answer with several responses,

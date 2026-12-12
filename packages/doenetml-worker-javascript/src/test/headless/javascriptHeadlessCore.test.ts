@@ -8,6 +8,7 @@ import {
     HEADLESS_DEFAULT_FLAGS,
 } from "../../headless";
 import { defaultFlags } from "../../../../doenetml/src/flags";
+import { principle } from "../principles/principle";
 
 const wasm = fs.readFileSync(
     path.resolve(
@@ -218,6 +219,110 @@ describe("JavaScript headless core @group4", () => {
         await core.terminate();
     });
 
+    it("reads public properties only", { tags: ["internal"] }, async () => {
+        const core = await create(
+            `<choiceInput name="ci"><choice disabled>a</choice><choice>b</choice></choiceInput>`,
+        );
+        const resolved = await core.resolvePath("ci");
+        if (resolved.status !== "resolved") {
+            throw Error("not resolved");
+        }
+        const idx = resolved.component.componentIdx;
+        // `choicesDisabled` is a state variable the core keeps for its
+        // renderer, not a property of the document, so it is absent like
+        // an unknown name.
+        expect(
+            await core.readProperties(idx, ["numChoices", "choicesDisabled"]),
+        ).toEqual({ numChoices: 2 });
+        await core.terminate();
+    });
+
+    it(
+        "gives the document as flat DAST, as its renderers draw it now",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                `<p name="p">Value: <mathInput name="mi" /> <math name="m">$mi</math></p>`,
+            );
+            const resolved = await core.resolvePath("mi");
+            if (resolved.status !== "resolved") {
+                throw Error("not resolved");
+            }
+            const idx = resolved.component.componentIdx;
+            const find = (dast: Awaited<ReturnType<typeof core.getFlatDast>>) =>
+                dast.elements.find(
+                    (element) =>
+                        element?.type === "element" && element.data.id === idx,
+                );
+
+            const before = await core.getFlatDast();
+            expect(before.type).toBe("root");
+            expect(find(before)).toMatchObject({
+                type: "element",
+                name: "mathInput",
+            });
+
+            await typeMath(core, idx, "x^2");
+            const after = await core.getFlatDast();
+            const mathIdx = (await core.resolvePath("m")) as {
+                status: "resolved";
+                component: { componentIdx: number };
+            };
+            const math = after.elements.find(
+                (element) =>
+                    element?.type === "element" &&
+                    element.data.id === mathIdx.component.componentIdx,
+            );
+            expect(math?.type === "element" && math.data.props?.latex).toBe(
+                "x^{2}",
+            );
+            await core.terminate();
+        },
+    );
+
+    it(
+        "gives the flat DAST as the document stands after a drag step",
+        { tags: ["internal"] },
+        async () => {
+            const core = await create(
+                `<graph><point name="P">(1,2)</point></graph><p name="p">$P.x</p>`,
+            );
+            const idxOf = async (name: string) => {
+                const resolved = await core.resolvePath(name);
+                if (resolved.status !== "resolved") {
+                    throw Error(`${name} not resolved`);
+                }
+                return resolved.component.componentIdx;
+            };
+            const P = await idxOf("P");
+            const p = await idxOf("p");
+            // A drag step: its dependents' renderer updates wait for the
+            // drag to go quiet.
+            await core.dispatchAction({
+                componentIdx: P,
+                actionName: "movePoint",
+                args: { x: 5, y: 7, transient: true },
+            });
+            const dast = await core.getFlatDast();
+            const byId = (id: number) =>
+                dast.elements.find(
+                    (element) =>
+                        element?.type === "element" && element.data.id === id,
+                );
+            const paragraph = byId(p);
+            const child =
+                paragraph?.type === "element" ? paragraph.children[0] : null;
+            const reference =
+                child && typeof child === "object" && "id" in child
+                    ? byId(child.id as number)
+                    : undefined;
+            expect(
+                reference?.type === "element" && reference.data.props?.latex,
+            ).toBe("5");
+            await core.terminate();
+        },
+    );
+
     it(
         "restores a saved state, stored values as stored and credit recomputed",
         { tags: ["internal"] },
@@ -348,6 +453,27 @@ describe("JavaScript headless core @group4", () => {
             await core.terminate();
             await expect(core.getAnswers()).rejects.toThrow("terminated");
             // A second terminate does nothing
+            await core.terminate();
+        },
+    );
+
+    it(
+        "loads a document that stops on a circular dependency, as the viewer does",
+        { tags: principle("DIAGNOSTICS-2.5") },
+        async () => {
+            // The run-time backstop rebuilds the load from the resolver as it
+            // was before the conversion; without the resolver's save and
+            // restore hooks the load throws "Circular dependency".
+            const core = await create(`$cc.q.x
+<conditionalContent name="cc"><case condition="true"><point name="q">($s.sectionNumber,1)</point></case></conditionalContent>
+<section name="s"><p name="p">hi</p><answer name="a">x</answer></section>`);
+            const errors = (await core.getDiagnostics()).filter(
+                (d) => d.type === "error",
+            );
+            expect(errors.map((d) => d.code)).toEqual(["doenet-e0005"]);
+            expect(
+                (await core.getDocumentCredit()).creditAchievedIfSubmit,
+            ).toBe(0);
             await core.terminate();
         },
     );

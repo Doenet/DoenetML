@@ -940,7 +940,7 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("(12,7)");
     });
 
-    it("chained updates", async () => {
+    it("chained updates", { tags: principle("ACTIONS-1.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <math name="x">x</math>
@@ -1132,7 +1132,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
     it(
         "chained updates, copies don't copy triggers",
-        { tags: ["internal"] },
+        { tags: [...principle("ACTIONS-2.2"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1248,9 +1248,12 @@ describe("UpdateValue tag tests @group1", async () => {
         },
     );
 
-    it("update based on trigger", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "update based on trigger",
+        { tags: principle("ACTIONS-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P">(-1,2)</point>
     </graph>
@@ -1258,144 +1261,151 @@ describe("UpdateValue tag tests @group1", async () => {
     
     <updateValue name="trip" target="$x" newValue="3$x" simplify triggerWhen="$(P.x)>0 and $(P.y)>0" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("trip")].stateValues
-                .hidden,
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("trip")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -1,
-            y: -7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -1,
+                y: -7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 3,
-            y: -4,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: -4,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 1,
-            y: 7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 1,
+                y: 7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 5,
-            y: 9,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 5,
+                y: 9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -4,
-            y: 4,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -4,
+                y: 4,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -6,
-            y: 5,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -6,
+                y: 5,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 4,
-            y: 2,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 4,
+                y: 2,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: 7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: 7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
+        },
+    );
 
-    it("update triggered when click", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "update triggered when click",
+        { tags: principle("ACTIONS-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P">(-1,2)</point>
     </graph>
@@ -1403,95 +1413,102 @@ describe("UpdateValue tag tests @group1", async () => {
     
     <updateValue name="trip" target="$x" newValue="3$x" simplify triggerWhenObjectsClicked="$P" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("trip")].stateValues
-                .hidden,
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("trip")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -1,
-            y: -7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -1,
+                y: -7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
 
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 5,
-            y: 9,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 5,
+                y: 9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: 7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: 7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
+        },
+    );
 
-    it("one click on two overlapping objects of a triggered action runs it once", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "one click on two overlapping objects of a triggered action runs it once",
+        { tags: principle("ACTIONS-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <rectangle name="r" vertices="(0,0) (4,2)" filled />
       <text name="t" anchor="(2,1)">label</text>
@@ -1503,81 +1520,85 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue name="incM" triggerWhenObjectsClicked="$t $r" target="$m" newValue="$m+1" />
     <updateValue name="incF" triggerWhenObjectsFocused="$t" triggerWhenObjectsClicked="$r" target="$f" newValue="$f+1" />
     `,
-        });
+            });
 
-        const rIdx = await resolvePathToNodeIdx("r");
-        const tIdx = await resolvePathToNodeIdx("t");
+            const rIdx = await resolvePathToNodeIdx("r");
+            const tIdx = await resolvePathToNodeIdx("t");
 
-        async function check(n: number, m: number, f: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                    .value,
-            ).eq(n);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("m")].stateValues
-                    .value,
-            ).eq(m);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("f")].stateValues
-                    .value,
-            ).eq(f);
-        }
+            async function check(n: number, m: number, f: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                        .value,
+                ).eq(n);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                        .value,
+                ).eq(m);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("f")].stateValues
+                        .value,
+                ).eq(f);
+            }
 
-        // what the renderers send for one pointer click on the label
-        async function clickLabel(gestureId?: string) {
-            const extra = gestureId === undefined ? {} : { gestureId };
+            // what the renderers send for one pointer click on the label
+            async function clickLabel(gestureId?: string) {
+                const extra = gestureId === undefined ? {} : { gestureId };
+                await core.requestAction({
+                    componentIdx: tIdx,
+                    actionName: "textClicked",
+                    args: { componentIdx: tIdx, ...extra },
+                });
+                await core.requestAction({
+                    componentIdx: rIdx,
+                    actionName: "polygonClicked",
+                    args: { componentIdx: rIdx, ...extra },
+                });
+            }
+
+            await check(0, 0, 0);
+
+            // one gesture: each triggered action runs once
+            await clickLabel("1|100");
+            await check(1, 1, 1);
+
+            // another gesture runs them again
+            await clickLabel("1|200");
+            await check(2, 2, 2);
+
+            // a repeat of a gesture already handled runs nothing
+            await clickLabel("1|200");
+            await check(2, 2, 2);
+
+            // without a gesture id, each object's click runs the action
+            await clickLabel();
+            await check(4, 4, 3);
+
+            // a focus and a click of one gesture are not repeats of each other
             await core.requestAction({
                 componentIdx: tIdx,
-                actionName: "textClicked",
-                args: { componentIdx: tIdx, ...extra },
+                actionName: "textFocused",
+                args: { componentIdx: tIdx, gestureId: "1|300" },
             });
+            await check(4, 4, 4);
             await core.requestAction({
                 componentIdx: rIdx,
                 actionName: "polygonClicked",
-                args: { componentIdx: rIdx, ...extra },
+                args: { componentIdx: rIdx, gestureId: "1|300" },
             });
-        }
+            await check(5, 5, 5);
+        },
+    );
 
-        await check(0, 0, 0);
-
-        // one gesture: each triggered action runs once
-        await clickLabel("1|100");
-        await check(1, 1, 1);
-
-        // another gesture runs them again
-        await clickLabel("1|200");
-        await check(2, 2, 2);
-
-        // a repeat of a gesture already handled runs nothing
-        await clickLabel("1|200");
-        await check(2, 2, 2);
-
-        // without a gesture id, each object's click runs the action
-        await clickLabel();
-        await check(4, 4, 3);
-
-        // a focus and a click of one gesture are not repeats of each other
-        await core.requestAction({
-            componentIdx: tIdx,
-            actionName: "textFocused",
-            args: { componentIdx: tIdx, gestureId: "1|300" },
-        });
-        await check(4, 4, 4);
-        await core.requestAction({
-            componentIdx: rIdx,
-            actionName: "polygonClicked",
-            args: { componentIdx: rIdx, gestureId: "1|300" },
-        });
-        await check(5, 5, 5);
-    });
-
-    it("one pointer down on two overlapping objects of a focus-triggered action runs it once", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "one pointer down on two overlapping objects of a focus-triggered action runs it once",
+        { tags: principle("ACTIONS-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <rectangle name="r" vertices="(0,0) (4,2)" filled />
       <text name="t" anchor="(2,1)">label</text>
@@ -1585,46 +1606,50 @@ describe("UpdateValue tag tests @group1", async () => {
     <number name="n">0</number>
     <updateValue triggerWhenObjectsFocused="$r $t" target="$n" newValue="$n+1" />
     `,
-        });
-
-        const rIdx = await resolvePathToNodeIdx("r");
-        const tIdx = await resolvePathToNodeIdx("t");
-
-        async function check(n: number) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("n")].stateValues
-                    .value,
-            ).eq(n);
-        }
-
-        // what the renderers send for one pointer down on the label
-        async function pressLabel(gestureId: string) {
-            await core.requestAction({
-                componentIdx: tIdx,
-                actionName: "textFocused",
-                args: { componentIdx: tIdx, gestureId },
             });
-            await core.requestAction({
-                componentIdx: rIdx,
-                actionName: "polygonFocused",
-                args: { componentIdx: rIdx, gestureId },
-            });
-        }
 
-        await pressLabel("1|100");
-        await check(1);
+            const rIdx = await resolvePathToNodeIdx("r");
+            const tIdx = await resolvePathToNodeIdx("t");
 
-        await pressLabel("1|200");
-        await check(2);
-    });
+            async function check(n: number) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                        .value,
+                ).eq(n);
+            }
 
-    it("update triggered when object focused", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // what the renderers send for one pointer down on the label
+            async function pressLabel(gestureId: string) {
+                await core.requestAction({
+                    componentIdx: tIdx,
+                    actionName: "textFocused",
+                    args: { componentIdx: tIdx, gestureId },
+                });
+                await core.requestAction({
+                    componentIdx: rIdx,
+                    actionName: "polygonFocused",
+                    args: { componentIdx: rIdx, gestureId },
+                });
+            }
+
+            await pressLabel("1|100");
+            await check(1);
+
+            await pressLabel("1|200");
+            await check(2);
+        },
+    );
+
+    it(
+        "update triggered when object focused",
+        { tags: principle("ACTIONS-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P">(-1,2)</point>
     </graph>
@@ -1632,91 +1657,95 @@ describe("UpdateValue tag tests @group1", async () => {
     
     <updateValue name="trip" target="$x" newValue="3$x" simplify triggerWhenObjectsFocused="$P" />
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("trip")].stateValues
-                .hidden,
-        ).eq(true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("trip")].stateValues
+                    .hidden,
+            ).eq(true);
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -1,
-            y: -7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -1,
+                y: -7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("x");
 
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 5,
-            y: 9,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 5,
+                y: 9,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("3x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("3x");
 
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: 7,
-            core,
-        });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: 7,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            cleanLatex(
-                stateVariables[await resolvePathToNodeIdx("x")].stateValues
-                    .latex,
-            ),
-        ).eq("9x");
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                        .latex,
+                ),
+            ).eq("9x");
+        },
+    );
 
     it(
         "update triggered when objects clicked, trigger with unnamed copies",
@@ -2441,7 +2470,7 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq(4);
     }
 
-    it("triggerSet", async () => {
+    it("triggerSet", { tags: principle("ACTIONS-2.1") }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <p>Boolean to swap: <boolean name="b" /></p>
@@ -3487,9 +3516,12 @@ describe("UpdateValue tag tests @group1", async () => {
         await check_coords([5, 6], [7, 8], [10]);
     });
 
-    it("set a list as a whole; a property after a list names nothing (D59)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "set a list as a whole; a property after a list names nothing (D59)",
+        { tags: principle("ACTIONS-1.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <numberList name="nl">1 2</numberList>
     <textList name="tl">a b</textList>
     <pointList name="pl">(1,2) (3,4)</pointList>
@@ -3506,56 +3538,57 @@ describe("UpdateValue tag tests @group1", async () => {
     <p name="p">$nl | $tl | $pl</p>
     <p name="pAB">$A $B</p>
     `,
-        });
-
-        async function text(name = "p") {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                .text;
-        }
-
-        // A list is set as a whole, of any count (D85; each entry was set
-        // to the value, D41). `$pl.x` was every entry's x (D41); it names
-        // nothing now.
-        for (const name of ["uvNumbers", "uvTexts", "uvX"]) {
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
             });
-        }
-        expect(await text()).eq("5, 6 | z | (1, 2), (3, 4)");
 
-        // an index picks one entry
-        for (const name of ["uvOne", "uvOneX"]) {
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
+            async function text(name = "p") {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return stateVariables[await resolvePathToNodeIdx(name)]
+                    .stateValues.text;
+            }
 
-        // an index on a property after a list, or a collect, names nothing
-        // too; after an index into the items, it is that item's
-        for (const name of ["uvYs", "uvCollectedYs", "uvCollectedOneY"]) {
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
-        expect(await text("pAB")).eq("(1, 6) (3, 4)");
+            // A list is set as a whole, of any count (D85; each entry was set
+            // to the value, D41). `$pl.x` was every entry's x (D41); it names
+            // nothing now.
+            for (const name of ["uvNumbers", "uvTexts", "uvX"]) {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await text()).eq("5, 6 | z | (1, 2), (3, 4)");
 
-        expect(
-            core
-                .core!.diagnostics.filter(
-                    (d: any) => !d.code?.startsWith("doenet-a"),
-                )
-                .map((d: any) => d.code),
-        ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
-    });
+            // an index picks one entry
+            for (const name of ["uvOne", "uvOneX"]) {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
+
+            // an index on a property after a list, or a collect, names nothing
+            // too; after an index into the items, it is that item's
+            for (const name of ["uvYs", "uvCollectedYs", "uvCollectedOneY"]) {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await text()).eq("5, 9 | z | (1, 2), (7, 4)");
+            expect(await text("pAB")).eq("(1, 6) (3, 4)");
+
+            expect(
+                core
+                    .core!.diagnostics.filter(
+                        (d: any) => !d.code?.startsWith("doenet-a"),
+                    )
+                    .map((d: any) => d.code),
+            ).eqls(["doenet-w0200", "doenet-w0200", "doenet-w0200"]);
+        },
+    );
 
     it("set a math list to blank entries", { tags: ["internal"] }, async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3875,9 +3908,12 @@ describe("UpdateValue tag tests @group1", async () => {
         ).eq("yellow");
     });
 
-    it("a disabled updateValue does not update, whether clicked or triggered", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a disabled updateValue does not update, whether clicked or triggered",
+        { tags: principle("ACTIONS-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P">(1,2)</point>
     </graph>
@@ -3897,59 +3933,61 @@ describe("UpdateValue tag tests @group1", async () => {
     <updateValue target="$n5" newValue="$n5+1" triggerWith="$b" disabled="$dis" />
     <updateValue target="$n6" newValue="$n6+1" triggerWith="$uv1" />
     `,
-        });
+            });
 
-        const PIdx = await resolvePathToNodeIdx("P");
-        const bIdx = await resolvePathToNodeIdx("b");
+            const PIdx = await resolvePathToNodeIdx("P");
+            const bIdx = await resolvePathToNodeIdx("b");
 
-        async function check(expected: number[]) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const [ind, value] of expected.entries()) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(`n${ind + 1}`)]
-                        .stateValues.value,
-                    `n${ind + 1}`,
-                ).eq(value);
+            async function check(expected: number[]) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const [ind, value] of expected.entries()) {
+                    expect(
+                        stateVariables[
+                            await resolvePathToNodeIdx(`n${ind + 1}`)
+                        ].stateValues.value,
+                        `n${ind + 1}`,
+                    ).eq(value);
+                }
             }
-        }
 
-        async function fireAll() {
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("uv1"),
-                core,
-            });
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: bIdx,
-                core,
-            });
+            async function fireAll() {
+                await updateValue({
+                    componentIdx: await resolvePathToNodeIdx("uv1"),
+                    core,
+                });
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: bIdx,
+                    core,
+                });
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: bIdx,
+                    core,
+                });
+                await clickPoint({ componentIdx: PIdx, core });
+                await focusPoint({ componentIdx: PIdx, core });
+            }
+
+            // Disabled: neither the button nor any trigger updates, and the
+            // updateValue chained to the disabled button does not run either.
+            await fireAll();
+            await check([0, 0, 0, 0, 0, 0]);
+
             await updateBooleanInputValue({
                 boolean: false,
-                componentIdx: bIdx,
+                componentIdx: await resolvePathToNodeIdx("dis"),
                 core,
             });
-            await clickPoint({ componentIdx: PIdx, core });
-            await focusPoint({ componentIdx: PIdx, core });
-        }
 
-        // Disabled: neither the button nor any trigger updates, and the
-        // updateValue chained to the disabled button does not run either.
-        await fireAll();
-        await check([0, 0, 0, 0, 0, 0]);
-
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("dis"),
-            core,
-        });
-
-        // `triggerWith="$b"` fires on both changes of `b`
-        await fireAll();
-        await check([1, 1, 1, 1, 2, 1]);
-    });
+            // `triggerWith="$b"` fires on both changes of `b`
+            await fireAll();
+            await check([1, 1, 1, 1, 2, 1]);
+        },
+    );
 
     describe(
         "a target that is a container of several things is a warning at load (#2554 item 2)",
@@ -4068,7 +4106,7 @@ describe("UpdateValue tag tests @group1", async () => {
     );
 
     describe(
-        "newValue is read as the target's type (D54, ACTIONS-1.3, #2607)",
+        "newValue is read as the target's type (ACTIONS-1.3, #2607)",
         { tags: principle("ACTIONS-1.3") },
         () => {
             /** Act on each `<updateValue>` in `acts`, in order, and read `names`. */
@@ -4529,7 +4567,7 @@ describe("UpdateValue tag tests @group1", async () => {
 
         it(
             "a name after a repeat names nothing; an index reaches one iteration's component",
-            { tags: principle("LISTS-2.3") },
+            { tags: principle("LISTS-2.3", "ACTIONS-1.4") },
             async () => {
                 const h = await setup(`
     <repeat name="r" for="1 2 3" valueName="v"><mathInput name="mi" prefill="$v"/><text>x</text></repeat>

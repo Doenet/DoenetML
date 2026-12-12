@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { principle } from "../principles/principle";
 import {
     moveLine,
     moveLineSegment,
@@ -125,7 +126,12 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "coordinates read from references, and a drag writes them",
-        { tags: ["internal"] },
+        {
+            tags: [
+                ...principle("ATTRIBUTES-1.3", "ATTRIBUTES-2.3"),
+                "internal",
+            ],
+        },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -146,7 +152,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "a coordinate takes a value by changing its own text, kept through a reload",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-2.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -508,7 +514,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "boolean expressions: a hide and a case's condition, as their references change",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -547,7 +553,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "math expressions: a line's equation and a curve's parMin and parMax",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `
@@ -576,7 +582,7 @@ describe("Coordinates held by their point @group4", () => {
 
     it(
         "boolean expressions compare as a `<boolean>` does: a missing reference, an unordered math, a text, and a feedback's condition",
-        { tags: ["internal"] },
+        { tags: [...principle("ATTRIBUTES-1.3"), "internal"] },
         async () => {
             const texts = await compare({
                 doenetML: `

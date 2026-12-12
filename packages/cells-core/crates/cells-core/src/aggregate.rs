@@ -352,7 +352,7 @@ pub(crate) trait AggregateTree {
 
     /// A section that does not aggregate its scores: its credit 0, and its
     /// progress the mean progress of what it holds, which a `<cascade>`
-    /// reads of it as a step (D86, amended by #2808: a cascade tracks its
+    /// reads of it as a step (ANSWERS-1.5, amended by #2808: a cascade tracks its
     /// steps' progress and does not make them aggregate).
     fn untracked_credit(&mut self, c: Self::C) {
         let (s, p) = self.credit_slots(c);
