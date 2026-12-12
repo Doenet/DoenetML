@@ -21,7 +21,7 @@ vi.mock("hyperformula");
  * - the string a `<math>` parses gets its commas
  *   (`createInputStringFromChildren`, `doenetml-worker-javascript/src/utils/parseMath.ts`);
  * - the FlatDast the prototype renderers read gets `<asList>` wrappers
- *   (`applyCompositeListWrapping`, `doenetml-worker/src/compositeListWrapping.ts`).
+ *   (`applyCompositeListWrapping`, `doenetml-worker-javascript/src/flatDast/compositeListWrapping.ts`).
  *
  * All four read one array the core builds in
  * `CompositeExpander.replaceCompositeChildren` — for each composite that

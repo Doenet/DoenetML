@@ -1,0 +1,169 @@
+/**
+ * What a document shows, as the principle cases write it (`shows` in
+ * `docs/principles/cases/README.md`), computed from the flat DAST a core
+ * gives its renderers (`HeadlessCore.getFlatDast`). The same function for
+ * every core: what it reads is what a renderer reads.
+ *
+ * - Text is as written. A value shows its text, `＿` for a blank.
+ * - An input shows its value in brackets: `[2]`, `[]` when empty, `[true]`.
+ * - A `<graph>` and an `<answer>` show as `[graph]` and `[answer]`.
+ * - An error box shows as `⟦` its code `⟧` (`⟦e0104⟧`), or `⟦⟧` when the
+ *   flat DAST does not name it; `canonicalShows` compares every box as `⟦⟧`.
+ * - A box drawn inside a value, an input, a graph or an answer shows right
+ *   after it, since none of them shows a box among its own content.
+ * - What is not drawn (hidden, a `<setup>`) shows nothing.
+ * - A value sent with nothing to draw (no `latex`, `text` or `value`) is a
+ *   blank, `＿`.
+ */
+import type {
+    HeadlessFlatDast,
+    HeadlessFlatDastContent,
+    HeadlessFlatDastElement,
+    HeadlessFlatDastError,
+} from "@doenet/utils";
+
+const BLANK = "＿";
+
+/** Elements drawn as one piece: what they show, then the boxes of the
+ * errors inside them. Any other element shows its children in its place. */
+const OPAQUE = new Set(["graph", "answer"]);
+
+/** Elements that show a value: its text, from the props a renderer draws. */
+const VALUES = new Set([
+    "math",
+    "m",
+    "me",
+    "men",
+    "md",
+    "mdn",
+    "number",
+    "text",
+    "boolean",
+    "vector",
+    "point",
+    "coords",
+]);
+
+/** Elements that draw nothing. */
+const NOT_DRAWN = new Set(["setup"]);
+
+type Element = HeadlessFlatDastElement | HeadlessFlatDastError;
+
+/** The text form of LaTeX a renderer typesets: its blank as `＿`, its
+ * spacing and `\left`/`\right` dropped. */
+export function latexToText(latex: string): string {
+    return latex
+        .replace(/\\left|\\right/g, "")
+        .replace(/\\[,;: !]/g, " ")
+        .replace(/\\_/g, "_")
+        .replace(/_{2,}/g, BLANK)
+        .replace(/\\(?:cdot|times)/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+}
+
+/** What `flatDast` shows, as one line of text. */
+export function shows(flatDast: HeadlessFlatDast): string {
+    const elementOf = (child: HeadlessFlatDastContent): Element | null =>
+        typeof child === "string"
+            ? null
+            : ((flatDast.elements[child.id] ?? null) as Element | null);
+
+    function isError(element: Element): boolean {
+        return (
+            element.type === "error" ||
+            (element.type === "element" && element.name === "_error")
+        );
+    }
+
+    function propsOf(element: Element): Record<string, any> {
+        return (element.data?.props as Record<string, any> | undefined) ?? {};
+    }
+
+    /** An error's own box, when it draws one. */
+    function box(element: Element): string {
+        const props = propsOf(element);
+        if (element.type === "error") {
+            // An error that only keeps its children draws no box of its own.
+            if (element.message === "" && (element.children ?? []).length > 0)
+                return "";
+            const code = (element as any).code ?? (element as any).error_code;
+            return `⟦${code ? String(code).replace(/^doenet-/, "") : ""}⟧`;
+        }
+        // An `_error` that only repeats a child's error draws none.
+        if (props.showMessage === false) return "";
+        const code = props.code;
+        return `⟦${code ? String(code).replace(/^doenet-/, "") : ""}⟧`;
+    }
+
+    /** The boxes of the errors inside an element drawn as one piece. */
+    function boxesInside(element: Element): string {
+        let out = "";
+        for (const child of element.children ?? []) {
+            const inner = elementOf(child);
+            if (!inner || propsOf(inner).hidden === true) continue;
+            if (isError(inner)) out += box(inner);
+            out += boxesInside(inner);
+        }
+        return out;
+    }
+
+    function valueText(element: HeadlessFlatDastElement): string | null {
+        const props = propsOf(element);
+        if (typeof props.latex === "string") return latexToText(props.latex);
+        if (typeof props.text === "string") return props.text;
+        if (typeof props.coordsLatex === "string")
+            return latexToText(props.coordsLatex);
+        if (["string", "number", "boolean"].includes(typeof props.value))
+            return String(props.value);
+        return null;
+    }
+
+    function inputText(element: HeadlessFlatDastElement): string {
+        const props = propsOf(element);
+        let value: unknown;
+        if (element.name === "booleanInput") {
+            value = props.value ?? props.immediateValue;
+        } else if (typeof props.text === "string") {
+            value = props.text;
+        } else if (typeof props.rawRendererValue === "string") {
+            value = latexToText(props.rawRendererValue);
+        } else {
+            value = props.immediateValue ?? props.value ?? "";
+        }
+        const text = String(value);
+        return `[${text === BLANK ? "" : text}]`;
+    }
+
+    function render(child: HeadlessFlatDastContent): string {
+        if (typeof child === "string") return child;
+        const element = elementOf(child);
+        if (!element) return "";
+        const props = propsOf(element);
+        if (props.hidden === true) return "";
+        if (isError(element)) {
+            return box(element) + (element.children ?? []).map(render).join("");
+        }
+        const el = element as HeadlessFlatDastElement;
+        if (NOT_DRAWN.has(el.name)) return "";
+        // What a reference to nothing is made as (the JavaScript core's
+        // `_missing`), drawn as a blank.
+        if (el.name === "_missing") return BLANK;
+        if (OPAQUE.has(el.name)) return `[${el.name}]${boxesInside(el)}`;
+        if (el.name.endsWith("Input")) return inputText(el) + boxesInside(el);
+        if (VALUES.has(el.name)) {
+            // A value sent with nothing to draw is a blank: the JavaScript
+            // core sends a blank (its `_blank` renderer) with only `hidden`.
+            return (valueText(el) ?? BLANK) + boxesInside(el);
+        }
+        return el.children.map(render).join("");
+    }
+
+    return flatDast.children.map(render).join("");
+}
+
+/** What `shows` compares: whitespace and commas aside, and a box as `⟦⟧`,
+ * whatever code it names. */
+export function canonicalShows(s: string): string {
+    return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+}

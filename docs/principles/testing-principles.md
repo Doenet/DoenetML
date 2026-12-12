@@ -280,6 +280,12 @@ it three times: over the JS `PublicDoenetMLCore`, over `test-core-rust.ts`, and 
 adapter. An ESLint `no-restricted-imports` rule scoped to `src/test/principles/**` keeps the
 layer free of `test-core.ts` and `core.core`.
 
+A first form of it exists: the `HeadlessCore` interface of `@doenet/utils`, which the JavaScript
+core and the cells core both implement, and through which one runner runs the principle cases on
+both ([cases/README.md](cases/README.md)). It still names a component by its index, which a test
+gets from the core (`resolvePath`, `getChildren`), never writes itself; `readProperties` reads public properties only, and `getFlatDast`
+gives what the renderers draw.
+
 Do not port all 5,000 tests. In order:
 1. Rewrite the three helpers on top of public APIs.
 2. Tag the files listed in §1.
@@ -296,6 +302,27 @@ does not count them. The common shapes are:
 - evaluation-order artifacts;
 - unit tests of internal helpers;
 - tests that state their own behavior is undesired, such as #246.
+
+### 2.6 Principle cases, run on both cores
+
+Each family's examples are written as cases in one JSON file, `docs/principles/cases/<family>.json`
+(format in [cases/README.md](cases/README.md)). One runner,
+`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, runs the same file on
+both cores through the `HeadlessCore` interface (§2.4), one Vitest test per case and core, tagged
+with its principles. A case
+lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
+run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
+(#3076).
+
+The same rules apply when a family's examples become cases, and again when the existing tests are
+converted to the cells core:
+- **A diagnostic is checked by its level and the text it marks**, and by what the document shows.
+  Its code and its message's words are not compared: a maintainer may change them without a
+  principle changing. A case may check that a message quotes what the author wrote
+  (DIAGNOSTICS-2.3).
+- **A list is written with `<list>`** (with `type` where needed), never the typed list tags
+  (`<mathList>`, `<numberList>`, …), which are being phased out, unless the case is about such a
+  tag.
 
 ## 3. Keeping the principles true as DoenetML grows
 
