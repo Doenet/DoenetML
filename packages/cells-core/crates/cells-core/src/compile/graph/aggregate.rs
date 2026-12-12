@@ -175,7 +175,7 @@ impl<'c> Stamp<'c> {
                 self.g.counted.push(s);
                 self.set(
                     s,
-                    Def::Op(GraphOp::Spec(OpSpec::Sym(SymKind::Grid)), inputs),
+                    Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Grid)), inputs),
                 );
             }
         }
@@ -247,7 +247,7 @@ impl<'c> Stamp<'c> {
                 Some(mean) => {
                     self.set(s, Def::Alias(mean));
                     let hundred = self.constant(100.0);
-                    self.set(p, Def::Op(GraphOp::Spec(OpSpec::Mul), vec![s, hundred]));
+                    self.set(p, Def::op(GraphOp::Spec(OpSpec::Mul), vec![s, hundred]));
                 }
                 None => {
                     self.set(s, Def::Const(Some(1.0)));
@@ -435,7 +435,7 @@ impl<'c> Stamp<'c> {
             self.set(s, Def::Alias(sum));
         } else {
             let k = self.constant(known);
-            self.set(s, Def::Op(GraphOp::Spec(OpSpec::Add), vec![sum, k]));
+            self.set(s, Def::op(GraphOp::Spec(OpSpec::Add), vec![sum, k]));
         }
     }
 
@@ -608,7 +608,7 @@ impl<'c> Stamp<'c> {
                 let one = self.constant(1.0);
                 let pairs = items.iter().map(|&(g, j)| (g.unwrap_or(one), j)).collect();
                 let mean = self.mean_credit(t, pairs).expect("an item");
-                self.set(s, Def::Op(GraphOp::Spec(OpSpec::Eq), vec![mean, one]));
+                self.set(s, Def::op(GraphOp::Spec(OpSpec::Eq), vec![mean, one]));
             }
         }
     }
@@ -688,7 +688,7 @@ impl<'c> Stamp<'c> {
             let none = self.constant(missing);
             self.set(
                 s,
-                Def::Op(
+                Def::op(
                     GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n: 2 })),
                     vec![pick, none, mean],
                 ),
@@ -995,9 +995,9 @@ impl<'c> Stamp<'c> {
         }
         let k1 = self.constant(counter.known + 1.0);
         let number = match counter.before {
-            None if counter.follows => Def::Op(GraphOp::Spec(OpSpec::Copy), vec![k1]),
+            None if counter.follows => Def::op(GraphOp::Spec(OpSpec::Copy), vec![k1]),
             None => Def::Const(Some(counter.known + 1.0)),
-            Some(b) => Def::Op(GraphOp::Spec(OpSpec::Add), vec![b, k1]),
+            Some(b) => Def::op(GraphOp::Spec(OpSpec::Add), vec![b, k1]),
         };
         self.set(s, number);
         counter.numbered.push(s);

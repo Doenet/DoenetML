@@ -96,10 +96,13 @@ impl<'a, 'c> Signer<'a, 'c> {
         // output is typed by what it makes.
         signer.seed();
         for s in GraphNode::below(n) {
-            let makes_math = match g.defs[s.index()] {
-                // A lowered math's expression keeps its port's type.
-                Def::Op(GraphOp::Template(i), _) => !g.templates[i as usize].blank,
-                Def::Op(GraphOp::Spec(OpSpec::Sym(kind)), _) => kind.makes_math(),
+            let makes_math = match &g.defs[s.index()] {
+                Def::Op(op, _) => match **op {
+                    // A lowered math's expression keeps its port's type.
+                    GraphOp::Template(i) => !g.templates[i as usize].blank,
+                    GraphOp::Spec(OpSpec::Sym(kind)) => kind.makes_math(),
+                    GraphOp::Spec(_) => false,
+                },
                 _ => false,
             };
             if makes_math && d.defines(s) {
@@ -130,7 +133,8 @@ impl<'a, 'c> Signer<'a, 'c> {
     /// value (a copy of the number the build counted) the number itself.
     fn seed_source(&self, from: GraphNode) -> GraphNode {
         let cell = self.d.cell_of(from);
-        if let Def::Op(GraphOp::Spec(OpSpec::Copy), inputs) = &self.g.defs[self.d.def(cell).index()]
+        if let Def::Op(op, inputs) = &self.g.defs[self.d.def(cell).index()]
+            && matches!(**op, GraphOp::Spec(OpSpec::Copy))
             && inputs.len() == 1
             && self.g.counted.iter().any(|&s| self.d.cell_of(s) == cell)
         {
@@ -480,8 +484,12 @@ impl<'a, 'c> Signer<'a, 'c> {
             } else if let Some((op, k)) = producer {
                 // A `ChoiceIndex`'s count of choices (its second input) is
                 // the input's domain, which condition 1 compares.
-                let ins = match self.g.defs[op.index()] {
-                    Def::Op(GraphOp::Spec(OpSpec::ChoiceIndex), _) => &ins[..1],
+                let ins = match &self.g.defs[op.index()] {
+                    Def::Op(planned, _)
+                        if matches!(**planned, GraphOp::Spec(OpSpec::ChoiceIndex)) =>
+                    {
+                        &ins[..1]
+                    }
                     _ => &ins[..],
                 };
                 hash_of(("d", self.op_hash(op, &inputs), k, ins))
@@ -504,7 +512,7 @@ impl<'a, 'c> Signer<'a, 'c> {
         let Def::Op(planned, _) = &self.g.defs[op.index()] else {
             unreachable!("an operator node")
         };
-        match *planned {
+        match **planned {
             GraphOp::Template(i) => {
                 let TemplateOp {
                     expr,

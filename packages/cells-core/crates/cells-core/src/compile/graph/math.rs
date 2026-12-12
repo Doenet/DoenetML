@@ -243,7 +243,7 @@ impl<'c> Stamp<'c> {
             && let Ok(n) = u8::try_from(*n)
             && usize::from(n) == leaves.len()
         {
-            return Def::Op(
+            return Def::op(
                 GraphOp::Spec(OpSpec::Sym(SymKind::Tuple { n, kinds: 0 })),
                 leaves,
             );
@@ -262,7 +262,7 @@ impl<'c> Stamp<'c> {
             shaped,
             blank: false,
         });
-        Def::Op(GraphOp::Template(template), leaves)
+        Def::op(GraphOp::Template(template), leaves)
     }
 
     /// The leaf nodes of reference leaves `plans`, in order, appended to
@@ -382,7 +382,7 @@ impl<'c> Stamp<'c> {
             shaped,
             blank: true,
         });
-        Def::Op(GraphOp::Template(template), leaves)
+        Def::op(GraphOp::Template(template), leaves)
     }
 
     /// Whether a build makes a lowered math's expression of math text
