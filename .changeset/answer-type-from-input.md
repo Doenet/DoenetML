@@ -7,7 +7,7 @@
 "@doenet/doenetml-headless": patch
 ---
 
-An `<answer>`'s type comes from its input (D55), so `type` is needed only when nothing else decides it.
+An `<answer>`'s type comes from its input (ANSWERS-1.3), so `type` is needed only when nothing else decides it.
 
 - **The input written inside the answer decides its type.** `<answer><textInput/>hello there</answer>` now reads "hello there" as a text, and `<answer><booleanInput/>true</answer>` reads `true` as a boolean, so entering the correct response earns credit. Before, plain text in an award was a math unless `type` was written, whatever the input, and these earned no credit, silently.
 - **With no input inside, the awards' typed content decides it, references included.** `<answer>$t</answer>`, with `t` a `<text>`, adds a `<textInput>` (it added a `<mathInput>`), and in `<answer><award><text>hello</text></award><award credit="0.5">hi</award></answer>` the second award's "hi" is a text too. Plain text is a math only when nothing decides the type.

@@ -59,7 +59,7 @@ function submittedResponseOfItsType(value, context) {
 
 /**
  * The `set` of `_submittedResponseFields`, as `submittedResponseOfItsType`,
- * with the type of each field slot (D84).
+ * with the type of each field slot (ANSWERS-1.2).
  */
 function submittedFieldOfItsType(value, context) {
     return responseOfItsType(value, context, "_submittedResponseFields");
@@ -68,7 +68,7 @@ function submittedFieldOfItsType(value, context) {
 /**
  * An entry written to the array `variableName` of the `<answer>`
  * `component`, as the value of its type (`submittedResponseOfItsType`). A
- * response of a list type (a `<mathList>`, D84) is the list of its
+ * response of a list type (a `<mathList>`, ANSWERS-1.2) is the list of its
  * entries, each of the list's entry type.
  */
 function responseOfItsType(value, { arrayKey, component }, variableName) {
@@ -79,7 +79,7 @@ function responseOfItsType(value, { arrayKey, component }, variableName) {
         component.componentInfoObjects.allComponentClasses[componentType]
             ?.listEntryComponentType;
     if (entryType !== undefined) {
-        // A value that isn't a list (one saved before D84, when a
+        // A value that isn't a list (one saved before ANSWERS-1.2, when a
         // `<choiceInput selectMultiple>` was several responses and a
         // `<mathInput list>` one math) is a list of that one value, so
         // the document loads.
@@ -131,7 +131,7 @@ function valueOfType(value, componentType, componentInfoObjects) {
  * What an entry of `variableName` (`submittedResponses`, or its field
  * slots) of the `<answer>` whose state variable is `stateVarObj` holds
  * before anything is submitted: a missing value of the entry's type (D52
- * decision 1), an empty list for a response of a list type (D84), and the
+ * decision 1), an empty list for a response of a list type (ANSWERS-1.2), and the
  * blank `＿` when the type isn't known.
  */
 function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
@@ -188,7 +188,7 @@ function responseIsBlank(response) {
 
 /**
  * The responses `components` give, in order, as an `<answer>` records them
- * (`responsesWithSources`), with the index of each one's source (D84): the
+ * (`responsesWithSources`), with the index of each one's source (ANSWERS-1.2): the
  * component itself, or what a value reference to a whole component (`$mi`)
  * reads; `null` for a reference to a property (`$P.x`), which has none.
  *
@@ -200,7 +200,7 @@ function responseIsBlank(response) {
  *   holding the list of them.
  * - A component with several values (a `<choiceInput selectMultiple>`, a
  *   `<mathInput list>`, a list) is one response holding the list of them
- *   (D84 item 1).
+ *   (ANSWERS-1.2).
  * - A missing component (D37) is one missing value of its type (D52
  *   decision 1).
  */
@@ -2191,11 +2191,11 @@ export default class Answer extends InlineComponent {
         };
 
         // The responses, in order, each with the component it comes from
-        // (its source, D84), as the answer reads them from its inputs, its
+        // (its source, ANSWERS-1.2), as the answer reads them from its inputs, its
         // awards and its `<considerAsResponses>`. A component with several
         // values (a `<choiceInput selectMultiple>`, a `<mathInput list>`, a
         // list) is one response holding a list of them, not several
-        // responses (D84 item 1).
+        // responses (ANSWERS-1.2).
         stateVariableDefinitions.responsesWithSources = {
             additionalStateVariablesDefined: ["usePotentialResponses"],
             stateVariablesDeterminingDependencies: [
@@ -2489,7 +2489,7 @@ export default class Answer extends InlineComponent {
 
         // The one response itself, not an alias of the record's first entry:
         // an index after it selects the entries of its value (D80), as after
-        // `submittedResponse`, not a response by position (D84).
+        // `submittedResponse`, not a response by position (ANSWERS-1.2).
         stateVariableDefinitions.currentResponse = {
             description:
                 "The current (unsubmitted) response, of an answer that has one response.",
@@ -2707,7 +2707,7 @@ export default class Answer extends InlineComponent {
         };
 
         // The paths of the fields of the record of responses the document
-        // reads (`$a.submittedResponses.mi`, D84), one slot each, decided
+        // reads (`$a.submittedResponses.mi`, ANSWERS-1.2), one slot each, decided
         // when the document loaded (`responseRecordAtLoad.ts`): each the
         // path, from the answer, that reaches a response's source.
         stateVariableDefinitions.responseFieldPaths = {
@@ -2765,7 +2765,7 @@ export default class Answer extends InlineComponent {
         };
 
         // `$a.currentResponses.mi`: the current response whose source is
-        // what a field slot's path reaches (D84), as the document loaded
+        // what a field slot's path reaches (ANSWERS-1.2), as the document loaded
         // made the reference read (`responseRecordAtLoad.ts`); a missing
         // value of the field's type when that is none of the responses'
         // sources now. Not for authors, who write the field's path.
@@ -2851,7 +2851,7 @@ export default class Answer extends InlineComponent {
         };
 
         // `$a.submittedResponses.mi`: each field slot's current response as
-        // it was at the most recent submission (D84), saved by slot.
+        // it was at the most recent submission (ANSWERS-1.2), saved by slot.
         stateVariableDefinitions._submittedResponseFields = {
             public: true,
             excludeFromSchema: true,
@@ -3495,7 +3495,7 @@ export default class Answer extends InlineComponent {
             value: currentResponses,
         });
 
-        // and the fields of the record the document reads (D84)
+        // and the fields of the record the document reads (ANSWERS-1.2)
         const currentFields = await this.stateValues._currentResponseFields;
         if (currentFields.length > 0) {
             instructions.push({
@@ -3506,7 +3506,7 @@ export default class Answer extends InlineComponent {
             });
         }
 
-        // The path of each response's source, from the answer (D84 item 6):
+        // The path of each response's source, from the answer (ANSWERS-1.2):
         // what an author writes after `submittedResponses.` to reach it.
         const { sources } = await this.stateValues.responsesWithSources;
         const responseSources = sources.map((source) =>
@@ -3588,7 +3588,7 @@ export default class Answer extends InlineComponent {
         const responseText = [];
         for (const response of currentResponses) {
             if (Array.isArray(response)) {
-                // a list response (D84)
+                // a list response (ANSWERS-1.2)
                 responseText.push(
                     response
                         .map((entry) => {

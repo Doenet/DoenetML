@@ -1214,7 +1214,7 @@ ${repeat}
             );
 
             // a choice added with them is still an error, also one written as a
-            // reference. A choice can only be copied (D42), so an extend of one
+            // reference. A choice can only be copied (ANSWERS-2.2), so an extend of one
             // is its own error too.
             for (const [added, codes] of [
                 [`<choice>d</choice>`, ["doenet-e0069"]],

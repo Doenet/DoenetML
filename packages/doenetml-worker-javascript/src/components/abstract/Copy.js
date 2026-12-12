@@ -3328,7 +3328,7 @@ export default class Copy extends CompositeComponent {
             /**
              * The errors not marked when the document loaded, as where the
              * DoenetML does not give the tag extended: an `extend` or a
-             * `copyWithState` of a tag that can only be copied (D42), then
+             * `copyWithState` of a tag that can only be copied (ANSWERS-2.2), then
              * what an extend would change (D32), or what a `copyWithState`
              * would change of the choices it carries (D33).
              */
@@ -9148,7 +9148,7 @@ function missingInPlaceOfReplacements({
  * list of them: a `<choiceInput>` selecting one, whose `selectedValues`
  * has its selected value as its only entry. An `<answer>` records it as
  * that value, where it records a `<choiceInput selectMultiple>` as the list
- * (D84 item 1).
+ * (ANSWERS-1.2).
  */
 async function holdsOneValue(target, componentInfoObjects) {
     return (
@@ -10614,7 +10614,7 @@ export const PARTS_OF_CHOOSING_TAGS = {
 };
 
 /**
- * The tags that can only be copied (D42), each mapped to the tag holding it,
+ * The tags that can only be copied (ANSWERS-2.2), each mapped to the tag holding it,
  * whose submissions it records. An `<award>`'s `awarded` and a `<choice>`'s `submitted` record the
  * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (the same component again, sharing that record) and a
@@ -10628,7 +10628,7 @@ export const TAGS_ONLY_COPIED = {
 
 /**
  * The error for an `extend` or a `copyWithState` written as a tag that can
- * only be copied (`TAGS_ONLY_COPIED`, D42), decided by the tag written
+ * only be copied (`TAGS_ONLY_COPIED`, ANSWERS-2.2), decided by the tag written
  * (`writtenType`) alone, whatever it is of. None for any other tag, and none
  * for a bare reference (`$aw`), which has no tag written and is the value
  * (REFERENCES-1.3). `how` is `extend` or `copyWithState`, and `source` the reference

@@ -1666,7 +1666,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
         "an answer with nothing entered earns no credit, unless matchBlanks; an award of no credit still triggers (VALUES-1.2, ANSWERS-1.2, D88)",
         {
             tags: [
-                ...principle("VALUES-1.2", "ANSWERS-1.2"),
+                ...principle("VALUES-1.2", "ANSWERS-1.9"),
                 "changed",
                 "internal",
             ],
@@ -1764,7 +1764,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
     it(
         "one response empty is not nothing entered: an award credits when its condition is true (VALUES-1.2, ANSWERS-1.2, D88)",
         {
-            tags: [...principle("VALUES-1.2", "ANSWERS-1.2"), "changed"],
+            tags: [...principle("VALUES-1.2", "ANSWERS-1.9"), "changed"],
         },
         async () => {
             const core = await createTestCore({
@@ -1829,7 +1829,7 @@ describe("An empty text is the empty string, and an answer with nothing entered 
 
     it(
         "a change to a response un-submits an answer when its credit reads it, or when it changes whether anything is entered (ANSWERS-1.2, D88)",
-        { tags: principle("ANSWERS-1.2") },
+        { tags: principle("ANSWERS-1.1", "ANSWERS-1.9") },
         async () => {
             const core = await createTestCore({
                 doenetML: `

@@ -23,7 +23,7 @@ six awards of a sixth come to full credit: cells 43 · essential 5 · constant 1
 referencesAreResponses names the inputs a when reads: cells 34 · essential 8 · constant 12 · instrs 13 · components 8
 entries match partly, in order or in any order: cells 103 · essential 20 · constant 36 · instrs 45 · components 29
 a set matches partly: cells 26 · essential 5 · constant 12 · instrs 8 · components 6
-a set answer compares as a set (D89): cells 77 · essential 20 · constant 24 · instrs 31 · components 21
+a set answer compares as a set (ANSWERS-1.6): cells 77 · essential 20 · constant 24 · instrs 31 · components 21
 a label is the answer's, shown on the input it makes: cells 44 · essential 10 · constant 16 · instrs 16 · components 8
 choices are an input the answer makes and credits: cells 32 · essential 5 · constant 17 · instrs 9 · components 7
 a choice named in the answer says whether it is chosen: cells 33 · essential 5 · constant 14 · instrs 13 · components 7

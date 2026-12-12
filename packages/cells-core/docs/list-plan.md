@@ -30,7 +30,7 @@ math entries plan (a `<math>` is always a math).
   their values.
 - **Brackets around a list are its items (D82):** `($l)` a tuple.
 - **A list is set as a whole (D85)**; one entry is one target.
-- **An answer's responses are a record reached by name (D84).**
+- **An answer's responses are a record reached by name (ANSWERS-1.2).**
 - **A `<list>` of objects or content is a collection of them** (D46
   part 2, D83).
 
@@ -165,7 +165,7 @@ Each step leaves the suite passing.
    a list of its own pieces with `maxNumber` may now be written as a
    whole.
 
-6. **An answer's responses as a record (D84)**, when the core has
+6. **An answer's responses as a record (ANSWERS-1.2)**, when the core has
    `currentResponses`.
    **Done** (2026-12-02), in part. `$a.submittedResponses.mi` and
    `$a.currentResponses.mi` reach the response the answer records for
@@ -176,7 +176,7 @@ Each step leaves the suite passing.
    of several, `doenet-e0102`. A field naming none is `doenet-e0101`; an
    index after the record is refused. Not yet: a field that is a path
    (`sec1.m`, `r[2].mi`), a response for every input written in the
-   answer (D84 item 8; today only those its whens read, or its one
+   answer (ANSWERS-1.2; today only those its whens read, or its one
    input), and the submitted event naming each source (item 6).
    **Done** (2026-12-02), but for an index in a field. A field is a path
    of names from the answer (`$a.submittedResponses.sec1.m`); an answer
@@ -211,7 +211,7 @@ Each step leaves the suite passing.
 ## Earlier open items, against the principles
 
 - ADR 0076 step 6's "an answer's responses as a tuple" is replaced by
-  D84 (step 6 here).
+  ANSWERS-1.2 (step 6 here).
 - ADR 0063's `<mathList>$mi</mathList>` over a math value is replaced by
   D81 (step 2 here).
 - Unchanged: an extend of a reactive choice whose branches join, a

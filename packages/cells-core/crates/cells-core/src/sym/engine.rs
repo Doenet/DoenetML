@@ -1198,7 +1198,7 @@ impl Engine {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
-    /// Whether `a` stands in relation `rel` to `b` (D89).
+    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6).
     pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
         super::compare::set_relation(
             &self.exprs[a.index()],

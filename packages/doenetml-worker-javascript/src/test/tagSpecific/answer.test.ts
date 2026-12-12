@@ -26,7 +26,7 @@ vi.mock("hyperformula");
 
 /**
  * The tree of a response of an answer: of a response holding a list of maths
- * (a `<mathInput list>`'s, D84), the list as one tree (`＿` when empty), to
+ * (a `<mathInput list>`'s, ANSWERS-1.2), the list as one tree (`＿` when empty), to
  * compare with what is entered.
  */
 function responseTree(response: any) {
@@ -444,7 +444,7 @@ async function test_choice_answer({
         throw Error("Don't have choiceInput name");
     }
 
-    // A `<choiceInput>` is one response (D84): what is selected, a list of
+    // A `<choiceInput>` is one response (ANSWERS-1.2): what is selected, a list of
     // it when it selects several, and a blank when nothing is.
     const selectMultiple =
         stateVariables[choiceInputIdx].stateValues.selectMultiple;
@@ -914,7 +914,7 @@ async function test_answer_multiple_inputs({
     inputs: { type: "math" | "number" | "text" | "boolean"; name?: string }[];
     /**
      * Whether the inputs' values are one response holding a list of them
-     * (a list marked `isResponse`, D84), rather than one response each.
+     * (a list marked `isResponse`, ANSWERS-1.2), rather than one response each.
      */
     listResponse?: boolean;
 }) {
@@ -1758,7 +1758,7 @@ describe("Answer tag tests @group4", async () => {
                 );
             }
 
-            // a field of the record, reached by the input's name (D84)
+            // a field of the record, reached by the input's name (ANSWERS-1.2)
             let doenetML = `
     <answer name="ans">
         <mathInput name="mi"><shortDescription>Enter answer</shortDescription></mathInput>
@@ -1791,7 +1791,7 @@ describe("Answer tag tests @group4", async () => {
             expect(errors.map((error) => error.code)).eqls(["doenet-e0005"]);
         }
 
-        // a positional name is retired (D84): an error at load, before any
+        // a positional name is retired (ANSWERS-1.2): an error at load, before any
         // cycle
         for (const name of ["currentResponse1", "currentResponse2"]) {
             const { core } = await createTestCore({
@@ -4274,229 +4274,255 @@ Enter any letter:
     // is in the source award: a value reference, a copy made at build time
     // or at run time, a reference to a whole component read through its
     // adapter (`$P` in a comparison), or a number read inside a `<math>`.
-    // An award can't itself be extended (D42).
-    describe("referencesAreResponses of an award made by copy or reached through an extend", () => {
-        async function recordedResponses({
-            doenetML,
-            update,
-            answer = "a2",
-        }: {
-            doenetML: string;
-            update?: { name: string; latex: string };
-            answer?: string;
-        }) {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
+    // An award can't itself be extended (ANSWERS-2.2).
+    describe(
+        "referencesAreResponses of an award made by copy or reached through an extend",
+        { tags: principle("ANSWERS-2.1") },
+        () => {
+            async function recordedResponses({
                 doenetML,
-            });
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            const a2 = await resolvePathToNodeIdx(answer);
+                update,
+                answer = "a2",
+            }: {
+                doenetML: string;
+                update?: { name: string; latex: string };
+                answer?: string;
+            }) {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                const a2 = await resolvePathToNodeIdx(answer);
 
-            async function submitAndRead() {
-                await submitAnswer({ componentIdx: a2, core });
-                const stateValues = (
-                    await core.returnAllStateVariables(false, true)
-                )[a2].stateValues;
-                return {
-                    credit: stateValues.creditAchieved,
-                    numResponses: stateValues.numResponses,
-                    submitted: stateValues.submittedResponses.map((x: any) =>
-                        x instanceof me.class ? x.tree : x,
-                    ),
-                    // decided at load (TYPES-2.2)
-                    types: await responseTypes(core, a2),
-                };
-            }
+                async function submitAndRead() {
+                    await submitAnswer({ componentIdx: a2, core });
+                    const stateValues = (
+                        await core.returnAllStateVariables(false, true)
+                    )[a2].stateValues;
+                    return {
+                        credit: stateValues.creditAchieved,
+                        numResponses: stateValues.numResponses,
+                        submitted: stateValues.submittedResponses.map(
+                            (x: any) => (x instanceof me.class ? x.tree : x),
+                        ),
+                        // decided at load (TYPES-2.2)
+                        types: await responseTypes(core, a2),
+                    };
+                }
 
-            if (doenetML.includes(`name="mi"`)) {
+                if (doenetML.includes(`name="mi"`)) {
+                    await updateMathInputValue({
+                        latex: "x",
+                        componentIdx: await resolvePathToNodeIdx("mi"),
+                        core,
+                    });
+                }
+                const atLoad = await submitAndRead();
+                if (!update) {
+                    return { atLoad };
+                }
                 await updateMathInputValue({
-                    latex: "x",
-                    componentIdx: await resolvePathToNodeIdx("mi"),
+                    latex: update.latex,
+                    componentIdx: await resolvePathToNodeIdx(update.name),
                     core,
                 });
+                return { atLoad, afterUpdate: await submitAndRead() };
             }
-            const atLoad = await submitAndRead();
-            if (!update) {
-                return { atLoad };
+
+            /**
+             * Check that `<award copy="$aw">`, and an award reached through an
+             * `extend` of its `<answer>` or of a `<section>` holding it, record
+             * what `<award><when>{when}</when></award>`, written out in an answer
+             * of its own, records (`expected`), with `refs` as their
+             * `referencesAreResponses`.
+             */
+            async function checkAgainstWrittenOut({
+                setup,
+                when,
+                refs,
+                expected,
+                update,
+                a1HasInput = true,
+            }: {
+                setup: string;
+                when: string;
+                refs: string;
+                expected: Awaited<ReturnType<typeof recordedResponses>>;
+                update?: { name: string; latex: string };
+                a1HasInput?: boolean;
+            }) {
+                // An input of `a1`'s own, unless `a1HasInput` is false, makes the
+                // references in its award not potential responses. (One outside it,
+                // with `forAnswer`, does not.)
+                const input = a1HasInput ? `<mathInput name="dummy" />` : "";
+                const a1 = `<answer name="a1">${input}<award name="aw"><when>${when}</when></award></answer>`;
+                const writtenOut = await recordedResponses({
+                    doenetML: `${setup}${a1}<answer name="a2"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer>`,
+                    update,
+                });
+                expect(writtenOut).eqls(expected);
+                const copied = await recordedResponses({
+                    doenetML: `${setup}${a1}<answer name="a2"><award copy="$aw" referencesAreResponses="${refs}" /></answer>`,
+                    update,
+                });
+                expect(copied, "copy").eqls(expected);
+
+                // The award in an extend of what holds it is a shadow of the
+                // award written out.
+                const answerExtended = await recordedResponses({
+                    doenetML: `${setup}${a1}<setup><answer name="a2s"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer></setup><answer name="a2" extend="$a2s" />`,
+                    update,
+                });
+                expect(answerExtended, "answer extend").eqls(expected);
+                const sectionExtended = await recordedResponses({
+                    doenetML: `${setup}${a1}<setup><section name="sec"><answer name="a2"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer></section></setup><section name="sec2" extend="$sec" />`,
+                    update,
+                    answer: "sec2.a2",
+                });
+                expect(sectionExtended, "section extend").eqls(expected);
             }
-            await updateMathInputValue({
-                latex: update.latex,
-                componentIdx: await resolvePathToNodeIdx(update.name),
-                core,
-            });
-            return { atLoad, afterUpdate: await submitAndRead() };
-        }
 
-        /**
-         * Check that `<award copy="$aw">`, and an award reached through an
-         * `extend` of its `<answer>` or of a `<section>` holding it, record
-         * what `<award><when>{when}</when></award>`, written out in an answer
-         * of its own, records (`expected`), with `refs` as their
-         * `referencesAreResponses`.
-         */
-        async function checkAgainstWrittenOut({
-            setup,
-            when,
-            refs,
-            expected,
-            update,
-            a1HasInput = true,
-        }: {
-            setup: string;
-            when: string;
-            refs: string;
-            expected: Awaited<ReturnType<typeof recordedResponses>>;
-            update?: { name: string; latex: string };
-            a1HasInput?: boolean;
-        }) {
-            // An input of `a1`'s own, unless `a1HasInput` is false, makes the
-            // references in its award not potential responses. (One outside it,
-            // with `forAnswer`, does not.)
-            const input = a1HasInput ? `<mathInput name="dummy" />` : "";
-            const a1 = `<answer name="a1">${input}<award name="aw"><when>${when}</when></award></answer>`;
-            const writtenOut = await recordedResponses({
-                doenetML: `${setup}${a1}<answer name="a2"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer>`,
-                update,
-            });
-            expect(writtenOut).eqls(expected);
-            const copied = await recordedResponses({
-                doenetML: `${setup}${a1}<answer name="a2"><award copy="$aw" referencesAreResponses="${refs}" /></answer>`,
-                update,
-            });
-            expect(copied, "copy").eqls(expected);
-
-            // The award in an extend of what holds it is a shadow of the
-            // award written out.
-            const answerExtended = await recordedResponses({
-                doenetML: `${setup}${a1}<setup><answer name="a2s"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer></setup><answer name="a2" extend="$a2s" />`,
-                update,
-            });
-            expect(answerExtended, "answer extend").eqls(expected);
-            const sectionExtended = await recordedResponses({
-                doenetML: `${setup}${a1}<setup><section name="sec"><answer name="a2"><award referencesAreResponses="${refs}"><when>${when}</when></award></answer></section></setup><section name="sec2" extend="$sec" />`,
-                update,
-                answer: "sec2.a2",
-            });
-            expect(sectionExtended, "section extend").eqls(expected);
-        }
-
-        const definitions = `
+            const definitions = `
             <number name="n">3</number>
             <mathInput name="mi" />
             <point name="P">(1,2)</point>`;
 
-        it(
-            "a value reference to an input",
-            { tags: ["internal"] },
-            async () => {
-                await checkAgainstWrittenOut({
-                    setup: definitions,
-                    when: "$n = 3 and $mi = x and $P = (1,2)",
-                    refs: "$mi",
-                    expected: {
-                        atLoad: {
-                            credit: 1,
-                            numResponses: 1,
-                            submitted: ["x"],
-                            types: ["math"],
-                        },
-                    },
-                });
-            },
-        );
-
-        it(
-            "a value reference to a number",
-            { tags: ["internal"] },
-            async () => {
-                await checkAgainstWrittenOut({
-                    setup: definitions,
-                    when: "$n = 3 and $mi = x and $P = (1,2)",
-                    refs: "$n",
-                    expected: {
-                        atLoad: {
-                            credit: 1,
-                            numResponses: 1,
-                            submitted: [3],
-                            types: ["number"],
-                        },
-                    },
-                });
-            },
-        );
-
-        it("a number read inside a math", { tags: ["internal"] }, async () => {
-            await checkAgainstWrittenOut({
-                setup: definitions,
-                when: "<math>$n</math> = 3 and $mi = x",
-                refs: "$n",
-                expected: {
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: [3],
-                        types: ["number"],
-                    },
-                },
-            });
-        });
-
-        it(
-            "a whole point read through its adapter",
-            { tags: ["internal"] },
-            async () => {
-                for (const when of [
-                    "$n = 3 and $mi = x and $P = (1,2)",
-                    "<math>$P</math> = (1,2)",
-                ]) {
+            it(
+                "a value reference to an input",
+                { tags: ["internal"] },
+                async () => {
                     await checkAgainstWrittenOut({
                         setup: definitions,
-                        when,
-                        refs: "$P",
+                        when: "$n = 3 and $mi = x and $P = (1,2)",
+                        refs: "$mi",
                         expected: {
                             atLoad: {
                                 credit: 1,
                                 numResponses: 1,
-                                submitted: [["vector", 1, 2]],
-                                types: ["point"],
+                                submitted: ["x"],
+                                types: ["math"],
                             },
                         },
                     });
-                }
-            },
-        );
-
-        it("a copy made at build time", { tags: ["internal"] }, async () => {
-            await checkAgainstWrittenOut({
-                setup: definitions,
-                when: `<math extend="$mi" simplify /> = x`,
-                refs: "$mi",
-                expected: {
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: ["x"],
-                        types: ["math"],
-                    },
                 },
-            });
-        });
+            );
 
-        it(
-            "copies made at run time, before and after one is remade",
-            { tags: ["internal"] },
-            async () => {
-                // What each reference names is known only as the document runs,
-                // so the response's type isn't decided (TYPES-2.3): a reference to
-                // the answer's responses would be an error at load.
-                const runTimeDefinitions = `
+            it(
+                "a value reference to a number",
+                { tags: ["internal"] },
+                async () => {
+                    await checkAgainstWrittenOut({
+                        setup: definitions,
+                        when: "$n = 3 and $mi = x and $P = (1,2)",
+                        refs: "$n",
+                        expected: {
+                            atLoad: {
+                                credit: 1,
+                                numResponses: 1,
+                                submitted: [3],
+                                types: ["number"],
+                            },
+                        },
+                    });
+                },
+            );
+
+            it(
+                "a number read inside a math",
+                { tags: ["internal"] },
+                async () => {
+                    await checkAgainstWrittenOut({
+                        setup: definitions,
+                        when: "<math>$n</math> = 3 and $mi = x",
+                        refs: "$n",
+                        expected: {
+                            atLoad: {
+                                credit: 1,
+                                numResponses: 1,
+                                submitted: [3],
+                                types: ["number"],
+                            },
+                        },
+                    });
+                },
+            );
+
+            it(
+                "a whole point read through its adapter",
+                { tags: ["internal"] },
+                async () => {
+                    for (const when of [
+                        "$n = 3 and $mi = x and $P = (1,2)",
+                        "<math>$P</math> = (1,2)",
+                    ]) {
+                        await checkAgainstWrittenOut({
+                            setup: definitions,
+                            when,
+                            refs: "$P",
+                            expected: {
+                                atLoad: {
+                                    credit: 1,
+                                    numResponses: 1,
+                                    submitted: [["vector", 1, 2]],
+                                    types: ["point"],
+                                },
+                            },
+                        });
+                    }
+                },
+            );
+
+            it(
+                "a copy made at build time",
+                { tags: ["internal"] },
+                async () => {
+                    await checkAgainstWrittenOut({
+                        setup: definitions,
+                        when: `<math extend="$mi" simplify /> = x`,
+                        refs: "$mi",
+                        expected: {
+                            atLoad: {
+                                credit: 1,
+                                numResponses: 1,
+                                submitted: ["x"],
+                                types: ["math"],
+                            },
+                        },
+                    });
+                },
+            );
+
+            it(
+                "copies made at run time, before and after one is remade",
+                { tags: ["internal"] },
+                async () => {
+                    // What each reference names is known only as the document runs,
+                    // so the response's type isn't decided (TYPES-2.3): a reference to
+                    // the answer's responses would be an error at load.
+                    const runTimeDefinitions = `
             <mathInput name="i" prefill="1" />
             <repeatForSequence name="r" length="3" valueName="v"><point name="q">($v,2)</point></repeatForSequence>
             <select name="s"><option><point>(1,2)</point></option></select>`;
-                for (const ref of ["$r[1].q.x", "$s.x"]) {
+                    for (const ref of ["$r[1].q.x", "$s.x"]) {
+                        await checkAgainstWrittenOut({
+                            setup: runTimeDefinitions,
+                            when: `${ref} = 1`,
+                            refs: ref,
+                            expected: {
+                                atLoad: {
+                                    credit: 1,
+                                    numResponses: 1,
+                                    submitted: [1],
+                                    types: undefined,
+                                },
+                            },
+                        });
+                    }
                     await checkAgainstWrittenOut({
                         setup: runTimeDefinitions,
-                        when: `${ref} = 1`,
-                        refs: ref,
+                        when: "$r[$i].q.x = 1",
+                        refs: "$r[$i].q.x",
+                        update: { name: "i", latex: "2" },
                         expected: {
                             atLoad: {
                                 credit: 1,
@@ -4504,124 +4530,118 @@ Enter any letter:
                                 submitted: [1],
                                 types: undefined,
                             },
+                            afterUpdate: {
+                                credit: 0,
+                                numResponses: 1,
+                                submitted: [2],
+                                types: undefined,
+                            },
                         },
                     });
-                }
-                await checkAgainstWrittenOut({
-                    setup: runTimeDefinitions,
-                    when: "$r[$i].q.x = 1",
-                    refs: "$r[$i].q.x",
-                    update: { name: "i", latex: "2" },
-                    expected: {
-                        atLoad: {
-                            credit: 1,
-                            numResponses: 1,
-                            submitted: [1],
-                            types: undefined,
-                        },
-                        afterUpdate: {
-                            credit: 0,
-                            numResponses: 1,
-                            submitted: [2],
-                            types: undefined,
-                        },
-                    },
-                });
-            },
-        );
+                },
+            );
 
-        // #2538 item 1: a path through a `<group>`, and the math a `<select>`
-        // holds, are marked as the reference names them, in an award written
-        // out, in one made by `copy`, and in one reached through an `extend`
-        // of the answer or section holding it, whether or not the source
-        // award's references are potential responses. `$n` is in
-        // each comparison and not named, so it is not recorded.
-        it(
-            "a path through a group, and the math of a select",
-            { tags: ["internal"] },
-            async () => {
-                const setup = `
+            // #2538 item 1: a path through a `<group>`, and the math a `<select>`
+            // holds, are marked as the reference names them, in an award written
+            // out, in one made by `copy`, and in one reached through an `extend`
+            // of the answer or section holding it, whether or not the source
+            // award's references are potential responses. `$n` is in
+            // each comparison and not named, so it is not recorded.
+            it(
+                "a path through a group, and the math of a select",
+                { tags: ["internal"] },
+                async () => {
+                    const setup = `
             <number name="n">3</number>
             <group name="g"><text>a</text><point name="gp">(1,2)</point></group>
             <group name="g2" extend="$g" />
             <select name="s"><option><math>x</math></option></select>`;
-                // A path the document resolves when it loads (`$g.gp.x`) is
-                // typed then; one through an extend (`$g2.gp.x`), or the math a
-                // `<select>` picks, is known only as the document runs, so the
-                // response's type isn't decided (TYPES-2.3).
-                const math = (submitted: any, decided: boolean) => ({
-                    atLoad: {
-                        credit: 1,
-                        numResponses: 1,
-                        submitted: [submitted],
-                        types: decided ? ["math"] : undefined,
-                    },
-                });
-                for (const a1HasInput of [true, false]) {
-                    for (const [when, refs, expected] of [
-                        ["$g.gp.x = 1 and $n = 3", "$g.gp.x", math(1, true)],
-                        ["$g2.gp.x = 1 and $n = 3", "$g2.gp.x", math(1, false)],
-                        [
-                            "<math>$g.gp.x + 1</math> = 2 and $n = 3",
-                            "$g.gp.x",
-                            math(1, true),
-                        ],
-                        ["$s = x and $n = 3", "$s", math("x", false)],
-                        [
-                            "<math>$s</math> = x and $n = 3",
-                            "$s",
-                            math("x", false),
-                        ],
-                        [
-                            "<math>$s + 1</math> = x + 1 and $n = 3",
-                            "$s",
-                            math("x", false),
-                        ],
-                    ] as const) {
-                        await checkAgainstWrittenOut({
-                            a1HasInput,
-                            setup,
-                            when,
-                            refs,
-                            expected,
-                        });
+                    // A path the document resolves when it loads (`$g.gp.x`) is
+                    // typed then; one through an extend (`$g2.gp.x`), or the math a
+                    // `<select>` picks, is known only as the document runs, so the
+                    // response's type isn't decided (TYPES-2.3).
+                    const math = (submitted: any, decided: boolean) => ({
+                        atLoad: {
+                            credit: 1,
+                            numResponses: 1,
+                            submitted: [submitted],
+                            types: decided ? ["math"] : undefined,
+                        },
+                    });
+                    for (const a1HasInput of [true, false]) {
+                        for (const [when, refs, expected] of [
+                            [
+                                "$g.gp.x = 1 and $n = 3",
+                                "$g.gp.x",
+                                math(1, true),
+                            ],
+                            [
+                                "$g2.gp.x = 1 and $n = 3",
+                                "$g2.gp.x",
+                                math(1, false),
+                            ],
+                            [
+                                "<math>$g.gp.x + 1</math> = 2 and $n = 3",
+                                "$g.gp.x",
+                                math(1, true),
+                            ],
+                            ["$s = x and $n = 3", "$s", math("x", false)],
+                            [
+                                "<math>$s</math> = x and $n = 3",
+                                "$s",
+                                math("x", false),
+                            ],
+                            [
+                                "<math>$s + 1</math> = x + 1 and $n = 3",
+                                "$s",
+                                math("x", false),
+                            ],
+                        ] as const) {
+                            await checkAgainstWrittenOut({
+                                a1HasInput,
+                                setup,
+                                when,
+                                refs,
+                                expected,
+                            });
+                        }
                     }
-                }
-            },
-        );
+                },
+            );
 
-        it(
-            "only the named reference, when the source award's references are potential responses",
-            { tags: ["internal"] },
-            async () => {
-                // `a1` has no input, so its references are potential responses.
-                await checkAgainstWrittenOut({
-                    a1HasInput: false,
-                    setup: `
+            it(
+                "only the named reference, when the source award's references are potential responses",
+                { tags: ["internal"] },
+                async () => {
+                    // `a1` has no input, so its references are potential responses.
+                    await checkAgainstWrittenOut({
+                        a1HasInput: false,
+                        setup: `
             <numberList name="l">4 5 6</numberList>
             <mathInput name="i" prefill="1" />
             <mathInput name="m" />`,
-                    when: "$l[$i] = $m",
-                    refs: "$l[$i]",
-                    update: { name: "i", latex: "2" },
-                    expected: {
-                        atLoad: {
-                            credit: 0,
-                            numResponses: 1,
-                            submitted: [4],
-                            types: ["number"],
+                        when: "$l[$i] = $m",
+                        refs: "$l[$i]",
+                        update: { name: "i", latex: "2" },
+                        expected: {
+                            atLoad: {
+                                credit: 0,
+                                numResponses: 1,
+                                submitted: [4],
+                                types: ["number"],
+                            },
+                            afterUpdate: {
+                                credit: 0,
+                                numResponses: 1,
+                                submitted: [5],
+                                types: ["number"],
+                            },
                         },
-                        afterUpdate: {
-                            credit: 0,
-                            numResponses: 1,
-                            submitted: [5],
-                            types: ["number"],
-                        },
-                    },
-                });
-            },
-        );
-    });
+                    });
+                },
+            );
+        },
+    );
 
     it("all composites are responses if no responses indicated", async () => {
         const doenetML = `
@@ -5432,33 +5452,37 @@ Enter any letter:
         });
     });
 
-    it("maximum number of attempts", { tags: ["internal"] }, async () => {
-        const doenetML = `<answer name="answer1" maxNumAttempts="2">x</answer>`;
+    it(
+        "maximum number of attempts",
+        { tags: [...principle("ANSWERS-1.4"), "internal"] },
+        async () => {
+            const doenetML = `<answer name="answer1" maxNumAttempts="2">x</answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 0 },
-                { latex: "x", credit: 0, submissionPrevented: true },
-                { latex: "y", credit: 0, submissionPrevented: true },
-            ],
-        });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 0 },
+                    { latex: "x", credit: 0, submissionPrevented: true },
+                    { latex: "y", credit: 0, submissionPrevented: true },
+                ],
+            });
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "y", credit: 0 },
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 1, submissionPrevented: true },
-                { latex: "x", credit: 1, submissionPrevented: true },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "y", credit: 0 },
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                    { latex: "x", credit: 1, submissionPrevented: true },
+                ],
+            });
+        },
+    );
 
     it(
         "numAttemptsLeft does not go negative when maxNumAttempts is reduced",
-        { tags: ["internal"] },
+        { tags: [...principle("ANSWERS-1.4"), "internal"] },
         async () => {
             const doenetML = `
     <p>Attempt limit: <mathInput name="limit" prefill="3" /></p>
@@ -5509,218 +5533,256 @@ Enter any letter:
         },
     );
 
-    describe("host's maxNumAttempts flag", () => {
-        /**
-         * Submit `answer1` with each response in turn, then report how many
-         * submissions were counted, the attempts left, and whether it is
-         * disabled.
-         */
-        async function submitResponses({
-            doenetML,
-            flags,
-            responses,
-            initialState,
-        }: {
-            doenetML: string;
-            flags: Record<string, any>;
-            responses: string[];
-            initialState?: string;
-        }) {
-            const { core, resolvePathToNodeIdx, scoreState } =
-                await createTestCore({ doenetML, flags, initialState });
-            const answerIdx = await resolvePathToNodeIdx("answer1");
-            let stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const mathInputIdx =
-                stateVariables[answerIdx].stateValues.inputChildren[0]
-                    .componentIdx;
-            const initialNumAttemptsLeft =
-                stateVariables[answerIdx].stateValues.numAttemptsLeft;
-            for (const latex of responses) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: mathInputIdx,
+    describe(
+        "host's maxNumAttempts flag",
+        { tags: principle("ANSWERS-1.4") },
+        () => {
+            /**
+             * Submit `answer1` with each response in turn, then report how many
+             * submissions were counted, the attempts left, and whether it is
+             * disabled.
+             */
+            async function submitResponses({
+                doenetML,
+                flags,
+                responses,
+                initialState,
+            }: {
+                doenetML: string;
+                flags: Record<string, any>;
+                responses: string[];
+                initialState?: string;
+            }) {
+                const { core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({ doenetML, flags, initialState });
+                const answerIdx = await resolvePathToNodeIdx("answer1");
+                let stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const mathInputIdx =
+                    stateVariables[answerIdx].stateValues.inputChildren[0]
+                        .componentIdx;
+                const initialNumAttemptsLeft =
+                    stateVariables[answerIdx].stateValues.numAttemptsLeft;
+                for (const latex of responses) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: mathInputIdx,
+                        core,
+                    });
+                    await submitAnswer({ componentIdx: answerIdx, core });
+                }
+                stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = stateVariables[answerIdx].stateValues;
+                return {
                     core,
-                });
-                await submitAnswer({ componentIdx: answerIdx, core });
+                    scoreState,
+                    initialNumAttemptsLeft,
+                    numSubmissions: sv.numSubmissions,
+                    numAttemptsLeft: sv.numAttemptsLeft,
+                    disabled: sv.disabled,
+                    maxNumAttempts: sv.maxNumAttempts,
+                    inputDisabled:
+                        stateVariables[mathInputIdx].stateValues.disabled,
+                };
             }
-            stateVariables = await core.returnAllStateVariables(false, true);
-            const sv = stateVariables[answerIdx].stateValues;
-            return {
-                core,
-                scoreState,
-                initialNumAttemptsLeft,
-                numSubmissions: sv.numSubmissions,
-                numAttemptsLeft: sv.numAttemptsLeft,
-                disabled: sv.disabled,
-                maxNumAttempts: sv.maxNumAttempts,
-                inputDisabled:
-                    stateVariables[mathInputIdx].stateValues.disabled,
-            };
-        }
 
-        it(
-            "caps an answer with no maxNumAttempts",
-            { tags: ["internal"] },
-            async () => {
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: 2 },
-                    responses: ["y", "z", "x"],
-                });
-                expect(result.initialNumAttemptsLeft).eq(2);
-                // The third submission is refused.
-                expect(result.numSubmissions).eq(2);
-                expect(result.numAttemptsLeft).eq(0);
-                expect(result.disabled).eq(true);
-                expect(result.inputDisabled).eq(true);
-                // The public limit reports the cap.
-                expect(result.maxNumAttempts).eq(2);
-            },
-        );
-
-        it(
-            "the author's smaller maxNumAttempts wins over the flag",
-            { tags: ["internal"] },
-            async () => {
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1" maxNumAttempts="1">x</answer>`,
-                    flags: { maxNumAttempts: 2 },
-                    responses: ["y", "x"],
-                });
-                expect(result.initialNumAttemptsLeft).eq(1);
-                expect(result.numSubmissions).eq(1);
-                expect(result.numAttemptsLeft).eq(0);
-                expect(result.disabled).eq(true);
-            },
-        );
-
-        it(
-            "a larger flag does not raise the author's maxNumAttempts",
-            { tags: ["internal"] },
-            async () => {
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1" maxNumAttempts="3">x</answer>`,
-                    flags: { maxNumAttempts: 5 },
-                    responses: ["a", "b", "c", "x"],
-                });
-                expect(result.initialNumAttemptsLeft).eq(3);
-                expect(result.numSubmissions).eq(3);
-                expect(result.numAttemptsLeft).eq(0);
-                expect(result.disabled).eq(true);
-            },
-        );
-
-        for (const flagValue of [null, Infinity, undefined, "", "abc"]) {
             it(
-                `flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap`,
+                "caps an answer with no maxNumAttempts",
                 { tags: ["internal"] },
                 async () => {
                     const result = await submitResponses({
                         doenetML: `<answer name="answer1">x</answer>`,
-                        flags: { maxNumAttempts: flagValue },
-                        responses: ["a", "b", "c", "d"],
+                        flags: { maxNumAttempts: 2 },
+                        responses: ["y", "z", "x"],
                     });
-                    expect(result.numSubmissions).eq(4);
-                    expect(result.numAttemptsLeft).eq(Infinity);
-                    expect(result.disabled).eq(false);
+                    expect(result.initialNumAttemptsLeft).eq(2);
+                    // The third submission is refused.
+                    expect(result.numSubmissions).eq(2);
+                    expect(result.numAttemptsLeft).eq(0);
+                    expect(result.disabled).eq(true);
+                    expect(result.inputDisabled).eq(true);
+                    // The public limit reports the cap.
+                    expect(result.maxNumAttempts).eq(2);
                 },
             );
-        }
 
-        it(
-            "a numeric string flag is a cap; a fraction rounds down",
-            { tags: ["internal"] },
-            async () => {
-                const fromString = await submitResponses({
-                    doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: "1" },
-                    responses: ["a", "b"],
-                });
-                expect(fromString.numSubmissions).eq(1);
-                expect(fromString.disabled).eq(true);
+            it(
+                "the author's smaller maxNumAttempts wins over the flag",
+                { tags: ["internal"] },
+                async () => {
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1" maxNumAttempts="1">x</answer>`,
+                        flags: { maxNumAttempts: 2 },
+                        responses: ["y", "x"],
+                    });
+                    expect(result.initialNumAttemptsLeft).eq(1);
+                    expect(result.numSubmissions).eq(1);
+                    expect(result.numAttemptsLeft).eq(0);
+                    expect(result.disabled).eq(true);
+                },
+            );
 
-                const fraction = await submitResponses({
-                    doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: 1.7 },
-                    responses: ["a", "b"],
-                });
-                expect(fraction.initialNumAttemptsLeft).eq(1);
-                expect(fraction.numSubmissions).eq(1);
-            },
-        );
+            it(
+                "a larger flag does not raise the author's maxNumAttempts",
+                { tags: ["internal"] },
+                async () => {
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1" maxNumAttempts="3">x</answer>`,
+                        flags: { maxNumAttempts: 5 },
+                        responses: ["a", "b", "c", "x"],
+                    });
+                    expect(result.initialNumAttemptsLeft).eq(3);
+                    expect(result.numSubmissions).eq(3);
+                    expect(result.numAttemptsLeft).eq(0);
+                    expect(result.disabled).eq(true);
+                },
+            );
 
-        it(
-            "a flag of 0 allows no submissions",
-            { tags: ["internal"] },
-            async () => {
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: 0 },
-                    responses: ["x"],
-                });
-                expect(result.initialNumAttemptsLeft).eq(0);
-                expect(result.numSubmissions).eq(0);
-                expect(result.disabled).eq(true);
-            },
-        );
+            for (const flagValue of [null, Infinity, undefined, "", "abc"]) {
+                it(
+                    `flag ${typeof flagValue === "string" ? `"${flagValue}"` : String(flagValue)} means no cap`,
+                    { tags: ["internal"] },
+                    async () => {
+                        const result = await submitResponses({
+                            doenetML: `<answer name="answer1">x</answer>`,
+                            flags: { maxNumAttempts: flagValue },
+                            responses: ["a", "b", "c", "d"],
+                        });
+                        expect(result.numSubmissions).eq(4);
+                        expect(result.numAttemptsLeft).eq(Infinity);
+                        expect(result.disabled).eq(false);
+                    },
+                );
+            }
 
-        it(
-            "a flag of -Infinity allows no submissions",
-            { tags: ["internal"] },
-            async () => {
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1">x</answer>`,
-                    flags: { maxNumAttempts: -Infinity },
-                    responses: ["x"],
-                });
-                expect(result.maxNumAttempts).eq(0);
-                expect(result.numSubmissions).eq(0);
-                expect(result.disabled).eq(true);
-            },
-        );
+            it(
+                "a numeric string flag is a cap; a fraction rounds down",
+                { tags: ["internal"] },
+                async () => {
+                    const fromString = await submitResponses({
+                        doenetML: `<answer name="answer1">x</answer>`,
+                        flags: { maxNumAttempts: "1" },
+                        responses: ["a", "b"],
+                    });
+                    expect(fromString.numSubmissions).eq(1);
+                    expect(fromString.disabled).eq(true);
 
-        it(
-            "caps an answer whose maxNumAttempts is not a number",
-            { tags: ["internal"] },
-            async () => {
-                // `maxNumAttempts="x"` sets no limit of its own (the value is
-                // NaN), so the flag's cap applies.
-                const result = await submitResponses({
-                    doenetML: `<answer name="answer1" maxNumAttempts="x">x</answer>`,
+                    const fraction = await submitResponses({
+                        doenetML: `<answer name="answer1">x</answer>`,
+                        flags: { maxNumAttempts: 1.7 },
+                        responses: ["a", "b"],
+                    });
+                    expect(fraction.initialNumAttemptsLeft).eq(1);
+                    expect(fraction.numSubmissions).eq(1);
+                },
+            );
+
+            it(
+                "a flag of 0 allows no submissions",
+                { tags: ["internal"] },
+                async () => {
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1">x</answer>`,
+                        flags: { maxNumAttempts: 0 },
+                        responses: ["x"],
+                    });
+                    expect(result.initialNumAttemptsLeft).eq(0);
+                    expect(result.numSubmissions).eq(0);
+                    expect(result.disabled).eq(true);
+                },
+            );
+
+            it(
+                "a flag of -Infinity allows no submissions",
+                { tags: ["internal"] },
+                async () => {
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1">x</answer>`,
+                        flags: { maxNumAttempts: -Infinity },
+                        responses: ["x"],
+                    });
+                    expect(result.maxNumAttempts).eq(0);
+                    expect(result.numSubmissions).eq(0);
+                    expect(result.disabled).eq(true);
+                },
+            );
+
+            it(
+                "caps an answer whose maxNumAttempts is not a number",
+                { tags: ["internal"] },
+                async () => {
+                    // `maxNumAttempts="x"` sets no limit of its own (the value is
+                    // NaN), so the flag's cap applies.
+                    const result = await submitResponses({
+                        doenetML: `<answer name="answer1" maxNumAttempts="x">x</answer>`,
+                        flags: { maxNumAttempts: 2 },
+                        responses: ["a", "b", "c"],
+                    });
+                    expect(result.initialNumAttemptsLeft).eq(2);
+                    expect(result.numSubmissions).eq(2);
+                    expect(result.numAttemptsLeft).eq(0);
+                    expect(result.disabled).eq(true);
+                    expect(result.maxNumAttempts).eq(2);
+                },
+            );
+
+            // Before the flag, `maxNumAttempts` was the attribute's own state
+            // variable and could be changed by the document; it still can.
+            for (const { attr, flags, expected } of [
+                { attr: "", flags: {}, expected: 1 },
+                { attr: ` maxNumAttempts="$n"`, flags: {}, expected: 1 },
+                {
+                    attr: ` maxNumAttempts="$n"`,
                     flags: { maxNumAttempts: 2 },
-                    responses: ["a", "b", "c"],
-                });
-                expect(result.initialNumAttemptsLeft).eq(2);
-                expect(result.numSubmissions).eq(2);
-                expect(result.numAttemptsLeft).eq(0);
-                expect(result.disabled).eq(true);
-                expect(result.maxNumAttempts).eq(2);
-            },
-        );
-
-        // Before the flag, `maxNumAttempts` was the attribute's own state
-        // variable and could be changed by the document; it still can.
-        for (const { attr, flags, expected } of [
-            { attr: "", flags: {}, expected: 1 },
-            { attr: ` maxNumAttempts="$n"`, flags: {}, expected: 1 },
-            {
-                attr: ` maxNumAttempts="$n"`,
-                flags: { maxNumAttempts: 2 },
-                expected: 1,
-            },
-            { attr: "", flags: { maxNumAttempts: 2 }, expected: 1 },
-        ]) {
-            it(`an updateValue can change maxNumAttempts (attribute "${attr}", flags ${JSON.stringify(flags)})`, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+                    expected: 1,
+                },
+                { attr: "", flags: { maxNumAttempts: 2 }, expected: 1 },
+            ]) {
+                it(`an updateValue can change maxNumAttempts (attribute "${attr}", flags ${JSON.stringify(flags)})`, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <number name="n">3</number>
     <answer name="ans"${attr}>x</answer>
     <updateValue name="uv" target="$ans.maxNumAttempts" newValue="1" />
   `,
-                    flags,
+                            flags,
+                        },
+                    );
+                    const ansIdx = await resolvePathToNodeIdx("ans");
+                    await updateValue({
+                        componentIdx: await resolvePathToNodeIdx("uv"),
+                        core,
+                    });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const sv = stateVariables[ansIdx].stateValues;
+                    expect(sv.maxNumAttempts).eq(expected);
+                    expect(sv.numAttemptsLeft).eq(expected);
+                    if (attr) {
+                        // The change reaches the referenced number.
+                        expect(
+                            stateVariables[await resolvePathToNodeIdx("n")]
+                                .stateValues.value,
+                        ).eq(1);
+                    }
+                });
+            }
+
+            it("an updateValue cannot raise maxNumAttempts above the flag", async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
+    <answer name="ans" maxNumAttempts="1">x</answer>
+    <updateValue name="uv" target="$ans.maxNumAttempts" newValue="5" />
+  `,
+                    flags: { maxNumAttempts: 2 },
                 });
                 const ansIdx = await resolvePathToNodeIdx("ans");
                 await updateValue({
@@ -5731,47 +5793,20 @@ Enter any letter:
                     false,
                     true,
                 );
-                const sv = stateVariables[ansIdx].stateValues;
-                expect(sv.maxNumAttempts).eq(expected);
-                expect(sv.numAttemptsLeft).eq(expected);
-                if (attr) {
-                    // The change reaches the referenced number.
-                    expect(
-                        stateVariables[await resolvePathToNodeIdx("n")]
-                            .stateValues.value,
-                    ).eq(1);
-                }
+                expect(stateVariables[ansIdx].stateValues.maxNumAttempts).eq(2);
+                expect(stateVariables[ansIdx].stateValues.numAttemptsLeft).eq(
+                    2,
+                );
             });
-        }
 
-        it("an updateValue cannot raise maxNumAttempts above the flag", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
-    <answer name="ans" maxNumAttempts="1">x</answer>
-    <updateValue name="uv" target="$ans.maxNumAttempts" newValue="5" />
-  `,
-                flags: { maxNumAttempts: 2 },
-            });
-            const ansIdx = await resolvePathToNodeIdx("ans");
-            await updateValue({
-                componentIdx: await resolvePathToNodeIdx("uv"),
-                core,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(stateVariables[ansIdx].stateValues.maxNumAttempts).eq(2);
-            expect(stateVariables[ansIdx].stateValues.numAttemptsLeft).eq(2);
-        });
-
-        // A changed limit is a whole number, with or without the attribute:
-        // the attribute's `<integer>` rounds a write, and so does the stored
-        // value used without one.
-        for (const attr of ["", ` maxNumAttempts="5"`]) {
-            it(`an updateValue to a fraction rounds maxNumAttempts (attribute "${attr}")`, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            // A changed limit is a whole number, with or without the attribute:
+            // the attribute's `<integer>` rounds a write, and so does the stored
+            // value used without one.
+            for (const attr of ["", ` maxNumAttempts="5"`]) {
+                it(`an updateValue to a fraction rounds maxNumAttempts (attribute "${attr}")`, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <answer name="ans"${attr}>x</answer>
     <section name="sec" sectionWideCheckWork${attr}>
         <answer>x</answer>
@@ -5780,107 +5815,112 @@ Enter any letter:
     <updateValue name="uv2" target="$sec.maxNumAttempts" newValue="2.5" type="number" />
     <p name="p">$ans.maxNumAttempts</p>
   `,
+                        },
+                    );
+                    await updateValue({
+                        componentIdx: await resolvePathToNodeIdx("uv1"),
+                        core,
+                    });
+                    await updateValue({
+                        componentIdx: await resolvePathToNodeIdx("uv2"),
+                        core,
+                    });
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    for (const name of ["ans", "sec"]) {
+                        const sv =
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues;
+                        expect(sv.maxNumAttempts).eq(3);
+                        expect(sv.numAttemptsLeft).eq(3);
+                    }
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("p")]
+                            .stateValues.text,
+                    ).eq("3");
                 });
-                await updateValue({
-                    componentIdx: await resolvePathToNodeIdx("uv1"),
-                    core,
-                });
-                await updateValue({
-                    componentIdx: await resolvePathToNodeIdx("uv2"),
-                    core,
-                });
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                for (const name of ["ans", "sec"]) {
-                    const sv =
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues;
-                    expect(sv.maxNumAttempts).eq(3);
-                    expect(sv.numAttemptsLeft).eq(3);
-                }
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text,
-                ).eq("3");
-            });
-        }
+            }
 
-        for (const flags of [{ maxNumAttempts: 2 }, {}]) {
-            it(`$ans.maxNumAttempts reports the limit that applies (flags ${JSON.stringify(flags)})`, async () => {
-                const { core, resolvePathToNodeIdx } = await createTestCore({
-                    doenetML: `
+            for (const flags of [{ maxNumAttempts: 2 }, {}]) {
+                it(`$ans.maxNumAttempts reports the limit that applies (flags ${JSON.stringify(flags)})`, async () => {
+                    const { core, resolvePathToNodeIdx } = await createTestCore(
+                        {
+                            doenetML: `
     <answer name="ans" maxNumAttempts="3">x</answer>
     <p name="p">You have $ans.maxNumAttempts attempts; $ans.numAttemptsLeft left.</p>
   `,
-                    flags,
+                            flags,
+                        },
+                    );
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    const expected = "maxNumAttempts" in flags ? 2 : 3;
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx("p")]
+                            .stateValues.text,
+                    ).eq(`You have ${expected} attempts; ${expected} left.`);
+                });
+            }
+
+            it("a maxNumAttempts changed by an updateValue survives a reload", async () => {
+                // With no attribute, the changed limit is a stored value.
+                const doenetML = `
+    <answer name="ans">x</answer>
+    <updateValue name="uv" target="$ans.maxNumAttempts" newValue="1" />
+  `;
+                const first = await createTestCore({ doenetML });
+                await updateValue({
+                    componentIdx: await first.resolvePathToNodeIdx("uv"),
+                    core: first.core,
+                });
+                await first.core.saveImmediately();
+
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML,
+                    initialState: first.scoreState.state,
                 });
                 const stateVariables = await core.returnAllStateVariables(
                     false,
                     true,
                 );
-                const expected = "maxNumAttempts" in flags ? 2 : 3;
-                expect(
-                    stateVariables[await resolvePathToNodeIdx("p")].stateValues
-                        .text,
-                ).eq(`You have ${expected} attempts; ${expected} left.`);
+                const sv =
+                    stateVariables[await resolvePathToNodeIdx("ans")]
+                        .stateValues;
+                expect(sv.maxNumAttempts).eq(1);
+                expect(sv.numAttemptsLeft).eq(1);
             });
-        }
 
-        it("a maxNumAttempts changed by an updateValue survives a reload", async () => {
-            // With no attribute, the changed limit is a stored value.
-            const doenetML = `
-    <answer name="ans">x</answer>
-    <updateValue name="uv" target="$ans.maxNumAttempts" newValue="1" />
-  `;
-            const first = await createTestCore({ doenetML });
-            await updateValue({
-                componentIdx: await first.resolvePathToNodeIdx("uv"),
-                core: first.core,
-            });
-            await first.core.saveImmediately();
+            it(
+                "the cap still holds after reloading saved state",
+                { tags: ["internal"] },
+                async () => {
+                    const doenetML = `<answer name="answer1">x</answer>`;
+                    const first = await submitResponses({
+                        doenetML,
+                        flags: { maxNumAttempts: 2 },
+                        responses: ["y"],
+                    });
+                    expect(first.numAttemptsLeft).eq(1);
+                    await first.core.saveImmediately();
 
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML,
-                initialState: first.scoreState.state,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
+                    const reloaded = await submitResponses({
+                        doenetML,
+                        flags: { maxNumAttempts: 2 },
+                        responses: ["z", "x"],
+                        initialState: first.scoreState.state,
+                    });
+                    expect(reloaded.initialNumAttemptsLeft).eq(1);
+                    expect(reloaded.numSubmissions).eq(2);
+                    expect(reloaded.numAttemptsLeft).eq(0);
+                    expect(reloaded.disabled).eq(true);
+                },
             );
-            const sv =
-                stateVariables[await resolvePathToNodeIdx("ans")].stateValues;
-            expect(sv.maxNumAttempts).eq(1);
-            expect(sv.numAttemptsLeft).eq(1);
-        });
-
-        it(
-            "the cap still holds after reloading saved state",
-            { tags: ["internal"] },
-            async () => {
-                const doenetML = `<answer name="answer1">x</answer>`;
-                const first = await submitResponses({
-                    doenetML,
-                    flags: { maxNumAttempts: 2 },
-                    responses: ["y"],
-                });
-                expect(first.numAttemptsLeft).eq(1);
-                await first.core.saveImmediately();
-
-                const reloaded = await submitResponses({
-                    doenetML,
-                    flags: { maxNumAttempts: 2 },
-                    responses: ["z", "x"],
-                    initialState: first.scoreState.state,
-                });
-                expect(reloaded.initialNumAttemptsLeft).eq(1);
-                expect(reloaded.numSubmissions).eq(2);
-                expect(reloaded.numAttemptsLeft).eq(0);
-                expect(reloaded.disabled).eq(true);
-            },
-        );
-    });
+        },
+    );
 
     it("disable after correct", { tags: ["internal"] }, async () => {
         const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
@@ -10373,8 +10413,11 @@ What is the derivative of <function name="f">x^2</function>?
         expect(stateVariables[mathInput3Idx].stateValues.creditAchieved).eq(0);
     });
 
-    it("responses determined by forAnswer on input", async () => {
-        const doenetML = `
+    it(
+        "responses determined by forAnswer on input",
+        { tags: principle("ANSWERS-1.2") },
+        async () => {
+            const doenetML = `
     <mathInput name="mi1" forAnswer="$ans1" />
     <mathInput name="mi2" forAnswer="$ans1" />
     <math name="a">x</math>
@@ -10384,59 +10427,65 @@ What is the derivative of <function name="f">x^2</function>?
     </answer>
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function checkResponse(
-            currentResponses: string[],
-            submittedResponses: string[],
-        ) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const answerIdx = await resolvePathToNodeIdx("ans1");
-            expect(stateVariables[answerIdx].stateValues.numResponses).eq(
-                currentResponses.length,
-            );
-            expect(
-                stateVariables[answerIdx].stateValues.currentResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(currentResponses);
-            expect(
-                stateVariables[answerIdx].stateValues.submittedResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(submittedResponses);
-        }
+            async function checkResponse(
+                currentResponses: string[],
+                submittedResponses: string[],
+            ) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const answerIdx = await resolvePathToNodeIdx("ans1");
+                expect(stateVariables[answerIdx].stateValues.numResponses).eq(
+                    currentResponses.length,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.currentResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(currentResponses);
+                expect(
+                    stateVariables[
+                        answerIdx
+                    ].stateValues.submittedResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(submittedResponses);
+            }
 
-        await checkResponse(["\uff3f", "\uff3f"], []);
+            await checkResponse(["\uff3f", "\uff3f"], []);
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        await checkResponse(["x", "\uff3f"], []);
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            await checkResponse(["x", "\uff3f"], []);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        await checkResponse(["x", "y"], []);
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            await checkResponse(["x", "y"], []);
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["x", "y"], ["x", "y"]);
-    });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["x", "y"], ["x", "y"]);
+        },
+    );
 
-    it("responses determined by forAnswer on input, change dynamically", async () => {
-        const doenetML = `
+    it(
+        "responses determined by forAnswer on input, change dynamically",
+        { tags: principle("ANSWERS-1.2") },
+        async () => {
+            const doenetML = `
     <booleanInput name="bi" />
     <conditionalContent name="cc">
         <case condition="$bi">
@@ -10458,136 +10507,139 @@ What is the derivative of <function name="f">x^2</function>?
     </answer>
     `;
 
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-        });
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+            });
 
-        async function checkResponse(
-            currentResponses: string[],
-            submittedResponses: string[],
-            creditAchieved: number,
-        ) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const answerIdx = await resolvePathToNodeIdx("ans1");
-            expect(stateVariables[answerIdx].stateValues.numResponses).eq(
-                currentResponses.length,
-            );
-            expect(
-                stateVariables[answerIdx].stateValues.currentResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(currentResponses);
-            expect(
-                stateVariables[answerIdx].stateValues.submittedResponses.map(
-                    (x: Expression) => x.tree,
-                ),
-            ).eqls(submittedResponses);
-            expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
-                creditAchieved,
-            );
-        }
+            async function checkResponse(
+                currentResponses: string[],
+                submittedResponses: string[],
+                creditAchieved: number,
+            ) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const answerIdx = await resolvePathToNodeIdx("ans1");
+                expect(stateVariables[answerIdx].stateValues.numResponses).eq(
+                    currentResponses.length,
+                );
+                expect(
+                    stateVariables[answerIdx].stateValues.currentResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(currentResponses);
+                expect(
+                    stateVariables[
+                        answerIdx
+                    ].stateValues.submittedResponses.map(
+                        (x: Expression) => x.tree,
+                    ),
+                ).eqls(submittedResponses);
+                expect(stateVariables[answerIdx].stateValues.creditAchieved).eq(
+                    creditAchieved,
+                );
+            }
 
-        await checkResponse(["u", "v"], [], 0);
+            await checkResponse(["u", "v"], [], 0);
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("cc.mi1"),
-            core,
-        });
-        await checkResponse(["x", "v"], [], 0);
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("cc.mi1"),
+                core,
+            });
+            await checkResponse(["x", "v"], [], 0);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("cc.mi2"),
-            core,
-        });
-        await checkResponse(["x", "y"], [], 0);
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("cc.mi2"),
+                core,
+            });
+            await checkResponse(["x", "y"], [], 0);
 
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["x", "y"], ["x", "y"], 0);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["x", "y"], ["x", "y"], 0);
 
-        // now change condition so different inputs are used
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await checkResponse(["\uff3f", "\uff3f"], ["x", "y"], 0);
+            // now change condition so different inputs are used
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await checkResponse(["\uff3f", "\uff3f"], ["x", "y"], 0);
 
-        await updateMathInputValue({
-            latex: "x",
-            componentIdx: await resolvePathToNodeIdx("cc.mi1"),
-            core,
-        });
-        await checkResponse(["x", "\uff3f"], ["x", "y"], 0);
+            await updateMathInputValue({
+                latex: "x",
+                componentIdx: await resolvePathToNodeIdx("cc.mi1"),
+                core,
+            });
+            await checkResponse(["x", "\uff3f"], ["x", "y"], 0);
 
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("cc.mi2"),
-            core,
-        });
-        await checkResponse(["x", "y"], ["x", "y"], 0);
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["x", "y"], ["x", "y"], 1);
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("cc.mi2"),
+                core,
+            });
+            await checkResponse(["x", "y"], ["x", "y"], 0);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["x", "y"], ["x", "y"], 1);
 
-        await updateMathInputValue({
-            latex: "z",
-            componentIdx: await resolvePathToNodeIdx("cc.mi2"),
-            core,
-        });
-        await checkResponse(["x", "z"], ["x", "y"], 1);
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["x", "z"], ["x", "z"], 0);
+            await updateMathInputValue({
+                latex: "z",
+                componentIdx: await resolvePathToNodeIdx("cc.mi2"),
+                core,
+            });
+            await checkResponse(["x", "z"], ["x", "y"], 1);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["x", "z"], ["x", "z"], 0);
 
-        // switch back to other condition, whose inputs keep what was typed
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await checkResponse(["x", "y"], ["x", "z"], 0);
+            // switch back to other condition, whose inputs keep what was typed
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await checkResponse(["x", "y"], ["x", "z"], 0);
 
-        await updateMathInputValue({
-            latex: "u",
-            componentIdx: await resolvePathToNodeIdx("cc.mi1"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "v",
-            componentIdx: await resolvePathToNodeIdx("cc.mi2"),
-            core,
-        });
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["u", "v"], ["u", "v"], 1);
+            await updateMathInputValue({
+                latex: "u",
+                componentIdx: await resolvePathToNodeIdx("cc.mi1"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "v",
+                componentIdx: await resolvePathToNodeIdx("cc.mi2"),
+                core,
+            });
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["u", "v"], ["u", "v"], 1);
 
-        // switch back again
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await checkResponse(["x", "z"], ["u", "v"], 1);
-        await submitAnswer({
-            componentIdx: await resolvePathToNodeIdx("ans1"),
-            core,
-        });
-        await checkResponse(["x", "z"], ["x", "z"], 0);
-    });
+            // switch back again
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await checkResponse(["x", "z"], ["u", "v"], 1);
+            await submitAnswer({
+                componentIdx: await resolvePathToNodeIdx("ans1"),
+                core,
+            });
+            await checkResponse(["x", "z"], ["x", "z"], 0);
+        },
+    );
 
     it("responses determined by forAnswer on input plus referencesAreResponses", async () => {
         const doenetML = `

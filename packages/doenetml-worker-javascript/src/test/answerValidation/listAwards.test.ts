@@ -17,7 +17,7 @@ const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
  * chooser of several, a reference to one (`$l`, `$P.xs`), or text with a
  * comma outside brackets (`<answer>1, 2</answer>`, `<award>2, -5</award>`,
  * which the award's sugar makes a `<mathList>`). The input the answer adds
- * is then a `<mathInput list>` (its type follows the input, D55), and the
+ * is then a `<mathInput list>` (its type follows the input, ANSWERS-1.3), and the
  * list typed in it is compared with the award's entry by entry: in order,
  * or as multisets with `unordered`, with partial credit per entry with
  * `matchPartial`. A count that differs gives partial credit by
@@ -356,7 +356,7 @@ describe("List awards @group2", async () => {
     for (const [name, doenetML, entered] of cases) {
         it(
             `${name}: a list input, entry by entry`,
-            { tags: ["internal"] },
+            { tags: [...principle("ANSWERS-1.8"), "internal"] },
             async () => {
                 const { stateVariables, answers, inputOf, codes, enter } =
                     await load(doenetML);
@@ -475,7 +475,7 @@ describe("List awards @group2", async () => {
         },
     );
 
-    // A `<math>` is one value (D55, D81 item 1, TYPES-2.1), so a `<math>`
+    // A `<math>` is one value (ANSWERS-1.3, D81 item 1, TYPES-2.1), so a `<math>`
     // written with a comma outside brackets is `doenet-e0098`, a blank in an
     // award (#2709 item 1), not a list: the answer reading it, directly or
     // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
@@ -599,7 +599,7 @@ describe("List awards @group2", async () => {
             let answer = await loaded.enter("2, 1");
             expect(answer.creditAchieved).eq(0.5);
             expect(answer.numSubmittedResponses).eq(1);
-            // a list of maths, a `<list type="math">` (D81 item 3, D84)
+            // a list of maths, a `<list type="math">` (D81 item 3, ANSWERS-1.2)
             expect(
                 answer.submittedResponses.map((r: any) =>
                     r.map((entry: any) => entry.tree),
@@ -647,7 +647,7 @@ describe("List awards @group2", async () => {
                 )
                 .map((diagnostic: any) => diagnostic.message);
             expect(messages[0]).contain("`<mathInput list>`");
-            // the input written decides (D55): a plain one refuses the list
+            // the input written decides (ANSWERS-1.3): a plain one refuses the list
             expect((await enter("1,2", 0)).creditAchieved).eq(0);
             expect((await enter("1,2", 1)).creditAchieved).eq(1);
         },
