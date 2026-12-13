@@ -33,12 +33,51 @@ makes of it: a math with no numeric value is `NaN` in a `<number>`.
 
 **Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
 is a type mix: VALUES-1.4. A text's notation, read as math: VALUES-2.7. How it is displayed:
-VALUES-2.1. A reference to an input is its value: REFERENCES-1.3. Where a reference stands for the
-component itself, not its value (a graph, an input, a `<collect>`): open, #3209.
+VALUES-2.1. A reference to an input is its value: REFERENCES-1.3. What a `<collect>` finds of a
+reference written inside a value component: VALUES-1.5.
 
-**Related.** VALUES-1.4, VALUES-2.1, VALUES-2.2, VALUES-2.7, REFERENCES-1.3, ATTRIBUTES-1.2.
+**Related.** VALUES-1.4, VALUES-1.5, VALUES-2.1, VALUES-2.2, VALUES-2.7, REFERENCES-1.2,
+REFERENCES-1.3, ATTRIBUTES-1.2.
 
-**Status.** Holds. Open: #3209 (whether a `<collect>` finds a reference written inside a `<math>`).
+**Status.** Holds.
+
+### VALUES-1.5: what is written inside a value component is part of its value
+
+**Rule.** What is written inside a `<math>`, `<number>`, `<integer>`, `<text>` or `<boolean>`
+becomes part of its value and is not a component on the page, so a `<collect>` doesn't find it.
+The same holds for a display wrapper (`<m>`, `<me>`, `<label>`), whose content becomes what it
+shows, and for an object made from its content: in `<point>(<number>1</number>, 2)</point>` the
+number is a coordinate. A `<list>` doesn't absorb: its entries are what a collect finds. Collecting
+from a value component finds nothing. A name written inside still works. A collect never looks into
+an attribute.
+
+A reference follows the same rule, with nothing of its own: `$n` is `<number extend="$n"/>`
+(REFERENCES-1.2), so in a `<p>` it is a number on the page and is collected, and inside
+`<math>$n + x</math>` it is part of the math, just as `<number>5</number>` would be.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="number"/></p>` | shows `3 + 1 4 + 1 7 4 7` |
+| `<section name="s"><math><number>3</number>+1</math><p><number>4</number>+1</p><number><number>6</number>+1</number></section><p><collect from="$s" componentType="math"/></p>` | shows `3 + 1 4 + 1 7 3 + 1` |
+| `<number name="n">5</number><section name="s"><p>$n</p><math>$n + x</math></section><p><collect from="$s" componentType="number"/></p>` | shows `5 5 5 + x 5` |
+| `<number name="n">2</number><section name="s"><math displayDigits="$n">x</math></section><p><collect from="$s" componentType="number"/></p>` | shows `2 x` |
+| `<math name="m"><number>3</number>+1</math><p><collect from="$m" componentType="number"/></p>` | shows `3 + 1` |
+| `<math><number name="k">3</number>+1</math><p>$k</p>` | shows `3 + 1 3` |
+| `<section name="s"><point>(<number>1</number>,2)</point></section><p><collect from="$s" componentType="number"/></p>` | shows `(1, 2)` |
+| `<section name="s"><list><number>1</number><number>2</number></list></section><p><collect from="$s" componentType="number"/></p>` | shows `1, 2 1, 2` |
+
+**Exceptions.** What a reference written inside a value component reads: VALUES-1.1. How what a
+collect finds is shown: LISTS-1.1.
+
+**Why.** A number written inside a math is part of what the math says, not a number of its own on
+the page; what a collect finds then doesn't depend on the type it collects, and `$n`,
+`<number extend="$n"/>` and `<number>5</number>` act the same wherever they are written.
+
+**Related.** VALUES-1.1, REFERENCES-1.2, LISTS-1.1, PLACEMENT-1.1.
+
+**Status.** Known violations: #3219 (a collect walks into a `<math>`, and into a `<number>` for a
+type other than number, and collecting from a `<math>` finds what is written inside it).
 
 ### VALUES-2.1: display settings follow a reference that is the whole content, not one inside an expression
 
