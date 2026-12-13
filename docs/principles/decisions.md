@@ -98,7 +98,7 @@ remove the snapshot idiom (COPIES-1.2). That is Tier 1, so do not take it.
 
 ## D4. Children and attributes on an `extend` or `copy` of a composite
 
-**Partly folded into COPIES-1.10 (children written inside a copy come after the source's) and COPIES-1.12 (attributes written on a copy of a repeat or a `<conditionalContent>` apply). Open: #3230 (children inside a copy of a repeat).** The rest is left for its family's fold.
+**Partly folded into COPIES-1.10 (children written inside a copy come after the source's) and COPIES-1.12 (attributes written on a copy of a repeat or a `<conditionalContent>` apply). Decided in #3230: children inside a copy of a repeat go into every iteration (COPIES-1.10).** The rest is left for its family's fold.
 
 **Today:**
 - Children inside an extend of a repeat, select or sequence are dropped with w0169.

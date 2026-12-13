@@ -273,7 +273,8 @@ children are a set of like things it holds (a `<list>`, an `<answer>`, a `<choic
 or an object, the children that make its value (a number's or a math's expression, a point's
 coordinates) are one thing it uses only one of: those written on the copy replace the source's. A
 child the tag doesn't take (`<point>` in a `<number>`, a `<label>` in a `<text>`) is a warning and
-is ignored.
+is ignored. Children written inside a copy of a `<repeat>` or `<repeatForSequence>` are added to
+every iteration, as if written at the end of its template.
 
 **Examples.**
 | Written | Result |
@@ -283,16 +284,19 @@ is ignored.
 | `<point name="P">(1,2)</point><point copy="$P">(3,4)</point>` | shows `(1, 2) (3, 4)` |
 | `<list name="l">1 2</list><list copy="$l">3 4</list>` | shows `1, 2 1, 2, 3, 4` |
 | `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the copy (`w0107`) |
+| `<p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>` | shows `1, 2 1x, 2x` |
 
-**Exceptions.** A `<label>` or description: COPIES-1.11. Whether children written inside a copy of
-a repeat go into each iteration (today) or once after it is open: #3230.
+**Exceptions.** A `<label>` or description: COPIES-1.11.
 
 **Why.** A container's children are many things, and adding to them is what an author means; a
-value is one thing, and the written content is the new value.
+value is one thing, and the written content is the new value. A copy of a repeat rebuilds the
+repeat from its DoenetML, so children written inside it extend the template; added once after the
+whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`. That a repeat is
+rebuilt, not shared, is also why `<repeatForSequence extend="$r"/>` is forbidden.
 
 **Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
 
-**Status.** Open: #3230. Known violations: #2804 (a name inside the content the copy replaced,
+**Status.** Known violations: #2804 (a name inside the content the copy replaced,
 `$P2.h`, is a blank with no message).
 
 ### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's

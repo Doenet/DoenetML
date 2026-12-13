@@ -628,6 +628,20 @@
             }
         },
         {
+            "principle": "COPIES-1.10",
+            "name": "children written inside a copy of a repeat are added to every iteration",
+            "doenetML": "<p><repeatForSequence name=\"r\" from=\"1\" to=\"2\" valueName=\"v\"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy=\"$r\"><text>x</text></repeatForSequence></p>",
+            "expect": {
+                "shows": "1, 2 1x, 2x"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copy of a <repeatForSequence> is refused (`cells-banned`), as if it were an extend"
+                }
+            }
+        },
+        {
             "principle": "COPIES-1.11",
             "name": "a label written on a copy replaces the source's, and the rest is the source's",
             "doenetML": "<point name=\"P\"><label>A</label>(1,2)</point><point name=\"c\" copy=\"$P\"><label>B</label></point><p>$P.label $c.label</p>",
