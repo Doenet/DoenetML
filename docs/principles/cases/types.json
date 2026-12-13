@@ -373,15 +373,29 @@
         },
         {
             "principle": "TYPES-2.6",
-            "name": "numbers by detection sort as numbers",
+            "name": "plain text in a sort is maths, which sort by value",
             "doenetML": "<sort>10 2 1</sort>",
             "expect": {
                 "shows": "1, 2, 10"
             }
         },
         {
-            "principle": "TYPES-2.6",
-            "name": "a piece that is no number makes them all texts",
+            "principle": ["TYPES-2.6", "LISTS-2.5"],
+            "name": "a piece that is no number leaves the others maths, sorted by value before it",
+            "doenetML": "<sort>10 9 x</sort>",
+            "expect": {
+                "shows": "9, 10, x"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the pieces are read as texts, so the sort shows 10, 9, x"
+                }
+            }
+        },
+        {
+            "principle": ["TYPES-2.6", "LISTS-2.5"],
+            "name": "maths with no numerical value sort by their text, after those with one",
             "doenetML": "<sort>b 10 a</sort>",
             "expect": {
                 "shows": "10, a, b"
@@ -389,7 +403,29 @@
         },
         {
             "principle": "TYPES-2.6",
-            "name": "a written type wins over detection",
+            "name": "plain text in an index operator is maths, like its target",
+            "doenetML": "<indexOf target=\"b\">a b c</indexOf>",
+            "expect": {
+                "shows": "2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "shows nothing"
+                }
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "words in a sort need type text",
+            "doenetML": "<sort type=\"text\">banana apple</sort>",
+            "expect": {
+                "shows": "apple, banana"
+            }
+        },
+        {
+            "principle": "TYPES-2.6",
+            "name": "a written type wins",
             "doenetML": "<sort type=\"text\">10 2 1</sort>",
             "expect": {
                 "shows": "1, 10, 2"
@@ -397,7 +433,7 @@
         },
         {
             "principle": "TYPES-2.6",
-            "name": "a detected number keeps its value only",
+            "name": "a math keeps its value only",
             "doenetML": "<sort>007 3</sort>",
             "expect": {
                 "shows": "3, 7"
