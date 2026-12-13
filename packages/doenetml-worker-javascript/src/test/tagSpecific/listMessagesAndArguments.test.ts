@@ -15,7 +15,7 @@ vi.mock("hyperformula");
  * What a `<list>` says and gives beyond its type (#2713 items 7–12): an info
  * for a text entry holding a comma, messages naming a `<list>` as written
  * (`e0005`) and suggesting an index into a list of components (`e0064`), a
- * list of what aren't values given to a function (`w0203`, D47, LISTS-1.7), and a
+ * list of what aren't values given to a function (`w0203`, VALUES-1.4, LISTS-1.7), and a
  * `<conditionalContent>` given to a function standing for what it shows
  * (CHOICES-1.8, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
  */
@@ -503,7 +503,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
         });
 
-        it("of objects that stand in as maths gives their maths, as one does (D69)", async () => {
+        it("of objects that stand in as maths gives their maths, as one does (REFERENCES-2.2)", async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
     <function name="g">10x</function>

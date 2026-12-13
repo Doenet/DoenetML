@@ -205,7 +205,7 @@ export default class Label extends InlineComponent {
                 for (let comp of dependencyValues.inlineChildren) {
                     if (typeof comp !== "object") {
                     } else if (comp.stateValues.valueMissing) {
-                        // a missing child is the plain blank `＿` (D37)
+                        // a missing child is the plain blank `＿` (VALUES-1.2)
                     } else if (
                         typeof comp.stateValues.hasLatex === "boolean" &&
                         typeof comp.stateValues.value === "string" &&
@@ -327,7 +327,7 @@ export default class Label extends InlineComponent {
                     } else if (comp.stateValues.hiddenIgnoreParent) {
                         return "";
                     } else if (comp.stateValues.valueMissing) {
-                        // A missing child reads as a blank (D37), as in a
+                        // A missing child reads as a blank (VALUES-1.2), as in a
                         // `<text>` (`textFromComponent`), not as the value of
                         // `<T/>` it holds.
                         return MISSING_TEXT;
@@ -999,7 +999,7 @@ export default class Label extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this label
-     * doesn't stand in as (D69, `valuePropertyFor`): its text, which a
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`): its text, which a
      * `<math>` or a `<number>` reads.
      */
     static valueProperties = { math: "text", number: "text" };

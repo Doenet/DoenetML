@@ -62,7 +62,7 @@ export default class MathInput extends Input {
         summary: "An interactive math input",
     };
     static variableForImplicitProp = "value";
-    // An index selects the entries of the value, as for a `<math>` (D27).
+    // An index selects the entries of the value, as for a `<math>` (NAMES-1.3).
     static variableForIndexAsProp = VALUE_ENTRIES;
 
     // A math is one value (LISTS-1.7), so a comma outside brackets is invalid

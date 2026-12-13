@@ -14,8 +14,8 @@ vi.mock("hyperformula");
 
 /**
  * Which value a tag may be made from (REFERENCES-2.2): a text is never read as a
- * boolean (D68), a component becomes only what it stands in as (D69), an
- * angle is a math both ways (D66 decision 17), a value that doesn't convert
+ * boolean (VALUES-1.4), a component becomes only what it stands in as (REFERENCES-2.2), an
+ * angle is a math both ways (REFERENCES-2.2), a value that doesn't convert
  * is missing with an info, and an input made from a value suggests the
  * input holding it (D65 decision 6). Each is decided when the document
  * loads, so the diagnostics are the same after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
@@ -105,7 +105,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A text is never read as a boolean (D68, #2659) @group4", () => {
+describe("A text is never read as a boolean (VALUES-1.4, #2659) @group4", () => {
     const fromText: [string, string, string][] = [
         ["a text", `<text name="t">true</text>`, "text"],
         ["a label", `<label name="t">true</label>`, "label"],
@@ -256,7 +256,7 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     });
 });
 
-describe("A component becomes only what it stands in as (D69, #2659) @group4", () => {
+describe("A component becomes only what it stands in as (REFERENCES-2.2, #2659) @group4", () => {
     const line = `<line name="l" through="(0,0) (1,1)"/>`;
 
     const allowed: [string, string, string][] = [
@@ -492,7 +492,7 @@ ${line}
     });
 });
 
-describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => {
+describe("An angle is a math, both ways (REFERENCES-2.2, #478) @group4", () => {
     it("<angle extend> of a math, a number and a text", async () => {
         const d = await load(`
 <math name="m">pi/2</math>
@@ -523,7 +523,7 @@ describe("An angle is a math, both ways (D66 decision 17, #478) @group4", () => 
     });
 });
 
-describe("An angle is made only from a value (user decision on D66 decision 17, 2026-11-24) @group4", () => {
+describe("An angle is made only from a value (user decision on REFERENCES-2.2, 2026-11-24) @group4", () => {
     /** The error for an angle made from what is no measure. */
     function notAMeasure(source: string, sourceType: string) {
         return `doenet-e0065: A \`<angle>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`: an angle is made only from its measure, a math, a number or a text. To show it as it is, write \`${source}\`.`;
@@ -644,7 +644,7 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
     );
 
     it(
-        "from a text, reads it as a math (D78 decision 3), missing with an info only while that is no measure",
+        "from a text, reads it as a math (REFERENCES-2.2), missing with an info only while that is no measure",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -941,7 +941,7 @@ describe("An input made from a value suggests the input holding it (D65 decision
     });
 
     // An input whose value would be a type mix with the source's can't
-    // edit it either way (D47, D68), so the input that can is named.
+    // edit it either way (VALUES-1.4), so the input that can is named.
     for (const [written, source, sourceType, reason, fitting] of [
         [
             "booleanInput",

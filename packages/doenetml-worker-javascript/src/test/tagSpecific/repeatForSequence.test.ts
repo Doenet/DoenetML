@@ -2935,7 +2935,7 @@ describe("RepeatForSequence tag tests @group3", async () => {
             //
             // The reference is bare: written as a tag (`<number extend="$g[$n]"/>`),
             // an index that names nothing is an info the copy reports while it
-            // lasts, not this warning (D36).
+            // lasts, not this warning (REFERENCES-2.2).
             let { core } = await createTestCore({
                 doenetML: `
     <mathInput name="n" />

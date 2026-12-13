@@ -18,7 +18,7 @@ spec! {
     }
 
     case "a number is not true or false" {
-        // A type mix (D47 decision 4): false, a boolean never being blank
+        // A type mix (VALUES-1.4): false, a boolean never being blank
         // (VALUES-1.3), with a warning that says to write `true` or `false`.
         doenet r#"<boolean name="one">1</boolean><boolean name="ten">10</boolean>"#;
         diagnostics["doenet-w0203", "doenet-w0203"]
@@ -226,7 +226,7 @@ spec! {
         expect { "b.value" = 1 }
     }
 
-    // D68: a text where a boolean is wanted is a type mix, and false.
+    // VALUES-1.4: a text where a boolean is wanted is a type mix, and false.
     case "a text element alone is a type mix" {
         doenet r#"<boolean name="b"><text>true</text></boolean>"#;
         diagnostics["doenet-w0203"]

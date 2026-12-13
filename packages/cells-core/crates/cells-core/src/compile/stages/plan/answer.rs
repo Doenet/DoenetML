@@ -133,7 +133,7 @@ impl<'a> Planning<'a> {
         // How its math is read (ADR 0098), refused here when not a literal.
         self.rd.answer_math_read(el)?;
         // A `<textInput>` beside other inputs is read only by `<when>`s,
-        // which compare its submitted text (D68 decision 3): an award with
+        // which compare its submitted text (VALUES-1.4): an award with
         // content compares the answer's math response.
         let whens_only = !awards.is_empty()
             && awards.iter().all(|&a| {
@@ -1530,7 +1530,7 @@ impl<'a> Planning<'a> {
                 Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![submitted_port]),
             )
         } else if matches!(response, ResponseKind::Text(_)) {
-            // A `<textInput>`'s submitted text (D68 decision 3).
+            // A `<textInput>`'s submitted text (VALUES-1.4).
             (
                 Source::Leaf(Leaf::GivenText(None)),
                 Source::own(submitted_port),

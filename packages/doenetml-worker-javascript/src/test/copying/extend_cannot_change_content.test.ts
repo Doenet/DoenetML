@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * and state. It can have its own name and look different, but it cannot
  * change what the component makes or what its state can hold. Trying to is
  * an error, located on the extend, which shows the error in place of the
- * content while the rest of the document renders (D32, #2404).
+ * content while the rest of the document renders (REFERENCES-1.9, #2404).
  */
 describe("An extend cannot change what a tag makes @group4", () => {
     /**
@@ -906,7 +906,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
 <conditionalContent name="mixed"><case condition="$b"><sequence from="1" to="3"/></case><else><math>x</math></else></conditionalContent>`;
 
         // A tag that makes its own content is made only from a reference
-        // that always names the same written tag (D78.1): `$cc` and `$sel`
+        // that always names the same written tag (REFERENCES-2.2): `$cc` and `$sel`
         // name what the case or pick shows.
         for (const [written, codes, text] of [
             [`<sequence extend="$cc"/>`, ["doenet-e0071"], ""],

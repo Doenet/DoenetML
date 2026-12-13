@@ -200,7 +200,7 @@ export function extractComparableValue({
  * (`treeContainsBlank`): a math left blank, a math whose text does not parse
  * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
  * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
- * equals nothing, itself and other blanks included (D37 rule 1, VALUES-1.2).
+ * equals nothing, itself and other blanks included (VALUES-1.2).
  */
 export function isBlankMath(math) {
     return treeContainsBlank(math.tree);
@@ -307,7 +307,7 @@ export function compareForOrdering(a, b, numeric) {
  * and the text `2`); two values without one are compared by their text.
  *
  * A blank math (`isBlankMath`), or a number with no value (`NaN`, VALUES-1.2),
- * equals nothing, another blank and itself included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
+ * equals nothing, another blank and itself included (VALUES-1.2), as `<math>` compares without `matchBlanks`: so
  * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
  */
 export function valuesAreEqual(a, b, numeric) {
@@ -496,7 +496,7 @@ export function returnListValueStateVariableDefinitions({
                         variableName: item.valuesVariable,
                     };
                     if (keepMissing) {
-                        // which of its entries are blank (D40)
+                        // which of its entries are blank (VALUES-2.3)
                         dependencies[`listMissing${item.componentIdx}`] = {
                             dependencyType: "stateVariable",
                             componentIdx: item.componentIdx,

@@ -20,7 +20,7 @@ export default class Matrix extends MathComponent {
      * Of the children written on a copy or extend (`added`), those a matrix
      * does not use beside those from its source (`fromSource`): a `<math>`
      * is its value only when it has no rows or columns. On a copy, rows or
-     * a `<math>` written replace the source's (D78 decision 2), so this is a
+     * a `<math>` written replace the source's (COPIES-1.10), so this is a
      * `<math>` written on an extend. Rows written beside a `<math>` are the
      * matrix's own, which it warns of itself (`doenet-w0194`), as when
      * written without `copy`. (`addChildrenFromComposite`, #2486)
@@ -45,7 +45,7 @@ export default class Matrix extends MathComponent {
     static rendererType = "math";
 
     // An index selects a row, as a 1×n matrix, and a second index an entry:
-    // `$M[i]` is `$M.matrix[i]` (D27).
+    // `$M[i]` is `$M.matrix[i]` (NAMES-1.3).
     static variableForIndexAsProp = "matrix";
 
     // Include children that can be added due to sugar

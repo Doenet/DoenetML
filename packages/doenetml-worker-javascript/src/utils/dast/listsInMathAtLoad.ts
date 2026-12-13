@@ -1,6 +1,6 @@
 /**
  * A math is one value; several values are a `<list>` (LISTS-1.7). So a list in a
- * `<math>` is a type mismatch (D47, LISTS-1.7), the blank with
+ * `<math>` is a type mismatch (VALUES-1.4, LISTS-1.7), the blank with
  * `doenet-w0203` (VALUES-1.2), unless it stands as an item of brackets or is given
  * to a function:
  *
@@ -178,7 +178,7 @@ export function checkListsInMathAtLoad({
         if (child.componentType === "_copy") {
             // what an index reaches (an entry, `$l[1]`, or a row of a
             // matrix, `$m.matrix[1]`) is not judged here: a row is the
-            // entries of one value (D80), not a list
+            // entries of one value (NAMES-1.3), not a list
             const ref: any = child.extending
                 ? unwrapSource(child.extending as any)
                 : undefined;
@@ -330,7 +330,7 @@ export function checkListsInMathAtLoad({
         return { source: `<${tag}>`, form: "tag" };
     }
 
-    /** Make `component` a blank: a reference that names nothing (D37). */
+    /** Make `component` a blank: a reference that names nothing (VALUES-1.2). */
     function blank(component: SerializedComponent, written: string) {
         const ref: any =
             component.componentType === "_copy" && component.extending

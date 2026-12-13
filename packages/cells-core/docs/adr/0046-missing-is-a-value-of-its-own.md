@@ -20,7 +20,7 @@ the element it is in builds as usual, holding the missing value where the
 reference stood. The missing value is a cell value of its own, told apart
 from the NaN of a computation that has no value, and it shows as the blank
 `＿`. A value computed from it is missing, as the DoenetML principles say
-(VALUES-1.2, D37, D40).
+(VALUES-1.2, VALUES-2.3).
 
 ## Context
 
@@ -38,13 +38,13 @@ chose the principles:
 - **VALUES-1.2 (Tier 1).** A reference to one thing that isn't there is missing,
   and shows as `＿`. It never equals anything. Only an empty collection
   shows nothing.
-- **NAMES-1.2 (Tier 1), D37.** An ambiguous or unknown name is a warning and a
+- **NAMES-1.2 (Tier 1), VALUES-1.2.** An ambiguous or unknown name is a warning and a
   blank, not an error: components do not disappear because a reference
   in them is wrong. (Changed 2026-12-13: the principle is now
   DIAGNOSTICS-2.7, under which an ambiguous or unknown name is an error at
   the reference, still a blank, and the component it is in still builds;
   see the amendment above.)
-- **D40.** `NaN` is kept for a computation on present inputs that has no
+- **VALUES-2.3.** `NaN` is kept for a computation on present inputs that has no
   value. A number or a boolean cannot hold a blank, so one computed from a
   missing operand is missing (`<number>$nothing + 1</number>`,
   `＿ and true`); a math can, so the blank takes part (`x + ＿`). A

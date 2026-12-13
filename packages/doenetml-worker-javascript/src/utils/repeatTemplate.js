@@ -312,7 +312,7 @@ export function functionEvaluator({ symbolically, functionValues }) {
               numericalfs: functionValues.numericalfs,
           });
     // A numeric function at a blank input computes a number, which can't
-    // hold the blank, so the value is missing (D40, #2596), as `<evaluate>`
+    // hold the blank, so the value is missing (VALUES-2.3, #2596), as `<evaluate>`
     // gives; a symbolic one holds the blank (`f(＿)`, `1 + ＿`). So is a
     // `NaN` a blank input causes.
     return (inputs) => {

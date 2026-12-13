@@ -65,7 +65,7 @@ export default class Vector extends GraphicalComponent {
     static componentType = "vector";
 
     // Missing while what it holds is only references that name nothing, or
-    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
     static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["line"];
 
@@ -223,7 +223,7 @@ export default class Vector extends GraphicalComponent {
 
     // The attributes that give what its content gives, before it (VALUES-2.6,
     // D67): on a copy, children written replace them with the source's
-    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "displacement"];
 
@@ -513,7 +513,7 @@ export default class Vector extends GraphicalComponent {
         // Whether it holds only references that name nothing, as its
         // children or its `displacement` (`center="$nothing"`), which makes a shape
         // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
-        // D40), and makes the vector itself missing
+        // VALUES-2.3), and makes the vector itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where it gives a coordinate `x`, `y` and `z` don't, as for a point
         // (VALUES-2.6, D67).

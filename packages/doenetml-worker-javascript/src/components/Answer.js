@@ -130,8 +130,8 @@ function valueOfType(value, componentType, componentInfoObjects) {
 /**
  * What an entry of `variableName` (`submittedResponses`, or its field
  * slots) of the `<answer>` whose state variable is `stateVarObj` holds
- * before anything is submitted: a missing value of the entry's type (D52
- * decision 1), an empty list for a response of a list type (ANSWERS-1.2), and the
+ * before anything is submitted: a missing value of the entry's type
+ * (TYPES-2.2), an empty list for a response of a list type (ANSWERS-1.2), and the
  * blank `＿` when the type isn't known.
  */
 function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
@@ -201,8 +201,8 @@ function responseIsBlank(response) {
  * - A component with several values (a `<choiceInput selectMultiple>`, a
  *   `<mathInput list>`, a list) is one response holding the list of them
  *   (ANSWERS-1.2).
- * - A missing component (D37) is one missing value of its type (D52
- *   decision 1).
+ * - A missing component (VALUES-1.2) is one missing value of its type
+ *   (TYPES-2.2).
  */
 function responsesOfComponents(
     components,
@@ -210,7 +210,7 @@ function responsesOfComponents(
 ) {
     const values = [];
     const sources = [];
-    // the responses that are missing (D37), by place
+    // the responses that are missing (VALUES-1.2), by place
     const missingAt = [];
     const inherits = (componentType, baseComponentType) =>
         componentType !== undefined &&
@@ -292,9 +292,9 @@ function responsesOfComponents(
         sources.push(component.componentIdx);
 
         if (stateValues.valueMissing) {
-            // A missing component (D37), such as
+            // A missing component (REFERENCES-1.1), such as
             // `<boolean extend="$nothing"/>`, is recorded as one missing
-            // value of its type (D52 decision 1), as a value reference with
+            // value of its type (TYPES-2.2), as a value reference with
             // nothing to read is: its own, else, with no value, a math for a
             // function and an empty text for anything else.
             const missingType =
@@ -343,7 +343,7 @@ function responsesOfComponents(
     // loads (TYPES-2.2, `propertyTypesAtLoad.ts`), and a reference to them
     // makes components of those types (`StateVariableInitializer.ts`); none
     // is worked out here. A missing response is a missing value of the type
-    // the DoenetML gives it (D52 decision 1), which a reference with nothing
+    // the DoenetML gives it (TYPES-2.2), which a reference with nothing
     // to read may not know (`$ci` of a `<choiceInput>` with nothing
     // selected).
     const types = responseTypesAtLoad(typesAtLoad, values.length);
@@ -387,7 +387,7 @@ function implicitEntryPosition(referent, componentInfoObjects) {
 }
 
 /**
- * A missing value of `componentType` (D52 decision 1): of a list type (a
+ * A missing value of `componentType` (TYPES-2.2): of a list type (a
  * `<mathList>`), an empty list.
  */
 function missingValueOfType(componentType, componentInfoObjects) {
@@ -511,7 +511,7 @@ export default class Answer extends InlineComponent {
     static componentType = "answer";
     // Its children are a set of like things it holds (its awards and inputs), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {
@@ -893,7 +893,7 @@ export default class Answer extends InlineComponent {
                 for (let component of components) {
                     if (component?.attributes) {
                         for (const attr in component.attributes) {
-                            // Matched exactly (D51), also on a composite such
+                            // Matched exactly (NAMES-1.1), also on a composite such
                             // as a copy, which accepts any attribute: one
                             // written in another case was given its spelling
                             // before the core read it (`attribute-name-case.ts`).
@@ -2211,7 +2211,7 @@ export default class Answer extends InlineComponent {
                     // a `<choiceInput>` selecting several
                     "selectMultiple",
                     "componentType",
-                    // a missing input (D37)
+                    // a missing input (VALUES-1.2)
                     "valueMissing",
                 ];
                 let dependencies = {
@@ -2272,7 +2272,7 @@ export default class Answer extends InlineComponent {
                                 "componentTypeAsResponse",
                                 "referentInfo",
                                 "responseMadeBy",
-                                // a missing component (D37)
+                                // a missing component (VALUES-1.2)
                                 "valueMissing",
                                 // a subset of the reals, whose value is this
                                 "subsetValue",
@@ -2488,7 +2488,7 @@ export default class Answer extends InlineComponent {
         };
 
         // The one response itself, not an alias of the record's first entry:
-        // an index after it selects the entries of its value (D80), as after
+        // an index after it selects the entries of its value (NAMES-1.3), as after
         // `submittedResponse`, not a response by position (ANSWERS-1.2).
         stateVariableDefinitions.currentResponse = {
             description:

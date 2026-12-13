@@ -226,8 +226,8 @@ export function checkNamesAfterCollectionsAtLoad({
         any
     >;
 
-    // Matched exactly, as a tag is (NAMES-1.1, D51), and a tag written as a
-    // value (`<collect componentType>`, D62), which was given the tag's
+    // Matched exactly, as a tag is (NAMES-1.1), and a tag written as a
+    // value (`<collect componentType>`, NAMES-1.1), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonicalType(type: string | undefined) {
         return type === undefined
@@ -508,7 +508,7 @@ export function checkNamesAfterCollectionsAtLoad({
      * (LISTS-2.3): one a collection built as a composite keeps public, with the
      * settings every component has, or a public property of a list. Matched
      * without regard to case, so that one written in another case is left
-     * for the suggestion of its spelling (D51, `nameCase.ts`).
+     * for the suggestion of its spelling (NAMES-1.1, `nameCase.ts`).
      */
     function isOwnProperty(componentType: string, name: string) {
         const lower = name.toLowerCase();
@@ -646,7 +646,7 @@ export function checkNamesAfterCollectionsAtLoad({
 
     /**
      * The name or property `name`, written after a collection, as an item
-     * has it when it is written in another case (D51, #2627 item 14): a
+     * has it when it is written in another case (NAMES-1.1, #2627 item 14): a
      * property of the items' tags (`X` → `x`, `X1` → `xs[1]`), or a name
      * written in the collection. `undefined` when there is none.
      */
@@ -1353,7 +1353,7 @@ export function checkNamesAfterCollectionsAtLoad({
                 sourceDoc: component.sourceDoc,
             }),
         });
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         const extending: any = component.extending;
         const key = Object.keys(extending)[0];
         component.extending = {

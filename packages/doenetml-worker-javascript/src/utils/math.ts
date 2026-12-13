@@ -729,7 +729,7 @@ export function numberToMathExpression(
         typeof number.im !== "number"
     ) {
         // No number (`null`, `undefined`), or a value a number entry should
-        // not hold, is a blank, never a crash or a `null` shown (D40,
+        // not hold, is a blank, never a crash or a `null` shown (VALUES-2.3,
         // #2460).
         mathTree = "\uff3f";
     } else {

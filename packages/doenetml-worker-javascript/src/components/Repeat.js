@@ -470,14 +470,14 @@ export default class Repeat extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAMES-1.3, `IndexKind::of_content`).
+        // from its children (NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );
         nComponents = aliasResult.nComponents;
 
         // only for a `copyWithState`: a `copy` makes its iterations as
-        // written, with its own random choices (D33)
+        // written, with its own random choices (COPIES-1.1)
         if (
             component.unlinkedCopySource &&
             !component.unlinkedCopyWithoutReaderState &&
@@ -844,7 +844,7 @@ export default class Repeat extends CompositeComponent {
 }
 
 // If a repeat is a `copyWithState` of another repeat (an unlinked copy that
-// carries its source's state; a `copy` does not, D33),
+// carries its source's state; a `copy` does not, COPIES-1.2),
 // then when its replacements are created,
 // they should be initialized with the current state
 // of the original repeat's replacements.
@@ -861,7 +861,7 @@ export async function copyStateFromUnlinkedSource({
     // A safeguard: the source may not be made now, as a repeat in a case
     // not shown when a saved document is loaded again. A `copyWithState` of
     // a repeat reached through a case is an error when the document loads
-    // (D78.1), so no document is known to reach this now.
+    // (REFERENCES-2.2), so no document is known to reach this now.
     let sourceGroup =
         components[component.unlinkedCopySource]?.replacements?.[iterateNumber];
 
@@ -944,7 +944,7 @@ async function copyStateFromUnlinkedSourceSub({
             repl.state = src.state;
             // with what the source was made with, so that a `copy` of the
             // replacement starts as the source was written, not with the
-            // state carried (`initialEssentialState`, D33)
+            // state carried (`initialEssentialState`, COPIES-1.1)
             for (const field of [
                 "initialEssentialState",
                 "authoredPrimitiveChildren",
@@ -1024,7 +1024,7 @@ async function copyStateFromUnlinkedSourceSub({
                     // as text is not: the component kept a write in its text
                     // child, not its state.
                     // What the author wrote is kept (`authored`), for a
-                    // `copy` of the replacement (D33).
+                    // `copy` of the replacement (COPIES-1.1).
                     repl.attributes[attrName] = {
                         ...literalWithValue(
                             repl.attributes[attrName],

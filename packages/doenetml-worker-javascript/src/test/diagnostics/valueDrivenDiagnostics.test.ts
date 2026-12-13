@@ -106,7 +106,7 @@ const TYPE_CHANGE_CODES = [
 ];
 
 describe("A value-driven diagnostic follows its condition (B33) @group4", () => {
-    it("a typed extend of a conditionalContent whose cases hold different types is an error that stays as the case switches (D36)", async () => {
+    it("a typed extend of a conditionalContent whose cases hold different types is an error that stays as the case switches (REFERENCES-2.2)", async () => {
         const d = await setup(`
 <booleanInput name="b"/>
 <conditionalContent name="cc">
@@ -352,7 +352,7 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
             );
 
             await d.setMath("mi", "3");
-            // an index into a scalar names nothing, a blank (D37)
+            // an index into a scalar names nothing, a blank (VALUES-1.2)
             expect(await d.text("p")).eq("[＿]");
             expect(
                 (await d.diagnosticsSurvivingReload(["doenet-w0100"])).map(
@@ -422,7 +422,7 @@ describe("A value-driven diagnostic follows its condition (B33) @group4", () => 
             expect(d.diagnostics(["doenet-w0100"])).eqls([]);
 
             await d.setMath("mi", "3");
-            // an index into a scalar names nothing, a blank (D37)
+            // an index into a scalar names nothing, a blank (VALUES-1.2)
             expect(await d.text("linked")).eq("[＿]");
             expect(await d.text("copied")).eq("[2]");
             expect(

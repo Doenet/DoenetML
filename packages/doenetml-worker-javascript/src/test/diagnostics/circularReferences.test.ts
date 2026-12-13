@@ -154,11 +154,15 @@ describe("Circular reference tests @group2", async () => {
         `<sequence name="a" from="1" to="5" displayDigits="$a[1]"/>`,
         `<repeat name="r" for="1 2" valueName="v" hide="$r[1]"><boolean>$v=3</boolean></repeat>`,
     ]) {
-        it(`not a cycle: ${doenetML}`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `not a cycle: ${doenetML}`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 });
 
@@ -323,21 +327,29 @@ describe("Circular references through children and extend @group2", async () => 
         },
     );
 
-    it("a reference reached along two paths is not a cycle", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a reference reached along two paths is not a cycle",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="a">1</number>
     <number name="b">$a+1</number>
     <number name="c">$a+2</number>
     <number name="d">$b+$c</number>
     <number name="e">$d+$a</number>
     `,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("e")].stateValues.value,
-        ).eq(6);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("e")].stateValues
+                    .value,
+            ).eq(6);
+        },
+    );
 });
 
 /**
@@ -778,11 +790,15 @@ describe("Reference cycles decided at load @group2", async () => {
         ],
     ];
     for (const [description, doenetML] of notCycles) {
-        it(`${description} is not a cycle`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is not a cycle`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 });
 
@@ -887,7 +903,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     const notOwnOfList = (tag: string, property: string) =>
         tag.endsWith("List") && ["text", "latex"].includes(property);
     // The lists match without regard to case; a property is written in the
-    // case the tag has it, as one in another case names nothing (D51,
+    // case the tag has it, as one in another case names nothing (NAMES-1.1,
     // `doenet-e0106`).
     const componentInfoObjects = createComponentInfoObjects();
     function asWritten(tag: string, property: string) {
@@ -1055,26 +1071,30 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     );
 
     // An index reads its entry and what decides where it is, so an entry
-    // may read an earlier entry of its own list (D79, #2685).
-    it("an index into a math list or a number list it is in reads one entry", async () => {
-        for (const tag of ["mathList", "numberList"]) {
-            const { errors, rest, core, resolvePathToNodeIdx } =
-                await errorsAndRest(
-                    `<${tag} name="l">1 $l[1]</${tag}><p name="q">$l</p>`,
+    // may read an earlier entry of its own list (NAMES-1.7, #2685).
+    it(
+        "an index into a math list or a number list it is in reads one entry",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            for (const tag of ["mathList", "numberList"]) {
+                const { errors, rest, core, resolvePathToNodeIdx } =
+                    await errorsAndRest(
+                        `<${tag} name="l">1 $l[1]</${tag}><p name="q">$l</p>`,
+                    );
+                expect(errors, tag).eqls([]);
+                expect(rest).eq("rest");
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
                 );
-            expect(errors, tag).eqls([]);
-            expect(rest).eq("rest");
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("q")].stateValues
-                    .text,
-                tag,
-            ).eq("1, 1");
-        }
-    });
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("q")].stateValues
+                        .text,
+                    tag,
+                ).eq("1, 1");
+            }
+        },
+    );
 
     // Before, the document failed to load with an internal error.
     it(
@@ -1436,11 +1456,15 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         ],
     ];
     for (const [description, doenetML] of notCycles) {
-        it(`${description} is not a cycle`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is not a cycle`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 });
 
@@ -1585,10 +1609,10 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             '<line name="P" through="(1,2) (3,4)"><label><p>$P</p></label></line>',
             ["doenet-e0005 1:48-50"],
         ],
-        // An entry may read an earlier entry of its own list (D79, #2685),
+        // An entry may read an earlier entry of its own list (NAMES-1.7, #2685),
         // but not one whose place it decides.
         [
-            "D79",
+            "NAMES-1.7",
             "two entries of a number list, each reading the other",
             '<numberList name="l"><number>$l[2]</number><number>$l[1]</number></numberList>',
             ["doenet-e0005 1:30-35", "doenet-e0005 1:52-57"],
@@ -1877,97 +1901,96 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
             '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[3]"/>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an input's prefill from an entry of a math list before the input",
             '<mathList name="l">1 $mi 3</mathList><mathInput name="mi" prefill="$l[1]"/>',
         ],
         // A math is one entry whatever its value, so it decides where no
-        // entry is, and may read an entry after it (option D amends D79 item
-        // 2's "a `<math>` child reading an entry after it").
+        // entry is, and may read an entry after it (option D amends NAMES-1.7's "a `<math>` child reading an entry after it").
         [
-            "D79",
+            "NAMES-1.7",
             "a math in a math list reading an entry after it",
             '<mathList name="l"><math>$l[2]</math><math>1</math></mathList>',
         ],
-        // An entry reads an earlier entry of its own list (D79, #2685), and
+        // An entry reads an earlier entry of its own list (NAMES-1.7, #2685), and
         // an entry past the end of a list whose entries are each one entry
         // is a blank, whatever it reads.
         [
-            "D79",
+            "NAMES-1.7",
             "an index into a text list as its own entry",
             '<textList name="l">a $l[1]</textList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an index into a text list as its own entry, beside a text",
             '<textList name="l"><text>a</text>$l[1]</textList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an index past the end of a boolean list as its own entry",
             '<booleanList name="l"><boolean>true</boolean>$l[5]</booleanList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an index into a boolean list as its own entry",
             '<booleanList name="l">true $l[1]</booleanList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an index into a math list as its own entry",
             '<mathList name="m">1 $m[1]</mathList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry before it",
             '<numberList name="l"><number>3</number><number>$l[1]+1</number></numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry after it",
             '<numberList name="l"><number>$l[2]+1</number><number>3</number></numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "two number lists, each reading an entry of the other",
             '<numberList name="a">1 $b[1]</numberList><numberList name="b">2 $a[1]</numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "an index past the end of a math list as its own entry, after one that is not",
             '<mathList name="m">1 $m[1] $m[9]</mathList>',
         ],
         // A list places an entry by the counts of the children before it,
-        // which it reads, not their values (D79, Doenet/DoenetML#2699 item
+        // which it reads, not their values (NAMES-1.7, Doenet/DoenetML#2699 item
         // 3): beside a sequence or a reference to a list. A math is one
         // entry.
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry before it, beside a sequence",
             '<numberList name="l"><number>3</number><number>$l[1]+1</number><sequence length="2"/></numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry a sequence after it gives",
             '<mathInput name="k" prefill="0"/><numberList name="l">1 <number>$l[3]</number> <sequence length="$k"/></numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry before it, beside a reference to a list",
             '<numberList name="l"><number>3</number><number>$l[1]+1</number>$o</numberList><numberList name="o">7 8</numberList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a math list reading the entry before it",
             '<mathList name="l"><number>3</number><number>$l[1]+1</number></mathList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a math in a math list reading the entry before it, written as a sum",
             '<mathList name="l"><math>3</math><math>$l[1]+1</math></mathList>',
         ],
         [
-            "D79",
+            "NAMES-1.7",
             "a number in a number list reading the entry before it, beside a group of numbers",
             '<numberList name="l"><number>3</number><number>$l[1]+1</number><group><number>7</number></group></numberList>',
         ],
@@ -2003,11 +2026,15 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
         ],
     ];
     for (const [item, description, doenetML] of notCycles) {
-        it(`${item}: ${description} is not a cycle`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${item}: ${description} is not a cycle`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     // Every attribute listed as one a tag is made from (`ATTRIBUTES_READ`),
@@ -2227,10 +2254,16 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
                         "GRAPH",
                         '<graph><point name="a"><label>$w</label></point></graph>',
                     );
-            it(`a ${tag} holding a point written with ${how} read by an award its target's label holds is not a cycle`, async () => {
-                const { core } = await createTestCore({ doenetML: notACycle });
-                expect(errorsAt(core)).eqls([]);
-            });
+            it(
+                `a ${tag} holding a point written with ${how} read by an award its target's label holds is not a cycle`,
+                { tags: principle("NAMES-1.7") },
+                async () => {
+                    const { core } = await createTestCore({
+                        doenetML: notACycle,
+                    });
+                    expect(errorsAt(core)).eqls([]);
+                },
+            );
         }
     }
 
@@ -2456,53 +2489,61 @@ describe("Cycles through what a container holds, through fixed, and a copy in it
             '<point name="a"><label>$b</label></point><point name="b" copyWithState="$a"/>',
         ],
     ]) {
-        it(`${description} is not a cycle`, async () => {
-            const { errors, rest } = await errorsAndRest(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is not a cycle`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await errorsAndRest(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
-    it("a copy of a point read in the point's label shows the copy's coordinates", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<graph>
+    it(
+        "a copy of a point read in the point's label shows the copy's coordinates",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<graph>
 <point name="a">(1,2)<label>$b</label></point>
 <point name="b" copy="$a"/>
 </graph>`,
-        });
-        async function labels() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return Promise.all(
-                ["a", "b"].map(
-                    async (name) =>
-                        stateVariables[await resolvePathToNodeIdx(name)]
-                            .stateValues.label,
-                ),
-            );
-        }
-        expect(getDiagnosticsByType(core).errors).eqls([]);
-        const start = "\\(\\left( 1, 2 \\right)\\)";
-        expect(await labels()).eqls([start, start]);
-        // unlinked: each moves alone, and both labels read `b`
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("b"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        const moved = "\\(\\left( 5, 6 \\right)\\)";
-        expect(await labels()).eqls([moved, moved]);
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("a"),
-            x: 7,
-            y: 8,
-            core,
-        });
-        expect(await labels()).eqls([moved, moved]);
-    });
+            });
+            async function labels() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return Promise.all(
+                    ["a", "b"].map(
+                        async (name) =>
+                            stateVariables[await resolvePathToNodeIdx(name)]
+                                .stateValues.label,
+                    ),
+                );
+            }
+            expect(getDiagnosticsByType(core).errors).eqls([]);
+            const start = "\\(\\left( 1, 2 \\right)\\)";
+            expect(await labels()).eqls([start, start]);
+            // unlinked: each moves alone, and both labels read `b`
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("b"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            const moved = "\\(\\left( 5, 6 \\right)\\)";
+            expect(await labels()).eqls([moved, moved]);
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("a"),
+                x: 7,
+                y: 8,
+                core,
+            });
+            expect(await labels()).eqls([moved, moved]);
+        },
+    );
 });
 
 /**
@@ -2560,24 +2601,32 @@ describe("Reference cycles not found at load @group2", async () => {
             "$P.x",
         ],
     ]) {
-        it(`${description} is an error at load, and the rest renders`, async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<p name="sentinel">ok</p>${doenetML}`,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("sentinel")]
-                    .stateValues.text,
-            ).eq("ok");
-            const { errors } = getDiagnosticsByType(core);
-            expect(errors.map((error) => error.code)).eqls(["doenet-e0005"]);
-            const { start, end } = errors[0].position!;
-            const written = `<p name="sentinel">ok</p>${doenetML}`;
-            expect(written.slice(start.column - 1, end.column - 1)).eq(blamed);
-        });
+        it(
+            `${description} is an error at load, and the rest renders`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<p name="sentinel">ok</p>${doenetML}`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("sentinel")]
+                        .stateValues.text,
+                ).eq("ok");
+                const { errors } = getDiagnosticsByType(core);
+                expect(errors.map((error) => error.code)).eqls([
+                    "doenet-e0005",
+                ]);
+                const { start, end } = errors[0].position!;
+                const written = `<p name="sentinel">ok</p>${doenetML}`;
+                expect(written.slice(start.column - 1, end.column - 1)).eq(
+                    blamed,
+                );
+            },
+        );
     }
 });
 
@@ -3515,71 +3564,98 @@ describe("A copy of a component that references itself @group2", async () => {
 
     const section = `<section name="S"><title>T</title><p name="q">hi [$S]</p></section>`;
 
-    it("the section alone reports the reference as circular", async () => {
-        const { texts, errorCodes } = await textsAndErrors(section, ["S.q"]);
-        expect(texts).eqls({ "S.q": "hi []" });
-        expect(errorCodes).eqls(["doenet-e0005"]);
-    });
+    it(
+        "the section alone reports the reference as circular",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { texts, errorCodes } = await textsAndErrors(section, [
+                "S.q",
+            ]);
+            expect(texts).eqls({ "S.q": "hi []" });
+            expect(errorCodes).eqls(["doenet-e0005"]);
+        },
+    );
 
-    it("a copy of the section loads and shows what the section shows", async () => {
-        const { texts, errorCodes } = await textsAndErrors(
-            `${section}
+    it(
+        "a copy of the section loads and shows what the section shows",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { texts, errorCodes } = await textsAndErrors(
+                `${section}
 <section name="S2" copy="$S"/>
 <p name="after">after</p>`,
-            ["S.q", "S2.q", "after"],
-        );
-        expect(texts).eqls({
-            "S.q": "hi []",
-            "S2.q": "hi []",
-            after: "after",
-        });
-        expect(errorCodes).eqls(["doenet-e0005"]);
-    });
+                ["S.q", "S2.q", "after"],
+            );
+            expect(texts).eqls({
+                "S.q": "hi []",
+                "S2.q": "hi []",
+                after: "after",
+            });
+            expect(errorCodes).eqls(["doenet-e0005"]);
+        },
+    );
 
-    it("a copy of a copy of the section loads", async () => {
-        const { texts, errorCodes } = await textsAndErrors(
-            `${section}
+    it(
+        "a copy of a copy of the section loads",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { texts, errorCodes } = await textsAndErrors(
+                `${section}
 <section name="S2" copy="$S"/>
 <section name="S3" copy="$S2"/>`,
-            ["S.q", "S2.q", "S3.q"],
-        );
-        expect(texts).eqls({
-            "S.q": "hi []",
-            "S2.q": "hi []",
-            "S3.q": "hi []",
-        });
-        expect(errorCodes).eqls(["doenet-e0005"]);
-    });
+                ["S.q", "S2.q", "S3.q"],
+            );
+            expect(texts).eqls({
+                "S.q": "hi []",
+                "S2.q": "hi []",
+                "S3.q": "hi []",
+            });
+            expect(errorCodes).eqls(["doenet-e0005"]);
+        },
+    );
 
-    it("an extend of the section loads", async () => {
-        const { texts, errorCodes } = await textsAndErrors(
-            `${section}
+    it(
+        "an extend of the section loads",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { texts, errorCodes } = await textsAndErrors(
+                `${section}
 <section name="S2" extend="$S"/>`,
-            ["S.q", "S2.q"],
-        );
-        expect(texts).eqls({ "S.q": "hi []", "S2.q": "hi []" });
-        expect(errorCodes).eqls(["doenet-e0005"]);
-    });
+                ["S.q", "S2.q"],
+            );
+            expect(texts).eqls({ "S.q": "hi []", "S2.q": "hi []" });
+            expect(errorCodes).eqls(["doenet-e0005"]);
+        },
+    );
 
     // The reference is an error at load (`referenceCycles.ts`), and a title
     // holding an error made at load is the default title, as it is for any
     // cycle in a title (`<title>T <math name="z" extend="$z"/></title>`).
-    it("a copy of a section whose title references it loads", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<section name="S"><title>T $S</title><p>hi</p></section>
+    it(
+        "a copy of a section whose title references it loads",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<section name="S"><title>T $S</title><p>hi</p></section>
 <section name="S2" copy="$S"/>`,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("S")].stateValues.title,
-        ).eq("Section 1");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("S2")].stateValues.title,
-        ).eq("Section 2");
-        expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
-            "doenet-e0005",
-        ]);
-    });
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("S")].stateValues
+                    .title,
+            ).eq("Section 1");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("S2")].stateValues
+                    .title,
+            ).eq("Section 2");
+            expect(getDiagnosticsByType(core).errors.map((e) => e.code)).eqls([
+                "doenet-e0005",
+            ]);
+        },
+    );
 
     // The same reference names the section, then another component, then
     // the section again: a change of source remakes the copy's counterpart
@@ -3588,7 +3664,7 @@ describe("A copy of a component that references itself @group2", async () => {
         "a copy of a group whose reference switches between the group and another component loads",
         { tags: ["internal"] },
         async () => {
-            // An index after a `<group>` names nothing (D27), so `$n` selects
+            // An index after a `<group>` names nothing (NAMES-1.3), so `$n` selects
             // among the iterations of a repeat: the first holds a text, the
             // second the paragraph that holds the reference
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3645,38 +3721,45 @@ describe("A copy of a component that references itself @group2", async () => {
     // In a label, the reference falls back to the point's value, which is
     // not circular. The copy's label names the copy, so it follows the copy
     // when it moves, and not the point it was copied from.
-    it("a copy of a point whose label references it loads, and its label follows it", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<graph><point name="P"><label>a $P</label></point>
+    it(
+        "a copy of a point whose label references it loads, and its label follows it",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<graph><point name="P"><label>a $P</label></point>
 <point name="P2" copy="$P"/></graph>`,
-        });
-        const PIdx = await resolvePathToNodeIdx("P");
-        const P2Idx = await resolvePathToNodeIdx("P2");
+            });
+            const PIdx = await resolvePathToNodeIdx("P");
+            const P2Idx = await resolvePathToNodeIdx("P2");
 
-        async function labels() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            return [
-                stateVariables[PIdx].stateValues.label,
-                stateVariables[P2Idx].stateValues.label,
-            ];
-        }
+            async function labels() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                return [
+                    stateVariables[PIdx].stateValues.label,
+                    stateVariables[P2Idx].stateValues.label,
+                ];
+            }
 
-        const origin = "a \\(\\left( 0, 0 \\right)\\)";
-        expect(await labels()).eqls([origin, origin]);
-        expect(getDiagnosticsByType(core).errors).eqls([]);
+            const origin = "a \\(\\left( 0, 0 \\right)\\)";
+            expect(await labels()).eqls([origin, origin]);
+            expect(getDiagnosticsByType(core).errors).eqls([]);
 
-        await movePoint({ componentIdx: P2Idx, x: 3, y: 4, core });
-        expect(await labels()).eqls([origin, "a \\(\\left( 3, 4 \\right)\\)"]);
+            await movePoint({ componentIdx: P2Idx, x: 3, y: 4, core });
+            expect(await labels()).eqls([
+                origin,
+                "a \\(\\left( 3, 4 \\right)\\)",
+            ]);
 
-        await movePoint({ componentIdx: PIdx, x: -1, y: 2, core });
-        expect(await labels()).eqls([
-            "a \\(\\left( -1, 2 \\right)\\)",
-            "a \\(\\left( 3, 4 \\right)\\)",
-        ]);
-    });
+            await movePoint({ componentIdx: PIdx, x: -1, y: 2, core });
+            expect(await labels()).eqls([
+                "a \\(\\left( -1, 2 \\right)\\)",
+                "a \\(\\left( 3, 4 \\right)\\)",
+            ]);
+        },
+    );
 });
 
 /**
@@ -4013,54 +4096,58 @@ describe(
     "A point read where a value is read, in its own label through an extend @group2",
     { tags: principle("VALUES-2.2") },
     async () => {
-        it("shows the point's coordinates, and follows them", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<graph>
+        it(
+            "shows the point's coordinates, and follows them",
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<graph>
 <point name="a">(1,2)<label>$b</label></point>
 <point name="b" extend="$a"/>
 <point name="c">(3,4)<label>at <text>$d</text></label></point>
 <point name="d" extend="$c"/>
 </graph>`,
-            });
-            async function labels() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return Promise.all(
-                    ["a", "b", "c", "d"].map(
-                        async (name) =>
-                            stateVariables[await resolvePathToNodeIdx(name)]
-                                .stateValues.label,
-                    ),
-                );
-            }
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(await labels()).eqls([
-                "\\(\\left( 1, 2 \\right)\\)",
-                "\\(\\left( 1, 2 \\right)\\)",
-                "at (3, 4)",
-                "at (3, 4)",
-            ]);
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("b"),
-                x: 5,
-                y: 6,
-                core,
-            });
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx("c"),
-                x: 7,
-                y: 8,
-                core,
-            });
-            expect(await labels()).eqls([
-                "\\(\\left( 5, 6 \\right)\\)",
-                "\\(\\left( 5, 6 \\right)\\)",
-                "at (7, 8)",
-                "at (7, 8)",
-            ]);
-        });
+                });
+                async function labels() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    return Promise.all(
+                        ["a", "b", "c", "d"].map(
+                            async (name) =>
+                                stateVariables[await resolvePathToNodeIdx(name)]
+                                    .stateValues.label,
+                        ),
+                    );
+                }
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(await labels()).eqls([
+                    "\\(\\left( 1, 2 \\right)\\)",
+                    "\\(\\left( 1, 2 \\right)\\)",
+                    "at (3, 4)",
+                    "at (3, 4)",
+                ]);
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("b"),
+                    x: 5,
+                    y: 6,
+                    core,
+                });
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx("c"),
+                    x: 7,
+                    y: 8,
+                    core,
+                });
+                expect(await labels()).eqls([
+                    "\\(\\left( 5, 6 \\right)\\)",
+                    "\\(\\left( 5, 6 \\right)\\)",
+                    "at (7, 8)",
+                    "at (7, 8)",
+                ]);
+            },
+        );
 
         it("in a label, is hidden with the point; in a text, is not", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4140,11 +4227,15 @@ describe("An index into a list holding a list, decided at load @group2", async (
         ],
     ];
     for (const [description, doenetML, expected] of cycles) {
-        it(`${description} is an error at load`, async () => {
-            const { errors, rest } = await loadChecked(doenetML);
-            expect(errors).eqls(expected);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is an error at load`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await loadChecked(doenetML);
+                expect(errors).eqls(expected);
+                expect(rest).eq("rest");
+            },
+        );
     }
 
     const notCycles: [string, string][] = [
@@ -4206,11 +4297,15 @@ describe("An index into a list holding a list, decided at load @group2", async (
         ],
     ];
     for (const [description, doenetML] of notCycles) {
-        it(`${description} is not a cycle`, async () => {
-            const { errors, rest } = await loadChecked(doenetML);
-            expect(errors).eqls([]);
-            expect(rest).eq("rest");
-        });
+        it(
+            `${description} is not a cycle`,
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                const { errors, rest } = await loadChecked(doenetML);
+                expect(errors).eqls([]);
+                expect(rest).eq("rest");
+            },
+        );
     }
     // An entry of a text list read as a math (a math input's prefill) is
     // read through the maths of every entry, which the load check does not
@@ -4218,14 +4313,20 @@ describe("An index into a list holding a list, decided at load @group2", async (
     // the input is found when the document runs (DIAGNOSTICS-2.5). With a sequence
     // among the children, the load check read the whole list before the
     // list placed an entry by the counts of the children before it.
-    it("a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input, is found when the document runs", async () => {
-        const { errors, rest } = await errorsAndRest(
-            '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
-        );
-        expect(
-            errors.every((error: string) => error.startsWith("doenet-e0005")),
-        ).toBe(true);
-        expect(errors.length).toBeGreaterThan(0);
-        expect(rest).eq("rest");
-    });
+    it(
+        "a math input's prefill reading an entry of a text list holding a sequence, whose first entry reads the input, is found when the document runs",
+        { tags: principle("NAMES-1.7") },
+        async () => {
+            const { errors, rest } = await errorsAndRest(
+                '<textList name="t"><text>$mi</text> <sequence type="letters" length="2"/></textList><mathInput name="mi" prefill="$t[2]"/>',
+            );
+            expect(
+                errors.every((error: string) =>
+                    error.startsWith("doenet-e0005"),
+                ),
+            ).toBe(true);
+            expect(errors.length).toBeGreaterThan(0);
+            expect(rest).eq("rest");
+        },
+    );
 });

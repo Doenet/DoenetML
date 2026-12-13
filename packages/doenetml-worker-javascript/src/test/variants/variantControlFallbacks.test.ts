@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<variantControl>` never stops the document (DIAGNOSTICS-2.5, D47 decision 1,
+ * `<variantControl>` never stops the document (DIAGNOSTICS-2.5, CHOICES-2.9,
  * Doenet/DoenetML#2579). What it can't follow is an error at the attribute,
  * with a fallback, and the document loads:
  * - names that exclude every variant: every variant is included (`e0087`);

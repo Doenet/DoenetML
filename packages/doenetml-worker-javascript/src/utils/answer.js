@@ -192,7 +192,7 @@ function responseIsBlank(response) {
         return true;
     }
     if (typeof response === "string") {
-        // a missing text response is the blank `＿` (D52 decision 1)
+        // a missing text response is the blank `＿` (TYPES-2.2)
         return response.trim() === "" || response === MISSING_TEXT;
     }
     if (typeof response === "number") {

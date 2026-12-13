@@ -972,8 +972,8 @@ export class RefResolutionDependency extends Dependency {
 
         if (refResolution.childIndex) {
             // An index after a `<group>` holding several components, or none,
-            // or only text, does not select one of its children (D27,
-            // NAMES-1.3): the reference names nothing, and is a blank (D37). The
+            // or only text, does not select one of its children (NAMES-1.3,
+            // NAMES-1.3): the reference names nothing, and is a blank (VALUES-1.2). The
             // resolver stops at the group, giving the child the index would
             // have selected, which the warning names.
             this.addDependenciesOnCompositesInPath(
@@ -1394,12 +1394,12 @@ export class RefResolutionDependency extends Dependency {
         const instanceKind = instanceKindOf(indexedComponent.componentType);
 
         // A composite that produces instances says how many it made
-        // (`doenet-w0181`), naming what the author wrote (D27).
+        // (`doenet-w0181`), naming what the author wrote (NAMES-1.3).
         if (this.isScalarTag(composite)) {
             // Reported by the copy as an info that lasts while the
             // index names nothing (`doenet-i0054`), or, for a literal
             // index past what a selector picks, as an error when the
-            // document loaded (D36, `typeChangeAtLoad.ts`).
+            // document loaded (REFERENCES-2.2, `typeChangeAtLoad.ts`).
         } else if (instanceKind) {
             // Past what the author wrote (`for="1 2"`) a warning; past
             // what a value gives (an index from an input, a repeat in a
@@ -1482,7 +1482,7 @@ export class RefResolutionDependency extends Dependency {
     /**
      * Whether `composite` is a reference written as a tag that is not a list
      * or a `<group>` (`<math extend="$r[1]"/>`), which always makes that tag
-     * (D36): it is `<T/>` while its index names nothing, and says so itself
+     * (REFERENCES-1.1): it is `<T/>` while its index names nothing, and says so itself
      * (`indexNamesNothing` in `Copy.js`).
      */
     isScalarTag(composite: any) {
@@ -1625,7 +1625,7 @@ export class RefResolutionDependency extends Dependency {
      * `<group>` holding several components or none (`childIndex` of the
      * resolution), or one that is text, which takes no index (`w0100`): such
      * a group does not pass the index on to one component (NAMES-1.3), and an
-     * index never selects a child of a container (D27). The
+     * index never selects a child of a container (NAMES-1.3). The
      * warning quotes the reference up to that index, says how many components
      * the group holds (`count`), and shows the form to write instead, which
      * names the child the index would have selected (`childIdx`), if there is

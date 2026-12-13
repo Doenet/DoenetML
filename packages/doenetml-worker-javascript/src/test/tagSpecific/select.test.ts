@@ -3026,7 +3026,7 @@ describe("Select tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("e1")].stateValues.text,
         ).eq("");
 
-        // An index after the pick that `a1` extends names nothing (D27
+        // An index after the pick that `a1` extends names nothing (NAMES-1.3
         // revised, #2517). The warning tells a component (the texts the
         // macros make) from a string, and blank strings are not counted.
         const warnings = getDiagnosticsByType(core).warnings;

@@ -477,7 +477,7 @@ describe.skipIf(!wasmAvailable)(
             // Unindexed access should not inject repeat-derived names because
             // `<Repeat>` is not the canonical `repeat` component type. Nor
             // does it take an index as a repeat does (tag names are matched
-            // exactly, NAMES-1.1, D51, in the LSP as in the resolver), so its
+            // exactly, NAMES-1.1, in the LSP as in the resolver), so its
             // named descendant is reached without one, as the resolver
             // resolves `$rep.m`.
             {
@@ -1733,7 +1733,7 @@ describe.skipIf(!wasmAvailable)(
             // single-index shorthand would otherwise resurface descendants).
             // After an index into its picks, a select of any number of picks
             // shows one option there, so the names every option declares
-            // with one tag are offered (D27, issue #2455), and a name only
+            // with one tag are offered (NAMES-1.3, issue #2455), and a name only
             // one option declares is not.
             const source = `<select name="sel" numToSelect="2"><option><math name="a">1</math><math name="b">1</math></option><option><math name="a">2</math><text name="b">2</text></option></select>\n$sel[1].`;
             const { adapter } = await createCoreAndAdapter(source);

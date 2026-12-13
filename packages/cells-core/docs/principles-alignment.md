@@ -17,17 +17,17 @@ matter for this core:
 - **More is an error at load.** A reference the DoenetML proves names
   nothing is an error (DIAGNOSTICS-2.7), and so is a reference whose meaning depends
   on the branch shown (CHOICES-1.5). So are an attribute the tag doesn't have
-  (DIAGNOSTICS-2.8), children inside an extend of a value or an object (D71), a
+  (DIAGNOSTICS-2.8), children inside an extend of a value or an object (REFERENCES-1.9), a
   written input where a value is read (REFERENCES-1.3, `e0100`), and a top-level
   comma in a math (LISTS-1.7).
-- **Types are stricter.** A text is never a boolean (D68), and a
-  component becomes only what it stands in as (D69). (A comparison with a
+- **Types are stricter.** A text is never a boolean (VALUES-1.4), and a
+  component becomes only what it stands in as (REFERENCES-2.2). (A comparison with a
   missing operand was made missing too, a rule since reversed: VALUES-1.3.)
 - **Lists.** One `<list>` with a `type` decided at load replaces the typed
   lists (LISTS-1.8). A math is one value, and several values are a list
   (LISTS-1.7). Lists have brackets (LISTS-2.9) and a record of responses (ANSWERS-1.2), and a
   list is set as a whole (ACTIONS-1.4). An index into a list reads one entry
-  (D79), and an index after a property selects entries (D80).
+  (NAMES-1.7), and an index after a property selects entries (NAMES-1.3).
 
 Method: the rule documents' changes since `cf6c3df` were read against the
 code. Every claim marked **[probe]** was checked by loading a document
@@ -50,9 +50,9 @@ probed against, so §2's row 12 and §3's VALUES-1.3 row now conform; §6 says w
 
 ## 1. The short version
 
-The model still fits the principles well where it is built: D79 holds
+The model still fits the principles well where it is built: NAMES-1.7 holds
 with no special code, since a list entry is a row and a cycle is checked
-per entry (ADR 0041, ADR 0012). D80 holds for `coords`, `<m>` shows a
+per entry (ADR 0041, ADR 0012). NAMES-1.3 holds for `coords`, `<m>` shows a
 list with commas (LISTS-1.1), and CHOICES-1.5's names are errors at load, as the
 principle now asks.
 
@@ -88,19 +88,19 @@ and a plain `<mathInput>` refuses one typed (LISTS-1.7).
 
 | # | Written | Shows | The principles want | Where |
 |---|---|---|---|---|
-| 1 | `<text>$n</text>` of `<number>3</number>`; `<text>$b</text>` of a boolean | `name`; `document` (string ids 3 and 1). **New** | `3`; `true` (REFERENCES-2.2, D68.4) | `components/values/text.rs` `plan`: a lone reference is aliased with no type check; `PortType::join` |
-| 2 | `<number>$t</number>` of `<text>7</text>` | `5`, a string id. **New** | `7`; `hello` missing with `i0053` (D69, REFERENCES-2.2) | the same join |
+| 1 | `<text>$n</text>` of `<number>3</number>`; `<text>$b</text>` of a boolean | `name`; `document` (string ids 3 and 1). **New** | `3`; `true` (REFERENCES-2.2, VALUES-1.4) | `components/values/text.rs` `plan`: a lone reference is aliased with no type check; `PortType::join` |
+| 2 | `<number>$t</number>` of `<text>7</text>` | `5`, a string id. **New** | `7`; `hello` missing with `i0053` (REFERENCES-2.2) | the same join |
 | 3 | `<sort><text>b</text><text>a</text></sort>`; with `<number>1</number>` | `7, 8`; `1, 7`. **New** | `a, b`; a mix is `e0076` (LISTS-2.5) | the sort's operands; README says sort is "of numbers", but texts are not refused |
-| 4 | `<boolean>$t</boolean>` of `true`; `<booleanList>true <text>true</text></booleanList>` | `false`; `true, false` | a blank with `w0203`, suggesting `$t = true` (D68.2) | boolean content and list entries |
-| 5 | `<math>$b+1</math>`; `<number>$bi</number>`; `<boolean>$n</boolean>` of 3 | `2`; `1`; `false` | a blank with `w0203` (D47 decisions 3 and 4) | a boolean is a `Num` port |
+| 4 | `<boolean>$t</boolean>` of `true`; `<booleanList>true <text>true</text></booleanList>` | `false`; `true, false` | a blank with `w0203`, suggesting `$t = true` (VALUES-1.4) | boolean content and list entries |
+| 5 | `<math>$b+1</math>`; `<number>$bi</number>`; `<boolean>$n</boolean>` of 3 | `2`; `1`; `false` | a blank with `w0203` (VALUES-1.4) | a boolean is a `Num` port |
 | 6 | `$$f(3)`, `$$f(1,2)`, `$$f($l)` | nothing, no diagnostic. **New** | the value; a list spreads into arguments (LISTS-1.7) | `dast/json.rs` maps the DAST `function` node to `NodeKind::Other`, which `stages/outline/mod.rs` skips |
 | 7 | `$s[1]`, `$s[2]` of a one-pick `<select>` holding `<math>(5,6)</math>` | `(5, 6)`, `＿` | `5`, `6`: an index reaches into the pick (CHOICES-1.8) | the select's index reading; right under LISTS-1.3, changed by CHOICES-1.8 |
-| 8 | `<number extend="$n">5</number>` of 2; `<math extend="$m">+1</math>` of `x`; `<point extend="$P">(3,4)</point>`; `<number extend="$n"><label>L</label></number>` | `5`; `1`; `(3, 4)`; accepted | `e0057`, suggesting `<math>$m+1</math>` or `copy` (D71, REFERENCES-1.9) | children of a value or object extend replace its content |
+| 8 | `<number extend="$n">5</number>` of 2; `<math extend="$m">+1</math>` of `x`; `<point extend="$P">(3,4)</point>`; `<number extend="$n"><label>L</label></number>` | `5`; `1`; `(3, 4)`; accepted | `e0057`, suggesting `<math>$m+1</math>` or `copy` (REFERENCES-1.9) | children of a value or object extend replace its content |
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (LISTS-1.7); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (LISTS-1.6) | ADR 0041 decision 9 (§4) |
 | 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (DIAGNOSTICS-2.7); ADR 0046 itself says a warning | the literal-index path reports nothing |
-| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms to VALUES-1.3**: `false`, `true` | ADR 0046 follows D40, which VALUES-1.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
-| 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REFERENCES-1.3, D46 part 2 item 1) | `<math>`, `<boolean>` and `<point>` already refuse one |
+| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms to VALUES-1.3**: `false`, `true` | ADR 0046 follows VALUES-2.3, which VALUES-1.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
+| 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REFERENCES-1.3, REFERENCES-1.11) | `<math>`, `<boolean>` and `<point>` already refuse one |
 
 Still open from the earlier review, probed again:
 
@@ -123,19 +123,19 @@ answer. "Departs" means a different answer.
 
 | id | status |
 |---|---|
-| D68 | `<boolean extend="$t"/>` is refused (holds). The content form is silent (§2.4). Text from a boolean is refused (`<text extend="$b"/>`, `cells-extend-type-mismatch`) and wrong in content (§2.1) |
-| D69 | Holds where D69 wants `e0065`: a number from a line, an angle from a point. Refused where it allows: `<math extend="$line"/>` (its equation), `<number extend="$t"/>` (missing with `i0053` when not a number), `<angle extend="$t"/>` (D78.3). `<label extend="$m"/>` is refused with two errors that name a `<group>` |
+| REFERENCES-2.2 | `<boolean extend="$t"/>` is refused (holds). The content form is silent (§2.4). Text from a boolean is refused (`<text extend="$b"/>`, `cells-extend-type-mismatch`) and wrong in content (§2.1) |
+| REFERENCES-2.2 | Holds where REFERENCES-2.2 wants `e0065`: a number from a line, an angle from a point. Refused where it allows: `<math extend="$line"/>` (its equation), `<number extend="$t"/>` (missing with `i0053` when not a number), `<angle extend="$t"/>` (REFERENCES-2.2). `<label extend="$m"/>` is refused with two errors that name a `<group>` |
 | VALUES-1.3 | **Holds** (§2.12, §6) |
-| D71 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
+| REFERENCES-1.9 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
 | CHOICES-1.8 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as CHOICES-1.8 says |
 | VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
 | CHOICES-1.5 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is replaced by an error box, not the reader. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
-| D77 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); D77 wants one `e0065` naming `<group>$m</group>` |
-| D78 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
-| D79 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
-| D80 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (D80.2: `w0100`) |
+| REFERENCES-2.2 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); REFERENCES-2.2 wants one `e0065` naming `<group>$m</group>` |
+| REFERENCES-2.2 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
+| NAMES-1.7 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
+| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
 | LISTS-1.7 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (LISTS-1.7 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | LISTS-2.9 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | LISTS-1.8 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where LISTS-1.7 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems`. An empty `<numberList>` inside a `<textList>` is no `e0076` |
@@ -149,7 +149,7 @@ answer. "Departs" means a different answer.
 The rows of the earlier review not named here or in §2 were not probed
 again. They stand as written there: NAMES-1.1, NAMES-1.5, NAMES-2.1, DIAGNOSTICS-2.3,
 DIAGNOSTICS-2.4, VALUES-2.1, INHERITANCE-1.5, INHERITANCE-1.8, INTERACTION-1.3, LISTS-1.3, REFERENCES-1.2 and LISTS-2.4. REFERENCES-1.6 for a
-math is now §2.8: D71 makes those children an error, not an append.
+math is now §2.8: REFERENCES-1.9 makes those children an error, not an append.
 
 Diagnostics that tell an author nothing: a one-pick `<select>` of a
 `<math>` or `<number>` option reports, at load, two infos
@@ -172,7 +172,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 3. **A literal index that names nothing (S; §2.11).** Report `$l[0]` and
    an index past a fixed end, as ADR 0046 already says.
 4. **Children inside a value or object extend (S; §2.8).** `e0057` with
-   D71's suggestions; a `<label>` only on a tag that takes one.
+   REFERENCES-1.9's suggestions; a `<label>` only on a tag that takes one.
 5. **A top-level comma in math (§2.9).** Done: `doenet-e0098` in the
    content of a `<math>`, `<function>`, `<number>`, `<integer>`, `<point>`,
    `<vector>`, `<interval>` and `<mathInput>`, and in a point's or a
@@ -190,7 +190,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
    earlier review sized them.
 9. **CHOICES-1.5 at the reader (S then M).** Replace the reader with an error box, not the choice; then
    index into branches that qualify.
-10. **Messages:** one error for D77 and for `<label extend="$m"/>`; say
+10. **Messages:** one error for REFERENCES-2.2 and for `<label extend="$m"/>`; say
     "a list" where `cells-bad-math` refuses one in math; drop the load-time
     `cells-request-meets-no-inverse` infos; split
     `cells-not-in-interface` into `e0093` and `e0094`.
@@ -200,16 +200,16 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 Each is located, so none misleads: `<list>` (LISTS-1.8), lists in
 brackets and in functions (LISTS-2.9, LISTS-1.7), a list target set as a whole
 (ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (CHOICES-1.8), `$cc` and `$g` bare
-(VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
-`<angle extend="$t"/>` (D78.3), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
+(VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (REFERENCES-2.2),
+`<angle extend="$t"/>` (REFERENCES-2.2), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
 expression, extends of a select or a conditionalContent).
 
 ### 4.3 Decisions first
 
 - **ADR 0046 against DIAGNOSTICS-2.7 and VALUES-1.3.** ADR 0046 made a reference that names
-  nothing a warning and a comparison with a blank false, following D37 and
-  D40; DIAGNOSTICS-2.7 revises the first, and VALUES-1.3 keeps the second. DIAGNOSTICS-2.7 keeps the blank in the reference's
+  nothing a warning and a comparison with a blank false, following VALUES-1.2 and
+  VALUES-2.3; DIAGNOSTICS-2.7 revises the first, and VALUES-1.3 keeps the second. DIAGNOSTICS-2.7 keeps the blank in the reference's
   place (DIAGNOSTICS-2.5), which the core already does, so only the level changes.
   But `DiagnosticKind::Error` here means "the element did not build". An
   error that leaves its element built needs that meaning amended, or a
@@ -313,7 +313,7 @@ is `＿` or empty), `isblank()` on a text, `valueOnBlank` on `<math>`,
 keeps it; on a `<number>`, a NaN from a computation stays), an answer's
 `matchBlanks` (a blank part matches a blank part, and nothing entered
 may credit), a `<text>`, `<math>` or `<number>` alone inside a
-`<boolean>` (a type mix, `w0203`, and `false`, D68), and `hide` as a
+`<boolean>` (a type mix, `w0203`, and `false`, VALUES-1.4), and `hide` as a
 condition (`hide="not $sel"`). `xs` as an attribute of a point or a
 vector loads.
 
@@ -344,7 +344,7 @@ matches blanks between responses and values, not against a written `＿`.
   list loads (§3's ACTIONS-1.4 row; what it sets was not probed).
 
 Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title
-color is the renderer's), and D91's EDIT family, which governs the editor.
+color is the renderer's), and the EDITOR family, which governs the editor.
 
 ### 6.5 What to do
 
@@ -367,8 +367,8 @@ No decision needed:
    non-graphical component, style 1's text color, and a palette that
    restyles from 1; a readable `styleNumber` is left (§6.2).
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
-   keeps the tag, with an error box after it; an error in unrendered content
-   gets an error box at the nearest rendered place.
+   keeps the tag, with an error box after it; an error in unrendered content gets
+   an error box at the nearest rendered place.
 8. **Coverage, left:** `<list type="vector">` (LISTS-2.10), `xs` as a property of a
    vector and a point (D65 item 10).
 

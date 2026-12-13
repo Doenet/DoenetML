@@ -9,10 +9,9 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A tag made from a collection keeps the collection's kind (LISTS-1.3, D64),
- * a tag that makes its own content is made only from its own kind (D48
- * decision 2), and what an index into a `<conditionalContent>` or an
- * iteration holds is type-checked at load (REFERENCES-2.2, D36). Each is decided when
+ * A tag made from a collection keeps the collection's kind (LISTS-1.3, REFERENCES-2.2),
+ * a tag that makes its own content is made only from its own kind (COPIES-2.4), and what an index into a `<conditionalContent>` or an
+ * iteration holds is type-checked at load (REFERENCES-2.2). Each is decided when
  * the document loads, so it is the same live and after a reload (DIAGNOSTICS-2.6,
  * DIAGNOSTICS-1.1).
  */
@@ -83,7 +82,7 @@ async function load(doenetML: string) {
 
 const repeat = `<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat>`;
 
-describe("A <group> made from a collection is an error at load (D64, #2649) @group4", () => {
+describe("A <group> made from a collection is an error at load (REFERENCES-2.2, #2649) @group4", () => {
     const collections: [string, string, string][] = [
         ["a repeat", repeat, "repeat"],
         [
@@ -454,7 +453,7 @@ describe("A <group> made from one component that isn't a composite is an error a
 
     // Left as they were: another composite, a property, and a reference
     // that names nothing or an error, each reported by its own message if at
-    // all. (An item of a `<collect>` is one component, `e0065`, D77 item 2.)
+    // all. (An item of a `<collect>` is one component, `e0065`, REFERENCES-2.2.)
     const unchanged: [string, string, string[]][] = [
         [
             "a module",
@@ -490,7 +489,7 @@ describe("A <group> made from one component that isn't a composite is an error a
     }
 
     it(
-        "a group made from a group with children written inside is unchanged (D71)",
+        "a group made from a group with children written inside is unchanged (REFERENCES-1.9)",
         { tags: ["internal"] },
         async () => {
             const d = await load(
@@ -573,7 +572,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             "math",
         ],
         // an index into a `<collect>`, `<sort>` or `<shuffle>` picks one
-        // component (D77 item 2)
+        // component (REFERENCES-2.2)
         [
             "an entry of a collect",
             `<group name="h" hide><math>3</math><math>1</math></group><collect name="c" componentType="math" from="$h"/>`,
@@ -730,7 +729,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
     );
 });
 
-describe("A tag that makes its own content is made only from its own kind (D48 decision 2, #2594) @group4", () => {
+describe("A tag that makes its own content is made only from its own kind (COPIES-2.4, #2594) @group4", () => {
     const ownContent: [string, string, string, string][] = [
         [
             "a repeat from a number",

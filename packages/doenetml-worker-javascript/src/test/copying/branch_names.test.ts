@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * never changes type with the active branch; otherwise it is an error at
  * load, shown in the reference's place, bare or as a tag (`doenet-e0093`,
  * CHOICES-1.5). A mix of types is an error, bare or as a tag, with one code
- * (`doenet-e0094`, REFERENCES-1.1, D36, CHOICES-1.5; #2781 decision 1). Integer, number and
+ * (`doenet-e0094`, REFERENCES-1.1, REFERENCES-2.2, CHOICES-1.5; #2781 decision 1). Integer, number and
  * math are one type (LISTS-2.5; #2781 decision 2).
  */
 async function setUp(doenetML: string) {
@@ -242,7 +242,7 @@ describe(
 
         it("on a tag, a name that can be absent is missing while no case is active, as the case comes and goes", async () => {
             // The tag is missing while no case is active, and is made again
-            // when one is (D37, #2454).
+            // when one is (VALUES-1.2, #2454).
             const { text, toggle, diagnostics } = await setUp(`
 <conditionalContent name="cc">
     <case condition="$b"><number name="x">1</number></case>
@@ -1142,7 +1142,7 @@ describe(
             }
 
             // with no else, it can be absent, so is missing while no case is
-            // active (D37)
+            // active (VALUES-1.2)
             const noElse = await setUp(
                 doenetML(`<number extend="$x.value"/>`).replace(
                     `<else><number name="x">2.5</number></else>`,

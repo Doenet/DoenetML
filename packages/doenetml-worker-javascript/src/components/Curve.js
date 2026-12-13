@@ -47,7 +47,7 @@ export default class Curve extends GraphicalComponent {
         );
     }
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
     static styleOverrideCategories = ["line", "fill"];

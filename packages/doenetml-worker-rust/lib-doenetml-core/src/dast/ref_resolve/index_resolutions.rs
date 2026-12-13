@@ -44,7 +44,7 @@ pub const REFERENCE_ELEMENT: &str = "_copy";
 /// The attribute of a [`REFERENCE_ELEMENT`] written as a tag, giving the tag.
 pub const CREATE_COMPONENT_OF_TYPE_ATTRIBUTE: &str = "_createComponentOfType";
 
-/// What an index after a node selects among (D27, NAMES-1.3).
+/// What an index after a node selects among (NAMES-1.3).
 ///
 /// An index selects among the instances a component produces: the entries of a list,
 /// the iterations of a repeat, the picks of a select. It never selects among the

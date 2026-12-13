@@ -1278,7 +1278,7 @@ impl ComponentType {
     }
 
     /// Whether a component of the type is an input: shown where it is
-    /// written, never read as its value there (D46 part 2 item 1), where
+    /// written, never read as its value there (REFERENCES-1.11), where
     /// a reference to it is its value (REFERENCES-1.3).
     pub fn is_input(self) -> bool {
         self.response().is_some()
@@ -1646,7 +1646,7 @@ mod tests {
         // section's full number and title as text. 41: ADR 0062 added
         // `is_step`, for a step of a cascade, which aggregates its scores.
         // 44: ADR 0064 added `ref_kind`, `not_a_boolean` and `type_mix`, for
-        // a `<boolean>` of a number or a text, a type mix (D47, D68). 45:
+        // a `<boolean>` of a number or a text, a type mix (VALUES-1.4). 45:
         // ADR 0072 added `entry_number`, a list's entry read as a number, a
         // math cell evaluated.
         // ADR 0074 added `source_text`, a sequence's letters or math as
@@ -1654,7 +1654,7 @@ mod tests {
         // ADR 0075 added `children_joined`, a label's text as a value.
         // ADR 0077 added `place_among`, a choice's place among its input's.
         // ADR 0076 added `boolean_as_number`, for a boolean among an
-        // operator's operands (D47).
+        // operator's operands (VALUES-1.4).
         // ADR 0083 added `equation_value`, a line's equation that is a
         // math value, read in the tick.
         // ADR 0088 added `set_formula_binds`, the variables a function's
@@ -1687,7 +1687,7 @@ mod tests {
         // `valueOnBlank` (VALUES-2.5) added `math_shape`, a math's `valueOnBlank` reading whether
         // its expression is a number or one reference to a math, and
         // `lone_element`, a boolean reading a lone value element as a type
-        // mix (D68).
+        // mix (VALUES-1.4).
         // ADR 0108 added `items_count`, the count of a repeat's or a
         // collect's items a `<count>` adds.
         const PLAN_CTX_METHODS: usize = 65;

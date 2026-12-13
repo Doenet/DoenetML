@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 
 /**
  * What a property or an index after a `<select>` or `<conditionalContent>`
- * reaches in its options or cases (#2452, D40 decision 5 as narrowed by LISTS-1.3;
+ * reaches in its options or cases (#2452, LISTS-2.4 as narrowed by LISTS-1.3;
  * #2520 items 1–6). The warnings decided at load are decided from every
  * option or case, so they are the same whatever is picked or shown, and
  * after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
@@ -80,7 +80,7 @@ async function setup(doenetML: string) {
     };
 }
 
-describe("A property some of a collection's items lack (#2452, D40)", () => {
+describe("A property some of a collection's items lack (#2452, LISTS-2.4)", () => {
     it("a case and an else holding a math and a text: a warning at load, a blank where it is lacking", async () => {
         const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math name="m">x</math></case><else><text>hi</text></else></conditionalContent>

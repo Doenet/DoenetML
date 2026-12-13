@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 /**
  * The collection conformance matrix (#2712 item 1): every source of several
  * things × every behavior, each cell a small piece of DoenetML and what the
- * principles (LISTS-1.3..5, REFERENCES-2.2, LISTS-2.5, D64, DIAGNOSTICS-2.7, D77, LISTS-1.7, LISTS-2.9) say it gives.
+ * principles (LISTS-1.3..5, REFERENCES-2.2, LISTS-2.5, DIAGNOSTICS-2.7, LISTS-1.7, LISTS-2.9) say it gives.
  *
  * How to read it:
  * - A **source** (a column) is a collection: a `<list>` of values or of
@@ -62,7 +62,7 @@ type Source = {
     isProperty?: boolean;
     /** An item is a wrapper (an iteration or a pick), not a component. */
     itemIsWrapper?: boolean;
-    /** A scalar tag of it with one item or none, where REFERENCES-2.2 (D36) decides
+    /** A scalar tag of it with one item or none, where REFERENCES-2.2 decides
      * it: `e0064` for a `<repeat>`, `<collect>` or `<sequence>` at any
      * count ("a composite the DoenetML does not guarantee stands for one
      * component"), and the item for a `<sort>` or `<shuffle>` holding one
@@ -290,7 +290,7 @@ function sortedItems(type: ItemType, items: string[]): string[] | null {
 /** Whether items of this type stand in as maths: a function takes them as
  * arguments, and brackets in a `<math>` hold them (LISTS-1.7, LISTS-2.9). A text
  * is read as a math (REFERENCES-2.2: math, number and text among each other); a
- * boolean is not a math (D47 decision 3), so it is a type mismatch there
+ * boolean is not a math (VALUES-1.4), so it is a type mismatch there
  * (`w0203`). */
 function isMathLike(type: ItemType) {
     return type !== "boolean";
@@ -398,7 +398,7 @@ function collectionCells({
 
     // spreading into a function (LISTS-1.7): its items are the arguments,
     // as written out; `<evaluate input>` agrees. A boolean isn't a value a
-    // function takes (D47 decision 3, `w0203`); a text is read as a math
+    // function takes (VALUES-1.4, `w0203`); a text is read as a math
     // (REFERENCES-2.2, `isMathLike`).
     if (n >= 2) {
         const f = `$f${n}`;
@@ -511,7 +511,7 @@ function collectionCells({
     }
 
     // extend and copy (REFERENCES-1.9, COPIES-1.1): the same items. A `<list>` made from it
-    // holds its items (D64, "a list made from a collection whose items all
+    // holds its items (REFERENCES-2.2, "a list made from a collection whose items all
     // match its entry type")
     cells.push({
         row: "extend",
@@ -567,7 +567,7 @@ function collectionCells({
             codes: [],
         });
     } else {
-        // a boolean in a math is a type mismatch (D47)
+        // a boolean in a math is a type mismatch (VALUES-1.4)
         cells.push({
             row: "brackets ($s)",
             doenetML: `<math name="tuple_${id}">(${ref})</math>`,
@@ -577,7 +577,7 @@ function collectionCells({
     }
 
     // a list in a math outside brackets is a type mismatch, for every count
-    // (LISTS-1.7, D47; done by PR F of #2509, `listsInMathAtLoad.ts`)
+    // (LISTS-1.7, VALUES-1.4; done by PR F of #2509, `listsInMathAtLoad.ts`)
     cells.push({
         row: "in a math outside brackets ($s + 1)",
         doenetML: `<math name="op_${id}">${ref} + 1</math>`,
@@ -593,7 +593,7 @@ function collectionCells({
         codes: ["doenet-w0203"],
     });
 
-    // the load-time count (REFERENCES-2.2, D36): a scalar tag of several is
+    // the load-time count (REFERENCES-2.2): a scalar tag of several is
     // `e0064`. With one item or none, REFERENCES-2.2 decides it by the tag
     // (`scalarOfFew`); for a list of one or none the principles don't say.
     if (n >= 2 || source.scalarOfFew === "e0064") {
@@ -633,7 +633,7 @@ function collectionCells({
         });
     }
 
-    // a group made from it is `e0065` (D64, D77 item 2)
+    // a group made from it is `e0065` (REFERENCES-2.2)
     cells.push({
         row: "<group extend>",
         doenetML: `<p name="grp_${id}"><group extend="${ref}"/></p>`,
@@ -664,9 +664,9 @@ function itemCells({
     const isTuple = type === "point" || type === "vector";
 
     // an index after it reaches an entry of its value; a scalar has none
-    // (D-index table, D80 item 2: `w0100`, "this value has no entries"),
+    // (D-index table, NAMES-1.3: `w0100`, "this value has no entries"),
     // which the DoenetML proves, so it is to be an error (DIAGNOSTICS-2.7).
-    // Whether an interval's value has entries isn't decided (D27 names
+    // Whether an interval's value has entries isn't decided (NAMES-1.3 names
     // tuples, vectors, matrices and lists), so it isn't checked.
     if (type !== "interval") {
         cells.push({
@@ -766,9 +766,8 @@ function itemCells({
         text: (items) => item(items),
         codes: [],
     });
-    // a group from one component that isn't a composite is `e0065` (D77
-    // item 2: "`$ml[1]` gives one component"); from an iteration or a pick
-    // it is allowed (D64, D77 "Unchanged")
+    // a group from one component that isn't a composite is `e0065` (REFERENCES-2.2: "`$ml[1]` gives one component"); from an iteration or a pick
+    // it is allowed (REFERENCES-2.2 "Unchanged")
     cells.push({
         row: "<group extend>",
         doenetML: `<p name="igrp_${id}"><group extend="${ref}"/></p>`,
@@ -811,8 +810,8 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
 
 /**
  * The principles each row checks, its test's tags. Rows whose comments name
- * only decisions (brackets, LISTS-2.9; a group made from it, D64/D77; an index
- * after an item, D80; the type check beside another type, LISTS-2.5) are left
+ * only decisions (brackets, LISTS-2.9; a group made from it, REFERENCES-2.2; an index
+ * after an item, NAMES-1.3; the type check beside another type, LISTS-2.5) are left
  * untagged. The rows of a collection and of an index into one (`itemCells`)
  * share some names, so they are kept apart.
  */

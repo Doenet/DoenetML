@@ -154,11 +154,11 @@ export default class Select extends CompositeComponent {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["numToSelect", "withReplacement"];
     // Adding an `<option>` to a `copyWithState` of it is an error, as it
     // would change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static choiceChildTypes = ["option"];
 
     static includeBlankStringChildren = true;
@@ -852,7 +852,7 @@ export default class Select extends CompositeComponent {
                 // What made the pick, for the warning of an index after it.
                 // An index after the pick passes to its content when that is
                 // one component, and otherwise names nothing, as the resolver
-                // decides from its children (D27, NAMES-1.3,
+                // decides from its children (NAMES-1.3,
                 // `IndexKind::of_content`).
                 attributes: {
                     _instanceOf: instanceOfAttribute(component.componentType),

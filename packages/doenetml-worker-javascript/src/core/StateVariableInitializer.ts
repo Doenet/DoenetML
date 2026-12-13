@@ -1646,7 +1646,7 @@ export async function initializeStateVariable({
 /**
  * The type a reference to a public variable whose class declares none
  * makes (`shadowingInstructions.createComponentOfType`): the one decided
- * from the DoenetML when the document loaded (TYPES-1.1, D52;
+ * from the DoenetML when the document loaded (TYPES-1.1, TYPES-2.1;
  * `doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`), for an array
  * one type for every entry or the type of each. A type the DoenetML doesn't
  * decide stays unset: a reference that reads it is an error at load
@@ -2462,7 +2462,7 @@ export async function arrayEntryNamesFromPropIndex({
     watch?: { owner: number; isCurrent: () => boolean };
     /**
      * Whether the reference reads an index after a property whose value has
-     * entries (a math or a list) as an index into that value (D80): a copy
+     * entries (a math or a list) as an index into that value (NAMES-1.3): a copy
      * does, a step at a time (`indexAfterPropertyChainOf` in
      * `utils/propertyChain.js`), so such
      * an index names no variable here and is not reported. Any other reader
@@ -2552,7 +2552,7 @@ export async function arrayEntryNamesFromPropIndex({
         }
 
         // An index into the value selects its entries, as a bare index does:
-        // `$m.value[1]` is `$m[1]` (D27).
+        // `$m.value[1]` is `$m[1]` (NAMES-1.3).
         const indexAsProp = component.constructor.variableForIndexAsProp;
         if (
             varName === "value" &&
@@ -2565,8 +2565,8 @@ export async function arrayEntryNamesFromPropIndex({
             stateVarObj = component.state[indexAsProp];
         }
 
-        // An index past the dimensions of an array names nothing (D27,
-        // "Values with entries"): `$P[1][1]` of a point, whose coordinates
+        // An index past the dimensions of an array names nothing (NAMES-1.3):
+        // `$P[1][1]` of a point, whose coordinates
         // have no entries, as `$M[1][2][3]` of a matrix and `$P.xs[1][1]`.
         // It is reported, as an index into a scalar is (`$m[1]` of
         // `<math>5</math>`), where it used to be dropped. That includes an
@@ -2630,14 +2630,14 @@ export async function arrayEntryNamesFromPropIndex({
             // are those left after its prefix (`returnEntryDimensions`):
             // `$line.point1[2][1]` and `$f.maximumLocations[1][1]` name
             // nothing, as `$line.points[1][2][1]` does, where each
-            // `arrayVarNameFromPropIndex` dropped the extra index (D27,
+            // `arrayVarNameFromPropIndex` dropped the extra index (NAMES-1.3,
             // NAMES-1.3, #2478).
             //
             // That includes an entry that a property of its own name stands
             // for (an alias: `x` for `x1`, `selectedValue` for
             // `selectedValue1`), which arrives here as the entry's name: an
             // index after it selects the entries of that entry's value, never
-            // the array's other entries (D80, superseding #2518's record that
+            // the array's other entries (NAMES-1.3, superseding #2518's record that
             // `$P.x[2]` is `x2`). An entry with no dimensions left whose
             // type has entries (`selectedValue` of a choice holding
             // `(7,8)`) names no variable and is not reported, for a copy,
@@ -2673,7 +2673,7 @@ export async function arrayEntryNamesFromPropIndex({
             holdsEntries(stateVarObj, varName)
         ) {
             // An index after a property whose value has entries selects them
-            // (D80): `$P.coords[1]` is entry 1 of the math `$P.coords`
+            // (NAMES-1.3): `$P.coords[1]` is entry 1 of the math `$P.coords`
             // gives, and `$a.submittedResponse[2]` entry 2 of the list it
             // gives, read by the copy a step at a time.
             newVarNames.push(INDEX_NAMES_NOTHING);

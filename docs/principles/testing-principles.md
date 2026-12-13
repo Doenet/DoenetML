@@ -240,7 +240,7 @@ including components added later:
    public property equals what it was before. ADR 0016 and 0017 already propose declaring
    interactive props per component. Putting that flag in the schema makes this sweep exact.
 5. **Every component: diagnostics depend only on the source** (if ADR 0013 is adopted).
-6. **Every single-use child (REFERENCES-1.7, D25).** For each component with a `<label>`, `<title>`,
+6. **Every single-use child (REFERENCES-1.7).** For each component with a `<label>`, `<title>`,
    `<caption>` or `<shortDescription>` child group:
    - writing two of them uses the last;
    - adding one inside an `extend` or `copy` replaces the source's.
@@ -312,7 +312,7 @@ both cores through the `HeadlessCore` interface (§2.4), one Vitest test per cas
 with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
-(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth. CI runs them in a job of its own, "Principle cases (both cores)".
+(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth, REFERENCES the seventeenth. CI runs them in a job of its own, "Principle cases (both cores)". EDITOR, the eighteenth family folded, has no case file: its principles are about the editor, which the runner (it drives the cores) can't check. Its examples are tests in the editor's own suite, `packages/lsp-tools/test/editor-principles.test.ts`, run through the language server's tools with the Rust name resolver, tagged with the same `principle()` (from `packages/lsp-tools/test/principle.ts`, which reads the worker's registry), with `it.fails` and the issue where the editor differs today. The registry test checks the `principle()` calls in `packages/lsp-tools` too.
 
 The same rules apply when a family's examples become cases, and again when the existing tests are
 converted to the cells core:
@@ -372,7 +372,7 @@ converted to the cells core:
 ## 4. Suggested order of work
 
 1. Fix B1 and B2 in [decisions.md](decisions.md). They break a Tier 1 guarantee today.
-2. Settle D2; INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (D3 and LISTS-1.5 are done: #2367, #2368. D1 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
+2. Settle D2; INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (COPIES-1.1 and LISTS-1.5 are done: #2367, #2368. COPIES-1.6 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
    doenet.org; its fix is #2365. These decide what the Tier 1 author model says.
 3. Add `registry.ts`, the tags and the `principle()` helper. Tag the principle-stating files.
    Change the parity scripts to report by principle.

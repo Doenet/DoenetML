@@ -288,7 +288,7 @@ describe("Repeats whose template is one point @group4", () => {
         "a drag through an index into a scalar entry is refused, as of a list outside",
         { tags: ["internal"] },
         async () => {
-            // `$x[2]` and `$x[1]` of `3` name nothing (D27, #2438), as `$l2[2][2]`
+            // `$x[2]` and `$x[1]` of `3` name nothing (NAMES-1.3, #2438), as `$l2[2][2]`
             // and `$l2[2][1]` do outside a repeat, so the point is blank and a
             // drag of it writes nothing: it no longer lengthens the entry.
             const doenetML = `
@@ -803,7 +803,7 @@ describe("Repeats whose template is one point @group4", () => {
                 // a point of one coordinate keeps the composite (#2221)
                 repeatName: "r2",
             });
-            // a coordinate a point does not have is missing (D37), read of each
+            // a coordinate a point does not have is missing (VALUES-1.2), read of each
             // point by a repeat over `r` (`$r.y` was nothing of every point, LISTS-1.3;
             // a property after a repeat is its own, LISTS-2.3)
             expect(result).toMatchObject({

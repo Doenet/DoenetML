@@ -74,7 +74,7 @@ export default class Collect extends CompositeComponent {
         attributes.componentType = {
             createComponentOfType: "text",
             description: "Component type of descendants to collect.",
-            // A tag name, matched exactly (NAMES-1.1, D62); one written in
+            // A tag name, matched exactly (NAMES-1.1); one written in
             // another case is corrected at load, with `doenet-w0197`, for
             // now (`correctAttributeNameCase` in `convertNormalizedDast.ts`).
             valueNamesComponentType: true,
@@ -313,7 +313,7 @@ export default class Collect extends CompositeComponent {
                 if (dependencyValues.componentTypeAttr !== null) {
                     const cType =
                         dependencyValues.componentTypeAttr.stateValues.value;
-                    // Matched exactly, as a tag is (NAMES-1.1, D62). One written
+                    // Matched exactly, as a tag is (NAMES-1.1). One written
                     // in another case was corrected at load, with a warning;
                     // one that comes from a value that can change is not, and
                     // gets the suggestion.

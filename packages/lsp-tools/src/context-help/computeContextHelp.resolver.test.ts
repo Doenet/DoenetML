@@ -9,6 +9,7 @@
  * so these tests stay browser-worker-free.
  */
 import { describe, expect, it } from "vitest";
+import { principle } from "../../test/principle";
 import { AutoCompleter } from "../auto-completer";
 import { RustResolverAdapter } from "../auto-completer/rust-resolver-adapter";
 import type { ResolverCore } from "../auto-completer/rust-resolver-adapter";
@@ -117,36 +118,40 @@ describe("computeContextHelp — resolver-backed takesIndex semantics", () => {
         expect(help).toEqual({ kind: "none" });
     });
 
-    it("resolves a 3-part chain with a leading bracket index ($rep[1].myPoint.x)", async () => {
-        // Companion to the takesIndex-block tests: with `[1]` supplying the
-        // index, the same chain resolves all the way through to a property
-        // of `<point>` (`x`).  Confirms the resolver path produces the help
-        // the JS-only fallback couldn't (and that we don't regress it while
-        // tightening the unindexed case).  `point.x` is the canonical
-        // multi-part-chain shape the PR changeset advertises.
-        const source = `<repeatForSequence name="rep" from="1" to="3"><point name="myPoint">(1,2)</point></repeatForSequence>\n$rep[1].myPoint.x`;
-        const completer = await buildCompleterWithAdapter(source, {
-            // Tell the mock resolver it lands on <point>; the adapter
-            // matches by source position and exposes its properties.
-            resolveResult: {
-                nodeIdx: 1, // point (repeatForSequence is 0, point is 1)
-                nodesInResolvedPath: [0, 1],
-                unresolvedPath: null,
-                originalPath: [{ name: "rep" }, { name: "myPoint" }],
-            },
-            takesIndexComponentTypes: new Set(["repeatForSequence"]),
-        });
-        const help = await computeContextHelp(completer, source.length);
-        // `x` is a point property; the chain renders with the authored
-        // bracket index preserved.
-        expect(help).toMatchObject({
-            kind: "property",
-            elementName: "point",
-        });
-        if (help.kind === "property") {
-            expect(help.propertyName.toLowerCase()).toBe("x");
-        }
-    });
+    it(
+        "resolves a 3-part chain with a leading bracket index ($rep[1].myPoint.x)",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // Companion to the takesIndex-block tests: with `[1]` supplying the
+            // index, the same chain resolves all the way through to a property
+            // of `<point>` (`x`).  Confirms the resolver path produces the help
+            // the JS-only fallback couldn't (and that we don't regress it while
+            // tightening the unindexed case).  `point.x` is the canonical
+            // multi-part-chain shape the PR changeset advertises.
+            const source = `<repeatForSequence name="rep" from="1" to="3"><point name="myPoint">(1,2)</point></repeatForSequence>\n$rep[1].myPoint.x`;
+            const completer = await buildCompleterWithAdapter(source, {
+                // Tell the mock resolver it lands on <point>; the adapter
+                // matches by source position and exposes its properties.
+                resolveResult: {
+                    nodeIdx: 1, // point (repeatForSequence is 0, point is 1)
+                    nodesInResolvedPath: [0, 1],
+                    unresolvedPath: null,
+                    originalPath: [{ name: "rep" }, { name: "myPoint" }],
+                },
+                takesIndexComponentTypes: new Set(["repeatForSequence"]),
+            });
+            const help = await computeContextHelp(completer, source.length);
+            // `x` is a point property; the chain renders with the authored
+            // bracket index preserved.
+            expect(help).toMatchObject({
+                kind: "property",
+                elementName: "point",
+            });
+            if (help.kind === "property") {
+                expect(help.propertyName.toLowerCase()).toBe("x");
+            }
+        },
+    );
 
     it("treats $rep[1].myPoint.x as one unit: identical help on every segment", async () => {
         // The whole macro is one reference, so placing the cursor on `rep`,
@@ -179,41 +184,45 @@ describe("computeContextHelp — resolver-backed takesIndex semantics", () => {
         });
     });
 
-    it("resolves $r[1].v to the repeat's valueName binding with derivedFrom", async () => {
-        // `$r[1].v` is the most subtle case in the resolver-backed set:
-        // the adapter chops the last segment so the resolver only walks
-        // `["r"]`, landing on the `<repeatForSequence>` (the resolved part
-        // HAS an index, so the takesIndex-with-index branch of
-        // `_resolveRefMemberContainer` runs and augments
-        // `visibleDescendantNames` with the repeat's `valueName`/`indexName`).
-        // The help layer then needs to know `v` is a derived-repeat binding
-        // — `getNamedDescendant` misses it (no `name="v"` anywhere) and
-        // `findSchemaProperty(repeatForSequence, "v")` misses it too.  The
-        // derived-repeat-on-container fallback recovers the help so the
-        // panel agrees with the autocomplete dropdown that offered `.v`.
-        const source = `<repeatForSequence name="r" from="1" to="5" valueName="v"><p><math name="myMath" simplify>2$v</math></p></repeatForSequence>\n$r[1].v`;
-        const completer = await buildCompleterWithAdapter(source, {
-            resolveResult: {
-                nodeIdx: 0, // repeatForSequence (the only takesIndex composite)
-                nodesInResolvedPath: [0],
-                unresolvedPath: null,
-                originalPath: [{ name: "r" }],
-            },
-            takesIndexComponentTypes: new Set(["repeatForSequence"]),
-        });
-        const help = await computeContextHelp(completer, source.length);
-        expect(help).toMatchObject({
-            kind: "refName",
-            refName: "v",
-            displayPath: "r[1].v",
-            targetElementName: "repeatForSequence",
-            derivedFrom: {
-                role: "valueName",
-                ownerElementName: "repeatForSequence",
-                ownerLine: 1,
-            },
-        });
-    });
+    it(
+        "resolves $r[1].v to the repeat's valueName binding with derivedFrom",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // `$r[1].v` is the most subtle case in the resolver-backed set:
+            // the adapter chops the last segment so the resolver only walks
+            // `["r"]`, landing on the `<repeatForSequence>` (the resolved part
+            // HAS an index, so the takesIndex-with-index branch of
+            // `_resolveRefMemberContainer` runs and augments
+            // `visibleDescendantNames` with the repeat's `valueName`/`indexName`).
+            // The help layer then needs to know `v` is a derived-repeat binding
+            // — `getNamedDescendant` misses it (no `name="v"` anywhere) and
+            // `findSchemaProperty(repeatForSequence, "v")` misses it too.  The
+            // derived-repeat-on-container fallback recovers the help so the
+            // panel agrees with the autocomplete dropdown that offered `.v`.
+            const source = `<repeatForSequence name="r" from="1" to="5" valueName="v"><p><math name="myMath" simplify>2$v</math></p></repeatForSequence>\n$r[1].v`;
+            const completer = await buildCompleterWithAdapter(source, {
+                resolveResult: {
+                    nodeIdx: 0, // repeatForSequence (the only takesIndex composite)
+                    nodesInResolvedPath: [0],
+                    unresolvedPath: null,
+                    originalPath: [{ name: "r" }],
+                },
+                takesIndexComponentTypes: new Set(["repeatForSequence"]),
+            });
+            const help = await computeContextHelp(completer, source.length);
+            expect(help).toMatchObject({
+                kind: "refName",
+                refName: "v",
+                displayPath: "r[1].v",
+                targetElementName: "repeatForSequence",
+                derivedFrom: {
+                    role: "valueName",
+                    ownerElementName: "repeatForSequence",
+                    ownerLine: 1,
+                },
+            });
+        },
+    );
 
     it("returns NONE when option branches resolve the same descendant name to different component types", async () => {
         // Heterogeneous wrapper branches: `<option><math name="t">` and
@@ -242,35 +251,39 @@ describe("computeContextHelp — resolver-backed takesIndex semantics", () => {
         expect(help).toEqual({ kind: "none" });
     });
 
-    it("resolves $vector.head.x via the indexAliases chase (issue #1180)", async () => {
-        // `head` is an array state variable on `<vector>` with
-        // `indexAliases: [["x","y","z"]]` (Vector.js:1730). The runtime
-        // resolver can't walk through `head` as a named descendant (it's a
-        // state variable, not an element), so the resolver returns
-        // `unresolvedPath: ["head"]` with the vector as the partially
-        // resolved node. The help layer then chases `x` against the alias
-        // table for dim 0 and surfaces an `arrayEntry` payload.
-        const source = `<vector name="v" />\n$v.head.x`;
-        const completer = await buildCompleterWithAdapter(source, {
-            resolveResult: {
-                nodeIdx: 0, // <vector>; "head" is reported as unresolved
-                nodesInResolvedPath: [0],
-                unresolvedPath: [{ name: "head" }],
-                originalPath: [{ name: "v" }, { name: "head" }],
-            },
-        });
-        const help = await computeContextHelp(completer, source.length);
-        expect(help).toMatchObject({
-            kind: "arrayEntry",
-            elementName: "vector",
-            arrayName: "head",
-            aliasPath: ["x"],
-            displayTail: "head.x",
-        });
-        if (help.kind === "arrayEntry") {
-            expect(help.description).toBeTruthy();
-        }
-    });
+    it(
+        "resolves $vector.head.x via the indexAliases chase (issue #1180)",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // `head` is an array state variable on `<vector>` with
+            // `indexAliases: [["x","y","z"]]` (Vector.js:1730). The runtime
+            // resolver can't walk through `head` as a named descendant (it's a
+            // state variable, not an element), so the resolver returns
+            // `unresolvedPath: ["head"]` with the vector as the partially
+            // resolved node. The help layer then chases `x` against the alias
+            // table for dim 0 and surfaces an `arrayEntry` payload.
+            const source = `<vector name="v" />\n$v.head.x`;
+            const completer = await buildCompleterWithAdapter(source, {
+                resolveResult: {
+                    nodeIdx: 0, // <vector>; "head" is reported as unresolved
+                    nodesInResolvedPath: [0],
+                    unresolvedPath: [{ name: "head" }],
+                    originalPath: [{ name: "v" }, { name: "head" }],
+                },
+            });
+            const help = await computeContextHelp(completer, source.length);
+            expect(help).toMatchObject({
+                kind: "arrayEntry",
+                elementName: "vector",
+                arrayName: "head",
+                aliasPath: ["x"],
+                displayTail: "head.x",
+            });
+            if (help.kind === "arrayEntry") {
+                expect(help.description).toBeTruthy();
+            }
+        },
+    );
 
     it("resolves $line.points[1].x via the indexAliases chase (issue #1180)", async () => {
         // `points` is a 2-dim array on `<line>` with
@@ -406,70 +419,82 @@ describe("computeContextHelp — resolver-backed takesIndex semantics", () => {
         expect(help).toEqual({ kind: "unsupportedRefChain" });
     });
 
-    it("resolves $s[1].t on a <select> whose option branches each declare the same descendant name", async () => {
-        // A `<select>` that picks two, whose `<option>` branches each
-        // declare `<text name="t">`. Every option declares it with one tag
-        // (`sharedBranchNames`), so "t" lands in `visibleDescendantNames` —
-        // but `getNamedDescendant` on the `<select>` returns null because
-        // "t" isn't uniquely addressable. The branch fallback in
-        // `resolveRefMemberDescendantHelp` (`branchDeclarations`) returns
-        // the first option's declaration, which shares its tag with the
-        // others, so it yields the right help payload.
-        // Closes #1179.
-        const help = async (attrs: string) => {
-            const source = `<select name="s"${attrs}><option><text name="t">a</text></option><option><text name="t">b</text></option></select>\n$s[1].t`;
-            const completer = await buildCompleterWithAdapter(source, {
-                resolveResult: {
-                    nodeIdx: 0, // <select>
-                    nodesInResolvedPath: [0],
-                    unresolvedPath: null,
-                    originalPath: [{ name: "s" }],
-                },
-                takesIndexComponentTypes: new Set(["select"]),
+    it(
+        "resolves $s[1].t on a <select> whose option branches each declare the same descendant name",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // A `<select>` that picks two, whose `<option>` branches each
+            // declare `<text name="t">`. Every option declares it with one tag
+            // (`sharedBranchNames`), so "t" lands in `visibleDescendantNames` —
+            // but `getNamedDescendant` on the `<select>` returns null because
+            // "t" isn't uniquely addressable. The branch fallback in
+            // `resolveRefMemberDescendantHelp` (`branchDeclarations`) returns
+            // the first option's declaration, which shares its tag with the
+            // others, so it yields the right help payload.
+            // Closes #1179.
+            const help = async (attrs: string) => {
+                const source = `<select name="s"${attrs}><option><text name="t">a</text></option><option><text name="t">b</text></option></select>\n$s[1].t`;
+                const completer = await buildCompleterWithAdapter(source, {
+                    resolveResult: {
+                        nodeIdx: 0, // <select>
+                        nodesInResolvedPath: [0],
+                        unresolvedPath: null,
+                        originalPath: [{ name: "s" }],
+                    },
+                    takesIndexComponentTypes: new Set(["select"]),
+                });
+                return computeContextHelp(completer, source.length);
+            };
+            expect(await help(' numToSelect="2"')).toMatchObject({
+                kind: "refName",
+                refName: "t",
+                displayPath: "s[1].t",
+                targetElementName: "text",
             });
-            return computeContextHelp(completer, source.length);
-        };
-        expect(await help(' numToSelect="2"')).toMatchObject({
-            kind: "refName",
-            refName: "t",
-            displayPath: "s[1].t",
-            targetElementName: "text",
-        });
-        // A `<select>` that picks one is not a collection (CHOICES-1.8): `$s[1]`
-        // reaches into what the pick holds, so `.t` is not the option's `t`
-        // (`$s.t` is), and no help is given for it.
-        expect(await help("")).toEqual({ kind: "none" });
-    });
+            // A `<select>` that picks one is not a collection (CHOICES-1.8): `$s[1]`
+            // reaches into what the pick holds, so `.t` is not the option's `t`
+            // (`$s.t` is), and no help is given for it.
+            expect(await help("")).toEqual({ kind: "none" });
+        },
+    );
 });
 
 describe("computeContextHelp — unresolved bare references (resolver-backed)", () => {
-    it("reports notFound when the resolver definitively finds no referent (NoReferent)", async () => {
-        const source = `<math name="m">x</math>\n$bad`;
-        const completer = await buildCompleterWithAdapter(source, {
-            resolveError: "NoReferent",
-        });
-        const help = await computeContextHelp(completer, source.length);
-        expect(help).toEqual({
-            kind: "unresolvedRef",
-            displayPath: "bad",
-            reason: "notFound",
-        });
-    });
+    it(
+        "reports notFound when the resolver definitively finds no referent (NoReferent)",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            const source = `<math name="m">x</math>\n$bad`;
+            const completer = await buildCompleterWithAdapter(source, {
+                resolveError: "NoReferent",
+            });
+            const help = await computeContextHelp(completer, source.length);
+            expect(help).toEqual({
+                kind: "unresolvedRef",
+                displayPath: "bad",
+                reason: "notFound",
+            });
+        },
+    );
 
-    it("reports multiple when the resolver finds an ambiguous referent (NonUniqueReferent)", async () => {
-        // Two elements named `dup`, so the AST walk can't pick one and the
-        // resolver reports the ambiguity authoritatively.
-        const source = `<math name="dup">x</math><math name="dup">y</math>\n$dup`;
-        const completer = await buildCompleterWithAdapter(source, {
-            resolveError: "NonUniqueReferent",
-        });
-        const help = await computeContextHelp(completer, source.length);
-        expect(help).toEqual({
-            kind: "unresolvedRef",
-            displayPath: "dup",
-            reason: "multiple",
-        });
-    });
+    it(
+        "reports multiple when the resolver finds an ambiguous referent (NonUniqueReferent)",
+        { tags: principle("EDITOR-2.3") },
+        async () => {
+            // Two elements named `dup`, so the AST walk can't pick one and the
+            // resolver reports the ambiguity authoritatively.
+            const source = `<math name="dup">x</math><math name="dup">y</math>\n$dup`;
+            const completer = await buildCompleterWithAdapter(source, {
+                resolveError: "NonUniqueReferent",
+            });
+            const help = await computeContextHelp(completer, source.length);
+            expect(help).toEqual({
+                kind: "unresolvedRef",
+                displayPath: "dup",
+                reason: "multiple",
+            });
+        },
+    );
 
     it("stays indeterminate for an unrecognized resolver error rather than over-claiming", async () => {
         const source = `<math name="m">x</math>\n$bad`;

@@ -14,11 +14,11 @@ vi.mock("hyperformula");
 
 /**
  * The leftovers of #2672 (#2677, PR 68 of #2509): stand-ins read through
- * composites (D69), a number made from a text in content (REFERENCES-2.2, VALUES-1.2),
+ * composites (REFERENCES-2.2), a number made from a text in content (REFERENCES-2.2, VALUES-1.2),
  * writing back through an angle and a number made from a text (INTERACTION-1.1), the
- * diagnostics of an extend given children (D71, DIAGNOSTICS-2.1), an unlinked copy of
+ * diagnostics of an extend given children (REFERENCES-1.9, DIAGNOSTICS-2.1), an unlinked copy of
  * a text as a number, children written on a copy of a value or an object
- * (D78 decision 2), and an angle made from a text (D78 decision 3, in
+ * (COPIES-1.10), and an angle made from a text (REFERENCES-2.2, in
  * `value_pairs.test.ts`).
  */
 async function load(doenetML: string) {
@@ -92,7 +92,7 @@ async function load(doenetML: string) {
 
 const LINE = `<line through="(0,0) (1,2)"/>`;
 
-describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4", () => {
+describe("A stand-in is judged through a composite (REFERENCES-2.2, #2677 item 1) @group4", () => {
     const throughComposites: [string, string, string][] = [
         [
             "a <conditionalContent>",
@@ -174,7 +174,7 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
 });
 
 describe(
-    "A text in content (D68, REFERENCES-2.2) @group4",
+    "A text in content (VALUES-1.4, REFERENCES-2.2) @group4",
     { tags: principle("REFERENCES-2.2") },
     () => {
         it(
@@ -212,7 +212,7 @@ describe(
                 expect(await d.text("p")).eq("＿");
                 // Several children are one `<math>` (the sugar), which reads the
                 // text as math (`hello + 1`): a `NaN` from what is written, as
-                // `<number>x + 1</number>` is (D40), not missing.
+                // `<number>x + 1</number>` is (VALUES-2.3), not missing.
                 expect(await d.stateValue("n3", "value")).eqls(NaN);
                 expect(await d.stateValue("n3", "valueMissing")).eq(false);
 
@@ -239,7 +239,7 @@ describe(
 `);
                 expect(d.diagnostics()).eqls([]);
                 expect(await d.stateValue("n", "value")).eq(5);
-                // a NaN from what is written stays NaN, not missing (D40)
+                // a NaN from what is written stays NaN, not missing (VALUES-2.3)
                 expect(await d.stateValue("x", "value")).eqls(NaN);
                 expect(await d.stateValue("x", "valueMissing")).eq(false);
                 expect(await d.stateValue("c", "value")).eq(1);
@@ -248,7 +248,7 @@ describe(
     },
 );
 
-describe("What stands in as more than a text is not one (D69, #2677 item 4) @group4", () => {
+describe("What stands in as more than a text is not one (REFERENCES-2.2, #2677 item 4) @group4", () => {
     for (const [what, source, tag] of [
         ["an <ion>", `<ion name="x" symbol="Cl"/>`, "ion"],
         ["an <m>", `<m name="x">x</m>`, "m"],
@@ -359,9 +359,9 @@ describe(
     },
 );
 
-describe("The diagnostics of an extend given children (D71, DIAGNOSTICS-2.1) @group4", () => {
+describe("The diagnostics of an extend given children (REFERENCES-1.9, DIAGNOSTICS-2.1) @group4", () => {
     it(
-        "a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, D71 item 8)",
+        "a list's extend given children is reported once, as the list holding the reference and them is (#2677 item 7, REFERENCES-1.9)",
         { tags: principle("DIAGNOSTICS-2.1") },
         async () => {
             const d = await load(`
@@ -459,7 +459,7 @@ describe("The diagnostics of an extend given children (D71, DIAGNOSTICS-2.1) @gr
     );
 
     it(
-        "a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (D71 item 8)",
+        "a list's extend given a reference keeps what is written an entry of its own, as the list holding both does (REFERENCES-1.9)",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -532,7 +532,7 @@ describe("An unlinked copy of a text as a number follows what the text holds (CO
     );
 });
 
-describe("Children written on a copy of a value or an object replace its content (D78 decision 2, #2677 item 12) @group4", () => {
+describe("Children written on a copy of a value or an object replace its content (COPIES-1.10, #2677 item 12) @group4", () => {
     it("of values", { tags: ["internal"] }, async () => {
         const d = await load(`
 <number name="n">2</number>
@@ -557,7 +557,7 @@ describe("Children written on a copy of a value or an object replace its content
         expect(await d.stateValue("tc", "value")).eq("there");
         expect(await d.stateValue("bc", "value")).eq(false);
         expect(await d.stateValue("sc", "value")).eq(5);
-        // a list's entries are added after its source's (D71 item 8)
+        // a list's entries are added after its source's (REFERENCES-1.9)
         expect(
             (await d.stateValue("mlc", "maths")).map((m: any) => m.tree),
         ).eqls([1, 2, 3]);

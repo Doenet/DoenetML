@@ -9,7 +9,7 @@ import { MISSING_TEXT } from "./missing";
 
 /**
  * The text of one child: nothing when it is hidden, and a blank when it is
- * missing (`valueMissing`, D37), as it is drawn, whatever the value its type
+ * missing (`valueMissing`, VALUES-1.2), as it is drawn, whatever the value its type
  * holds then (`NaN`, `""`, `(0, 0)`).
  */
 export function textFromComponent(component: any): string {

@@ -310,7 +310,7 @@ pub enum SymKind {
     },
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
-    /// (D69): `0 = a x + b y + c`, as the current core writes it, the
+    /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
     /// blank where the points are not two. One-way.
     LineEquation,
     /// The number in input 0 as an expression: what a choice's stand-in
@@ -352,7 +352,7 @@ pub enum SymKind {
     /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
     /// literals such as `1e3` or `Infinity`), else the missing value: a
     /// `<number>` of a text, a number list's text entry (REFERENCES-2.2, ADR 0064
-    /// §3; D69: a text that is no number is missing). Reads the strings and
+    /// §3; REFERENCES-2.2: a text that is no number is missing). Reads the strings and
     /// makes none.
     TextAsNumber,
     /// The expression the text of input 0 (a string id) is, read as math

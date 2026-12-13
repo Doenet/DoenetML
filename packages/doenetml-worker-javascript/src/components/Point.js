@@ -57,7 +57,7 @@ export default class Point extends GraphicalComponent {
     static componentType = "point";
 
     // Missing while what it holds is only references that name nothing, or
-    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
     static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["marker"];
 
@@ -82,7 +82,7 @@ export default class Point extends GraphicalComponent {
 
     // The attributes that give what its content gives, before it (VALUES-2.6,
     // D67): on a copy, children written replace them with the source's
-    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
 
@@ -571,7 +571,7 @@ export default class Point extends GraphicalComponent {
         // Whether it holds only references that name nothing, as its
         // children or its `coords` (`center="$nothing"`), which makes a shape
         // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
-        // D40), and makes the point itself missing
+        // VALUES-2.3), and makes the point itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where they give a coordinate `x`, `y` and `z` don't: the point is
         // missing only when a coordinate it uses is (VALUES-2.6, #2596). An `xs`,
