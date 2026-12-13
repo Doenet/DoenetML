@@ -6,7 +6,7 @@ import { codedDiagnostic } from "../utils/diagnostics";
 
 export default class Matrix extends MathComponent {
     static componentType = "matrix";
-    // An object, not a value, though built on `<math>` (D46).
+    // An object, not a value, though built on `<math>` (LISTS-2.5).
     static isValue = false;
 
     /**

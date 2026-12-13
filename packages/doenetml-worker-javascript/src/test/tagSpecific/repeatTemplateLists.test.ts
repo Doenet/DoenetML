@@ -154,7 +154,7 @@ describe("Repeat templates that are one value @group3", async () => {
             pindexed: "42 2 x² + 2 b2 false (2, 2)",
             pprop: "2 3",
             // every point's, read by a repeat over `rp`: `$rp.x` was each
-            // point's (D41); a property after a repeat is its own (D59)
+            // point's (LISTS-1.3); a property after a repeat is its own (LISTS-2.3)
             pacross: "1, 2, 3",
             nacross: "6",
             pref: "x² + 2 + 1, 2 x² + 2 + 2, 3 x² + 2 + 3",

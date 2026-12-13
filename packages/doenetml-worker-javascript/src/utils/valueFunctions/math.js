@@ -149,7 +149,7 @@ export function mathExpressionWithCodes({
 /**
  * How many endpoints the content has when it is written as an interval with
  * more than two, which the parser can't read (`[1, 2, 7)`, and `[$l, 7)` of
- * a list of two, whose items are written there, D82): brackets of two
+ * a list of two, whose items are written there, LISTS-2.9): brackets of two
  * kinds, `(` with `]` or `[` with `)`, around the whole content, holding
  * three or more values. `null` for anything else. The content is a blank
  * then, which `doenet-w0225` reports (VALUES-1.2).
@@ -217,7 +217,7 @@ export function mathValueFromCodes({
     }
 
     // A child that is a list with no entries has the value `["list"]` and
-    // gives no items to the brackets around it (D82). Taken out before the
+    // gives no items to the brackets around it (LISTS-2.9). Taken out before the
     // lists are merged into the containers around them, which would leave
     // `($l, 7)` of an empty `l` a tuple of one.
     // (`tree` is read once: it can be a new object at each read)

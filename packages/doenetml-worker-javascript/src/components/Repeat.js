@@ -30,12 +30,12 @@ import {
 export default class Repeat extends CompositeComponent {
     static componentType = "repeat";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     // Its replacements are a list, whatever its `asList`, which says only
     // how they are shown: in a `<math>` its iterations are separate entries
-    // (D82, LISTS-1.1).
+    // (LISTS-2.9, LISTS-1.1).
     static replacementsAreAList = true;
 
     static componentDocs = {
@@ -325,7 +325,7 @@ export default class Repeat extends CompositeComponent {
             },
         };
 
-        // The number of items, its iterations (LISTS-2.3, D41 decision 2).
+        // The number of items, its iterations (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numIterates",
             count: (numIterates) => numIterates ?? 0,
@@ -1099,7 +1099,7 @@ async function addAndLinkAliasComponents(
     // copied: the value's references name the wrapper itself, the
     // `<group>` (an iteration, a pick and a case are groups too) or the one
     // a reference to it stands for, so that a name after the value is
-    // resolved in it (`$d.P`, D44 decision 6).
+    // resolved in it (`$d.P`, REPEATS-2.1).
     const sourceIdx = sourcesChildIndices[iter];
     const wrapperIdx =
         typeof sourceIdx === "number"
@@ -1177,7 +1177,7 @@ async function addAndLinkAliasComponents(
         }
         const valueComponentIdx = nComponents++;
         valueComponentIdxByName[name] = valueComponentIdx;
-        // `type`, when written, types every item (D44 decision 4): a
+        // `type`, when written, types every item (REPEATS-2.1): a
         // `<number>` item of `type="math"` is a math, as `<math
         // extend="$n"/>` is, and a math of `type="number"` a number.
         const madeAs = valueTypeWritten(component, components, sourceIdx);
@@ -1328,7 +1328,7 @@ const NUMERIC_TYPES = ["math", "number", "integer"];
  * The tag the value of the item `sourceIdx` of the `<repeat>` `component`
  * is made as, when its `type` is written as `math` or `number` and the
  * item is a value of another of the types integer, number and math (one
- * type, D44 decision 3): `type` types every item (D44 decision 4).
+ * type, LISTS-2.5): `type` types every item (REPEATS-2.1).
  * `undefined` otherwise, when the item is copied as it is.
  */
 function valueTypeWritten(component, components, sourceIdx) {

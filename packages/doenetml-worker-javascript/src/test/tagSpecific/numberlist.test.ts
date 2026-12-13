@@ -582,7 +582,7 @@ describe("NumberList tag tests @group4", async () => {
         { tags: ["internal"] },
         async () => {
             // a math whose value is a list is computed: a written one would be
-            // `doenet-e0098` (D81)
+            // `doenet-e0098` (LISTS-1.7)
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <convertSetToList name="m">{1,2,3,4,5}</convertSetToList>
@@ -706,7 +706,7 @@ describe("NumberList tag tests @group4", async () => {
                 name: "nl2",
                 numbers: [4, 1, 2, 3, 5, 1, 2, 3],
                 pName: "p2",
-                // the hidden child is not drawn, but keeps its place (D29)
+                // the hidden child is not drawn, but keeps its place (LISTS-1.5)
                 // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "4, 1, 2, 3",
             });
@@ -1223,7 +1223,7 @@ describe("NumberList tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("pLatex")].stateValues
                 .text,
         ).eq("Latex: 7, -8");
-        // A list's text and LaTeX are not properties of its own (D59):
+        // A list's text and LaTeX are not properties of its own (LISTS-2.3):
         // `$nl.text` and `$nl.latex` name nothing.
         expect(
             stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,

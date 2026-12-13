@@ -425,7 +425,7 @@ export const PROPERTIES_READ: [string, string[]][] = [
         "mathList",
         [
             // (its `text` and `latex` are its entries', which name nothing
-            // after it, D59)
+            // after it, LISTS-2.3)
             "numComponents",
             "displayDigits",
             "displayDecimals",

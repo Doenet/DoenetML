@@ -678,7 +678,7 @@ describe("Conditional content tag tests @group2", async () => {
         const { warnings, errors } = getDiagnosticsByType(core);
         // `d` is no name of the document, so it is a property. Every case
         // holds several components, so a property after `cc` names nothing
-        // whichever is shown, a warning at load (D41 decision 3,
+        // whichever is shown, a warning at load (LISTS-2.4,
         // `doenet-w0191`). Each message names the container as the
         // reference does (`cc2`, a copy of `cc`).
         expect(warnings.map((w) => w.message)).eqls([

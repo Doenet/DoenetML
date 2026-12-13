@@ -28,7 +28,7 @@ spot:
   marked by a class flag (`holdsItems`) in place of
   today's hand-written exceptions. A set of definitions or actions is many things, as a
   container's children are, so adding the written ones is the same rule. The flag doesn't change
-  the tag's D46 kind; what an `extend` takes stays as D71 says;
+  the tag's kind (LISTS-2.5); what an `extend` takes stays as D71 says;
 - the link to x itself is cut, so later changes to x do not reach the copy, and the copy's
   changes do not reach x.
 

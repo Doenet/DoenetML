@@ -1134,8 +1134,8 @@ describe("RepeatForSequence tag tests @group3", async () => {
             );
             // The repeat is a list of its points (`RepeatPointList.js`),
             // which the math reads in brackets as a tuple of
-            // vectors (D82); outside brackets it would be a mismatch
-            // (D81 item 5).
+            // vectors (LISTS-2.9); outside brackets it would be a mismatch
+            // (LISTS-1.7).
             const value =
                 stateVariables[await resolvePathToNodeIdx("math1")].stateValues
                     .value.tree;

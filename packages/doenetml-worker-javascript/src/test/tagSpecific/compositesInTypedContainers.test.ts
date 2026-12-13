@@ -50,8 +50,8 @@ describe("Content-transparent composites inside typed containers @group2", () =>
 
     // A `<repeat>`, `<repeatForSequence>` or `<collect>` of several is a list,
     // and a list in a math outside brackets is a type mismatch, the blank
-    // with `doenet-w0203` (F decisions 1, D81 item 5); in brackets it expands
-    // to its items (D82), which is what these tests guard.
+    // with `doenet-w0203` (F decisions 1, LISTS-1.7); in brackets it expands
+    // to its items (LISTS-2.9), which is what these tests guard.
 
     /** The numbers a `<numberList>` expands to. */
     async function numbersOf(doenetML: string, name: string) {

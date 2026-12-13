@@ -96,7 +96,7 @@ fn values_with_entries_compare_by_the_lattice() {
     }
 }
 
-/// A math is one value (D81): one written as several, separated by commas
+/// A math is one value (LISTS-1.7): one written as several, separated by commas
 /// outside brackets, is `doenet-e0098`, not a list told apart from a tuple.
 #[test]
 fn a_math_is_no_list() {
@@ -148,7 +148,7 @@ fn ast(doc: &Document, name: &str) -> String {
 /// `normalizeMathExpression`).
 #[test]
 fn create_vectors_and_intervals_normalize_the_value() {
-    // One value, a set, holding each kind of tuple (D81: a math is one
+    // One value, a set, holding each kind of tuple (LISTS-1.7: a math is one
     // value, so the shapes are in braces, not a list).
     let src = "{(1,2,3),(4,5),[6,7],(8,9],[10,11)}";
     let mut doc = loads(&format!(

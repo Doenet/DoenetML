@@ -75,7 +75,7 @@ describe("An index after a property @group4", async () => {
     const TABLE: [string, string][] = [
         ["$P.coords[1]", "3"],
         ["$P.coords[2]", "4"],
-        // through a list entry (D59) and through an extend of the point
+        // through a list entry (LISTS-2.3) and through an extend of the point
         ["$pl[2].coords[1]", "5"],
         ["$l.points[1].coords[2]", "8"],
         ["$Q.coords[1]", "3"],

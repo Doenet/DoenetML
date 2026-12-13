@@ -139,7 +139,7 @@ export default class Select extends CompositeComponent {
 
     static componentType = "select";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     static componentDocs = {
@@ -771,7 +771,7 @@ export default class Select extends CompositeComponent {
             },
         };
 
-        // The number of items, its picks (LISTS-2.3, D41 decision 2).
+        // The number of items, its picks (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "selectedIndices",
         });

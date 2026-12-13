@@ -179,7 +179,7 @@ impl Core {
     }
 
     /// Parse math text typed into math input `input`: a list where it is a
-    /// `<mathInput list>` (D81 item 3), else one value.
+    /// `<mathInput list>` (LISTS-1.7), else one value.
     pub fn parse_math_for(&mut self, input: u32, text: &str) -> Result<f64, JsError> {
         if (input as usize) >= self.doc.n_components() {
             return Err(JsError::new("no such component"));

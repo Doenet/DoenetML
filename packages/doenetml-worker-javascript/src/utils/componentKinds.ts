@@ -1,11 +1,11 @@
 /**
- * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (LISTS-2.5, D46
- * part 2): every component an author writes is of one of three kinds.
+ * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (LISTS-2.5):
+ * every component an author writes is of one of three kinds.
  *
  * - **A value** stands for a value: `<math>`, `<number>`, `<integer>`,
  *   `<text>`, `<boolean>`, the tags built on them (`<sum>`, `<latex>`), and
  *   the inputs, which stand for what they hold. Its type is the value's, with
- *   integer, number and math one type (D44 decision 3): `math`, `text` or
+ *   integer, number and math one type (LISTS-2.5): `math`, `text` or
  *   `boolean`. An input is of the kind and type of what a reference to it is
  *   (`staticValueReferenceTarget`): a `<matrixInput>` is a `math`, as `$mi`
  *   of one is a `<math>`, and a `<subsetOfRealsInput>`, holding a

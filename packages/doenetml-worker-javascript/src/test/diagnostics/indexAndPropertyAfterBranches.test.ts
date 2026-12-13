@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 
 /**
  * What a property or an index after a `<select>` or `<conditionalContent>`
- * reaches in its options or cases (#2452, D40 decision 5 as narrowed by D41;
+ * reaches in its options or cases (#2452, D40 decision 5 as narrowed by LISTS-1.3;
  * #2520 items 1–6). The warnings decided at load are decided from every
  * option or case, so they are the same whatever is picked or shown, and
  * after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
@@ -118,7 +118,7 @@ describe("A property some of a collection's items lack (#2452, D40)", () => {
         expect(d.diagnostics()).eqls(expected);
     });
 
-    it("the picks of a select that picks several: a property after it names nothing (D59)", async () => {
+    it("the picks of a select that picks several: a property after it names nothing (LISTS-2.3)", async () => {
         // It was each pick's, with a blank for the text (`[x, ＿] [x, hi]`,
         // `w0192`): a property after a collection is the collection's own.
         const d =
@@ -207,7 +207,7 @@ describe("A property some of a collection's items lack (#2452, D40)", () => {
 <select name="s" numToSelect="2"><option>$m</option><option>$t</option></select>
 <p name="p">[$cc1.x]</p>`);
         // Each case is a wrapper of several, so a property after it names
-        // nothing (D41 decision 3, `w0191` at load) rather than being
+        // nothing (LISTS-2.4, `w0191` at load) rather than being
         // partly held; the options' types are not read from what their
         // references name.
         expect(d.codes()).eqls(["warning doenet-w0191"]);
@@ -248,7 +248,7 @@ describe("Options or cases that hold one component and several (#2520 item 1)", 
 
     it("an index and a property after a select names the options holding several", async () => {
         // A property right after a select that picks several is its own
-        // (D59, `w0200`); after an index into the picks it passes into what
+        // (LISTS-2.3, `w0200`); after an index into the picks it passes into what
         // the pick holds, decided from every option.
         const d =
             await setup(`<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point><point>(5,6)</point></option><option>hi <math>4</math></option></select>
@@ -272,7 +272,7 @@ describe("Options or cases that hold one component and several (#2520 item 1)", 
             await setup(`<select name="s" numToSelect="2"><option><point>(3,4)</point><point>(5,6)</point></option><option><point>(3,4)</point><point>(5,6)</point></option></select>
 <select name="t" numToSelect="2"><option><point>(3,4)</point></option><option><point>(5,6)</point></option></select>
 <p name="p">[$s[1].x] [$t[1][2]] [$t[1].x]</p>`);
-        // A property after a pick of several names nothing (D41 decision 3):
+        // A property after a pick of several names nothing (LISTS-2.4):
         // decided at load from every option, one warning, nothing more
         // when the document runs.
         expect(d.diagnostics().map((x: any) => x.message)).eqls([
@@ -452,7 +452,7 @@ describe("An index after options or cases that hold several, decided at load (Do
     });
 });
 
-describe("A property after a wrapper of several names nothing (D41 decision 3)", () => {
+describe("A property after a wrapper of several names nothing (LISTS-2.4)", () => {
     it("a group: a warning naming a child that has it, the group's own settings stay its own", async () => {
         const d =
             await setup(`<group name="g"><point name="A">(1,2)</point><point>(3,4)</point></group>
@@ -538,7 +538,7 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
 <group name="g3"><mathList>1 2</mathList></group>
 <p name="p">[$g1.x] [$g2.x] [$g3.value]</p>`);
         // `$g3.value` was the list's entries (`[12]`): the group stands for
-        // the list, after which a property is its own (D59, `w0200`).
+        // the list, after which a property is its own (LISTS-2.3, `w0200`).
         expect(await d.text()).eq("[＿] [＿] [＿]");
         expect(d.codes().sort()).eqls([
             "warning doenet-w0193",
@@ -554,7 +554,7 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
 <group name="e" extend="$r[1]"/>
 <p name="p">[$r[1].x] [$r.x] [$e.x] [$r[1].hide] [$r1[1].x] [$r1.x]</p>`);
         // `$r.x` and `$r1.x` were each iteration's (`[＿, ＿]`, `[1, 2]`):
-        // a property after a repeat is its own (D59, `w0200`).
+        // a property after a repeat is its own (LISTS-2.3, `w0200`).
         expect(await d.text()).eq("[＿] [＿] [＿] [false] [1] [＿]");
         const messages = d.diagnostics().map((x: any) => x.message);
         expect(messages).toContain(
@@ -597,7 +597,7 @@ describe("A property after a wrapper of several names nothing (D41 decision 3)",
         "suggests an index after a repeat, or a select that picks several, and the name after it works",
         { tags: principle("DIAGNOSTICS-2.3") },
         async () => {
-            // A property after a repeat or a select of several is its own (D59),
+            // A property after a repeat or a select of several is its own (LISTS-2.3),
             // so the warning suggests an index (`w0200`); the suggested index
             // and a name after it reach one item (DIAGNOSTICS-2.3). (It suggested
             // `$r.P.x`, every item's `P`, before.)

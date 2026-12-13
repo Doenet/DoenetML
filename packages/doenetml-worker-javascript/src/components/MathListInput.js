@@ -4,8 +4,7 @@ import { convertValueToMathExpression } from "@doenet/utils";
 import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberDisplay";
 
 /**
- * `<mathInput list>`: a math input whose value is a list of maths (D81 item
- * 3, #2709 item 2). `list` is a literal attribute, so whether an input is one
+ * `<mathInput list>`: a math input whose value is a list of maths (LISTS-1.7, #2709 item 2). `list` is a literal attribute, so whether an input is one
  * is decided when the document loads (TYPES-2.1): a `<mathInput list>` is made
  * this class (`utils/dast/listInputsAtLoad.ts`), marked as written as
  * `<mathInput>` (`doenetAttributes.writtenAs`), so messages name
@@ -56,7 +55,7 @@ export default class MathListInput extends MathInput {
         // entry through where it comes from; a `<sequence>`, `<collect>` or
         // fixed list takes none. A list that refuses makes the input snap
         // back (INTERACTION-1.7). (A list of one item never takes the whole list as
-        // its item, a math holding several values, D81.)
+        // its item, a math holding several values, LISTS-1.7.)
         const value = stateVariableDefinitions.value;
         const valueDependencies = value.returnDependencies;
         value.returnDependencies = function (args) {
@@ -94,7 +93,7 @@ export default class MathListInput extends MathInput {
             const listContent = bound?.stateValues.listContent;
             // Bound to a math that is one value (`bindValueTo="$m"` of
             // `<math name="m">1</math>`), several items would make it hold
-            // a list, which a math can't (D81): the input snaps back
+            // a list, which a math can't (LISTS-1.7): the input snaps back
             // (INTERACTION-1.7), as `<updateValue target="$m">` given several values
             // can't apply (ACTIONS-1.4). Its own content takes any count.
             if (

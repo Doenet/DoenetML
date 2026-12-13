@@ -105,7 +105,7 @@ macro_rules! value_list {
                 }
                 alternate_names {
                     numValues: numComponents,
-                    // A `<list>`'s count (D46 part 1, item 10).
+                    // A `<list>`'s count (LISTS-1.8).
                     numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
@@ -143,7 +143,7 @@ value_list! {
 value_list! {
     /// `<mathList>`: its entries are expressions, `maths` (`math1`, ...),
     /// each piece of text one a write may change. A `<tupleList>` is one
-    /// (D46 part 1, item 11).
+    /// (LISTS-2.8).
     math_list: "mathList" | "tupleList", maths, math of Math,
     over_value: OverValueMathList,
 }

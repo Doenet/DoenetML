@@ -692,7 +692,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
             // value (#2416): of an image (`y`), through a composite (`w`, a
             // `<collect>`, read at an index), and with one given (`z`). (This
             // read a `<collect>`'s `maxNumber`, `null` for no limit, which is an
-            // attribute and not a property, D41 decision 2.)
+            // attribute and not a property, LISTS-2.3.)
             const {
                 text,
                 warnings,
@@ -1251,7 +1251,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <p name="p">[<mathList>$l[5] 2</mathList>][<numberList>$nl[5] 2</numberList>][<textList>$tl[5] x</textList>][<mathList>$noMath[$two] 2</mathList>][<numberList>0 $r.x 9</numberList>][<mathList><math extend="$noMath[$two]"/> 2</mathList>][<numberList><number>$noMath[$two]</number> 2</numberList>]</p>
     `);
         expect(text).eq("[＿, 2][＿, 2][＿, x][＿, 2][0, ＿, 9][＿, 2][＿, 2]");
-        // `$r.x` names nothing: a property after a repeat is its own (D59)
+        // `$r.x` names nothing: a property after a repeat is its own (LISTS-2.3)
         expect(warnings.map((w) => w.code).sort()).eqls(["doenet-w0200"]);
     });
 
@@ -1888,7 +1888,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 
     it("gives a property computed from each entry's value the blank for a blank entry", async () => {
         // The `y` of every entry, read by a repeat over the list (`$pl.y`
-        // names nothing, as a property after a list is its own, D59), is a
+        // names nothing, as a property after a list is its own, LISTS-2.3), is a
         // blank for a blank point, not the `0` of its second coordinate.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -2233,12 +2233,12 @@ describe("A value computed from a missing input (D40) @group2", () => {
                 ["p", "p2", "pOld"],
             );
             // the list's text read as a text, and each entry's LaTeX: a list's
-            // text and LaTeX are not properties of its own (D59), so
+            // text and LaTeX are not properties of its own (LISTS-2.3), so
             // `$nl.text` and `$ml.latex` name nothing
             expect(texts.p).eq("[1, ＿, 3][true, ＿][a, ＿][1, ＿, 3][＿]");
             expect(texts.pOld).eq("[＿][＿]");
-            // each entry's by index: `$ml.matrixSize` was every entry's (D41); a
-            // property after a list is its own (D59)
+            // each entry's by index: `$ml.matrixSize` was every entry's (LISTS-1.3); a
+            // property after a list is its own (LISTS-2.3)
             expect(texts.p2).eq("[1, 1][＿][1, 1]");
         },
     );
@@ -2351,8 +2351,8 @@ describe("A value computed from a missing input (D40) @group2", () => {
         // Only the image whose aspect ratio held null when the copy was
         // made gives nothing; a reload decides it by image, not for all.
         // Copied per item by a repeat over the collect: `$c.aspectRatio`
-        // was each image's (D41); a property after a collect is its own
-        // (D59).
+        // was each image's (LISTS-1.3); a property after a collect is its own
+        // (LISTS-2.3).
         const doenetML = `
     <graph name="gr"><image source="./a.png" name="ia"/><image source="./b.png" name="ib" aspectRatio="2"/></graph>
     <mathInput name="mi" bindValueTo="$ia.aspectRatio"/>
@@ -2493,8 +2493,8 @@ describe("Missing content read by a math and a list (#2516, #2525) @group2", () 
 
     it("reads the blank entries of a property of every entry, by a repeat, while they are blank", async () => {
         // `$pl.y` read the y of every entry, as a list whose blank entries
-        // were marked (D41, #2525); a property after a list is the list's
-        // own (D59), so it names nothing, and every entry's is read by a
+        // were marked (LISTS-1.3, #2525); a property after a list is the list's
+        // own (LISTS-2.3), so it names nothing, and every entry's is read by a
         // repeat over the list
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

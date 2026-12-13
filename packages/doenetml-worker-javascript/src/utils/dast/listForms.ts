@@ -639,7 +639,7 @@ export function decideListForms({
     /**
      * The type of the values a `<sort>` or `<shuffle>` reorders, if one.
      * One with none (`<sort/>`) is a list of maths, as an empty `<list>`
-     * with no `type` is (D83), so it gives a `<math>` no items between
+     * with no `type` is (LISTS-2.8), so it gives a `<math>` no items between
      * brackets: `{<sort/>, 7}` is `{7}`, as `{$s, 7}` is.
      */
     function reorderedType(component: SerializedComponent): string | null {

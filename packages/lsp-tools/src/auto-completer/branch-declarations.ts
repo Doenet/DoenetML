@@ -423,7 +423,7 @@ function alike(compared: Compared[]): boolean {
 }
 
 /**
- * Integer, number and math are one type (D44 decision 3), for a name a
+ * Integer, number and math are one type (LISTS-2.5), for a name a
  * branch declares as one and another as another (#2781 decision 2) as for
  * the items of collections: the key they are compared under, mirroring
  * `valueTypeKey` in `typeChangeAtLoad.ts`.

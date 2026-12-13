@@ -291,7 +291,7 @@ impl Document {
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is
-    /// one value (D81 item 3; a `<mathInput list>` takes a list).
+    /// one value (LISTS-1.7; a `<mathInput list>` takes a list).
     pub fn parse_math(&mut self, text: &str) -> std::result::Result<f64, String> {
         if crate::components::one_value::comma_outside_brackets(text) {
             return Err(format!(
@@ -303,8 +303,7 @@ impl Document {
     }
 
     /// Parse math text typed into math input `input`: a list where the
-    /// input is a `<mathInput list>`, whose value is a list of maths (D81
-    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    /// input is a `<mathInput list>`, whose value is a list of maths (LISTS-1.7), else one value, as [`parse_math`](Self::parse_math).
     pub fn parse_math_for(
         &mut self,
         input: CompIdx,

@@ -499,7 +499,7 @@ export default function checkEquality({
                 // A lone value never matches a set, even a set of one
                 // (ANSWERS-1.6): braces can't mean grouping, so `{x}` is a set of
                 // one, distinct from `x`. (Round, square and angle brackets
-                // around one value group it, so `(x)` is `x`, D82.)
+                // around one value group it, so `(x)` is `x`, LISTS-2.9.)
                 return { fraction_equal: 0 };
             }
             // Sets compare as sets: order doesn't matter, and by default

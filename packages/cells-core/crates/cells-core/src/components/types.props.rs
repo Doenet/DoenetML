@@ -753,7 +753,7 @@ impl ComponentType {
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
             ],
-            // How many items it holds (D46 part 2).
+            // How many items it holds (LISTS-2.5).
             ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],

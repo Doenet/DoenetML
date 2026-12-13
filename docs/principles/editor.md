@@ -51,7 +51,7 @@ module-attribute allowlist (#1154) and alias tables; it doesn't read the load-ti
 - "Not supported" is never the answer for valid DoenetML.
 - On a list (a list tag, `<sort>`, `<shuffle>`, `<collect>`, a `<repeat>`'s items), help names
   its item type, written or inferred: "a list of points". There is no property for it: the type
-  is literal and fixed at load (TYPES-2.5, D83), so it isn't a value DoenetML reads (decided
+  is literal and fixed at load (TYPES-2.5, LISTS-2.8), so it isn't a value DoenetML reads (decided
   December 2026).
 
 Known violations: a chain of more than two parts the resolver can't walk, such as one through a

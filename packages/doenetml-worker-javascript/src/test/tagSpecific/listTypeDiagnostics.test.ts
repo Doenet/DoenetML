@@ -358,7 +358,7 @@ describe("list type diagnostics @group3", async () => {
             expect(await typeOf(name), name).eq("_error");
         }
         // an empty `<list>` written in a list of atoms takes its kind, an
-        // empty collection (D46 part 1 item 16's amendment, #2735)
+        // empty collection (LISTS-1.8, #2735)
         expect(await typeOf("l5")).eq("list");
         expect(diagnostics.warnings).eqls([]);
     });
@@ -584,8 +584,7 @@ describe("list type diagnostics @group3", async () => {
         "a collection of numbers in one case and of maths in another is one type, of maths (#2731 item 14)",
         { tags: principle("CHOICES-1.5") },
         async () => {
-            // Integer, number and math are one type (D44 decision 3, D83 item
-            // 1), so "a collection of T" (CHOICES-1.5) matches:
+            // Integer, number and math are one type (LISTS-2.5, LISTS-2.8), so "a collection of T" (CHOICES-1.5) matches:
             // no error, and the items are the widest present, maths.
             for (const [shown, items, first] of [
                 ["true", "1, 2", "1"],
@@ -628,7 +627,7 @@ describe("list type diagnostics @group3", async () => {
     <p>$cs.y</p>
     `);
         // a `<number>` and a `<math>` of one name are one type, the widest
-        // present, as collections of them are (D44, #2781 decision 2)
+        // present, as collections of them are (LISTS-2.5, #2781 decision 2)
         expect(codes(diagnostics.errors)).eqls(["doenet-e0094"]);
         expect(
             diagnostics.errors.map(({ message }) => message).join("\n"),
@@ -747,7 +746,7 @@ describe("list type diagnostics @group3", async () => {
     <list name="e"/>
     <repeat for="$e" type="text" valueName="u"><point extend="$u"/></repeat>
     `);
-        // as an item of another type would be (D44 decision 4)
+        // as an item of another type would be (REPEATS-2.1)
         expect(codes(diagnostics.errors)).eqls(Array(3).fill("doenet-e0081"));
         expect(diagnostics.warnings).eqls([]);
     });

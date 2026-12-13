@@ -830,205 +830,7 @@ and adds a special case that users of modules would have to know about.
 
 ## D29. Hidden entries in lists
 
-**Partly folded into INHERITANCE-1.5 (a list's own attributes act on its entries as a container's do: they fill in, and never override or clear what an entry's source sets) and VALUES-2.2 (rule 3: a list read as a value includes a hidden entry).** The rest is left for its family's fold.
-
-The rules are stated in LISTS-1.5 ([lists.md](lists.md)).
-
-**Status: done for `hide` (#2368, closing #2265), on top of D3 (#2367).** Rules 1–6 below hold for
-every list, and so does the container model for a list's own `hide`. `listEntryHide.test.ts` is
-the sweep: 19 list forms, each with its first entry's source hidden. Still open:
-- `styleNumber` under the container model: done by #2426 (closing #2374);
-- a `<sort>` or `<shuffle>` that stays a composite still draws an entry hidden only by a
-  container: #2394 (below);
-- writes through `$l[k].hide`, a follow-up under LISTS-1.4.
-
-A hidden list's entries in a `<choice>`'s text and an `<li>`'s lead are done too (#2388, closing
-#2375; decided below).
-
-**Before #2368** a list entry whose source is written with `hide` was handled by three different rules
-(#2265, survey at `34393fb`; **[probe]** confirms the main cases). Each list below was written
-with its first entry's source hidden:
-
-| Family | Lists | Hidden entry drawn? | `$l[1].hide` | `$l[1].hidden` | `$l[1]` placed elsewhere |
-|---|---|---|---|---|---|
-| A | `mathList`, `numberList`, `textList`, `booleanList`, `intervalList`, `tupleList` | **shown**, and included in text (`1, 2`) | false | false | shown |
-| B | `pointList`, `vectorList` | sent to the viewer marked hidden, so invisible in the graph | **false** | true | **shown** |
-| C | `sort`, `shuffle`, `collect`, `group asList` | left out of what is drawn, and out of text (`2`) | true | true | hidden |
-
-Only family C matches a plain hidden component.
-
-Family A also ignores `hide` on content nested inside it:
-`<numberList><sort><number hide>1</number><number>2</number></sort></numberList>` shows the 1, and
-so does the same with a `<group>`. That `<sort>` or `<group asList>` inside a `<p>` hides it. A
-`<sort>`, `<collect>` or `extend` of a mathList with a hidden child shows the child too.
-
-Family A's behavior is deliberate and pinned. Four tests are named "…ignore child hide":
-- `mathlist.test.ts:1133`;
-- `numberlist.test.ts:694`;
-- `textlist.test.ts:560`;
-- `booleanlist.test.ts:519`.
-
-Family B contradicts itself: `$pl[1].hidden` is true, yet `$pl[1]` placed in another graph is
-drawn. `listcomponentpointlists.test.ts:729` pins that a reference to the list is not hidden by an
-entry's own `hide`.
-
-`<collect hide>` is an exception within family C. It pushes its own `hide` into each entry:
-`$c[1].hide` reads true for a visible source, and `$c[1]` placed elsewhere is hidden
-(**[probe]**). `<sort hide>` does not: `$s[1].hide` is false, `$s[1].hidden` is true, and `$s[1]`
-placed elsewhere is shown.
-
-**Rule** (family C's, refined in planning the fix for #2265):
-1. **An entry carries its source's own `hide`.** `$l[k].hide` is the source's attribute, and false
-   for generated entries such as a sequence's (LISTS-1.4, D20). A list's own `hide` does not become
-   its entries' `hide`. That includes `<collect hide>`.
-2. **`$l[k].hidden` is true when the entry's `hide` is true, or when the list is hidden.**
-3. **A hidden entry is not drawn.** So it is not in the displayed text of what holds it, such as
-   a `<p>`.
-   - It still counts for indices: `$l[k]` keeps its meaning.
-   - It also counts wherever the list is read as a value: `<math>$l</math>` and
-     `<text>$l</text>` include it. That is VALUES-2.2 applied to lists, since every value position
-     ignores `hide`. It is also LISTS-1.1's "`hide` affects display, never the values a list holds".
-4. **A reference follows the entry's own `hide`, not `.hidden`.**
-   - A reference to an entry (`$l[k]`) is hidden when the entry's `.hide` is true, that is, when
-     its source has a `hide` of its own, unless the reference sets `hide` itself.
-   - It is not hidden merely because the list is hidden (`.hidden` true, `.hide` false), just as
-     `$n` of a number inside a hidden section is shown (INHERITANCE-2.4).
-   - A reference to the whole list (`$l` placed elsewhere) keeps an entry hidden when that
-     entry's source is hidden, as `<sort>` does today. Whether `$l` of a *hidden list* is hidden
-     is D9, a separate question.
-5. **What is drawn leaves a hidden entry out; properties are values and include it.**
-   - What is drawn, including the text of a `<p>` that holds the list, leaves the entry out
-     (rule 3).
-   - The list's properties include it: `$l.text`, `$l.maths`, `$l.numbers`, the number of
-     entries, and indices. A list's `.text` is read entry by entry, so `$l.text[k]` is
-     `$l[k].text`. A property has no `hide` (PROPERTIES-1.1): `$n.text` of a hidden `<number>` is `5`.
-   - Leaving hidden entries out of `$l.text` would either shift `$l.text[k]` away from
-     `$l[k].text`, or make a property hidden. So `$l.text` is unchanged (#2368).
-6. **A copy hides the same entries as its source**, because a copy is the source's DoenetML
-   pasted (COPIES-1.1). This needs no rule of its own. It follows from D3 (#2367).
-
-That makes `hide` on an entry mean what it means on any component, and makes every list one
-family.
-
-**Decided: a list's own attributes act on its entries as a container's do, for every list.**
-This is the model rule 1 already chose for `hide`. A list's attributes fill in for its entries,
-and never override or clear what an entry's source sets:
-- **`hide`.** `hide` on a list hides the list. It never sets, or clears, an entry's `hide`.
-  - So `hide="false"` on a `<collect>` no longer reveals entries whose sources are hidden. That
-    matches `<sort hide="false">`, and `hide="false"` inside a hidden container (INHERITANCE-1.5).
-  - #2368 removed the reveal. `collect.test.ts` "collect does not ignore hide" became "collect
-    does not ignore hide, and its own hide does not reveal what it collects". It also shows the
-    repeat of extends with `hide="false"` that does reveal (D31).
-- **`styleNumber`, and display settings such as `displayDigits`.** The entry's source's own
-  setting wins. The list's applies to entries whose source sets none, which is INHERITANCE-1.5's "nearest
-  wins": the source's own attribute is nearer.
-  - **Not done yet (#2374).** Collect and sort still let the list's `styleNumber` override each
-    source's (`LIST_SETTING_OF_PRESENTATION`). Authored lists and `<pointList>` still ignore a
-    child's `styleNumber`.
-  - For the common case, `<collect styleNumber="2">` of points that set no style, the result
-    does not change. Tests where a source with its own `styleNumber` is restyled by the list
-    change.
-  - For an authored `<mathList styleNumber="2"><math styleNumber="3">`, the entry is style 3.
-- Authors who want a list to override its entries opt in explicitly: D31.
-
-**Decided, and done in #2388: what a parent that ignores its own hiding counts is what would be
-drawn (#2375).**
-A few parents read their children while ignoring whether they themselves are hidden:
-- a `<choice>`'s text;
-- the child an `<li>` leads with (`childRendersSomething`);
-- a `<chart>`'s series.
-
-They read each child's `hiddenIgnoreParent`. The rule for them is:
-
-> A child counts exactly when it would be drawn if the parent were shown. Everything between the
-> child and the parent counts toward that, including a list whose entry it is, and the
-> composites the list came from.
-
-So an entry's `hiddenIgnoreParent` is its source's own `hide` OR the list's `hiddenIgnoreParent`,
-the same way a composite's replacements include the composite's. This does not touch D29 rule
-1: `$l[k].hide` stays the source's own attribute. `hiddenIgnoreParent` is not `hide`, and for
-every other component it already includes what stands between the component and its parent.
-
-Before the fix (**[probe]**, `<choice>`'s text, compared with what a `<p>` draws for the same
-content):
-
-| Choice | Text today | Drawn in a `<p>` | After the fix |
-|---|---|---|---|
-| `<textList hide>q</textList> r` | `q r` | nothing | ` r` |
-| `<group hide><text>q</text></group> r` | ` r` | nothing | ` r` (unchanged) |
-| `<group hide><textList>q</textList></group> r` | `q r` | nothing | ` r` |
-| `$c r`, `c` a `<collect hide>` | `q r` | nothing | ` r` |
-| `$tl r`, `tl` a `<textList hide>` | `q r` | shown | `q r` (unchanged) |
-| `$g r`, `g` a `<group hide>` | `q r` | shown | `q r` (unchanged) |
-| `<textList><text hide>q</text></textList> r` | ` r` | the entry is not drawn | ` r` (unchanged) |
-
-The two bare references stay as they are because today's D9 shows them. If D9 changes, they follow
-it automatically under this rule. The `<collect>` row needs the same treatment as its drawing:
-#2368's `listHiddenWithReferences` hides `$c`, so its entries must not count either.
-
-#2388 implements this, and asserts it directly in `listEntryHide.test.ts`: for 22 contents, a
-choice's text equals the text of a `<p>` holding the same content, and an `<li>` leads with a
-component only when the `<p>` draws it. It also covers lists with no per-entry `hide` (a
-`<sequence>`, the samplers, list operators such as `<cumulativeSum>`, and the list a repeat of
-one value becomes), whose entries now take the list's hiding. A list's own
-`hiddenIgnoreParent` follows `hideIsOwn`, as its `hidden` does, so `$tl` of a hidden list still
-counts (D9 today).
-
-**Decided and done: hidden content between an entry and its list (#2390, fixed by #2391).**
-Before #2391, content hidden on its own and nested inside another list was still drawn. Examples:
-`<textList><textList hide>q</textList> r</textList>` draws `q, r`, and so does a `<group hide>`,
-`<collect hide>` or `<sequence hide>` inside a list, or a `<group hide>` inside a `<sort>`. That
-broke rule 3.
-
-#2390 asks how such an entry behaves through a reference. Is the hidden inner list or group like
-the outer list's own `hide`, or like the entry's own?
-- **Decided: like the list's own `hide`.** The inner list or group is a container of the
-  entry's source, and a reference takes its source's own `hide`, not the hiding of the
-  container it sits in (INHERITANCE-2.4, rule 4).
-- So for the outer list `l`, `$l[1]` placed elsewhere is shown, `$l[1].hide` is the innermost
-  source's own (`false`), and `$l[1].hidden` is `true`.
-- It matches a plain component: `$n` of a `<number>` inside a `<group hide>` is shown.
-- It holds whatever D9 decides, because D9 concerns a referent's own `hide`, not its
-  container's.
-
-#2391 implements this: an entry's `hidden` also counts each child's `hiddenIgnoreParent`, and a
-`<sort>` or `<shuffle>` reads through a `<group>` child that sets nothing but `name` and `hide`, so
-that it becomes a list form. `listEntryHide.test.ts` checks every example above, plus `$l[1]` and
-`$l` placed elsewhere, `.hide`/`.hidden`, and the choice's text. A `copy=` or `extend=` of a list
-holding a hidden inner list leaves that entry out too (rule 6).
-
-**Fixed by #2474** (closing #2394). Was a known violation of rule 3, left by #2391. A `<sort>` or `<shuffle>` that stays a composite
-still draws an entry hidden only by a container. **[probe]** at `a90ac9b`, each in a `<p>`, draws
-`1, 2`:
-- mixed entry types: `<sort><group hide><number>1</number></group><math>2</math></sort>`;
-- another composite child:
-  `<sort><repeatForSequence length="1" hide><number>1</number></repeatForSequence><number>2</number></sort>`;
-- a group with another attribute:
-  `<sort><group hide styleNumber="2"><number>1</number></group><number>2</number></sort>`.
-
-The same `<group hide>` with only `hide` draws `2`. The `Sort` composite copies each source, so
-the container's `hide` is lost. #2391 notes that a fix needs per-replacement hiding in
-`BaseComponent`'s `hidden`. In the cells core, where a list form is the only form, the case does
-not arise.
-
-**Scope: `styleNumber` as well as `hide`.** Family A also drops a child's `styleNumber`
-(**[probe]**: `$ml[1].styleNumber` is 1 for a `<math styleNumber="2">` source). So does a
-`<pointList>` (#2265's follow-up). Display settings such as `displayDigits` do carry through.
-- **Recommendation:** rule 1 covers both. An entry carries its source's own `hide` and
-  `styleNumber`, the two presentation attributes D20 already lists for entries.
-- `hide` is done (#2368). `styleNumber` follows in #2374: the source's own `styleNumber` wins, and
-  the list's fills in.
-
-**Out of scope: writes through `$l[k].hide`.** `<booleanInput bindValueTo="$l[k].hide"/>` does
-nothing in any family, while `$n.hide` is writable (**[probe]**). LISTS-1.4 notes it as a follow-up.
-
-**Tests changed in #2368:**
-- the four "…within …Lists, ignore child hide" tests, renamed "…a hidden child keeps its value but
-  is not shown";
-- `listcomponentpointlists.test.ts` "an authored point that is not draggable is drawn so, and one
-  that is hidden is not drawn", replacing the test that showed the hidden point through `$pl`;
-- `listcomponentcollections.test.ts`: `$ct.hide` is now the list's own, and the reveal cases;
-- `collect.test.ts` "collect does not ignore hide".
+**Folded into LISTS-1.5 (a hidden entry is not drawn but still counts; a reference follows the entry's own `hide`; a list's own attributes fill in for its entries; a tag that ignores its own hiding counts what would be drawn), LISTS-2.7 (`$l[k].hide` is the source's own and `$l[k].hidden` counts what holds it; a change to `$l[k].hide` goes to the source), LISTS-1.4, INHERITANCE-1.5 and VALUES-2.2. Left: #3226.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D30. Should identity that leaves the core be stable across a reload?
 
@@ -1757,7 +1559,7 @@ Most of the plumbing exists for value references, and can be made general:
 
 ## D40. Decisions from the review of open issues (November 2026)
 
-**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info), SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it) and VALUES-2.3 (decisions 1–3 and the type rule decided after: what is computed from a blank, `null` never shown, an `<angle>` with no measure). Left: #3210.** The rest is left for its family's fold.
+**Partly folded into LISTS-2.4 (decision 5: a property that what some branch shows lacks warns at load, and is a blank there), LISTS-1.6 (decision 7), ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info), SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it) and VALUES-2.3 (decisions 1–3 and the type rule decided after: what is computed from a blank, `null` never shown, an `<angle>` with no measure). Left: #3210.** The rest is left for its family's fold.
 
 A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
 decided here; the rest are listed as still open.
@@ -1771,13 +1573,11 @@ decided here; the rest are listed as still open.
    `<setup>`** (#2489; done by #2518). Feasible in the Rust expansion: keep the argument nodes in an unrendered
    `<setup>`-like wrapper instead of dropping them and pointing their names at the failed
    reference (`ref_expand.rs`, `compactify.rs`). NAMES-1.5.
-5. **A property that some component a composite can hold lacks warns, decided at load; each such
-   component contributes a blank** (#2452). VALUES-1.2.
+5. Folded into LISTS-2.4: a property that what some branch shows lacks warns at load; that branch gives a blank.
 6. **From outside, withheld content acts as missing:** a value reference is `＿`, an action on
    it does nothing with an info, reading it does not evaluate it, and its state is kept
    (#2152). SAVING-1.1, D18. Done by #2549.
-7. **A space beside a reference keeps deciding a list's entries** (#2168); the editor hints at
-   it (`i0059`, done by #2522). LISTS-1.6.
+7. Folded into LISTS-1.6: a space beside a reference keeps deciding a list's entries; the editor hints at it.
 
 **Decided after (November 2026), folded into VALUES-2.3:** the result's type decides how a blank
 acts; a boolean is never blank (VALUES-1.3).
@@ -1804,117 +1604,7 @@ acts; a boolean is never blank (VALUES-1.3).
 
 ## D41. One thing, many things, and wrappers: what an index and a property reach (decided, Tier 1)
 
-**Decided** (November 2026). The principles are LISTS-1.3 to LISTS-2.5 in
-[lists.md](lists.md). **Implemented by #2565** (closing #2523);
-its leftovers are #2569.
-
-**Why.** What an index or a property did after a tag depended on how the current core happened
-to build it, not on anything an author would think about. On `main` (**[probe]**):
-
-| Reference | Result | Why |
-|---|---|---|
-| `$pl.numComponents` of a `<pointList>`, `$cp.numComponents` of a collect of points | `2` | list components have it |
-| `$cpp.numComponents` of a collect of `<p>`s, `$sq.numComponents` of a `<sequence>`, `$rp.numComponents` of a repeat | `＿`, `w0104` | composites, and `<sequence>`, don't |
-| `$cp.numPoints` of a collect of points | `＿`, `w0104` | an alias the collect inherited from `<pointList>` by accident (#2271) |
-| `$g.x` of a group of two points | `57` | the property is given to each child, then run together, since a group isn't a list |
-| `$gmix.x` of a group of a point and a number | `1` | the number is dropped silently |
-| `$cc.x` of a case holding two points | `1, 3` | the case's children each give their `x` |
-| `$rmix.P`, `$rmix.P.x` (`P` named in the template) | nothing, `＿` | a name inside an iteration is reached only as `$rmix[1].P` |
-| `$s.P.x` (two picks, each with a `P`) | `w0105` | ambiguous |
-| `<sort><number>3</number><text>a</text></sort>` | `3, a` | sorted across types |
-| `<shuffle>` of three groups of two maths | `4, 1, 5, 6, 2, 3` | the groups are flattened, so the pairs are split |
-
-A mathList could be built as a composite (it once was) or as a list component; a collect is
-built either way depending on what it collects. The rules below are stated in categories an
-author has, so that a change of build can't change them (LISTS-2.2 states the same for one tag).
-
-### The kinds
-
-**Index.** Only two kinds of thing take an index:
-1. **One thing: a value with entries.** A point, a vector, coords, a math holding a tuple or
-   vector, a matrix, and a math or matrix input. Its properties are its own and never apply per
-   coordinate (`$P.x` is the point's x). An index is secondary: it reaches an entry of the value
-   (NAMES-1.3). A set, if it gets a tag, is one thing too, and takes no index, having no order.
-   `<solveEquations>` is one thing (its name doesn't say "a list of solutions").
-2. **Many things: a collection.** The lists (`<mathList>` … `<intervalList>`), `<sequence>`, the
-   random selectors and samplers, the list operators, `<collect>`, `<sort>`, `<shuffle>`,
-   `<repeat>`, `<select>`, `<conditionalContent>` (at most one item: the shown case), and
-   `<functionIterates>` (its name is plural). An index selects an item.
-
-**A wrapper is not an index kind.** A `<group>`, and each iteration, pick or shown case, never
-takes an index itself. With one component, the index passes to the component; with several, it
-names nothing (D27 revised, #2518).
-
-### Decided
-
-1. **A property or a name after a collection applies to each item.** *(Reverted by D59, except for a
-   `<conditionalContent>` and a one-pick chooser.)* `$pl.x` is `1, 3`. A name
-   applies the same way: `$rmix.P` is each iteration's `P`, and `$s.P.x` each pick's `P`'s x. A
-   name reached this way follows the rules for a name in branches: declared in every option or
-   case, with one type (D22, CHOICES-1.5); a template declares it in every iteration. An item that
-   lacks a property gives a blank, with a warning decided at load (#2452, D40 decision 5).
-2. **A collection's own properties are a fixed set,** the same for every collection however it is
-   built, and they win over the items' properties of the same name:
-   - `numItems`, the number of items an index selects among (entries, iterations, picks; 0 or 1
-     for a `<conditionalContent>`), on every collection;
-   - the settings every component has (`hide`, `fixed`, `disabled`, …).
-
-   Nothing else belongs to the collection, so a new attribute or property never shadows the
-   items' properties: attributes of a collection are not readable as properties, as on `main`
-   (`$cp.from`, `$rp.for`, `$sq.length` name nothing). An item that is itself a collection is
-   reached by index (`$c[1].numItems`). Accidental properties go away: an alias a collect or sort
-   inherits from the list it is built on (`numPoints`, `numVectors`, `numIntervals`).
-3. **A wrapper with several components is only a container.** A property after it names nothing,
-   with a warning to name the component; a name reaches a component (`$g.P`). With one
-   component it stands for it, for a tag, an index and a property alike (NAMES-1.3). Its own
-   settings are its own either way (`$g.hide` is the group's). An empty wrapper is missing.
-4. **`<sort>` and `<shuffle>` take one type, decided at load.** A child that is a list or a
-   collection is flattened into its items, so several lists can be sorted together. A wrapper
-   is not flattened:
-   - a `<shuffle>` of wrappers shuffles them as units (`<shuffle>` of groups of two keeps each
-     pair together);
-   - a `<sort>` of wrappers with several components is an error, as there is nothing to compare;
-   - a wrapper with one component stands for it, and is sorted or shuffled as that component.
-
-   A mix (a number and a text, or a math and a group of several) is an error at load.
-5. **`<functionIterates>` is a collection,** so it renders its iterates as a list, as other
-   collections do (a list component since #2565; it rendered nothing).
-6. **`<solveEquations>` is one thing.** It is not a value with entries, so an index after it
-   names nothing; the solutions are `$s.solutions[1]`. #2565 made `$s[1]` `＿` with `w0182`,
-   which suggests `$s.solutions[1]` (DIAGNOSTICS-2.3), rather than `w0180`.
-
-### Open
-
-- **The count's older names on authored lists.** `numComponents` is documented on the lists, and
-  `numPoints`, `numVectors`, `numValues` and `numIntervals` are aliases on some. Keep them as
-  aliases of `numItems` on those tags only, or retire them (the converter can rewrite them, since
-  it knows the referent is a list). Recommendation: retire, so every collection has the same
-  set. #2565 kept them.
-- **Attributes a reference page documents as properties.** #2565 made a collection's attributes
-  not properties, but kept these because a reference page reads them: an authored list's
-  `maxNumber`, `unordered` and `mergeMathLists`; `<tally>`'s `categories`; a sampler's
-  distribution (`type`, `from`, `to`, `mean`, `variance`, …, mostly computed, such as the
-  expected mean); `<sampleMultivariateRandomNumber>`'s `means` and `variances`. Recommendation:
-  keep the ones that describe the collection as a whole (`categories`, the distribution's
-  `mean` and `variance`), as declared own properties of that tag, and retire the echoes of an
-  attribute as written (`maxNumber`, `unordered`, `mergeMathLists`), as for the count's older
-  names. Either way, an own property must not share a name with a property its items have.
-- **`$M.x` of a matrix** gives the whole matrix. As one thing, a matrix's `x` should be what a
-  math's `x` is, or name nothing.
-- **`<extrema>`** is not an author tag (`excludeFromSchema`, its `<maxima>`/`<minima>` are commented
-  out), so it is not classified. If it becomes one, its plural name makes it a collection.
-
-### What it changes
-
-- VALUES-1.2's "collections" bullet: `$g` with several components is a container, not a collection.
-- #2452 (D40 decision 5) applies across a collection's items, not inside a wrapper.
-- D19's "is a case holding several items a list?": no, it is a wrapper.
-- D24: the three kinds replace "composite" in what authors are taught.
-- NAMES-1.4: names in an iteration stay private; `$r.P` reaches them only per item, never one
-  iteration's `P` alone.
-- The converter (#2457): `$g.x` over several components becomes `$g.P.x` when exactly one
-  component has the property and can be named, and is reported otherwise; `$s[i]` of a
-  `<solveEquations>` becomes `$s.solutions[i]`; a sort or shuffle of mixed types is reported.
+**Folded into LISTS-1.3 (one thing, many things and wrappers, decided by the tag as written; `<functionIterates>` is many things and `<solveEquations>` one), LISTS-2.3 (a collection's own properties; decision 1 as D59 reverted it), LISTS-2.4 (a wrapper of several only holds its components) and LISTS-2.5 (a `<sort>` and a `<shuffle>` take one type). Left: #3241 (implementing #3225's decisions, folded into LISTS-1.3 and LISTS-2.3), #2569.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D42. An award or a choice can only be copied (decided, Tier 1)
 
@@ -1939,85 +1629,7 @@ the examples that are its tests. #2537 items 2 and 3 wait for it.
 
 ## D44. A repeat's `for` holds one type, decided at load (decided, Tier 1; done by #2600, closing #2567)
 
-**Partly folded into REPEATS-2.1 (decisions 1, 2, 4, 5 and 6, and decision 3 for a repeat's `for`). Left: #2569.** Decision 3 beyond a `for` (a `<sort>` or `<shuffle>`, and wherever else integer, number and math are compared as one type) is left for its family's fold.
-
-**Decided** (November 2026). The principle is REPEATS-2.1 in
-[repeats.md](repeats.md).
-
-**Why.** The principles move toward types known from the DoenetML: a tag you write makes that tag
-(D36), a type change is allowed only between related types (REFERENCES-2.2), a name in branches has one
-type (CHOICES-1.5), and `<sort>` and `<shuffle>` take one type (LISTS-2.5). `for` was left out. It is
-made as a `<group>`, so it takes anything, in any mix, and `$v` has no type until each iteration
-is built. On `main` (**[probe]**):
-
-| `for` | Result |
-|---|---|
-| `1 x hello` | three maths (`type` defaults to math), the last `h e l l o`; with `type="text"`, texts |
-| `$a $t $P` (a math, a text and a point) | allowed; `$v.x` is `x`, `＿` with `w0104`, `1` |
-| `2 $t` | a math and a text |
-| `$g`, a group of a point, a number and a `<p>` | three items, the `<p>` among them |
-| `$g`, a group holding a group of 1 and 2, and 5 | `1, 2, 5`: nested groups are flattened |
-| `$data`, a repeat whose template is a `<point name="P">` and a `<text name="L">` | four items, alternating; `$d.P` is `＿` with no diagnostic |
-| `$s`, a select of a math, a text and a number | allowed, mixed |
-
-So REFERENCES-2.2 can't type `$v` (`e0067`), a property `$v` lacks is found only per iteration, and there is
-no way to iterate over records (a point with its label).
-
-### Decided
-
-1. **The items of `for` follow LISTS-2.5.** Literal text is cut into items by LISTS-1.6. A list or a
-   collection is flattened into its items. A wrapper with one component stands for it. A wrapper
-   with several is one item, as in a `<shuffle>`: `for="$g"` of a group of several is one
-   iteration.
-2. **The items have one type, decided at load from the DoenetML,** by REFERENCES-2.2's typing of parts: a
-   bare `$y` is y's tag, a list's item is its entry type, a `<collect>`'s is its `componentType`,
-   and a `<select>` or `<conditionalContent>` is typed by CHOICES-1.5's every-branch rule. Items of
-   more than one type are an error at load. `$v` then has that type in every iteration, so the
-   template is checked at load like any other reference, and REFERENCES-2.2's `e0067` for `valueName`
-   goes away.
-3. **Integer, number and math are one type.** `$v` is the widest present (a math, if any item is
-   one). The same holds for `<sort>` and `<shuffle>` (LISTS-2.5).
-4. **`type` types the literals, and, when written, every item.** `for="2 $t"` with `t` a `<text>`
-   is an error unless it says `type="text"`.
-5. **Wrappers of several count as one type,** whatever they hold: a `<group>`, an iteration, a
-   pick or a case. (Revised by D46: a wrapper of several is content, one type with `<p>` and the
-   other content.) This is how a repeat goes over records:
-   ```xml
-   <repeat name="data" for="1 2 3" valueName="k">
-     <point name="P">($k, $k^2)</point><text name="L">P$k</text>
-   </repeat>
-   <repeat for="$data" valueName="d">$d.P is labelled $d.L.</repeat>
-   ```
-6. **A name after `$v` follows LISTS-2.3 and CHOICES-1.5** (option 2, chosen over option 1 below).
-   `$d.P` resolves when every item declares `P`, with one type, decided at load. If an item lacks
-   it, `$d.P` names nothing in every iteration (a blank, `w0183`); two types are an error
-   (`e0066`/`w0184`). A repeat's or a select's items satisfy this by construction, since one
-   template, or the every-option rule, declares the name.
-
-   **Rejected, option 1:** every wrapper must hold the same children, with the same names and
-   types. Unnamed components can't be reached from `$v` (an index after a wrapper of several
-   names nothing, LISTS-2.4), so it would reject differences no reference can see, and it would be a
-   second rule beside CHOICES-1.5's. Positional pairs are better written as values with entries:
-   `for="(1, 2) (3, 4)"` gives tuples, and `$v[1]` is an entry.
-
-### What it costs
-
-- **Mixed graphical objects** can't share one repeat (a point and a line, for labels or
-  `$o.hide`). Write one repeat per type. LISTS-2.3 already applies `$c.color` to each item without a
-  repeat. A common supertype ("graphical") could be added later if authors need it.
-- **`for="$g"` of a group of several** gives one iteration, where it gave one per child. Use a
-  list, a `<collect>`, or name each item in `for`. Four tests in `repeat.test.ts` do this.
-- **Mixed `for`s break.** `repeat.test.ts`'s "repeat iterates over combination of list, group,
-  sequence, components, and string" (`for="$ml $g $s $n7 $m8 9"`) keeps working under decision 3,
-  except that `$g` becomes one item. The v0.7 converter can only report a mix (#2457).
-
-### Related defect
-
-While probing: a `<boolean>` written in a `<math>` (`<math>$b+1</math>`) is dropped as an invalid
-child (`w0107`), giving `+1`, though REFERENCES-2.2 makes a boolean `1` or `0` as a math. `<number>$b+1</number>`
-gives `1`, so it likely drops it too (#2566). Fixed by #2572 by reading it as `1`; **revised by
-D47 decision 3:** it is a type mix with a warning, unless the author asks with
-`<number convertBoolean>`.
+**Folded into REPEATS-2.1 (decisions 1, 2, 4, 5 and 6, and decision 3 for a repeat's `for`) and LISTS-2.5 (decision 3: integer, number and math are one type, the widest present, wherever one type is asked for). Left: #2569.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D45. Every value a reference reaches has one type, decided from the DoenetML (decided, Tier 1)
 
@@ -2025,146 +1637,9 @@ D47 decision 3:** it is a type mix with a warning, unless the author asks with
 
 ## D46. What a type is for a list, sort, shuffle or repeat: values, objects and content (decided; Tier 1)
 
-**Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content).** The rest is left for its family's fold.
+**Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content), LISTS-2.5 (part 2: values, objects and content, with integer, number and math one type; a written input is no item; item 8's comparison of values, blanks last), TYPES-2.6 (item 8 and its amendment: plain text is maths unless `type` says otherwise, in the tags that compare or count too), LISTS-1.8 (part 1, items 1–5, 12 and 16: one `<list>`, its type decided at load, every list typed, how it shows, `<ol>` and `<ul>`, the hints), LISTS-1.7 (item 9: a math is one entry), LISTS-2.8 (item 11, as D83 revised it) and lists.md's Tier 3 note (items 6, 7, 10, 14 and 15: the typed tags' migration, how an entry reads its settings). Left: #2678, #2768.** The reasoning is in the issues and PRs that decided and did it.
 
-**Part 2 decided** (November 2026), from the review of #2565 (PR 14 of #2509). Builds on
-LISTS-1.3 to LISTS-2.5 (D41), D44 and D45. Implementation: #2570, **done by #2599**, and for a repeat's
-`for` by #2600.
-
-### 2. What a type is: values, objects and content (decided)
-
-**Why.** #2565 decides LISTS-2.5's "one type" by what a sort compares (`extractComparableValue` in
-`W/utils/dast/reorderedItemsAtLoad.ts`): number and math, text, boolean, point, vector, and every
-other component as one class. That is how the code compares, not what the components are to an
-author. So an `<atom>` counts as the same type as a `<p>` and an `<ion>`, while an `<atom>` and a
-`<point>` are two types only because a point is compared and an atom isn't (**[probe]** on
-`main` after #2565). And `<sort><p>b</p><p>a</p></sort>` shows nothing, with no diagnostic.
-
-**Decided: three kinds.**
-1. **A value** stands for a value: `<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and
-   a *reference* to an input (`$mi`, `$s`, `$ci`, also of an input made with `extend`), which
-   stands for what the input holds (REFERENCES-1.3). Its type is the value's, with integer, number and
-   math one type (D44 decision 3). **An input written as a tag is an input, not a value**
-   (amended November 2026, decided on review of #2716): it is shown where it is written, so it
-   is not an item. An input (`<mathInput>`, `<textInput>`, `<booleanInput>`, `<choiceInput>`,
-   `<slider>`, `<matrixInput>`, …, or one made with `extend`) written as an item of a `<list>`
-   (with or without `type`), a typed list, a `<sort>` or a `<shuffle>`, or as the one component
-   of a wrapper that is such an item (LISTS-2.4), is an error at load, `doenet-e0100`, at the input.
-   It names the tag as written and suggests writing the input outside with a name and putting
-   `$name` in the collection. The input contributes no type and no other diagnostic. A repeat's
-   `for` is an attribute, where a tag is text, so no input can be written there. **In no case is
-   a written input read as its value** (revised on review of #2716, which first let the list
-   operators read one): any tag that does not show its children may not hold an input, and
-   `e0100` applies there too: value tags, operators, `<when>`, the list operators
-   (`<sortIndices>`, `<tally>`, `<argMin>`, …), graphical objects. Only a tag that shows its
-   children (a container, `<answer>`, a composite showing what it holds) may hold one
-   (REFERENCES-1.3).
-2. **An object** is one thing with an identity of its own: `<point>`, `<vector>`, `<line>`,
-   `<circle>`, `<function>`, `<interval>`, `<matrix>`, `<angle>`, `<atom>`, `<ion>`, and
-   **`<answer>`**. An answer renders its inputs, but to an author it is one thing, not the
-   content it shows. Its type is its tag, with the tags built on it (a `<triangle>` is a
-   `<polygon>`). A point and a line are two types; a common "graphical" supertype is not
-   proposed (D44).
-3. **Content** is the content it holds and shows: `<p>`, `<div>`, `<span>`, `<li>`, sections,
-   `<feedback>`, `<hint>`, `<figure>`, **`<graph>`, `<image>`, `<table>`**, **`<m>`, `<me>`,
-   `<men>`, `<label>`**, and **a wrapper of several components** (a `<group>`, an iteration, a
-   pick or a shown case). All content is one type, so `<shuffle>` of a `<p>`, a `<feedback>` and
-   a `<group>` of two paragraphs is valid. This revises D44 decision 5, where a wrapper of
-   several was a type of its own.
-
-**`<m>` and `<label>` are content, not values,** though authors may think of `<m>` as math. An
-`<m>` holds LaTeX to show, not a math: it has no math value, and its LaTeX may not be math
-(`\text{…}`), so reading it as a math would make its type depend on what it holds (TYPES-1.1). A
-`<label>` holds markup, and its `value` is that markup as text. Since the confusion is likely,
-the `e0076` message for a mix of `<m>` and a math, or of `<label>` and a text, says how to make
-it one: wrap it. "`<m>` shows LaTeX; it isn't a math. To sort or shuffle it with other maths,
-write `<math><m>…</m></math>` (or `<math>$mm</math>`), which reads its LaTeX as math." Likewise
-`<text>` around a `<label>`. **[probe]** on `main`: `<math><m>\frac{x^2}{2}</m></math>` is
-`x²/2`, `<math>$mm</math>` of an `<m>` works, and `<text>$l</text>` of a label holding
-`Speed <m>v</m>` is `Speed v`. LaTeX that isn't math gives a blank:
-`<math><m>\text{hi}</m></math>` is `＿`, with no diagnostic (#2570 item 4).
-
-**A sort.** Values compare by value; points and vectors as now. Other objects and content have
-nothing to compare, so a `<sort>` of them needs `sortByProp` naming what to compare
-(`<sort sortByProp="atomicNumber">` of atoms), and without it is an error at load that says to
-add `sortByProp`. Today such a sort shows nothing, silently.
-
-**How to mark the kinds.** No existing flag separates them:
-- the base classes don't (`<atom>` and `<text>` are inline components, `<p>` a block);
-- `renderChildren` comes close for content, but inputs, `<label>`, `<image>` and `<m>` set it,
-  and `<answer>` does too;
-- `primaryStateVariableForDefinition` puts `<feedback>` with `<atom>`, `<point>` and `<math>`;
-- `variableForImplicitProp` doesn't mark values: `<answer>`, `<award>`, `<choice>` and `<label>`
-  set it too.
-
-So **content and values are each declared** (`static isContent = true`, `static isValue =
-true`), and everything else is an object. A test lists every author tag with its kind, so a new
-component has to be placed, and compares content against `renderChildren` to catch drift.
-
-**Applies to** `<sort>`, `<sortIndices>`, `<shuffle>`, a repeat's `for` (D44) and, if it is added,
-part 1's tag. A reference's own type is still its tag (TYPES-1.1, D45): "one type" for a collection
-compares kinds, and a tag or a property after `$sh[1]` still follows the every-item rule
-(CHOICES-1.5).
-
-**What it changes:**
-- `<atom>`, `<ion>` and `<answer>` move from #2565's "no comparable value" class to objects; a
-  `<shuffle>` of an atom and a `<p>` becomes `e0076`, and of two atoms stays valid;
-- objects such as a `<line>` and a `<circle>`, one class under #2565, are two types;
-- a wrapper of several mixes with content;
-- a `<sort>` of objects or content without `sortByProp` is an error (#2569 item 10).
-
-### 1. One `<list>` for every list (decided, November 2026)
-
-**Why.** A `<group>` is a wrapper (LISTS-2.4): holding several components, it is one item, so authors
-who wrote a `<group asList>` of components to sort or index as a list have no tag for that. The
-typed lists (`<mathList>` … `<pointList>`) cover only values written as text, and are already one
-class (`AuthoredValueList`) whose attributes depend on its entry type (the number display
-attributes are removed for texts and booleans): one component spread over eight tags, which
-drift apart (#2649's `<booleanList>` leftover). The earlier proposal kept them, because with a
-`type` attribute "which attributes are valid and which properties exist would depend on an
-attribute's value". Since D63.4 (a type named in an attribute is a literal tag name), TYPES-2.3 and
-D45 (types decided at load), D75 (a missing property is an error at load) and D76 (an invalid
-attribute is an error), that is checkable: the list's entry type is fixed at load.
-
-1. **`<list>` replaces the typed lists** (`<mathList>`, `<numberList>`, `<textList>`,
-   `<booleanList>`, `<pointList>`, `<vectorList>`, …) and is also the tag for a list of
-   components with no typed list (`<atom>`s, `<p>`s, `<group>`s kept whole as records). It is a
-   collection (LISTS-1.3's many things): an index picks an item, `numItems` counts them, a property
-   or a name after it is the list's own (LISTS-2.3, D59; `$l[2].x` reaches an item's), a `<sort>` or
-   `<shuffle>` flattens it, and it shows
-   its items with commas. A `<list>` inside a `<list>` is flattened (LISTS-2.5).
-2. **Its entry type is decided at load**, with part 2's kinds: from `type` when written (a
-   literal tag name, D63.4: `type="text"`, `type="point"`), else from the components in it
-   (`<list><point/>…</list>`, `<list>$P $Q</list>`), with text beside components read as their
-   type (as for `<sort>`). Kinds that don't match are `e0076` (LISTS-2.5). An attribute valid only
-   for another type (`displayDigits` on a text list) is `e0004` (D76), and a property of another
-   type (`$l.xs` of a math list) is an error at load (D75).
-3. **A list-valued attribute decides its own type:** `xs="1 2"` is a list of maths and
-   `vertices="(1,2),(3,4)"` a list of points, as the attribute declares. So is a property:
-   `$P.xs` is a list of maths, `$poly.vertices` a list of points, and messages name
-   `<list extend="$P.xs"/>`.
-4. **`<ol>` and `<ul>` stay, and are not folded into `<list>`.** They are content (part 2): one
-   block, moved whole by a `<shuffle>`, holding `<li>`s with blocks, answers and nested lists.
-   `<shuffle><p/><ol>…</ol></shuffle>` moves the `<ol>` whole; were it a `<list>`, its items would
-   mix with the `<p>`. An `<li>` directly in a `<list>` gets a misplaced-tag warning suggesting
-   `<ul>` or `<ol>`. There is no `numbered` attribute on `<list>`. A list shown as bullets is
-   written with a repeat: `<ul><repeat for="$l" valueName="v"><li>$v</li></repeat></ul>`;
-   `<ul>$l</ul>` does not make an item of each entry (DoenetML has no such vectorized forms).
-5. **Hints, not detection rules:** an info when the pieces of a math list are runs of several
-   letters that math reads as products (`<list>red, green, blue</list>` is `r·e·d, …`),
-   suggesting `type="text"`; and one for a math list of tuples in a `<graph>`, which draws
-   nothing, suggesting `type="point"`. Where a list sits never changes its type (TYPES-2.1).
-6. **Migration:** the converter (#2457) rewrites each typed list to `<list>`, writing `type` only
-   where the default differs, and the typed tags are removed. In the code, the typed lists first
-   become one `<list>` class, so behavior is unified before the author-facing change.
-7. **`<group asList>` stays a wrapper;** `asList` only sets commas. The converter rewrites a
-   `<group asList>` that is sorted, shuffled or indexed as a list to `<list>`.
-
-**Not now: PreTeXt's `<list>`.** In PreTeXt, `<list>` is a titled, numbered block wrapping an
-`<ol>`/`<ul>` (with `<title>`, `<introduction>`, `<conclusion>`) that can be cross-referenced.
-It is not supported initially. If authors ask for it, it could be added where the context makes
-it clear; that needs a decision then, since LISTS-1.3 decides a tag's kind from the tag as written,
-and that `<list>` would be content, not a collection.
+Every item is now in a principle (item 13, the hints' stage, goes with item 5). The citations of D46 across the repository are rewritten to principle ids, but for those of part 2 item 1 (a written input is never its value), which wait for REFERENCES-1.11; kept partly folded, with item 8 below, until then.
 
 8. **Pieces of text are math unless `type` says otherwise** (decided, option (a)): the rule a
    `<repeat>`'s `for`, `<select>`'s and `<answer>`'s sugar use (D45 decision 7), so DoenetML keeps
@@ -2199,65 +1674,6 @@ and that `<list>` would be content, not a collection.
    counts them (`<argMax>1 ＿ 3</argMax>` is `3`); with every item blank, the result is missing,
    with an info while it lasts (DIAGNOSTICS-2.2). Blanks sorting last is a display order, kept by `<sort>`
    and `<sortIndices>`. **Done by #2765**, the whole amendment (`inferTypeFromStrings` removed). Leftovers #2768 (a blank in `<argMin>`/`<argMax>`, an invalid `type` on `<indexOf>`, a copy changing a sort's `type`).
-
-9. **A math is one entry; several values are a `<list>`** (revised November 2026, on review of
-   #2708; it first said a math whose value is a list is always merged). `mergeMathLists` is
-   removed. Each math child, and each reference to a math or a math input, is exactly one entry,
-   whatever its value; a list inside a list is still flattened (item 1, LISTS-2.5). So no entry's
-   place follows a value, and D79 and this item no longer pull apart. See D81: a math holding
-   several values is being removed altogether.
-
-10. **`<list>` has only `numItems`** among the count properties (decided, November 2026). The
-    typed tags keep `numComponents`/`numValues` until stage 2 removes them (PR 60, D65.9).
-11. **`type` takes the tags that have a typed list today:** `math`, `number`, `text`, `boolean`,
-    `point`, `vector`, `interval`. There is no `<tuple>` tag: `<tupleList>` becomes a math list,
-    whose text is already split into tuples (`<mathList>(1,2) (3,4)</mathList>` is two tuples
-    today; `<tupleList>` only adds a check that each piece is in brackets). `<orbitalDiagram>`,
-    whose sugar wraps its text in a `<tupleList>`, uses a math `<list>`.
-12. **How a list shows its items:** with commas between inline items (values, objects); one
-    after another, as a `<group>` does, when they are content (`<p>`s, groups kept as records).
-    D46's "shows its items with commas" is read this way.
-13. **The two hints of item 5 are in stage 1.**
-14. **Per-entry reading (D79) is one per-entry variable** (#2697 option 2), built into PR 69's
-    stage 1: each entry's display, presentation, `fixed` and `fixLocation` come from one variable
-    that reads that entry's child once. Target: dot-plot dependency setups within about 3% of
-    their count before #2696 (#2697's comment measured +7–8%); if it misses, read per entry only
-    in lists that need it (option 1). Point and vector lists get the same design (#2699 item 4).
-15. **D79 at run time is part of PR 69** (#2699 item 3): the list places an entry by the counts
-    of the children before it, not their values. D46.9's always-merging makes every `<math>`
-    child possibly a list, so without this `<list><math>3</math><math>$l[1]+1</math></list>`
-    would be a false `e0005`.
-
-16. **Every list has a type, an empty one included** (decided November 2026, on review of #2716,
-    which first let a proven-empty list add no type). The type comes from what is written,
-    never from how many items there are: `type`, else the components, else math (item 2, item 8).
-    So `<list/>` is a list of maths, the same as `<list type="math"/>` (writing the default is the
-    same as leaving it out), and `<list>$e <text>hi</text></list>` with `<list name="e"/>` is
-    `e0076`, as `<list><mathList/><text>hi</text></list>` is. An empty list still contributes no
-    items (D82); it contributes its type. **Why:** a list's type is fixed at load (TYPES-2.1) and an
-    error is the same whatever the list holds when the document runs (DIAGNOSTICS-1.1): whether a list is
-    empty can depend on a value (`<sequence length="$n">`), so letting emptiness decide the type
-    would make a type error appear and vanish. Actions that add items (#2690) also need the type
-    of an empty list.
-    **Amendment (decided December 2026, #2735; done by #2753, which also gives an empty list in a
-    list of objects or content that kind):** a `<list>` with no `type` and no content
-    written, written directly as an item of a `<list>` or typed list, takes that list's type
-    (through nested such lists; math when every list in the chain is so). So
-    `<list name="l">$a $b <list name="l2"/></list>` of texts makes `l2` a text list, as D85's
-    append idiom needs. It is still decided at load from what is written, so it never flips. Not
-    through a reference (a type belongs to the definition, TYPES-2.1), not for a list with content,
-    and not in other surroundings (an operator, a `<math>`, a `<sort>`, a `for`). Leaving `type`
-    out then means the enclosing list's type, else math; a written `type` always wins.
-
-Implementation: stage 1 **done by #2708** (PR 69, with #2697 and #2699 items 3–4; dot plots +1.7–1.9%
-against the count before #2696). Also from its review: `asList` on every list (default by kind),
-an unknown `type` is the error `e0099`, and a `<list>` with no `type` whose item types the load
-can't read is a list of maths with `w0213`. Stage 2 (converter, removing the typed tags) stays on
-#2678; leftovers in #2711 (brackets, done by #2714), #2712 (collections alike; its conformance
-matrix done by #2719, gaps in #2732), #2713 (done by #2716 and #2717: `w0213` only where the load
-can't tell, a reference to an input typed by its value, `e0100`, every list typed, `e0094`
-alone, the info `doenet-i0065` for a text entry holding a comma, messages naming `<list>`, a
-function given a list of non-values or a `<conditionalContent>`; leftovers #2731).
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 
@@ -2421,15 +1837,7 @@ are for types the DoenetML does decide (`forAnswer` inputs by place, a path thro
 
 ## D53. Decisions from the review of #2569 (PR 23; decided, November 2026)
 
-1. **A sort, shuffle or sortIndices doesn't change its items** (#2569 item 9; LISTS-2.5, LISTS-2.2).
-   Points of different dimensions keep their own: `(1, 2)` stays `(1, 2)` beside `(3, 4, 5)`. The
-   composite build already does this; the list build pads to `(1, 2, 0)` and must match it.
-2. **`⟨ ⟩` are brackets in LISTS-1.6** (#2569 item 16), as `( )`, `[ ]` and `{ }` are. A comma
-   inside them doesn't split a list: `<vectorList>⟨1,2⟩ ⟨0,3⟩</vectorList>` is two vectors, and
-   `⟨1,2⟩` beside `<vector>`s in a `<sort>` is one vector. As for the others, any closer closes any
-   opener, so there is still one rule. **Done by #2820** (#2809 item 6), in the parser's list
-   separation; a tuple or interval list's own entry brackets (`breakIntoBracketedListEntries`)
-   still take only `( [ {`.
+**Folded into LISTS-2.2 (decision 1: a sort or shuffle only reorders, and a point keeps its dimension) and LISTS-1.6 (decision 2: `⟨ ⟩` are brackets). Left: #2569.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D54. `<updateValue>` reads `newValue` as its target's type (decided, Tier 1; November 2026)
 
@@ -2465,43 +1873,7 @@ never true, silently (#2623 item 8).
 
 ## D59. A name or property after a collection is the collection's own (decided, Tier 1; November 2026; done by #2636)
 
-**Partly folded into ACTIONS-1.4 (decision 5: an action's target is named as any reference is, so `target="$r.mi"` names nothing).** The rest is left for its family's fold.
-
-Reverts D41 decision 1 for collections. With it, `$r.x` was each item's `x` but `$r.fixed` the
-repeat's own, and `$r.P` every iteration's `P`: authors found it hard to tell which a name or
-property reached.
-
-**Decided** (LISTS-1.3, LISTS-2.3):
-1. **After a collection, a name or property is the collection's own.** A collection is a list, a
-   sequence, a collect, a sort or shuffle, a repeat, the list operators, and a select or other
-   random chooser with `numToSelect` written as anything but a literal `1`. Its own properties are
-   `numItems`, `hide`, `fixed`, `disabled`, and those the tag declares for itself. Anything else
-   names nothing, with a warning suggesting an index: `$pl.x` → `$pl[1].x`, `$r.P` → `$r[1].P`.
-2. **A one-shown-thing tag stands for what it shows,** as a `<group>` of one does: a
-   `<conditionalContent>`, and a select or chooser with no `numToSelect` or a literal `1`. `$cc.x`
-   and `$s.P.x` keep working, with the every-branch rule (CHOICES-1.5). Its own settings stay its own.
-3. **Decided by the tag as written,** never by the number of items as the document runs: a
-   one-entry `<mathList>` is still a list, and `numToSelect="$n"` is a collection.
-4. **Every item later, by a slice:** `$r[:].P`, `$pl[:].x`, if authors need it. Not implemented.
-   This leaves a name or property after a collection free for the collection's own, such as
-   attributes (`maxNumber`) if they are exposed one day (D41's open question).
-5. **An action's target follows the same rule:** `target="$r.mi"` names nothing; write
-   `$r[1].mi`.
-
-Implementation: #2626, done by #2636. It reverts parts of #2565 (per-item names and properties,
-`w0192` for repeats) and #2611 (`$r.mi` as a target).
-
-**Decided in #2636:**
-6. **A list's `text`, `latex` and `value` name nothing.** They were its entries read together, never
-   the list's own state. Write `<text>$ml</text>`, `$ml`, or an entry's `$ml[2].text`.
-7. **A collection reached through a branch or an item is held to the same rule.** The check reuses
-   CHOICES-1.5's every-branch rule to follow a name in branches up to the first collection, so the two
-   never disagree (`$cc.r.P` names nothing, suggesting `$cc.r[1].P`).
-8. **A name written inside a list, sort or shuffle is that component** (`$pl.P`): ordinary name
-   resolution, not a reach into each item.
-
-Leftovers: #2638, done by #2644 (items 1–6). Its item 7, a `<group>` made from a repeat, is
-#2649: a collection keeps its kind (LISTS-1.3, REFERENCES-2.2). #2644's own leftovers are #2652.
+**Folded into LISTS-2.3 (decisions 1, 4, 6, 7 and 8), LISTS-1.3 (decision 3), CHOICES-1.8 (decision 2) and ACTIONS-1.4 (decision 5). Left: #2652, #2674.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D60. Compound attribute and property names are camelCase (decided, Tier 1; November 2026; done by #2632)
 
@@ -3027,130 +2399,15 @@ leftovers #2853.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 
-**Partly folded into ANSWERS-1.8 (decision 4).** The rest is left for its family's fold.
-
-**Why.** D46.9 first merged a math whose value is a list into the list holding it, which made an
-entry's place follow a value and pulled against D79 (an index reads one entry). A math that is
-several values also gives two ways to write a list (`<math>2,3</math>` and `<list>2, 3</list>`),
-two types for one thing, and special cases in every list, operator and answer.
-
-1. **A math holds one value.** A top-level comma in a `<math>` (outside brackets: tuples,
-   intervals, sets and function arguments are unaffected) is an error at load suggesting a
-   `<list>`. Inside a list it is `doenet-e0098` since #2708; everywhere else is #2748 (PR 81
-   part 2), a math attribute included. **Amended December 2026, on review of #2748:**
-   - **Any text read as one math value**, not only `<math>`: the content of `<number>` and
-     `<integer>` (which read text as a math does, D66 decision 6) and the content and `coords` of
-     `<point>`, `<vector>` and `<interval>`, which on `main` were silently broken (a 1-D point
-     holding the list `1, 2`; `NaN`). For an object the message suggests brackets (`(1, 2)`); for
-     a number, a `<list>` written **in place of** the `<number>` (a number can't hold a list),
-     or, where the comma may be a thousands separator (`1,000`), the number without it.
-   - **A `<math>` in error is not a list**, so it never makes an answer a list answer, written
-     (`<award><math>1,2</math></award>`), copied (`<math copy="$m"/>`) or referenced (`$m`):
-     the answer gets a plain `<mathInput>` (D55, TYPES-2.1: the input follows the type written, and
-     a `<math>` is one value; REFERENCES-1.2: the forms agree), and the award's value is missing, so no
-     credit until the author writes the `<list>` the error suggests (DIAGNOSTICS-2.5). This retires
-     #2740's reading of such a math as a list; its other list sources stay.
-   - **A comma in `assumptions`** is the error too, suggesting `and` (it was read as "and",
-     undocumented).
-2. **Several values are a `<list>`** (D46 part 1). Each math in a list is one entry (D46.9).
-3. **Inputs:** `<mathInput list>`, a literal attribute decided at load, makes a list of maths
-   (its value is a `<list type="math">`, so `$mi[2]` is an entry, REFERENCES-1.3); a plain `<mathInput>`
-   rejects a top-level comma as invalid input. A `<textInput>` keeps commas as text (a text is one
-   text); a `<textInput list>`, if added, needs its own separator.
-   **On an `extend` or `copy`** (decided December 2026, #2764 item 1): an extend is the same input
-   as its source (REFERENCES-1.4), so `list` written on it is `e0056` (REFERENCES-1.9, D76 item 4); a copy is an
-   input of its own (COPIES-1.1), so its own written `list` decides (`list="false"` makes a plain
-   input), and one that writes none keeps its source's (INHERITANCE-1.7).
-4. Folded into ANSWERS-1.8: answers compare lists through a list input and a `<list>` in the award, in order unless `unorderedCompare`.
-5. **Operators** that would make a list into a math (`<math>$l + 1</math>`) are a type mismatch
-   (D47). A function given a `<list>`, or anything else that is many things (`$$f($l)`,
-   `$$f($P.xs)`), takes its items as its arguments, as `<evaluate input="$l">` does; an entry, a
-   property of one value, a math and a `<group>` are each one argument (decided and done by
-   #2708; a tuple too, in `$$f` and `<evaluate input>`, done by #2787, so `$$f((2,3))` no longer
-   spreads). **A function given the wrong number of arguments** (decided December 2026, #2794
-   item 1, done by #2833, `doenet-w0249`) is a warning when the function's inputs and the arguments are known as written, and an
-   info when a value decides either (DIAGNOSTICS-2.2); it suggests separate arguments (`$$f($P.x, $P.y)`) or
-   a list (`$$f($P.xs)`), which also tells authors whose `$$f($P)` used to spread. **A `<group>` of several is not spread** (decided December 2026, #2731 item 20): it is
-   a container (LISTS-2.4), not a value, so given to a function, directly or as what a
-   `<conditionalContent>` shows, it is a type mix, `w0203`, and the argument a blank. To spread
-   the maths a group holds, make a list of them first: `<collect componentType="math"
-   from="$g"/>` gives one item per math. (`<list extend="$g"/>` and `<list>$g</list>` hold the
-   group as one item, D46 part 1 item 12.)
-
-Implementation: #2708 (PR 69) did items 1–2 inside lists and item 5's functions. **#2733** (PR 81
-part 1, #2709 items 2–3): a list in a math outside brackets is `w0203` at load whatever its count
-(`<sequence length="1"/> + 1` too), in a `<math>`, a math attribute and the math a `<mathInput>`
-wraps; `<mathInput list>` (literal; its value a list of maths, written back by D85); a plain
-`<mathInput>` refuses an entry with a comma outside brackets (`doenet-i0066`, an info, since the
-reader caused it) and bound to a list is `w0203`. **#2740** (PR 82, closing #2710): an answer
-whose award is a list, by what is written (a comma outside brackets, a collection, a reference
-to one, whatever its count), adds a `<mathInput list>`; a plain input written there beside a list
-award is `doenet-w0221`; the reader's list is one response (D84 item 1). **Lists and systems of
-equations are compared in order by default** (decided with the user, December 2026; supersedes
-#2710's "unordered by default"): `unorderedCompare` or `unordered` makes them multisets, and
-`matchPartial` gives per-entry credit, also for another count. **#2748** (PR 81 part 2, with #2733
-closing #2709) did item 1 as amended: `e0098` for every authored math with a comma outside
-brackets, for `<number>`/`<integer>`, and for the content and `coords` of `<point>`, `<vector>`,
-`<interval>`; a `<math>` in error gives an answer a plain input. Leftovers #2747, #2764. Converter rules on #2457.
+**Folded into LISTS-1.7 (decisions 1, 2, 3 and 5: a math is one value, several values are a `<list>`, `<mathInput list>`, a function given a list), ANSWERS-1.8 (decision 4) and LISTS-2.9. Left: #2747, #2764.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D82. Brackets around a list (decided, November 2026, on review of #2708)
 
-`<math>($l)</math>` is a tuple of the list's items, `[$l]` an array, `{$l}` a set; `($l, 7)` and
-`{$l, 7}` append. A list in brackets is its items written there. **Angle brackets too**
-(decided December 2026, found by #2733): `⟨$l⟩` is a vector of the items (math-expressions'
-`altvector`), and so, **in LaTeX only**, are `\langle $l \rangle` and `\left\langle $l \right\rangle`
-(see "LaTeX commands" below), and these
-follow the round brackets' rules below: `⟨$l⟩` of one item is the item, of none `＿` with the
-info, and `⟨$l, 7⟩` of none is `7`, as `⟨7⟩` written out is. **`asList` doesn't change it**
-(decided December 2026, found by #2733): `asList` only sets how a list is shown (TYPES-2.1; D46
-item 7 for `<group asList>`), so a list in brackets is its items as separate entries whatever
-its `asList`. `(<sequence asList="false"/>)` is the tuple `(1, 2, 3)`, not the product `1 2 3`.
-- **An empty list contributes no items:** `($l)` and `[$l]` are `＿` (there is no empty tuple),
-  with an info that the list is empty; `{$l}` is `{}`; `($l, 7)` is `7` (`(7)` only groups one
-  value); `{$l, 7}` is `{7}`.
-- **A list of one:** `($l)` is `5` (no 1-tuple), `{$l}` is `{5}`.
-- **`{$l}` does exactly what the set written out does** (decided): `{$l}` of `3 1 3` is what
-  `<math>{3,1,3}</math>` is, duplicates and all. Whether a written math set removes duplicates is a
-  question about math sets, not about lists.
-- **LaTeX commands are LaTeX, read only where LaTeX is read** (clarified December 2026, on review
-  of #2802, which had added `\langle \rangle` to the text parser and reverted it): a `<math
-  format="latex">`, a text with `isLatex` or a `.latex` property (D34), and the display tags
-  `<m>`, `<me>`, `<md>`. A `<math>` without `format="latex"`, a `<point>`'s or `<vector>`'s
-  content and every other math read as text use the text parser, where `\langle`, `\left`, `\{`
-  and `\frac` are not notation: write `⟨ ⟩`, `( )`, `{ }`, `x/2` there. So the brackets of this
-  decision in their LaTeX spellings (`\left\{ \right\}`, `\{ \}`, `\langle \rangle`,
-  `\left( \right)`) apply with `format="latex"`; in text, the Unicode `⟨ ⟩` and plain brackets do.
-
-Implementation: **done by #2714** (closing #2711); a new info `i0064` says when brackets hold only empty lists. **#2789** (closing #2722): a written `{}` is the empty set, brackets in every spelling (`⟨ ⟩`, and with `format="latex"` `\left\{ \right\}` and `\langle \rangle`) agree with the list form, an interval of more than two endpoints is the new warning `doenet-w0225`, and text typed into a math survives a list in it changing its count. Leftovers in
-#2722 (a written `{}`, `\left\{ \right\}`, a 3-endpoint interval, and angle brackets).
+**Folded into LISTS-2.9 (a list in brackets is its items written there; an empty list and a list of one; `{$l}` is the set written out; LaTeX brackets only where LaTeX is read) and LISTS-1.1 (`displayWithCommas` doesn't change it).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D83. `type` on a `<list>` names a value type, an object tag, or `content` (decided, December 2026)
 
-**Why.** D46 part 1 item 16 types every list, an empty one included. A list meant to hold
-objects or content, empty until an action fills it (`addItem`, #2690), needs a way to say so, but
-`type` takes only `math`, `number`, `text`, `boolean`, `point`, `vector`, `interval` (item 11).
-
-**Decided** (refining the November proposal, which took any tag name):
-1. **Values:** `math`, `number`, `text`, `boolean`. A value type says how entries are read and
-   held, not which tags may be items: integer, number and math are one type (D44 decision 3), so
-   a `<number>` or `<integer>` item in `type="math"`, or a `<math>` item in `type="number"`
-   (holding its numerical value, as `<number extend="$m"/>` does, REFERENCES-2.2), converts and is no
-   error. `type="number"` changes how text is read (`1/3` is `0.333…`). **No `type="integer"`**:
-   a strict integer list would bring back the mismatches D44 removed, and a converting one would
-   round silently; it is `e0099`, suggesting `type="number"`.
-2. **Objects:** any object tag (D46 part 2), matched as D63.4 says (exactly, `w0197` for another
-   letter case). It admits that tag and the tags built on it, decided by the tag written, never
-   by a value (TYPES-2.1): `type="polygon"` takes `<triangle>` and `<rectangle>`; `type="triangle"`
-   takes only triangles (and tags built on `<triangle>`), not a `<polygon>` with three vertices.
-3. **Content:** `type="content"`, since content is one type (D46). A content tag's name
-   (`type="p"`, `type="section"`) is `e0099`, suggesting `type="content"`: naming a tag would
-   suggest a distinction that doesn't exist.
-4. **Anything else** (`type="group"`, an input, a composite) is `e0099`.
-
-Issue: #2720. **Done by #2771** (closing #2720): one definition (`listTypeNamed`), read by the load
-and the schema, so the editor checks the same set; the items of a typed object list are of the
-type written wherever they are read (`<list type="triangle">` of a `type="polygon"` list's items
-is `e0076`); an empty `type="content"` list is content.
+**Folded into LISTS-2.8 (`type` names a value type, an object tag or `content`; integer, number and math are one type, so no `type="integer"`).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D84. An answer's responses are a record, reached by name (decided, December 2026)
 
@@ -3178,31 +2435,7 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D90. Point and vector lists take each other's items, by the single tag's rule (decided, December 2026; #2824)
 
-**Why.** `<point>$V</point>` and `<vector>$P</vector>` already convert (by value: a vector's value is
-its displacement, a point's its coordinates), and `<pointList>` takes vectors, but `<vectorList>`
-refuses points (`w0107`, the points dropped: `<vectorList>$pl</vectorList>` is empty) and
-`<list type="point">`/`<list type="vector">` of the other kind is `e0076`, the whole list an error.
-Since December 2026 the six point- and vector-list forms behave alike (D85), so refusing a whole
-list of what one tag accepts would be the surprise.
-
-**Decided:**
-1. **Every point-list form takes vectors, and every vector-list form takes points, entry by
-   entry, as the single tag does**, in all six forms (`<pointList>`, `<vectorList>`, `<list
-   type="point">`, `<list type="vector">`, a `<list>` of `<point>` or of `<vector>` children), from
-   a child, a reference, an index (`$vl[1]`) or a whole list (`<vectorList>$pl</vectorList>`,
-   `<pointList>$vl</pointList>`, `<list type="vector">$pl</list>`, `extend` where REFERENCES-2.2 allows it).
-   A vector becomes the point at its **displacement** (not its head); a point becomes the vector
-   from the origin to it. A write goes back through the same conversion (a drag of such a point
-   writes the vector's displacement, as for `<point>$V</point>`).
-2. **A `<list>` without `type` holding both points and vectors stays `e0076`**: drawn as dots or as
-   arrows would be a guess. Its message suggests the one-attribute fix: "Write `type="point"` or
-   `type="vector"` to make one list of them, or give each type a `<list>` of its own."
-3. **Documented**: a point made from a vector is at its displacement. For one vector, the
-   `<point>` and `<pointList>` pages suggest `$V.head` for its tip. For a whole vector list there
-   is no short way to the heads until slices take properties (D59 item 4: `$vl[:].head`); until
-   then, a `<repeat>` over the list (`$v.head` per item). The `<pointList>` page says so.
-
-Implementation: #2824 (PR 121).
+**Folded into LISTS-2.10 (a list of points takes vectors and a list of vectors points, entry by entry; points and vectors with no `type` are an error). Left: #2824.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D91. The editor follows the principles: autocomplete, help, and what it shows as a document is edited (decided, December 2026; #2836)
 
@@ -3239,73 +2472,8 @@ or inferred (EDITOR-2.3, #2840).
 
 ## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
 
-**Partly folded into PLACEMENT-1.1 (decision 2: no attribute changes a `<group>`'s value). Left: #2747.** The rest is left for its family's fold.
-
-**Why.** Since `<list>` exists, "list" in DoenetML should mean one thing: a `<list>`, whose items
-have one type (D46). `asList` predates it and sounds like it makes one. What it decides is already
-display everywhere but one place: in brackets a list is its items whatever `asList` says (D82), and
-alone in a `<math>` a list is a blank with `w0203` either way (D81). The one place is a bug:
-`<math><group asList><math>x</math><text>t</text></group></math>` is the math list `x, t`, and
-`(<group asList>…</group>)` the tuple `(x, t)`, where D46 item 7 says a `<group asList>` stays a
-wrapper, so they are `x·t` and `(x·t)`, as without `asList` (PLACEMENT-1.1).
-
-**Decided:**
-1. **`asList` is renamed `displayWithCommas`,** on every tag that has it (the list-like
-   composites, `<group>`, the value lists, the sectioning tags, `<split>`, `<intersection>`, the
-   prime-number samplers), with the same defaults (on, except `<group>`), and so is the property
-   that echoes it (D65 item 10). It decides commas in text, on screen and in `<m>` (LISTS-1.1), never
-   a value. The name follows `displayDigits`, `displaySmallAsZero` and `displayWithAngleBrackets`.
-2. Folded into PLACEMENT-1.1: no attribute changes a `<group>`'s value. Left: #2747. Items of
-   one type used as a list are a `<list>`; named items of different types that act as separate
-   values are the open question of how `submittedResponses` is modelled (D84), not an attribute
-   on `<group>`.
-3. **Deprecation:** until the cells core, `asList` is read as `displayWithCommas` with the
-   deprecation warning `doenet-w0108` (the parser's attribute renames,
-   `packages/parser/src/dast-normalize/deprecations.ts`), and both written is `w0109`. The
-   converter (#2457) rewrites it to `displayWithCommas`, or a `<group asList>` sorted, shuffled or
-   indexed as a list to a `<list>` (D46 item 7). The cells core needs no shim of its own: if it
-   has a general path for renamed attributes, `asList` goes through it; if not, `asList` is an
-   attribute the tag doesn't have (`e0004`), as for other changes without a deprecation period.
-4. **The bug** (`asList` changing a group's value in a math and in brackets) is fixed beside
-   #2747 item 9, the same rule in reverse (`(<select numToSelect="2" asList="false">…)` is a
-   product where it is a tuple).
-
-5. **The `<asList>` tag is removed** (decided December 2026), with no shim. It predates the
-   attribute and is superseded by it: around one thing that is already a list it is redundant
-   (LISTS-1.1), and `<group displayWithCommas>` joins separately named components. In 0.8 it is a tag
-   that doesn't exist (`e0002`), whose message points to `<group displayWithCommas>`; the converter
-   drops the wrapper around a single list or rewrites it to that group.
-
-Issues: #2845 (the rename and the shim), #2747 (the bug).
+**Folded into LISTS-1.1 (decisions 1, 3, 4 and 5: `displayWithCommas`, a display setting only; `asList` read with a deprecation warning; the `<asList>` tag gone) and PLACEMENT-1.1 (decision 2). Left: #2845, #2747.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D93. Lists are one-dimensional for now, and the forms that would make a list of lists are errors (decided, December 2026)
 
-**Why.** `<list><group><list>a, b, c</list></group><group><list>d, e, f</list></group></list>`
-has 6 items: a group of one stands for its list (LISTS-2.4), and a list in a list is flattened (D46
-item 1, LISTS-2.5). `<list>$r</list>` of nested repeats flattens too, though `$r[3][2]` indexes them
-as two dimensions, which is surprising. Two-dimensional lists (#2846, needs discussion) would keep
-such forms whole: a `<group>` as one item, as an iteration is in a repeat. They are a fair amount
-of work, so not until someone needs them. Making the forms errors now means no document relies on
-their being flattened, so adding them later breaks nothing.
-
-**Decided:**
-1. **Lists are one-dimensional for now.** Two-dimensional data uses a repeat, or groups of several
-   named components (`$l[2].x`, D46 item 1).
-2. **An error at load** (a new code, at the item, shown as a box, DIAGNOSTICS-1.2; DIAGNOSTICS-1.1), where an item of
-   a `<list>` (or a typed list), a `<sort>` or a `<shuffle>` is, written or by reference:
-   - a `<group>` holding one list or other collection (`<group><list>…</list></group>`,
-     `<group>$l</group>`, `<group>$r</group>`, a `<select>` of several);
-   - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
-   - a collection each of whose items holds one collection: `<list>$r</list>` of a repeat whose
-     iterations each hold a repeat or a list, written or by reference, and likewise picks.
-
-   The message says lists of lists aren't supported yet, and how to join instead: write the list
-   without the `<group>`. For nested repeats there is no flattened form to suggest; one may be
-   added if authors ask.
-3. **Unchanged:** a list written directly in a list is joined (`<list>$a $b</list>`, `$l 4`); a
-   group of several is one item; a group of one value, object or content stands for it; a case of
-   a `<conditionalContent>` holding a list is that list.
-4. **The converter** (#2457) removes the `<group>` around a list or splitting text, so 0.7
-   documents keep their meaning; nested repeats in a list are left for the author, with the error.
-
-Issues: #2847 (the errors), #2846 (two-dimensional lists).
+**Folded into LISTS-2.11 (lists are one-dimensional; the forms that would make a list of lists are errors at load). Left: #2847. Open: #2846.** The reasoning is in the issues and PRs that decided and did it.

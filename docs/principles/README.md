@@ -76,8 +76,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
-[inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth and
-[choices.md](choices.md) the thirteenth:
+[inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
+[choices.md](choices.md) the thirteenth and [lists.md](lists.md) the fourteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -240,14 +240,14 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     - **many things** (a list, a collect, a sort or shuffle, a repeat, a select of several): an
       index picks an item, and a name or property after the tag is the tag's own (`numItems`,
       `hide`), never an item's. Index an item to reach into it: `$r[2].P`, `$pl[1].x`. A
-      one-entry list is still a list (D59);
+      one-entry list is still a list (LISTS-2.3);
     - **one shown thing** (a `<conditionalContent>`, a `<select>` that picks one) stands for what
       it shows: `$cc.x`, `$s.P`;
     - **a `<group>`** holding one component stands for it; holding several, name the one you
       mean.
 
     A `<sort>` or `<shuffle>` takes one type; a shuffle of groups shuffles them as units. (LISTS-1.3
-    to LISTS-2.5, D41)
+    to LISTS-2.5)
 12. Selections are made once, from the variant, and never made again: not when content is hidden
     and shown again, not on a reload, not to recover from a problem. The same variant gives
     the same selections. A sampler is different: it draws again when what it reads changes or

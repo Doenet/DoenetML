@@ -91,7 +91,7 @@ impl Ref {
 /// `<repeatForSequence>`, whose iterations each hold what its template declares, and a
 /// `<select>` that is not a branch container (it picks several, or a number not written as a
 /// literal), whose picks each hold what an option declares. A name after such a collection is
-/// the collection's own, never an item's (D59, LISTS-2.3), so the resolver does not resolve it,
+/// the collection's own, never an item's (LISTS-2.3), so the resolver does not resolve it,
 /// which would reach the template: it stops at the collection, and the worker reports that the
 /// name names nothing, with a suggestion of an index (`$r[1].P`). After an index
 /// (`$r[1].P`), the name is resolved in the item by the worker.
@@ -118,7 +118,7 @@ pub(super) fn names_per_item(
 /// Whether a name after `element` that is ambiguous among what it holds is left unresolved
 /// there instead: a `<collect>`, whose items are copies of the components it gathers, each
 /// holding their own names (`$c.P` for a `P` in each collected `<group>`). As after any
-/// collection, the worker reports that such a name names nothing (D59).
+/// collection, the worker reports that such a name names nothing (LISTS-2.3).
 pub(super) fn names_per_item_if_ambiguous(element: &FlatElement) -> bool {
     element.name == "collect"
         && element.extending.is_none()
@@ -328,7 +328,7 @@ pub struct NodeResolverData {
     /// Whether a name after the node is left unresolved there, as for a `<repeat>`,
     /// a `<repeatForSequence>` and a `<select>` that picks several (see [`names_per_item`]):
     /// a path stops at the node with the name left unresolved, and the worker decides it
-    /// (D59, LISTS-2.3, NAMES-1.4).
+    /// (LISTS-2.3, NAMES-1.4).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(super) names_per_item: bool,
     /// Whether a name after the node that is ambiguous among what it holds is left unresolved

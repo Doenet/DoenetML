@@ -440,7 +440,7 @@ export default class AnimateFromSequence extends BaseComponent {
             }) {
                 let dependencies = {
                     // a target after a collection, which names nothing,
-                    // reported at load (`doenet-w0200`, D59)
+                    // reported at load (`doenet-w0200`, LISTS-2.3)
                     targetNamesNothingAtLoad: {
                         dependencyType: "doenetAttribute",
                         attributeName: "targetNamesNothingAtLoad",

@@ -1,23 +1,23 @@
 /**
  * The entry type of each `<list>`, decided from the DoenetML when the
- * document loads (D46 part 1 item 2, TYPES-1.1), before the sugar, which
+ * document loads (LISTS-1.8, TYPES-1.1), before the sugar, which
  * splits a list's text by its type:
  *
- * 1. a literal `type`, matched exactly (TYPES-2.5), naming (D83,
+ * 1. a literal `type`, matched exactly (TYPES-2.5), naming (LISTS-2.8,
  *    `listTypeNamed`) a value type (`math`, `number`, `text`, `boolean`),
  *    the tag of an object (`point`, `polygon`, `atom`), or `content`. A value
  *    type says how the entries are read and held: integer, number and math
- *    are one type (D44), so a `<number>` in a math list, or a `<math>` in a
+ *    are one type (LISTS-2.5), so a `<number>` in a math list, or a `<math>` in a
  *    number list (holding its numerical value), is no error. An object tag
  *    admits that tag and the tags built on it, by the tag written (TYPES-2.1):
  *    a list of `polygon`s takes a `<triangle>`, a list of `triangle`s no
- *    `<polygon>`. `content` admits any content (D46 part 2);
+ *    `<polygon>`. `content` admits any content (LISTS-2.5);
  * 2. else the components in it (`<list><point/>…</list>`, `<list>$P
  *    $Q</list>`, a list or a collection flattened into its items, as a
  *    `<shuffle>` reads them, `reorderedItemsAtLoad.ts`), with text beside
  *    them read as their type: maths, or maths beside numbers, are a math
  *    list, and numbers alone a number list;
- * 3. else math, for text alone (`<list>1, 2, 3</list>`, D46 item 8), and
+ * 3. else math, for text alone (`<list>1, 2, 3</list>`, TYPES-2.6), and
  *    for items whose type can't be read here (a name in a repeat inside a
  *    repeat, `$r[1].inner[1].a`), with a warning naming the first such item
  *    and suggesting `type` (`doenet-w0213`). Not for an item that is a
@@ -34,12 +34,12 @@
  * value but an error, made so before this pass
  * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), which gives the
  * list no type and nothing more to report. Every list has a type, also
- * when empty (`<list/>` is a list of maths, D46): an empty list adds no
+ * when empty (`<list/>` is a list of maths, LISTS-1.8): an empty list adds no
  * items, but takes part in the type of a list holding it with its type
  * (`<list>$tl <math>1</math></list>` of an empty `<textList>` is
  * `doenet-e0076`). A `<list>` with no `type` and nothing written in it,
  * written directly as an item of a `<list>` or typed list, takes that
- * list's type instead (D46 part 1 item 16's amendment, #2735), also
+ * list's type instead (LISTS-1.8, #2735), also
  * through other such lists, waiting for it as above: `<list>$a $b <list
  * name="l2"/></list>` of texts makes `l2` a list of texts, to append to.
  * Not through a reference (`$l2`, TYPES-2.1), where `doenet-e0076` suggests
@@ -71,26 +71,26 @@
  * is ignored: the type is decided from the items. So are `integer`,
  * suggesting `type="number"`, a content tag (`p`, `section`), suggesting
  * `type="content"`, and a tag that is neither a value type nor an object
- * (`group`, an input, a composite) (D83). `content` in another case is
+ * (`group`, an input, a composite) (LISTS-2.8). `content` in another case is
  * applied with `doenet-w0197`, as a tag in another case is before the
  * document loads (`valueNamesComponentType`). An `<li>` written
  * directly in a `<list>` is left out, with a warning suggesting `<ul>` or
- * `<ol>` (`doenet-w0212`, D46 part 1 item 4).
+ * `<ol>` (`doenet-w0212`, LISTS-1.8).
  *
  * A `<list>` of components with no typed list (objects such as `<atom>`s or
  * `<line>`s, content such as `<p>`s, or groups of several kept whole as
  * records), from its items or a `type` naming them (`type="atom"`,
- * `type="content"`, D83), stays a `<list>`, the collection `List.js` is
+ * `type="content"`, LISTS-2.8), stays a `<list>`, the collection `List.js` is
  * (D-B of PR 69). An empty one with such a `type` is of that type where it
- * is an item (`doenetAttributes.emptyCollectionOf`, D46 part 1 item 16).
+ * is an item (`doenetAttributes.emptyCollectionOf`, LISTS-1.8).
  * Text beside its items only separates them (commas and blanks, left out);
  * other text is an item of another type, `doenet-e0076`. It takes only the
  * attributes every component has, `type` and `asList` (others are
  * `doenet-e0004`), and shows content one item after another (`asList`
- * false, unless written; D46 part 1 item 12).
+ * false, unless written; LISTS-1.8).
  *
  * Two hints, as infos, for a `<list>` with no `type` written as text alone,
- * so a list of maths (D46 part 1 item 5): `doenet-i0062` when its pieces are
+ * so a list of maths (LISTS-1.8): `doenet-i0062` when its pieces are
  * runs of letters that math reads as products (`red, green`), suggesting
  * `type="text"`; `doenet-i0063` when they are tuples and the list is in a
  * `<graph>`, where a list of maths draws nothing, suggesting
@@ -155,7 +155,7 @@ export function decideListTypesAtLoad({
         typeRepeatValues: true,
     });
     const { componentsByIdx, copiesByCreatedIdx, parentByIdx } = referents;
-    // what each item is (LISTS-2.5, D46), as every pass reads it
+    // what each item is (LISTS-2.5), as every pass reads it
     const description = collectionDescriber({
         componentInfoObjects,
         referents,
@@ -163,7 +163,7 @@ export function decideListTypesAtLoad({
     const reader = description.reader;
     type Item = Parameters<typeof reader.typeOf>[0];
     /**
-     * A `type` naming an object with no typed list, or `content` (D83): the
+     * A `type` naming an object with no typed list, or `content` (LISTS-2.8): the
      * list stays a `<list>` of it, and admits only items of it.
      */
     type WrittenCollection = {
@@ -171,13 +171,13 @@ export function decideListTypesAtLoad({
         type: string;
         /**
          * the item an empty list of it is, read where it is an item
-         * (D46 part 1 item 16)
+         * (LISTS-1.8)
          */
         item: Item;
         /**
          * whether it admits `item`: an object, by the tag written, that tag
          * and the tags built on it (never by value, TYPES-2.1); content, any
-         * content (D46 part 2)
+         * content (LISTS-2.5)
          */
         admits: (item: Item) => boolean;
     };
@@ -778,7 +778,7 @@ export function decideListTypesAtLoad({
 
     /**
      * The hints for `list`, a `<list>` with no `type` written as text alone,
-     * so a list of maths (D46 part 1 item 5), as infos: pieces that are all
+     * so a list of maths (LISTS-1.8), as infos: pieces that are all
      * runs of letters, one of several letters read as a product
      * (`<list>red, green, blue</list>` is `r·e·d, …`), suggest
      * `type="text"` (`doenet-i0062`); pieces that are all tuples, in a
@@ -864,12 +864,11 @@ export function decideListTypesAtLoad({
      * which are left out), else it is an item of another type, `e0076`; an
      * attribute other than those every component has and `asList` is
      * `e0004` (DIAGNOSTICS-2.8); and content is shown one item after another (`asList`
-     * false, unless written, D46 part 1 item 12). With no `found`, an
+     * false, unless written, LISTS-1.8). With no `found`, an
      * empty `<list>` taking the kind of the collection it is written in,
      * whose first item is `kindOf`: it keeps that kind
      * (`doenetAttributes.emptyCollectionOf`), so that it takes part in
-     * every type check with it, as an empty typed list does (D46 part 1
-     * item 16).
+     * every type check with it, as an empty typed list does (LISTS-1.8).
      */
     function decideCollection(
         list: SerializedComponent,
@@ -930,7 +929,7 @@ export function decideListTypesAtLoad({
         }
 
         // an empty list of the type written is of that type where it is an
-        // item (D46 part 1 item 16), as an empty typed list is
+        // item (LISTS-1.8), as an empty typed list is
         if (
             found === undefined &&
             kindOf === undefined &&
@@ -1042,10 +1041,10 @@ export function decideListTypesAtLoad({
 
     /**
      * Leave out each `<li>` written directly in `list`: it belongs in a
-     * `<ul>` or `<ol>` (D46 part 1 item 4), with a warning.
+     * `<ul>` or `<ol>` (LISTS-1.8), with a warning.
      */
     function leaveOutListItems(list: SerializedComponent) {
-        // An `<li>` belongs in a `<ul>` or `<ol>` (D46 part 1 item 4): one
+        // An `<li>` belongs in a `<ul>` or `<ol>` (LISTS-1.8): one
         // written directly in a `<list>` is left out, with a warning.
         list.children = (list.children ?? []).filter((child) => {
             if (typeof child !== "object" || child.componentType !== "li") {
@@ -1098,7 +1097,7 @@ export function decideListTypesAtLoad({
     /**
      * The type `list`, a `<list>` with no `type` that holds nothing written,
      * takes from the `<list>` or typed list it is written in as an item
-     * (D46 part 1 item 16's amendment, #2735), through other such lists
+     * (LISTS-1.8, #2735), through other such lists
      * (`<textList><list><list/></list></textList>` is all text): that
      * list's type, once decided; `collection` when that list is a
      * collection of objects or content (`<list><atom/><list/></list>`), so
@@ -1203,7 +1202,7 @@ export function decideListTypesAtLoad({
 
     /**
      * Keep `list`, whose `type` names an object with no typed list or
-     * `content` (`written`, D83), a `<list>` of it (`decideCollection`):
+     * `content` (`written`, LISTS-2.8), a `<list>` of it (`decideCollection`):
      * an item it doesn't admit (`typed`, the items of a type known) is
      * `doenet-e0076`, as is text other than commas and blanks.
      */
@@ -1249,7 +1248,7 @@ export function decideListTypesAtLoad({
         mayWait: boolean,
     ): SerializedComponent[] | undefined {
         // a literal `type`, a tag name matched exactly (TYPES-2.5), naming a
-        // value type, an object tag or `content` (D83)
+        // value type, an object tag or `content` (LISTS-2.8)
         const typeAttribute = attributeOf(list, "type");
         let written: string | undefined;
         let writtenCollection: WrittenCollection | undefined;
@@ -1374,7 +1373,7 @@ export function decideListTypesAtLoad({
 
         let type: string | undefined;
         if (written !== undefined) {
-            // a number is a math (D44 decision 3)
+            // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
             const other = typed.find(({ key }) => key !== writtenKey);
             if (other) {

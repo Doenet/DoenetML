@@ -688,8 +688,8 @@ describe("inputs written where they are not shown @group4", async () => {
             const tags = ["sum", "tally", "math", "text", "label", "list"];
             const forms = ["$mi", "$g", `<group extend="$g"/>`];
             // a tally counts its items, written apart, without a comma
-            // and a math takes a list in brackets (D82): outside them it is a
-            // mismatch (D81 item 5)
+            // and a math takes a list in brackets (LISTS-2.9): outside them it is a
+            // mismatch (LISTS-1.7)
             const repeatForms = (tag: string) =>
                 tag === "tally"
                     ? ["$a $b", "$r"]
@@ -1505,7 +1505,7 @@ describe("inputs written where they are not shown @group4", async () => {
         { tags: principle("REFERENCES-1.3") },
         async () => {
             // a `<list>`, `<sort>` or `<shuffle>` shows an item that is content
-            // (D46 part 1 item 12, REFERENCES-1.3 98b44b0)
+            // (LISTS-1.8, REFERENCES-1.3 98b44b0)
             const { textOf, diagnostics } = await load(`
     <p name="p1"><group><mathInput prefill="7"/> <math>4</math></group></p>
     <p name="p2"><list><group><mathInput/> <text>b</text></group> <group><text>a</text> <text>c</text></group></list></p>

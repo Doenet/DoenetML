@@ -768,7 +768,7 @@ function convertEvaluate({
     //
     // An argument that is only a reference (`$$f($l)`, `$$f($P.xs)`) is
     // marked `functionCallArgument`: when what it names is a list, its items
-    // are the arguments (D81), which is decided once the types are known
+    // are the arguments (LISTS-1.7), which is decided once the types are known
     // (`listArgumentsAtLoad.ts`).
     let listChildren: UnflattenedComponent[] = [];
 

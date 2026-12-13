@@ -577,8 +577,8 @@ describe("Repeats whose template is one point @group4", () => {
         async () => {
             // Each coordinate array is computed from its coordinate alone, so the
             // y of each point can read the x of the points. (Read by index:
-            // `$r.x` was each point's x (D41); a property after a repeat is its
-            // own (D59), and a repeat over `r` would read whole points.)
+            // `$r.x` was each point's x (LISTS-1.3); a property after a repeat is its
+            // own (LISTS-2.3), and a repeat over `r` would read whole points.)
             const result = await compare({
                 doenetML: `
 <numberList name="l">1.2 3.9 4.1</numberList>
@@ -804,8 +804,8 @@ describe("Repeats whose template is one point @group4", () => {
                 repeatName: "r2",
             });
             // a coordinate a point does not have is missing (D37), read of each
-            // point by a repeat over `r` (`$r.y` was nothing of every point, D41;
-            // a property after a repeat is its own, D59)
+            // point by a repeat over `r` (`$r.y` was nothing of every point, LISTS-1.3;
+            // a property after a repeat is its own, LISTS-2.3)
             expect(result).toMatchObject({
                 px: "1, 2, 3",
                 py: "＿, ＿, ＿",
