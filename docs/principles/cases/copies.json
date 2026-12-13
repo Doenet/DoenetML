@@ -531,6 +531,58 @@
             }
         },
         {
+            "principle": "COPIES-1.7",
+            "name": "initialValue starts a value tag from a module attribute, and then it changes on its own",
+            "doenetML": "<number name=\"initial\">3</number><module name=\"m\"><moduleAttributes><number name=\"x0\">5</number></moduleAttributes><number name=\"x\" initialValue=\"$x0\"/><graph><point name=\"P\">($x, 0)</point></graph></module><module name=\"m2\" copy=\"$m\" x0=\"$initial\"/>",
+            "expect": {
+                "shows": "3 5 [graph] 3 [graph]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "m2.P",
+                    "to": [9, 0],
+                    "expect": {
+                        "shows": "3 5 [graph] 9 [graph]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3244",
+                    "reason": "no `initialValue`: e0004 invalid attribute, and `x` is NaN"
+                },
+                "cells": {
+                    "ref": "#3244",
+                    "reason": "no `initialValue`, and unsupported tag <module> (#3163)"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.7",
+            "name": "content together with initialValue is an error",
+            "doenetML": "<number name=\"x0\">3</number><number initialValue=\"$x0\">5</number>",
+            "expect": {
+                "shows": "3 ⟦⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<number initialValue=\"$x0\">5</number>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3244",
+                    "reason": "no `initialValue`: e0004 invalid attribute, and the number shows its content"
+                },
+                "cells": {
+                    "ref": "#3244",
+                    "reason": "no `initialValue`: an unsupported-attribute error, and the number shows its content and a box"
+                }
+            }
+        },
+        {
             "principle": "COPIES-1.8",
             "name": "a copy written as a math makes a math",
             "doenetML": "<math name=\"m\">x+1</math><math copy=\"$m\"/>",

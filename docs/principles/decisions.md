@@ -403,7 +403,7 @@ about an unrecognized tag name, not an unrelated pair, and is unaffected.
 
 ## D28. Can "start from a passed-in value" work without `.value`?
 
-**Folded into COPIES-1.7 (to start from another component's current value, copy its value). Open: #3231 (whether the natural spelling can work without `.value`).** The reasoning is in the issues and PRs that decided and did it.
+**Folded into COPIES-1.7 (to start from another component's current value, use `initialValue` or copy its value). #3231 decided it as an `initialValue` attribute on the value tags, implemented in #3244.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D29. Hidden entries in lists
 

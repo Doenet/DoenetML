@@ -188,28 +188,38 @@ where it lands: a copy is the source's DoenetML with its names still meaning wha
 
 **Status.** Holds.
 
-### COPIES-1.7: to start from another component's current value, copy its value, not the component
+### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
 
 **Rule.** A copy pastes a definition, and references in it stay live (COPIES-1.6), so a copy is
-independent of the component it copied but not of what that component refers to. To make something
-that starts at x's value and then changes on its own, copy the value: `copy="$x.value"`. A value has
-no definition to paste (COPIES-1.5). This matters most for a module attribute that sets an initial
-value: one supplied as `x0="$initial"` is `<number name="x0">$initial</number>`, so `copy="$x0"`
-pastes a live `$initial`. A drag then writes to the caller's `initial`, or, where the pasted
-definition can't take the change (`$a+$b`), the drag is refused.
+independent of the component it copied but not of what that component refers to. This matters most
+for a module attribute that sets an initial value: one supplied as `x0="$initial"` is
+`<number name="x0">$initial</number>`, so `copy="$x0"` pastes a live `$initial`. A drag then writes
+to the caller's `initial`, or, where the pasted definition can't take the change (`$a+$b`), the drag
+is refused. To start a value tag from another value, use `initialValue`:
+`<number name="x" initialValue="$x0"/>` starts at x0's value when the page loads, and then changes
+on its own. It is read once, kept through a reload even if x0 has changed since, and never written
+back to. `copy="$x0.value"` does the same for any component, a graphical one included, since a value
+has no definition to paste (COPIES-1.5).
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="initial">3</number><module name="m"><moduleAttributes><number name="x0">5</number></moduleAttributes><number name="x" copy="$x0"/><graph><point name="P">($x, 0)</point></graph></module><module name="m2" copy="$m" x0="$initial"/>` | shows `3 5 [graph] 3 [graph]`. Drag `m2.P` to (9, 0): `9 5 [graph] 9 [graph]` |
 | the same with `copy="$x0.value"` | Drag `m2.P` to (9, 0): `3 5 [graph] 9 [graph]` |
+| the same with `<number name="x" initialValue="$x0"/>` | Drag `m2.P` to (9, 0): `3 5 [graph] 9 [graph]` |
+| `<number name="x0">3</number><number initialValue="$x0">5</number>` | an error at the second `<number>`: content and `initialValue` both give its value |
+
+**Exceptions.** `initialValue` is only on the value tags `<number>`, `<integer>`, `<math>`, `<text>`
+and `<boolean>`, not on graphical objects; there, copy the value (`copy="$P.value"`, or a property
+such as `.x`). With content, `copy` or `extend`, which give the value too, `initialValue` is an error.
 
 **Why.** A module tested with a literal or its default works either way, and fails or reaches
-outside itself once a caller passes a reference; copying the value avoids both.
+outside itself once a caller passes a reference; `initialValue` and copying the value avoid both,
+and `initialValue` says what the author means, whatever `x0` is written as.
 
 **Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.3.
 
-**Status.** Holds. Open: #3231 (whether the natural spelling can work without `.value`).
+**Status.** Known violations: #3244 (`initialValue` is not implemented).
 
 ## What a copy makes
 
