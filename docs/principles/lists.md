@@ -150,6 +150,14 @@ Which of these a tag is comes from the tag as written. A selection is many thing
 `numToSelect` (or `numSamples`) is written as anything but a literal `1`. A set would be one thing,
 with no index.
 
+**Coordinates.** `.x`, `.y` and `.z` are coordinates, and exist only on a tuple or vector, as its
+first, second and third entries. On a scalar, or on any matrix (a row or column matrix too), they
+name nothing, as does a coordinate past the last (`.z` of `(1, 2)`): the result is a blank with the
+index diagnostic, an error when the DoenetML proves it can never name anything and an info when the
+value may change (NAMES-1.3, DIAGNOSTICS-2.7). An index into a matrix gives a row: `$M[1]` is its
+first row. The value's shape decides, not the tag it came from, so a `<math>` holding a matrix and
+a `<matrix>` behave the same.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -157,18 +165,26 @@ with no index.
 | `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>` | shows `(1, 2), (3, 4) 3 2` |
 | `<list name="l" type="point">(1,2)</list><p>$l.x</p>` | shows `(1, 2)` and a box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`) |
 | `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>` | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`) |
+| `<math name="m">x+1</math><p>$m.x</p>` | shows `x + 1` and a box; an error at `$m.x` |
+| `<math name="v">(1,2)</math><p>$v.z</p>` | shows `(1, 2)` and a box; an error at `$v.z` |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>` | shows the matrix, a box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
 REFERENCES-2.2.
 
 **Why.** `.x` after a tag must always mean the same thing. If it reached into the items of some
 collections and not others, or changed with the number of items, an author could not tell what
-it reaches.
+it reaches. For the same reason an author reading `$M.x` shouldn't have to know whether the matrix
+came from a `<math>` or a `<matrix>`: one rule, coordinates only on a tuple or vector, applies
+everywhere.
 
 **Related.** LISTS-2.3, LISTS-2.4, CHOICES-1.8, NAMES-1.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
-error with no box). Open: #3225 (what `$M.x` of a matrix is).
+error with no box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
+with no error; `.z` past the last coordinate is a silent blank; `$M[1]` of a `<matrix>` is nothing
+in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
@@ -177,8 +193,12 @@ error with no box). Open: #3225 (what `$M.x` of a matrix is).
   follows an index works as on the item named alone: `$l[2].x`, `$r[2].P`.
 - **Property:** the collection's own, never an item's. A collection's own properties are
   `numItems` (its entries, iterations or picks), the settings every component has (`hide`,
-  `fixed`, `disabled`), and the properties the tag declares for itself. A list's `text`, `latex`
-  and `value` are not its own: write `<text>$l</text>`, `$l`, or `$l[2].text`.
+  `fixed`, `disabled`), and the ones that describe it as a whole: `<tally>`'s `categories`, a
+  sampler's distribution (`type`, `from`, `to`, `mean`, `variance`, …, and the computed ones such
+  as the expected mean), and `<sampleMultivariateRandomNumber>`'s `means` and `variances`. An
+  attribute as written is not echoed as one: a list's `maxNumber` and `unordered` are not its
+  properties. A list's `text`, `latex` and `value` are not its own either: write
+  `<text>$l</text>`, `$l`, or `$l[2].text`.
 - **Name:** a name after a collection is an error, suggesting an index: `$r.P` → `$r[1].P`. A
   name written inside a `<list>`, `<sort>` or `<shuffle>` is that component (`$l.P`), found as any
   name is.
@@ -196,6 +216,8 @@ name or property after a collection free for the collection's own.
 | `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and a box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
 | `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and a box; an error at `$l.text` |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>` | shows `true` |
+| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2` and a box; an error at `$l.maxNumber` |
+| `<tally name="t">1 3 1</tally><p>$t.categories</p>` | shows `2, 1 1, 3` |
 | `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>` | shows `(1, 2), (3, 4) 1` |
 
 **Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
@@ -205,8 +227,8 @@ reaches what it shows: CHOICES-1.8.
 
 **Status.** Known violations: #2674 (an error here is a warning, or has no box), #2652 (`$g.P[1]`
 through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
-(`<collect fixed|disabled|hide>` gives them to what it collects). Open: #3225 (which attributes a
-collection keeps as properties).
+(`<collect fixed|disabled|hide>` gives them to what it collects), #3242 (a list's `maxNumber` and
+`unordered` are properties, with no error).
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 

@@ -71,7 +71,7 @@ interaction". They should be fixed on main whatever happens to the rewrite.
 
 ## D2. Which of the source's current state does a copy carry?
 
-**Partly folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute). Open: #3229 (which of the reader's changes to attributes are carried).** The rest is left for its family's fold.
+**Partly folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute, and, decided in #3229, a `copyWithState` carries every change the reader made, attributes included). Left: #3243.** The rest is left for its family's fold.
 
 **Today.** A copy starts from the source's current reader state (COPIES-1.2). How much of that state
 depends on how it is stored:
@@ -938,7 +938,7 @@ Most of the plumbing exists for value references, and can be made general:
 
 ## D41. One thing, many things, and wrappers: what an index and a property reach (decided, Tier 1)
 
-**Folded into LISTS-1.3 (one thing, many things and wrappers, decided by the tag as written; `<functionIterates>` is many things and `<solveEquations>` one), LISTS-2.3 (a collection's own properties; decision 1 as D59 reverted it), LISTS-2.4 (a wrapper of several only holds its components) and LISTS-2.5 (a `<sort>` and a `<shuffle>` take one type). Left: #3225 (its open questions), #2569.** The reasoning is in the issues and PRs that decided and did it.
+**Folded into LISTS-1.3 (one thing, many things and wrappers, decided by the tag as written; `<functionIterates>` is many things and `<solveEquations>` one), LISTS-2.3 (a collection's own properties; decision 1 as D59 reverted it), LISTS-2.4 (a wrapper of several only holds its components) and LISTS-2.5 (a `<sort>` and a `<shuffle>` take one type). Left: #3241 and #3242 (implementing #3225's decisions, folded into LISTS-1.3 and LISTS-2.3), #2569.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D42. An award or a choice can only be copied (decided, Tier 1)
 
