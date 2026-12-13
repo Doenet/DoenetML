@@ -534,6 +534,106 @@
             }
         },
         {
+            "principle": "ANSWERS-1.4",
+            "name": "a section's maxNumAttempts passes to the answers in it",
+            "doenetML": "<section maxNumAttempts=\"1\"><answer name=\"a\"><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer></section><p>$a.numSubmissions $a.creditAchieved</p>",
+            "expect": {
+                "shows": "[answer] 0 0"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "y",
+                    "expect": {
+                        "shows": "[answer] 0 0"
+                    }
+                },
+                {
+                    "do": "submit",
+                    "name": "a",
+                    "expect": {
+                        "shows": "[answer] 1 0"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "z",
+                    "expect": {
+                        "shows": "[answer] 1 0"
+                    }
+                },
+                {
+                    "do": "submit",
+                    "name": "a",
+                    "expect": {
+                        "shows": "[answer] 1 0"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3221",
+                    "reason": "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+                },
+                "cells": {
+                    "ref": "#3221",
+                    "reason": "the section's maxNumAttempts limits only its own check work: the second submission is taken"
+                }
+            }
+        },
+        {
+            "principle": "ANSWERS-1.4",
+            "name": "a problem's disableAfterCorrect passes to the answers in it",
+            "doenetML": "<problem disableAfterCorrect><answer name=\"a\"><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer></problem><p>$a.numSubmissions $a.creditAchieved</p>",
+            "expect": {
+                "shows": "[answer] 0 0"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "[answer] 0 0"
+                    }
+                },
+                {
+                    "do": "submit",
+                    "name": "a",
+                    "expect": {
+                        "shows": "[answer] 1 1"
+                    }
+                },
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "y",
+                    "expect": {
+                        "shows": "[answer] 1 1"
+                    }
+                },
+                {
+                    "do": "submit",
+                    "name": "a",
+                    "expect": {
+                        "shows": "[answer] 1 1"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3221",
+                    "reason": "disableAfterCorrect is an invalid attribute on <problem> (an error), and the answer takes the next submission"
+                },
+                "cells": {
+                    "ref": "#3221",
+                    "reason": "disableAfterCorrect is cells-unsupported-attribute on <problem>, and the answer takes the next submission"
+                }
+            }
+        },
+        {
             "principle": "ANSWERS-1.5",
             "name": "a problem with nothing to score adds no weight",
             "doenetML": "<document name=\"d\"><problem><answer name=\"a\"><mathInput name=\"mi\"/><award><when>$mi = x</when></award></answer></problem><problem><p>Read this.</p></problem><p>$d.creditAchieved</p></document>",
