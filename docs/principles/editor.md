@@ -86,7 +86,7 @@ docs and diagnostics do ("Words kept out of author-facing text", in `decisions.m
     near the cursor, names, autocomplete and help for the rest come from the last parse without
     errors there, until the text parses again.
 
-  These rules are the editor's only. The viewer, when it updates, shows every error as a box
+  These rules are the editor's only. The viewer, when it updates, shows every error as an error box
   (DIAGNOSTICS-1.2).
 
 Known violations: a module copy's declared attribute is flagged after every edit until the viewer

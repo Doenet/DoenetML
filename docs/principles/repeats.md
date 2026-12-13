@@ -6,8 +6,8 @@ Part of the [DoenetML principles](README.md). `REPEATS-1.n` are Tier 1, author g
 `REPEATS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/repeats.json](cases/repeats.json), run on the JavaScript core
-and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, and `＿` for a blank. A diagnostic is given by its level and the text it marks; its
+and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
+blank. A diagnostic is given by its level and the text it marks; its
 code is today's (DIAGNOSTICS' Tier 3 note).
 
 ---
@@ -30,7 +30,7 @@ the `indexName`: the repeat is made as if the `indexName` weren't written (DIAGN
 | `<repeat for="x y z" valueName="v" indexName="i"><p>$i: $v</p></repeat>` | shows `1: x`, `2: y`, `3: z` |
 | `<text name="a">hi</text><repeat for="1 2" valueName="v"><p>$a $v</p></repeat>` | shows `hi`, `hi 1`, `hi 2` |
 | `<list name="m">11 22 33 44</list><repeatForSequence from="2" to="3" valueName="i" name="rounded"><math>$m[$i]</math></repeatForSequence><p><repeat for="$rounded" valueName="i">$i</repeat></p>` | the `<p>` shows `22, 33`: each item's `$i` is still `rounded`'s index, 2 then 3 |
-| `<repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>` | one error, at `indexName="v"`: shows `1`, `2`, then a box |
+| `<repeatForSequence from="1" to="2" valueName="v" indexName="v"><p>$v</p></repeatForSequence>` | one error, at `indexName="v"`: shows `1`, `2`, then an error box |
 
 **Exceptions.** Names written inside an iteration are reached from outside only through the
 repeat: NAMES-1.4. A `valueName` written on a copy of a repeat: NAMES-1.5.
@@ -108,12 +108,12 @@ the `for`, shown in place of the iterations.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<text name="t">hi</text><repeat for="2 $t" valueName="v"><p>$v</p></repeat>` | an error at `for="2 $t"` (today `e0081`): shows `hi`, then a box |
+| `<text name="t">hi</text><repeat for="2 $t" valueName="v"><p>$v</p></repeat>` | an error at `for="2 $t"` (today `e0081`): shows `hi`, then an error box |
 | the same, with `type="text"` on the repeat | shows `hi`, `2`, `hi` |
 | `<number name="n">3</number><repeat for="$n x" valueName="v"><math>$v + 1</math></repeat>` | shows `3`, `3 + 1`, `x + 1` |
 | `<group name="g"><text>a</text><text>b</text></group><repeat for="$g" valueName="v"><p>item: $v</p></repeat>` | one iteration: shows `ab`, `item: ab` |
 | `<repeat name="data" for="1 2" valueName="k"><number name="P">$k^2</number><text name="L">P$k</text></repeat><repeat for="$data" valueName="d"><p>$d.P is labelled $d.L.</p></repeat>` | the second repeat shows `1 is labelled P1.` and `4 is labelled P2.` |
-| `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): a box in each iteration |
+| `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): an error box in each iteration |
 
 **Exceptions.** Graphical objects of different tags (a point and a line) are not one type: write a
 repeat for each. A property set on each item without a repeat: LISTS-2.3.

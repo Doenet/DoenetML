@@ -8,7 +8,7 @@ Part of the [DoenetML principles](README.md). `DIAGNOSTICS-1.n` are Tier 1, auth
 
 Every example is a case in [cases/diagnostics.json](cases/diagnostics.json), run on the
 JavaScript core and the cells core. A result reads "shows" for what the rendered document shows,
-"box" for an error box, and `＿` for a blank. A diagnostic is given by its level and the text it
+and `＿` for a blank. A diagnostic is given by its level and the text it
 marks. Its code and the words of its message are today's: they illustrate, and a maintainer may
 change them without changing the rule (the Tier 3 note at the end).
 
@@ -45,38 +45,38 @@ any variant, will meet one.
 **Status.** Known violations: #2563 (selections that still error in some variants only), #3071
 (errors still decided as the document runs, in content made after load).
 
-### DIAGNOSTICS-1.2: every error shows as a box in the document
+### DIAGNOSTICS-1.2: every error shows as an error box
 
 **Rule.** An error is meant to be obvious, so that an author fixes every error before the document
 is used. Each error shows as an error box in the rendered document, where the author wrote its
-cause, not only in the diagnostics list. One error is one box. Warnings and infos are in the
+cause, not only in the diagnostics list. One error is one error box. Warnings and infos are in the
 diagnostics list only.
-- **A child in error** shows its box in place of the child.
+- **A child in error** shows its error box in place of the child.
 - **In a tag that can't show a child's error inside it** (a `<math>`, a list, an `<answer>`, a
-  graphical object), the box follows the tag, or is drawn below a `<graph>`.
-- **A tag with an attribute in error** is made without the attribute (DIAGNOSTICS-2.8), and a box
+  graphical object), the error box follows the tag, or is drawn below a `<graph>`.
+- **A tag with an attribute in error** is made without the attribute (DIAGNOSTICS-2.8), and an error box
   follows the tag.
 - **An error in content that isn't shown** (a `<setup>`, a hidden component, a case not shown, an
-  option not selected) shows its box where that content would be: the `<setup>`'s own place, the
+  option not selected) shows its error box where that content would be: the `<setup>`'s own place, the
   hidden component's, the `<conditionalContent>`'s. DIAGNOSTICS-1.1 decides such errors at load,
-  so the box is there from the start.
+  so the error box is there from the start.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>3/7<foo/></p>` | shows `3/7` and a box in the `<p>`, `e0002` at `<foo/>` |
-| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, a box below it, then `c` |
-| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, a box, `after`; `e0104` at `$nothing` |
-| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then a box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
+| `<p>3/7<foo/></p>` | shows `3/7` and an error box in the `<p>`, `e0002` at `<foo/>` |
+| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, an error box below it, then `c` |
+| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, an error box, `after`; `e0104` at `$nothing` |
+| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then an error box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
 
-**Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no box.
+**Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no error box.
 
 **Why.** An error only in a list an author may not open can go unnoticed, as a misspelled attribute
 does when the tag still works.
 
 **Related.** DIAGNOSTICS-1.1, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825. Of the examples, the answer shows no box; so does an error in
+**Status.** Known violations: #2825. Of the examples, the answer shows no error box; so does an error in
 a hidden component or a case not shown.
 
 ---
@@ -100,8 +100,8 @@ A document with a warning has something to fix. A document waiting for its reade
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>$nothing</p>` | error `e0104` at `$nothing`: a box in the `<p>` |
-| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, a box in its place |
+| `<p>$nothing</p>` | error `e0104` at `$nothing`: an error box in the `<p>` |
+| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, an error box in its place |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
@@ -197,7 +197,7 @@ messages).
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
 `copy` attribute; an attribute; or the tag. A cycle is marked at each reference on it. An error is
 reported once, at its cause. A reference to a component in error, or a copy of content holding
-one, shows the blank or the box again but reports nothing more.
+one, shows the blank or the error box again but reports nothing more.
 
 **Examples.**
 | Written | Result |
@@ -206,7 +206,7 @@ one, shows the blank or the box again but reports nothing more.
 | `<math foo="1">x</math>` | `e0004` at `foo="1"` |
 | `<math name="a">$b</math><math name="b">$a</math>` | two `e0005`, at `$b` and at `$a` |
 | `<math name="m"><bogus/></math><p>$m</p>` | one `e0002`, at `<bogus/>`; the `<p>` shows `＿` |
-| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the box |
+| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the error box |
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
@@ -215,25 +215,25 @@ the blank does to it).
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
 
-**Rule.** The component in error shows its box in its place, or beside what it can still show
+**Rule.** The component in error shows its error box in its place, or beside what it can still show
 (DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
 missing (VALUES-1.2) and shows `＿`.
 - **Inside a tag that can't show an error** (a `<math>`, a list, an `<answer>`, a `<line>`, a
   `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
-  the box follows the outermost such tag, in the nearest tag that can show it, or below a
+  the error box follows the outermost such tag, in the nearest tag that can show it, or below a
   `<graph>`.
 - **Content made in its parent's place** (a case, an option, a repeat's template, a `<group>`)
-  shows its box where it is made.
+  shows its error box where it is made.
 - **A cycle**, found at load or by the load's backstop, is `e0005` at a component on it, and the
   rest renders (NAMES-1.7).
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p>a <bogus/> b</p><p>c</p>` | `a`, a box, `b`; then `c` |
-| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, a box after the math, then `c`; `e0104` at `$nothing` |
-| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two boxes, then `c`; `e0005` at `$b` and at `$a` |
-| `<answer><award credit="$typo">x</award></answer>` | a working answer, then a box; `e0104` at `$typo` |
+| `<p>a <bogus/> b</p><p>c</p>` | `a`, an error box, `b`; then `c` |
+| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing` |
+| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a` |
+| `<answer><award credit="$typo">x</award></answer>` | a working answer, then an error box; `e0104` at `$typo` |
 
 **Exceptions.** What the rest of a tag does with `＿` in an attribute (the credit
 `<award credit="$typo">` gives, whether `hide="$typo"` hides) is not specified: the error must be
@@ -245,7 +245,7 @@ from a reader.
 **Related.** DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, VALUES-1.2, NAMES-1.7.
 
 **Status.** Known violations: #2857 (an error other than `e0104`–`e0106` inside a `<math>` makes
-the whole tag the error: `<math>1 + <bogus/></math>` is one box; a `<bogus/>` in a graph's
+the whole tag the error: `<math>1 + <bogus/></math>` is one error box; a `<bogus/>` in a graph's
 `<annotations>` or `<legend>`), #2854 (cycles the load check misses hang or overflow), #3071 (a
 cycle after an update, or one where no composite can be singled out, still stops the document).
 
@@ -289,7 +289,7 @@ not made yet.
 | `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
 | the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
-| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then a box, then `c`; `e0104` at `$nothing` |
+| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
 | `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
 
 **Exceptions.**
@@ -309,8 +309,8 @@ shown.
 
 **Status.** Known violations: #2674. An index into a group of several (`<group name="g"><math>1</math><math>2</math></group><p>$g[1]</p>`)
 is warning `w0188`; a literal index past a fixed end (`$l[5]` of a 3-entry list) is a silent `＿`;
-so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is a box in place of
-the math, not the math as `＿` with its box after it. #1499: an index past an end that can change
+so are the other forms of an index or a name after a property or collection. `<math extend="$nothing"/>` is an error box in place of
+the math, not the math as `＿` with its error box after it. #1499: an index past an end that can change
 is a silent `＿`, with no info.
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -318,11 +318,11 @@ is a silent `＿`, with no info.
 **Rule.**
 - **An attribute the tag doesn't have** is error `e0004` at the attribute, whether the tag is
   written plainly or with `copy`, `copyWithState` or `extend`. The tag is made as if the attribute
-  weren't written, and a box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
+  weren't written, and an error box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
   declare is the same.
 - **An attribute value the DoenetML shows is invalid** (a keyword the attribute doesn't take, text
   where it reads a number or a boolean) is an error at the attribute, the same as an attribute the
-  tag doesn't have: the tag is made as if it weren't written, and a box follows it.
+  tag doesn't have: the tag is made as if it weren't written, and an error box follows it.
 - **An attribute ignored in deference to another** is a warning at the ignored one: one that
   overspecifies (`w0007`, `w0202`), or one written twice (`w0201`).
 - **An attribute the tag has that does nothing as written** (a mode it doesn't apply to) is a
@@ -353,7 +353,7 @@ tag without it keeps what can still be shown (DIAGNOSTICS-2.5).
 **Status.** Known violations: #3072 (an invalid value is error `e0099` only on `<list type>`;
 `<sort type="banana">` is warning `w0145`, `<math simplify="banana">` and a sampler's or slider's
 `type` are warning `i0048` at the whole tag, and `displayDigits="abc"` and `draggable="maybe"` are
-silent), #2825 (no box after a tag with an attribute in error).
+silent), #2825 (no error box after a tag with an attribute in error).
 
 ---
 

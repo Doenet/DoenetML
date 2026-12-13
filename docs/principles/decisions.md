@@ -2877,7 +2877,7 @@ what children on a `copy` do is D78.2.
 
 ## D76. An invalid attribute is an error; an attribute ignored in deference to another is a warning (decided, November 2026)
 
-**Folded into DIAGNOSTICS-2.8 (the attribute rules) and DIAGNOSTICS-1.2 (the box). Left: #2825.** The reasoning is in the issues and PRs that decided and did it.
+**Folded into DIAGNOSTICS-2.8 (the attribute rules) and DIAGNOSTICS-1.2 (the error box). Left: #2825.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D77. A `<group>` is made only from a composite (decided, November 2026, in #2670's review)
 
@@ -3227,7 +3227,7 @@ should offer, so none of this could be audited.
    third comes from the viewer's last run until the cells core.
 3. **Text invalid only while being typed:** a diagnostic at the token being typed waits for a
    pause; an unfinished tag doesn't take over the rest of the document, which keeps the last
-   parse without errors there. The viewer still shows every error as a box (DIAGNOSTICS-1.2).
+   parse without errors there. The viewer still shows every error as an error box (DIAGNOSTICS-1.2).
 
 Issues: #2838 (the core's resolution in the language server, measured first), #2839 (an answer's
 response fields), #2840 (help for every chain, a module copy's tag), #2841 (a conformance test),
@@ -3291,7 +3291,7 @@ their being flattened, so adding them later breaks nothing.
 **Decided:**
 1. **Lists are one-dimensional for now.** Two-dimensional data uses a repeat, or groups of several
    named components (`$l[2].x`, D46 item 1).
-2. **An error at load** (a new code, at the item, shown as a box, DIAGNOSTICS-1.2; DIAGNOSTICS-1.1), where an item of
+2. **An error at load** (a new code, at the item, shown as an error box, DIAGNOSTICS-1.2; DIAGNOSTICS-1.1), where an item of
    a `<list>` (or a typed list), a `<sort>` or a `<shuffle>` is, written or by reference:
    - a `<group>` holding one list or other collection (`<group><list>…</list></group>`,
      `<group>$l</group>`, `<group>$r</group>`, a `<select>` of several);
