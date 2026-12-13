@@ -184,7 +184,7 @@ export async function addReplacementsToResolver({
         copiedContent: component.componentType === "_copy",
         // A `<select>` a copy or an extend made that picks one, as decided
         // at load (`markOnePickChoosers`, also without a `numToSelect` of
-        // its own), which the resolver can't tell from the tag (D72).
+        // its own), which the resolver can't tell from the tag (CHOICES-1.8).
         parentPicksOne:
             fragmentParent?.componentType === "select" &&
             fragmentParent.doenetAttributes?.onePick === true,

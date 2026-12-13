@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * (`e0005`) and suggesting an index into a list of components (`e0064`), a
  * list of what aren't values given to a function (`w0203`, D47, D81), and a
  * `<conditionalContent>` given to a function standing for what it shows
- * (D72, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
+ * (CHOICES-1.8, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
  */
 describe("list messages and arguments @group3", async () => {
     /** The core, the text of each named component, and the diagnostics. */

@@ -466,7 +466,7 @@ describe("list type diagnostics @group3", async () => {
             `<list type="text">$cc.x</list>`,
             `<list><list>$cc.x</list> 2</list>`,
             `<list>$s.y</list>`,
-            // the tag, as the bare form (D74 item 4)
+            // the tag, as the bare form (CHOICES-1.5)
             `<list extend="$cc.x"/>`,
             `<list copy="$cc.x"/>`,
             `<list extend="$s.y"/>`,
@@ -487,7 +487,7 @@ describe("list type diagnostics @group3", async () => {
         { tags: principle("DIAGNOSTICS-2.7") },
         async () => {
             // an empty list adds no items (LISTS-2.5), but the name is still of
-            // its type, so the list tag gets the bare form's error (D74 item 4)
+            // its type, so the list tag gets the bare form's error (CHOICES-1.5)
             for (const [x1, x2] of [
                 [`<textList name="x"/>`, `<mathList name="x">1</mathList>`],
                 [`<textList name="x"/>`, `<mathList name="x"/>`],
@@ -585,7 +585,7 @@ describe("list type diagnostics @group3", async () => {
         { tags: principle("CHOICES-1.5") },
         async () => {
             // Integer, number and math are one type (D44 decision 3, D83 item
-            // 1), so "a collection of T" (CHOICES-1.5, the D74 amendment) matches:
+            // 1), so "a collection of T" (CHOICES-1.5) matches:
             // no error, and the items are the widest present, maths.
             for (const [shown, items, first] of [
                 ["true", "1, 2", "1"],
@@ -655,7 +655,7 @@ describe("list type diagnostics @group3", async () => {
                 const { diagnostics } = await load(
                     `${branches}<p name="p">${written}</p>`,
                 );
-                // the bare form's error on a scalar tag too (D74 item 4, REFERENCES-1.2,
+                // the bare form's error on a scalar tag too (CHOICES-1.5, REFERENCES-1.2,
                 // #2781 decision 1), with no suggestion of `<math>$cc.x</math>`,
                 // itself e0094
                 expect(codes(diagnostics.errors), written).eqls([

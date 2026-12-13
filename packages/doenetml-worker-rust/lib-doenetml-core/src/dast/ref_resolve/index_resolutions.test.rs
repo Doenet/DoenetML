@@ -1913,7 +1913,7 @@ fn a_group_made_by_a_copy_is_decided_from_its_content() {
     );
 }
 
-/// A `<conditionalContent>` and a one-pick `<select>` are not collections (D72): an index after
+/// A `<conditionalContent>` and a one-pick `<select>` are not collections (CHOICES-1.8): an index after
 /// one passes to what it shows, its one replacement, the `<group>` of the case or the pick,
 /// which passes it on to its one component. `$cc[2]` of a case holding `<m>` is `<m>` with the
 /// index left for it; `$cc[1]` never names the case itself. With nothing shown the index stays

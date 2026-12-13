@@ -253,7 +253,7 @@ describe("a repeat's for holds one type @group4", () => {
         { tags: principle("CHOICES-1.5", "LISTS-2.2") },
         async () => {
             // An item lacking the name: an error in place of the reference in
-            // every iteration, decided at load (D74).
+            // every iteration, decided at load (CHOICES-1.5).
             const missing = await bothBuilds(
                 `<group name="a"><point name="P">(1,2)</point><text>x</text></group>
 <group name="b"><text name="Q">y</text><text>z</text></group>

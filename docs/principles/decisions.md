@@ -379,46 +379,7 @@ never finds references, only the components they stand for, once each. Changes:
 
 ## D13. Accept ADR 0009's branch interface for choices?
 
-**Decided, together with D22's option (c).** ADR 0009's branch interface is accepted, as
-modified:
-- names in a choice are visible, not only through `$cc.x` (D22);
-- a name that some branch lacks doesn't resolve, with a warning; one that branches declare with
-  different types is an error at the reference, bare or on a tag (revised after #2458). Neither
-  is an error at the declaration;
-- extend follows D32, and indexing into a branch follows D27;
-- a non-literal `numToSelect` stays allowed.
-
-CHOICES-1.5 states the rule. **Done by #2451** (closing #2450).
-
-This goes together with D22, which asks how names inside a `conditionalContent` should work
-at all.
-
-**Proposed rule:** "A name is visible outside a `select` or `conditionalContent` only if every
-branch declares it, with the same type."
-
-It bans, in order of how often documents use them:
-- `extend` of a select, conditionalContent or case. ADR 0009 gives no reason for these three in
-  particular. D32 replaces this item for select and conditionalContent: a bare, named or restyled
-  extend stays allowed, and an extend that changes the content is an error. Extending a case
-  stays banned;
-- names present in only some branches;
-- type-varying names;
-- positional references into options (`$s[2][1]`), which D27 generalizes.
-
-ADR 0009 also bans a non-literal `numToSelect`. That is **not accepted**: a reference there is read
-once, when the choice is made, and is part of DoenetML. The cells core should eventually support
-it, and main's tests of it stay binding (CHOICES-1.1).
-
-**Recommendation.** Accept the rule. It is easy to state, and the alternative is visibly broken
-output: `<math>$cc.x+1</math>` becomes `h i + 1` when a branch switches type.
-
-Before the cut-over, add **warnings on main** for the banned forms so that existing documents can
-migrate. Mark the affected tests "changed" (listed in
-the Tier 3 notes of [placement.md](placement.md)). PR #2281 already has rewritten versions.
-
-Positional double indexing into *repeats* (`$a[2][1][3]`) exposes the same hidden grouping. D27
-removes child indexing everywhere, not only for choices (#2424, and with no deprecation period,
-#2517).
+**Folded into CHOICES-1.5 (a name inside a choice is visible when every branch declares it, with one type), CHOICES-2.1 (a `numToSelect` may be a reference to another selection or to what can't change) and REFERENCES-1.9 (an extend of a `case` is an error). Left: #3012 (the cells core's ban on a `numToSelect` that is a reference).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D14. Cycles are always a located diagnostic, and the rest of the document still renders
 
@@ -433,6 +394,8 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 **Folded into ANSWERS-1.1 (credit is set at a submission and changes only at the next). Left: #3009.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D17. Variant stability under edits
+
+**Open: #3216 (needs-discussion).** CHOICES-1.7 and choices.md's Tier 3 note state what holds today.
 
 **Today.** With unique variants, which is the default, inserting any random component re-maps
 every variant (a Tier 3 note in `choices.md`).
@@ -499,76 +462,7 @@ gives the component instead. A reference to something that *contains* an input
 
 ## D22. How should names inside a `conditionalContent` work?
 
-**Decided: option (c), with (b)'s same-type rule** (decided together with D13). Names inside a
-`<conditionalContent>` are visible, like a `<group>`'s:
-- **A name inside a `<conditionalContent>` is visible outside it**, as a `<group>`'s is. A plain
-  `$x` from outside finds the `x` in the active case, and `$cc.x` still works.
-- **It resolves only if every case declares it, with the same type.**
-  - "Every case" means each `<case>` written, and the `<else>` if there is one. With no
-    `<else>`, `x` in every case is enough: while no case is active, `$x` names nothing.
-  - If a case or the `<else>` has no `x`, `$x` and `$cc.x` name nothing: a blank (VALUES-1.2), with
-    **warning** `w0183` at the reference, bare or on a tag.
-  - If two of them declare `x` with different types, it is an **error** at the reference, bare
-    or on a tag, decided at load (`w0184` bare, `e0066` on a scalar tag; DIAGNOSTICS-1.1). A type error is
-    the same in both forms (REFERENCES-1.2). It is not a deprecation: the reference doesn't work.
-  - So a reference's type, and whether a parent accepts it as a child, never change with the
-    active case.
-- **Two cases declaring `x` don't make it ambiguous**, since only one can be active. An `x`
-  beside the `<conditionalContent>` does (`doenet-w0105`).
-- **On a tag**, `<math extend="$x"/>` is decided by REFERENCES-1.1: a mix of types or a missing `x` is an
-  error, and so is an `x` that can be absent because there's no `<else>`, as for
-  `<math extend="$cc"/>` without one (D36).
-  **Revised by D37:** a missing `x` gives the bare form's warning and a missing tag, and an `x`
-  that can be absent (no `<else>`) gives a missing tag with an info while no case is active.
-- **A `<select>` with one pick** (`numToSelect` written as `1`, or left out) works the same way,
-  with every option in place of every case. **With several picks**, names stay private, as in a
-  repeat: `$s[2].x`, under the same every-option, same-type rule (D27).
-
-CHOICES-1.5 states it. **Done by #2451** (closing #2450).
-
-**Today.** Names inside both forms of `<conditionalContent>` are private (**[probe]**):
-- a plain `$x` from outside reports "No referent found";
-- `$cc.x` reaches the `x` in the active case, and is empty when no case is active;
-- a name declared in only some cases, or with different types in different cases, is
-  accepted. With a math `x` in one case and a text `x` in another, `<math>$cc.x+1</math>`
-  becomes `h i + 1` when the case switches.
-
-Privacy is necessary for a repeat, which makes several instances of a name, and for a copy,
-which sits beside its source. A `conditionalContent` shows at most one case at a time, so for
-it privacy is a choice.
-
-**Options.**
-- **(a) Keep it private, as today.** Authors must always write `$cc.x`. Add a load-time
-  diagnostic when cases disagree about a name.
-- **(b) The branch interface of ADR 0009.** Keep `$cc.x` as the only way in, and allow it only
-  for a name that every case declares, with the same type. Names in only some cases are private
-  to their case. This is D13's rule, and PR #2281 already implements it.
-- **(c) Make the names visible, like a `<group>`'s.**
-  - A plain `$x` from outside finds the `x` in whichever case is active.
-  - Every case must declare it with the same type, or it is a load-time error.
-  - When no case is active, `$x` is missing, like an index past the end (VALUES-1.2).
-  - Two cases of one `conditionalContent` declaring `x` do not make `$x` ambiguous, because only
-    one of them can exist at a time.
-
-**Discussion.**
-- Option (c) is the easiest to teach. Authors already think of a conditionalContent as
-  "this or that content shown here", and it then behaves like a group whose contents change.
-- It also treats the single-case form, `<conditionalContent condition="…">`, as what it looks
-  like: a group that is sometimes absent.
-- Its costs:
-  - names inside cases join the enclosing scope, so a case's `x` can collide with an `x` beside
-    the conditionalContent, giving an ambiguity that is reported;
-  - the resolver must treat sibling cases as mutually exclusive rather than ambiguous.
-- `<select>` with one pick could follow the same rule. With several picks it makes several
-  instances, so it stays private, like a repeat.
-
-**Recommendation.** Choose between (b) and (c) together with D13. Lean towards (c) with (b)'s
-same-type rule: one interface, reachable both as `$x` and as `$cc.x`. Whichever is chosen,
-warn on main now for names that cases disagree about, so that documents can migrate.
-
-**Tests that change under (c):**
-- the tests that assert `$x` from outside does not resolve;
-- the `conditionalcontent.test.ts` and `select.test.ts` tests listed under D13.
+**Folded into CHOICES-1.5 (names inside a `<conditionalContent>` or a one-pick selection are visible, as a group's are, under the every-branch, one-type rule; two cases declaring a name don't make it ambiguous; a selection of several keeps its names private).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D23. What `fixed` means
 
@@ -1880,193 +1774,7 @@ Most of the plumbing exists for value references, and can be made general:
 
 ## D39. No variant is broken by a selection (decided, Tier 1)
 
-**Decided** (implementation: #2508), with the answers below. CHOICES-1.1 and the CHOICES-1.2 principles in
-[choices.md](choices.md) state it.
-
-**Revised after the questions:**
-- **Existence and parameters are separate.** A reader may decide whether a choice exists (a
-  case revealed, iterations added through `<repeatForSequence to="$n">`), never what it chooses
-  from. A repeat's `indexName` is always allowed in a parameter, and its `valueName` when what
-  it iterates over is analysable. No user value reaches a parameter, even where its effect could
-  be worked out (`from="$n"`).
-- **An iteration index ranges over every iteration that can exist**, with no end when the count
-  comes from an input, and iteration *k*'s choice depends only on the variant and *k* (CHOICES-2.3).
-- **The author-facing rule is one Tier 1 statement**, worded so it doesn't change as analysable
-  forms are added; the rules that say how it is checked are Tier 2, renumbered CHOICES-2.1 to CHOICES-2.8. The
-  proposal below keeps its original numbering; the principle file's is current (proposal CHOICES-2.2 is
-  now CHOICES-2.4, CHOICES-2.3 is CHOICES-2.5, CHOICES-2.4 is CHOICES-2.6, CHOICES-2.5 is CHOICES-2.7, CHOICES-2.6 is CHOICES-2.8; CHOICES-2.2 and CHOICES-2.3 are
-  new). CHOICES-2.4 accepts an intermediate
-`<number>` or `<integer>` (decided after the questions below).
-- **Samplers are not choices (corrected after #2511).** #2508 listed the samplers among the
-  choices, which was a mistake. A sampler is meant to draw again when what it reads changes or
-  when it is resampled, so it may read what the reader changes, and redrawing then is correct.
-  Instead, **no selection parameter may depend on a sampler**, even one with literal parameters,
-  since it can be resampled (`e0070`, like a value a reader can change). CHOICES-1.1's "never made
-  again" is for selections only.
-
-**The goal.** A student should never get a variant the author didn't know was broken. A select
-that errors in some variants is broken, but so is one that selects nothing, a blank, or values
-that contradict what the author specified: the activity can't be completed. DIAGNOSTICS-1.1 (D38) already
-makes *errors* the same in every variant; #2468 made the select tags follow it, and turned a
-failure that a value decides into a missing selection with an info. That is not enough: those
-variants are still broken.
-
-**The guarantee wanted:**
-
-> Every variant makes selections that satisfy the constraints the author wrote. If that cannot
-> be guaranteed from the DoenetML, every variant has an error that says so.
-
-It must hold for every **potential** variant, not only the ones today's algorithm produces.
-Otherwise a document with no errors could break with no change to its DoenetML, only to how
-variants are seeded (D17; a Tier 3 note in `choices.md`). So a sweep over today's variants (DIAGNOSTICS-1.1) is a regression aid,
-never the guarantee.
-
-**Today** (**[probe]** cases from #2463 and #2468):
-- `<selectFromSequence from="1" to="$a" numToSelect="3"/>` with `a` from another random choice
-  that is sometimes below 3: in those variants, the selection is missing, with an info;
-- `numToSelect="$n"` on a `<select>` whose `selectForVariants` options don't match `n` in some
-  variants (`e0032` at info level);
-- `coprime` draws that find nothing in 200 tries (`i0057`), and the "fluke" codes `e0052`/`e0053`:
-  the selection fails by chance in some variants;
-- a cycle through a name every option of a one-pick `<select>` declares: the variant that picks
-  that option doesn't finish loading (#2473; fixed by #2513);
-- a sampler's draws aren't kept through a reload of a `copyWithState` (#2477), which breaks
-  CHOICES-1.1;
-- a parameter read from an input (`numToSelect="$mi"`) is read once, when the selection is made
-  (CHOICES-1.1). For content made later, such as a select in a case the reader reveals, that is the
-  input's value at that moment, which depends on the reader, not on the variant.
-
-### Proposed principles
-
-**CHOICES-2.1. What decides a selection is fixed by the DoenetML and the variant alone (Tier 1).**
-A selection's parameters (`numToSelect`, ranges, `step`, `exclude`, `withReplacement`,
-`coprime`, excluded combinations, weights, `selectForVariants`, the options) may reference other
-components, but only components whose values can't change by interaction. References to other
-selections stay allowed, so two random numbers can be made to differ (`exclude="$a"`). A
-reference that reaches anything the reader can change is an error at load:
-- an input, an answer, a draggable graphical component;
-- a target of `bindValueTo`, `updateValue` or another action;
-- a value a draggable graphical component depends on, since dragging writes back to it: `a` in
-  `<point>($a, 2)</point>` (INTERACTION-1.2);
-- anything that reads one of these.
-
-No value comes from an input, not even its prefill (question 1).
-
-Then a selection is a pure function of the DoenetML and the variant, so it can be checked
-without a reader. The cells core is built this way. In the JavaScript core it needs a load-time
-pass over the reference graph (like `typeChangeAtLoad.ts`) that marks what a reader can change.
-That pass may be deferred, but the principle holds now. It replaces CHOICES-1.1's allowance of a
-`numToSelect` read from an input.
-
-**CHOICES-2.2. A selection never fails by chance (Tier 1).** If a selection satisfying the constraints
-exists, the select finds one. Rejection sampling with a draw limit (`coprime`'s 200 tries,
-`e0052`/`e0053`) is replaced by drawing from the set of valid selections, by enumeration or by a
-constructive draw, uniformly or with the written weights. Then the only way to fail is
-infeasibility, which CHOICES-2.3 checks, and `i0057`, `e0052` and `e0053` go away.
-
-**CHOICES-2.3. Feasibility is proven at load, over every value the parameters can take (Tier 1).** For
-each selection, the load-time check finds the range of every parameter from the DoenetML, and
-checks that the constraints can be met for every combination. If they can't be met for some
-combination, or the check can't tell, it is an error in every variant (DIAGNOSTICS-1.1) that names the
-parameter and the range. Examples:
-- `to="$a" numToSelect="3"` with `a` from `<selectFromSequence from="5" to="10"/>`: `a` ≥ 5, so
-  at least 5 values, so 3 can be drawn. Proven.
-- the same with `from="1"`: when `a` is 1 or 2, fewer than 3 values. An error in every variant:
-  "`a` can be 1, which leaves 1 value for `numToSelect="3"`."
-- `exclude="$a"` on a draw from 1 to 10: at most one value excluded, so 9 remain. Proven.
-
-The check doesn't enumerate variants, so it doesn't depend on how variants are chosen.
-
-**CHOICES-2.4. A parameter is written in a form the check can analyse (Tier 2).** To make CHOICES-2.3
-decidable, a parameter is one of:
-- a literal;
-- a reference to a selection, or to a component CHOICES-2.1 allows, whose value range is known from
-  its DoenetML. A `<selectFromSequence>` ranges over its sequence. A `<select>` of literal options
-  ranges over them. A `<number>` or `<math>` written as a literal is its value;
-- arithmetic (`+ − ×`, integer division, `min`, `max`, `abs`) of those, analysed by interval
-  arithmetic.
-
-Anything else (a function evaluation, a `<solveEquations>`, a property of a graphical object) is
-outside the analysable set, and is an **error** that says so (question 2). This reduces
-DoenetML's flexibility on purpose, for selection parameters only. It could be loosened later,
-but the hope is that it needn't be.
-
-**Decided: an intermediate `<number>` is allowed.** Should a parameter be able to reference a `<number>` (or
-`<integer>`) whose content is itself in these forms, so an author can write
-`<number name="m">$a + 2</number>` and `numToSelect="$m"`?
-- **For:** the check follows a reference into the `<number>` and analyses its content the same
-  way, so nothing is lost. Authors often show the same value in the text, and would otherwise
-  write the arithmetic twice. CHOICES-2.1 still applies: a `<number>` that a reader can change (through
-  `updateValue`, or a point dragged through it) is rejected.
-- **Against:** arithmetic in the attribute makes it plain that only simple computations are
-  allowed. A `<number>` invites content outside the forms, whose error then appears at the
-  attribute, one step from the cause.
-- **Decided:** allow it, for `<number>` and `<integer>` only (extended to `<math>` after #2555; see the status below). The error names the `<number>` and
-  the part of its content that isn't analysable (DIAGNOSTICS-2.3, DIAGNOSTICS-2.4).
-
-**CHOICES-2.5. Selections that depend on each other form an order, and are checked in it (Tier 2).** A
-selection's parameters may reference earlier selections, never itself or a later one through a
-chain (a cycle is `e0005`, DIAGNOSTICS-1.1). Ranges flow forward: `b` excluding `a` is checked with `a`'s
-range.
-
-**CHOICES-2.6. Every option, picked or not, is checked (Tier 1).** Errors and warnings of every option
-of a `<select>`, every case of a `<conditionalContent>` and every iteration template are reported
-at load, whichever is picked in a given variant. #2458 does this for errors. Warnings, such as a
-reference in an unpicked option that names nothing, are needed too, or an author who tests one
-variant misses a blank another variant shows.
-
-### What stays outside the guarantee
-
-- **Values that are valid but make later content degenerate**, such as a random 0 that ends up
-  in a denominator. The author states such constraints with `exclude`, and CHOICES-2.3 checks only what
-  is stated.
-- **Constraints on derived values**, such as `$b^2 - 4$a$c > 0`. Authors have asked for these,
-  and they are wanted as a **future extension, once CHOICES-2.1 to CHOICES-2.6 are in place**. It was held
-  back because a constraint must be proven or rejected at load, like any other (CHOICES-2.3), and how
-  to do that for arbitrary expressions is not worked out. A first scope could be constraints over
-  the CHOICES-2.4 forms, decided by enumerating the (finite) ranges of integer parameters.
-- **A saved or requested variant from another version of the DoenetML** (CHOICES-1.1). Its choices are
-  taken as given, so they may contradict the current DoenetML. Only possible while the DoenetML is
-  edited.
-- **Samplers**, which aren't choices (see the correction above). One of a continuous
-  distribution cannot fail to draw, but can draw values the content handles badly. As above.
-
-### What it changes
-
-- CHOICES-1.1's allowance of `numToSelect` read through references stays for references CHOICES-2.1 allows,
-  including another random choice ("numToSelect from selectFromSequence"), and ends for inputs:
-  "select doesn't change dynamically" (`numToSelect="$numToSelect"` from an input) becomes an
-  error at load. The cells core's ban on non-literal `numToSelect` (ADR 0009) becomes CHOICES-2.1's
-  narrower ban.
-- #2468's info-level failures (`to="$a"`, `e0032` at info level, `i0057`) become CHOICES-2.3 errors
-  in every variant, or go away under CHOICES-2.2.
-- The 0.8 converter (#2457) can't fix a document CHOICES-2.1 or CHOICES-2.3 rejects; it should report them.
-
-### Answers
-
-1. **Yes:** anything the reader can change is out, including through a draggable component's
-   dependency. No values from an input.
-2. **Error** for a parameter outside the analysable forms. Loosen later only if needed.
-3. **Yes:** a change to which values a variant gets is acceptable (D17).
-4. **No separate display:** a warning is located at its line in the DoenetML (DIAGNOSTICS-2.4), so one
-   from an unpicked option isn't confusing.
-
-### Status
-
-- **Done:** CHOICES-2.1 and CHOICES-2.4 by #2511, CHOICES-2.3's test by #2511, and CHOICES-2.5 to CHOICES-2.7 by #2555. The
-  info-level failures listed under "Today" are gone: every selection failure is an error. The
-  leftovers are #2563, and #2553 for the run time's build order (done by #2597). CHOICES-2.8's warnings are part done
-  (#2547), and the rest wait for the cells core (#2506).
-- **Decided after #2555: a `<math>` is an intermediate like `<number>`.** This revises the
-  decision above, which allowed `<number>` and `<integer>` only. #2555 accepts a `<math>` whose
-  content is in the analysable forms, and `e0074`'s message lists it. This only matters for a
-  `<math>` holding a value from another selection, such as `<math name="m">$a + 2</math>` with
-  `numToSelect="$m"`. A parameter that reads nothing from the variant is its value in any form.
-  - **Why:** the value tags behave alike. The content is analysed the same way, and a `<math>`
-    whose value isn't a number fails the check, naming the value. A `type="math"` sequence's
-    parameters are maths anyway.
-  - **Cost accepted:** a `<math>` may hold a non-number, so that error comes one step from the
-    cause.
+**Folded into CHOICES-1.1 (a selection is never made again; a sampler is not a selection), CHOICES-1.2 (the reader decides whether a selection appears, never what it chooses from, and every selection can be made, with what stays outside the guarantee) and CHOICES-2.1 to CHOICES-2.8 (how it is checked: what a parameter may read, existence, position, no failure by chance, proof at load, analysable forms, order, every option checked). Left: #2563, #2578, #2506, and #2457 (the converter reports what CHOICES-2.1 and CHOICES-2.5 reject).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D40. Decisions from the review of open issues (November 2026)
 
@@ -2574,17 +2282,9 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 
-**Partly folded into VALUES-1.4 (decisions 3 and 4, except the type change made by an `extend`: a boolean is not a number and a number is not a boolean where a value is read, a mix is a blank with a warning, `convertBoolean` and a comparison are the ways to ask, `credit` takes a boolean).** The rest is left for its family's fold.
+**Partly folded into VALUES-1.4 (decisions 3 and 4, except the type change made by an `extend`: a boolean is not a number and a number is not a boolean where a value is read, a mix is a blank with a warning, `convertBoolean` and a comparison are the ways to ask, `credit` takes a boolean) and CHOICES-2.9 (decision 1: a `<variantControl>` attribute that can't be honored is an error at it, with a fallback).** The rest is left for its family's fold.
 
-1. **`<variantControl>` never stops the document** (#2579, DIAGNOSTICS-2.5; done by #2610). Each case that threw is an
-   error at its attribute, with a fallback:
-   - valid names that exclude every variant: every variant is included, as when
-     `variantsToInclude` names none;
-   - `variantNames` repeating a name (compared without case): the first is kept;
-   - an empty `variantsToInclude`: `e0072` (attribute-empty), and the attribute is ignored;
-   - a reference in `variantsToInclude`, `variantsToExclude`, `variantNames` (and, for the same
-     reason, `numVariants` and `seeds`): ignored, with one coded error. Variants are decided
-     before anything else, so a reference can't be read there.
+1. Folded into CHOICES-2.9: a `<variantControl>` attribute that can't be honored is an error at it, and the document loads with a fallback.
 2. **No warning now for a second `<when>` in an `<award>`** (#2580 item 1). REFERENCES-1.7's "the last one
    written wins" for it waits for the cells core's shared one-child mechanism.
 3. **A boolean is `1` or `0` only where the author asks** (option B below; implementation
@@ -2891,7 +2591,7 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is) and VALUES-2.7 (decision 5).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is) and VALUES-2.7 (decision 5) and CHOICES-1.5 (#2781 items 1 and 2, under decision 3: a scalar tag of a name the branches type differently is an error, as the bare form is; a number beside a math is one type) and CHOICES-1.8 (decision 7).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
@@ -2939,18 +2639,7 @@ Each follows the recommendation in #2509, except where noted.
 5. Folded into VALUES-2.7: a text's own notation decides how it is read as math. Left: #2408.
 6. Folded into INTERACTION-1.1: an input bound to a value is written with a reference child, by the
    converter and in messages; `bindValueTo` stays for a `<choiceInput>`.
-7. **What a `<select>` returns** (#2156) is answered by the rules decided since it was opened,
-   so nothing is left to decide:
-   - options need not agree; a reference that needs a type is checked where it is used: a name
-     after a one-pick select must be declared in every option with one type (CHOICES-1.5), and a tag
-     made from a select needs every option to hold one component of a type it can become
-     (REFERENCES-2.2, D36), else an error at load;
-   - every type is decided at load (TYPES-1.1); `type` only says how bare text becomes options;
-   - an option holding several components is a pick, a wrapper of several, reached by name
-     (LISTS-2.4, D44), and a select of several is many things (LISTS-1.3);
-   - a select between unlike content keeps working; only a reference that needs one type fails;
-   - whether a select whose options agree is built as a list (#2128) is the core's choice,
-     invisible to authors (LISTS-2.2).
+7. Folded into CHOICES-1.8: a selection's options need not agree; only a reference that needs one type is checked.
 8. **Showing a student's answer** (#2155) is a feature, deferred.
 9. **The older count names on authored lists** (`numComponents`, `numPoints`, `numVertices`, …)
    are retired in favor of `numItems`, so that eventually every collection has the same names.
@@ -2963,7 +2652,7 @@ Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
-**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15), INTERACTION-2.4 (decision 13) and INHERITANCE-2.4 (decision 1). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
+**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15), INTERACTION-2.4 (decision 13) and INHERITANCE-2.4 (decision 1) and CHOICES-2.10 (decisions 11 and 12). Left: #2013, #2580, #2754, #2653.** The rest is left for its family's fold.
 
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
@@ -2991,15 +2680,8 @@ each following the recommendation except where noted:
    type chain.
 10. **A `<text>`'s value is trimmed and its runs of spaces collapsed** (#21), so value and display
     agree. Low priority.
-11. **Variants named without `numVariants`** (#1169; changed): unique variants are extended to
-    cover this, rather than a rule of their own. When the document's other selections are
-    counted, the named variants trim the combinations as unique variants do; when they can't be
-    counted, `numVariants` is needed. With #385 and the other places the unique-variant count
-    gives up, this is #2653.
-12. **A select whose options depend on another selection** (#385; changed): allowed, as CHOICES-2.1
-    allows any parameter, the options included, to read another selection
-    (`<selectFromSequence to="$a">` is the same kind). Unique variants are extended to count
-    such selections, using CHOICES-2.5's enumeration (#2653); until then they are not claimed.
+11. Folded into CHOICES-2.10: variants named without `numVariants` take that many of the document's combinations, as unique variants do. Left: #2653.
+12. Folded into CHOICES-2.10: a select whose options read another selection is allowed (CHOICES-2.1), and counted with it. Left: #2653.
 13. Folded into INTERACTION-2.4: #1510 is #2257, the first write wins.
 14. Folded into ANSWERS-1.5: a page with nothing to score has full credit.
 15. Folded into ANSWERS' Tier 3 note: one `submitLabel`, its default depending on `showCorrectness`.
@@ -3200,43 +2882,7 @@ what children on a `copy` do is D78.2.
 
 ## D72. A one-shown-thing is not a collection: no item index, no `numItems` (decided, November 2026)
 
-**Why.** D41 and D59 kept a `<conditionalContent>` and a one-pick `<select>` "indexed by item"
-(`$cc[1]`, `$s[1]`) with a `numItems` of their own, a holdover from when a conditional could show
-several cases. On `main`, `$cc[1]` is `$cc` in every case but one (with no case shown, a blank
-with `w0104` instead of nothing), and `$cc[2]` always names nothing. That contradicts LISTS-1.3's own
-statement that a one-shown-thing stands for what it shows, as a `<group>` of one does, after which
-an index reaches into the component (`$g[2]` of a group holding `(1,2)` is `2`). A one-pick
-select already behaves halfway: `$s[2]` reaches into the pick, with a `w0181` saying it names
-nothing.
-
-**Decided:**
-1. **An index after a one-shown-thing reaches into what it shows,** as after a `<group>` of one:
-   `$cc[2]` of a case holding `(1,2)` is `2`; `$s[1]` of a pick holding a point is its first
-   coordinate. Through a case or pick holding several components it names nothing, as for any
-   wrapper of several (LISTS-2.4).
-2. **`numItems` is removed** from a `<conditionalContent>` and a one-pick chooser. It was vestigial.
-3. **No transitional warning.** Selects and conditionals already break backward compatibility in
-   0.8. (A converter candidate for #2457: `$s[1]`, `$cc[1]` → `$s`, `$cc`.)
-4. Wording that taught `$s[1]` for a one-pick select (REFERENCES-2.2: "before they learn `$s[1]`") is
-   revised.
-5. **One definition at load** (decided December 2026, on review of #2758). A one-shown-thing is:
-   a `<conditionalContent>` (also written with `extend` or `copy`); a `<select>` or other random
-   chooser with no `numToSelect` or a literal `1`; and a chooser written with `copy`/`extend` and
-   no `numToSelect` of its own whose source picks one (through a chain of copies, as
-   `copyPicksOne`). A chooser whose `numToSelect` is another literal or a reference is a collection
-   (LISTS-1.3). A `<group>` is not a one-shown-thing: it is a wrapper (LISTS-2.4), which stands for its
-   component only when it holds one. Every load pass that asks either question reads the same
-   two predicates, and D85 item 7 (a write passed to the one list shown) uses their union: a
-   one-shown-thing, or a wrapper of one, whose content is one list. **Done by #2758** (`oneShownAtLoad.ts`: `isOneShownThingAtLoad`, `isWrapperOfOneAtLoad`; a one-pick `<selectFromSequence>` or sampler shows a value, never a list, so D85 item 7 never passes through it). **#2769** (closing #2767): the run time follows the load's reading, passing a write through a
-   `<select>` only when the load marked it as picking one, and through a group of one list and a
-   `<setup>`. The every-branch rule (D74) compares a name by what it stands for: a group of one
-   component is that component, a one-shown-thing whose every case holds one component of one tag
-   is that tag (`standsFor`), so `<group name="x"><math>1</math></group>` in one case and
-   `<math name="x">` in another match; the editor follows. Left (#2745): nested choosers compared
-   by their tag, the tag form agreeing with the bare one.
-
-Implementation: **done by #2679** (closing #2673). Leftovers done by #2698 (closing #2682); its own
-in #2700.
+**Folded into CHOICES-1.8 (a `<conditionalContent>` and a selection that picks one stand for what they show: an index reaches into it, no `numItems`, one definition from what is written) and CHOICES-1.5 (a group of one component stands for it in the every-branch rule). Left: #2674 (`$cc.numItems` is a warning).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D73. A wrapper or conditional with nothing to show shows nothing (decided, November 2026)
 
@@ -3244,54 +2890,7 @@ in #2700.
 
 ## D74. A reference whose meaning depends on the branch shown is an error (decided, November 2026)
 
-**Why.** An error is for DoenetML that can't do anything reasonable as written. A reference through
-a `<conditionalContent>` or a one-pick chooser that names one kind of thing in one branch and
-another kind, or nothing, in another has no meaning the author can rely on: what it shows, and its
-type, would change with the branch (TYPES-2.3, CHOICES-1.5). D37 item 6 had made a name failing the
-every-branch rule a warning with a blank; this moves it.
-
-**Decided:**
-1. **`$cc.x` when `x` is missing from some branch** is an error at the reference, decided at load
-   (it was warning `w0183`, a blank). **When `x` has different types in different branches** it
-   stays an error (`w0184`, reported at error level; it shows `""` today, where an error should
-   take its place).
-2. **An index after a `<conditionalContent>` or one-pick chooser** (D72) is an error at the
-   reference, decided at load, when a branch holds several components or the branches hold single
-   components of different types. When every branch holds at most one component, all of one
-   type, it reaches into the shown one, typed at load; while the shown branch is empty or no case
-   is shown, it names nothing (missing).
-3. The same for a one-pick `<select>`'s options. A one-pick `<selectFromSequence>` or
-   `<selectRandomNumbers>` gives one type, so it always qualifies.
-4. These are errors in both forms, bare and on a tag (REFERENCES-1.2), shown in the reference's place
-   (DIAGNOSTICS-2.5). The codes are errors' codes.
-
-Revises D37 item 6 for the every-branch rule. Implementation: **done by #2679** (`e0093`–`e0095`;
-`w0183` and `w0184` retired). Leftovers done by #2698 (closing #2682); others in #2674 and #2700.
-
-
-**Amendment (November 2026, with D78.1):** for the every-branch type check, a collection's type is
-**"a collection of T"**, not its tag. A `<repeat>` of maths in one case and a `<select>` of maths
-(of several) in another match, so bare `$cc.x` shows the list, `$cc.x[2]` is a math, and
-`<list extend="$cc.x"/>` works (REFERENCES-1.2: the bare form and the tag agree). `<repeat extend="$cc.x"/>`
-is still `e0071` (D78.1), and a property only one branch's tag has (`$cc.x.displayDigits` of a
-`<repeat>` of numbers and a `<selectFromSequence>`) is
-missing in a branch, an error (D74, D75). Collections of different item types (maths and texts)
-stay `e0094`. Implementation: **done by #2698** (closing #2682), also through an iteration or a copy.
-**#2739** (closing #2700) compares collections of the same tag by item type too (a `<repeat>` of
-maths and one of texts is `e0094`, naming the item types), so a property of the collection
-itself (`$cc.x.numItems`) is no error whatever the tags; the editor follows. **#2779** (closing #2745) finished
-it: an item type the load can't read is the new warning `doenet-w0224` (D74 amendment); names
-inside items and nested collections are compared; nested one-pick choosers are compared by what
-they show (LISTS-1.3; #2450's nested selects of texts and numbers are now `e0094`); a scalar tag of
-an item is `e0066` naming the branches; a select with no options indexed is the new error
-`doenet-e0103` (D75). Leftovers #2794, done by #2833 (an `extend` of a `<sort>` read through to
-its items; a branch in error not compared again), except a `<repeat>` of lists compared by tag (#2851).
-**Decided (December 2026, #2745
-item 1):** when the every-branch rule needs a collection's item type and the load can't read
-it, it is a **warning at load**, at the reference, saying the item type can't be checked to be
-the same in every case and suggesting `componentType` (a `<collect>`) or `type` (a repeat), as
-`w0213` does for a list; no `e0094` from comparing tags instead (D75.3), and no run-time
-comparison (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1). **Left** (#2745): that warning, names inside the items, nested collections, and the tag form agreeing with the bare one.
+**Folded into CHOICES-1.5 (a name some branch lacks, or declares with another type, and an index into branches that don't hold one component of one type, are errors at load, bare or on a tag; a collection's type is "a collection of T"). Left: #2686, #2851, #2796.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D75. A reference the DoenetML proves can never give anything is an error (decided, November 2026)
 

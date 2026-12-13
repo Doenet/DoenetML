@@ -214,7 +214,7 @@ export function convertListInputsAtLoad({
  * is still a `_copy` (a composite) only where it gives a list or a component.
  * A one-shown-thing or a wrapper of one written as the whole content (a
  * `<conditionalContent>`, a `<select>` that picks one, a `<group>` of one;
- * the one definition, `oneShownAtLoad.ts`, D72 item 5) is marked as a
+ * the one definition, `oneShownAtLoad.ts`, CHOICES-1.8) is marked as a
  * reference is: it stands for the one list it shows now, if it does (ACTIONS-1.4).
  * A chooser that picks another count, or a count given by a
  * reference, is a collection (LISTS-1.3), and a group of several holds several

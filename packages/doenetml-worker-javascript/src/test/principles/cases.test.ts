@@ -17,8 +17,13 @@
  * the same function for both cores) and the diagnostics (`getDiagnostics`,
  * each marked by its source position). A step is the action a core's
  * renderer sends (`DRIVERS`); a reload saves the state (`serializeState`)
- * and creates a new core from it. A case states only public behavior, so its
- * tests are not `internal`.
+ * and creates a new core from it; a load creates a new core with no saved
+ * state, from the case's DoenetML or the one the step gives. A case states
+ * only public behavior, so its tests are not `internal`.
+ *
+ * A `shows` may name a value the case doesn't fix, such as a random draw, as
+ * `«a»`: it stands for any text, the same text wherever `«a»` appears in the
+ * case's checks for one variant.
  *
  * `PRINCIPLE_CASES_REPORT=<path>` appends each case's result on each core,
  * with its failures, to that file.
@@ -36,7 +41,7 @@ import { createJavascriptHeadlessCoreFactory } from "../../headless";
 import { createCellsHeadlessCoreFactory } from "../../../../doenetml-worker/src/cells/headless";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
-import { canonicalShows, shows } from "./shows";
+import { shows, showsMatch } from "./shows";
 
 type Level = "error" | "warning" | "info";
 
@@ -63,6 +68,7 @@ type Step = (
     | { do: "submit"; name: string }
     | { do: "drag"; name: string; to: number[] | number[][] }
     | { do: "reload" }
+    | { do: "load"; doenetML?: string }
 ) & { expect: Expectation };
 
 type ExpectedFailure = { ref: string; reason: string };
@@ -325,11 +331,12 @@ async function check(
     doenetML: string,
     expectation: Expectation,
     when: string,
+    bound: Map<string, string>,
 ): Promise<string[]> {
     const failures: string[] = [];
     if (expectation.shows !== undefined) {
         const got = shows(await core.getFlatDast());
-        if (canonicalShows(expectation.shows) !== canonicalShows(got)) {
+        if (!showsMatch(expectation.shows, got, bound)) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
@@ -380,6 +387,10 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
+        // The values each `«name»` stands for, in this variant.
+        const bound = new Map<string, string>();
+        // The DoenetML loaded now: the case's, or a `load` step's.
+        let doenetML = c.doenetML;
         let core: HeadlessCore;
         try {
             core = await made.create({
@@ -394,9 +405,10 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
             failures.push(
                 ...(await check(
                     core,
-                    c.doenetML,
+                    doenetML,
                     c.expect,
                     `after the load${v}`,
+                    bound,
                 )),
             );
             for (const [i, step] of (c.steps ?? []).entries()) {
@@ -406,9 +418,16 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         const savedState = await core.serializeState();
                         await core.terminate();
                         core = await made.create({
-                            doenetML: c.doenetML,
+                            doenetML,
                             variantIndex: variant,
                             savedState,
+                        });
+                    } else if (step.do === "load") {
+                        await core.terminate();
+                        doenetML = step.doenetML ?? c.doenetML;
+                        core = await made.create({
+                            doenetML,
+                            variantIndex: variant,
                         });
                     } else {
                         const { componentIdx: idx, componentType } =
@@ -440,7 +459,7 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                     break;
                 }
                 failures.push(
-                    ...(await check(core, c.doenetML, step.expect, when)),
+                    ...(await check(core, doenetML, step.expect, when, bound)),
                 );
             }
         } finally {

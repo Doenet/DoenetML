@@ -1026,8 +1026,7 @@ export class RustResolverAdapter {
             } | null = null;
             // The other branches' declarations of the name, when every
             // one is a collection (a `<repeat>` in one case and a
-            // `<select>` of several in another, alike by item type, D74's
-            // amendment): a property after it is offered only when every
+            // `<select>` of several in another, alike by item type, CHOICES-1.5): a property after it is offered only when every
             // one's tag has it (#2745 item 7, as the worker's `e0093`)
             let otherDeclarations: { otherDeclarations?: DastElement[] } = {};
 
@@ -1140,7 +1139,7 @@ export class RustResolverAdapter {
                     );
                 // An index after a `<conditionalContent>` or a one-pick
                 // `<select>` reaches into what the branch shown holds, not
-                // the branch (D72): `$cc[1].x` is an index into the case's
+                // the branch (CHOICES-1.8): `$cc[1].x` is an index into the case's
                 // component, then `.x`, not the case's `x`. What it is
                 // depends on what the cases hold, so nothing is offered.
                 if (indexed && branchContainerKind(coreResolvedNode, false)) {
@@ -1267,7 +1266,7 @@ export class RustResolverAdapter {
             // container whose count attribute is absent or literal "1"
             // resolves `$s.t` to the `t` in its pick. Both the
             // takesIndex-block and the composite-children branches treat
-            // that as if the pick were reached (an authored index, D72,
+            // that as if the pick were reached (an authored index, CHOICES-1.8,
             // reaches into the pick instead: see below).
             const resolvedPartHasEffectiveIndex =
                 resolvedPartHasIndex ||
@@ -1306,7 +1305,7 @@ export class RustResolverAdapter {
 
             // An index after a `<conditionalContent>` or a one-pick
             // `<select>` reaches into what the branch shown holds, not the
-            // branch (D72): a name after it (`$sel[1].a`, or `$s[1].a` for
+            // branch (CHOICES-1.8): a name after it (`$sel[1].a`, or `$s[1].a` for
             // a one-pick `s` in every case) is not a name in the branches.
             // What it is depends on what they hold, so none is offered.
             if (

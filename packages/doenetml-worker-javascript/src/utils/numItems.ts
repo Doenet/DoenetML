@@ -284,7 +284,7 @@ export function makeCollectionSettingsOwn(
 }
 
 /**
- * Whether `component` shows one thing and is not a collection (D72,
+ * Whether `component` shows one thing and is not a collection (CHOICES-1.8,
  * LISTS-1.3): a `<conditionalContent>`, or a chooser or sampler written to pick
  * one (`onePick`, marked at load by `markOnePickChoosers`, and for a tag
  * written with `copy` by `decideOnePickOfCopy` in `Copy.js`). It stands for
@@ -301,7 +301,7 @@ export function showsOneThing(component: any): boolean {
 /**
  * Whether the property `propName` after `component` is not its own though
  * its class has it public: the `numItems` of a component that shows one
- * thing ({@link showsOneThing}, D72), which passes to what it shows.
+ * thing ({@link showsOneThing}, CHOICES-1.8), which passes to what it shows.
  */
 export function propertyNotOwnOf(component: any, propName: string): boolean {
     return (

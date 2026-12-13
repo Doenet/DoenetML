@@ -252,8 +252,7 @@ export type RefMemberContainerResolution = {
     /**
      * When `node` is the first of the declarations of a name in every
      * branch of a branch container, each a collection, of tags that differ
-     * (a `<repeat>` and a `<select>` of several, alike by item type, D74's
-     * amendment): the others. A property after the name is offered only
+     * (a `<repeat>` and a `<select>` of several, alike by item type, CHOICES-1.5): the others. A property after the name is offered only
      * when every one's tag has it, as one only some have is an error
      * (`doenet-e0093`, #2745 item 7).
      */

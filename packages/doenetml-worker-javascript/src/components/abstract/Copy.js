@@ -3455,7 +3455,7 @@ export default class Copy extends CompositeComponent {
                 applyConditionToOnlyCase(repl, attributesFromComposite);
             }
 
-            // Whether a chooser picks one (`onePick`, D72) is decided by the
+            // Whether a chooser picks one (`onePick`, CHOICES-1.8) is decided by the
             // tag as written, as the load decided it (`markOnePickChoosers`):
             // by its own `numToSelect` or `numSamples`, or, with none
             // written, by its source's.
@@ -7566,7 +7566,7 @@ function instanceId(component) {
 /**
  * Whether `group`, a `<group>` such as the one a case or a pick makes,
  * holds a `<conditionalContent>` or a chooser that picks one, which stands
- * for what it shows (D72): an extend of the case or pick is made from what
+ * for what it shows (CHOICES-1.8): an extend of the case or pick is made from what
  * that shows (`componentStoodFor`), so it is made again when that changes.
  */
 function holdsOneShownThing(group, components) {
@@ -7767,7 +7767,7 @@ async function componentStoodFor({
     let decided = true;
     // Whether what is shown is reached through a `<conditionalContent>` or
     // a chooser in `source` (a pick or a case holding one), which stands for
-    // what it shows (D72, LISTS-1.3).
+    // what it shows (CHOICES-1.8, LISTS-1.3).
     let throughOneShown = false;
     // Whether a `<setup>` was passed over beside what is shown
     let besideSetup = false;
@@ -9486,7 +9486,7 @@ function missingInPlaceOfCopiedError({
 
 /**
  * Mark `repl`, the chooser or sampler a tag written with `copy` or `extend`
- * (`component`) makes, as picking one (`doenetAttributes.onePick`, D72)
+ * (`component`) makes, as picking one (`doenetAttributes.onePick`, CHOICES-1.8)
  * when the tag was marked so at load (`markOnePickChoosers`: its own
  * `numToSelect` or `numSamples` written as `1`, or, with none written, its
  * source picks one), or, for a tag the load didn't see (made as the

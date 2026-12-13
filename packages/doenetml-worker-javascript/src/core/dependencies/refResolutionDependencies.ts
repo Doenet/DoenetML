@@ -1025,13 +1025,13 @@ export class RefResolutionDependency extends Dependency {
 
         // A chooser written to pick one that makes a list of values
         // (`<selectFromSequence>`, `<selectRandomNumbers>`, …) is not a
-        // collection (D72): it stands for its one value, so an index after it
+        // collection (CHOICES-1.8): it stands for its one value, so an index after it
         // reaches into that value (`$s[k]` is `$s[1][k]`), and its `numItems`
         // is the value's, which has none.
         refResolution = this.intoOnePickValue(refResolution, listEntry);
         if (refResolution.numItemsNotOwn) {
             // `$s.numItems` of a one-pick chooser of values: its one value
-            // has no count, so it names nothing (D72)
+            // has no count, so it names nothing (CHOICES-1.8)
             this.dependencyHandler.core.addDiagnostic(
                 codedDiagnostic({
                     type: "warning",
@@ -1134,7 +1134,7 @@ export class RefResolutionDependency extends Dependency {
         );
 
         // An index after a `<conditionalContent>` or a one-pick chooser
-        // passes through what it shows (D72), which the resolver keeps in
+        // passes through what it shows (CHOICES-1.8), which the resolver keeps in
         // place once it is withheld (a case no longer shown): the index
         // names nothing then, as while no case is shown, and is reported so
         // (DIAGNOSTICS-2.2, DIAGNOSTICS-2.6).
@@ -1306,7 +1306,7 @@ export class RefResolutionDependency extends Dependency {
 
     /**
      * `refResolution`, read as it is after a chooser that picks one and
-     * makes a list of values (`onePick`, D72): an index right after the
+     * makes a list of values (`onePick`, CHOICES-1.8): an index right after the
      * chooser reaches into its one value, as `[1]` before it would, and its
      * `numItems` names nothing (`numItemsNotOwn`). `listEntry` is the entry of a list the
      * resolution reached (`listEntryAtResolverNode`), whose index was
@@ -1433,7 +1433,7 @@ export class RefResolutionDependency extends Dependency {
             newRefComponent.componentType === "conditionalContent" &&
             !this.indexFromValue(composite)
         ) {
-            // A `<conditionalContent>` stands for what it shows (D72): an
+            // A `<conditionalContent>` stands for what it shows (CHOICES-1.8): an
             // index after it reaches into the shown case, and names nothing
             // only while no case is shown, which a value can decide (an
             // input in a condition): then an info while it lasts (DIAGNOSTICS-2.2),

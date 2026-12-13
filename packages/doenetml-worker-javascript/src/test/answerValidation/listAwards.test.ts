@@ -687,7 +687,7 @@ describe("List awards @group2", async () => {
         expect(codes()).eqls(["doenet-w0205"]);
     });
 
-    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (D72 item 5)", async () => {
+    it("no doenet-w0221 for a select of one whose options hold texts, also in a group (CHOICES-1.8)", async () => {
         // a `<select>` of one is a one-shown-thing, read by its options; one
         // whose `numToSelect` is written as anything but `1` is a
         // collection, read by its options too

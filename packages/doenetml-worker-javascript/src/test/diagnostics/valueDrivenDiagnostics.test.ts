@@ -495,7 +495,7 @@ describe("Infos that follow their value, after a reload too (#2506) @group4", ()
             // Its parameter is a reference, so a save holds its selection, and
             // a reload keeps it rather than selecting again (#2468). It can't
             // select as written, which is an error wherever its parameter comes
-            // from (D39), and is the same after a reload (DIAGNOSTICS-2.6).
+            // from (CHOICES-2.5), and is the same after a reload (DIAGNOSTICS-2.6).
             const d =
                 await setup(`<selectFromSequence name="sd" from="-1" to="-1"/>
 <selectRandomNumbers type="gaussian" standardDeviation="$sd"/>
@@ -731,12 +731,12 @@ describe("An index that names nothing in what a value shows follows it (#2506) @
     );
 
     it(
-        "an index after a group of one in one case and a group of several in another is e0094 (D74, LISTS-2.4)",
+        "an index after a group of one in one case and a group of several in another is e0094 (CHOICES-1.5, LISTS-2.4)",
         { tags: principle("LISTS-2.4", "DIAGNOSTICS-2.7") },
         async () => {
             // A `<group>` of one math stands for the math (LISTS-2.4), and a group
             // of two is a container, so `x` has different types in the two
-            // cases (D74 item 1), as a `<math>` and a group of two do; and the
+            // cases (CHOICES-1.5), as a `<math>` and a group of two do; and the
             // index names nothing in either (a math takes none, a group of
             // several passes none). It was `w0100` and `w0188` by turns, as the
             // case shown changed. The same in every state (DIAGNOSTICS-2.7), a case

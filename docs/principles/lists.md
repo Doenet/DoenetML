@@ -133,7 +133,7 @@ The kinds, precisely (Tier 2):
   `1`, the list operators, `<collect>`, `<sort>`, `<shuffle>`, `<repeat>`, `<repeatForSequence>`
   and `<functionIterates>`.
 - **One shown thing:** a `<conditionalContent>`, and a `<select>` or other random chooser with no
-  `numToSelect`, or a literal `1`. It is not a collection (D72): an index after it reaches into
+  `numToSelect`, or a literal `1`. It is not a collection (CHOICES-1.8): an index after it reaches into
   what it shows, as after a `<group>` of one (`$cc[2]` of a shown `(1,2)` is `2`), and through a
   case or pick of several it names nothing. It has no `numItems`. **Done by #2679** (closing
   #2673). A select written with `extend`, or with `copy` and no `numToSelect`, of a one-pick

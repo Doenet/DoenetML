@@ -16,7 +16,7 @@ matter for this core:
 
 - **More is an error at load.** A reference the DoenetML proves names
   nothing is an error (DIAGNOSTICS-2.7), and so is a reference whose meaning depends
-  on the branch shown (D74). So are an attribute the tag doesn't have
+  on the branch shown (CHOICES-1.5). So are an attribute the tag doesn't have
   (DIAGNOSTICS-2.8), children inside an extend of a value or an object (D71), a
   written input where a value is read (REFERENCES-1.3, `e0100`), and a top-level
   comma in a math (D81).
@@ -53,7 +53,7 @@ probed against, so §2's row 12 and §3's VALUES-1.3 row now conform; §6 says w
 The model still fits the principles well where it is built: D79 holds
 with no special code, since a list entry is a row and a cycle is checked
 per entry (ADR 0041, ADR 0012). D80 holds for `coords`, `<m>` shows a
-list with commas (LISTS-1.1), and D74's names are errors at load, as the
+list with commas (LISTS-1.1), and CHOICES-1.5's names are errors at load, as the
 principle now asks.
 
 The probes found **thirteen kinds of silent wrong answer**, five of them
@@ -94,7 +94,7 @@ and a plain `<mathInput>` refuses one typed (D81 items 1 and 3).
 | 4 | `<boolean>$t</boolean>` of `true`; `<booleanList>true <text>true</text></booleanList>` | `false`; `true, false` | a blank with `w0203`, suggesting `$t = true` (D68.2) | boolean content and list entries |
 | 5 | `<math>$b+1</math>`; `<number>$bi</number>`; `<boolean>$n</boolean>` of 3 | `2`; `1`; `false` | a blank with `w0203` (D47 decisions 3 and 4) | a boolean is a `Num` port |
 | 6 | `$$f(3)`, `$$f(1,2)`, `$$f($l)` | nothing, no diagnostic. **New** | the value; a list spreads into arguments (D81.5) | `dast/json.rs` maps the DAST `function` node to `NodeKind::Other`, which `stages/outline/mod.rs` skips |
-| 7 | `$s[1]`, `$s[2]` of a one-pick `<select>` holding `<math>(5,6)</math>` | `(5, 6)`, `＿` | `5`, `6`: an index reaches into the pick (D72) | the select's index reading; right under D41, changed by D72 |
+| 7 | `$s[1]`, `$s[2]` of a one-pick `<select>` holding `<math>(5,6)</math>` | `(5, 6)`, `＿` | `5`, `6`: an index reaches into the pick (CHOICES-1.8) | the select's index reading; right under D41, changed by CHOICES-1.8 |
 | 8 | `<number extend="$n">5</number>` of 2; `<math extend="$m">+1</math>` of `x`; `<point extend="$P">(3,4)</point>`; `<number extend="$n"><label>L</label></number>` | `5`; `1`; `(3, 4)`; accepted | `e0057`, suggesting `<math>$m+1</math>` or `copy` (D71, REFERENCES-1.9) | children of a value or object extend replace its content |
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (D81.1); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (LISTS-1.6) | ADR 0041 decision 9 (§4) |
@@ -111,7 +111,7 @@ Still open from the earlier review, probed again:
 - **PLACEMENT-1.1.** `<selectFromSequence>` in a paragraph shows nothing.
 - **ACTIONS-2.1.** A triggerSet doing `$n+10` and then `$n+100` from 3 gives
   103, not 113.
-- **CHOICES-1.5, now D74.** A name some branch lacks is an error, as D74 asks,
+- **CHOICES-1.5.** A name some branch lacks is an error, as CHOICES-1.5 asks,
   but the error boxes the whole `<conditionalContent>`: its shown case
   disappears, where DIAGNOSTICS-2.5 puts the error at the reader.
 
@@ -127,9 +127,9 @@ answer. "Departs" means a different answer.
 | D69 | Holds where D69 wants `e0065`: a number from a line, an angle from a point. Refused where it allows: `<math extend="$line"/>` (its equation), `<number extend="$t"/>` (missing with `i0053` when not a number), `<angle extend="$t"/>` (D78.3). `<label extend="$m"/>` is refused with two errors that name a `<group>` |
 | VALUES-1.3 | **Holds** (§2.12, §6) |
 | D71 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
-| D72 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as D72.2 says |
+| CHOICES-1.8 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as CHOICES-1.8 says |
 | VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
-| D74 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is boxed, not the reader. An index into branches is refused as a warning, where D74.2 reaches in when the branches qualify and is `e0095` when not |
+| CHOICES-1.5 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is boxed, not the reader. An index into branches is refused as a warning, where CHOICES-1.5 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it boxes the element: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | D77 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); D77 wants one `e0065` naming `<group>$m</group>` |
@@ -184,11 +184,11 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 6. **A written input where a value is read (S; §2.13).** Extend the
    refusal `<math>` and `<boolean>` have to lists, operators and `<ref>`,
    as `e0100`.
-7. **D72 for a one-pick choice (S to M; §2.7).** Reach into the pick, or
+7. **CHOICES-1.8 for a one-pick choice (S to M; §2.7).** Reach into the pick, or
    refuse `$s[k]` until then.
 8. **The carried defects:** ANSWERS-1.2, VALUES-1.1, PROPERTIES-1.1, PLACEMENT-1.1 and ACTIONS-2.1, as the
    earlier review sized them.
-9. **D74 at the reader (S then M).** Box the reader, not the choice; then
+9. **CHOICES-1.5 at the reader (S then M).** Box the reader, not the choice; then
    index into branches that qualify.
 10. **Messages:** one error for D77 and for `<label extend="$m"/>`; say
     "a list" where `cells-bad-math` refuses one in math; drop the load-time
@@ -199,7 +199,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 Each is located, so none misleads: `<list>` (D46 part 1), lists in
 brackets and in functions (D82, D81.5), a list target set as a whole
-(ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
+(ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (CHOICES-1.8), `$cc` and `$g` bare
 (VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
 `<angle extend="$t"/>` (D78.3), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an

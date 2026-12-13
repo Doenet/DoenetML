@@ -18,7 +18,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', and `values.json` VALUES'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', and `choices.json` CHOICES'.
 
 ## A case
 
@@ -65,13 +65,14 @@ to it.
 | `submit` | `name` | clicks the check-work button of the answer `name` |
 | `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
+| `load` | `doenetML` (optional) | the document is loaded again in the same variant, with nothing saved: as the case writes it, or as `doenetML`, an edit the author made. Later steps read that DoenetML |
 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
 with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
 (`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both `moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the end of a drag. `reload` is `serializeState`, then a
-new core created with that as its `savedState`.
+new core created with that as its `savedState`; `load` is a new core created with no `savedState`.
 
 ### Checks
 
@@ -114,6 +115,11 @@ The rendered document as one line of text, in document order:
   right after it, since none of them shows a box among its own content.
 - Content not shown (hidden, a `<setup>`, a case not chosen) shows nothing, but a box drawn at its
   place shows there.
+
+- A value the DoenetML leaves to chance, such as a random draw, is written `«a»` (any word
+  between `«` and `»`): it stands for any text, the same text wherever `«a»` appears in the case's checks, after
+  the load and after every step, in one variant. So `«a» |«a»|` holds for `595 |595|` and not for
+  `595 |596|`.
 
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.

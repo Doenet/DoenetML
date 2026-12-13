@@ -269,7 +269,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REFERENCES-2
     );
 });
 
-describe("A <group> made from a one-pick chooser or a name after an index in a case (#2676 items 4 and 5; D72, D77) @group4", () => {
+describe("A <group> made from a one-pick chooser or a name after an index in a case (#2676 items 4 and 5; CHOICES-1.8, D77) @group4", () => {
     const errors: [string, string, string][] = [
         [
             "a one-pick selectFromSequence",

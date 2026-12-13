@@ -1,5 +1,5 @@
 /**
- * Every random choice that can appear can be made as written (D39, CHOICES-2.5 to
+ * Every random choice that can appear can be made as written (CHOICES-2.5 to
  * CHOICES-2.7). If the DoenetML can't show that, the document has an error, the
  * same in every variant.
  *

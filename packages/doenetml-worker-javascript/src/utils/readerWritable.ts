@@ -61,7 +61,7 @@
  * Whether a value can change (`canChange` in `decidedByDoenetML.ts`) reads
  * this for a component named by a reference; what is written in place is
  * what the author wrote, even when a reader can drag it. A select's check
- * that its choices are feasible can read it too (D39, CHOICES-2.1).
+ * that its choices are feasible can read it too (CHOICES-2.1).
  *
  * A component made after load from a serialized one keeps the index
  * current (`noteReaderWritable`, as each component is made): the index marks

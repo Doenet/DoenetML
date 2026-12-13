@@ -76,7 +76,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
-[inheritance.md](inheritance.md) the eleventh and [values.md](values.md) the twelfth:
+[inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth and
+[choices.md](choices.md) the thirteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -155,9 +156,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 
    Names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a
    group's are: `$x` finds the `x` in the active case. But every case (and the `<else>`, if there
-   is one) must declare `x`, or `$x` is a blank with a warning; and they must declare it with the
-   same type, or `$x` is an error. Give the else its own `x`, or use different names.
-   (CHOICES-1.5; D13, D22)
+   is one) must declare `x`, with the same type, or `$x` is an error. Give the else its own `x`,
+   or use different names. (CHOICES-1.5)
 
 **References and `extend`**
 
@@ -248,14 +248,14 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
     A `<sort>` or `<shuffle>` takes one type; a shuffle of groups shuffles them as units. (LISTS-1.3
     to LISTS-2.5, D41)
-12. Selections are made once, from the variant, and never made again: not when what they were
-    made from changes, not on a reload, not to recover from a problem. The same variant gives
+12. Selections are made once, from the variant, and never made again: not when content is hidden
+    and shown again, not on a reload, not to recover from a problem. The same variant gives
     the same selections. A sampler is different: it draws again when what it reads changes or
     when it is resampled. (CHOICES-1.1, CHOICES-1.6)
 13. The reader can decide whether a random choice appears, but never what it chooses from: that
     comes from what you wrote, and can't read a sampler. Every choice that can appear can be made
-    as written; if DoenetML can't show that, you get an error, the same in every variant. (CHOICES-1.2,
-    D39)
+    as written; if DoenetML can't show that, you get an error, the same in every variant.
+    (CHOICES-1.2, CHOICES-2.1)
 
 **Inherited attributes**
 

@@ -170,7 +170,7 @@ describe("An index after a pick that may hold nothing @group4", async () => {
 /**
  * An index into a pick of a `<group>` made from a reference (`$g`,
  * `<group extend="$g"/>`, `<group copy="$g"/>`) holding several is an error
- * at load (`doenet-e0095`, D74). A name given inside `g` is the copy's own
+ * at load (`doenet-e0095`, CHOICES-1.5). A name given inside `g` is the copy's own
  * (NAMES-1.4), so `$s.P` would not find it: the advice is to name the group in
  * each option and write both names, `$s.h.P`, which works.
  */

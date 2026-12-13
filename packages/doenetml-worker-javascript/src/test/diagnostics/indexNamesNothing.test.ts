@@ -257,7 +257,7 @@ describe("An index that names nothing @group4", async () => {
     it("warns for a property that does not exist after an index into picks or iterations", async () => {
         // The index is resolved at run time, and what follows it is a
         // property of what it picks, not a name of the document. A one-pick
-        // select stands for its pick (D72), so the property follows `$s`.
+        // select stands for its pick (CHOICES-1.8), so the property follows `$s`.
         for (const { body, reference } of [
             {
                 body: `<select name="s"><option><math name="x">1</math></option></select>[$s.nonexistent]`,

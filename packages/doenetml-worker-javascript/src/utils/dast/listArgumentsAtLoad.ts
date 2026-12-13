@@ -8,7 +8,7 @@
  * `<list extend="$P.xs"/>` is a list).
  *
  * A one-shown-thing (a `<conditionalContent>`, or a `<select>` or other
- * chooser written to pick one) stands for what it shows (LISTS-1.3, D72), so it
+ * chooser written to pick one) stands for what it shows (LISTS-1.3, CHOICES-1.8), so it
  * is given as the reference too, as `<evaluate input="$cc">` reads it: a list
  * shown gives its items, one value is one argument, and nothing shown (no
  * case, or an empty one, VALUES-1.2) gives none. Which it shows can change as the

@@ -35,7 +35,7 @@ async function load(doenetML: string, requestedVariantIndex = 1) {
 
 /**
  * A random choice's parameters come from the DoenetML, the variant and the
- * choice's position, never from what a reader can change (D39, CHOICES-2.1): one
+ * choice's position, never from what a reader can change (CHOICES-2.1): one
  * that reaches what a reader can change is an error at load, at the
  * parameter, in every variant.
  */

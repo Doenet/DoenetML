@@ -779,7 +779,7 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         { tags: principle("CHOICES-2.1") },
         async () => {
             // What a selection chooses from can't come from an input
-            // (D39, CHOICES-2.1): an error at load in every variant, and the choice
+            // (CHOICES-2.1): an error at load in every variant, and the choice
             // chooses nothing.
             const { core } = await createTestCore({
                 doenetML: `

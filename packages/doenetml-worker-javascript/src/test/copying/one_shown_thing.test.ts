@@ -10,10 +10,10 @@ vi.mock("hyperformula");
 
 /**
  * A `<conditionalContent>` and a chooser that picks one are not collections
- * (D72, LISTS-1.3): each stands for what it shows, so an index after one reaches
+ * (CHOICES-1.8, LISTS-1.3): each stands for what it shows, so an index after one reaches
  * into what it shows, and neither has a `numItems`. One with nothing to show
  * shows nothing (VALUES-1.2). A reference whose meaning would change with the branch
- * shown is an error, decided when the document loads (D74).
+ * shown is an error, decided when the document loads (CHOICES-1.5).
  */
 async function load(doenetML: string, requestedVariantIndex?: number) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -74,8 +74,8 @@ const cc = (a: string, b: string) =>
     `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
 
 describe(
-    "An index after a one-shown-thing reaches into what it shows (D72) @group4",
-    { tags: principle("LISTS-1.3") },
+    "An index after a one-shown-thing reaches into what it shows (CHOICES-1.8) @group4",
+    { tags: principle("LISTS-1.3", "CHOICES-1.8") },
     () => {
         it("of a conditionalContent, live and after a reload", async () => {
             const d = await load(
@@ -186,8 +186,8 @@ describe(
 );
 
 describe(
-    "A one-shown-thing has no numItems (D72) @group4",
-    { tags: principle("LISTS-1.3") },
+    "A one-shown-thing has no numItems (CHOICES-1.8) @group4",
+    { tags: principle("LISTS-1.3", "CHOICES-1.8") },
     () => {
         it("of a conditionalContent or a one-pick select names nothing", async () => {
             const d = await load(
@@ -225,7 +225,7 @@ describe(
     },
 );
 
-describe("A chooser written with extend, or copy, of one that picks one picks one (D72, REFERENCES-1.9, COPIES-1.1) @group4", () => {
+describe("A chooser written with extend, or copy, of one that picks one picks one (CHOICES-1.8, REFERENCES-1.9, COPIES-1.1) @group4", () => {
     it(
         "an index after it reaches into the pick, and it has no numItems",
         { tags: principle("REFERENCES-1.9", "COPIES-1.1") },
@@ -263,7 +263,7 @@ describe("A chooser written with extend, or copy, of one that picks one picks on
     );
 
     it(
-        "an index after it is decided at load from its source's options (D74)",
+        "an index after it is decided at load from its source's options (CHOICES-1.5)",
         {
             tags: [
                 ...principle("REFERENCES-1.9", "COPIES-1.1", "DIAGNOSTICS-2.7"),
@@ -439,7 +439,7 @@ describe("A group holding a one-shown-thing that shows nothing holds nothing (VA
     });
 });
 
-describe("A reference whose meaning depends on the branch shown is an error (D74) @group4", () => {
+describe("A reference whose meaning depends on the branch shown is an error (CHOICES-1.5) @group4", () => {
     it(
         "a name missing from a branch, bare or on a tag, in place of the reference",
         { tags: [...principle("DIAGNOSTICS-2.7"), "internal"] },
@@ -656,7 +656,7 @@ describe("A reference through a chooser inside a chooser loads (DIAGNOSTICS-2.5)
     });
 });
 
-describe("A collection's type in the every-branch rule is a collection of T (D74 amendment) @group4", () => {
+describe("A collection's type in the every-branch rule is a collection of T (CHOICES-1.5) @group4", () => {
     const branches = (a: string, b: string) =>
         `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
     const repeatOfMaths = `<repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat>`;
@@ -764,7 +764,7 @@ describe("A collection's type in the every-branch rule is a collection of T (D74
     });
 });
 
-describe("The every-branch rule through an iteration or a copy (D74) @group4", () => {
+describe("The every-branch rule through an iteration or a copy (CHOICES-1.5) @group4", () => {
     const cases = (r2: string) =>
         `<conditionalContent name="cc"><case condition="$b"><math name="r">1</math></case><else>${r2}</else></conditionalContent>`;
     const throughIteration = (r2: string, ref: string) =>

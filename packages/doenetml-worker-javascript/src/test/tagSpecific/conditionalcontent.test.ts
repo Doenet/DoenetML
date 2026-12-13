@@ -64,9 +64,12 @@ describe("Conditional content tag tests @group2", async () => {
         await check_text("something else");
     }
 
-    it("inline content containing sign of number", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inline content containing sign of number",
+        { tags: principle("CHOICES-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" />
 
   <p name="p">You typed 
@@ -84,14 +87,18 @@ describe("Conditional content tag tests @group2", async () => {
     </conditionalContent>
   </p>
   `,
-        });
+            });
 
-        await check_inline_sign_number(core, resolvePathToNodeIdx);
-    });
+            await check_inline_sign_number(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("inline content containing sign of number, use XML entities", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "inline content containing sign of number, use XML entities",
+        { tags: principle("CHOICES-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <mathInput name="n" />
 
   <p name="p">You typed 
@@ -109,10 +116,11 @@ describe("Conditional content tag tests @group2", async () => {
     </conditionalContent>
   </p>
   `,
-        });
+            });
 
-        await check_inline_sign_number(core, resolvePathToNodeIdx);
-    });
+            await check_inline_sign_number(core, resolvePathToNodeIdx);
+        },
+    );
 
     it(
         "block content containing sign of number",
@@ -583,7 +591,7 @@ describe("Conditional content tag tests @group2", async () => {
             ).eqls(math);
 
             // `c` is in one case only, so `$cc2.c` and `$cc3.c` can't be used
-            // whichever case is active, an error at load (D74), and `c1`,
+            // whichever case is active, an error at load (CHOICES-1.5), and `c1`,
             // written as a tag, is an `_error` (checked below). The `c` of the active case is
             // still there, reached through the container.
             if (optional) {
@@ -611,7 +619,7 @@ describe("Conditional content tag tests @group2", async () => {
                 );
             }
             // `$cc2.c` and `$cc3.c` are errors at load, an `_error` in their
-            // place, whose text is "" (D74).
+            // place, whose text is "" (CHOICES-1.5).
             expect(
                 stateVariables[await resolvePathToNodeIdx(`pc2`)].stateValues
                     .text,
@@ -666,7 +674,7 @@ describe("Conditional content tag tests @group2", async () => {
 
         // A name not in every case can't be used: an error at load for each
         // reference, whether bare or written as a tag, shown in its place
-        // (D74).
+        // (CHOICES-1.5).
         const { warnings, errors } = getDiagnosticsByType(core);
         // `d` is no name of the document, so it is a property. Every case
         // holds several components, so a property after `cc` names nothing
@@ -1389,7 +1397,7 @@ describe("Conditional content tag tests @group2", async () => {
                     .stateValues.text,
             ).eq(`pieces: The ${animal} ${verb}.`);
 
-            // Each index is an error at load, its tag an `_error` (D74).
+            // Each index is an error at load, its tag an `_error` (CHOICES-1.5).
             for (const piece of ["b1", "c1", "d1", "e1"]) {
                 expect(
                     stateVariables[await resolvePathToNodeIdx(`p${piece}`)]
@@ -1421,10 +1429,10 @@ describe("Conditional content tag tests @group2", async () => {
         await check_items("elephant", "trumpets");
 
         // An index after a conditionalContent reaches into what the case
-        // shown holds (D72). The case and the `<else>` each hold several
+        // shown holds (CHOICES-1.8). The case and the `<else>` each hold several
         // pieces, as written, so each index is an error decided when the
         // document loads, whichever case is shown, and nothing more is
-        // reported as it changes (D74).
+        // reported as it changes (CHOICES-1.5).
         const { warnings, errors, infos } = getDiagnosticsByType(core);
         expect(infos.filter((w) => w.code === "doenet-w0188")).eqls([]);
         expect(warnings).eqls([]);
