@@ -209,8 +209,10 @@ This holds for `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the di
 (`displayDigits`, `displayDecimals`, `padZeros`, …) and `draggable`. A container is any tag whose
 content can hold what the attribute acts on: for `disabled`, any tag that can hold an input or a
 button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, …); a `<group>` or
-`<repeat>` counts too. For a reference, what is written on the reference comes first, then what its
-source writes, then the container the reference sits in.
+`<repeat>` counts too. For a reference, the order is: written on the reference, then written on its
+source, then the container the reference sits in. So in
+`<text name="t" styleNumber="2">a</text><group styleNumber="3"><text extend="$t"/></group>` the
+extend has style 2, and with no `styleNumber` on `t` it has style 3.
 
 Two exceptions, each for a reason:
 - **`fixed` and `fixLocation`:** a reference also takes what its source inherits, and `false`
@@ -241,6 +243,8 @@ authors ask for one.
 | `<graph fixed><point name="P">(1,2)</point></graph><booleanInput name="b">$P.fixed</booleanInput><p>$P</p>` | shows `[graph] [true] (1, 2)`. Uncheck `b`: `[graph] [false] (1, 2)`. Drag `P` to (3, 4): `[graph] [false] (3, 4)` |
 | `<div disabled><mathInput name="mi"/><mathInput name="mi2" disabled="false"/></div>` | shows `[] []`. Type `5` in `mi`: the same. Type `6` in `mi2`: `[] [6]` |
 | `<section disabled><mathInput name="mi"/></section><mathInput name="mi2" extend="$mi"/>` | shows `[] []`. Type `5` in `mi2`: `[5] [5]` |
+| `<text name="t" styleNumber="2">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>` | shows `a a 2` |
+| `<text name="t">a</text><group styleNumber="3"><text name="u" extend="$t"/></group><p>$u.styleNumber</p>` | shows `a a 3` |
 | `<p hide><text hide="false">a</text></p><p>b</p>` | shows `b` |
 | `<group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>` | shows `a b c 3 4 2` |
 | `<text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>` | shows `a [graph] 0 1` |
@@ -265,7 +269,8 @@ INHERITANCE-2.4, LISTS-1.5, REFERENCES-1.5.
 **Status.** Known violations: #2695 (unstyled text and other components that aren't graphical
 default to style 1, not 0, and a container's style doesn't color its own words), #3214 (a container
 doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>` they are attributes
-the tag doesn't have).
+the tag doesn't have; a reference to a component with no `styleNumber` written takes the source's
+default style, not the container the reference sits in).
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -378,6 +383,11 @@ live, and nothing from `x`'s container: it is a new component, written again whe
 (COPIES-1.1). A copy written as another type (`<text copy="$m"/>` of a `<math fixed>`) takes them
 too. An attribute written on the copy decides.
 
+A copy follows INHERITANCE-1.5 with no `fixed` exception: a write to a copy doesn't reach its
+source, so nothing there refuses it. `fixed` written on `P` makes a copy of `P` fixed, and
+`fixed="false"` written on the copy undoes it; a point fixed only by its graph gives a copy that
+drags.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -390,7 +400,7 @@ too. An attribute written on the copy decides.
 **Exceptions.** Which of the reader's changes to the source a copy starts from: COPIES-1.2. A
 `copyWithState`: COPIES-1.1. `labelIsName`: INHERITANCE-1.9.
 
-**Related.** COPIES-1.1, COPIES-1.2, INHERITANCE-1.6, ATTRIBUTES-2.4.
+**Related.** COPIES-1.1, COPIES-1.2, INHERITANCE-1.5, INHERITANCE-1.6, ATTRIBUTES-2.4.
 
 **Status.** Holds.
 
