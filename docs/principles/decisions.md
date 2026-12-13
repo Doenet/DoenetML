@@ -531,7 +531,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D15. Make inversion uniform, and say when it fails
 
-**Folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does), INTERACTION-1.1 (a binding that can never write is a warning), INTERACTION-1.3 and INTERACTION-2.2 (what runs backward: a boolean that reduces to `$b` or `not $b`, a text only as one value), INTERACTION-1.1 (a `<number>` refuses an entry that isn't a number, or a blank), INTERACTION-2.4 (one change writing one value twice: the first write wins) and INTERACTION-2.3. Left: #3178, #3201, #3202, #3208.** The reasoning is in the issues and PRs that decided and did it.
+**Folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does), INTERACTION-1.1 (a binding that can never write is a warning), INTERACTION-1.3 and INTERACTION-2.2 (what runs backward: a boolean that reduces to `$b` or `not $b`, a text only as one value), INTERACTION-1.1 (a `<number>` refuses an entry that isn't a number, or a blank), INTERACTION-2.4 (one change writing one value twice: the first write wins) and INTERACTION-2.3 (a value that snaps writes the value it shows). Left: #3178, #3202, #3208, #3211, #3220.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D16. Is credit a record of the submission, or derived?
 
