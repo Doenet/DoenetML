@@ -1356,7 +1356,7 @@ describe("Displayed math tag tests @group1", async () => {
     });
 
     // LISTS-1.1 (amended December 2026): an `<m>`, `<me>` or `<md>` shows LaTeX
-    // and computes nothing (D46), so a list there is shown as if its items
+    // and computes nothing (LISTS-2.5), so a list there is shown as if its items
     // were written there, separated by commas, and is not judged as a type:
     // `$l + 1` is `1, 2, 3 + 1` with no diagnostic, where in a `<math>` it is
     // a mismatch (LISTS-1.7). `asList="false"` applies (items with spaces), and an

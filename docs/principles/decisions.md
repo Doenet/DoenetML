@@ -1303,7 +1303,7 @@ the examples that are its tests. #2537 items 2 and 3 wait for it.
 
 **Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content), LISTS-2.5 (part 2: values, objects and content, with integer, number and math one type; a written input is no item; item 8's comparison of values, blanks last), TYPES-2.6 (item 8 and its amendment: plain text is maths unless `type` says otherwise, in the tags that compare or count too), LISTS-1.8 (part 1, items 1–5, 12 and 16: one `<list>`, its type decided at load, every list typed, how it shows, `<ol>` and `<ul>`, the hints), LISTS-1.7 (item 9: a math is one entry), LISTS-2.8 (item 11, as D83 revised it) and lists.md's Tier 3 note (items 6, 7, 10, 14 and 15: the typed tags' migration, how an entry reads its settings). Left: #2678, #2768.** The reasoning is in the issues and PRs that decided and did it.
 
-Every item is now in a principle (item 13, the hints' stage, goes with item 5). Kept partly folded until the citations of D46 across the repository (about 300, in code, tests, diagnostics and the cells core's docs) are rewritten to principle ids; item 8 stays below until then.
+Every item is now in a principle (item 13, the hints' stage, goes with item 5). The citations of D46 across the repository are rewritten to principle ids, but for those of part 2 item 1 (a written input is never its value), which wait for REFERENCES-1.11; kept partly folded, with item 8 below, until then.
 
 8. **Pieces of text are math unless `type` says otherwise** (decided, option (a)): the rule a
    `<repeat>`'s `for`, `<select>`'s and `<answer>`'s sugar use (D45 decision 7), so DoenetML keeps

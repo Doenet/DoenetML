@@ -391,7 +391,7 @@ export default class NumberComponent extends InlineComponent {
         });
     }
     static componentType = "number";
-    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     // missing while its content is only missing children (D40,

@@ -1270,7 +1270,7 @@ action-target-not-one-value = { $container ->
 
 # The LaTeX of an `<m>`, `<me>` or `<men>` ($component) is read as math, as a
 # `<math>` around it reads it (`<math><m>…</m></math>`, or `$mm.math`), but it
-# isn't math that can be read (`\text{hi}`), so the math is a blank (D46).
+# isn't math that can be read (`\text{hi}`), so the math is a blank (LISTS-2.5).
 # $latex is the LaTeX as written. The tags stay in English.
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
@@ -1558,7 +1558,7 @@ text-ordered-against-number = { $isSectionNumber ->
 # stays in English.
 list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`,
 # written as text alone, is a list of maths, and its pieces here are all runs
 # of letters, at least one of several letters ($piece, such as `red`), which
 # math reads as a product of one-letter variables (r·e·d). Text was probably
@@ -1651,7 +1651,7 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
        *[none] {""}
     } It is ignored, and the list's type is decided from what it holds.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
 # ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
 # Where the list sits never changes its type. `type="point"` and the tags
@@ -2208,14 +2208,14 @@ children-invalid = { $rowOfTabular ->
        *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
     }
 
-# An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
+# An `<li>` written directly in a `<list>` (LISTS-1.8). A `<list>`
 # holds values, objects or content; the items of a bulleted or numbered list
 # are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
 # tags stay in English.
 list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
 
 # A `<list>` with no `type` decides its type from its items when the document
-# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# loads (LISTS-1.8), but the type of one of them can't be read then,
 # so the list is read as a list of maths (the fallback). $kind is
 # `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
 # `component` when $item is a tag name (`collect`). `type`, `<list>` and
@@ -3124,7 +3124,7 @@ copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than
 copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
 
 # A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
-# than one type (LISTS-2.5, D46). $first and $second are two of the items found, each
+# than one type (LISTS-2.5). $first and $second are two of the items found, each
 # described by a kind: "one", a component of the tag $first; "piece", the
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
@@ -3137,7 +3137,7 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
-# one type when one is content an author may take for a value (D46): `m`, an
+# one type when one is content an author may take for a value (LISTS-2.5): `m`, an
 # `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
 # reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
@@ -3169,7 +3169,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of items with no value to
-# compare, with no `sortByProp` (LISTS-2.5, D46): content ($kind `content`, as a
+# compare, with no `sortByProp` (LISTS-2.5): content ($kind `content`, as a
 # `<p>`), or objects other than points and vectors ($kind `object`, as an
 # `<atom>` or a `<line>`). $item is the tag of the first item. $suggestText is
 # `yes` for content with a `text` property, which `sortByProp="text"` sorts by.

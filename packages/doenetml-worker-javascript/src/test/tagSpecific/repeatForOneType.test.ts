@@ -20,7 +20,7 @@ const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
  *   a wrapper of several (a `<group>`, an iteration, a pick) is one item;
  * - items of more than one type are an error at load (`doenet-e0081`),
  *   shown in place of the iterations, with integer, number and math one
- *   type, and a value, an object's tag or content as the type (D46);
+ *   type, and a value, an object's tag or content as the type (LISTS-2.5);
  * - `type` types the text written in `for`, and, when written, every item;
  * - `$v` has the type of the items, so a tag made from it is checked at
  *   load (REFERENCES-2.2);

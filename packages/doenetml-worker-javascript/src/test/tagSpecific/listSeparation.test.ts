@@ -254,7 +254,7 @@ describe("Separating the entries of a list @group4", async () => {
                 stateVariables[await resolvePathToNodeIdx("and1")].stateValues
                     .value,
             ).eq(true);
-            // maths, kept as written (D46 part 1 item 8)
+            // maths, kept as written (TYPES-2.6)
             expect(texts.sorted).eq("2, 3 + 1, 10");
         },
     );
@@ -283,7 +283,7 @@ describe("Separating the entries of a list @group4", async () => {
             expect(texts.p4).eq("10, 2, 3 + 1");
             expect(texts.p5).eq("1 + 2, 3, 5, 10");
             // the texts, with the number `$x` before them: a value with a
-            // numerical value is ordered first (D46 part 1 item 8)
+            // numerical value is ordered first (LISTS-2.5)
             expect(texts.p6).eq("5, (1 + 2), 10, 3");
         },
     );

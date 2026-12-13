@@ -1505,7 +1505,7 @@ describe("inputs written where they are not shown @group4", async () => {
         { tags: principle("REFERENCES-1.3") },
         async () => {
             // a `<list>`, `<sort>` or `<shuffle>` shows an item that is content
-            // (D46 part 1 item 12, REFERENCES-1.3 98b44b0)
+            // (LISTS-1.8, REFERENCES-1.3 98b44b0)
             const { textOf, diagnostics } = await load(`
     <p name="p1"><group><mathInput prefill="7"/> <math>4</math></group></p>
     <p name="p2"><list><group><mathInput/> <text>b</text></group> <group><text>a</text> <text>c</text></group></list></p>

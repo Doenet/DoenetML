@@ -1260,7 +1260,7 @@ export function checkTypeChangesAtLoad({
                     types: new Set([property.type]),
                 };
             }
-            // a list (D46 part 1 item 3), of as many items as the list its
+            // a list (LISTS-1.8), of as many items as the list its
             // attribute is written as holds, when the DoenetML decides it:
             // `<math extend="$P.xs"/>` of `xs="1 2"` is two maths (LISTS-1.3)
             const written = writtenListOfProperty(copy);
@@ -6367,7 +6367,7 @@ export function checkTypeChangesAtLoad({
                 }
                 if (property.several) {
                     // named as the `<list>` that holds them
-                    // (`<list extend="$P.xs"/>`, D46 part 1 item 3)
+                    // (`<list extend="$P.xs"/>`, LISTS-1.8)
                     const listTag = `${property.type}List`;
                     return allClasses[listTag]?.listEntryComponentType ===
                         property.type

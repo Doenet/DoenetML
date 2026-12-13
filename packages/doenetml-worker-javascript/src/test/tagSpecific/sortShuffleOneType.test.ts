@@ -142,7 +142,7 @@ describe("sort and shuffle take one type @group4", () => {
         "content is one type",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
-            // A `<shuffle>` of paragraphs and feedback is not a mix (D46)
+            // A `<shuffle>` of paragraphs and feedback is not a mix (LISTS-2.5)
             const result = await bothBuilds({
                 doenetML: `<div name="d"><shuffle>
               <p name="a">A</p>
@@ -159,7 +159,7 @@ describe("sort and shuffle take one type @group4", () => {
         "text read as a type is named as written",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
-            // Text is a math with no `type` (D46 part 1 item 8), so beside a
+            // Text is a math with no `type` (TYPES-2.6), so beside a
             // reference to a math it is one type, and beside a reference to a
             // text it is another.
             const result = await bothBuilds({
@@ -627,12 +627,12 @@ describe("sort and shuffle take one type @group4", () => {
     );
 
     it(
-        "values, objects and content are kinds of type (D46)",
+        "values, objects and content are kinds of type (LISTS-2.5)",
         { tags: principle("LISTS-2.5", "LISTS-2.2") },
         async () => {
             const cases: { doenetML: string; error: string }[] = [
                 {
-                    // an object and content, one class before D46
+                    // an object and content, one class before LISTS-2.5
                     doenetML: `<div><shuffle name="s"><atom symbol="H"/><p>x</p></shuffle></div>`,
                     error: "doenet-e0076: `<shuffle>` takes items of one type, but it has a `<atom>` and a `<p>`. Give each type a `<shuffle>` of its own.",
                 },

@@ -1,6 +1,6 @@
-//! `<list>`: settled at load as the typed list of its entry type (D46
-//! part 1); what each typed list does is in its own spec. A list of
-//! objects or content holds those components as its items (D46 part 2).
+//! `<list>`: settled at load as the typed list of its entry type (LISTS-1.8);
+//! what each typed list does is in its own spec. A list of objects or content
+//! holds those components as its items (LISTS-2.5).
 //! A list of its own pieces set as a whole is a list over a value, in its
 //! own spec.
 
@@ -50,7 +50,7 @@ spec! {
         diagnostics["doenet-e0076"]
     }
 
-    // D46 part 1, item 5: a list of maths written as text alone that reads
+    // LISTS-1.8: a list of maths written as text alone that reads
     // unlike it looks gets a hint, an info.
     case "words written as a list of maths get a hint" {
         doenet r#"<list name="l">red, green, blue</list>"#;
@@ -68,13 +68,13 @@ spec! {
         diagnostics["doenet-i0063"]
     }
 
-    // D46 part 1, item 11: what a `<tupleList>` was.
+    // LISTS-2.8: what a `<tupleList>` was.
     case "a list of tuples is a list of maths" {
         doenet r#"<list name="l">(1,2) (3,4)</list><math name="m">$l[2]</math>"#;
         expect { "l.numItems" = 2, "l.math1" = "(1, 2)", "m.expr" = "(3, 4)" }
     }
 
-    // D46 part 2, the list plan, step 4.
+    // LISTS-2.5, the list plan, step 4.
     case "a list of components holds them as items, a group kept whole" {
         doenet r#"<graph><list name="l"><line through="(0,0) (1,1)"/><line through="(0,1) (1,3)"/></list></graph>
                   <number name="s">$l[2].slope</number>
@@ -92,7 +92,7 @@ spec! {
         diagnostics["doenet-e0076"]
     }
 
-    // D46 part 1, item 4: it belongs in a `<ul>` or `<ol>`.
+    // LISTS-1.8: it belongs in a `<ul>` or `<ol>`.
     case "an li written in it is left out, with a warning" {
         doenet r#"<list name="l">1 <li>x</li> 2</list>"#;
         diagnostics["doenet-w0212"]

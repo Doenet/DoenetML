@@ -548,7 +548,7 @@ export function propertyTypeReader({
      * they are written, else of the type of the values it counts: a number
      * when every value is a number by its tag, a math when they are numbers
      * and maths, with at least one math (LISTS-2.5: number and math are one type;
-     * text pieces with no `type` are maths, D46 part 1 item 8), and a text
+     * text pieces with no `type` are maths, TYPES-2.6), and a text
      * otherwise, or with none.
      */
     function tallyType(
