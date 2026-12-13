@@ -200,6 +200,34 @@ container, and the checks on the children added: INTERACTION-1.5.
 **Status.** Known violations: #2690 (no `value`, and no list actions: `deleteChildren` takes
 `number` or `numbers`, which the converter, #2457, will rewrite).
 
+### ACTIONS-1.6: an action's target names one component
+
+**Rule.** `target` names one component to change. A wrapper of one component stands for it, at
+any depth: `$g` of a `<group>` holding one `<number>`, `$r[1]` of an iteration holding one, a
+pick, a shown case (LISTS-2.4). `target` written as one reference to a wrapper of several
+components (a `<group>` of several, a `<repeat>`, a `<repeatForSequence>`) names nothing it can
+change: a warning at load at the action, naming the target and what to write instead (`$g.a`,
+`$r[1].x`), and a click changes nothing.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g" newValue="7"/>` | shows `1 2`, a warning at the `<updateValue>` (today `w0195`); click `uv`: still `1 2` |
+| `<group name="g"><number name="a">1</number><number name="b">2</number></group><updateValue name="uv" target="$g.a" newValue="7"/>` | click `uv`: `7 2` |
+| `<group name="g"><number name="c">1</number></group><updateValue name="uv" target="$g" newValue="9"/>` | click `uv`: `9` |
+| `<repeatForSequence name="r" from="1" to="2"><number name="x">3</number></repeatForSequence><updateValue name="uv" target="$r[1]" newValue="8"/>` | click `uv`: `8 3` |
+
+**Exceptions.** A list named as a target is one target: ACTIONS-1.4. A name after a collection:
+LISTS-2.3.
+
+**Why.** A wrapper of several has no one value to set (LISTS-2.4); saying so at load points the
+author to the component they meant.
+
+**Related.** ACTIONS-1.2, ACTIONS-1.4, LISTS-2.3, LISTS-2.4, DIAGNOSTICS-2.1.
+
+**Status.** Known violations: #3163 (the cells core refuses a group as a target, of one component
+or several).
+
 ### ACTIONS-2.1: actions run one after another, each seeing the result of the one before
 
 **Rule.** The actions of a `<triggerSet>` run in the order written, and actions chained to an

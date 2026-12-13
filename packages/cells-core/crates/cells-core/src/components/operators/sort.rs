@@ -61,7 +61,7 @@ component! {
     props {
         numComponents: list_len { rendered },
         asList: by_planner { rendered },
-        // Of components (D46 part 2): how many, and 1 where its children
+        // Of components (LISTS-2.5): how many, and 1 where its children
         // are its operands themselves, drawn in `componentOrder`.
         numItems: by_planner { rendered },
         inOrderOfComponents: by_planner { rendered },
@@ -141,8 +141,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
         children: attrs.children,
     };
     let drawn = order == Order::Drawn;
-    // Its operands components, objects or content, with no value (D46
-    // part 2): they themselves, drawn in its order.
+    // Its operands components, objects or content, with no value (LISTS-2.5):
+    // they themselves, drawn in its order.
     if let Some(refs) = component_operands(ctx, &how.children)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
@@ -163,8 +163,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
 }
 
 /// The operands of a `<sort>` or `<shuffle>` whose children are all
-/// components, objects or content, each an element written in it (D46
-/// part 2): a reference to each; none where any child is text or a value.
+/// components, objects or content, each an element written in it (LISTS-2.5): a
+/// reference to each; none where any child is text or a value.
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
     children: &[ListPiece],
@@ -201,7 +201,7 @@ fn component_operands(
     Ok((!refs.is_empty()).then_some(refs))
 }
 
-/// A `<sort>` or `<shuffle>` of components (D46 part 2): no entries of
+/// A `<sort>` or `<shuffle>` of components (LISTS-2.5): no entries of
 /// its own, its order over the components, `componentOrder`, in which
 /// they are drawn. A shuffle's is drawn at load; a sort's compares each
 /// component's `sortByProp`, which it must name (an object has no one

@@ -776,8 +776,8 @@ describe("MathList tag tests @group3", async () => {
         await check_items(maxNum);
     });
 
-    // A math is one value; several values are a list (option D, which
-    // amends D46.9). A `<math>` written with a comma outside brackets as a
+    // A math is one value; several values are a list (option D, now
+    // LISTS-1.7). A `<math>` written with a comma outside brackets as a
     // child of a list is an error at load, suggesting the items be written
     // in the list; a tuple is one entry.
     it(

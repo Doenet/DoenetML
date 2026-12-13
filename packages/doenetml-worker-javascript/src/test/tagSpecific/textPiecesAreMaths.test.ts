@@ -8,10 +8,9 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Pieces of text are maths unless `type` says otherwise (D46 part 1 item 8,
- * amended December 2026) in every tag that reads its text through
- * `returnBreakStringsIntoTypeSugarInstruction`: `<sort>`, `<shuffle>`,
- * `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
+ * Pieces of text are maths unless `type` says otherwise (TYPES-2.6) in every
+ * tag that reads its text through `returnBreakStringsIntoTypeSugarInstruction`:
+ * `<sort>`, `<shuffle>`, `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
  * `<searchSorted>`. They were read as numbers when every piece named one,
  * and as texts otherwise. Maths with no numerical value are ordered by their
  * text, after those with one.

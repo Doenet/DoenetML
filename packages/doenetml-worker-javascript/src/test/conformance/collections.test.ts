@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 /**
  * The collection conformance matrix (#2712 item 1): every source of several
  * things × every behavior, each cell a small piece of DoenetML and what the
- * principles (LISTS-1.3..5, REFERENCES-2.2, D46, D64, DIAGNOSTICS-2.7, D77, LISTS-1.7, LISTS-2.9) say it gives.
+ * principles (LISTS-1.3..5, REFERENCES-2.2, LISTS-2.5, D64, DIAGNOSTICS-2.7, D77, LISTS-1.7, LISTS-2.9) say it gives.
  *
  * How to read it:
  * - A **source** (a column) is a collection: a `<list>` of values or of
@@ -50,7 +50,7 @@ type Source = {
     tag: string;
     /** The counts it is written with. */
     counts: number[];
-    /** The type of its items (D46). */
+    /** The type of its items (LISTS-2.5). */
     type: ItemType;
     /** Its first `n` items' texts in order, or `null` for a random order. */
     items: ((n: number) => string[]) | null;
@@ -259,9 +259,9 @@ function sortedMaths(items: string[]) {
     return [...items].sort((a, b) => Number(a) - Number(b));
 }
 
-/** The items as a `<sort>` of them orders them (LISTS-2.5, D46), or `null` for
+/** The items as a `<sort>` of them orders them (LISTS-2.5), or `null` for
  * an error: a sort of objects other than points and vectors needs
- * `sortByProp` (`e0080`, D46 part 2). */
+ * `sortByProp` (`e0080`, LISTS-2.5). */
 function sortedItems(type: ItemType, items: string[]): string[] | null {
     switch (type) {
         case "math":
@@ -387,7 +387,7 @@ function collectionCells({
         codes: [],
     });
 
-    // flattening in a `<list>` (D46.1, LISTS-2.5): its items, each one entry
+    // flattening in a `<list>` (LISTS-1.8, LISTS-2.5): its items, each one entry
     cells.push({
         row: "flattened in a <list>",
         doenetML: `<p name="flatN2_${id}"><list name="flat2_${id}">${ref} ${ref}</list>$flat2_${id}.numItems</p>`,
@@ -444,7 +444,7 @@ function collectionCells({
             row: "<sort>",
             doenetML: `<p name="sort_${id}"><sort>${ref}</sort></p>`,
             name: `sort_${id}`,
-            // a sort of intervals has nothing to compare: `e0080` (D46)
+            // a sort of intervals has nothing to compare: `e0080` (LISTS-2.5)
             text: (items) =>
                 sorted(items) === null ? "" : join(sorted(items)!),
             codes: sortedItems(type, []) === null ? ["doenet-e0080"] : [],
@@ -613,7 +613,7 @@ function collectionCells({
         });
     }
 
-    // its type takes part in a `<list>`'s type check (D46, LISTS-2.5), also
+    // its type takes part in a `<list>`'s type check (LISTS-1.8, LISTS-2.5), also
     // when it is empty: every list has a type, an empty `<list>` with no
     // `type` a list of maths (user decision on #2713 item 5). An empty
     // composite that isn't a list (`<collect>`, `<sort>`, `<shuffle>`,
@@ -688,7 +688,7 @@ function itemCells({
         codes: ["doenet-w0104"],
         provenNothing: true,
     });
-    // one entry in a `<list>` (D46.9)
+    // one entry in a `<list>` (LISTS-1.7)
     cells.push({
         row: "flattened in a <list>",
         doenetML: `<p name="iflat_${id}"><list name="ifl_${id}">${ref} ${ref}</list>$ifl_${id}.numItems</p>`,
@@ -746,7 +746,7 @@ function itemCells({
             codes: [],
         });
         // an entry is one thing, so an operator on it is fine (LISTS-1.7).
-        // An interval is an object (D46), and what `+ 1` does to one isn't
+        // An interval is an object (LISTS-2.5), and what `+ 1` does to one isn't
         // decided, so it isn't checked.
         if (type !== "interval") {
             cells.push({
@@ -812,7 +812,7 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
 /**
  * The principles each row checks, its test's tags. Rows whose comments name
  * only decisions (brackets, LISTS-2.9; a group made from it, D64/D77; an index
- * after an item, D80; the type check beside another type, D46) are left
+ * after an item, D80; the type check beside another type, LISTS-2.5) are left
  * untagged. The rows of a collection and of an index into one (`itemCells`)
  * share some names, so they are kept apart.
  */

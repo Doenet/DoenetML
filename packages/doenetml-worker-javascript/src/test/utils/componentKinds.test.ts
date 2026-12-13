@@ -4,7 +4,7 @@ import { kindOfComponentType } from "../../utils/componentKinds";
 import { listTypeNamed } from "../../utils/listTypes";
 
 /**
- * Every author tag is of one kind (D46, `utils/componentKinds.ts`): a value,
+ * Every author tag is of one kind (LISTS-2.5, `utils/componentKinds.ts`): a value,
  * of its value's type; an object, of its tag, with the tags built on it; or
  * content, all one type. A new component has to be placed here. Composites
  * and lists aren't items: a `<sort>` or `<shuffle>` reads what they hold.
@@ -352,7 +352,7 @@ const CONTENT_NOT_RENDER_CHILDREN = [
     "rsq",
 ];
 
-describe("every author tag has a kind (D46) @group4", () => {
+describe("every author tag has a kind (LISTS-2.5) @group4", () => {
     const componentInfoObjects = createComponentInfoObjects() as any;
     const classes = componentInfoObjects.allComponentClasses as Record<
         string,

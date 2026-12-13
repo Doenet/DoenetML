@@ -1,6 +1,6 @@
 /**
- * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (LISTS-2.5, D46
- * part 2): every component an author writes is of one of three kinds.
+ * What a type is for a `<sort>`, `<sortIndices>` or `<shuffle>` (LISTS-2.5):
+ * every component an author writes is of one of three kinds.
  *
  * - **A value** stands for a value: `<math>`, `<number>`, `<integer>`,
  *   `<text>`, `<boolean>`, the tags built on them (`<sum>`, `<latex>`), and

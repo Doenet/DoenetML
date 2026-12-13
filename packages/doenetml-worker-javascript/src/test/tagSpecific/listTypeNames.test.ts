@@ -364,7 +364,7 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     );
 
     it(
-        "each typed empty list beside an item of another type is e0076 (D46 item 16)",
+        "each typed empty list beside an item of another type is e0076 (LISTS-1.8)",
         { tags: principle("LISTS-2.8") },
         async () => {
             const { component, diagnostics } = await load(`
