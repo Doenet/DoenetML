@@ -173,7 +173,7 @@ the reader's page at all: it is not drawn, and it can't be found in the page.
 These notes belong to REFERENCES, INHERITANCE, LISTS and REPEATS, and stay here until those
 families are folded. A `<group>`'s and a `<module>`'s rows are PLACEMENT-1.2's and PLACEMENT-1.3's.
 What a `copy` of these tags does is COPIES': its content attributes apply (COPIES-1.12), children
-written inside it come after the source's (COPIES-1.10; inside a copy of a repeat, #3230).
+written inside it come after the source's (COPIES-1.10; inside a copy of a repeat, to every iteration).
 
 | | `extend` |
 |---|---|

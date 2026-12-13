@@ -158,7 +158,8 @@ An index selects:
 A scalar has no entries. An index is read as the document runs and rounded to an integer, so
 `$l[$i]` follows `i`. An index that names nothing gives a blank; it is an error when the DoenetML
 proves it can never name anything (a scalar, a container, an index below 1, past an end the
-DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7).
+DoenetML fixes), and an info where it may name something later (DIAGNOSTICS-2.7). `.x`, `.y` and
+`.z` follow the same rule: coordinates exist only on a tuple or vector (LISTS-1.3).
 
 **Examples.**
 | Written | Result |
