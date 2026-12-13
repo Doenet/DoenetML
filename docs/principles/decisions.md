@@ -1268,7 +1268,7 @@ acts; a boolean is never blank (VALUES-1.3).
 
 ## D41. One thing, many things, and wrappers: what an index and a property reach (decided, Tier 1)
 
-**Folded into LISTS-1.3 (one thing, many things and wrappers, decided by the tag as written; `<functionIterates>` is many things and `<solveEquations>` one), LISTS-2.3 (a collection's own properties; decision 1 as D59 reverted it), LISTS-2.4 (a wrapper of several only holds its components) and LISTS-2.5 (a `<sort>` and a `<shuffle>` take one type). Left: #3225 (its open questions), #2569.** The reasoning is in the issues and PRs that decided and did it.
+**Folded into LISTS-1.3 (one thing, many things and wrappers, decided by the tag as written; `<functionIterates>` is many things and `<solveEquations>` one), LISTS-2.3 (a collection's own properties; decision 1 as D59 reverted it), LISTS-2.4 (a wrapper of several only holds its components) and LISTS-2.5 (a `<sort>` and a `<shuffle>` take one type). Left: #3241 and #3242 (implementing #3225's decisions, folded into LISTS-1.3 and LISTS-2.3), #2569.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D42. An award or a choice can only be copied (decided, Tier 1)
 
