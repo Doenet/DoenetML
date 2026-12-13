@@ -106,6 +106,58 @@
         },
         {
             "principle": "INTERACTION-1.1",
+            "name": "a number refuses an entry that isn't a number: the input snaps back",
+            "doenetML": "<number name=\"n\">3</number><mathInput name=\"mi\">$n</mathInput>",
+            "expect": {
+                "shows": "3 [3]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "x",
+                    "expect": {
+                        "shows": "3 [3]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3202",
+                    "reason": "the number takes the entry as NaN, and the input goes blank"
+                }
+            }
+        },
+        {
+            "principle": "INTERACTION-1.1",
+            "name": "a number refuses a blank entry: the input snaps back",
+            "doenetML": "<number name=\"n\">3</number><mathInput name=\"mi\">$n</mathInput>",
+            "expect": {
+                "shows": "3 [3]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "",
+                    "expect": {
+                        "shows": "3 [3]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3202",
+                    "reason": "the number takes the blank as NaN"
+                },
+                "cells": {
+                    "ref": "#3202",
+                    "reason": "the number takes the blank as NaN"
+                }
+            }
+        },
+        {
+            "principle": "INTERACTION-1.1",
             "name": "an input bound to nothing starts from its prefill and keeps what is typed",
             "doenetML": "<mathInput name=\"mi\" prefill=\"2\"/><p>$mi</p>",
             "expect": {
@@ -686,17 +738,10 @@
         },
         {
             "principle": "INTERACTION-2.2",
-            "name": "a boolean's not doesn't run backward",
+            "name": "a boolean's not runs backward",
             "doenetML": "<boolean name=\"b\">false</boolean><boolean name=\"nb\">not $b</boolean><booleanInput name=\"bi\">$nb</booleanInput>",
             "expect": {
-                "shows": "false true [true]",
-                "diagnostics": [
-                    {
-                        "level": "warning",
-                        "marks": "<booleanInput name=\"bi\">$nb</booleanInput>",
-                        "quotes": ["$nb"]
-                    }
-                ]
+                "shows": "false true [true]"
             },
             "steps": [
                 {
@@ -704,12 +749,75 @@
                     "name": "bi",
                     "value": false,
                     "expect": {
-                        "shows": "false true [true]",
+                        "shows": "true false [false]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3208",
+                    "reason": "not doesn't run backward: the input snaps back"
+                },
+                "cells": {
+                    "ref": "#3208",
+                    "reason": "not doesn't run backward: an info at the input, and it snaps back"
+                }
+            }
+        },
+        {
+            "principle": "INTERACTION-2.2",
+            "name": "a boolean xor a constant runs backward",
+            "doenetML": "<boolean name=\"b\">false</boolean><boolean name=\"x\">$b xor true</boolean><booleanInput name=\"bi\">$x</booleanInput>",
+            "expect": {
+                "shows": "false true [true]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": false,
+                    "expect": {
+                        "shows": "true false [false]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3208",
+                    "reason": "xor in an expression isn't read as an operator: x is false, and the input snaps back"
+                },
+                "cells": {
+                    "ref": "#3208",
+                    "reason": "xor in an expression isn't read as an operator: x is false, a warning at $b and an info at the input"
+                }
+            }
+        },
+        {
+            "principle": "INTERACTION-2.2",
+            "name": "two changeable booleans under xor don't run backward: a warning, and the input snaps back",
+            "doenetML": "<boolean name=\"a\">false</boolean><boolean name=\"b\">false</boolean><boolean name=\"x\">$a xor $b</boolean><booleanInput name=\"bi\">$x</booleanInput>",
+            "expect": {
+                "shows": "false false false [false]",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<booleanInput name=\"bi\">$x</booleanInput>",
+                        "quotes": ["$x"]
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": true,
+                    "expect": {
+                        "shows": "false false false [false]",
                         "diagnostics": [
                             {
                                 "level": "warning",
-                                "marks": "<booleanInput name=\"bi\">$nb</booleanInput>",
-                                "quotes": ["$nb"]
+                                "marks": "<booleanInput name=\"bi\">$x</booleanInput>",
+                                "quotes": ["$x"]
                             }
                         ]
                     }
@@ -722,7 +830,7 @@
                 },
                 "cells": {
                     "ref": "#3178",
-                    "reason": "an info at the input, not a warning"
+                    "reason": "an info at the input, not a warning; xor in an expression isn't read as an operator, a warning at $a"
                 }
             }
         },
