@@ -171,12 +171,12 @@ export default class Function extends InlineComponent {
      */
     static childGroupsReadOnce = ["maths", "functions"];
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
 
     // and while a point it is made through is missing, as a shape is
-    // (D40): `<function through="(1,2) $Q"/>` with no `Q` is missing,
+    // (VALUES-2.3): `<function through="(1,2) $Q"/>` with no `Q` is missing,
     // rather than interpolating through the origin
     // (`BaseComponent.missingWhenEntriesMissing`)
     static missingWhenEntriesMissing = ["through"];

@@ -10,8 +10,7 @@ vi.mock("hyperformula");
 
 /**
  * A tag made from a collection keeps the collection's kind (LISTS-1.3, D64),
- * a tag that makes its own content is made only from its own kind (D48
- * decision 2), and what an index into a `<conditionalContent>` or an
+ * a tag that makes its own content is made only from its own kind (COPIES-2.4), and what an index into a `<conditionalContent>` or an
  * iteration holds is type-checked at load (REFERENCES-2.2, D36). Each is decided when
  * the document loads, so it is the same live and after a reload (DIAGNOSTICS-2.6,
  * DIAGNOSTICS-1.1).
@@ -730,7 +729,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
     );
 });
 
-describe("A tag that makes its own content is made only from its own kind (D48 decision 2, #2594) @group4", () => {
+describe("A tag that makes its own content is made only from its own kind (COPIES-2.4, #2594) @group4", () => {
     const ownContent: [string, string, string, string][] = [
         [
             "a repeat from a number",

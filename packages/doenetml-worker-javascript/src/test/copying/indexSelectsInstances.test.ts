@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D27 (#2420): an index selects among the instances a component produces --
+ * NAMES-1.3 (#2420): an index selects among the instances a component produces --
  * the entries of a list, the iterations of a repeat, the picks of a select --
  * and never among the children of a container.
  *
@@ -23,7 +23,7 @@ vi.mock("hyperformula");
  *   number (`doenet-w0100`) or a `<p>` (`doenet-w0180`) names nothing. A
  *   reference as that one component passes the index to what it names.
  * - An index after one that holds several components, or none, names nothing
- *   (D27 revised, #2517): a blank (D37), with a warning that says how many it
+ *   (NAMES-1.3 revised, #2517): a blank (D37), with a warning that says how many it
  *   holds and how to name the child (`doenet-w0188`).
  * - A `<conditionalContent>` and a one-pick select are not collections
  *   (CHOICES-1.8): an index after one reaches into what it shows, as after a group
@@ -1242,7 +1242,7 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 });
 
 describe(
-    "One component stands for its holder (NAMES-1.3, D27 revised again) @group4",
+    "One component stands for its holder (NAMES-1.3) @group4",
     { tags: principle("NAMES-1.3", "LISTS-2.4") },
     async () => {
         /** The text of `p`, and the code and reference of each warning. */

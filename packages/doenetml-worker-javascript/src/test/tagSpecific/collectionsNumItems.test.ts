@@ -543,7 +543,7 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "a collection's own properties in another case name nothing, built either way (D51)",
+        "a collection's own properties in another case name nothing, built either way (NAMES-1.1)",
         { tags: principle("LISTS-2.2") },
         async () => {
             // As any property in another case (`$P.X`): names are matched

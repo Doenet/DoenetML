@@ -1184,7 +1184,7 @@ export class Dependency {
                     // shown, an iteration a repeat no longer has) is not
                     // evaluated by a reader that asks only what it has, not
                     // what it holds (`withheldValuesNotRead`): from outside,
-                    // withheld content acts as missing (SAVING-1.1, D40, #2152).
+                    // withheld content acts as missing (SAVING-1.1, #2152).
                     // Its variables are named, with no value, and their
                     // changes are left for when it is read once shown.
                     const valuesNotRead =

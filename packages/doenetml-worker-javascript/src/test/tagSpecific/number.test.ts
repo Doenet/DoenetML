@@ -2304,7 +2304,7 @@ describe("Number tag tests @group3", async () => {
         for (const name of ["n3", "n4", "n5", "n6"]) {
             const stateValues =
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // a blank, as `<number>$nothing</number>` is (D40)
+            // a blank, as `<number>$nothing</number>` is (VALUES-2.3)
             expect(stateValues.valueMissing, name).eq(true);
         }
         expect(

@@ -59,7 +59,7 @@ const LIST_FORMS: Record<string, string> = {
 /**
  * The attributes that each composite can have as a list: those of the list
  * form that mean what they meant on the composite. Matched exactly (NAMES-1.1,
- * D51), as an attribute in another case was given the component's spelling
+ * NAMES-1.1), as an attribute in another case was given the component's spelling
  * before the document loads.
  */
 const LIST_FORM_ATTRIBUTES: Record<string, Set<string>> = {
@@ -174,7 +174,7 @@ export function collectIsListFormAsWritten(
     ) {
         return false;
     }
-    // A tag name, matched exactly (D62): one in another case was given the
+    // A tag name, matched exactly (NAMES-1.1): one in another case was given the
     // tag's spelling before the document loads (`correctValueNameCase`).
     const written = (component.children as string[]).join("").trim();
     return Object.hasOwn(COLLECT_LIST_BASES, written);
@@ -631,7 +631,7 @@ export function decideListForms({
         ) {
             return null;
         }
-        // matched exactly (D62), as above
+        // matched exactly (NAMES-1.1), as above
         const written = (component.children as string[]).join("").trim();
         return Object.hasOwn(COLLECT_LIST_BASES, written) ? written : null;
     }

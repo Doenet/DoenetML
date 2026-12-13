@@ -178,7 +178,7 @@ export function checkListsInMathAtLoad({
         if (child.componentType === "_copy") {
             // what an index reaches (an entry, `$l[1]`, or a row of a
             // matrix, `$m.matrix[1]`) is not judged here: a row is the
-            // entries of one value (D80), not a list
+            // entries of one value (NAMES-1.3), not a list
             const ref: any = child.extending
                 ? unwrapSource(child.extending as any)
                 : undefined;

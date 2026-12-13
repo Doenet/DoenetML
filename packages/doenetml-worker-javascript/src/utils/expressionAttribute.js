@@ -360,7 +360,7 @@ function pointListDefinitions(attribute) {
     }
 
     // whether each point of the list is missing (`entriesMissing`), which
-    // makes a shape whose points they are missing (D40)
+    // makes a shape whose points they are missing (VALUES-2.3)
     definitions[`${prefix}entriesMissing`] = {
         stateVariablesDeterminingDependencies: [listName],
         returnDependencies({ stateValues }) {

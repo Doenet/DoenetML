@@ -460,7 +460,7 @@ describe("coded diagnostics reach the record @group4", () => {
         // an expanded composite with no replacement at that index — and not
         // the one the test below reaches. The composite is a
         // `<conditionalContent>` showing no case: an index after a `<group>`
-        // is `doenet-w0188` instead (D27). The reference is bare: written as
+        // is `doenet-w0188` instead (NAMES-1.3). The reference is bare: written as
         // a tag, `<text extend="$c[1]"/>`, it is `<text/>` with an info
         // instead (`doenet-i0054`, D36).
         const { core } = await createTestCore({

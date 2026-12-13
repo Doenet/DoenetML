@@ -496,7 +496,7 @@ export default class Angle extends GraphicalComponent {
                         } else {
                             // Nothing gives the measure and one line does
                             // not determine it, so it is blank, not a right
-                            // angle (D40, #2324).
+                            // angle (VALUES-2.3, #2324).
                             points["2,0"] = me.fromAst("\uff3f");
                             points["2,1"] = me.fromAst("\uff3f");
                             return { setValue: { points } };
@@ -671,7 +671,7 @@ export default class Angle extends GraphicalComponent {
                     } else {
                         // Nothing gives the measure and fewer than three
                         // points do not determine it, so it is blank, not a
-                        // right angle (D40, #2324): `<angle/>`, `<angle
+                        // right angle (VALUES-2.3, #2324): `<angle/>`, `<angle
                         // through="$A"/>`, `<angle through="$A $B"/>`.
                         points["2,0"] = me.fromAst("\uff3f");
                         points["2,1"] = me.fromAst("\uff3f");

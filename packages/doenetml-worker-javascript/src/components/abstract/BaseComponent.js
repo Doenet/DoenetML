@@ -393,7 +393,7 @@ export default class BaseComponent {
 
     /**
      * Whether a component of this type is missing while its content is only
-     * missing children (D40, VALUES-1.2, #2461; `missingWhenContentMissingDefinitions`):
+     * missing children (VALUES-2.3, VALUES-1.2, #2461; `missingWhenContentMissingDefinitions`):
      * `<number>$nothing</number>` is a missing number, `＿`, not `NaN`. Set
      * on the types whose value is made from their children (`<number>`,
      * `<function>` and the shapes), not on a `<math>` or a
@@ -422,7 +422,7 @@ export default class BaseComponent {
 
     /**
      * Whether a component of this type is missing while its value is
-     * computed from a missing input (D40, VALUES-1.2, #2460;
+     * computed from a missing input (VALUES-2.3, VALUES-1.2, #2460;
      * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
      * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
      * is never blank instead, `neverBlank`, VALUES-1.3.) A type that sets it
@@ -433,7 +433,7 @@ export default class BaseComponent {
     /**
      * The attributes giving a shape its points (`vertices`, `through`,
      * `endpoints`, each a `pointList`) whose missing entry makes it missing
-     * (D40, VALUES-1.2): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
+     * (VALUES-2.3, VALUES-1.2): `<polygon vertices="(1,0) (0,0) $pl[3]"/>` while `pl` has
      * two points is a missing polygon, not drawn, rather than one with a
      * vertex at the origin, and is made from its points again when the
      * entry is there (`missingWhenContentMissingDefinitions`).
@@ -442,7 +442,7 @@ export default class BaseComponent {
 
     /**
      * The attributes giving a shape one point (`center`, `vertex`, a ray's
-     * `endpoint` and `through`) whose missing point makes it missing (D40,
+     * `endpoint` and `through`) whose missing point makes it missing (VALUES-2.3,
      * VALUES-1.2): `<circle center="$pl[3]"/>` while `pl` has two points is a
      * missing circle, as `missingWhenEntriesMissing` is for a list of points.
      */
@@ -451,7 +451,7 @@ export default class BaseComponent {
     /**
      * Whether a component of this type is missing while what it holds is
      * only references that name nothing now, or a blank entry of a list
-     * (`contentNamesNothing`; D40, VALUES-1.2, #2544): `<point>$pl[$i]</point>`
+     * (`contentNamesNothing`; VALUES-2.3, VALUES-1.2, #2544): `<point>$pl[$i]</point>`
      * while `i` is past the end of `pl` is a missing point, not `(＿, 0)`.
      * Set on `<point>` and `<vector>`, which can't use
      * `missingWhenContentMissing`: that reads whether a reference's source is

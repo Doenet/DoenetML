@@ -953,7 +953,7 @@ export async function createChildrenThenComponent({
                     // `<number extend="$n.value"/>` of
                     // `<number name="n">$l[$i]</number>`. So is one that
                     // holds `null` for no value, while it does, though it had
-                    // a value when the tag was made (D40, #2544):
+                    // a value when the tag was made (VALUES-2.3, #2544):
                     // `<math extend="$im.aspectRatio"/>` once the image's
                     // aspect ratio is cleared.
                     newComponent.doenetAttributes.missingWhileSourceMissing = true;
@@ -988,7 +988,7 @@ export async function createChildrenThenComponent({
                     !newComponent.doenetAttributes.missingWhileEntryEmpty
                 ) {
                     // An entry of a list that is a blank entry is missing
-                    // while it is (D40, #2461): `<number extend="$a[1]"/>`
+                    // while it is (VALUES-2.3, #2461): `<number extend="$a[1]"/>`
                     // of `<numberList name="a">$l[5] 2</numberList>`.
                     const position = describeReferentVariable(
                         shadowedComponent,
@@ -1023,7 +1023,7 @@ export async function createChildrenThenComponent({
                 ) {
                     // A list of a property of every entry of a list whose
                     // entries can be blank (`$pl.y`) has a blank entry where
-                    // that list does (D40, #2525; `entriesMissing` in
+                    // that list does (VALUES-2.3, #2525; `entriesMissing` in
                     // `AuthoredValueList`).
                     newComponent.doenetAttributes.entriesMissingFromSource = true;
                 }

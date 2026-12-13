@@ -1821,7 +1821,7 @@ describe("AnimateFromSequence Tag Tests", { tags: ["@group4"] }, function () {
 
                 <p>Index to animate: <mathInput prefill="1" name="ind" /></p>
 
-                <!-- An index does not select a child of a group (D27), so
+                <!-- An index does not select a child of a group (NAMES-1.3), so
                 the numbers are indexed through a collect of them -->
                 <setup><collect componentType="number" from="$grp" name="col" /></setup>
 
@@ -2145,7 +2145,7 @@ describe("AnimateFromSequence Tag Tests", { tags: ["@group4"] }, function () {
 
   <p>Index to animate: <mathInput prefill="1" name="ind" /></p>
 
-  <!-- An index does not select a child of a group (D27), so the paragraphs
+  <!-- An index does not select a child of a group (NAMES-1.3), so the paragraphs
   are indexed through a collect of them -->
   <setup><collect componentType="p" from="$grp" name="ps" /></setup>
 

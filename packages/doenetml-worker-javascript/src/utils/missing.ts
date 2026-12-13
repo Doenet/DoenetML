@@ -28,7 +28,7 @@ const NON_CONTENT_CHILD_TYPES = ["label", "description", "shortDescription"];
 
 /**
  * The definition of `contentMissing`: whether what a component holds as
- * content is only missing children (D40, VALUES-1.2, #2461). It is so when it has
+ * content is only missing children (VALUES-2.3, VALUES-1.2, #2461). It is so when it has
  * at least one child that is missing (`valueMissing`), or whose own content
  * is (`contentMissing`, a `<math>` a sugar wrapped around the content), and
  * no other child apart from blank text and its label and descriptions.
@@ -99,7 +99,7 @@ export function contentMissingDefinition() {
  * A point or vector made from an attribute (`center="$nothing"`) holds its
  * content in its `coords` or `displacement` (`attributeName`). It makes a
  * shape whose point that is missing (`BaseComponent.missingWhenPointsMissing`,
- * D40), and a point or vector itself
+ * VALUES-2.3), and a point or vector itself
  * (`BaseComponent.missingWhenContentNamesNothing`, #2544). Unlike
  * `contentMissing`, it does not read whether a reference's source is missing,
  * which for a reference to a property of the shape
@@ -267,7 +267,7 @@ export function contentNamesNothingDefinition(
 /**
  * The definitions of `contentMissing` and `valueMissing` of a component that
  * is missing while its content is only missing children
- * (`BaseComponent.missingWhenContentMissing`, D40): `<number>$nothing</number>`
+ * (`BaseComponent.missingWhenContentMissing`, VALUES-2.3): `<number>$nothing</number>`
  * is a missing number, shown as `＿`, never equal to anything, and drawn as a
  * blank, not the `NaN` of `<number/>`. It is made from its children again
  * once a reference among them names something (`<number>$l[$i]</number>`
@@ -279,7 +279,7 @@ export function contentNamesNothingDefinition(
  * and a new one is made once the source is there.
  *
  * A component whose value is computed from a missing input is missing too
- * (`computedMissing`, `BaseComponent.missingWhenComputedFromMissing`, D40,
+ * (`computedMissing`, `BaseComponent.missingWhenComputedFromMissing`, VALUES-2.3,
  * #2460): a number can't hold a blank, so `<number>$nothing + 1</number>`
  * is missing, where a `<math>` holds the blank (`＿ + 1`). The component's
  * own `computedFromMissing` says when.
@@ -288,7 +288,7 @@ export function contentNamesNothingDefinition(
  * (`entriesAttributes`, `BaseComponent.missingWhenEntriesMissing`) is
  * missing, and a shape that is not made from its children
  * (`contentMissing` false: a `<line>`, `<lineSegment>` or `<angle>`) is
- * missing only then (D40).
+ * missing only then (VALUES-2.3).
  */
 export function missingWhenContentMissingDefinitions({
     contentMissing = true,
@@ -333,7 +333,7 @@ export function missingWhenContentMissingDefinitions({
                 // A value computed from a missing input
                 // (`BaseComponent.missingWhenComputedFromMissing`,
                 // `computedFromMissing`): `<number>$nothing + 1</number>`
-                // (D40, #2460).
+                // (VALUES-2.3, #2460).
                 ...(computedMissing
                     ? {
                           computedFromMissing: {
@@ -345,7 +345,7 @@ export function missingWhenContentMissingDefinitions({
                 // What it holds is only references that name nothing, or a
                 // blank entry of a list
                 // (`BaseComponent.missingWhenContentNamesNothing`):
-                // `<point>$pl[$i]</point>` past the end of `pl` (D40, #2544).
+                // `<point>$pl[$i]</point>` past the end of `pl` (VALUES-2.3, #2544).
                 ...(contentNamesNothing
                     ? {
                           contentNamesNothing: {
@@ -356,7 +356,7 @@ export function missingWhenContentMissingDefinitions({
                     : {}),
                 // A point among the points a shape is made from that is
                 // missing (`entriesMissing`): `<polygon vertices="(1,0)
-                // $nothing (0,1)"/>`, `<angle through="… $pl[3]"/>` (D40).
+                // $nothing (0,1)"/>`, `<angle through="… $pl[3]"/>` (VALUES-2.3).
                 ...Object.fromEntries(
                     entriesAttributes.map((attributeName) => [
                         `entries_${attributeName}`,
@@ -370,7 +370,7 @@ export function missingWhenContentMissingDefinitions({
                 // A point a shape is made from, given by an attribute of one
                 // point (`BaseComponent.missingWhenPointsMissing`), that is
                 // missing: `<ray through="$nothing"/>`, `<circle
-                // center="$pl[3]"/>` (D40, VALUES-1.2).
+                // center="$pl[3]"/>` (VALUES-2.3, VALUES-1.2).
                 ...Object.fromEntries(
                     pointAttributes.map((attributeName) => [
                         `point_${attributeName}`,
@@ -482,7 +482,7 @@ export function missingWhileEntryEmptyDefinition() {
  * `<number extend="$n.value"/>` of `<number name="n">$l[$i]</number>` is
  * missing while `n` is, as a property of a missing component is (D37). Given
  * `propVariable`, the property, which holds `null` for no value, it is also
- * missing while the property holds `null` (D40, #2544): `<math
+ * missing while the property holds `null` (VALUES-2.3, #2544): `<math
  * extend="$im.aspectRatio"/>` made while the image had an aspect ratio, once
  * it is cleared.
  */
@@ -646,7 +646,7 @@ export function missingWhileAdaptedMissingDefinition(
  * a list whose entries can be missing (`entriesMissing`,
  * `doenetAttributes.missingWhileListEntryMissing`, set in `ComponentBuilder`):
  * `<number extend="$a[1]"/>` of `<numberList name="a">$l[5] 2</numberList>`
- * is missing while that entry is a blank entry (D40, #2461), and holds the
+ * is missing while that entry is a blank entry (VALUES-2.3, #2461), and holds the
  * entry's value once it is not. With `variableName` `namesNothing`, the
  * definition of whether it names a blank entry, which a point holding it
  * reads (`contentNamesNothingDefinition`, #2544).
@@ -685,7 +685,7 @@ export function missingWhileListEntryMissingDefinition(
 
 /**
  * The definition of `entriesMissing` of a list whose entries can be blank
- * (D40): an array of whether each entry is missing, by entry (`entryMissing2`),
+ * (VALUES-2.3): an array of whether each entry is missing, by entry (`entryMissing2`),
  * of the list's `numEntries`, which a reference to the whole list reads, and
  * which redraws the list's entries as blanks when it changes. `definition`
  * holds how the list works out each entry's, its
@@ -774,7 +774,7 @@ export function textIsMissing(value: any): boolean {
 
 /**
  * Whether `child`, a child a component computes its value from, is a missing
- * input (D40, #2460): a missing component or reference (`valueMissing`), or
+ * input (VALUES-2.3, #2460): a missing component or reference (`valueMissing`), or
  * a value holding a blank (`<math>＿</math>`, a string `＿`).
  */
 export function isMissingInput(child: any): boolean {

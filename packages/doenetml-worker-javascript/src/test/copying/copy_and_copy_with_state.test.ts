@@ -1307,7 +1307,7 @@ ${repeat}
 
     it("a copy of a value reference in a container holds the value it captured through a reload", async () => {
         // The container is a list, as an index never selects a child of a
-        // group (D27).
+        // group (NAMES-1.3).
         const doc = await loaded(`
 <math name="m">x</math>
 <mathList name="g">$m</mathList>
@@ -1331,7 +1331,7 @@ ${repeat}
 
     it("a copy of a copyWithState of a value reference in a container holds the value captured, not a reader's write to it, through a reload", async () => {
         // The container is a list, as an index never selects a child of a
-        // group (D27).
+        // group (NAMES-1.3).
         const doc = await loaded(`
 <math name="m">x</math>
 <mathList name="g">$m</mathList>

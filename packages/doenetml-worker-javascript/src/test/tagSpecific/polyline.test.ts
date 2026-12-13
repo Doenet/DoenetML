@@ -4386,7 +4386,7 @@ describe("Polyline tag tests @group1", async () => {
                 true,
             );
 
-            // an index that names nothing gives one blank point (D40)
+            // an index that names nothing gives one blank point (VALUES-2.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
                     .entriesMissing,
@@ -4398,7 +4398,7 @@ describe("Polyline tag tests @group1", async () => {
                 undefined,
             );
             // a list of values over an index that names nothing holds one blank
-            // entry (D40)
+            // entry (VALUES-2.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("x")].stateValues
                     .entriesMissing,
@@ -4505,7 +4505,7 @@ describe("Polyline tag tests @group1", async () => {
                 undefined,
             );
             // a list of values over an index that names nothing holds one blank
-            // entry (D40)
+            // entry (VALUES-2.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("x")].stateValues
                     .entriesMissing,
@@ -4522,7 +4522,7 @@ describe("Polyline tag tests @group1", async () => {
             });
             stateVariables = await core.returnAllStateVariables(false, true);
 
-            // an index that names nothing gives one blank point (D40)
+            // an index that names nothing gives one blank point (VALUES-2.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("Ps")].stateValues
                     .entriesMissing,
@@ -4534,7 +4534,7 @@ describe("Polyline tag tests @group1", async () => {
                 undefined,
             );
             // a list of values over an index that names nothing holds one blank
-            // entry (D40)
+            // entry (VALUES-2.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("x")].stateValues
                     .entriesMissing,

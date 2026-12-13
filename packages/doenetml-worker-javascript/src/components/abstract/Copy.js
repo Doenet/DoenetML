@@ -899,7 +899,7 @@ export default class Copy extends CompositeComponent {
                                 // An index after a property whose value
                                 // has entries (`$P.coords[1]`) is read a
                                 // step at a time
-                                // (`indexAfterPropertyChainOf`, D80).
+                                // (`indexAfterPropertyChainOf`, NAMES-1.3).
                                 indexIntoPropertyValueIsChain: true,
                                 // Only which property is read is needed
                                 // here, so a source withheld from what is
@@ -1006,7 +1006,7 @@ export default class Copy extends CompositeComponent {
                 const path = stateValues.unresolvedPath;
                 const prefixLength = chainPrefixLength(path);
                 // An index after a property, read on the property's value
-                // when it has entries (`$P.coords[1]`, D80)
+                // when it has entries (`$P.coords[1]`, NAMES-1.3)
                 const split = indexAfterPropertySplit(path);
                 if (
                     stateValues.implicitProp ||
@@ -1180,7 +1180,7 @@ export default class Copy extends CompositeComponent {
                         // Not reached from authored DoenetML: a tag that is
                         // no component type, written with `copy` or
                         // `extend`, is `doenet-e0002` before a copy is made
-                        // (D51), so `doenet-w0065` is retired.
+                        // (NAMES-1.1), so `doenet-w0065` is retired.
                         return { setValue: { numComponentsSpecified: null } };
                     }
                     numComponentsSpecified = 1;
@@ -4726,7 +4726,7 @@ function missingPropertyOfPropertyItem({
 
 /**
  * The warning for a reference that reached `replacementSource` with an index
- * left over that names nothing there (D27), or `undefined` when it has already
+ * left over that names nothing there (NAMES-1.3), or `undefined` when it has already
  * been reported.
  *
  * An index left over on a composite (`$s[3]` on a `<select>` that made two
@@ -4738,7 +4738,7 @@ function missingPropertyOfPropertyItem({
  * (`doenet-w0180`). A component with a value (`variableForImplicitProp`) whose
  * value has no entries, as a `<number>` or a `<text>`, is reported as an index
  * into a value with no entries is (`doenet-w0100`), the same as `$n.value[1]`
- * and as `$m[1]` of a `<math>` holding a scalar (D27). A component whose
+ * and as `$m[1]` of a `<math>` holding a scalar (NAMES-1.3). A component whose
  * values an index selects through one of its properties
  * (`indexThroughProperty`, a `<spreadsheet>`'s `cells`) is reported with that
  * property put in (`doenet-w0182`). A component that does produce something
@@ -5144,7 +5144,7 @@ export async function replacementFromProp({
             } else if (unresolvedPath[0].name === "") {
                 // A deep property chain after an entry of a list
                 // (`$pl[5].coords.latex`), or an index after a property of
-                // one (`$pl[5].coords[1]`, D80), whose entry is past the end
+                // one (`$pl[5].coords[1]`, NAMES-1.3), whose entry is past the end
                 // names nothing, silently, as `$pl[5].coords` does (#1499,
                 // PROPERTIES-1.3).
                 const entryType =
@@ -5325,10 +5325,9 @@ export async function replacementFromProp({
             // the warning `wrapperOfSeveralDiagnostics` reports (LISTS-2.4).
             // A property some of the options or cases of a `<select>` or
             // `<conditionalContent>` have and this one lacks gives a blank,
-            // with the warning decided at load (D40 decision 5, #2452;
+            // with the warning decided at load (LISTS-2.4, #2452;
             // `checkCollectionItems` in `typeChangeAtLoad.ts`).
-            // Each item gives its own blank, in every parent (D40 decision
-            // 5, VALUES-1.2): `$s.x` of picks one of which lacks `x` is `1, ＿`
+            // Each item gives its own blank, in every parent (LISTS-2.4, VALUES-1.2): `$s.x` of picks one of which lacks `x` is `1, ＿`
             // in a `<p>` and a `<text>`, and `(1, ＿) + 1` in a `<math>`. In
             // a parent that needs a component of a type made from it
             // (`compositesMustHaveAReplacement`: a `<math>`, or an attribute
@@ -5871,7 +5870,7 @@ export async function replacementFromProp({
                             // `stateId`, whether or not it is, so the copy's
                             // `stateId`s are the same however many are: an
                             // entry's `styleNumber` is not pasted while the
-                            // entry is blank (D40), and a copy made again on
+                            // entry is blank (VALUES-2.3), and a copy made again on
                             // reload must have the `stateId`s it was made
                             // with for its snapshot to apply
                             // (`applyCopySnapshot`). Each is one component.
@@ -6808,7 +6807,7 @@ export async function replacementFromProp({
         // A variable that holds `null` for having no value
         // (`nullMeansMissing`), as `maxNumber` of a `<collect>` with no
         // limit or an `<award>`'s `feedbackText` with none, has nothing to
-        // read, so the reference is missing (D37, D40, #2416, #2460). A
+        // read, so the reference is missing (D37, VALUES-2.3, #2416, #2460). A
         // linked one is missing only while the variable holds `null`
         // (`missingWhileEntryEmpty`, as for an array entry with no value):
         // it holds the value once there is one, and a write through it
@@ -8418,7 +8417,7 @@ async function missingPropertyError({
             code: "doenet-w0104",
             args: {
                 reference,
-                // a property in another case names nothing (D51), and is
+                // a property in another case names nothing (NAMES-1.1), and is
                 // suggested in the case the component has
                 ...suggestionArgs(
                     referenceWithPropertyCase({
@@ -8772,7 +8771,7 @@ async function reportMissingProperty({
                     code: "doenet-w0104",
                     args: {
                         reference,
-                        // a property in another case names nothing (D51),
+                        // a property in another case names nothing (NAMES-1.1),
                         // and is suggested in the case the component has
                         ...suggestionArgs(
                             referenceWithPropertyCase({
@@ -8893,7 +8892,7 @@ async function isBareReferenceToOneThing(
         return false;
     }
     // A list tag written with `removeEmptyArrayEntries` holds no blank entry
-    // for what names nothing, as it holds none for an empty entry (D40):
+    // for what names nothing, as it holds none for an empty entry (VALUES-2.3):
     // `<pointList extend="$s.pointsInCellB3" removeEmptyArrayEntries/>` of a
     // cell that holds no point is empty.
     if (forList && (await component.stateValues.removeEmptyArrayEntries)) {
@@ -8990,7 +8989,7 @@ async function blankInPlaceOfNothing({
     );
     // A change that only withholds some of what it shows (a `<repeat>` with
     // fewer iterations) keeps the blanks of the items still shown (`$r.x`
-    // of iterations of several is `＿` after 2 → 1, D40 decision 5).
+    // of iterations of several is `＿` after 2 → 1, LISTS-2.4).
     const onlyWithholds =
         (result.replacementChanges ?? []).length > 0 &&
         result.replacementChanges.every(
@@ -9163,7 +9162,7 @@ async function holdsOneValue(target, componentInfoObjects) {
  * replacement from (`workspace.propVariablesCopiedBySource`), as
  * `number1` for `copy="$a[1]"` or `__listEntry_x1_2` for
  * `copy="$pl[2].x"`, when `source` is a list whose entries can be blank
- * entries (`entriesMissing`, D40); otherwise `undefined`.
+ * entries (`entriesMissing`, VALUES-2.3); otherwise `undefined`.
  */
 function listEntryPositionCopied(source, workspace) {
     if (!source?.state.entriesMissing) {
@@ -9219,9 +9218,9 @@ async function missingSourceInPlace({
     // good, as it does not follow its source, and one made while it is not
     // stays as it was made. A reload makes it as it was made
     // (`madeFrom.madeMissing`, `heldCopySnapshot`). A linked one is missing
-    // while its source is (`missingWhileSourceMissing`, D40).
+    // while its source is (`missingWhileSourceMissing`, VALUES-2.3).
     // So is one of an entry of a list made while the entry is a blank entry
-    // (D40): `<number copy="$a[1]"/>`, `<math copy="$pl[2].x"/>`
+    // (VALUES-2.3): `<number copy="$a[1]"/>`, `<math copy="$pl[2].x"/>`
     // (`listEntryPositionCopied`); a linked one is missing while the entry is
     // (`missingWhileListEntryMissing`).
     let missingWhenCopied = false;
@@ -10220,7 +10219,7 @@ async function typeChangeStatus({
             return null;
         }
         if (TAGS_MAKING_THEIR_CONTENT.has(writtenType)) {
-            // One code however the source is written (D48 decision 2): a
+            // One code however the source is written (COPIES-2.4): a
             // component (`$n`) or an iteration (`$r[1]`) is no more a
             // `<repeat>` than a property is, so naming its type would
             // suggest another type might work, which none does. Decided
@@ -10852,7 +10851,7 @@ async function keepChoicesReachedByModuleAttributes({
             ? (componentInfoObjects.componentTypeAsWritten(writtenType) ??
               writtenType)
             : component.componentType;
-        // Matched exactly (D51): one written in another case was given its
+        // Matched exactly (NAMES-1.1): one written in another case was given its
         // spelling before the core read it (`attribute-name-case.ts`).
         const choiceAttributes = new Set(
             componentInfoObjects.allComponentClasses[choosingType]
@@ -12566,7 +12565,7 @@ function listEntrySourceDoenetAttributes({
             componentIdx: target.componentIdx,
             index,
             variables,
-            // its own entry, where the list holds one per entry (D79)
+            // its own entry, where the list holds one per entry (NAMES-1.7)
             ...(ofContextArrays
                 ? {
                       entryVariables: listEntryVariablesByEntry({

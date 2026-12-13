@@ -158,7 +158,7 @@ const documents: [string, string, string[]][] = [
         `<repeat name="rr" for="1 2" valueName="w"><text>$w</text></repeat>${inCase(`<group extend="$rr"><text>z</text></group>`)}`,
         ["doenet-e0065"],
     ],
-    // a tag that makes its content itself, from another kind (D48)
+    // a tag that makes its content itself, from another kind (COPIES-2.4)
     [
         "a repeat in a case, of a number",
         `<number name="nn">2</number>${inCase(`<repeat extend="$nn"/>`)}`,

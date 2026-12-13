@@ -111,7 +111,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // `entryFixed` and `entryFixLocation` (and the arrays made from them) are
     // read entry by entry, all from one read of each entry's child
     // (`entrySourceStates`), so that a reference to one entry (`$l[1]` among
-    // `l`'s children) reads only that entry's child (D79, #2697). The list form of `<collect>`, and a `<sort>`
+    // `l`'s children) reads only that entry's child (NAMES-1.7, #2697). The list form of `<collect>`, and a `<sort>`
     // or `<shuffle>` (`ReorderedValueList`), say not: their class is chosen
     // by the type of their entries, so the registered class must hold these
     // as a list of points does, whose `entryFixed` is one value; a
@@ -225,7 +225,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // `extend=` of this one reads in place of `hiddenIgnoreParent`.
         variables.hiddenWithinList = "entryHiddensWithinList";
         // An entry for a reference with nothing to read, or for a missing
-        // child, is missing (D40).
+        // child, is missing (VALUES-2.3).
         variables.valueMissing = "entriesMissing";
         if (this.listEntriesShownAsSources) {
             // the component an entry stands for, which a list reading the
@@ -469,7 +469,7 @@ export default class AuthoredValueList extends ValueListComponent {
     }
 
     // A bare reference with no referent (`$nothing`, a `_missing`) is a
-    // blank entry (D40, #2461). It is in the first group, so that a child's
+    // blank entry (VALUES-2.3, #2461). It is in the first group, so that a child's
     // place among the groups (`componentInd`) is where it is written.
     static returnChildGroups() {
         const [first, ...rest] = this.listChildGroups;
@@ -1425,7 +1425,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // one whose value is a list (`1, 2`), which is never merged into
         // several entries. A list among the children gives its count of
         // entries, read without its values, so that an entry is placed by
-        // the counts of the children before it (D79). The one exception is
+        // the counts of the children before it (NAMES-1.7). The one exception is
         // a list of coordinates whose only child holds a list (below): an
         // item of it (`component` of `nComponents`). A reference with
         // nothing to read (`referentInfo`
@@ -1444,7 +1444,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 // Each of several coordinates is one, whatever its value,
                 // except a coordinate that is one list and nothing else
                 // (`$l`, `<sequence/>`; `listContent` of the `<math>`),
-                // which is its items, counted without their values (D79):
+                // which is its items, counted without their values (NAMES-1.7):
                 // `<point>($l, 7)</point>` is `(1, 2, 7)` for `l` of `1 2`
                 // and `(7)` for `l` empty (LISTS-2.9).
                 const component = this.svComponent;
@@ -1567,7 +1567,7 @@ export default class AuthoredValueList extends ValueListComponent {
                             : { entryInd: childSource.entryIndex }),
                     };
                     // A reference with nothing to read (`$nothing`, a
-                    // `_missing`) is a blank entry (D40, #2461), whose
+                    // `_missing`) is a blank entry (VALUES-2.3, #2461), whose
                     // value is not read. In a list of points or vectors
                     // it is a missing point, drawn as a blank, not one at
                     // the origin (VALUES-1.2). A reference past the end of a
@@ -1576,7 +1576,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     // it is past the end is not read here, as that reads
                     // how many entries the list has, which an index into
                     // this list (`$l[5]` among its children) would read
-                    // from itself (D79).
+                    // from itself (NAMES-1.7).
                     if (
                         child.componentType === "_missing" ||
                         child.stateValues?.referentInfo === null
@@ -1974,7 +1974,7 @@ export default class AuthoredValueList extends ValueListComponent {
             },
         };
 
-        // Whether each entry is missing (D40, #2461): a reference among the
+        // Whether each entry is missing (VALUES-2.3, #2461): a reference among the
         // children with nothing to read (`entryStructure`), and a child whose
         // `valueMissing` says so: a reference past the end of a list, or a
         // child that is itself missing (`<math extend="$nothing"/>`,
@@ -1994,14 +1994,14 @@ export default class AuthoredValueList extends ValueListComponent {
                     // A list made of a property of every entry of a list
                     // (`$pl.y`) has a blank entry where that list does
                     // (`doenetAttributes.entriesMissingFromSource`, set in
-                    // `ComponentBuilder`, D40, #2525).
+                    // `ComponentBuilder`, VALUES-2.3, #2525).
                     entriesMissingFromSource: {
                         dependencyType: "doenetAttribute",
                         attributeName: "entriesMissingFromSource",
                     },
                     // A list that is itself missing, as the `matrixSize` of a
                     // blank entry (`$ml[2].matrixSize`) is, has only blank
-                    // entries (D40, #2460).
+                    // entries (VALUES-2.3, #2460).
                     listMissing: {
                         dependencyType: "stateVariable",
                         variableName: "valueMissing",
@@ -2058,7 +2058,7 @@ export default class AuthoredValueList extends ValueListComponent {
                         ) ||
                         // a `<math>` whose content is only missing children,
                         // which holds the blank rather than being missing
-                        // (`<mathList><math>$l[$i]</math> 3</mathList>`, D40,
+                        // (`<mathList><math>$l[$i]</math> 3</mathList>`, VALUES-2.3,
                         // #2525)
                         Boolean(
                             dependencyValuesByKey[arrayKey]?.child?.[0]
@@ -2104,7 +2104,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // The display settings of each entry, or `null` for the list's. An
         // array, read entry by entry, so that a reference to one entry
         // (`$l[1]` inside `l`'s second child) reads only that entry's child
-        // (D79), not every child, whose settings may come from it.
+        // (NAMES-1.7), not every child, whose settings may come from it.
         stateVariableDefinitions.entryDisplaySettings = {
             // A reference to the whole list reads them from the list.
             shadowVariable: true,
@@ -2285,7 +2285,7 @@ export default class AuthoredValueList extends ValueListComponent {
         }
 
         // Read entry by entry, so that a reference to one entry (`$l[1]`
-        // among `l`'s children) reads only that entry's child (D79): each
+        // among `l`'s children) reads only that entry's child (NAMES-1.7): each
         // entry's display settings, presentation and, for a list recording
         // its entries' sources, whether the source is fixed, all from one
         // read of the child (`entrySourceStates`).
@@ -3062,7 +3062,7 @@ export function entryOwnArrayName(name) {
  * entry comes from (`source`, of `entryStructure`), alone: the child as it
  * is, and for an entry of a list among the children, that entry alone
  * (`childIndicesBeforeExpansion`, `listEntryIndex`), so that the entry reads
- * neither the other children nor the other entries of that list (D79).
+ * neither the other children nor the other entries of that list (NAMES-1.7).
  */
 export function entryChildIndices(source) {
     return {
@@ -3398,7 +3398,7 @@ function returnEntryPresentationDefinitions(listClass) {
     const definitions = {};
 
     // An array, read entry by entry, so that a reference to one entry
-    // (`$l[1]` among `l`'s children) reads only that entry's child (D79),
+    // (`$l[1]` among `l`'s children) reads only that entry's child (NAMES-1.7),
     // not every child, whose `hide` may come from it.
     definitions.entryPresentation = {
         // A reference to the whole list reads the list's.
@@ -3587,7 +3587,7 @@ function returnEntryPresentationDefinitions(listClass) {
 
 /**
  * The one per-entry variable of a list that reads each entry's settings
- * entry by entry (`listEntrySettingsPerEntry`, D79, Doenet/DoenetML#2697):
+ * entry by entry (`listEntrySettingsPerEntry`, NAMES-1.7, Doenet/DoenetML#2697):
  * `entrySourceStates`, which reads the child an entry comes from once
  * (`entryStructure`, `entryChildIndices`), with every variable of it that
  * shows or places the entry, and, in the same definition, the arrays computed

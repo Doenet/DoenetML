@@ -27,7 +27,7 @@ matter for this core:
   lists (LISTS-1.8). A math is one value, and several values are a list
   (LISTS-1.7). Lists have brackets (LISTS-2.9) and a record of responses (ANSWERS-1.2), and a
   list is set as a whole (ACTIONS-1.4). An index into a list reads one entry
-  (D79), and an index after a property selects entries (D80).
+  (NAMES-1.7), and an index after a property selects entries (NAMES-1.3).
 
 Method: the rule documents' changes since `cf6c3df` were read against the
 code. Every claim marked **[probe]** was checked by loading a document
@@ -50,9 +50,9 @@ probed against, so §2's row 12 and §3's VALUES-1.3 row now conform; §6 says w
 
 ## 1. The short version
 
-The model still fits the principles well where it is built: D79 holds
+The model still fits the principles well where it is built: NAMES-1.7 holds
 with no special code, since a list entry is a row and a cycle is checked
-per entry (ADR 0041, ADR 0012). D80 holds for `coords`, `<m>` shows a
+per entry (ADR 0041, ADR 0012). NAMES-1.3 holds for `coords`, `<m>` shows a
 list with commas (LISTS-1.1), and CHOICES-1.5's names are errors at load, as the
 principle now asks.
 
@@ -99,7 +99,7 @@ and a plain `<mathInput>` refuses one typed (LISTS-1.7).
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (LISTS-1.7); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (LISTS-1.6) | ADR 0041 decision 9 (§4) |
 | 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (DIAGNOSTICS-2.7); ADR 0046 itself says a warning | the literal-index path reports nothing |
-| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms to VALUES-1.3**: `false`, `true` | ADR 0046 follows D40, which VALUES-1.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
+| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms to VALUES-1.3**: `false`, `true` | ADR 0046 follows VALUES-2.3, which VALUES-1.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
 | 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REFERENCES-1.3, D46 part 2 item 1) | `<math>`, `<boolean>` and `<point>` already refuse one |
 
 Still open from the earlier review, probed again:
@@ -134,8 +134,8 @@ answer. "Departs" means a different answer.
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it boxes the element: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
 | D77 | `<group extend="$m"/>` is refused, with two errors (type mismatch, "cannot copy a `<group>`"); D77 wants one `e0065` naming `<group>$m</group>` |
 | D78 | 1 holds trivially: every repeat extend is refused (REFERENCES-1.9). 2 is N/A (`copy`). 3 is refused |
-| D79 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
-| D80 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (D80.2: `w0100`) |
+| NAMES-1.7 | **Holds**: `<numberList name="L"><number>3</number><number>$L[1]+1</number></numberList>` is `3, 4`, a `<mathList>` likewise, and entries reading each other are `e0005` |
+| NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
 | LISTS-1.7 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (LISTS-1.7 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | LISTS-2.9 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | LISTS-1.8 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where LISTS-1.7 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems`. An empty `<numberList>` inside a `<textList>` is no `e0076` |
@@ -209,7 +209,7 @@ expression, extends of a select or a conditionalContent).
 
 - **ADR 0046 against DIAGNOSTICS-2.7 and VALUES-1.3.** ADR 0046 made a reference that names
   nothing a warning and a comparison with a blank false, following D37 and
-  D40; DIAGNOSTICS-2.7 revises the first, and VALUES-1.3 keeps the second. DIAGNOSTICS-2.7 keeps the blank in the reference's
+  VALUES-2.3; DIAGNOSTICS-2.7 revises the first, and VALUES-1.3 keeps the second. DIAGNOSTICS-2.7 keeps the blank in the reference's
   place (DIAGNOSTICS-2.5), which the core already does, so only the level changes.
   But `DiagnosticKind::Error` here means "the element did not build". An
   error that leaves its element built needs that meaning amended, or a

@@ -82,7 +82,7 @@ export function reportAttributesTheTagDoesNotHave({
     if (!componentClass || componentClass.acceptAnyAttribute) {
         return;
     }
-    // Matched exactly (D51), as everywhere.
+    // Matched exactly (NAMES-1.1), as everywhere.
     const known = new Set([
         ...Object.keys(componentClass.createAttributesObject()),
         ...Object.keys(
@@ -258,7 +258,7 @@ export function convertRefsToCopies({
         const extending = newComponent.extending;
 
         // A tag written with `extend`, `copy` or `copyWithState` is matched
-        // exactly, as the tag written alone is (D51): one that is not a
+        // exactly, as the tag written alone is (NAMES-1.1): one that is not a
         // component type as written is the same error (`doenet-e0002`), so
         // that `<Award copy="$aw"/>` in an `<answer>` is not read as an award
         // by its sugar, nor `<MATH extend="$m"/>` as a math. What it is made

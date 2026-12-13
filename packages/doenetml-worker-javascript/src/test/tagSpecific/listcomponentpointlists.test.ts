@@ -1768,7 +1768,7 @@ describe("Point and vector lists as list components @group4", async () => {
                 vStyle: "red, orange; red vector",
                 constraints: "false, false, true; true, true",
                 // An index into the coordinates of an entry selects an entry of
-                // that math, as `$P.coords[1]` does (D80; it named nothing,
+                // that math, as `$P.coords[1]` does (NAMES-1.3; it named nothing,
                 // #2413). After the list (`$pl.coords[1]`) it names nothing: a
                 // property after a list is its own (LISTS-2.3).
                 coords: "3; ＿",

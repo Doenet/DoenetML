@@ -86,7 +86,7 @@ async function setup(doenetML: string) {
  * From outside, withheld content (a case of a `<conditionalContent>` not
  * shown, an iteration a repeat no longer has) acts as missing: an action on
  * it does nothing, with an info, and reading it does not change it. It keeps
- * its state, and comes back with it (SAVING-1.1, D40, #2152).
+ * its state, and comes back with it (SAVING-1.1, #2152).
  */
 describe("Withheld content acts as missing from outside @group2", () => {
     const answerInCase = `

@@ -596,7 +596,7 @@ export function missingResponseValue(componentType, componentInfoObjects) {
  * `numSamples` drops). Its `value` is then the empty value of the type it
  * presents as (`NaN`, `""`, `false`, `＿`), and an empty value alone cannot
  * say so, since a referent can hold `NaN` or `""` too. A variable that holds
- * `null` has no value (`nullMeansMissing` in `referentDescription.ts`, D40),
+ * `null` has no value (`nullMeansMissing` in `referentDescription.ts`, VALUES-2.3),
  * such as an attribute with no default (an `<award>`'s `feedbackText`) or
  * `maxNumber` of a `<collect>` with no limit, so it is missing while it holds
  * `null`, as the copy makes nothing for it then, or, linked, a component
@@ -646,7 +646,7 @@ export function valueMissingDefinition(names = DEFAULT_NAMES) {
                     value: true,
                 };
             }
-            // An entry of a list that is missing, a blank entry (D40),
+            // An entry of a list that is missing, a blank entry (VALUES-2.3),
             // read entry by entry (`entryMissing2`).
             if (referentInfo?.listEntryPosition !== undefined) {
                 dependencies.entryMissing = {

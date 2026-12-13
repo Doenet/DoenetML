@@ -266,7 +266,7 @@ fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     assert_eq!(v(&doc, "P", "y"), 2.0);
 }
 
-/// VALUES-1.2, D40: missing is not NaN. A number made from a missing value is
+/// VALUES-1.2, VALUES-2.3: missing is not NaN. A number made from a missing value is
 /// missing; a math holds the blank; a comparison with one is false, and
 /// a boolean is never blank (VALUES-1.3); NaN stays for a computation that
 /// has no value.
@@ -305,7 +305,7 @@ fn values_1_2_a_missing_value_earns_no_credit() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
 }
 
-/// VALUES-1.2, D40: a math holds the blank, a lowered one too (ADR 0005): its
+/// VALUES-1.2, VALUES-2.3: a math holds the blank, a lowered one too (ADR 0005): its
 /// expression is made, in the order written, while its value is missing,
 /// and goes when the value comes back.
 #[test]
@@ -948,7 +948,7 @@ fn adr_0064_a_text_of_a_point_is_its_tuple() {
 }
 
 /// ADR 0064 §1: a `<math>` written as a tuple holds its entries; its
-/// `value` and `expr` index them (D27).
+/// `value` and `expr` index them (NAMES-1.3).
 #[test]
 fn adr_0064_a_math_held_as_a_tuple_has_a_maths_value() {
     let doc = load(

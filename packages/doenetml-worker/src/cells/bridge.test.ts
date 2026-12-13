@@ -392,7 +392,7 @@ describe("missing values", () => {
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        // VALUES-1.2, D40: missing is the blank; NaN stays for 0/0 (ADR 0046).
+        // VALUES-1.2, VALUES-2.3: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
         expect(props("number").map((p) => p.text)).toEqual([
             "＿",
@@ -403,7 +403,7 @@ describe("missing values", () => {
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (D37, D40).
+        // is false, since a blank never equals anything (D37, VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
         // A lowered math (ADR 0005) shows the blank in its expression.
         expect(props("math").map((p) => p.latex)).toEqual([

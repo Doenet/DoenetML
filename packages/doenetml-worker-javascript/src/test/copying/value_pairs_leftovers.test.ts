@@ -212,7 +212,7 @@ describe(
                 expect(await d.text("p")).eq("＿");
                 // Several children are one `<math>` (the sugar), which reads the
                 // text as math (`hello + 1`): a `NaN` from what is written, as
-                // `<number>x + 1</number>` is (D40), not missing.
+                // `<number>x + 1</number>` is (VALUES-2.3), not missing.
                 expect(await d.stateValue("n3", "value")).eqls(NaN);
                 expect(await d.stateValue("n3", "valueMissing")).eq(false);
 
@@ -239,7 +239,7 @@ describe(
 `);
                 expect(d.diagnostics()).eqls([]);
                 expect(await d.stateValue("n", "value")).eq(5);
-                // a NaN from what is written stays NaN, not missing (D40)
+                // a NaN from what is written stays NaN, not missing (VALUES-2.3)
                 expect(await d.stateValue("x", "value")).eqls(NaN);
                 expect(await d.stateValue("x", "valueMissing")).eq(false);
                 expect(await d.stateValue("c", "value")).eq(1);

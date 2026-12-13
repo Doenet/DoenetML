@@ -107,7 +107,7 @@ export function pathOfTarget(
 
 /**
  * The arguments of `doenet-w0044` that suggest the property `pathPart`
- * names in another case on a `componentType` (D51, DIAGNOSTICS-2.3): `Value` on a
+ * names in another case on a `componentType` (NAMES-1.1, DIAGNOSTICS-2.3): `Value` on a
  * `<number>` suggests `value`, and an array entry the index form (`X1` on a
  * `<point>` suggests `xs[1]`), with the indices written after it.
  */

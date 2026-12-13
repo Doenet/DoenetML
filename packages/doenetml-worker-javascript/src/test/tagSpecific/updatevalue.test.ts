@@ -603,7 +603,7 @@ describe("UpdateValue tag tests @group1", async () => {
     `,
         });
 
-        // An index never selects a child of a `<group>` (D27): the targets
+        // An index never selects a child of a `<group>` (NAMES-1.3): the targets
         // name nothing, so updating changes no point. (A `<collect>` of the
         // points is indexed in "update sourceIndex".)
         async function points() {
@@ -641,7 +641,7 @@ describe("UpdateValue tag tests @group1", async () => {
     });
 
     it("update target subnames of a group", async () => {
-        // An index never selects a child of a `<group>` (D27), so the
+        // An index never selects a child of a `<group>` (NAMES-1.3), so the
         // paragraphs are reached by name
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

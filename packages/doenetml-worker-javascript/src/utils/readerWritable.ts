@@ -299,7 +299,7 @@ const PLACEMENT_LOCATIONS = new Set(["anchor", "entryAnchor"]);
 
 /**
  * Whether `name` names one of {@link PLACEMENT_LOCATIONS}, as an attribute or
- * a property is written, matched exactly (NAMES-1.1, D51).
+ * a property is written, matched exactly (NAMES-1.1).
  */
 export function isPlacementLocation(name: string): boolean {
     return PLACEMENT_LOCATIONS.has(name);
@@ -308,7 +308,7 @@ export function isPlacementLocation(name: string): boolean {
 /**
  * The attribute written on the serialized component `node` for the
  * placement location `location` (`anchor="$P"`), if any. Matched exactly
- * (NAMES-1.1, D51): one written in another case was given the component's
+ * (NAMES-1.1): one written in another case was given the component's
  * spelling before the document loads (`doenet-w0197`).
  */
 export function placementAttribute(node: any, location: string): any {
@@ -469,7 +469,7 @@ export function buildReaderWritableIndex(
         if (!info) {
             return false;
         }
-        // matched exactly, as a property is (NAMES-1.1, D51)
+        // matched exactly, as a property is (NAMES-1.1)
         return [
             ...Object.keys(info.stateVariableDescriptions ?? {}),
             ...Object.keys(info.aliases ?? {}),

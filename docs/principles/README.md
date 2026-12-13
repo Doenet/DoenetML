@@ -77,8 +77,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
 [inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
-[choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth and
-[copies.md](copies.md) the fifteenth:
+[choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth,
+[copies.md](copies.md) the fifteenth and [names.md](names.md) the sixteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -133,15 +133,15 @@ removed.
 Every name is exact: a tag, an attribute, a property, and the `name` you give a component.
 `<math>` and `simplify` work; `<MATH>` and `SIMPLIFY` are errors that suggest the right name.
 A keyword in an attribute's value, such as `"full"` or `"true"`, can be written in any case.
-(NAMES-1.1; D51)
+(NAMES-1.1)
 
 1. `$x` means the nearest `x` around where it is written. `$a.b` is the `b` inside `a`, and
    `$r[2]` is the second item of `r`. If the nearest scope has two `x`s, the reference is
-   ambiguous: it reports a warning and shows a blank, `＿`. (NAMES-1.2, NAMES-1.3)
+   ambiguous, an error. (NAMES-1.2, NAMES-1.3)
 
    An index selects what a tag produces (entries, iterations, picks) or the entries of a value
    (coordinates, matrix entries), never a container's children: name the child instead. Nested
-   repeats take one index per level, `$r[1][2]`. (D27)
+   repeats take one index per level, `$r[1][2]`. (NAMES-1.3, REPEATS-1.2)
 
    A `<group>` shows what it holds and, when it holds one component, stands for it: a tag, a
    property or an index after the group applies to that component (`$g[2]` of a group holding a
@@ -151,9 +151,10 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 2. Names inside a copied or repeated piece are private to it. Reach them through the
    container's name: `$copy.h`, `$r[2].h`. (NAMES-1.4)
 
-   Since D6 (#2401) this holds wherever the reference is written, including in an attribute on the
+   This holds wherever the reference is written, including in an attribute on the
    copy and in a child added inside it. A reference's first name only finds components written in
-   the DoenetML, and an attribute sees what a child of its component would see.
+   the DoenetML, and an attribute sees what a child of its component would see. (NAMES-1.5,
+   NAMES-2.1)
 
    Names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a
    group's are: `$x` finds the `x` in the active case. But every case (and the `<else>`, if there

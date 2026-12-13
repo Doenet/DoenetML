@@ -271,7 +271,7 @@ impl Engine {
         for &(cell, math) in leaves.iter() {
             let v = cells[cell as usize];
             // A missing value, and a math leaf with no expression (a blank
-            // input), take part as the blank (D40, ADR 0046).
+            // input), take part as the blank (VALUES-2.3, ADR 0046).
             let e = if crate::program::is_missing(v) || (math && v.is_nan()) {
                 Expr::Blank
             } else if math {
@@ -1119,7 +1119,7 @@ impl Engine {
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
-        // (D40, ADR 0046).
+        // (VALUES-2.3, ADR 0046).
         if has_blank(e) || var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
             return crate::program::MISSING;
         }

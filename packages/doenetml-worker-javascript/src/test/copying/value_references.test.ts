@@ -298,99 +298,114 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             },
         );
 
-        it("an index into a list resolves itself and re-resolves as the index changes", async () => {
-            // The entries of a `<numberList>` are numbers, so `$l[$i]` reads
-            // a number whatever the index, and is a reference of its own. The
-            // `$i` between its brackets reads a `<mathInput>`, a math, and
-            // stays a copy.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an index into a list resolves itself and re-resolves as the index changes",
+            { tags: principle("NAMES-1.3") },
+            async () => {
+                // The entries of a `<numberList>` are numbers, so `$l[$i]` reads
+                // a number whatever the index, and is a reference of its own. The
+                // `$i` between its brackets reads a `<mathInput>`, a math, and
+                // stays a copy.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <numberList name="l">1 2 3 4</numberList>
     <mathInput name="i">2</mathInput>
     <number name="x">$l[$i]</number>
     `,
-            });
-            const xIdx = await resolvePathToNodeIdx("x");
-            const iIdx = await resolvePathToNodeIdx("i");
+                });
+                const xIdx = await resolvePathToNodeIdx("x");
+                const iIdx = await resolvePathToNodeIdx("i");
 
-            const xValue = async () =>
-                (await core.returnAllStateVariables(false, true))[xIdx]
-                    .stateValues.value;
-            const refInX = () =>
-                valueRefs(core).find((ref) => ref.parentIdx === xIdx);
+                const xValue = async () =>
+                    (await core.returnAllStateVariables(false, true))[xIdx]
+                        .stateValues.value;
+                const refInX = () =>
+                    valueRefs(core).find((ref) => ref.parentIdx === xIdx);
 
-            const ref = refInX();
-            expect(ref.refResolution).toBeDefined();
-            expect(ref.doenetAttributes.fixedReferent).toBeUndefined();
-            expect(await xValue()).eq(2);
-            expect(censusOfCore(core).copies).eq(1);
-
-            for (const [latex, expected] of [
-                ["3", 3],
-                ["7", NaN],
-                ["1", 1],
-            ] as const) {
-                await updateMathInputValue({ latex, componentIdx: iIdx, core });
-                expect(await xValue()).eqls(expected);
-                expect(refInX()).toBe(ref);
+                const ref = refInX();
+                expect(ref.refResolution).toBeDefined();
+                expect(ref.doenetAttributes.fixedReferent).toBeUndefined();
+                expect(await xValue()).eq(2);
                 expect(censusOfCore(core).copies).eq(1);
-            }
 
-            // past the last entry: the reference reads nothing, as one to a
-            // list component does (`NaN` above), with no info about a
-            // property
-            const diagnostics = getDiagnosticsByType(core);
-            expect(
-                diagnostics.infos.filter((i) => i.code === "doenet-i0018"),
-            ).toHaveLength(0);
-        });
+                for (const [latex, expected] of [
+                    ["3", 3],
+                    ["7", NaN],
+                    ["1", 1],
+                ] as const) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: iIdx,
+                        core,
+                    });
+                    expect(await xValue()).eqls(expected);
+                    expect(refInX()).toBe(ref);
+                    expect(censusOfCore(core).copies).eq(1);
+                }
 
-        it("an index between brackets that reads a number is a reference, rounded as an integer is", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+                // past the last entry: the reference reads nothing, as one to a
+                // list component does (`NaN` above), with no info about a
+                // property
+                const diagnostics = getDiagnosticsByType(core);
+                expect(
+                    diagnostics.infos.filter((i) => i.code === "doenet-i0018"),
+                ).toHaveLength(0);
+            },
+        );
+
+        it(
+            "an index between brackets that reads a number is a reference, rounded as an integer is",
+            { tags: principle("NAMES-1.3") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <numberList name="l">10 20 30 40</numberList>
     <number name="i">2.6</number>
     <mathInput name="mi" bindValueTo="$i" />
     <number name="x">$l[$i]</number>
     <math name="y">$l[$i-1]</math>
     `,
-            });
-            const miIdx = await resolvePathToNodeIdx("mi");
-            const xIdx = await resolvePathToNodeIdx("x");
-            const values = async () => {
-                const sv = await core.returnAllStateVariables(false, true);
-                return [
-                    sv[xIdx].stateValues.value,
-                    sv[await resolvePathToNodeIdx("y")].stateValues.value.tree,
-                ];
-            };
-
-            // `$i` between the brackets of `$l[$i]`, and inside the
-            // `<integer>` that `$i-1` is wrapped in, are references too
-            expect(censusOfCore(core).copies).eq(0);
-            const outer = valueRefs(core).find((ref) => ref.parentIdx === xIdx);
-            const index = valueRefs(core).find(
-                (ref) => ref.parentIdx === outer.componentIdx,
-            );
-            expect(index.presentedComponentType).eq("integer");
-            expect((await index.stateValues.referentInfo).componentIdx).eq(
-                await resolvePathToNodeIdx("i"),
-            );
-
-            expect(await values()).eqls([30, 20]);
-            for (const [latex, expected] of [
-                ["1.5", [20, 10]],
-                ["-1", [NaN, "\uff3f"]],
-                ["4.4", [40, 30]],
-            ] as const) {
-                await updateMathInputValue({
-                    latex,
-                    componentIdx: miIdx,
-                    core,
                 });
-                expect(await values()).eqls(expected);
-            }
-        });
+                const miIdx = await resolvePathToNodeIdx("mi");
+                const xIdx = await resolvePathToNodeIdx("x");
+                const values = async () => {
+                    const sv = await core.returnAllStateVariables(false, true);
+                    return [
+                        sv[xIdx].stateValues.value,
+                        sv[await resolvePathToNodeIdx("y")].stateValues.value
+                            .tree,
+                    ];
+                };
+
+                // `$i` between the brackets of `$l[$i]`, and inside the
+                // `<integer>` that `$i-1` is wrapped in, are references too
+                expect(censusOfCore(core).copies).eq(0);
+                const outer = valueRefs(core).find(
+                    (ref) => ref.parentIdx === xIdx,
+                );
+                const index = valueRefs(core).find(
+                    (ref) => ref.parentIdx === outer.componentIdx,
+                );
+                expect(index.presentedComponentType).eq("integer");
+                expect((await index.stateValues.referentInfo).componentIdx).eq(
+                    await resolvePathToNodeIdx("i"),
+                );
+
+                expect(await values()).eqls([30, 20]);
+                for (const [latex, expected] of [
+                    ["1.5", [20, 10]],
+                    ["-1", [NaN, "\uff3f"]],
+                    ["4.4", [40, 30]],
+                ] as const) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: miIdx,
+                        core,
+                    });
+                    expect(await values()).eqls(expected);
+                }
+            },
+        );
 
         it("repeat iterations index lists with no copy", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -579,53 +594,67 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             }
         });
 
-        it("an index into a list follows the list as it shrinks and grows", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an index into a list follows the list as it shrinks and grows",
+            { tags: principle("NAMES-1.3") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <mathInput name="n">3</mathInput>
     <numberList name="l"><sequence length="$n" from="10" /></numberList>
     <number name="x">$l[3]</number>
     `,
-            });
-            const nIdx = await resolvePathToNodeIdx("n");
-            const xIdx = await resolvePathToNodeIdx("x");
-            const xValue = async () =>
-                (await core.returnAllStateVariables(false, true))[xIdx]
-                    .stateValues.value;
-            const ref = valueRefs(core).find((ref) => ref.parentIdx === xIdx);
+                });
+                const nIdx = await resolvePathToNodeIdx("n");
+                const xIdx = await resolvePathToNodeIdx("x");
+                const xValue = async () =>
+                    (await core.returnAllStateVariables(false, true))[xIdx]
+                        .stateValues.value;
+                const ref = valueRefs(core).find(
+                    (ref) => ref.parentIdx === xIdx,
+                );
 
-            expect(await xValue()).eq(12);
-            for (const [latex, expected] of [
-                ["2", NaN],
-                ["4", 12],
-                ["0", NaN],
-                ["3", 12],
-            ] as const) {
-                await updateMathInputValue({ latex, componentIdx: nIdx, core });
-                expect(await xValue()).eqls(expected);
-                expect(
-                    valueRefs(core).find((ref) => ref.parentIdx === xIdx),
-                ).toBe(ref);
-            }
-        });
+                expect(await xValue()).eq(12);
+                for (const [latex, expected] of [
+                    ["2", NaN],
+                    ["4", 12],
+                    ["0", NaN],
+                    ["3", 12],
+                ] as const) {
+                    await updateMathInputValue({
+                        latex,
+                        componentIdx: nIdx,
+                        core,
+                    });
+                    expect(await xValue()).eqls(expected);
+                    expect(
+                        valueRefs(core).find((ref) => ref.parentIdx === xIdx),
+                    ).toBe(ref);
+                }
+            },
+        );
 
-        it("an index that reads the component holding the reference is a circular dependency", async () => {
-            // `i`'s value is the entry its own value picks out: a cycle,
-            // decided when the document loads, as for `<number
-            // name="n">$n</number>`, an error at the reference and at the
-            // `$i` between its brackets (#2473)
-            for (const doenetML of [
-                `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
-                // the same where the reference into a composite keeps its
-                // copy: the `$i` between its brackets is still read directly
-                `<group name="s"><number>1</number><number>2</number></group><number name="i">$s[$i]</number>`,
-            ]) {
-                const { core } = await createTestCore({ doenetML });
-                expect(
-                    getDiagnosticsByType(core).errors.map((e) => e.code),
-                ).eqls(["doenet-e0005", "doenet-e0005"]);
-            }
-        });
+        it(
+            "an index that reads the component holding the reference is a circular dependency",
+            { tags: principle("NAMES-1.7") },
+            async () => {
+                // `i`'s value is the entry its own value picks out: a cycle,
+                // decided when the document loads, as for `<number
+                // name="n">$n</number>`, an error at the reference and at the
+                // `$i` between its brackets (#2473)
+                for (const doenetML of [
+                    `<numberList name="l">1 2 3</numberList><number name="i">$l[$i]</number>`,
+                    // the same where the reference into a composite keeps its
+                    // copy: the `$i` between its brackets is still read directly
+                    `<group name="s"><number>1</number><number>2</number></group><number name="i">$s[$i]</number>`,
+                ]) {
+                    const { core } = await createTestCore({ doenetML });
+                    expect(
+                        getDiagnosticsByType(core).errors.map((e) => e.code),
+                    ).eqls(["doenet-e0005", "doenet-e0005"]);
+                }
+            },
+        );
 
         it(
             "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1)",
@@ -2450,7 +2479,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     "unorderedSum",
                 ];
                 // A missing number among numbers makes the operator, which
-                // computes a number, missing (D40, #2460). Among maths, the
+                // computes a number, missing (VALUES-2.3, #2460). Among maths, the
                 // missing operand is a blank, as it is in a `<math>` (D37),
                 // so the operator is symbolic, holding the blank. `<count>`
                 // counts it.
@@ -2520,7 +2549,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 }
                 // `n` is the only operand that is there, and gives the sum its
                 // settings; the missing math is a blank (D37). (A missing
-                // number would make the sum missing, D40.)
+                // number would make the sum missing, VALUES-2.3.)
                 expect(await shown()).eqls({
                     displayDigits: 6,
                     text: "＿ + 3.14159",
@@ -2664,7 +2693,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     // which is `not =`, true (VALUES-1.3), the same inside a
                     // composite (where the copy once made nothing) as at
                     // document level. A missing number makes a sum of numbers
-                    // missing (D40).
+                    // missing (VALUES-2.3).
                     const expected = [false, true, false, true, "＿", false];
                     for (const name of [
                         (n: string) => "d" + n,
@@ -2690,7 +2719,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // and adds as the copy's component did. A variable that holds
                 // `null`, as an attribute with no default (an `<award>`'s
                 // `feedbackText`) or `maxNumber` of a `<collect>` with no
-                // limit, has no value, so it is missing (D40, #2416, #2460):
+                // limit, has no value, so it is missing (VALUES-2.3, #2416, #2460):
                 // it never equals anything, and a missing number makes a sum
                 // of numbers missing.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2802,7 +2831,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         componentIdx: await resolvePathToNodeIdx("n"),
                         core,
                     });
-                    // a missing number among numbers makes the sum missing (D40);
+                    // a missing number among numbers makes the sum missing (VALUES-2.3);
                     // it equals nothing, so `!=`, which is `not =`, is true (VALUES-1.3)
                     expect(
                         await values(core, resolvePathToNodeIdx, names),
@@ -2830,7 +2859,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // either. No global extremum is found for a function of two
                 // variables, such as `k`, even an infimum. Their entries hold
                 // no value, so the references are missing: unequal, and a
-                // missing number makes a sum of numbers missing (D37, D40).
+                // missing number makes a sum of numbers missing (D37, VALUES-2.3).
                 // (The copy made a component holding `NaN` for them.)
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -3203,7 +3232,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     // value, as an attribute with no default (an `<award>`'s
                     // `feedbackText`) and `maxNumber` of a `<collect>` with no
                     // limit, so it is missing and recorded as a missing value of
-                    // its type, as a missing reference is (D40, #2416, #2460,
+                    // its type, as a missing reference is (VALUES-2.3, #2416, #2460,
                     // TYPES-2.2).
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {

@@ -292,7 +292,7 @@ export default class VectorList extends GraphicalValueList {
         // child has them; `null` for another entry. A reference to the
         // whole list reads the list's. Read entry by entry, so that a
         // reference to one entry (`$vl[1].x` in another entry's child) reads
-        // only that entry's child (D79), where the list reads its entries'
+        // only that entry's child (NAMES-1.7), where the list reads its entries'
         // settings so (`listEntrySettingsPerEntry`).
         //
         // A tail or displacement written to an entry from a child
@@ -1121,7 +1121,7 @@ export function withDisplacementsWrittenWithTails(
         returnArrayDependenciesByKey(args) {
             const dependencies = values.returnArrayDependenciesByKey(args);
             if (perEntry) {
-                // each entry's endpoints alone (D79)
+                // each entry's endpoints alone (NAMES-1.7)
                 dependencies.dependenciesByKey = {
                     ...dependencies.dependenciesByKey,
                 };

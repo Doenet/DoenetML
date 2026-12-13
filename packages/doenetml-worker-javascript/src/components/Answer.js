@@ -893,7 +893,7 @@ export default class Answer extends InlineComponent {
                 for (let component of components) {
                     if (component?.attributes) {
                         for (const attr in component.attributes) {
-                            // Matched exactly (D51), also on a composite such
+                            // Matched exactly (NAMES-1.1), also on a composite such
                             // as a copy, which accepts any attribute: one
                             // written in another case was given its spelling
                             // before the core read it (`attribute-name-case.ts`).
@@ -2488,7 +2488,7 @@ export default class Answer extends InlineComponent {
         };
 
         // The one response itself, not an alias of the record's first entry:
-        // an index after it selects the entries of its value (D80), as after
+        // an index after it selects the entries of its value (NAMES-1.3), as after
         // `submittedResponse`, not a response by position (ANSWERS-1.2).
         stateVariableDefinitions.currentResponse = {
             description:

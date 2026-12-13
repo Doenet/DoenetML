@@ -185,7 +185,7 @@ describe("Error Tests @group2", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(7);
-        // an attribute written twice on a component (D62); not on `<apple>`
+        // an attribute written twice on a component (DIAGNOSTICS-2.8); not on `<apple>`
         // or `<banana>`, which are errors, so nothing of theirs is used
         expect(
             diagnosticsByType.warnings.map((w) => [

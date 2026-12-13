@@ -637,7 +637,7 @@ export default class AnimateFromSequence extends BaseComponent {
                                             property: prop,
                                             component: target.componentType,
                                             // a property in another case
-                                            // names nothing (D51)
+                                            // names nothing (NAMES-1.1)
                                             ...propertyCaseSuggestionArgs({
                                                 pathPart: path[0],
                                                 componentType:

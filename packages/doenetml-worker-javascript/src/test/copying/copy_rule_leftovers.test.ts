@@ -15,7 +15,7 @@ vi.mock("hyperformula");
  * children (`holdsItems`, D78 decision 2, the lists too, D71 item 8), a
  * child a copy doesn't take (DIAGNOSTICS-2.1), a name among the entries a list copy
  * has from its source, an entry of
- * a list copy reading an earlier one (D79), a composite written in a value
+ * a list copy reading an earlier one (NAMES-1.7), a composite written in a value
  * tag (D69), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
  * a text holding LaTeX (D78 decision 3, VALUES-1.2).
  */
@@ -244,7 +244,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
                 (await d.stateValue(name, "matrix")).map((row: any) =>
                     row.map((m: any) => m.tree),
                 );
-            // a row is a 1×n matrix, a column an n×1 (D27), not a collection
+            // a row is a 1×n matrix, a column an n×1 (NAMES-1.3), not a collection
             // (LISTS-1.3), so the written entries replace the source's
             expect(await matrix("M2")).eqls([[5]]);
             expect(await matrix("N2")).eqls([[5]]);
@@ -770,7 +770,7 @@ describe("A name among the entries a list copy has from its source names them (D
     });
 });
 
-describe("An entry of a list copy given entries reads an earlier one (D79, #2707 item 4) @group4", () => {
+describe("An entry of a list copy given entries reads an earlier one (NAMES-1.7, #2707 item 4) @group4", () => {
     it(
         "of a <numberList>, a <mathList> and a <textList>",
         { tags: ["internal"] },

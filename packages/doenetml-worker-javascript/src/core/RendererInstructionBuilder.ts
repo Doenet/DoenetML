@@ -144,7 +144,7 @@ export class RendererInstructionBuilder {
     /**
      * Whether the renderer of each list entry, by its renderer index, draws
      * it as a blank, as an entry for a reference that names nothing is
-     * (D40, `entriesMissing`).
+     * (VALUES-2.3, `entriesMissing`).
      */
     listEntryDrawnMissing: Map<number, boolean>;
     /**
@@ -355,7 +355,7 @@ export class RendererInstructionBuilder {
                         )
                     ).items.entries()) {
                         if (item.listEntry) {
-                            // and whether the entry is drawn as a blank (D40)
+                            // and whether the entry is drawn as a blank (VALUES-2.3)
                             currentChildIdentifiers.push(
                                 `nameType:${this.rendererIdxForListEntry(
                                     item.listEntry.list,
@@ -795,7 +795,7 @@ export class RendererInstructionBuilder {
                 const numEntries = await child.stateValues.numEntries;
                 const entriesHidden = await this.listEntriesHidden(child);
                 // an entry for a reference that names nothing is drawn as a
-                // blank (D40, `entriesMissing`)
+                // blank (VALUES-2.3, `entriesMissing`)
                 const entriesMissing =
                     "entriesMissing" in child.state
                         ? await child.stateValues.entriesMissing
@@ -879,7 +879,7 @@ export class RendererInstructionBuilder {
      * Its `hidden` reads `valueMissing`, so a change to it updates the
      * children its parent renders, which calls this again. So too for a
      * component that can be missing for a while
-     * (`BaseComponent.canBecomeMissing`, D40): `<number>$l[$i]</number>` while
+     * (`BaseComponent.canBecomeMissing`, VALUES-2.3): `<number>$l[$i]</number>` while
      * `i` is past the end of `l`. Once its `valueMissing` is marked stale,
      * its parent redraws its children only if it changed
      * (`checkDrawnMissing`).
@@ -1067,7 +1067,7 @@ export class RendererInstructionBuilder {
     ): Promise<Record<string, any>> {
         const listClass = list.constructor;
         const stateValues: Record<string, any> = {};
-        // An entry drawn as a blank (D40) is sent only whether it is hidden,
+        // An entry drawn as a blank (VALUES-2.3) is sent only whether it is hidden,
         // as a value reference drawn as one is (`rendererStateValuesOf`).
         for (const name of missing
             ? ["hidden"]

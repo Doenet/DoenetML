@@ -364,7 +364,7 @@ describe("Evaluate tag tests @group2", async () => {
         });
 
         // initial state: no response yet, so the input is one blank entry
-        // (D40), which takes part in the expression (D37)
+        // (VALUES-2.3), which takes part in the expression (D37)
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
