@@ -7,9 +7,8 @@ Part of the [DoenetML principles](README.md). `INTERACTION-1.n` are Tier 1, auth
 `INTERACTION-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/interaction.json](cases/interaction.json), run on the JavaScript
-core and the cells core, except INTERACTION-2.3's, whose result is open. A result reads "shows" for
-what the rendered document shows, and `＿` for a blank; an input shows its value in brackets,
-`[x]`, and a graph shows as `[graph]`. "Type `x` in `mi`" is a reader entering `x` in the input
+core and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for
+a blank; an input shows its value in brackets, `[x]`, and a graph shows as `[graph]`. "Type `x` in `mi`" is a reader entering `x` in the input
 `mi`; "drag `P` to (3, 4)" is a reader dragging `P` and letting go there; "drag `l` to (2, 2) (4,
 4)" is a whole line or segment dragged until its two points are there. "A reload" is the document
 saved and loaded again from what was saved.
@@ -279,21 +278,32 @@ directly.
 
 **Status.** Known violations: #2832 (writes that disagree within one point).
 
-### INTERACTION-2.3: a value that snaps runs backward by snapping
+### INTERACTION-2.3: a value that snaps runs backward by writing the value it shows
 
 **Rule.** An operator that snaps its value (`<round>`, `<floor>`, `<ceil>`, `<clampNumber>`, `<abs>`,
-a slider's `step`) can be bound to an input. What its source receives when a change runs backward
-through it is open (#3201): today `<clampNumber>` and `<abs>` pass the snapped value down, and
-`<round>`, `<floor>` and `<ceil>` the value typed.
+a slider's `step`) runs backward by writing to its source the value it shows: what was entered,
+snapped. A slider does this whether it is dragged or its value is written by another input bound to
+the same value. An author who wants the raw entry reads it from the input.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: open (#3201) |
+| `<number name="n">3</number><round name="r">$n</round><mathInput name="mi">$r</mathInput>` | type `3.7` in `mi`: `4 [4]` |
+| `<number name="n">1</number><floor name="f">$n</floor><mathInput name="mi">$f</mathInput>` | type `3.7` in `mi`: `3 [3]` |
+| `<number name="n">1</number><ceil name="c">$n</ceil><mathInput name="mi">$c</mathInput>` | type `3.2` in `mi`: `4 [4]` |
+| `<number name="n">3</number><clampNumber name="c" lowerValue="0" upperValue="5">$n</clampNumber><mathInput name="mi">$c</mathInput>` | type `8` in `mi`: `5 [5]` |
+| `<number name="n">-9</number><abs name="a">$n</abs><mathInput name="mi">$a</mathInput>` | shows `-9 [9]`. Type `7` in `mi`: `7 [7]`, the sign not kept |
+| `<number name="n">3</number><slider name="s" from="0" to="10" step="1" bindValueTo="$n"/><mathInput name="mi">$n</mathInput>` | type `3.7` in `mi`: `4 [4]` |
 
-**Related.** INTERACTION-1.3.
+**Why.** Applied twice, each of these operators gives what it gave once, so the value it shows is
+a source value that gives exactly what is shown: nothing is guessed, unlike `$a+$b`
+(INTERACTION-2.2).
 
-**Status.** Open: #3201.
+**Related.** INTERACTION-1.3, INTERACTION-2.2.
+
+**Status.** Known violations: #3220 (the JavaScript core writes the value typed through `<round>`,
+`<floor>` and `<ceil>`, and both cores keep a value another input writes to a slider's value
+unsnapped).
 
 ### INTERACTION-1.5: what blocks a change
 
