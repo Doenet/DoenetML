@@ -66,12 +66,14 @@ in an `<answer copy>`, still gets the input an answer adds).
 ### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
 
 **Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
-copy is made: what the reader typed, dragged or chose, and x's random choices (COPIES-1.3). A
-`copyWithState` made after the reader worked on x starts where x is then; one made at load starts
-as x was written, and stays there when x changes. Through a reload it keeps the snapshot it was made
-with, and what decided its shape (the case of a `<conditionalContent>` it was made from, the type
-it was made as); so does one removed and made again in a session. Inputs in it still take the
-reader's changes, and references in it stay live (COPIES-1.4).
+copy is made: everything the reader changed on x (what they typed, dragged or chose, and the
+attributes they changed, such as `fixed` or `hide`, or a value written in an iteration), and x's
+random choices (COPIES-1.3). A `copyWithState` made after the reader worked on x starts where x
+is then; one made at load starts as x was written, and stays there when x changes. Through a
+reload it keeps the snapshot it was made with, and what decided its shape (the case of a
+`<conditionalContent>` it was made from, the type it was made as); so does one removed and made
+again in a session. Inputs in it still take the reader's changes, and references in it stay live
+(COPIES-1.4).
 
 An attribute written on a `copyWithState` decides over the carried state, including the reader's
 change to that same attribute (COPIES-1.9). A `copyWithState` of an `<answer>` may add children of
@@ -87,18 +89,18 @@ behaves as `copy`, with a warning at the attribute that says to write `copy`.
 | `<graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q</p></conditionalContent>` | shows `[graph] [false]`. Drag `P` to (7, 8), then check `b`: `[graph] [true] (7, 8) (7, 8)` |
 | `<graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point name="Q" copyWithState="$P" x="3"/><p>$Q</p></conditionalContent>` | Drag `P` to (7, 8), then check `b`: `[graph] [true] (3, 8) (3, 8)` |
 | `<p name="p">hi</p><booleanInput name="h" bindValueTo="$p.hide"/><booleanInput name="b"/><conditionalContent condition="$b"><p copyWithState="$p" hide="false"/></conditionalContent>` | Check `h`, then `b`: `[true] [true] hi` |
+| `<graph><point name="P">(1,2)</point></graph><booleanInput name="f" bindValueTo="$P.fixed"/><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q.fixed</p></conditionalContent>` | Check `f`, then `b`: `[graph] [true] [true] (1, 2) true`; the same after a reload |
 
-**Exceptions.** Which of the reader's changes to the source's attributes are carried (`hide` is,
-`fixed` isn't today) is open: #3229. Choices: COPIES-1.3. An input with an edit not entered:
-SAVING-2.4.
+**Exceptions.** Choices: COPIES-1.3. An input with an edit not entered: SAVING-2.4.
 
 **Why.** This is how an author freezes a reader's work, as a review section that repeats a problem
 with the reader's answers.
 
 **Related.** COPIES-1.1, COPIES-1.3, COPIES-1.9, SAVING-2.1, SAVING-2.4, INHERITANCE-1.7.
 
-**Status.** Open: #3229. Known violations: #2485 (a source made by a composite inside a case,
-`$cc.r[2].p`, is made after a reload from what the reference names then).
+**Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
+made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
+written as text in a repeat iteration such as `xMin`, aren't carried).
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
 

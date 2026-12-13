@@ -71,7 +71,7 @@ interaction". They should be fixed on main whatever happens to the rewrite.
 
 ## D2. Which of the source's current state does a copy carry?
 
-**Partly folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute). Open: #3229 (which of the reader's changes to attributes are carried).** The rest is left for its family's fold.
+**Partly folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute, and, decided in #3229, a `copyWithState` carries every change the reader made, attributes included). Left: #3243.** The rest is left for its family's fold.
 
 **Today.** A copy starts from the source's current reader state (COPIES-1.2). How much of that state
 depends on how it is stored:

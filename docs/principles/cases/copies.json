@@ -229,6 +229,48 @@
             }
         },
         {
+            "principle": "COPIES-1.2",
+            "name": "the reader's change to an attribute is carried",
+            "doenetML": "<graph><point name=\"P\">(1,2)</point></graph><booleanInput name=\"f\" bindValueTo=\"$P.fixed\"/><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><point copyWithState=\"$P\" name=\"Q\"/><p>$Q.fixed</p></conditionalContent>",
+            "expect": {
+                "shows": "[graph] [false] [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "f",
+                    "value": true,
+                    "expect": {
+                        "shows": "[graph] [true] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[graph] [true] [true] (1, 2) true"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[graph] [true] [true] (1, 2) true"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3243",
+                    "reason": "the reader's `fixed` isn't carried: `$Q.fixed` is false"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "`fixed` is carried, but the copyWithState shown later is at (0, 0), not (1, 2)"
+                }
+            }
+        },
+        {
             "principle": "COPIES-1.3",
             "name": "a copyWithState shows its source's random choice",
             "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"1000\"/></p><p><selectFromSequence copyWithState=\"$s\"/></p>",
