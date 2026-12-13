@@ -30,6 +30,7 @@ in an invisible box makes no sense.
 | `styleNumber` | decides | yes, the nearest setting | the source's own (INHERITANCE-2.4) |
 | display settings | decide | yes (#3214) | the source's own, through a property too (INHERITANCE-1.8) |
 | `draggable` | decides | yes (#3214) | the source's own |
+| `maxNumAttempts`, `disableAfterCorrect` | decides, on an answer (ANSWERS-1.4) | yes, to every answer inside (#3221) | the source's own |
 
 ---
 
@@ -206,7 +207,9 @@ item that writes its own value decides for itself. A reference takes the attribu
 decides.
 
 This holds for `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings
-(`displayDigits`, `displayDecimals`, `padZeros`, …) and `draggable`. A container is any tag whose
+(`displayDigits`, `displayDecimals`, `padZeros`, …), `draggable`, and `maxNumAttempts` and
+`disableAfterCorrect`, which pass to every answer inside (ANSWERS-1.4, #3221); a section's
+`maxNumAttempts` also still limits its section-wide check work. A container is any tag whose
 content can hold what the attribute acts on: for `disabled`, any tag that can hold an input or a
 button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, …); a `<group>` or
 `<repeat>` counts too. For a reference, the order is: written on the reference, then written on its
@@ -264,13 +267,14 @@ surroundings where the reference sits. One rule, with as few exceptions as possi
 easy to reason about.
 
 **Related.** INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.4, INHERITANCE-1.6, INHERITANCE-1.8,
-INHERITANCE-2.4, LISTS-1.5, REFERENCES-1.5.
+INHERITANCE-2.4, ANSWERS-1.4, LISTS-1.5, REFERENCES-1.5.
 
 **Status.** Known violations: #2695 (unstyled text and other components that aren't graphical
 default to style 1, not 0, and a container's style doesn't color its own words), #3214 (a container
 doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>` they are attributes
 the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
-`styleNumber` written takes the source's default style, not the container it sits in).
+`styleNumber` written takes the source's default style, not the container it sits in), #3221
+(`maxNumAttempts` and `disableAfterCorrect` don't pass from a container to the answers inside).
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -471,7 +475,8 @@ in a `<p>`), #2537 (a `<label for>` inside an extend labels the source's input).
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it
 
 **Rule.** An answer that stops taking submissions (with `disableAfterCorrect`, after one with full
-credit; with `maxNumAttempts`, when they are used up; ANSWERS-1.4) is disabled, and so is every
+credit; with `maxNumAttempts`, when they are used up; written on the answer or passed from a
+container, INHERITANCE-1.5 and ANSWERS-1.4) is disabled, and so is every
 input written inside it (INHERITANCE-1.4). An input outside the answer that the answer grades stays
 enabled: it belongs to no answer.
 
