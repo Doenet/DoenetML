@@ -5,8 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
     isErrorRecord,
     type DiagnosticRecord,
+    type HeadlessComponent,
     type HeadlessCore,
 } from "@doenet/utils";
+import { doenetSchema } from "@doenet/static-assets/schema";
 import { createTestCore } from "../utils/test-core";
 import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import type { KnownFailure } from "./knownFailures/knownFailure";
@@ -31,12 +33,19 @@ import { CELLS_KNOWN_FAILURES } from "./knownFailures/cells";
  *   all its state variables are worked out (`returnAllStateVariables`).
  * - On the cells core, it is loaded through the core-neutral `HeadlessCore`
  *   interface (`createCellsHeadlessCoreFactory`, as the principle cases reach
- *   it), and its flat DAST, what the renderers would draw, is read
- *   (`getFlatDast`).
+ *   it), its flat DAST, what the renderers would draw, is read
+ *   (`getFlatDast`), and then every public property of every component
+ *   (`readAllProperties`): the walk goes from the document down
+ *   `getChildren`, so it reaches hidden components and a `<setup>`'s content,
+ *   which no renderer draws, and reads each property the schema lists for the
+ *   component's type. That checks what `returnAllStateVariables` checks of
+ *   public properties on the JavaScript core; the JavaScript core's internal
+ *   state variables are its own, and aren't checked on the cells core.
  *
  * On either, it fails if that throws or if the document has an error
- * diagnostic: an example that shows a red box is as broken to a reader as one
- * that does not load.
+ * diagnostic, taken after everything is read: an example that shows a red box
+ * is as broken to a reader as one that does not load. A property that throws
+ * when read fails the example, naming the component and the property.
  *
  * An example that shows an error on purpose says so with the word
  * `expect-error` after the language (` ```doenet-example expect-error`); the
@@ -259,9 +268,15 @@ function messageOf(e: unknown) {
 /** Throws if the errors `errors` the document reported are not as the
  * example is marked: some, if marked `expect-error`, and none if not. The
  * group of a failure is the first error's (`errorGroup`). */
-function checkErrors(example: DocsExample, errors: DiagnosticRecord[]) {
+function checkErrors(
+    example: DocsExample,
+    errors: DiagnosticRecord[],
+    { atLoad = false } = {},
+) {
     const name = exampleName(example);
     if (example.meta.includes(EXPECT_ERROR_MARKER)) {
+        // An error may come only once the properties are read.
+        if (atLoad) return;
         if (errors.length === 0) {
             throw new DocsExampleFailure(
                 "no error where one is expected",
@@ -314,12 +329,123 @@ export async function loadDocsExample(example: DocsExample) {
 }
 
 /**
- * Load `example` on the cells core, through `HeadlessCore`, and read its flat
- * DAST, what the renderers would draw. Throws, naming the example, if either
- * throws, and on its errors as `loadDocsExample` does. The group of an
- * unexpected error is the first error's: its code, and its message with the
- * names quoted in it left out, so that the examples failing for one reason
- * share a group.
+ * The schema's property names of each component type: what an author reads as
+ * `$c.name`, the public state variables. A type the schema doesn't have (a
+ * core's internal one, such as `_ref`) has none.
+ */
+let schemaProperties: Map<string, string[]> | undefined;
+function propertyNamesOf(componentType: string) {
+    if (!schemaProperties) {
+        schemaProperties = new Map(
+            (
+                doenetSchema.elements as {
+                    name: string;
+                    properties?: { name: string }[];
+                }[]
+            ).map((element) => [
+                element.name,
+                (element.properties ?? []).map((p) => p.name),
+            ]),
+        );
+    }
+    return schemaProperties.get(componentType) ?? [];
+}
+
+/**
+ * Read every public property of every component of the document on `core`,
+ * through `HeadlessCore` alone, as the JavaScript run's
+ * `returnAllStateVariables` works out every state variable. The walk starts
+ * at the document, the component that the flat DAST's root element draws
+ * (`HeadlessCore` names no root otherwise), and goes down `getChildren`, so it
+ * reaches what no renderer draws: hidden components and the content of a
+ * `<setup>`. It doesn't reach a component that is no one's child: an
+ * attribute's component, and content a core hasn't created (an unopened
+ * `<solution>`, a `<select>`'s options it didn't select). Each component's
+ * properties are those the schema lists for its type (`readProperties` leaves
+ * out a name the component doesn't have). Throws a `DocsExampleFailure`,
+ * naming the component and the property, if reading a property throws.
+ */
+export async function readAllProperties(core: HeadlessCore, name: string) {
+    const flatDast = await core.getFlatDast();
+    const rootRef = flatDast.children.find(
+        (child) => typeof child === "object",
+    );
+    const rootElement =
+        rootRef === undefined ? undefined : flatDast.elements[rootRef.id];
+    if (rootElement?.type !== "element") {
+        throw new DocsExampleFailure(
+            "no document in the flat DAST",
+            "the flat DAST's root has no element",
+            `The docs example at ${name}: the flat DAST's root has no element, so the document can't be walked.`,
+        );
+    }
+    const root: HeadlessComponent = {
+        componentIdx: rootElement.data.id,
+        componentType: rootElement.name,
+    };
+
+    const seen = new Set<number>();
+    const toVisit = [root];
+    while (toVisit.length > 0) {
+        const component = toVisit.pop()!;
+        if (seen.has(component.componentIdx)) continue;
+        seen.add(component.componentIdx);
+        const names = propertyNamesOf(component.componentType);
+        if (names.length > 0) {
+            try {
+                await core.readProperties(component.componentIdx, names);
+            } catch (e) {
+                // Read them one at a time, to name the one that throws.
+                let property = "(one of them)";
+                let thrown = e;
+                for (const one of names) {
+                    try {
+                        await core.readProperties(component.componentIdx, [
+                            one,
+                        ]);
+                    } catch (e1) {
+                        property = one;
+                        thrown = e1;
+                        break;
+                    }
+                }
+                const where = `<${component.componentType}> (componentIdx ${component.componentIdx}), property ${property}`;
+                throw new DocsExampleFailure(
+                    "a property throws when read",
+                    firstLine(`${where}: ${messageOf(thrown)}`),
+                    `The docs example at ${name}: reading a property throws: ${where}: ${messageOf(thrown)}`,
+                    { cause: thrown },
+                );
+            }
+        }
+        let children: HeadlessComponent[];
+        try {
+            children = await core.getChildren(component.componentIdx);
+        } catch (e) {
+            const where = `<${component.componentType}> (componentIdx ${component.componentIdx})`;
+            throw new DocsExampleFailure(
+                "getChildren throws",
+                firstLine(`${where}: ${messageOf(e)}`),
+                `The docs example at ${name}: getChildren throws: ${where}: ${messageOf(e)}`,
+                { cause: e },
+            );
+        }
+        // Depth first, in document order.
+        toVisit.push(...children.reverse());
+    }
+    return seen.size;
+}
+
+/**
+ * Load `example` on the cells core, through `HeadlessCore`, read its flat
+ * DAST, what the renderers would draw, and then every public property of
+ * every component (`readAllProperties`). Throws, naming the example, if any
+ * of that throws, and on its errors as `loadDocsExample` does, the errors
+ * taken after the properties are read. The group of an unexpected error is
+ * the first error's: its code, and its message with the names quoted in it
+ * left out, so that the examples failing for one reason share a group. An
+ * error that only reading the properties reported is grouped as "a property
+ * reports an error".
  */
 export async function loadDocsExampleOnCells(example: DocsExample) {
     const name = exampleName(example);
@@ -338,17 +464,19 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
     }
 
     try {
-        let errors: DiagnosticRecord[];
-        try {
-            errors = (await core.getDiagnostics()).filter(isErrorRecord);
-        } catch (e) {
-            throw new DocsExampleFailure(
-                "getDiagnostics throws",
-                firstLine(messageOf(e)),
-                `The docs example at ${name} loads on the cells core, but getDiagnostics throws: ${messageOf(e)}`,
-                { cause: e },
-            );
-        }
+        const errorsOf = async () => {
+            try {
+                return (await core.getDiagnostics()).filter(isErrorRecord);
+            } catch (e) {
+                throw new DocsExampleFailure(
+                    "getDiagnostics throws",
+                    firstLine(messageOf(e)),
+                    `The docs example at ${name} loads on the cells core, but getDiagnostics throws: ${messageOf(e)}`,
+                    { cause: e },
+                );
+            }
+        };
+        const errorsAtLoad = await errorsOf();
 
         try {
             await core.getFlatDast();
@@ -361,7 +489,26 @@ export async function loadDocsExampleOnCells(example: DocsExample) {
             );
         }
 
-        checkErrors(example, errors);
+        // An error at load is the example's first failure, as it was
+        // before the sweep, so it keeps its group.
+        checkErrors(example, errorsAtLoad, { atLoad: true });
+
+        await readAllProperties(core, name);
+
+        const errors = await errorsOf();
+        try {
+            checkErrors(example, errors);
+        } catch (e) {
+            if (e instanceof DocsExampleFailure && errors.length > 0) {
+                throw new DocsExampleFailure(
+                    "a property reports an error",
+                    e.detail,
+                    `${e.message}\n(The error was reported only once every property was read.)`,
+                    { cause: e },
+                );
+            }
+            throw e;
+        }
     } finally {
         await core.terminate();
     }

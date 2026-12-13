@@ -341,8 +341,12 @@ converted to the cells core:
   `doenet-editor`, `doenet-editor-horiz` and `doenet-viewer` block (1,823) loads through the core
   in CI (`W/test/docsExamples/`), and fails on a throw or an error-level diagnostic. An example
   that shows an error on purpose carries `expect-error` after its language. Since step 1 of
-  #3250, each example runs on the cells core too, through `HeadlessCore`, which also reads its
-  flat DAST; a known core bug is listed per core in `knownFailures/js.ts` and
+  #3250, each example runs on the cells core too, through `HeadlessCore`. There it also reads the
+  flat DAST, then walks every component from the document down `getChildren`, hidden ones and a
+  `<setup>`'s included, and reads every property the schema lists for it (`readProperties`); a
+  property that throws fails the example, and so does an error reported once they are read. That
+  matches what the JavaScript run's `returnAllStateVariables` checks of public properties. A known
+  core bug is listed per core in `knownFailures/js.ts` and
   `knownFailures/cells.ts`, keyed by file and a hash of the example's source. Annotations that
   assert values are still to come (#3250).
 - **`docs/PR_REVIEW_GUIDELINES.md`.** Add a "Principles" section. Proposed text:

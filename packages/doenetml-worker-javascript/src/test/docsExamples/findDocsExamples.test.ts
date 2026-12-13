@@ -11,7 +11,9 @@ import {
     KNOWN_FAILURES,
     loadDocsExample,
     loadDocsExampleOnCells,
+    readAllProperties,
 } from "./docsExamples";
+import { headlessFactory, type CoreName } from "../utils/headless-cores";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -164,6 +166,84 @@ describe("Finding the docs examples @docsExamples", () => {
             ).rejects.toThrow("marked `expect-error` but has no error");
         },
     );
+
+    for (const core of ["js", "cells"] as CoreName[]) {
+        it.skipIf(core === "cells" && process.env.DOENET_TEST_CORE === "rust")(
+            `the property sweep reaches hidden and <setup> content, and names a property that throws (${core})`,
+            async () => {
+                const made = await (
+                    await headlessFactory(core)
+                ).create({
+                    doenetML: `<setup><number name="n">3</number></setup>
+<p hide>$n</p>
+<section><title>T</title><math>x+1</math></section>`,
+                });
+                try {
+                    const read: Record<string, string[]> = {};
+                    const readProperties = made.readProperties.bind(made);
+                    made.readProperties = async (componentIdx, names) => {
+                        const values = await readProperties(
+                            componentIdx,
+                            names,
+                        );
+                        (read[componentIdx] ??= []).push(
+                            ...Object.keys(values),
+                        );
+                        return values;
+                    };
+                    expect(
+                        await readAllProperties(made, "f.mdx:1"),
+                    ).toBeGreaterThanOrEqual(7);
+                    const types = new Set<string>();
+                    const walk = async (componentIdx: number) => {
+                        for (const child of await made.getChildren(
+                            componentIdx,
+                        )) {
+                            types.add(child.componentType);
+                            // a type the schema lists properties of
+                            if (
+                                ["number", "p", "math"].includes(
+                                    child.componentType,
+                                )
+                            ) {
+                                expect(
+                                    read[child.componentIdx],
+                                    child.componentType,
+                                ).toBeDefined();
+                            }
+                            await walk(child.componentIdx);
+                        }
+                    };
+                    const root = Number(
+                        Object.keys(read).find((idx) =>
+                            read[idx].includes("creditAchieved"),
+                        ),
+                    );
+                    await walk(root);
+                    expect(types).toContain("setup");
+                    expect(types).toContain("number");
+                    expect(types).toContain("p");
+                    expect(types).toContain("math");
+                    // the `<math>`'s `value` was read
+                    expect(Object.values(read).flat()).toContain("value");
+
+                    made.readProperties = async (componentIdx, names) => {
+                        if (names.includes("value")) {
+                            throw Error("boom");
+                        }
+                        return readProperties(componentIdx, names);
+                    };
+                    await expect(
+                        readAllProperties(made, "f.mdx:1"),
+                    ).rejects.toThrow(
+                        /reading a property throws: <\w+> .*property value: boom/,
+                    );
+                } finally {
+                    await made.terminate();
+                }
+            },
+        );
+    }
 
     it("an example's key is its file and the hash of its source, not its line", () => {
         const example = (line: number, source: string) => ({
