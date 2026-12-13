@@ -2973,7 +2973,7 @@ function setNestedArrayValue(arrayValues: any[], index: number[], value: any) {
  * Before a write replaces the primitive defining child `childInd` of `comp`
  * (dragging `<point>(1,2)</point>` rewrites its text), keep the child as
  * authored, the first time only. A `copy` of `comp` takes it, as it carries
- * no reader state (`withoutReaderState` in `BaseComponent.serialize`, D33).
+ * no reader state (`withoutReaderState` in `BaseComponent.serialize`, COPIES-1.1).
  */
 function recordAuthoredPrimitiveChild(comp: any, childInd: number) {
     comp.authoredPrimitiveChildren ??= {};

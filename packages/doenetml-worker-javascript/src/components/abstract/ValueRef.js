@@ -672,7 +672,7 @@ export default class ValueRef extends BaseComponent {
             // What it captured is what the component made from this with
             // the state carried (a `copyWithState`) was made with, so a
             // `copy` of that one starts from it (`initialEssentialState`,
-            // D33), not from a reader's later change to it. The baseline
+            // COPIES-1.1), not from a reader's later change to it. The baseline
             // inherited from the reference itself has none of it.
             if (!parameters.withoutReaderState) {
                 serialized.initialEssentialState = {
@@ -1120,7 +1120,7 @@ function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
         },
         definition({ dependencyValues, componentInfoObjects }) {
             if (dependencyValues.valueMissing) {
-                // a missing value of its type (D52 decision 1)
+                // a missing value of its type (TYPES-2.2)
                 return {
                     setValue: {
                         valueAsResponse: missingResponseValue(
@@ -1209,7 +1209,7 @@ function componentTypeAsResponseDefinition(
 
 /**
  * The type a reference with nothing to read is recorded as by an `<answer>`
- * (D52 decision 1: a missing response has its entry's type): the type of
+ * (TYPES-2.2: a missing response has its entry's type): the type of
  * what it reads (`referencedComponentType`), or, for a reference to a whole
  * component, the type that component is recorded as. A blank math when no
  * type is known (a reference that names nothing).

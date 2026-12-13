@@ -105,7 +105,7 @@ export async function expandExternalReferences(
                 }
 
                 // A document loaded from a URI has no reader state, so a
-                // `copyWithState` of it is made as a `copy` (D33). The warning
+                // `copyWithState` of it is made as a `copy` (COPIES-1.2). The warning
                 // is collected and placed at the top of the document below,
                 // not among the element's children: those are content, and
                 // sugar that reads them (e.g. `<select>` splitting text into

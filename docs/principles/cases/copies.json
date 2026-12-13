@@ -1,0 +1,787 @@
+{
+    "cases": [
+        {
+            "principle": "COPIES-1.1",
+            "name": "a copy shows its source's content",
+            "doenetML": "<p name=\"p\">a <math>x+1</math></p><p copy=\"$p\"/>",
+            "expect": {
+                "shows": "a x + 1 a x + 1"
+            }
+        },
+        {
+            "principle": "COPIES-1.1",
+            "name": "a copy is not linked to its source: a later change doesn't reach it",
+            "doenetML": "<text name=\"t\">a</text><textInput name=\"ti\" bindValueTo=\"$t\"/><text copy=\"$t\"/>",
+            "expect": {
+                "shows": "a [a] a"
+            },
+            "steps": [
+                {
+                    "do": "typeText",
+                    "name": "ti",
+                    "value": "b",
+                    "expect": {
+                        "shows": "b [b] a"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.1",
+            "name": "a copy starts as written, not from what the reader did to its source",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"1\"/><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><mathInput copy=\"$mi\"/></conditionalContent>",
+            "expect": {
+                "shows": "[1] [false]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "[5] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[5] [true] [1]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.1",
+            "name": "a copy's random choices are its own, and stay through a reload",
+            "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"1000\"/></p><p><selectFromSequence copy=\"$s\"/></p>",
+            "expect": {
+                "shows": "«a» «b»"
+            },
+            "steps": [
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "«a» «b»"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.1",
+            "name": "a copy of a choosing tag chooses again: an attribute that decides what is chosen applies",
+            "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"4\" numToSelect=\"2\"/></p><p><selectFromSequence name=\"c\" copy=\"$s\" numToSelect=\"4\"/></p><p><sum>$c</sum></p>",
+            "expect": {
+                "shows": "«a» «b» 10"
+            }
+        },
+        {
+            "principle": "COPIES-1.2",
+            "name": "a copyWithState starts from what the reader did to its source, and keeps it through a reload",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"1\"/><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><mathInput copyWithState=\"$mi\"/></conditionalContent>",
+            "expect": {
+                "shows": "[1] [false]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "[5] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[5] [true] [5]"
+                    }
+                },
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "[5] [true] [5]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copyWithState shown later starts from the source's prefill, not the reader's value"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.2",
+            "name": "a copyWithState made at load keeps that snapshot",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"1\"/><mathInput copyWithState=\"$mi\"/>",
+            "expect": {
+                "shows": "[1] [1]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "[5] [1]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.2",
+            "name": "a dragged point: a copyWithState made later starts where the reader left it",
+            "doenetML": "<graph><point name=\"P\">(1,2)</point></graph><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><point copyWithState=\"$P\" name=\"Q\"/><p>$Q</p></conditionalContent>",
+            "expect": {
+                "shows": "[graph] [false]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "P",
+                    "to": [7, 8],
+                    "expect": {
+                        "shows": "[graph] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[graph] [true] (7, 8) (7, 8)"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copyWithState shown later starts at (0, 0), not where the source was dragged"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.2",
+            "name": "an attribute written on a copyWithState decides over the carried state",
+            "doenetML": "<graph><point name=\"P\">(1,2)</point></graph><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><point name=\"Q\" copyWithState=\"$P\" x=\"3\"/><p>$Q</p></conditionalContent>",
+            "expect": {
+                "shows": "[graph] [false]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "P",
+                    "to": [7, 8],
+                    "expect": {
+                        "shows": "[graph] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[graph] [true] (3, 8) (3, 8)"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copyWithState shown later doesn't carry the dragged y"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.2",
+            "name": "the reader's change to an attribute is overridden by the one written on the copyWithState",
+            "doenetML": "<p name=\"p\">hi</p><booleanInput name=\"h\" bindValueTo=\"$p.hide\"/><booleanInput name=\"b\"/><conditionalContent condition=\"$b\"><p copyWithState=\"$p\" hide=\"false\"/></conditionalContent>",
+            "expect": {
+                "shows": "hi [false] [false]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "h",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [false]"
+                    }
+                },
+                {
+                    "do": "setBoolean",
+                    "name": "b",
+                    "value": true,
+                    "expect": {
+                        "shows": "[true] [true] hi"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a write to $p.hide through a bound boolean input doesn't hide p"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "a copyWithState shows its source's random choice",
+            "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"1000\"/></p><p><selectFromSequence copyWithState=\"$s\"/></p>",
+            "expect": {
+                "shows": "«a» «a»"
+            },
+            "steps": [
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "«a» «a»"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "a copyWithState keeps a choice nested at any depth",
+            "doenetML": "<group name=\"g\"><div><p><selectFromSequence from=\"1\" to=\"1000\"/></p></div></group><group copyWithState=\"$g\"/>",
+            "variants": [1, 2, 3],
+            "expect": {
+                "shows": "«a» «a»"
+            }
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "a child written inside a copyWithState draws its own value",
+            "doenetML": "<group name=\"g\"><p><selectFromSequence from=\"1\" to=\"1000\"/></p></group><group copyWithState=\"$g\"><p><selectFromSequence from=\"1\" to=\"1000\"/></p></group>",
+            "expect": {
+                "shows": "«a» «a» «b»"
+            },
+            "steps": [
+                {
+                    "do": "reload",
+                    "expect": {
+                        "shows": "«a» «a» «b»"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "an attribute deciding what is chosen, written on a copyWithState, is an error",
+            "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"4\" numToSelect=\"2\"/></p><p><selectFromSequence copyWithState=\"$s\" numToSelect=\"4\"/></p>",
+            "expect": {
+                "shows": "«a» «b» ⟦e0068⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<selectFromSequence copyWithState=\"$s\" numToSelect=\"4\"/>",
+                        "code": "doenet-e0068"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "the same attribute with the same value is an error too: the check is by name",
+            "doenetML": "<p><selectFromSequence name=\"s\" from=\"1\" to=\"4\" numToSelect=\"2\"/></p><p><selectFromSequence copyWithState=\"$s\" numToSelect=\"2\"/></p>",
+            "expect": {
+                "shows": "«a» «b» ⟦e0068⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<selectFromSequence copyWithState=\"$s\" numToSelect=\"2\"/>",
+                        "code": "doenet-e0068"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "an option added to a copyWithState of a select is an error",
+            "doenetML": "<p><select name=\"s\"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState=\"$s\"><option><text>c</text></option></select></p>",
+            "expect": {
+                "shows": "«a» ⟦e0069⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<select copyWithState=\"$s\"><option><text>c</text></option></select>",
+                        "code": "doenet-e0069"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "COPIES-1.3",
+            "name": "a written attribute reaching a nested choice: a warning, and the carried choices win",
+            "doenetML": "<module name=\"m\"><moduleAttributes><number name=\"k\">2</number></moduleAttributes><p><selectFromSequence from=\"1\" to=\"100\" numToSelect=\"$k\"/></p></module><module copyWithState=\"$m\" k=\"4\"/>",
+            "expect": {
+                "shows": "«a» «b» «a» «b»",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<module copyWithState=\"$m\" k=\"4\"/>",
+                        "code": "doenet-w0186"
+                    },
+                    {
+                        "level": "info",
+                        "marks": "<selectFromSequence from=\"1\" to=\"100\" numToSelect=\"$k\"/>",
+                        "code": "doenet-i0023"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "unsupported tag <module>"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.4",
+            "name": "a reference inside a copy to the copied part names the copy's counterpart",
+            "doenetML": "<group name=\"g\"><mathInput name=\"mi\" prefill=\"1\"/><p>$mi</p></group><group copy=\"$g\" name=\"gc\"/>",
+            "expect": {
+                "shows": "[1] 1 [1] 1"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "gc.mi",
+                    "value": "7",
+                    "expect": {
+                        "shows": "[1] 1 [7] 7"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.4",
+            "name": "through the source's own name too: the rule goes by referent, not spelling",
+            "doenetML": "<p name=\"P\"><mathInput name=\"h\" prefill=\"1\"/> $P.h</p><p copy=\"$P\" name=\"c\"/>",
+            "expect": {
+                "shows": "[1] 1 [1] 1"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "c.h",
+                    "value": "7",
+                    "expect": {
+                        "shows": "[1] 1 [7] 7"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.4",
+            "name": "a reference to something outside the copied part stays live",
+            "doenetML": "<mathInput name=\"n\" prefill=\"1\"/><p name=\"p\">$n</p><p copy=\"$p\"/>",
+            "expect": {
+                "shows": "[1] 1 1"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "n",
+                    "value": "2",
+                    "expect": {
+                        "shows": "[2] 2 2"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-1.5",
+            "name": "a copy of a property holds the property's value",
+            "doenetML": "<graph><point name=\"P\">(1,2)</point></graph><p><math copy=\"$P.x\"/></p>",
+            "expect": {
+                "shows": "[graph] 1"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "unsupported: a copy of $P.x as a <math>"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.5",
+            "name": "a copy of a list entry holds the entry's value, with the list's display settings",
+            "doenetML": "<list name=\"l\" type=\"number\" displayDigits=\"2\">3.14159 2.71828</list><p><number copy=\"$l[2]\"/></p>",
+            "expect": {
+                "shows": "3.1 2.7 2.7"
+            }
+        },
+        {
+            "principle": "COPIES-1.5",
+            "name": "an attribute written on a copy of a property applies",
+            "doenetML": "<number name=\"n\">3.14159</number><p><number copy=\"$n.value\" displayDigits=\"2\"/></p>",
+            "expect": {
+                "shows": "3.14 3.1"
+            }
+        },
+        {
+            "principle": "COPIES-1.6",
+            "name": "a reference to outside the copied part keeps its referent, wherever the copy is written",
+            "doenetML": "<section name=\"A\"><number name=\"n\">1</number><group name=\"g\"><p>$n</p></group></section><section name=\"T\"><number name=\"n\">2</number><group copy=\"$A.g\"/></section>",
+            "expect": {
+                "shows": "1 1 2 1"
+            }
+        },
+        {
+            "principle": "COPIES-1.6",
+            "name": "an outside referent is kept where two names would make it ambiguous",
+            "doenetML": "<section name=\"A\"><number name=\"n\">1</number><group name=\"g\"><p>$n</p></group></section><section name=\"U\"><group copy=\"$A.g\"/></section><section><number name=\"n\">2</number></section>",
+            "expect": {
+                "shows": "1 1 1 2"
+            }
+        },
+        {
+            "principle": "COPIES-1.7",
+            "name": "a copy of a module attribute pastes its definition: a drag writes to what the caller passed",
+            "doenetML": "<number name=\"initial\">3</number><module name=\"m\"><moduleAttributes><number name=\"x0\">5</number></moduleAttributes><number name=\"x\" copy=\"$x0\"/><graph><point name=\"P\">($x, 0)</point></graph></module><module name=\"m2\" copy=\"$m\" x0=\"$initial\"/>",
+            "expect": {
+                "shows": "3 5 [graph] 3 [graph]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "m2.P",
+                    "to": [9, 0],
+                    "expect": {
+                        "shows": "9 5 [graph] 9 [graph]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "unsupported tag <module>"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.7",
+            "name": "a copy of the value starts there and then changes on its own",
+            "doenetML": "<number name=\"initial\">3</number><module name=\"m\"><moduleAttributes><number name=\"x0\">5</number></moduleAttributes><number name=\"x\" copy=\"$x0.value\"/><graph><point name=\"P\">($x, 0)</point></graph></module><module name=\"m2\" copy=\"$m\" x0=\"$initial\"/>",
+            "expect": {
+                "shows": "3 5 [graph] 3 [graph]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "m2.P",
+                    "to": [9, 0],
+                    "expect": {
+                        "shows": "3 5 [graph] 9 [graph]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "unsupported tag <module>"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.8",
+            "name": "a copy written as a math makes a math",
+            "doenetML": "<math name=\"m\">x+1</math><math copy=\"$m\"/>",
+            "expect": {
+                "shows": "x + 1 x + 1"
+            }
+        },
+        {
+            "principle": "COPIES-1.8",
+            "name": "a copyWithState written as a p makes a p",
+            "doenetML": "<p name=\"p\">hi</p><p copyWithState=\"$p\"/>",
+            "expect": {
+                "shows": "hi hi"
+            }
+        },
+        {
+            "principle": "COPIES-1.9",
+            "name": "an attribute written on a copy replaces the source's",
+            "doenetML": "<math name=\"m\" displayDigits=\"3\">1.23456</math><math copy=\"$m\" displayDigits=\"5\"/>",
+            "expect": {
+                "shows": "1.23 1.2346"
+            }
+        },
+        {
+            "principle": "COPIES-1.9",
+            "name": "the attributes not written on the copy are the source's",
+            "doenetML": "<point name=\"P\" styleNumber=\"2\">(1,2)</point><point name=\"Q\" copy=\"$P\" x=\"5\"/><p>$Q.styleNumber</p>",
+            "expect": {
+                "shows": "(1, 2) (5, 2) 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no styleNumber property on a point"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.10",
+            "name": "children written inside a copy of a container come after the source's",
+            "doenetML": "<p name=\"p\">a</p><p copy=\"$p\">b</p>",
+            "expect": {
+                "shows": "a ab"
+            }
+        },
+        {
+            "principle": "COPIES-1.10",
+            "name": "on a value, the children that make its value replace the source's",
+            "doenetML": "<number name=\"n\">3</number><number copy=\"$n\">5</number>",
+            "expect": {
+                "shows": "3 5"
+            }
+        },
+        {
+            "principle": "COPIES-1.10",
+            "name": "on a point, written coordinates replace the source's",
+            "doenetML": "<point name=\"P\">(1,2)</point><point copy=\"$P\">(3,4)</point>",
+            "expect": {
+                "shows": "(1, 2) (3, 4)"
+            }
+        },
+        {
+            "principle": "COPIES-1.10",
+            "name": "a list adds the entries written inside its copy",
+            "doenetML": "<list name=\"l\">1 2</list><list copy=\"$l\">3 4</list>",
+            "expect": {
+                "shows": "1, 2 1, 2, 3, 4"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a list's copy given entries replaces the source's"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.10",
+            "name": "a child the copy doesn't take is a warning and is ignored",
+            "doenetML": "<number name=\"n\">2</number><number copy=\"$n\"><point>(1,2)</point></number>",
+            "expect": {
+                "shows": "2 2",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<number copy=\"$n\"><point>(1,2)</point></number>",
+                        "code": "doenet-w0107"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "an arity error, no warning, and the copy shows nothing"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.11",
+            "name": "a label written on a copy replaces the source's, and the rest is the source's",
+            "doenetML": "<point name=\"P\"><label>A</label>(1,2)</point><point name=\"c\" copy=\"$P\"><label>B</label></point><p>$P.label $c.label</p>",
+            "expect": {
+                "shows": "(1, 2) (1, 2) A B"
+            }
+        },
+        {
+            "principle": "COPIES-1.12",
+            "name": "a copy of a module sets its declared attributes",
+            "doenetML": "<module name=\"m\"><moduleAttributes><text name=\"item\">apple</text></moduleAttributes><p>I like $item.</p></module><module copy=\"$m\" item=\"banana\"/>",
+            "expect": {
+                "shows": "I like apple. I like banana."
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "unsupported tag <module>"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.12",
+            "name": "an attribute deciding a repeat's iterations applies on a copy",
+            "doenetML": "<p><repeatForSequence name=\"r\" from=\"1\" to=\"2\" valueName=\"v\">$v</repeatForSequence></p><p><repeatForSequence copy=\"$r\" to=\"3\"/></p>",
+            "expect": {
+                "shows": "1 2 1 2 3"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copy of a repeat is banned"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.12",
+            "name": "a condition written on a copy of a conditionalContent applies",
+            "doenetML": "<conditionalContent name=\"cc\" condition=\"true\"><p>shown</p></conditionalContent><conditionalContent copy=\"$cc\" condition=\"false\"/>",
+            "expect": {
+                "shows": "shown"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copy of a conditionalContent is banned"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-1.13",
+            "name": "what a copy holds is reached through the copy's name, and is the copy's",
+            "doenetML": "<p name=\"p\"><textInput name=\"t\" prefill=\"hi\"/></p><p name=\"c\" copy=\"$p\"/><p>$c.t</p>",
+            "expect": {
+                "shows": "[hi] [hi] hi"
+            },
+            "steps": [
+                {
+                    "do": "typeText",
+                    "name": "c.t",
+                    "value": "yo",
+                    "expect": {
+                        "shows": "[hi] [yo] yo"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-2.1",
+            "name": "a copy of an extend pastes what the extend names: it follows and writes what that refers to",
+            "doenetML": "<number name=\"a\">1</number><graph><point name=\"P\">($a, 0)</point><point name=\"r\" extend=\"$P\"/><point name=\"c\" copy=\"$r\"/></graph><p>$c</p>",
+            "expect": {
+                "shows": "1 [graph] (1, 0)"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "c",
+                    "to": [3, 0],
+                    "expect": {
+                        "shows": "3 [graph] (3, 0)"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "COPIES-2.1",
+            "name": "a copy of an extend takes the extend's written attributes on top",
+            "doenetML": "<math name=\"m\">1.23456</math><math name=\"r\" extend=\"$m\" displayDigits=\"2\"/><math copy=\"$r\"/>",
+            "expect": {
+                "shows": "1.23 1.2 1.2"
+            }
+        },
+        {
+            "principle": "COPIES-2.1",
+            "name": "a copy of an extend of a line follows what the line's equation refers to",
+            "doenetML": "<mathInput name=\"a\" prefill=\"2\"/><line name=\"l\" equation=\"y=$a x\"/><line name=\"r\" extend=\"$l\"/><line copy=\"$r\" name=\"c\"/><p>$c.equation</p>",
+            "expect": {
+                "shows": "[2] y = 2 x"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "a",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[3] y = 3 x"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-2.1",
+            "name": "an attribute on a copy of an extend reaches the copy's content",
+            "doenetML": "<graph name=\"g\"><point name=\"B\">(3,4)</point></graph><graph extend=\"$g\" name=\"g2\"/><graph copy=\"$g2\" name=\"g3\" styleNumber=\"4\"/><p>$g3.B.styleNumber</p>",
+            "expect": {
+                "shows": "[graph] [graph] [graph] 4"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no styleNumber property on a point"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-2.2",
+            "name": "a copy as a related type converts",
+            "doenetML": "<number name=\"n\">3</number><text copy=\"$n\"/>",
+            "expect": {
+                "shows": "3 3"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a text copy of a number shows \"name\""
+                }
+            }
+        },
+        {
+            "principle": "COPIES-2.2",
+            "name": "a copy as an unrelated type is an error at load",
+            "doenetML": "<text name=\"t\">hi</text><point copy=\"$t\"/>",
+            "expect": {
+                "shows": "hi ⟦e0065⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<point copy=\"$t\"/>",
+                        "code": "doenet-e0065"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "COPIES-2.3",
+            "name": "writing one spelling on a copy replaces both of the source's",
+            "doenetML": "<math name=\"m\" displayDecimals=\"1\">1.23456</math><math copy=\"$m\" displayDigits=\"3\"/>",
+            "expect": {
+                "shows": "1.2 1.23"
+            }
+        },
+        {
+            "principle": "COPIES-2.4",
+            "name": "a repeat is copied from a repeat",
+            "doenetML": "<p><repeat name=\"r\" for=\"1 2\" valueName=\"v\">$v</repeat></p><p><repeat copy=\"$r\"/></p>",
+            "expect": {
+                "shows": "1 2 1 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a copy of a repeat is banned"
+                }
+            }
+        },
+        {
+            "principle": "COPIES-2.4",
+            "name": "a repeat copied through what a case shows is an error at load",
+            "doenetML": "<conditionalContent name=\"cc\" condition=\"true\"><repeat name=\"r\" for=\"1 2\" valueName=\"v\">$v</repeat></conditionalContent><p><repeat copy=\"$cc.r\"/></p>",
+            "expect": {
+                "shows": "1 2 ⟦e0071⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<repeat copy=\"$cc.r\"/>",
+                        "code": "doenet-e0071"
+                    }
+                ]
+            }
+        }
+    ]
+}

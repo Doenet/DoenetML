@@ -44,7 +44,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` written on a copy of a one-case conditionalContent is its condition",
-        { tags: principle("COPIES-1.1", "REFERENCES-1.6") },
+        { tags: principle("COPIES-1.1", "REFERENCES-1.6", "COPIES-1.12") },
         async () => {
             // #2217: it was ignored, and the copy showed nothing.
             const { core, resolvePathToNodeIdx, texts, errors, warnings } =
@@ -86,7 +86,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` on a copy of a conditionalContent with several cases is ignored, with a warning",
-        { tags: principle("COPIES-1.1") },
+        { tags: principle("COPIES-1.1", "COPIES-1.12") },
         async () => {
             const { texts, errors, warnings } = await load(
                 `<conditionalContent name="c"><case condition="false"><text>yes</text></case><else><text>no</text></else></conditionalContent>
@@ -121,7 +121,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`condition` on a copy of a conditionalContent whose one case is written out is ignored, as written whole",
-        { tags: principle("COPIES-1.1") },
+        { tags: principle("COPIES-1.1", "COPIES-1.12") },
         async () => {
             // Written whole, `<conditionalContent condition="false"><case
             // condition="true">yes</case></conditionalContent>` ignores its
@@ -148,7 +148,7 @@ describe("Copies of composites @group3", () => {
 
     it(
         "`valueName` and `indexName` on a copy of a repeat name its own values, in what it copies and in its children",
-        { tags: principle("COPIES-1.1") },
+        { tags: principle("COPIES-1.1", "COPIES-1.12") },
         async () => {
             // #2211: the copy's names read the wrong placeholder, `NaN`, or
             // nothing at all.

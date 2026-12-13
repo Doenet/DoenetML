@@ -80,7 +80,7 @@ Three things are not types:
   it (§4): numbers in a `<numberList>`, maths in a `<repeat for>`,
   numbers or texts by detection in a `<sort>` (TYPES-2.6).
 - **Missing** (ADR 0046). Every type has the missing value. A reference
-  that names nothing is a missing math (D52).
+  that names nothing is a missing math (TYPES-2.2).
 - **How many entries a math has**, whether it is a number now, whether a
   student can write it. These are refinements.
 

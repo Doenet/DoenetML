@@ -130,8 +130,8 @@ function valueOfType(value, componentType, componentInfoObjects) {
 /**
  * What an entry of `variableName` (`submittedResponses`, or its field
  * slots) of the `<answer>` whose state variable is `stateVarObj` holds
- * before anything is submitted: a missing value of the entry's type (D52
- * decision 1), an empty list for a response of a list type (ANSWERS-1.2), and the
+ * before anything is submitted: a missing value of the entry's type
+ * (TYPES-2.2), an empty list for a response of a list type (ANSWERS-1.2), and the
  * blank `＿` when the type isn't known.
  */
 function noSubmittedResponse(stateVarObj, arrayKey, variableName) {
@@ -201,8 +201,8 @@ function responseIsBlank(response) {
  * - A component with several values (a `<choiceInput selectMultiple>`, a
  *   `<mathInput list>`, a list) is one response holding the list of them
  *   (ANSWERS-1.2).
- * - A missing component (D37) is one missing value of its type (D52
- *   decision 1).
+ * - A missing component (D37) is one missing value of its type
+ *   (TYPES-2.2).
  */
 function responsesOfComponents(
     components,
@@ -294,7 +294,7 @@ function responsesOfComponents(
         if (stateValues.valueMissing) {
             // A missing component (D37), such as
             // `<boolean extend="$nothing"/>`, is recorded as one missing
-            // value of its type (D52 decision 1), as a value reference with
+            // value of its type (TYPES-2.2), as a value reference with
             // nothing to read is: its own, else, with no value, a math for a
             // function and an empty text for anything else.
             const missingType =
@@ -343,7 +343,7 @@ function responsesOfComponents(
     // loads (TYPES-2.2, `propertyTypesAtLoad.ts`), and a reference to them
     // makes components of those types (`StateVariableInitializer.ts`); none
     // is worked out here. A missing response is a missing value of the type
-    // the DoenetML gives it (D52 decision 1), which a reference with nothing
+    // the DoenetML gives it (TYPES-2.2), which a reference with nothing
     // to read may not know (`$ci` of a `<choiceInput>` with nothing
     // selected).
     const types = responseTypesAtLoad(typesAtLoad, values.length);
@@ -387,7 +387,7 @@ function implicitEntryPosition(referent, componentInfoObjects) {
 }
 
 /**
- * A missing value of `componentType` (D52 decision 1): of a list type (a
+ * A missing value of `componentType` (TYPES-2.2): of a list type (a
  * `<mathList>`), an empty list.
  */
 function missingValueOfType(componentType, componentInfoObjects) {

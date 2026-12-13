@@ -20,7 +20,7 @@
  * | `<tally>`'s `categories` | its `type` with `categories` written (text by default), else a number when every value is a number by its tag, else a text |
  * | `<markers>`' `markers` | a text when any is a `<text>`, else a number |
  * | a selectable type's `value`, `values` | its `type`, else a number |
- * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (D52 decision 1); a component with several values as one list of their type (`mathList` for a `<mathInput list>`, ANSWERS-1.2); a property made into points or vectors as what wraps it (D52 decision 2); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
+ * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (TYPES-2.2); a component with several values as one list of their type (`mathList` for a `<mathInput list>`, ANSWERS-1.2); a property made into points or vectors as what wraps it (TYPES-2.1); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
  * | `<answer>`'s field slots (`_currentResponseFields`, `_submittedResponseFields`, ANSWERS-1.2) | each the type of the response its path reaches, decided by `responseRecordAtLoad.ts` |
  *
  * What is decided is marked on the component
@@ -683,8 +683,8 @@ export function propertyTypeReader({
      * entries, of any number, and any other component by what it has
      * (`responseRead`). A response that is missing when the document runs
      * (an index past the end, a reference to a `<choiceInput>` with nothing
-     * selected) is recorded as a missing value of the same type (D52
-     * decision 1), so whether it may be missing doesn't change its type.
+     * selected) is recorded as a missing value of the same type
+     * (TYPES-2.2), so whether it may be missing doesn't change its type.
      */
     function responseOf(
         component: SerializedComponent | string,
@@ -1703,7 +1703,7 @@ export function propertyTypeReader({
         // them (`returnWrappingComponents` in `Core.js`): `$c.center` is a
         // `<point>`, `$pl.vertices` points and `$v.displacement` a
         // `<vector>`, of the type of the component that wraps them, not of
-        // the one its class declares (D52 decision 2, TYPES-2.1).
+        // the one its class declares (TYPES-2.1).
         const wrapped = wrappedType({
             wrapping: entryWrapping ?? description.wrappingComponents,
             dimensionsLeft:
@@ -2000,7 +2000,7 @@ function undecidedWhat(variableName: string) {
 
 /**
  * A reference among `serializedComponents` that reads a property whose type
- * the DoenetML doesn't decide (TYPES-2.3, D52): `$a.currentResponses` of an
+ * the DoenetML doesn't decide (TYPES-2.3, TYPES-2.1): `$a.currentResponses` of an
  * `<answer>` whose responses are of more than one type in places not known,
  * also written as a tag (`<math extend="$a.currentResponses[2]"/>`), or a
  * bare `$a` of one, which reads its `submittedResponses`. A reference that

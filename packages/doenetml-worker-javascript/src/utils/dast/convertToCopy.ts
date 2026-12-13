@@ -27,7 +27,7 @@ import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtL
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
  * and, for `copyWithState`, `_copyWithState`, so the copy carries its
- * source's reader state and random choices (D33). A `copy` carries neither:
+ * source's reader state and random choices (COPIES-1.2, COPIES-1.3). A `copy` carries neither:
  * it is the source's DoenetML pasted (COPIES-1.1).
  */
 function unlinkedCopyAttributes(

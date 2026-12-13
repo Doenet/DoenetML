@@ -326,7 +326,7 @@ describe("Coordinates held by their point @group4", () => {
                 reload: true,
             });
             // `r3` is a `copy`, which starts as `r2` was written, whatever the
-            // reader did to it (D33)
+            // reader did to it (COPIES-1.1)
             expect(texts.p).toBe("(1, 2) (2, 4) (3, 6) (1, 6) (2, 0) (1, 0)");
         },
     );
@@ -1131,7 +1131,7 @@ describe("Lists held by what searches for them @group4", () => {
             expect(values.linked.targets).toEqual(["3", "1"]);
             expect(values.unlinked.targets).toEqual(["3", "1"]);
             // pasted in an iteration, `$l` still names the `l` it names in
-            // `io`, not the iteration's list (D1)
+            // `io`, not the iteration's list (COPIES-1.6)
             expect(values["rp[1].copied"].targets).toEqual(["3", "1"]);
             expect(values["rp[2].copied"].targets).toEqual(["3", "1"]);
         },
@@ -1461,7 +1461,7 @@ describe("Lists of points held by a polyline @group4", () => {
                 [3, 4],
             ]);
             // pasted in an iteration, `$L` still names the `L` it names in
-            // `pg`, not the iteration's list (D1)
+            // `pg`, not the iteration's list (COPIES-1.6)
             expect(values["rp[2].copied"]).toEqual([
                 [1, 2],
                 [3, 4],

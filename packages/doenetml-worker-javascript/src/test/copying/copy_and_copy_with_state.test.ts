@@ -15,7 +15,7 @@ vi.mock("hyperformula");
 /**
  * `copy` writes its source's DoenetML again, with no reader state and its
  * own random choices; `copyWithState` duplicates the source with its state
- * and random choices (D33, #2459).
+ * and random choices (COPIES-1.1, COPIES-1.2, #2459).
  */
 
 /**
@@ -175,8 +175,11 @@ describe("copy and copyWithState @group3", () => {
         }
     });
 
-    it("an input: copy starts at the prefill, copyWithState where the reader left it, each kept through a reload", async () => {
-        const doc = await loaded(`
+    it(
+        "an input: copy starts at the prefill, copyWithState where the reader left it, each kept through a reload",
+        { tags: principle("COPIES-1.1", "COPIES-1.2") },
+        async () => {
+            const doc = await loaded(`
 <mathInput name="mi" prefill="1"/>
 <graph><point name="P">(1,2)</point></graph>
 <booleanInput name="show"/>
@@ -186,58 +189,63 @@ describe("copy and copyWithState @group3", () => {
   <graph><point name="Pc" copy="$P"/><point name="Pw" copyWithState="$P"/></graph>
 </conditionalContent>
 `);
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await doc.resolve("mi"),
-            core: doc.core,
-        });
-        await movePoint({
-            componentIdx: await doc.resolve("P"),
-            x: 7,
-            y: 8,
-            core: doc.core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await doc.resolve("show"),
-            core: doc.core,
-        });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await doc.resolve("mi"),
+                core: doc.core,
+            });
+            await movePoint({
+                componentIdx: await doc.resolve("P"),
+                x: 7,
+                y: 8,
+                core: doc.core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await doc.resolve("show"),
+                core: doc.core,
+            });
 
-        async function check() {
-            expect((await doc.sv("mic")).value.tree).eq(1);
+            async function check() {
+                expect((await doc.sv("mic")).value.tree).eq(1);
+                expect((await doc.sv("miw")).value.tree).eq(5);
+                expect((await doc.sv("Pc")).xs.map((x) => x.tree)).eqls([1, 2]);
+                expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([7, 8]);
+            }
+            await check();
+
+            // a copy is changed on its own, and keeps the change through a reload
+            await updateMathInputValue({
+                latex: "3",
+                componentIdx: await doc.resolve("mic"),
+                core: doc.core,
+            });
+            expect((await doc.sv("mic")).value.tree).eq(3);
+            expect((await doc.sv("mi")).value.tree).eq(5);
+
+            await doc.reload();
+            expect((await doc.sv("mic")).value.tree).eq(3);
             expect((await doc.sv("miw")).value.tree).eq(5);
             expect((await doc.sv("Pc")).xs.map((x) => x.tree)).eqls([1, 2]);
             expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([7, 8]);
-        }
-        await check();
+        },
+    );
 
-        // a copy is changed on its own, and keeps the change through a reload
-        await updateMathInputValue({
-            latex: "3",
-            componentIdx: await doc.resolve("mic"),
-            core: doc.core,
-        });
-        expect((await doc.sv("mic")).value.tree).eq(3);
-        expect((await doc.sv("mi")).value.tree).eq(5);
-
-        await doc.reload();
-        expect((await doc.sv("mic")).value.tree).eq(3);
-        expect((await doc.sv("miw")).value.tree).eq(5);
-        expect((await doc.sv("Pc")).xs.map((x) => x.tree)).eqls([1, 2]);
-        expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([7, 8]);
-    });
-
-    it("a copy of a select that picks more makes four new picks", async () => {
-        const doc = await loaded(`
+    it(
+        "a copy of a select that picks more makes four new picks",
+        { tags: principle("COPIES-1.1") },
+        async () => {
+            const doc = await loaded(`
 <p name="p0"><select name="x" numToSelect="2">${[...Array(10).keys()]
-            .map((i) => `<option><number>${i}</number></option>`)
-            .join("")}</select></p>
+                .map((i) => `<option><number>${i}</number></option>`)
+                .join("")}</select></p>
 <p name="p1"><select copy="$x" numToSelect="4"/></p>
 `);
-        expect((await doc.sv("p0")).text.split(", ").length).eq(2);
-        expect((await doc.sv("p1")).text.split(", ").length).eq(4);
-        expect(doc.diagnostics().errors).eqls([]);
-    });
+            expect((await doc.sv("p0")).text.split(", ").length).eq(2);
+            expect((await doc.sv("p1")).text.split(", ").length).eq(4);
+            expect(doc.diagnostics().errors).eqls([]);
+        },
+    );
 
     describe("copyWithState: what decides what a choosing tag chooses is an error", () => {
         const attributeCases: {
@@ -292,7 +300,7 @@ describe("copy and copyWithState @group3", () => {
             },
         ];
         for (const { source, copy, attribute } of attributeCases) {
-            it(copy, async () => {
+            it(copy, { tags: principle("COPIES-1.3") }, async () => {
                 const doc = await loaded(`
 <number name="n">2</number>
 <p name="p0">${source}</p>
@@ -327,7 +335,7 @@ describe("copy and copyWithState @group3", () => {
             },
         ];
         for (const { source, copy, childType } of childCases) {
-            it(copy, async () => {
+            it(copy, { tags: principle("COPIES-1.3") }, async () => {
                 const doc = await loaded(`
 <p name="p0">${source}</p>
 <p name="p1">${copy}</p>
@@ -340,30 +348,38 @@ describe("copy and copyWithState @group3", () => {
             });
         }
 
-        it("a choice added to a choiceInput that does not shuffle is allowed", async () => {
-            const doc = await loaded(`
+        it(
+            "a choice added to a choiceInput that does not shuffle is allowed",
+            { tags: principle("COPIES-1.3") },
+            async () => {
+                const doc = await loaded(`
 <choiceInput name="x"><choice>a</choice><choice>b</choice></choiceInput>
 <choiceInput name="w" copyWithState="$x"><choice>c</choice></choiceInput>
 `);
-            expect(doc.diagnostics().errors).eqls([]);
-            expect((await doc.sv("w")).choiceTexts).eqls(["a", "b", "c"]);
-        });
+                expect(doc.diagnostics().errors).eqls([]);
+                expect((await doc.sv("w")).choiceTexts).eqls(["a", "b", "c"]);
+            },
+        );
 
-        it("appearance attributes are allowed and take precedence over carried state", async () => {
-            const doc = await loaded(`
+        it(
+            "appearance attributes are allowed and take precedence over carried state",
+            { tags: principle("COPIES-1.2", "COPIES-1.3") },
+            async () => {
+                const doc = await loaded(`
 <p name="p0"><select name="x" numToSelect="2"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select></p>
 <p name="pw"><select copyWithState="$x" hide/></p>
 <graph><point name="P">(1,2)</point><point name="Pw" copyWithState="$P" x="3"/></graph>
 `);
-            expect(doc.diagnostics().errors).eqls([]);
-            expect((await doc.sv("pw")).text).eq("");
-            expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([3, 2]);
-        });
+                expect(doc.diagnostics().errors).eqls([]);
+                expect((await doc.sv("pw")).text).eq("");
+                expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([3, 2]);
+            },
+        );
     });
 
     it(
         "copyWithState of a module: a module attribute reaching a nested choice keeps the carried choices, with a warning",
-        { tags: principle("PLACEMENT-1.3") },
+        { tags: principle("PLACEMENT-1.3", "COPIES-1.3") },
         async () => {
             const doc = await loaded(`
 <setup>
@@ -397,8 +413,11 @@ describe("copy and copyWithState @group3", () => {
         },
     );
 
-    it("copyWithState of a module: a module attribute reaching a nested choice through a number list keeps the carried choices", async () => {
-        const doc = await loaded(`
+    it(
+        "copyWithState of a module: a module attribute reaching a nested choice through a number list keeps the carried choices",
+        { tags: principle("COPIES-1.3") },
+        async () => {
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><numberList name="ex">2 3</numberList></moduleAttributes>
@@ -408,17 +427,18 @@ describe("copy and copyWithState @group3", () => {
 <module name="m1" copy="$m"/>
 <module name="mw" copyWithState="$m1" ex="5 7 11 13 17"/>
 `);
-        expect((await doc.sv("mw.picks")).text).eq(
-            (await doc.sv("m1.picks")).text,
-        );
-        expect(
-            doc
-                .diagnostics()
-                .warnings.filter((w: any) => w.code === "doenet-w0186")
-                .map((w: any) => w.args.attribute),
-        ).eqls(["ex"]);
-        expect(doc.diagnostics().errors).eqls([]);
-    });
+            expect((await doc.sv("mw.picks")).text).eq(
+                (await doc.sv("m1.picks")).text,
+            );
+            expect(
+                doc
+                    .diagnostics()
+                    .warnings.filter((w: any) => w.code === "doenet-w0186")
+                    .map((w: any) => w.args.attribute),
+            ).eqls(["ex"]);
+            expect(doc.diagnostics().errors).eqls([]);
+        },
+    );
 
     for (const { list, type, written, given } of [
         {
@@ -638,31 +658,35 @@ describe("copy and copyWithState @group3", () => {
         );
     }
 
-    it("copyWithState of a container keeps the draws of a copy inside it of a source inside it", async () => {
-        for (const variant of [1, 2, 3]) {
-            const doc = await loaded(
-                `
+    it(
+        "copyWithState of a container keeps the draws of a copy inside it of a source inside it",
+        { tags: principle("COPIES-1.3") },
+        async () => {
+            for (const variant of [1, 2, 3]) {
+                const doc = await loaded(
+                    `
 <group name="g">
   <p name="ps"><selectFromSequence name="s" to="1000000" numToSelect="3"/></p>
   <p name="pc"><selectFromSequence copy="$s"/></p>
 </group>
 <group name="g2" copyWithState="$g"/>
 `,
-                variant,
-            );
-            const values: string[] = [];
-            for (const name of ["g.ps", "g.pc", "g2.ps", "g2.pc"]) {
-                values.push((await doc.sv(name)).text);
+                    variant,
+                );
+                const values: string[] = [];
+                for (const name of ["g.ps", "g.pc", "g2.ps", "g2.pc"]) {
+                    values.push((await doc.sv(name)).text);
+                }
+                expect(values[1], `variant ${variant}`).not.eq(values[0]);
+                expect(values[2], `variant ${variant}`).eq(values[0]);
+                expect(values[3], `variant ${variant}`).eq(values[1]);
             }
-            expect(values[1], `variant ${variant}`).not.eq(values[0]);
-            expect(values[2], `variant ${variant}`).eq(values[0]);
-            expect(values[3], `variant ${variant}`).eq(values[1]);
-        }
-    });
+        },
+    );
 
     it(
         "each copy of a module draws its own values",
-        { tags: principle("PLACEMENT-1.3") },
+        { tags: principle("PLACEMENT-1.3", "COPIES-1.1") },
         async () => {
             const doc = await loaded(`
 <setup>
@@ -680,8 +704,11 @@ describe("copy and copyWithState @group3", () => {
         },
     );
 
-    it("a copy of a copyWithState starts as its source was written, through a reload", async () => {
-        const doc = await loaded(`
+    it(
+        "a copy of a copyWithState starts as its source was written, through a reload",
+        { tags: principle("COPIES-1.1") },
+        async () => {
+            const doc = await loaded(`
 <mathInput name="mi" prefill="1"/>
 <graph><point name="P">(1,2)</point></graph>
 <booleanInput name="show"/>
@@ -692,33 +719,34 @@ describe("copy and copyWithState @group3", () => {
   <graph><point name="Pw" copyWithState="$P"/><point name="Pc" copy="$Pw"/></graph>
 </conditionalContent>
 `);
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await doc.resolve("mi"),
-            core: doc.core,
-        });
-        await movePoint({
-            componentIdx: await doc.resolve("P"),
-            x: 7,
-            y: 8,
-            core: doc.core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await doc.resolve("show"),
-            core: doc.core,
-        });
-        async function check() {
-            expect((await doc.sv("w")).value.tree).eq(5);
-            expect((await doc.sv("c")).value.tree).eq(1);
-            expect((await doc.sv("ww")).value.tree).eq(5);
-            expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([7, 8]);
-            expect((await doc.sv("Pc")).xs.map((x) => x.tree)).eqls([1, 2]);
-        }
-        await check();
-        await doc.reload();
-        await check();
-    });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await doc.resolve("mi"),
+                core: doc.core,
+            });
+            await movePoint({
+                componentIdx: await doc.resolve("P"),
+                x: 7,
+                y: 8,
+                core: doc.core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await doc.resolve("show"),
+                core: doc.core,
+            });
+            async function check() {
+                expect((await doc.sv("w")).value.tree).eq(5);
+                expect((await doc.sv("c")).value.tree).eq(1);
+                expect((await doc.sv("ww")).value.tree).eq(5);
+                expect((await doc.sv("Pw")).xs.map((x) => x.tree)).eqls([7, 8]);
+                expect((await doc.sv("Pc")).xs.map((x) => x.tree)).eqls([1, 2]);
+            }
+            await check();
+            await doc.reload();
+            await check();
+        },
+    );
 
     it("a copy of an extend does not take a reader's write to a literal attribute", async () => {
         const doc = await loaded(`
@@ -868,8 +896,11 @@ ${repeat}
         });
     }
 
-    it("a copy of an extend of an input starts at the prefill", async () => {
-        const doc = await loaded(`
+    it(
+        "a copy of an extend of an input starts at the prefill",
+        { tags: principle("COPIES-1.1") },
+        async () => {
+            const doc = await loaded(`
 <mathInput name="mi" prefill="1"/>
 <mathInput extend="$mi" name="e"/>
 <booleanInput name="show"/>
@@ -878,23 +909,24 @@ ${repeat}
   <mathInput name="w" copyWithState="$e"/>
 </conditionalContent>
 `);
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await doc.resolve("mi"),
-            core: doc.core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await doc.resolve("show"),
-            core: doc.core,
-        });
-        expect((await doc.sv("e")).value.tree).eq(5);
-        expect((await doc.sv("c")).value.tree).eq(1);
-        expect((await doc.sv("w")).value.tree).eq(5);
-        await doc.reload();
-        expect((await doc.sv("c")).value.tree).eq(1);
-        expect((await doc.sv("w")).value.tree).eq(5);
-    });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await doc.resolve("mi"),
+                core: doc.core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await doc.resolve("show"),
+                core: doc.core,
+            });
+            expect((await doc.sv("e")).value.tree).eq(5);
+            expect((await doc.sv("c")).value.tree).eq(1);
+            expect((await doc.sv("w")).value.tree).eq(5);
+            await doc.reload();
+            expect((await doc.sv("c")).value.tree).eq(1);
+            expect((await doc.sv("w")).value.tree).eq(5);
+        },
+    );
 
     it(
         "a copy of a property or a list entry keeps the value it was made with through a reload",
@@ -943,8 +975,11 @@ ${repeat}
         `<repeat name="r" for="1 2" valueName="v">`,
     ]) {
         const tag = repeat.split(" ")[0].slice(1);
-        it(`${tag}: a copy starts at the prefill and draws its own values; copyWithState keeps both`, async () => {
-            const doc = await loaded(`
+        it(
+            `${tag}: a copy starts at the prefill and draws its own values; copyWithState keeps both`,
+            { tags: principle("COPIES-1.1", "COPIES-1.2", "COPIES-1.3") },
+            async () => {
+                const doc = await loaded(`
 ${repeat}
   <mathInput name="mi" prefill="1"/>
   <p name="s"><selectFromSequence to="1000000" numToSelect="3"/></p>
@@ -956,37 +991,38 @@ ${repeat}
   <${tag} name="rw" copyWithState="$r"/>
 </conditionalContent>
 `);
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await doc.resolve("r[1].mi"),
-                core: doc.core,
-            });
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await doc.resolve("show"),
-                core: doc.core,
-            });
-            async function check() {
-                for (const i of [1, 2]) {
-                    const s = (await doc.sv(`r[${i}].s`)).text;
-                    expect((await doc.sv(`rc[${i}].s`)).text).not.eq(s);
-                    expect((await doc.sv(`rw[${i}].s`)).text).eq(s);
-                    // a reference to the value resolves in each iteration
-                    for (const r of ["r", "rc", "rw"]) {
-                        expect(
-                            (await doc.sv(`${r}[${i}].Q`)).xs.map(
-                                (x: any) => x.tree,
-                            ),
-                        ).eqls([i, 0]);
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await doc.resolve("r[1].mi"),
+                    core: doc.core,
+                });
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await doc.resolve("show"),
+                    core: doc.core,
+                });
+                async function check() {
+                    for (const i of [1, 2]) {
+                        const s = (await doc.sv(`r[${i}].s`)).text;
+                        expect((await doc.sv(`rc[${i}].s`)).text).not.eq(s);
+                        expect((await doc.sv(`rw[${i}].s`)).text).eq(s);
+                        // a reference to the value resolves in each iteration
+                        for (const r of ["r", "rc", "rw"]) {
+                            expect(
+                                (await doc.sv(`${r}[${i}].Q`)).xs.map(
+                                    (x: any) => x.tree,
+                                ),
+                            ).eqls([i, 0]);
+                        }
                     }
+                    expect((await doc.sv("rc[1].mi")).value.tree).eq(1);
+                    expect((await doc.sv("rw[1].mi")).value.tree).eq(5);
                 }
-                expect((await doc.sv("rc[1].mi")).value.tree).eq(1);
-                expect((await doc.sv("rw[1].mi")).value.tree).eq(5);
-            }
-            await check();
-            await doc.reload();
-            await check();
-        });
+                await check();
+                await doc.reload();
+                await check();
+            },
+        );
     }
 
     it("copyWithState of a module: a module attribute reaching a choice through another component keeps the carried choices", async () => {
@@ -1082,8 +1118,11 @@ ${repeat}
         },
     );
 
-    it("a copy of a copyWithState of a module chooses again from the module attribute written on it", async () => {
-        const doc = await loaded(`
+    it(
+        "a copy of a copyWithState of a module chooses again from the module attribute written on it",
+        { tags: principle("COPIES-1.1") },
+        async () => {
+            const doc = await loaded(`
 <setup>
   <module name="m">
     <moduleAttributes><integer name="k">2</integer></moduleAttributes>
@@ -1098,18 +1137,23 @@ ${repeat}
 <module name="mww" copyWithState="$mw"/>
 <module name="mcww" copy="$mww" k="5"/>
 `);
-        async function check() {
-            const source = (await doc.sv("m1.picks")).text;
-            expect(source.split(", ").length).eq(2);
-            expect((await doc.sv("mw.picks")).text).eq(source);
-            expect((await doc.sv("mww.picks")).text).eq(source);
-            expect((await doc.sv("mc.picks")).text.split(", ").length).eq(6);
-            expect((await doc.sv("mcww.picks")).text.split(", ").length).eq(5);
-        }
-        await check();
-        await doc.reload();
-        await check();
-    });
+            async function check() {
+                const source = (await doc.sv("m1.picks")).text;
+                expect(source.split(", ").length).eq(2);
+                expect((await doc.sv("mw.picks")).text).eq(source);
+                expect((await doc.sv("mww.picks")).text).eq(source);
+                expect((await doc.sv("mc.picks")).text.split(", ").length).eq(
+                    6,
+                );
+                expect((await doc.sv("mcww.picks")).text.split(", ").length).eq(
+                    5,
+                );
+            }
+            await check();
+            await doc.reload();
+            await check();
+        },
+    );
 
     it("a copy of an extend of a copyWithState of a module chooses again from the module attribute written on it", async () => {
         // The extend reads the module's frozen choice attribute from what it

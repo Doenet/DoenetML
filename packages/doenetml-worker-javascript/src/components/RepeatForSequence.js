@@ -441,7 +441,7 @@ export default class RepeatForSequence extends CompositeComponent {
         const valueComponentIndices = aliasResult.valueComponentIndices;
 
         // only for a `copyWithState`: a `copy` makes its iterations as
-        // written, with its own random choices (D33)
+        // written, with its own random choices (COPIES-1.1)
         if (
             component.unlinkedCopySource &&
             !component.unlinkedCopyWithoutReaderState &&

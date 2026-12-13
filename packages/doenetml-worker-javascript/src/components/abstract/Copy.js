@@ -210,7 +210,7 @@ export default class Copy extends CompositeComponent {
         };
         // Set for `copyWithState`: an unlinked copy that also carries its
         // source's reader state and random choices (COPIES-1.2, COPIES-1.3). A `copy`
-        // carries neither: it is its source's DoenetML pasted (COPIES-1.1, D33).
+        // carries neither: it is its source's DoenetML pasted (COPIES-1.1).
         attributes._copyWithState = {
             createPrimitiveOfType: "boolean",
             createStateVariable: "copyWithState",
@@ -2183,7 +2183,7 @@ export default class Copy extends CompositeComponent {
         // the value it was made with (COPIES-1.5). It still keeps what decided
         // what it made (`madeFrom`), so a reload makes it from the same
         // case; its other components save their own state, as written
-        // content's do (D33).
+        // content's do (COPIES-1.1).
         const withState =
             unlinked && (await component.stateValues.copyWithState);
         const snapshotOf = (replacements) =>
@@ -3153,7 +3153,7 @@ export default class Copy extends CompositeComponent {
                           copyAll: !link,
                           componentSourceAttributesToIgnore: ["labelIsName"],
                           // the source's DoenetML, and, for `copyWithState`,
-                          // its reader state and random choices (D33)
+                          // its reader state and random choices (COPIES-1.2)
                           copyVariants: withState,
                           copyPrimaryEssentialIfShadow: !link,
                           copyEssentialStateIfShadow: withState,
@@ -3183,7 +3183,7 @@ export default class Copy extends CompositeComponent {
                 });
             }
             // An unlinked copy is its source's DoenetML pasted, whose
-            // references keep the referents they have in the source (D1).
+            // references keep the referents they have in the source (COPIES-1.6).
             let res = createNewComponentIndices(
                 serializedReplacements,
                 nComponents,
@@ -3330,7 +3330,7 @@ export default class Copy extends CompositeComponent {
              * DoenetML does not give the tag extended: an `extend` or a
              * `copyWithState` of a tag that can only be copied (ANSWERS-2.2), then
              * what an extend would change (D32), or what a `copyWithState`
-             * would change of the choices it carries (D33).
+             * would change of the choices it carries (COPIES-1.3).
              */
             async function extendOrCopyWithStateErrors() {
                 if (!link && !withState) {
@@ -5937,7 +5937,7 @@ export async function replacementFromProp({
                                             stateIdInfo,
                                             undefined,
                                             // pasted from the source, its references keep the
-                                            // referents they have there (D1)
+                                            // referents they have there (COPIES-1.6)
                                             { keepReferents: true },
                                         );
                                         nComponents = res.nComponents;
@@ -6027,7 +6027,7 @@ export async function replacementFromProp({
                                 stateIdInfo,
                                 undefined,
                                 // pasted from the list, its references keep
-                                // the referents they have there (D1)
+                                // the referents they have there (COPIES-1.6)
                                 { keepReferents: true },
                             );
                             nComponents = res.nComponents;
@@ -6384,7 +6384,7 @@ export async function replacementFromProp({
                                                 stateIdInfo,
                                                 undefined,
                                                 // pasted from the source, its references keep the
-                                                // referents they have there (D1)
+                                                // referents they have there (COPIES-1.6)
                                                 { keepReferents: true },
                                             );
                                             nComponents = res.nComponents;
@@ -7088,7 +7088,7 @@ export async function replacementFromProp({
                                     stateIdInfo,
                                     undefined,
                                     // pasted from the source, its references keep the
-                                    // referents they have there (D1)
+                                    // referents they have there (COPIES-1.6)
                                     { keepReferents: true },
                                 );
                                 nComponents = res.nComponents;
@@ -10618,7 +10618,7 @@ export const PARTS_OF_CHOOSING_TAGS = {
  * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (the same component again, sharing that record) and a
  * `copyWithState` (a new one, starting from another submission's record) have
- * no coherent meaning. A `copy` writes it again here (D33).
+ * no coherent meaning. A `copy` writes it again here (COPIES-1.1).
  */
 export const TAGS_ONLY_COPIED = {
     award: "answer",
@@ -10656,7 +10656,7 @@ export function onlyCopiedErrors({ writtenType, how, source }) {
 
 /**
  * Seed the random choices of what a `copy` (`component`) makes of its
- * source, as written content's are, in place of its source's choices (D33,
+ * source, as written content's are, in place of its source's choices (COPIES-1.1,
  * D17). What it makes draws from random number generators of the copy's
  * own (its `sharedParameters`, with which its replacements are made),
  * seeded from the copy's seed (`freshCopySeed`): made from the variant's
@@ -10962,7 +10962,7 @@ async function keepChoicesReachedByModuleAttributes({
 
 /**
  * The errors of a `copyWithState` that writes what decides what its source
- * chooses (D33): an attribute in the class's `attributesDeterminingChoices`,
+ * chooses (COPIES-1.3): an attribute in the class's `attributesDeterminingChoices`,
  * as `numToSelect` on a `<select>`, `doenet-e0068`; or a child added that is
  * one of what the tag chooses from (`choiceChildTypes`), as an `<option>`
  * added to a `<select>`, `doenet-e0069`. Another child, as a `<label>` added

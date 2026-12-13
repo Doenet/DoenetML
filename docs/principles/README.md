@@ -77,7 +77,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
 [inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
-[choices.md](choices.md) the thirteenth and [lists.md](lists.md) the fourteenth:
+[choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth and
+[copies.md](copies.md) the fifteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -198,9 +199,9 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    work. (Through 0.7, `copy` meant `copyWithState`.) Either way the copy is on its own after
    that: changing x no longer changes it. References inside it stay live. Ones that pointed into
    x now point into the copy. Ones that pointed outside x keep their referent, wherever the copy
-   is written (D1, #2397). A child you add inside a copy draws its own random values. On
+   is written (COPIES-1.6, #2397). A child you add inside a copy draws its own random values. On
    `copyWithState`, an attribute that changes what is chosen is an error: use `copy`.
-   (COPIES-1.1 to COPIES-1.4, COPIES-1.3; D33)
+   (COPIES-1.1 to COPIES-1.4)
 6. A copy of a reference pastes what the reference points to. A copy of a property
    (`copy="$P.x"`) has no DoenetML to paste, so it holds the value. (COPIES-2.1, COPIES-1.5)
 7. A copy is independent of what it copied, but not of what that refers to. To start
