@@ -30,7 +30,7 @@ export default class Missing extends InlineComponent {
         // vector or shape holding it alone is missing
         // (`contentNamesNothingDefinition`): an iteration of a `<repeat>`
         // copies `<point>$nothing</point>` with this in it, not a missing
-        // point (D49, #2596).
+        // point (VALUES-2.6, #2596).
         stateVariableDefinitions.namesNothing = {
             returnDependencies: () => ({}),
             definition: () => ({ setValue: { namesNothing: true } }),

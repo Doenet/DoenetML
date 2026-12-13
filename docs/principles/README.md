@@ -75,8 +75,8 @@ in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](type
 second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
-[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth and
-[inheritance.md](inheritance.md) the eleventh:
+[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
+[inheritance.md](inheritance.md) the eleventh and [values.md](values.md) the twelfth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -185,8 +185,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
      name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
      empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (D73). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, D37)
+     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
+     credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -216,7 +216,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
-   (TYPES-1.1)
+   (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
+   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;

@@ -3990,7 +3990,7 @@ describe("Vector Tag Tests @group4", function () {
         await check_items();
     });
 
-    // A written `displacement` comes before the content (D49), with a
+    // A written `displacement` comes before the content (VALUES-2.6), with a
     // warning that the content isn't used.
     it("displacement overrides a point inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4024,7 +4024,7 @@ describe("Vector Tag Tests @group4", function () {
         });
     });
 
-    // A written `displacement` comes before the content (D49), with a
+    // A written `displacement` comes before the content (VALUES-2.6), with a
     // warning that the content isn't used.
     it("displacement overrides a vector inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4160,7 +4160,7 @@ describe("Vector Tag Tests @group4", function () {
     });
 
     // `x`, `y` and `z` come before `displacement`, `xs` and the content,
-    // coordinate by coordinate, as a point's do (D49, D67). A point or
+    // coordinate by coordinate, as a point's do (VALUES-2.6, D67). A point or
     // vector inside, whose number of coordinates isn't known at load, gives
     // no warning.
     it("x and y override a point inside vector", async () => {

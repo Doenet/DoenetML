@@ -12,7 +12,7 @@ sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, ANSWERS-1.3, D58, D68 and
+(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, ANSWERS-1.3, VALUES-1.4, D68 and
 DIAGNOSTICS-2.7.
 
 ## Context

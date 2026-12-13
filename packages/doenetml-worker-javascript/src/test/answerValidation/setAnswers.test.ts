@@ -280,7 +280,7 @@ describe("Set answers @group2", async () => {
         "a set with a blank element is compared by value, its blank equal to nothing (VALUES-1.2)",
         { tags: principle("VALUES-1.2") },
         async () => {
-            // `{x, }` typed is the set `{x, ＿}` (D88: a container with a
+            // `{x, }` typed is the set `{x, ＿}` (VALUES-1.2: a container with a
             // blank entry is compared by value)
             const { enter } = await load(`
 <answer name="a"><mathInput name="mi" />{x}</answer>

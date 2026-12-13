@@ -4824,7 +4824,7 @@ Enter any letter:
     // #2656): before, `$b = 1` was false, which a `<booleanInput>` answer
     // credited for "false".
     it(
-        "a boolean answer whose award holds a type mix compares a blank in its place (VALUES-1.2, D88)",
+        "a boolean answer whose award holds a type mix compares a blank in its place (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -4855,7 +4855,7 @@ Enter any letter:
                 return stateVariables[answerIdx].stateValues.creditAchieved;
             }
 
-            // the mix is a blank, so the award is false, never blank (D88): a
+            // the mix is a blank, so the award is false, never blank (VALUES-1.3): a
             // response of false matches it
             for (const ind of [1, 2, 3]) {
                 expect(await creditFor(ind, false), `a${ind} false`).eq(1);
@@ -4869,8 +4869,8 @@ Enter any letter:
             expect(await creditFor(5, true)).eq(1);
 
             // a `<when>` holding a mix compares a blank: `$b = 1` is false, so
-            // `not ($b = 1)` is true (D88), and the award credits as its
-            // condition says; its response, `$b`, is not blank (D88 item 2)
+            // `not ($b = 1)` is true (VALUES-1.3), and the award credits as its
+            // condition says; its response, `$b`, is not blank (ANSWERS-1.9)
             const a6Idx = await resolvePathToNodeIdx("a6");
             await submitAnswer({ componentIdx: a6Idx, core });
             const stateVariables = await core.returnAllStateVariables(
@@ -4883,12 +4883,12 @@ Enter any letter:
 
     // A credit is a `<number convertBoolean>`, so a blank one counts as 0
     // (VALUES-1.2, #2656): before, a blank counted as true, full credit. A
-    // boolean is never blank, so `not $l[2]` is true, full credit (D88).
+    // boolean is never blank, so `not $l[2]` is true, full credit (VALUES-1.3).
     // The blank is an index past the end of a list, which names nothing now
     // (`$nothing`, which names nothing whatever the document does, is the
     // error in its place, DIAGNOSTICS-2.7).
     it(
-        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, D88)",
+        "a blank credit gives no credit, and a boolean computed from a blank is two-valued (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({

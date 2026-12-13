@@ -69,7 +69,7 @@ export function extractComparableValue({
                 numericalValue: component.stateValues.value,
                 textValue: String(component.stateValues.value),
                 // A number with no value (`NaN`: `<number>x</number>`, or one
-                // made from a missing value) is a blank in comparisons (D10):
+                // made from a missing value) is a blank in comparisons (VALUES-1.2):
                 // it equals nothing and is placed last, as a blank math is.
                 ...numberBlankMark(component.stateValues.value),
             },
@@ -200,7 +200,7 @@ export function extractComparableValue({
  * (`treeContainsBlank`): a math left blank, a math whose text does not parse
  * (`x²`), or one with a blank among other terms (`x + ＿`). It is what
  * `<math>`'s own equality tests when `matchBlanks` is false, and such a math
- * equals nothing, itself and other blanks included (D37 rule 1, D10, VALUES-1.2).
+ * equals nothing, itself and other blanks included (D37 rule 1, VALUES-1.2).
  */
 export function isBlankMath(math) {
     return treeContainsBlank(math.tree);
@@ -216,7 +216,7 @@ function blankMark(math) {
 
 /**
  * `{ blank: true }` for a number that has no value (`NaN`), which is a blank
- * in comparisons (D10), and `{}` otherwise.
+ * in comparisons (VALUES-1.2), and `{}` otherwise.
  */
 export function numberBlankMark(number) {
     return Number.isNaN(number) ? { blank: true } : {};
@@ -270,7 +270,7 @@ function hasRealNumericalValue(value) {
  * and booleans have no numerical value, so they are ordered by their text
  * alone, as before.
  *
- * A blank math (`isBlankMath`), and a number with no value (`NaN`, D10), is
+ * A blank math (`isBlankMath`), and a number with no value (`NaN`, VALUES-1.2), is
  * placed after every other value.
  *
  * Two values are equal (`<indexOf>`, `<tally>`) exactly when this places
@@ -307,7 +307,7 @@ export function compareForOrdering(a, b, numeric) {
  * the `x`); a value with one and a value without one differ (the math `2`
  * and the text `2`); two values without one are compared by their text.
  *
- * A blank math (`isBlankMath`), or a number with no value (`NaN`, D10),
+ * A blank math (`isBlankMath`), or a number with no value (`NaN`, VALUES-1.2),
  * equals nothing, another blank and itself included (D37 rule 1), as `<math>` compares without `matchBlanks`: so
  * `<indexOf target="x²">x² y</indexOf>` is 0 and `<tally>` counts no blank.
  */

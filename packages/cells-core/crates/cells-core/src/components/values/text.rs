@@ -21,7 +21,7 @@ component! {
         ..anchor
     }
     attributes {
-        // Its value when it would be `＿` or empty (D88 items 7, 10).
+        // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
@@ -44,7 +44,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let on_blank = Attrs::of(ctx.record()).valueOnBlank;
     let (mut wiring, value) = plan_value(ctx)?;
     let value = match on_blank {
-        // `valueOnBlank` (D88 items 7 and 10): its text when the value
+        // `valueOnBlank` (VALUES-2.5, VALUES-2.4): its text when the value
         // would be `＿` or empty.
         Some(text) => {
             let id = ctx.intern(&text);

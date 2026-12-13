@@ -271,7 +271,7 @@ impl<'a> Planning<'a> {
             } else {
                 source
             };
-            // `valueOnBlank` (D88 item 7): the value, unless it would be
+            // `valueOnBlank` (VALUES-2.5): the value, unless it would be
             // `＿`. A request writes through as before (INTERACTION-1.1).
             let source = match (def.from, site_attr(d, &sites, "valueOnBlank")) {
                 (PropFrom::Children, Some((si, a)))
@@ -456,7 +456,7 @@ impl<'a> Planning<'a> {
                 self.ar.booleans_in_math = was;
                 match r {
                     // The author's math that doesn't parse is a warning,
-                    // and the value the blank (D88 items 1 and 4).
+                    // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
                     Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
                         self.ar.warn(el.node, error.code(), &error.to_string());
                         Source::constant(crate::program::MISSING)

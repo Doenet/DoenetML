@@ -691,7 +691,7 @@ export default class Award extends BaseComponent {
 
                 // An answer with nothing entered (every response wholly blank,
                 // `Answer.nothingEntered`) earns no credit unless blanks are
-                // matched (D88 item 2). Otherwise an award credits exactly
+                // matched (ANSWERS-1.9). Otherwise an award credits exactly
                 // when its condition is true, the value it shows anywhere
                 // else: `<when>$mi != 1</when>` doesn't credit an empty `mi`,
                 // but credits `x + ＿`, or an empty `mi` beside a filled

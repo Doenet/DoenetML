@@ -171,12 +171,12 @@ describe("A text is never read as a boolean (D68, #2659) @group4", () => {
     ];
     for (const [what, doenetML, message] of blanks) {
         it(
-            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, D88)`,
+            `${what} is a blank with w0203, so the boolean is false (VALUES-1.2, VALUES-1.3)`,
             { tags: [...principle("VALUES-1.2"), "changed"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean is never blank (D88)
+                // a boolean is never blank (VALUES-1.3)
                 expect(await d.stateValue("b", "value")).eq(false);
                 await d.reload();
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
@@ -446,12 +446,12 @@ ${line}
     ];
     for (const [what, doenetML, message] of inContent) {
         it(
-            `${what} is a blank with w0203, naming the property (VALUES-1.2, D88)`,
+            `${what} is a blank with w0203, naming the property (VALUES-1.2)`,
             { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
             async () => {
                 const d = await load(doenetML);
                 expect(d.diagnostics()).eqls([`doenet-w0203: ${message}`]);
-                // a boolean holding a blank is false, never blank (D88)
+                // a boolean holding a blank is false, never blank (VALUES-1.3)
                 expect(
                     (await d.stateValue("x", "valueMissing")) === true ||
                         (await d.text("x")) === "＿" ||
@@ -775,7 +775,7 @@ describe(
         // math's `latex`) as LaTeX, and so does the check.
         it(
             "<number extend> of a LaTeX text reads it as LaTeX",
-            { tags: ["internal"] },
+            { tags: [...principle("VALUES-2.7"), "internal"] },
             async () => {
                 const d = await load(`
 <text name="t" isLatex>\\frac{1}{2}</text><number name="n" extend="$t"/>

@@ -293,7 +293,7 @@ not made yet.
 
 **Exceptions.**
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
-  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.1).
+  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.4).
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
 - **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is
