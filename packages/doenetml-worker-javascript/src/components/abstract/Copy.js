@@ -2022,8 +2022,8 @@ export default class Copy extends CompositeComponent {
             returnCopyReplacementsToHideDefinitions(),
         );
 
-        // A component's own `hide` carries to every reference to it (D9,
-        // D66 decision 1, #246). A reference to a plain component makes a
+        // A component's own `hide` carries to every reference to it (INHERITANCE-2.4,
+        // #246). A reference to a plain component makes a
         // copy of it, which takes its `hide` with its other attributes. A
         // reference to a whole composite (`$g` of a `<group>`, a `<select>`,
         // a `<repeat>`, …), or one that makes a type other than the

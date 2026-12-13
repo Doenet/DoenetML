@@ -144,7 +144,7 @@ answer. "Departs" means a different answer.
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | LISTS-1.1 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
 | LISTS-1.6 | **Departs**: `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4` and `<numberList>3 / 4</numberList>` is `3, NaN, 4`, with no warning. The JavaScript core has the same known violation |
-| D9, D65 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
+| INHERITANCE-2.4, D65 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
 
 The rows of the earlier review not named here or in §2 were not probed
 again. They stand as written there: NAMES-1.1, NAMES-1.5, NAMES-2.1, DIAGNOSTICS-2.3,
@@ -201,7 +201,7 @@ Each is located, so none misleads: `<list>` (D46 part 1), lists in
 brackets and in functions (D82, D81.5), a list target set as a whole
 (ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
 (D73, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
-`<angle extend="$t"/>` (D78.3), `hide` (D9, D65), and everything §4.2 of
+`<angle extend="$t"/>` (D78.3), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
 expression, extends of a select or a conditionalContent).
 
@@ -245,8 +245,9 @@ expression, extends of a select or a conditionalContent).
 - **D70's one rule.** The cells core already reads a missing condition as
   false where it decides something (an award earns no credit); only a
   comparison's own value differs. So D70 is a small change here.
-- **D17, the Tier 3 note in choices.md and D7** stand as the earlier review wrote them: seeding
-  from (seed, stable key) is implemented, and D7 cannot arise.
+- **D17, the Tier 3 note in choices.md and INHERITANCE-1.6** stand as the earlier review wrote them: seeding
+  from (seed, stable key) is implemented, and `fixed` through a reference is checked in one place
+  (its known violation, #3204, is shared with the JavaScript core).
 
 ## 6. Since D85: D86 to D91 and DIAGNOSTICS-1.2
 
@@ -294,7 +295,7 @@ differ from ADR 0046 and ADR 0013 (both amended):
   and before the outermost content not shown (a `<setup>`, a hidden
   element, a case not shown). The core gives them
   (`Document::error_boxes`); the viewer draws them.
-- **D87, style 0.** Style 0 is the page's text, black and white in dark
+- **INHERITANCE-1.5, style 0.** Style 0 is the page's text, black and white in dark
   mode, which no table or palette restyles. It is the default of every
   component but a graphical object (one drawn only in a graph, or one
   that takes a line, marker or fill setting) and what is inside one, so
@@ -363,7 +364,7 @@ No decision needed:
    there.
 5. **Done.** ~~D88's tags (M).~~ `<isBlank>`, `isblank()` on a text,
    `valueOnBlank`, `matchBlanks`.
-6. **Done but one property.** ~~D87 (M).~~ Style 0 as the default of every
+6. **Done but one property.** ~~INHERITANCE-1.5's style 0 (M).~~ Style 0 as the default of every
    non-graphical component, style 1's text color, and a palette that
    restyles from 1; a readable `styleNumber` is left (§6.2).
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
