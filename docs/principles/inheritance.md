@@ -269,8 +269,8 @@ INHERITANCE-2.4, LISTS-1.5, REFERENCES-1.5.
 **Status.** Known violations: #2695 (unstyled text and other components that aren't graphical
 default to style 1, not 0, and a container's style doesn't color its own words), #3214 (a container
 doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>` they are attributes
-the tag doesn't have; a reference to a component with no `styleNumber` written takes the source's
-default style, not the container the reference sits in).
+the tag doesn't have), #3218 (in the JavaScript core, a reference or copy of a component with no
+`styleNumber` written takes the source's default style, not the container it sits in).
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -396,13 +396,15 @@ drags.
 | `<graph><point name="P" fixed>(1,2)</point><point name="Q" copy="$P" fixed="false"/></graph><p>$Q</p>` | shows `[graph] (1, 2)`. Drag `Q` to (3, 4): `[graph] (3, 4)` |
 | `<math name="m" fixed>1</math><text name="t" copy="$m"/><p>$t.fixed</p>` | shows `1 1 true` |
 | `<section hide><text name="t">a</text></section><text copy="$t"/>` | shows `a` |
+| `<text name="t">a</text><group styleNumber="3"><text name="u" copy="$t"/></group><p>$u.styleNumber</p>` | shows `a a 3` |
 
 **Exceptions.** Which of the reader's changes to the source a copy starts from: COPIES-1.2. A
 `copyWithState`: COPIES-1.1. `labelIsName`: INHERITANCE-1.9.
 
 **Related.** COPIES-1.1, COPIES-1.2, INHERITANCE-1.5, INHERITANCE-1.6, ATTRIBUTES-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3218 (in the JavaScript core, a copy of a component with no
+`styleNumber` written takes the source's default style, not the container the copy sits in).
 
 ---
 
