@@ -1616,7 +1616,7 @@ describe("Answer tag tests @group4", async () => {
             expect(diagnosticsByType.warnings[0].message).contain(
                 "Invalid type for answer: bad",
             );
-            // at the `type` attribute (D67 decision 5)
+            // at the `type` attribute (ANSWERS-1.3)
             expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
             expect(diagnosticsByType.warnings[0].position.start.column).eq(14);
             expect(diagnosticsByType.warnings[0].position.end.line).eq(2);
@@ -9597,7 +9597,7 @@ What is the derivative of <function name="f">x^2</function>?
     );
 
     it(
-        "answer label is applied to its one explicit input (D66 decision 2)",
+        "answer label is applied to its one explicit input (ANSWERS-1.7)",
         { tags: ["internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -493,7 +493,7 @@ export async function matchChildrenToChildGroups({
  * (a `<series>` is read by a `<chart>`), matched here only as any component
  * (`_base`) by a parent that takes anything (`<section>`), where it does
  * nothing. Such a tag is placed where no parent uses it: the core warns of it
- * as an invalid child (`doenet-w0107`, D66 decision 4, #1886), also when a
+ * as an invalid child (`doenet-w0107`, DIAGNOSTICS-2.1, #1886), also when a
  * composite (`<group>`, `<repeat>`) put it there.
  *
  * Those tags are the components that render nothing of their own and are

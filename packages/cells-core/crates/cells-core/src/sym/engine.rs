@@ -116,7 +116,7 @@ impl Engine {
         Ok(self.push(e))
     }
 
-    /// The number `text` is, read as math reads text (D66 decision 6:
+    /// The number `text` is, read as math reads text (VALUES-2.8:
     /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
     /// stored nowhere, so a tick may read a text this way as often as it
     /// changes. The missing value for text that is no real number (an

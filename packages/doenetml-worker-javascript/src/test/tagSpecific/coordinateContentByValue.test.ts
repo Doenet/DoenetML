@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * The content of a `<point>` or `<vector>` beside `x`, `y` and `z`, read as
  * its value is, and drags of a vector made from a point or of one
- * dimension (Doenet/DoenetML#2737; VALUES-2.6, D67 decision 6, INTERACTION-1.6,
+ * dimension (Doenet/DoenetML#2737; VALUES-2.6, INTERACTION-1.6,
  * INTERACTION-1.1, DIAGNOSTICS-2.2, LISTS-2.9).
  */
 describe("A point's or vector's content, as its value is @group4", async () => {

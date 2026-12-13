@@ -1,6 +1,6 @@
 /**
  * Which coordinates of a `<point>` or `<vector>` its content gives (VALUES-2.6,
- * D67, VALUES-1.2).
+ * VALUES-1.2).
  *
  * A point's value takes each coordinate from `x`, `y` or `z` first, then
  * from `coords` or a written `xs`, then from its content
@@ -344,7 +344,7 @@ export function contentHoldsMoreThanErrors(children: any[]): boolean {
 
 /**
  * The warning that the content of a `<point>` or `<vector>` isn't used,
- * since its attributes give its whole value (VALUES-2.6, D67): `reason` `coords`,
+ * since its attributes give its whole value (VALUES-2.6): `reason` `coords`,
  * `displacement` or `xs`, the attribute that does, or `coordinates`, for
  * `x`, `y` and `z` giving every coordinate the content would.
  */

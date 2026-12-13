@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 
 /**
  * When one drag writes one value twice, the first write wins, during the
- * drag and on release alike (D65 decision 2, #2257, #1510). For a point,
+ * drag and on release alike (INTERACTION-2.4, #2257, #1510). For a point,
  * that is its first coordinate's.
  */
 describe("A drag that writes one value twice @group3", async () => {

@@ -1,9 +1,9 @@
-# Plan: one `<list>` for every list (LISTS-1.8, NAMES-1.7, LISTS-1.7 to D85)
+# Plan: one `<list>` for every list (LISTS-1.8, NAMES-1.7, LISTS-1.7)
 
 Status: proposed 2026-12-02; steps 1 to 7 done (2026-12-03). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
-(LISTS-1.8, one `<list>` for every list, and `docs/principles/decisions.md`'s
-NAMES-1.7, LISTS-1.7 to D85), which `main` implements from #2708 to #2755. Builds on
+(LISTS-1.8, one `<list>` for every list, and the rules it rests on,
+NAMES-1.7 and LISTS-1.7), which `main` implements from #2708 to #2755. Builds on
 ADR 0041 (every list is a sequence), ADR 0063 (a list over a math value
 is settled late), ADR 0076 (a type is what an author can name) and the
 math entries plan (a `<math>` is always a math).

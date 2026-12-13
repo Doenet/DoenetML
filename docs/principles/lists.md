@@ -205,6 +205,9 @@ in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
 - **Anything else** names nothing: an error at the reference, decided at load, which suggests an
   index in the item's spelling (`$l.x` → `$l[1].x`) or the collection's own (`numItems`). A
   collection reached through a branch or an item (`$cc.r.P`, `$o[1].t.T`) follows the same rule.
+- **Counts:** `numItems` is the one name for how many items a collection has. The older count
+  names (`numComponents`, `numPoints`, `numVectors`, `numValues`, …) name nothing on a `<list>`,
+  and the error suggests `numItems`.
 
 A property of every item will be written as a slice, `$r[:].P`, if authors need it; that keeps a
 name or property after a collection free for the collection's own.
@@ -215,6 +218,7 @@ name or property after a collection free for the collection's own.
 | `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2` |
 | `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
 | `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and an error box; an error at `$l.text` |
+| `<list name="l">1 2 3</list><p>$l.numComponents</p>` | shows `1, 2, 3` and an error box; an error at `$l.numComponents`, suggesting `$l.numItems` |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>` | shows `true` |
 | `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2 2` |
 | `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>` | shows `1, 2 1, 2 true true` |
@@ -226,7 +230,8 @@ reaches what it shows: CHOICES-1.8.
 
 **Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
 
-**Status.** Known violations: #2674 (an error here is a warning, or has no error box), #2652 (`$g.P[1]`
+**Status.** Known violations: #2674 (an error here is a warning, or has no error box: `$l.numComponents`
+is a blank), #2652 (`$g.P[1]`
 through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
 (`<collect fixed|disabled|hide>` gives them to what it collects).
 
@@ -577,6 +582,52 @@ as one item would decide a question not decided yet. As errors, nothing relies o
 **Status.** Known violations: #2847 (these forms are joined, with no error). Open: #2846
 (two-dimensional lists: a `<group>` kept whole as one item).
 
+### LISTS-1.9: an operator on one value, given a list, applies to each entry
+
+**Rule.** An operator that takes one value (`<floor>`, `<ceil>`, `<abs>`, `<round>`, `<sign>`, …),
+given a list, applies to each entry and gives a list of the results, in order, which an index
+reads. Given lists of different lengths where it combines them entry by entry, an operator is an
+error at load when the lengths are known from the DoenetML.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<list name="l">1.5 2.5 -3.2</list><p><floor>$l</floor></p>` | shows `1.5, 2.5, -3.2 1, 2, -4` |
+| `<p><abs><list>-1 2</list></abs></p>` | shows `1, 2` |
+| `<list name="l">1.5 2.5</list><floor name="f">$l</floor><p>$f[2]</p>` | shows `1.5, 2.5 1, 2 2` |
+
+**Exceptions.** A list read where one value is read, as in a `<math>`, is a type mismatch: LISTS-1.7.
+
+**Why.** Applying a function to each entry is what an author means by it, and it saves a repeat
+for every list.
+
+**Related.** LISTS-1.7, LISTS-1.2, LISTS-2.3.
+
+**Status.** Known violations: #1954 (an operator given a list shows nothing, and an index into it
+names nothing).
+
+### LISTS-2.12: `<searchSorted>` and `<indexOf>` give `0` for a target that has no place
+
+**Rule.** `<searchSorted>` gives the place a target would take among the sorted items, and
+`<indexOf>` the place of the target among the items, both counted from 1. A target that has no
+place gives `0`: for `<indexOf>`, one that isn't among the items; for `<searchSorted>`, one that
+takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>` target written in
+the DoenetML that can never have a place is a warning at load, at `target`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>` | shows `3 2` |
+| `<p><searchSorted target="x">1 3 5</searchSorted></p>` | shows `0`, with a warning at `target="x"` |
+| `<p><indexOf target="x">1 3 5</indexOf></p>` | shows `0` |
+
+**Exceptions.** A `<sort>` of a value that takes no part in the ordering: LISTS-2.5.
+
+**Related.** LISTS-2.5, LISTS-1.2.
+
+**Status.** Known violations: #1965 (`<searchSorted>` gives a place past the end for such a
+target, with no warning).
+
 ---
 
 ## List entries
@@ -679,7 +730,8 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
   converter (#2457) rewrites each to a `<list>`, writing `type` only where the default differs, and
   a `<group asList>` sorted, shuffled or indexed as a list to a `<list>`. Until then each acts as a
   `<list>` of its type, with these differences: it keeps `numComponents` (and `numPoints`,
-  `numVectors`, `numValues`, `numIntervals`) beside `numItems`; it reads a `<group>`'s components as
+  `numVectors`, `numValues`, `numIntervals`) beside `numItems`, names that go with the tags
+  (LISTS-2.3); it reads a `<group>`'s components as
   its items, where a `<list>` takes a group of several as one item (PLACEMENT's Tier 3); a
   `<tupleList>` checks that each piece is in brackets. A typed list's own entry brackets
   (`excludeCombinations`, a tuple or interval list) take only `( [ {`. Their tests that pin these

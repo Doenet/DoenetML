@@ -327,7 +327,7 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
         expectRoundTrip(errors);
 
         // A `{…}` block is no longer one of the reasons: it is not part of a
-        // reference (D66 decision 3), so `$x{z}` is `$x` and the text `{z}`,
+        // reference (#2725), so `$x{z}` is `$x` and the text `{z}`,
         // and the brackets after it do not follow the reference at all. The
         // braces and the brackets show on the page, so nothing is reported.
         expect(

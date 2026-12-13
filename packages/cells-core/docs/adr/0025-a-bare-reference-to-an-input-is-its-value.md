@@ -29,9 +29,9 @@ commas; the bridge spliced them with nothing between.
 
 - Deciding the implicit prop by the reference's position (a value where
   the parent reads a value, the component where it takes components), as
-  D11 proposes for every reference. Deferred: this ADR takes REFERENCES-1.3's
+  the principles then proposed for every reference (since settled as VALUES-1.5). Deferred: this ADR takes REFERENCES-1.3's
   declared form, one field in the input's definition, which the docs and
-  a future D11 rule can both read; the position rule can be laid over it.
+  a future such rule can both read; the position rule can be laid over it.
 - Re-planning the referent as the new type for a related-type extend
   (`<number extend="$m"/>` reading the math's text as a number).
   Rejected: an extend of a prop already aliases, and the value is what

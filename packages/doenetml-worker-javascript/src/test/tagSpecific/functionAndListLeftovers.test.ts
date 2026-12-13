@@ -712,7 +712,7 @@ describe("Functions, lists and their leftovers @group4", async () => {
         },
     );
 
-    describe("a vector's `xs`: its displacement's entries as a list (D65 item 10)", () => {
+    describe("a vector's `xs`: its displacement's entries as a list (PROPERTIES-2.1)", () => {
         it(
             "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (PROPERTIES-1.1, LISTS-2.3)",
             {

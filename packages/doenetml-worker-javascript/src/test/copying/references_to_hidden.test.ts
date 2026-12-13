@@ -206,7 +206,7 @@ describe("A reference to a hidden component @group3", async () => {
 
     // A bare reference to an input or an answer is its value (REFERENCES-1.3), a
     // property, and is shown (PROPERTIES-1.1, LISTS-1.5 rule 4); an `extend` of the input
-    // is the input again, and is hidden with it (D65, #2750 item 8).
+    // is the input again, and is hidden with it (INHERITANCE-2.4, #2750 item 8).
     it(
         "a bare reference to a hidden input or answer is shown, and an extend of the input is hidden",
         {

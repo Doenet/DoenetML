@@ -67,7 +67,7 @@ export function applySugar({
      * the copy, which its attributes from its source are not: those children
      * replace the source's content (COPIES-1.10), and a source's `xs` or
      * `coords` with it, so only an attribute written on the copy overrides
-     * them (VALUES-2.6, D67). Only for the components in `serializedComponents`,
+     * them (VALUES-2.6). Only for the components in `serializedComponents`,
      * not what they hold.
      */
     writtenAttributeNames?: string[];

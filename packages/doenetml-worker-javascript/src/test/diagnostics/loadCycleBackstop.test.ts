@@ -78,7 +78,7 @@ describe("A circular dependency at load becomes a located e0005 @group2", () => 
 <section name="s"><p name="p">hi</p></section>`,
                     "$s.sectionNumber",
                 ],
-                // a section's own number reads the same numbering (D56)
+                // a section's own number reads the same numbering (PROPERTIES-1.4)
                 [
                     `$cc.hidden
 <conditionalContent name="cc" hide="$s.ownNumber=1"><p>a</p></conditionalContent>

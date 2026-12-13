@@ -3196,7 +3196,7 @@ describe("Cascade tag tests @group4", async () => {
                 .sectionNumber,
         ).eq("1");
         // the subsection is the section's first, the problem before it a
-        // titled block numbered apart (D66 decision 16)
+        // titled block numbered apart (PROPERTIES-2.2)
         expect(
             stateVariables[await resolvePathToNodeIdx("ss")].stateValues
                 .sectionNumber,
@@ -4141,7 +4141,7 @@ describe("Cascade tag tests @group4", async () => {
                         );
                     }
                     // the example is the section's first titled block, numbered
-                    // apart from its subsections (D66 decision 16)
+                    // apart from its subsections (PROPERTIES-2.2)
                     expect(numbers).eqls(["1.1", "1.2", "1.3", "1", "1.4"]);
                     expect(
                         stateVariables[await resolvePathToNodeIdx("c")]

@@ -516,7 +516,7 @@ export class EssentialValueWriter {
      * update, one value was written with different values by different
      * paths: the writes of one drag disagree, as a whole `<lineSegment
      * endpoints="($x, 1) (2$x, 3)"/>` dragged by (2, 0) asks `x` to be 3 and
-     * 2. The first write wins (D65 decision 2); the update reads this to
+     * 2. The first write wins (INTERACTION-2.4); the update reads this to
      * learn that the move it made is not the one asked for (INTERACTION-1.4, #2781
      * decision 5). Each path is judged by the last value it wrote: a path
      * that writes a whole vector `<math name="P">(0.1, 1)</math>` with its

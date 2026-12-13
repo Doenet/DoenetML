@@ -1328,7 +1328,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // `<point z="7">$Q</point>` shows `(3, 0, 7)` before a drag, as
     // `<point z="7">(3)</point>` does: `Q` gives the first coordinate, `z`
     // the third, and the one in between, which nothing gives, is the
-    // point's own (D67 decision 6). A drag writes to `Q` only the
+    // point's own (VALUES-2.6). A drag writes to `Q` only the
     // coordinate it gives, and keeps the middle one as the point's own, so
     // `Q` keeps its dimension (INTERACTION-1.6).
     it("a drag writes to the source only the coordinates it gives", async () => {

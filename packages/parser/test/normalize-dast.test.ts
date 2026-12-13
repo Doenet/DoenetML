@@ -591,7 +591,7 @@ describe("Normalize dast", async () => {
         ]);
     });
 
-    it("renames submitLabelNoCorrectness to submitLabel (D66 decision 15)", () => {
+    it("renames submitLabelNoCorrectness to submitLabel (#349)", () => {
         // On an answer and on a scored section; where both are written,
         // `submitLabel` is kept and the retired one dropped.
         const source = `<answer submitLabelNoCorrectness="Guess">x</answer><p submitLabelNoCorrectness="Go">y</p><answer submitLabel="Hit it!" submitLabelNoCorrectness="Guess">z</answer>`;

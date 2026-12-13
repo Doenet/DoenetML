@@ -186,7 +186,7 @@ export function spreadListArgumentsAtLoad({
         if (!isOfType("point") && !isOfType("vector") && !isOfType("math")) {
             return;
         }
-        // (a vector's is `xs`, its displacement's entries, D65 item 10:
+        // (a vector's is `xs`, its displacement's entries, PROPERTIES-2.1:
         // `$v.displacement` is one value)
         const property =
             isOfType("point") || isOfType("vector")

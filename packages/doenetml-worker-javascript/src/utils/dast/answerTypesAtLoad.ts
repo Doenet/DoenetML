@@ -421,7 +421,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * An `<answer>`'s `<label>` labels its one input when the input is
-     * written out and has no label of its own (D66 decision 2, #1674), as it
+     * written out and has no label of its own (ANSWERS-1.7, #1674), as it
      * labels an input its sugar adds. The input is marked
      * (`doenetAttributes.labelFromAnswer`, read in `label.ts`). Otherwise the
      * answer's label would not label the input, so a warning
@@ -759,7 +759,7 @@ export function decideAnswerTypesAtLoad({
                 : undefined;
         const writtenValue = writtenRaw?.trim().toLowerCase();
         // `videoWatched` is made by the parser's sugar, which reads it
-        // without case and trimmed (D67 decision 2), as the answer's sugar
+        // without case and trimmed (ANSWERS-1.3), as the answer's sugar
         // does.
         if (writtenValue === "videowatched") {
             continue;
@@ -772,7 +772,7 @@ export function decideAnswerTypesAtLoad({
                 : undefined;
         if (writtenRaw !== undefined && written === undefined) {
             // A `type` that names no type, reported here for every answer,
-            // at the attribute (D67 decision 5, DIAGNOSTICS-2.4). The answer's sugar
+            // at the attribute (ANSWERS-1.3, DIAGNOSTICS-2.4). The answer's sugar
             // reads it as a math and reports nothing more.
             diagnostics.push({
                 ...codedDiagnostic({
@@ -1164,7 +1164,7 @@ export function decideAnswerTypesAtLoad({
                     if (type !== comparedWith.type) {
                         // Its advice resolves a boolean–number mix inside it
                         // too, so that is not also reported (`doenet-w0203`;
-                        // D67 decision 3, `booleanNumberMixAtLoad.ts`).
+                        // ANSWERS-1.3, `booleanNumberMixAtLoad.ts`).
                         component.doenetAttributes = {
                             ...component.doenetAttributes,
                             typeMixReportedAtLoad: true,
@@ -1176,7 +1176,7 @@ export function decideAnswerTypesAtLoad({
                                 args: {
                                     contentType: tag,
                                     // a reference is named by its value
-                                    // (D67 decision 4): "`$ti` gives a
+                                    // (ANSWERS-1.3): "`$ti` gives a
                                     // text"
                                     isReference: referenceAsWritten(component)
                                         ? "true"

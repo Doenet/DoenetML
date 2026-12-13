@@ -9,7 +9,7 @@ vi.mock("hyperformula");
 
 /**
  * Leftovers of #2772 (Doenet/DoenetML#2778): a vector with `x` alone is a
- * vector in the plane, as a point is (VALUES-2.6, D67); what isn't coordinates (an
+ * vector in the plane, as a point is (VALUES-2.6); what isn't coordinates (an
  * array, a set, an interval) is blank wherever it is given, with one
  * `doenet-i0053` at what the author wrote, a warning when written and an
  * info when a value that can change gives it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.4, LISTS-2.9); a blank

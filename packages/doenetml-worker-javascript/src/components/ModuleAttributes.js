@@ -267,7 +267,7 @@ export default class ModuleAttributes extends CompositeComponent {
             // What the earlier sugar made of the original children (a
             // point's `xs` from `(1,2)`) is replaced with them: left, it
             // would read as an attribute the author wrote, which comes
-            // before the new children (a written `xs`, D67).
+            // before the new children (a written `xs`, VALUES-2.6).
             child.attributes = { ...child.attributes };
             for (const attrName of child.doenetAttributes
                 ?.attributesFromSugar ?? []) {

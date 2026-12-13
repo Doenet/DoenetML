@@ -303,7 +303,7 @@ export function returnStandardAnswerAttributes() {
             // the label from the document's own language instead, "Check
             // Work" when correctness is shown and "Submit Response" when it
             // isn't. An authored value is used in both cases, and never
-            // translated (D66 decision 15) — see the note there.
+            // translated (#349) — see the note there.
             defaultValue: "Check Work",
             groupName: "answer-grading",
             description:
@@ -335,7 +335,7 @@ export function returnStandardAnswerAttributes() {
 /**
  * `submitLabel`, with its default in the document's language: "Check Work"
  * when correctness is shown, "Submit Response" when it isn't. One label
- * (D66 decision 15, #349): an authored `submitLabel` is used whether or not
+ * (#349): an authored `submitLabel` is used whether or not
  * correctness is shown. (`submitLabelNoCorrectness` is retired; the parser
  * renames it to `submitLabel` with a deprecation warning.)
  *

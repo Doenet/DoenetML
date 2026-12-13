@@ -742,7 +742,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // In a `<number convertBoolean>`, also a `credit`, every boolean counts
-    // as 1 or 0 (D67 decision 1), compared with a number too, which works
+    // as 1 or 0 (VALUES-1.4), compared with a number too, which works
     // but is hard to read: `doenet-w0208` suggests the plainer form (#2656).
     it(
         "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VALUES-1.2, VALUES-1.3)",
@@ -991,7 +991,7 @@ describe("Booleans and numbers kept apart @group2", () => {
         },
     );
 
-    // D67 decision 1 (#2656 item 2)
+    // VALUES-1.4 (#2656 item 2)
     it(
         "convertBoolean counts every boolean in its expression",
         { tags: [...principle("VALUES-1.4"), "internal"] },

@@ -184,7 +184,7 @@ describe("A <proof> has no number to include @group4", () => {
 });
 
 /**
- * #1886 (D66 decision 4): a tag that only some parents use, placed where it
+ * #1886 (DIAGNOSTICS-2.1): a tag that only some parents use, placed where it
  * is taken only as any component, does nothing, and is an invalid child
  * (`doenet-w0107`), also when a composite put it there.
  */
