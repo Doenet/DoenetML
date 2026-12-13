@@ -31,6 +31,7 @@ const OPAQUE = new Set(["graph", "answer"]);
 /** Elements that show a value: its text, from the props a renderer draws. */
 const VALUES = new Set([
     "math",
+    "matrix",
     "m",
     "me",
     "men",

@@ -295,11 +295,12 @@ isn't recognized as its formula).
 
 ### REFERENCES-1.7: of a child a tag uses only one of, the last written wins
 
-**Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>`, a `<matrix>` one
-`<math>`, an `<award>` one `<when>`. When more than one is written, the last is used. Children
-written inside an `extend` come after the source's (REFERENCES-1.6), so one written there replaces
-the source's: the same rule an author meets writing two directly, not an exception. A `<legend>`
-takes one `<label>` per item, and is not such a child.
+**Rule.** A component uses only one `<label>`, `<title>` or `<shortDescription>` (a `<table>`'s
+and a `<document>`'s `<title>` included), a `<figure>` one `<caption>`, an `<award>` one `<when>`.
+When more than one is written, the last is used. A `<matrix>` uses its last `<math>` too, and warns
+that the others are unused. Children written inside an `extend` come after the source's
+(REFERENCES-1.6), so one written there replaces the source's: the same rule an author meets writing
+two directly, not an exception. A `<legend>` takes one `<label>` per item, and is not such a child.
 
 **Examples.**
 | Written | Result |
@@ -310,13 +311,15 @@ takes one `<label>` per item, and is not such a child.
 | `<graph name="g"><shortDescription>A</shortDescription><shortDescription>B</shortDescription></graph><p>$g.shortDescription</p>` | shows `[graph] B` |
 | `<section name="s"><title>Old</title><p>x</p></section><section name="s2" extend="$s"><title>New</title></section><p>$s.title $s2.title</p>` | shows `x x Old New` |
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi = x</when><when>$mi = y</when></award></answer><p>$a.creditAchieved</p>` | type `y` in `mi`, submit `a`: `[answer] 1` |
-
-**Exceptions.** A second `<math>` in a `<matrix>` is ignored with a warning. A `<table>`'s title and a
-`<figure>`'s caption: open, #3237.
+| `<table name="t"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>` | shows `B 1 B` |
+| `<table name="t"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name="t2" extend="$t"><title>New</title></table><p>$t.title $t2.title</p>` | shows `Old 1 New 1 Old New` |
+| `<figure name="f"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>` | shows `B x B` |
+| `<matrix name="M"><math format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><math format="latex">\begin{bmatrix}5 & 6\\7 & 8\end{bmatrix}</math></matrix>` | shows the matrix `[[5, 6], [7, 8]]`, with a warning at the `<matrix>` (today `w0194`) |
 
 **Related.** REFERENCES-1.6, COPIES-1.10, COPIES-1.11.
 
-**Status.** Open: #3237. Known violations: #2580 (an `<award>` uses its first `<when>`).
+**Status.** Known violations: #2580 (an `<award>` uses its first `<when>`), #3245 (a `<table>`,
+`<figure>` and `<document>` take their first `<title>`/`<caption>`).
 
 ### REFERENCES-1.9: an extend is the same thing again; it can't change what a tag makes
 

@@ -225,7 +225,7 @@ internal id. Known violations: #2588.
 
 ## D25. A table's title and a figure's caption take the first child, not the last
 
-**Folded into REFERENCES-1.7 (of a child a component uses one of, the last written wins). Open: #3237 (a `<table>`'s title and a `<figure>`'s caption, which take the first).** The reasoning is in the issues and PRs that decided and did it.
+**Folded into REFERENCES-1.7 (of a child a component uses one of, the last written wins, including a table's title and a figure's caption). Left: #3245, #2580.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D26. Which type changes may an `extend`, a `copy` or a `copyWithState` make?
 

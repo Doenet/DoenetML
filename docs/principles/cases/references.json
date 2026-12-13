@@ -869,6 +869,81 @@
             }
         },
         {
+            "principle": "REFERENCES-1.7",
+            "name": "of two titles in a table, the last is used",
+            "doenetML": "<table name=\"t\"><title>A</title><title>B</title><tabular><row><cell>1</cell></row></tabular></table><p>$t.title</p>",
+            "expect": {
+                "shows": "B 1 B"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3245",
+                    "reason": "draws B, but `$t.title` is A"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no title is drawn, and no title property"
+                }
+            }
+        },
+        {
+            "principle": "REFERENCES-1.7",
+            "name": "a title written inside a table's extend replaces the source's",
+            "doenetML": "<table name=\"t\"><title>Old</title><tabular><row><cell>1</cell></row></tabular></table><table name=\"t2\" extend=\"$t\"><title>New</title></table><p>$t.title $t2.title</p>",
+            "expect": {
+                "shows": "Old 1 New 1 Old New"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3245",
+                    "reason": "the source's title isn't drawn, the extend draws New after its tabular, and `$t2.title` is Old"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no title is drawn, and no title property"
+                }
+            }
+        },
+        {
+            "principle": "REFERENCES-1.7",
+            "name": "of two captions in a figure, the last is used",
+            "doenetML": "<figure name=\"f\"><caption>A</caption><caption>B</caption><p>x</p></figure><p>$f.caption</p>",
+            "expect": {
+                "shows": "B x B"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3245",
+                    "reason": "draws B, but `$f.caption` is A"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no caption is drawn, and no caption property"
+                }
+            }
+        },
+        {
+            "principle": "REFERENCES-1.7",
+            "name": "of two maths in a matrix, the last is used, with a warning",
+            "doenetML": "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>",
+            "expect": {
+                "shows": "\\begin{bmatrix} 5 & 6 \\ 7 & 8 \\end{bmatrix}",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "code": "doenet-w0194",
+                        "marks": "<matrix name=\"M\"><math format=\"latex\">\\begin{bmatrix}1 & 2\\\\3 & 4\\end{bmatrix}</math><math format=\"latex\">\\begin{bmatrix}5 & 6\\\\7 & 8\\end{bmatrix}</math></matrix>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "both maths are used, as a matrix of two matrices, with no warning"
+                }
+            }
+        },
+        {
             "principle": "REFERENCES-1.9",
             "name": "an attribute that decides a repeat's content is an error on its extend",
             "doenetML": "<p><repeat name=\"r\" for=\"1 2\" valueName=\"v\">$v</repeat></p><p><repeat extend=\"$r\" for=\"3\"/></p>",
