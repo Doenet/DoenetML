@@ -340,9 +340,11 @@ converted to the cells core:
   examples. **The first step is done by #2574** (closing #2530): every `doenet-example`,
   `doenet-editor`, `doenet-editor-horiz` and `doenet-viewer` block (1,823) loads through the core
   in CI (`W/test/docsExamples/`), and fails on a throw or an error-level diagnostic. An example
-  that shows an error on purpose carries `expect-error` after its language, and a known core bug
-  is listed in `knownFailures.ts` (empty today). Annotations that assert values are still to
-  come.
+  that shows an error on purpose carries `expect-error` after its language. Since step 1 of
+  #3250, each example runs on the cells core too, through `HeadlessCore`, which also reads its
+  flat DAST; a known core bug is listed per core in `knownFailures/js.ts` and
+  `knownFailures/cells.ts`, keyed by file and a hash of the example's source. Annotations that
+  assert values are still to come (#3250).
 - **`docs/PR_REVIEW_GUIDELINES.md`.** Add a "Principles" section. Proposed text:
   1. Does the change alter behavior covered by a principle id? The PR names the id. A Tier 1
      change needs a maintainer decision and a changeset.

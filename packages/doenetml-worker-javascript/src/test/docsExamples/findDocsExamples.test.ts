@@ -3,13 +3,15 @@ import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
     docsFiles,
+    exampleKey,
     exampleName,
     examplesInFiles,
     examplesOfShard,
     findDocsExamples,
+    KNOWN_FAILURES,
     loadDocsExample,
+    loadDocsExampleOnCells,
 } from "./docsExamples";
-import { KNOWN_FAILURES } from "./knownFailures";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -142,10 +144,52 @@ describe("Finding the docs examples @docsExamples", () => {
         expect([...inTestFiles].sort()).eqls([...all].sort());
     });
 
+    it.skipIf(process.env.DOENET_TEST_CORE === "rust")(
+        "on the cells core, an example fails with an error unless marked, and when marked without one",
+        async () => {
+            const example = (source: string, meta: string[] = []) => ({
+                file: "f.mdx",
+                line: 1,
+                lang: "doenet-example",
+                meta,
+                source,
+            });
+            await expect(
+                loadDocsExampleOnCells(example("<foo />")),
+            ).rejects.toThrow("f.mdx:1 (`doenet-example`) has an error");
+            await loadDocsExampleOnCells(example("<foo />", ["expect-error"]));
+            await loadDocsExampleOnCells(example("<p>hi</p>"));
+            await expect(
+                loadDocsExampleOnCells(example("<p>hi</p>", ["expect-error"])),
+            ).rejects.toThrow("marked `expect-error` but has no error");
+        },
+    );
+
+    it("an example's key is its file and the hash of its source, not its line", () => {
+        const example = (line: number, source: string) => ({
+            file: "f.mdx",
+            line,
+            lang: "doenet-example",
+            meta: [],
+            source,
+        });
+        expect(exampleKey(example(1, "<p>one</p>"))).toMatch(
+            /^f\.mdx#[0-9a-f]{10}$/,
+        );
+        expect(exampleKey(example(1, "<p>one</p>"))).toBe(
+            exampleKey(example(20, "<p>one</p>")),
+        );
+        expect(exampleKey(example(1, "<p>one</p>"))).not.toBe(
+            exampleKey(example(1, "<p>two</p>")),
+        );
+    });
+
     it("every known failure is a docs example", () => {
-        const all = new Set(examplesInFiles(docsFiles()).map(exampleName));
-        for (const name of Object.keys(KNOWN_FAILURES)) {
-            expect(all.has(name), name).toBe(true);
+        const all = new Set(examplesInFiles(docsFiles()).map(exampleKey));
+        for (const [core, list] of Object.entries(KNOWN_FAILURES)) {
+            for (const key of Object.keys(list)) {
+                expect(all.has(key), `${core}: ${key}`).toBe(true);
+            }
         }
     });
 });
