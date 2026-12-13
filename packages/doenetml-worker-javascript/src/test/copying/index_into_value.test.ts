@@ -1096,7 +1096,7 @@ describe("An index into an entry of a list @group4", async () => {
 });
 
 describe("An index into a pick that is a number or a text (#2478) @group4", async () => {
-    // A one-pick chooser stands for its pick (D72): `$s` is the number or
+    // A one-pick chooser stands for its pick (CHOICES-1.8): `$s` is the number or
     // text, and `$s[1]` is an index into it. (It was `$s[1][1]`, when `$s[1]`
     // was the pick.)
     it("names nothing, reported as an index into a scalar, for every selector and sampler", async () => {

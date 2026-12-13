@@ -221,7 +221,7 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "a conditionalContent or a one-pick chooser has no numItems (D72)",
+        "a conditionalContent or a one-pick chooser has no numItems (CHOICES-1.8)",
         { tags: principle("LISTS-2.2") },
         async () => {
             // It shows one thing, and is not a collection: `numItems` names
@@ -364,7 +364,7 @@ describe("A collection's own properties @group4", () => {
             });
             // Before: the items' `numItems` (a blank, `doenet-w0104`) and each
             // item's `fixed`, except where the collection was built as a list.
-            // A `<conditionalContent>` is not a collection (D72): `gcc` holds
+            // A `<conditionalContent>` is not a collection (CHOICES-1.8): `gcc` holds
             // the point it shows, which has no `numItems`.
             const expected = {
                 p1: "2",
@@ -532,7 +532,7 @@ describe("A collection's own properties @group4", () => {
                 p2: "false false false false false false",
                 p3: "false false false false false",
                 // an item's own, by index (a `<conditionalContent>` has no
-                // items: `$cc[1]` is the point's first coordinate, D72)
+                // items: `$cc[1]` is the point's first coordinate, CHOICES-1.8)
                 p4: "true true true true",
             };
             expect(lists.texts).toEqual(expected);

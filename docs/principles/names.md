@@ -97,7 +97,7 @@ Sub-rules. All three are Tier 2: they rarely matter, but they keep the rule tota
   - **Names in a `case` or `else`, or in the options of a one-pick select, are visible** when
     every branch declares them with the same type. If a branch lacks the name, the reference
     names nothing (a blank, VALUES-1.2), with a warning. If the types differ, it is an error, bare or
-    on a tag (CHOICES-1.5; D13, D22). Branches of one choice don't make a name ambiguous.
+    on a tag (CHOICES-1.5). Branches of one choice don't make a name ambiguous.
   - Done by #2451: `Ref::Branches` in the resolver merges the same name in sibling branches
     into one entry, and an `x` beside the container still makes it ambiguous.
 

@@ -173,7 +173,7 @@ const CHILDREN_INVISIBLE_TO_THEIR_GRANDPARENTS: [&str; 3] =
 /// and a `<select>` with one pick (`numToSelect` written as `1`, or left out) shows one of its `<option>`s.
 /// The names declared in those branches are visible outside the container, as a `<group>`'s are,
 /// and the same name declared in several branches is not ambiguous, since only one branch is active
-/// (D13, D22). See [`Ref::Branches`].
+/// (CHOICES-1.5). See [`Ref::Branches`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub(super) enum BranchContainerKind {
     ConditionalContent,
@@ -657,7 +657,7 @@ impl Resolver {
 
                 loop {
                     // A `<conditionalContent>` or a one-pick `<select>` is not a collection
-                    // (D72): it stands for what it shows, its one replacement (the `<group>` of
+                    // (CHOICES-1.8): it stands for what it shows, its one replacement (the `<group>` of
                     // the case or the pick), and an index after it passes to that, whatever
                     // the index. With nothing shown (or not expanded yet) the index stays here,
                     // for the worker to decide.

@@ -582,9 +582,9 @@ describe.skipIf(!wasmAvailable)(
         //
         // A name declared in the cases of a `<conditionalContent>` or the
         // options of a one-pick `<select>` is visible outside the container
-        // when every branch declares it with the same tag (D13, D22, issue
+        // when every branch declares it with the same tag (CHOICES-1.5, issue
         // #2455). Otherwise it is an error at load (`doenet-e0093` /
-        // `doenet-e0094`, D74), and autocomplete leaves it out.
+        // `doenet-e0094`, CHOICES-1.5), and autocomplete leaves it out.
 
         /** Labels `$` completion offers at the end of `source`. */
         async function refNameLabels(source: string) {
@@ -694,7 +694,7 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).not.toContain("x");
         });
 
-        it("offers a name branches declare as collections of one item type, of different tags (D74 amendment)", async () => {
+        it("offers a name branches declare as collections of one item type, of different tags (CHOICES-1.5)", async () => {
             const repeatOf = (tag: string) =>
                 `<repeat name="x" for="1 2" valueName="v"><${tag}>$v</${tag}></repeat>`;
             const selectOf = (tag: string) =>
@@ -1593,7 +1593,7 @@ describe.skipIf(!wasmAvailable)(
             expect(single?.node?.name).toBe("point");
         });
 
-        it("offers no name after an index into a one-shown thing (D72)", async () => {
+        it("offers no name after an index into a one-shown thing (CHOICES-1.8)", async () => {
             // An index after a `<conditionalContent>` or a one-pick
             // `<select>` reaches into what the branch shown holds, not the
             // branch: `$cc[1].x` is not the case's `x` (runtime `w0100`).
@@ -1800,7 +1800,7 @@ describe.skipIf(!wasmAvailable)(
 
             // $sel[1]. of a select that picks one offers nothing: the index
             // reaches into what the pick holds, a `<math>`, not the option
-            // (D72), so `$sel[1].a` names nothing.
+            // (CHOICES-1.8), so `$sel[1].a` names nothing.
             {
                 const source = `<select name="sel"><option><math name="a">1</math></option><option><math name="a">2</math></option></select>\n$sel[1].`;
                 const { completer } = await createCompleterWithAdapter(source, {

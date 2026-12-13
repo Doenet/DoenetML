@@ -22,7 +22,7 @@ export async function childOfInstance(
  * made: an iteration of a repeat, a pick of a `<select>`, or the case a
  * `<conditionalContent>` shows (`position` 1). An index after a
  * `<conditionalContent>` or a one-pick `<select>` reaches into what it shows
- * (D72), so no reference names the case or the pick itself; a test reaches
+ * (CHOICES-1.8), so no reference names the case or the pick itself; a test reaches
  * one this way. `-1` if there is none.
  */
 export async function instanceOf(

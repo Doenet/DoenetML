@@ -113,7 +113,7 @@
  * - a reference to the components in its index (`$i` in `$l[$i]`), which it
  *   reads to know what it names;
  * - a reference to a name the branches of a `<conditionalContent>` or a
- *   one-pick `<select>` declare (`$x`, `$cc.x`, D22), which the resolver
+ *   one-pick `<select>` declare (`$x`, `$cc.x`, CHOICES-1.5), which the resolver
  *   leaves for the container to resolve, to what the name names in each
  *   branch (`branchReads`, from the type check), read as above, as any of
  *   them may be shown, and to what decides which is shown (the `condition`

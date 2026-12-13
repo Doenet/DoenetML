@@ -165,8 +165,8 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
         { tags: principle("CHOICES-2.5") },
         async () => {
             // A selection that can't be made as written is an error, wherever
-            // its parameters come from (D39). (One from an input is an error
-            // for that, D39, CHOICES-2.1.) A sampler's stays a warning or an info.
+            // its parameters come from (CHOICES-2.5). (One from an input is an error
+            // for that, CHOICES-2.1.) A sampler's stays a warning or an info.
             const { diagnostics } = await setup(`
 <selectRandomNumbers type="gaussian" standardDeviation="-1"/>
 <selectFromSequence name="sd" from="-1" to="-1"/>

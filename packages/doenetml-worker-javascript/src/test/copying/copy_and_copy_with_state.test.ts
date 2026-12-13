@@ -1060,7 +1060,7 @@ ${repeat}
         { tags: principle("CHOICES-2.6") },
         async () => {
             // A point's coordinate isn't a form the load-time check can
-            // analyse, so a selection can't read one (D39, CHOICES-2.6): the select
+            // analyse, so a selection can't read one (CHOICES-2.6): the select
             // is an error in every instance of the module, and has no choices
             // to carry.
             const doc = await loaded(`

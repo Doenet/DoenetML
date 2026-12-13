@@ -1,6 +1,6 @@
 /**
  * Names declared in the branches of a branch container, as seen from outside
- * it (D13, D22; issue #2455).
+ * it (CHOICES-1.5; issue #2455).
  *
  * A `<conditionalContent>` shows one of its `<case>`s or its `<else>`, and a
  * `<select>` that picks one shows one of its `<option>`s. The names declared
@@ -15,9 +15,9 @@
  * same-tag rule (`branchDeclaration` in
  * `doenetml-worker-javascript/src/utils/dast/typeChangeAtLoad.ts`): every
  * branch must declare it, once, with the same tag, and collections with
- * the same item type, whatever their tags (D74's amendment). A wrapper is
+ * the same item type, whatever their tags (CHOICES-1.5). A wrapper is
  * compared as what it stands for (LISTS-2.4, `standsFor`): a `<group>` of one
- * component as that component. Otherwise it is an error (D74):
+ * component as that component. Otherwise it is an error (CHOICES-1.5):
  * `doenet-e0093` when a branch lacks it or `doenet-e0094` when the tags or
  * item types differ. This module mirrors that rule on the raw DAST the
  * language server has, so autocomplete offers the names that resolve
@@ -311,7 +311,7 @@ function declarationsBelow(
  * - the declaring elements, one per branch (more for a nested branch
  *   container), when every branch declares the path once and the last
  *   name with the same tag, or as collections of one item type
- *   (`collectionItemType`, D74's amendment), so that the reference
+ *   (`collectionItemType`, CHOICES-1.5), so that the reference
  *   resolves to the active branch's. A wrapper is compared as what it
  *   stands for (`comparedAs`, LISTS-2.4): a `<group>` of one `<math>` beside
  *   a `<math>` declares the name alike, and beside a `<group>` of two
@@ -395,7 +395,7 @@ type Compared = { tag: string; itemType?: string };
 /**
  * Whether declarations compared as `compared` declare a name alike, by the
  * every-branch rule: with one tag, or as collections of one item type
- * whatever their tags (D74's amendment: a `<repeat>` of maths in one
+ * whatever their tags (CHOICES-1.5: a `<repeat>` of maths in one
  * branch and a `<select>` of maths in another), and not as collections
  * whose items are known to be of different types (`doenet-e0094`).
  */
@@ -442,7 +442,7 @@ const NUMBER_CHOOSERS: Record<string, string> = {
 };
 
 /**
- * Whether `element` is a one-shown-thing (D72), as far as what is written
+ * Whether `element` is a one-shown-thing (CHOICES-1.8), as far as what is written
  * says: a `<conditionalContent>`, a `<select>` that picks one
  * (`branchContainerKind`), or a chooser of numbers whose count is left out
  * or written as `1`, not written with `copy` or `extend`.

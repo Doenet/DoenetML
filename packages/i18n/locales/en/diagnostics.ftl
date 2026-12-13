@@ -2058,7 +2058,7 @@ type-change-composite-not-one =
 # that it can name a different written tag, or none, as what is shown
 # changes (D78.1);
 # $branch is then `case` or `option`, and the message suggests a `<list>` made
-# from `$source`, which reads what is shown (D74's amendment). The tags and
+# from `$source`, which reads what is shown (CHOICES-1.5). The tags and
 # `$source` are DoenetML and stay in English.
 type-change-own-type-only = { $makes ->
         [content] { $sourceIs ->
@@ -3049,7 +3049,7 @@ copy-with-state-adds-options =
 # something a reader can change, as an input, an answer, a slider, or
 # something a reader drags or writes to (a `<number>` a dragged point reads).
 # $componentType is the selection's own tag. A selection's parameters must
-# come from the DoenetML, so the selection is an error in every variant (D39,
+# come from the DoenetML, so the selection is an error in every variant (
 # CHOICES-2.1). The tags, attribute names and `indexName` stay in English.
 choice-parameter-reader-changeable =
     { $kind ->
@@ -3107,7 +3107,7 @@ choice-parameter-not-analysable =
 
 # A random selection whose parameter $attribute (an attribute name, which
 # stays in English) isn't a number, or, with $kind "letters", isn't letters,
-# so it can't select as written (D39). $componentType is the tag.
+# so it can't select as written (CHOICES-2.5). $componentType is the tag.
 choice-parameter-not-a-number =
     { $kind ->
         [letters] `<{ $componentType }>` can't select as written: `{ $attribute }` isn't letters.
@@ -3475,11 +3475,11 @@ sort-item-of-several = { $itemKind ->
 # (its `<case>`s and its `<else>`), of a `<select>` that picks one (its
 # `<option>`s), or of the items of a `<repeat>`'s `for` (REPEATS-2.1), where some
 # branch has no component of that name: what it names would change with the
-# branch shown, so it is an error (D74), shown in the reference's place. The
+# branch shown, so it is an error (CHOICES-1.5), shown in the reference's place. The
 # arguments are those of `reference-name-missing-in-branch`, which this
 # replaces. $kind is `property` when $name is a property after a name,
 # $holder, that is a collection in every branch, with different tags
-# (whether or not its item types match; the D74 amendment), and the tag it has
+# (whether or not its item types match; CHOICES-1.5), and the tag it has
 # in that branch, $holderType, which stays in English, has no such property;
 # $branch is then `case`, `else` or `option`.
 
@@ -3509,7 +3509,7 @@ reference-name-missing-in-some-branch = `{ $reference }` can't be used: { $branc
 # `<select>` or the items of a `<repeat>`'s `for` each declare as a
 # collection, where the type of the items of one of them, a `<$tag>` (the
 # value `unknown` when not known), can't be read when the document loads: whether its items
-# are of one type in every branch can't be checked (the D74 amendment). The
+# are of one type in every branch can't be checked (CHOICES-1.5). The
 # reference shows the collection shown. The branch and container arguments
 # are those of `reference-name-missing-in-some-branch`. $remedy is what makes
 # the items readable: `componentType` on the `<collect>` (`componentType`),
@@ -3546,7 +3546,7 @@ reference-name-item-type-unreadable = `{ $reference }`: the type of the items of
 # replaces. $branch is `case`, `option` or `item`. $kind is `items` when each
 # branch declares $name as a collection whose items are of one type, and two
 # of those item types, $firstItemType and $secondItemType, differ (a
-# collection is compared by its item type, not its tag, D74's amendment);
+# collection is compared by its item type, not its tag, CHOICES-1.5);
 # they stay in English. An item type is `iteration` for a `<repeat>` whose
 # iteration isn't one component (LISTS-1.3).
 
@@ -3626,8 +3626,8 @@ reference-property-not-on-component = `{ $reference }` names nothing: a `<{ $com
     }
 
 # An index after a `<conditionalContent>` or a `<select>` that picks one,
-# which reaches into what the case or pick shown holds (D72), where that
-# would mean something different with what is shown (D74): $reason is
+# which reaches into what the case or pick shown holds (CHOICES-1.8), where that
+# would mean something different with what is shown (CHOICES-1.5): $reason is
 # `several` when an option or case holds several components ($ordinals lists
 # the options, or the cases, not the `<else>`, that do, and $withElse is
 # `true` when the `<else>` does too), and `types` when they hold single

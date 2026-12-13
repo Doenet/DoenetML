@@ -153,7 +153,7 @@ describe("one description of a collection at load", () => {
     );
 
     it(
-        "a copy of a one-pick select shows one, and a reference to it names a list as it does (D72 item 5)",
+        "a copy of a one-pick select shows one, and a reference to it names a list as it does (CHOICES-1.8)",
         { tags: [...principle("LISTS-1.3"), "internal"] },
         () => {
             const option = () => tag("option", [tag("mathList", ["1 2"])]);

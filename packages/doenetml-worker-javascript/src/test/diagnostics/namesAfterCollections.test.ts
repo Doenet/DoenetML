@@ -389,7 +389,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p4: "＿",
             p5: "＿",
             p6: "＿",
-            // an index after `dd` reaches into the list it shows (D72)
+            // an index after `dd` reaches into the list it shows (CHOICES-1.8)
             p7: "1",
             i1: "(2, 1)",
             i2: "(2, 3)",
@@ -436,14 +436,14 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p6: "＿",
             p7: "＿",
             // `w` is in one case of the inner conditionalContent only: an
-            // error at load, in the reference's place (D74)
+            // error at load, in the reference's place (CHOICES-1.5)
             p8: "",
             i1: "(2, 1)",
             i2: "(3, 1)",
             i3: "(2, 1)",
         });
         expect(diagnostics.map((d) => d.split(":")[0])).eqls([
-            // a name only some branches declare is left to `e0093` (D74)
+            // a name only some branches declare is left to `e0093` (CHOICES-1.5)
             "error doenet-e0093",
             ...Array(7).fill("warning doenet-w0200"),
         ]);
@@ -480,9 +480,9 @@ describe(
             );
             // `$cc.x` and `$cc[1].x` were each entry's (`1, 3`), with no warning.
             // An index after `cc` now reaches through both conditionalContents
-            // into the list (D72), so `$cc[1].x` is its first entry's.
+            // into the list (CHOICES-1.8), so `$cc[1].x` is its first entry's.
             // `$d1.r.P` and `$d2.r.P` are errors at load, in the reference's
-            // place (D74).
+            // place (CHOICES-1.5).
             expect(texts).eqls({ p1: "＿", p2: "1", p3: "", p4: "", i1: "3" });
             // the suggestion reaches an entry through each container
             expect(
@@ -519,7 +519,7 @@ describe(
             // is a select of several points (a collection, LISTS-1.3) in one case
             // and a one-pick select of a point, which stands for the point
             // (LISTS-1.3, LISTS-2.4), in the other: its type changes with the case
-            // shown, `doenet-e0094` (D74 item 1), as a select of several beside
+            // shown, `doenet-e0094` (CHOICES-1.5), as a select of several beside
             // a `<point>` is. It was `w0200`, as after the collection, from
             // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
             // `r` is a `<repeat>` in one case and a point in the other, as for
@@ -608,7 +608,7 @@ describe(
 <p name="p">$A $B</p><p name="q">$s.P.x $s1.P.x $cc.P.x $cc.x $s.numItems</p>`,
                 ["p", "q"],
             );
-            // A one-pick select has no `numItems` (D72).
+            // A one-pick select has no `numItems` (CHOICES-1.8).
             expect(texts).eqls({ p: "1 5", q: "1 1 5 5 ＿" });
             expect(diagnostics).eqls(["warning doenet-w0104"]);
         });
@@ -716,7 +716,7 @@ describe("Names after collections, round 2 (#2638)", () => {
     it("two indices into an item holding a branch container that holds a list (item 1)", async () => {
         // Before: `$o3[1][1].x` read each point's `x`, `1, 3`, with no
         // warning. An index after an iteration holding a conditionalContent
-        // or a one-pick select passes into what it shows (D72), so these
+        // or a one-pick select passes into what it shows (CHOICES-1.8), so these
         // were `$o3[1][1].x`, `$o3[1][1][1].x`, … with an index for the case.
         const { texts, diagnostics } = await both(
             `<repeat name="o3" for="1 2" valueName="v"><conditionalContent><case condition="true"><pointList>(1,2) (3,4)</pointList></case><else><pointList>(5,6)</pointList></else></conditionalContent></repeat>

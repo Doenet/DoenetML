@@ -475,7 +475,7 @@ export function decideListTypesAtLoad({
                     componentType === "select") &&
                 !path[0].index?.length
             ) {
-                // What a branch shows (`$cc.r`, D74's amendment): the
+                // What a branch shows (`$cc.r`, CHOICES-1.5): the
                 // components of that name in its cases or options, of
                 // which the one shown is read, when every branch holds one
                 // (with no `<else>`, no case may be shown, and the list is
@@ -525,8 +525,8 @@ export function decideListTypesAtLoad({
      * a reference to the name is the error `doenet-e0094`, as the
      * every-branch rule of `typeChangeAtLoad.ts` decides it: a collection
      * (LISTS-1.3, the description's `isCollection`) whose items are all of one
-     * type is "a collection of T" (the D74 amendment), and anything else is
-     * its tag. A wrapper stands for what it holds (LISTS-2.4, D72, the
+     * type is "a collection of T" (CHOICES-1.5), and anything else is
+     * its tag. A wrapper stands for what it holds (LISTS-2.4, CHOICES-1.8, the
      * description's `standsFor`): a `<group>` of one component is that
      * component, and a `<conditionalContent>` or a chooser that picks one,
      * whose every case or option holds one component of one tag, is that

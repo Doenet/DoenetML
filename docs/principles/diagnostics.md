@@ -92,7 +92,8 @@ a hidden component or a case not shown.
   nothing. The author should change it.
 - **Info:** the DoenetML is valid, and with the values it has now, part of it is missing (`＿`) or
   degenerate. The info only explains why, so that the author isn't confused. Nothing needs to
-  change.
+  change. An info may also say that the document's variants aren't unique (some may repeat), and
+  why (#3215, CHOICES-2.10).
 
 A document with a warning has something to fix. A document waiting for its reader has none.
 

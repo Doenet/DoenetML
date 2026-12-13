@@ -518,7 +518,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0048",
         "doenet-e0049",
         "doenet-e0050",
-        // A choice never fails by chance (CHOICES-2.4, D39): when its random draws
+        // A choice never fails by chance (CHOICES-2.4): when its random draws
         // find nothing, a select draws among the valid choices exactly, and
         // whether any exists is decided before it draws.
         "doenet-e0052",
@@ -537,7 +537,7 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-w0065",
         "doenet-e0003",
         // A name that is missing from a branch, or of different types in
-        // two, is an error now (`e0093`, `e0094`, D74): what it named would
+        // two, is an error now (`e0093`, `e0094`, CHOICES-1.5): what it named would
         // change with the branch shown.
         "doenet-w0183",
         "doenet-w0184",

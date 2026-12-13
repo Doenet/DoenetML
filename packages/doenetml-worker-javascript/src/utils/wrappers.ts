@@ -5,7 +5,7 @@
 
 /**
  * What stands for the one component it holds or shows (a `replacement`
- * dependency's `throughOneShown`, ACTIONS-1.4): a `<group>` (LISTS-2.4) and the one-shown-things (D72).
+ * dependency's `throughOneShown`, ACTIONS-1.4): a `<group>` (LISTS-2.4) and the one-shown-things (CHOICES-1.8).
  */
 export const ONE_SHOWN_WRAPPERS = [
     "group",

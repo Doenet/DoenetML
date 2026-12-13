@@ -821,7 +821,7 @@ export function checkNamesAfterCollectionsAtLoad({
      * - one every branch stands for, through the one component each holds
      *   (`$cc.x` of a case holding a list, LISTS-2.4), to which the suggestion
      *   gives one index (`$cc[1].x`): an index after a
-     *   `<conditionalContent>` reaches into what it shows (D72).
+     *   `<conditionalContent>` reaches into what it shows (CHOICES-1.8).
      *
      * `undefined` when no collection is followed by a name or property.
      */
@@ -912,7 +912,7 @@ export function checkNamesAfterCollectionsAtLoad({
                 }
                 // One index, for the collection: a `<conditionalContent>`
                 // or a one-pick `<select>` on the way takes none, as an
-                // index after one reaches into what it shows (D72), and an
+                // index after one reaches into what it shows (CHOICES-1.8), and an
                 // index into the picks or the items is written already
                 // (`afterIndex`).
                 return {
@@ -984,7 +984,7 @@ export function checkNamesAfterCollectionsAtLoad({
             if (collections.every((collection) => collection !== undefined)) {
                 // collections of different tags in different branches,
                 // which the every-branch rule compares by what they hold
-                // (the D74 amendment): a property some of their tags have
+                // (CHOICES-1.5): a property some of their tags have
                 // as their own and others don't (`selectedIndices` of a
                 // `<select>` and a `<repeat>`) is decided by that rule
                 // (`doenet-e0093`)
@@ -1523,7 +1523,7 @@ function withIndex(
 /**
  * Mark each chooser or sampler that picks one with
  * `doenetAttributes.onePick`, which the checks at load and the worker read
- * as it runs (D72): its `numItems` is not its own, and an index after it
+ * as it runs (CHOICES-1.8): its `numItems` is not its own, and an index after it
  * reaches into its pick. One written as a tag picks one by its own
  * `numToSelect` or `numSamples` ({@link isOnePickChooserWritten}); one
  * written with `copy` or `extend` (a `_copy` making it) by its own, or, with

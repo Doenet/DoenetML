@@ -435,7 +435,7 @@ describe("computeContextHelp — resolver-backed takesIndex semantics", () => {
             displayPath: "s[1].t",
             targetElementName: "text",
         });
-        // A `<select>` that picks one is not a collection (D72): `$s[1]`
+        // A `<select>` that picks one is not a collection (CHOICES-1.8): `$s[1]`
         // reaches into what the pick holds, so `.t` is not the option's `t`
         // (`$s.t` is), and no help is given for it.
         expect(await help("")).toEqual({ kind: "none" });

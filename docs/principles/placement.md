@@ -170,7 +170,7 @@ the reader's page at all: it is not drawn, and it can't be found in the page.
 
 ## Left for other families: `extend` and `copy` of repeats, choices and gathering tags
 
-These notes belong to REFERENCES, COPIES, INHERITANCE, LISTS, REPEATS and CHOICES, and stay here
+These notes belong to REFERENCES, COPIES, INHERITANCE, LISTS and REPEATS, and stay here
 until those families are folded. A `<group>`'s and a `<module>`'s rows are PLACEMENT-1.2's and
 PLACEMENT-1.3's.
 
@@ -200,7 +200,7 @@ Evidence:
 
 ---
 
-## Tier 3 candidates (lists, repeats and choices)
+## Tier 3 candidates (lists and repeats)
 
 - **What was built.** Census and type checks: the
   `_repeatValueList` assertions and the guard list in `repeatValueLists.test.ts:836-920`,
@@ -209,31 +209,12 @@ Evidence:
   - `sort.test.ts:1096-1750` checks whether replacements are reused or rebuilt on a reorder,
     including a "more than half moved means rebuild" rule at `:1168`.
   - `compositeCommas.test.tsx:152` pins the exact range array.
-- **Saved-state key formats:** `conditionalcontent_case_state.test.ts:385-478`, and the stateId
-  prefixes in `shuffle`, `sort` and `collect`.
-- **Evaluation order:** `conditionalcontent_case_state.test.ts:188`.
-- **Forms that D13 and D22 ban** (names some branch lacks, or of different types), and the
-  tests that assert a plain `$x` from outside finds nothing. #2281's
-  `conditionalContentSelectInterfaceNames.test.ts` rewrites several of them:
-  - `conditionalcontent.test.ts:272`, `:416`, `:670`, `:865`, `:1030`, `:1064`, `:1139`, `:1213`,
-    `:1306`;
-  - `select.test.ts:357`, `:432`, `:2897`.
-
-  The tests of a non-literal `numToSelect` (`select.test.ts:283`, `:544`) are not in this list:
-  they stay binding (CHOICES-1.1).
-
-  PR #2281 already rewrites these in `conditionalContentSelectInterfaceNames.test.ts`.
-- **Tests that state their own behavior is undesired:** `select.test.ts:2493`, `:2545`, `:2636`,
-  which encode #246.
+- **Saved-state key formats:** the stateId prefixes in `sort` and `collect`.
 - **Known differences between the list and composite forms:** `repeatValueLists.test.ts:177`,
   `repeatPointLists.test.ts:271` (#2229, #2255).
-- **Crash regressions** (`conditionalcontent.test.ts:1651`, `:1721`):
-  keep them only as "loads without error" smoke tests.
 
-## Coverage gaps (lists, repeats and choices)
+## Coverage gaps (lists and repeats)
 
 - Commas in math for repeat, select, collect and sequence.
-- A select or shuffle inside a case, and nested choices: a case inside a case, or a case inside a
-  repeat inside a case.
 - Attributes on a copy of a composite (`condition`, `valueName`).
-- The extend warnings for collect, sort, shuffle, selectFromSequence and conditionalContent.
+- The extend warnings for collect, sort and shuffle.

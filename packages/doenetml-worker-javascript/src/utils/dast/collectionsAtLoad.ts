@@ -11,7 +11,7 @@
  *   (`collectionTagAsWritten`). Which it is comes from the tag as written,
  *   never from how many items it holds. A `<group>` is a wrapper, not a
  *   collection (LISTS-2.4), and a `<conditionalContent>`, or a chooser that
- *   picks one, stands for what it shows (D72);
+ *   picks one, stands for what it shows (CHOICES-1.8);
  * - **its items' kind and type** (D46 part 2): what each item is, as a
  *   `<sort>` or `<shuffle>` reads it (LISTS-2.5: a list or collection in it is
  *   flattened, a wrapper of one stands for it, a wrapper of several is one
@@ -26,7 +26,7 @@
  * It also says whether a reference names a list (`namesList`: a
  * collection, a property holding several values, the value of an input
  * that is a list) and whether a component is a one-shown-thing
- * (`showsOne`, D72), by the one definition of one (`oneShownAtLoad.ts`),
+ * (`showsOne`, CHOICES-1.8), by the one definition of one (`oneShownAtLoad.ts`),
  * and what a wrapper stands for (`standsFor`, LISTS-2.4).
  *
  * Each answer is read from the DoenetML as it is when asked: before the
@@ -315,7 +315,7 @@ export function collectionDescriber({
      * Whether `copy`, a reference, names a list: a collection (LISTS-1.3), or
      * a property holding several values, or a list as one value, or the
      * value of an input that is a list (`<mathInput list>`, REFERENCES-1.3); or,
-     * unless `orShowsOne` is false, a one-shown-thing (D72).
+     * unless `orShowsOne` is false, a one-shown-thing (CHOICES-1.8).
      */
     function namesList(copy: SerializedComponent, orShowsOne = true) {
         const ref: any = copy.extending
@@ -378,7 +378,7 @@ export function collectionDescriber({
     }
 
     /**
-     * Whether `node` is a one-shown-thing (D72 item 5, the one definition:
+     * Whether `node` is a one-shown-thing (CHOICES-1.8, the one definition:
      * `isOneShownThingAtLoad`): a `<conditionalContent>`, or a chooser
      * written to pick one, also with `copy` or `extend` (a `<select
      * copy="$s"/>` of a one-pick `<select>`).
@@ -388,7 +388,7 @@ export function collectionDescriber({
     }
 
     /**
-     * What `node` stands for when it is a wrapper (LISTS-2.4, D72): for a
+     * What `node` stands for when it is a wrapper (LISTS-2.4, CHOICES-1.8): for a
      * `<group>` of one component (`isWrapperOfOneAtLoad`: not counting
      * blank text or a `<setup>`), that component; for a one-shown-thing
      * (`showsOne`), what each of its cases (its `<else>` too) or options
@@ -398,7 +398,7 @@ export function collectionDescriber({
      * wrapper, or is a container: a wrapper of several or of one piece of
      * text, a case or option holding several, or parts copied from
      * elsewhere (`<case copy="$c"/>`), which are not read here. Read by the
-     * every-branch rule (D74 amendment, #2767 item 3), which compares what
+     * every-branch rule (CHOICES-1.5, #2767 item 3), which compares what
      * each branch's name really is.
      */
     function standsFor(

@@ -104,7 +104,7 @@ export class ReplacementDependency extends Dependency {
 
         // As `throughGroupsOfOne`, also through a one-shown-thing showing
         // one component: a `<conditionalContent>` or its shown `<case>`, a
-        // one-pick `<select>` or its `<option>` (D72, LISTS-2.4), so that what
+        // one-pick `<select>` or its `<option>` (CHOICES-1.8, LISTS-2.4), so that what
         // is shown now is returned, followed as the case changes (ACTIONS-1.4:
         // `<list>$cc</list>` of one list is that list).
         this.throughOneShown = this.definition.throughOneShown;
@@ -267,7 +267,7 @@ export class ReplacementDependency extends Dependency {
                         : x?.componentType !== "setup",
                 );
             // A chooser is passed through only when the load read it as
-            // picking one (`onePick`, `markOnePickChoosers`, D72 item 5),
+            // picking one (`onePick`, `markOnePickChoosers`, CHOICES-1.8),
             // also when a reference names it: one whose `numToSelect` is a
             // reference, or another number, is a collection (LISTS-1.3),
             // whatever it picks now, and its picks are its items.

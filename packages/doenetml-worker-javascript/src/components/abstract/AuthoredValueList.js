@@ -745,7 +745,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // (`wholeContentReference`), through a `<group>` holding one
         // component and a one-shown-thing showing one (a
         // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; ACTIONS-1.4,
-        // D72, LISTS-2.4): `{ component }`, the one list shown, or
+        // CHOICES-1.8, LISTS-2.4): `{ component }`, the one list shown, or
         // `{ reference }`, the reference whose replacements and sources
         // `wholeContentList` reads (the innermost one shown, or the
         // reference itself). It follows the case changing. `null` when

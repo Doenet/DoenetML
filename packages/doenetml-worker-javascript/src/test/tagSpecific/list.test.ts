@@ -408,7 +408,7 @@ describe("list tag tests @group3", async () => {
         },
     );
 
-    it("a list made from what a branch shows (D74's amendment), and e0071 suggesting it", async () => {
+    it("a list made from what a branch shows (CHOICES-1.5), and e0071 suggesting it", async () => {
         const { core, resolvePathToNodeIdx, textOf, diagnostics } = await load(`
     <booleanInput name="b">true</booleanInput>
     <conditionalContent name="cc">
@@ -432,9 +432,8 @@ describe("list tag tests @group3", async () => {
     });
 
     it("a list made from what a branch shows takes the type of what the branches hold", async () => {
-        // each branch's `x` is a collection of one type of item (the D74
-        // amendment); a one-pick `<select>` or a `<group>` of one in a branch
-        // is not a collection (D72, LISTS-2.4), so it would be `doenet-e0094`,
+        // each branch's `x` is a collection of one type of item (CHOICES-1.5); a one-pick `<select>` or a `<group>` of one in a branch
+        // is not a collection (CHOICES-1.8, LISTS-2.4), so it would be `doenet-e0094`,
         // in this form as in `<list>$cc.x</list>`
         // (`collectionDescriptionAtLoad.test.ts`)
         const { core, resolvePathToNodeIdx, textOf, component, diagnostics } =
