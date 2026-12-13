@@ -458,8 +458,8 @@ The rules, for every list (the entry's `.hide` and `.hidden` are LISTS-2.7) (D29
    - It is shown when only something holding it is hidden: the list, or a hidden inner list or
      group between the entry and the list (#2390). This is how `$n` of a number inside a hidden
      section is shown (INHERITANCE-2.4).
-   - `$l` placed elsewhere keeps an entry hidden when that entry's source is hidden. Whether `$l`
-     of a hidden list is hidden is D9.
+   - `$l` placed elsewhere keeps an entry hidden when that entry's source is hidden. `$l` of a
+     hidden list is hidden with it (INHERITANCE-2.4).
 3. **Properties are values and include hidden entries.** `$l.text`, `$l.maths`, the number of
    entries and indices all include them, and `$l.text[k]` is `$l[k].text`. A property has no
    `hide` (PROPERTIES-1.1).
@@ -469,7 +469,7 @@ The rules, for every list (the entry's `.hide` and `.hidden` are LISTS-2.7) (D29
    - `hide="false"` on a list does not reveal entries whose sources are hidden.
    - The entry's own `styleNumber` and display settings win, and the list's apply where the
      source sets none.
-   - To override many entries, write an extend of each: D31.
+   - To override many entries, write an extend of each (INHERITANCE-1.5).
 6. **A parent that ignores its own hiding counts a child exactly when the child would be drawn if
    the parent were shown.** This covers a `<choice>`'s text, the child an `<li>` leads with, and a
    `<chart>`'s series. Everything between the child and the parent counts toward it, including

@@ -75,7 +75,8 @@ in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](type
 second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
-[saving.md](saving.md) the ninth and [interaction.md](interaction.md) the tenth:
+[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth and
+[inheritance.md](inheritance.md) the eleventh:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -257,9 +258,13 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
 **Inherited attributes**
 
-14. `hide`, `fixed`, `fixLocation`, `disabled` and `styleNumber` written on a container apply to
-    what is inside it. Something inside can opt out with its own attribute, except that nothing
-    inside a hidden container can unhide itself. (INHERITANCE-1.1 to INHERITANCE-2.3)
+14. `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings and
+    `draggable` written on a container apply to everything inside it, at every level; an item that
+    writes its own value decides for itself. A reference takes what its source writes, not what the
+    source gets from its container; a value written on the reference decides. Two exceptions: a
+    reference also takes the `fixed` and `fixLocation` its source inherits, and `false` on the
+    reference can't undo them; and nothing inside a hidden container can unhide itself.
+    (INHERITANCE-1.5)
 15. What each one does:
 
     | Attribute | Effect |
@@ -269,8 +274,8 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     | `draggable="false"` | the reader cannot drag it; other changes still reach it |
     | `disabled` | an input or button takes no input and does not act |
 
-    The word "fixed" suggests a constant value, which is not what it means
-    ([decisions.md](decisions.md), D23). (INHERITANCE-1.1 to INHERITANCE-1.4)
+    The word "fixed" suggests a constant value, which is not what it means.
+    (INHERITANCE-1.1 to INHERITANCE-1.4)
 
 **Interaction**
 

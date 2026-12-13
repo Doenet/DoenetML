@@ -2653,7 +2653,7 @@ describe("Select tag tests @group2", async () => {
         },
     );
 
-    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // A reference to a hidden select is hidden with it (INHERITANCE-2.4,
     // #246), so the second paragraph shows what the first does.
     it(
         "select with hide hides replacements and references",
@@ -2706,7 +2706,7 @@ describe("Select tag tests @group2", async () => {
     );
 
     // A reference to a component named inside a hidden select is shown: the
-    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
+    // select's `hide` is a container's for it (INHERITANCE-2.4, #246).
     it(
         "select with hide will hide named grandchildren replacements but not copies",
         { tags: ["internal"] },
@@ -2785,7 +2785,7 @@ describe("Select tag tests @group2", async () => {
     );
 
     // A reference to a component named inside a hidden select is shown: the
-    // select's `hide` is a container's for it (D9, D66 decision 1, #246).
+    // select's `hide` is a container's for it (INHERITANCE-2.4, #246).
     it(
         "select with hide will hide named grandchildren replacements but not copies",
         { tags: ["internal"] },
@@ -2863,7 +2863,7 @@ describe("Select tag tests @group2", async () => {
         },
     );
 
-    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // A reference to a hidden select is hidden with it (INHERITANCE-2.4,
     // #246), so the second paragraph shows what the first does.
     it("selects hide dynamically", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

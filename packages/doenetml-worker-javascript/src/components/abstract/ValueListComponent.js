@@ -442,8 +442,8 @@ export default class ValueListComponent extends BaseComponent {
         const listComponentType = this.componentType;
 
         // A list's own `hide` carries to every reference to it (`$l`), and to
-        // a `<collect>` that gathers it, as a plain component's does (D9,
-        // D66 decision 1, #246): a copy of the list shadows its `hide` with
+        // a `<collect>` that gathers it, as a plain component's does (INHERITANCE-2.4,
+        // #246): a copy of the list shadows its `hide` with
         // its other attributes. Hiding from the list's container does not
         // carry, and an entry referenced on its own (`$l[1]`) follows its
         // source's `hide`, not the list's (D29 rule 4).

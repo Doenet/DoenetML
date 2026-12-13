@@ -563,8 +563,7 @@ describe("BooleanList tag tests @group3", async () => {
                 booleans: [false, true, true, false, true, true, true, false],
                 pName: "p2",
                 // the hidden child is not drawn, but keeps its place (D29)
-                // a reference to the hidden list is hidden with it (D9,
-                // D66 decision 1); the `extend` with `hide="false"` is shown
+                // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "false, true, true, false",
             });
 

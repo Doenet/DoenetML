@@ -19,7 +19,7 @@ The first section lists defects that need no decision. Paths: `T/` is
 
 | # | Defect | Probe | Where |
 |---|---|---|---|
-| B1 | `<math extend="$m" fixed="false"/>` of a fixed `m` lets a bound input change `m` (also for `<number>` and `<text>`). For points and inputs the same write is refused. | `m` becomes 5. Confirmed twice | The check "a shadow source is fixed" exists only on the `setEssentialValue` path (`W/core/EssentialValueWriter.ts:1200-1222`). A literal child is written through `setDependency`, which does not re-check |
+| B1 | (#3204) `<math extend="$m" fixed="false"/>` of a fixed `m` lets a bound input change `m` (also for `<number>` and `<text>`). For points and inputs the same write is refused. | `m` becomes 5. Confirmed twice | The check "a shadow source is fixed" exists only on the `setEssentialValue` path (`W/core/EssentialValueWriter.ts:1200-1222`). A literal child is written through `setDependency`, which does not re-check |
 | B2 | **Symptom gone** (**[probe]** at `894d3ea`): setting `$Q2.fixed` false leaves the source fixed and a drag is refused; the write is now refused outright, and what such a write should do is #2235's question. Was: A write to `$Q.fixed`, where Q extends a point inside `<graph fixed>`, unfixes the source, which can then be dragged (#2197, open) | reproduces | `W/utils/contextAttribute.js:206-258` forwards the write |
 | B3 | One-input math operators report `canBeModified` from the wrong variable. `<sign>$n</sign>` claims it can be changed, but a bound input snaps back | yes | `W/components/abstract/MathBaseOperatorOneInput.js:94-97` reads `mathOperator` rather than `inverseMathOperator` |
 | B4 | `copy="$r[2].p"` of repeat content that shows `$i`, or a copy landing in a repeat whose `valueName` matches an outside name, shows `＿` **with no warning**. The `extend` form works. **Fixed by #2397** (D1): it shows the iteration's value | yes | `resolvesIntoOwnAncestry` (`W/core/dependencies/refResolutionDependencies.ts:320`). An unlinked copy has no shadows chain to fall back on |
@@ -343,102 +343,15 @@ That needs checking.
 
 ## D7. `fixed` through linked references
 
-**Partly folded into ATTRIBUTES-2.4 (where a change to a reference's `fixed` lands, as D65 decision 1 settled it).** The rest is left for its family's fold.
-
-**Today:**
-- A linked reference with its own `fixed="false"` reports `fixed=false`, but every write is
-  refused at its fixed source (`baseComponentProperties.test.ts:370`).
-- B1 and B2 above.
-- The writer checks `fixed` and `fixLocation` through two different walks over shadow sources
-  (`EssentialValueWriter.ts:822-845` versus `:1195-1210`).
-
-**Recommendation.** One rule, checked at one place:
-
-> A write to a stored value is refused if the component that owns that value, or any component
-> it is linked through, is fixed.
-
-On a *linked* reference, `fixed` can only add fixing: its effective value is its own value OR its
-source's effective value. A reader's write to a reference's `fixed` stays on the reference.
-
-**Tests that change:**
-- `context_attributes.test.ts:152` (`d` becomes true);
-- `baseComponentProperties.test.ts:370`;
-- `point.test.ts:6433`;
-- `context_attributes.test.ts:268`, which no longer forwards the write.
+**Folded into ATTRIBUTES-2.4 (where a change to a reference's `fixed` lands, as D65 decision 1 settled it) and INHERITANCE-1.6 (a reference is fixed when its source is, for whatever reason; `fixed` written on a linked reference can only add). Left: #3204.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D8. What `disabled` protects
 
-**Today.**
-- An extend of an input disabled by its `<section disabled>` is enabled, and typing into it
-  changes the disabled input (**[probe]**). An extend of a point fixed by its graph is fixed.
-- `disabled` is accepted everywhere but read by about 20 classes, so `<point disabled>` still
-  drags.
-- A `fixed` input looks enabled and silently snaps back.
-
-**Options.**
-- **(a)** Give `disabled` the `fixed` context rule (INHERITANCE-1.6): a reference to a disabled input is
-  disabled.
-- **(b)** Declare `disabled` a widget-only flag that protects no values.
-
-**Recommendation.**
-- **(a).** Authors who disable a section expect its inputs to be unusable everywhere.
-- Remove `disabled` from the schema of classes that ignore it, as #1170 did for
-  subsetOfRealsInput. Alternatively, define it on graphical objects as "the reader cannot
-  interact".
-- Render inputs as disabled when they are `disabled || fixed`.
-
-**Tests:** `baseComponentProperties.test.ts:1000` changes. Add tests for the extend case.
+**Folded into INHERITANCE-1.4 (what a disabled input, button or answer refuses) and INHERITANCE-1.5 (a container's `disabled` reaches its content; a reference takes its source's own). Left: #3212 (`disabled` on components that take no input, a `fixed` input drawn as disabled).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D9. Is a reference to a hidden component hidden?
 
-**Decided (D66): (a).** A component's own `hide` carries to every reference to it; hiding from an
-ancestor or a `<setup>` doesn't. #246. **Done by #2746:** composites and lists carry it too; a reference to a part or a property, a bare reference to an input (its value) included, is shown. Left (#2750): hiding through a named copy.
-
-**Today** the answer depends on what is hidden, and how it is referenced (**[probe]**, and #2265):
-
-| Hidden source | Bare `$x` elsewhere | `<T extend="$x"/>` elsewhere |
-|---|---|---|
-| a plain component: `<text hide>`, `<number hide>`, `<point hide>`, … | hidden | hidden |
-| a list: `<mathList hide>`, `<sequence hide>`, `<sort hide>` | **shown** | hidden |
-| `<collect hide>` | hidden | hidden |
-| `<group hide>`, `<repeat hide>` | **shown** | — |
-| `<select hide>`, `<conditionalContent hide>` | **shown** | — |
-
-For lists the split is deliberate. `hideIsOwn` (`W/components/abstract/ValueListComponent.js:389`)
-treats a list's `hide` as hiding only the list where it is written. That mirrors how a hidden
-composite's replacements were never hidden by the composite's `hide`. It supports an old idiom:
-define a hidden `<select>`, `<sequence>` or list, and show it elsewhere with `$s`. Today
-`<setup>` serves that purpose. Two tests say the select case "encodes undesired behavior (see
-issue #246)", at `select.test.ts:2493` and `conditionalcontent.test.ts:1213`.
-
-`collect` is now the only list special-cased here. A bare `$c` of `<collect hide>` used to be
-hidden only because the collect pushed its `hide` into every entry. D29 rule 1 removed that in
-#2368, which kept this row with a flag of its own (`listHiddenWithReferences`). Either option below
-removes the flag: under (a) every hidden list hides its references, and under (b) none does.
-
-**Options.**
-- **(a) A reference to a hidden component is hidden, unless the reference sets `hide` itself.**
-  This matches REFERENCES-1.2's "`$x` is x itself". Documents that hide a definition and show it
-  elsewhere must move the definition into `<setup>`. Give a migration warning first: "`$s`
-  refers to a hidden `<select>`; it will be hidden too — move the select into `<setup>`".
-- **(b) `hide` hides a component only where it is written; references are shown unless they set
-  `hide` themselves.** This is what lists and composites do today. It would reverse the rule for
-  plain components, including the recent `drawn_value_references.test.ts:183` ("hidden with
-  it").
-
-**Recommendation: (a).** One rule, and the one that follows from "a reference is the thing
-itself". `<setup>` is the stated way to define without showing. The cost is the migration
-above. Both options are simpler than today's split.
-
-**Tests that change under (a):**
-- `select.test.ts:2493`, `:2545`, `:2636`, `:2727`;
-- `conditionalcontent.test.ts:1213`;
-- the bare-reference-to-a-hidden-list tests in `listcomponents.test.ts` (about `:275`);
-- `repeat.test.ts:1459`, `sequence.test.ts:1210`, and the group tests that reference a hidden
-  group;
-- any tests that rely on `collect`'s `hide` reaching its entries' `.hide`.
-
-Whether hidden *entries* inside a list are drawn is a separate question, D29.
+**Folded into INHERITANCE-2.4 (a component's own `hide` carries to every reference to it, of every kind of component; hiding from a container or a `<setup>` doesn't; a part, a property, and a bare reference to an input or answer, are shown).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D10. One way to show a missing value (decided by D37)
 
@@ -556,11 +469,10 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D19. Smaller rules to settle
 
-**Partly folded into PROPERTIES-1.3 (deep property chains).** The rest is left for its family's fold.
+**Partly folded into PROPERTIES-1.3 (deep property chains), INHERITANCE-1.9 (`labelIsName` on a copy) and inheritance.md's Tier 3 note (`draggable` belongs in the writer).** The rest is left for its family's fold.
 
-- **`labelIsName` on a copy.** Today it is dropped, and the copy shows the source's name. Keep
-  this as a named exception, "a copy shows the label its source showed", rather than pasting it.
-  It is the less surprising outcome.
+- **`labelIsName` on a copy.** Folded into INHERITANCE-1.9: a copy shows the label its source
+  showed, its name included.
 - **A type-changing extend of a scalar.** Lists take the source's same-named attributes and
   scalars do not (REFERENCES-2.2). Choose "a type-changing extend takes the source's attributes that its
   own class declares" for both.
@@ -571,8 +483,8 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
   whose active case yields several items is a list. **Decided by D41:** the case is a wrapper,
   not a list.
-- **`draggable`.** Move the check into the writer next to `fixLocation`. The behavior is
-  unchanged.
+- **`draggable`.** Folded into inheritance.md's Tier 3 note: the check belongs in the writer, next
+  to `fixLocation`.
 
 ## D20. Make what a property carries data-driven
 
@@ -678,31 +590,7 @@ warn on main now for names that cases disagree about, so that documents can migr
 
 ## D23. What `fixed` means
 
-**Today** (INHERITANCE-1.1, INTERACTION-1.5):
-- **`fixed`** refuses every change pushed into the component. It still follows its children and
-  attributes.
-- **`draggable="false"`** refuses only the reader's direct drag.
-
-"Fixed" suggests a constant value. Authors may expect `<math fixed>$n+1</math>` not to follow
-`n`.
-
-**Recommendation.**
-- **Document `fixed` by what it refuses:** "A fixed component shows what its own definition
-  gives, and nothing can change it from outside — not the reader, not an input bound to it, not
-  an action". Keep the name, since many documents use it.
-- Keep `draggable="false"`. It answers a different author question: "can the reader grab this?".
-- Keep `fixLocation` as "`fixed`, for position only".
-
-**Done: `modifyIndirectly` is removed (#2339, closing #2336).** It refused only changes passed
-back from things that depend on a component, while still allowing the reader's direct drag. No
-author was likely to want that distinction from `fixed`.
-- The parser now drops the attribute from any element, with deprecation warning `doenet-w0177`.
-  The warning says to put `fixed` on the components that use the value, or `disabled` on an
-  input.
-- `$P.modifyIndirectly` is now a reference to a property that does not exist.
-- The core plumbing went with it: the refusal in `EssentialValueWriter.ts`, the `canBeModified`
-  dependencies, and `propagateToProps`.
-- Its tests were ported to `fixed` on the consumer.
+**Folded into INHERITANCE-1.1 (`fixed` is documented by what it refuses, and follows what defines it), INHERITANCE-1.3 (`draggable="false"` refuses only the reader's drag), INHERITANCE-1.2 (`fixLocation` is `fixed` for position only) and inheritance.md's Tier 3 note on `modifyIndirectly`.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D24. How to present repeating, choosing and grouping to authors
 
@@ -1088,6 +976,8 @@ and adds a special case that users of modules would have to know about.
 
 ## D29. Hidden entries in lists
 
+**Partly folded into INHERITANCE-1.5 (a list's own attributes act on its entries as a container's do: they fill in, and never override or clear what an entry's source sets).** The rest is left for its family's fold.
+
 The rules are stated in LISTS-1.5 ([lists.md](lists.md)).
 
 **Status: done for `hide` (#2368, closing #2265), on top of D3 (#2367).** Rules 1–6 below hold for
@@ -1293,60 +1183,7 @@ nothing in any family, while `$n.hide` is writable (**[probe]**). LISTS-1.4 note
 
 ## D31. An explicit way to set attributes on many components at once (deferred until authors ask)
 
-**Today** a list's, collect's or group's attributes act as a container's (INHERITANCE-1.5, D29): they fill
-in what a component does not set, and never override it. So there is no single attribute that
-takes a set of points and changes their `styleNumber`, `displayDigits` or `hide`.
-
-**What already works.** Write a reference for each one. Attributes written on a reference
-replace its source's (REFERENCES-1.5):
-
-```xml
-<collect name="c" componentType="point" from="$g"/>
-<graph>
-  <repeat for="$c" valueName="P">
-    <point extend="$P" styleNumber="2" hide="false"/>
-  </repeat>
-</graph>
-```
-
-**[probe]** Every collected point is style 2, including one whose source sets `styleNumber="3"`,
-and the point whose source is written with `hide` is shown. A repeat over a `<pointList>` does
-the same.
-
-**If authors ask for something shorter**, add one opt-in mechanism, defined as an abbreviation
-of the form above, rather than per-attribute exceptions. For example, a child element of any
-list or collection:
-
-```xml
-<collect componentType="point" from="$g">
-  <entryAttributes styleNumber="2" displayDigits="3"/>
-</collect>
-```
-
-The meaning would be: each entry behaves as `<T extend="$entry" styleNumber="2" displayDigits="3"/>`
-would.
-- **It inherits REFERENCES-1.5 and REFERENCES-2.5.** It needs no new principle: writing either of an alternative
-  pair replaces both on the source.
-- **It inherits the reference rules for context attributes.** `fixed="false"` cannot unfix a
-  fixed source (D7), and `hide="false"` shows an entry whose source is hidden, as on an extend.
-- **It works on every list in the same way:** `collect`, `sort`, `shuffle`, the authored value
-  lists, `pointList`.
-- **It is checked against the entries' type.** An attribute the entry type does not have is an
-  error, as on an extend.
-- **It does not apply to `<group>`.** A group's children are written in place, so the author can
-  set them directly. An override from outside would contradict "a component's own attribute
-  wins".
-
-Rejected shapes:
-- **Per-attribute list attributes** (`entryStyleNumber`, `entryDisplayDigits`, …). They multiply
-  with every attribute.
-- **Letting a list's own attributes override,** as collect and sort did. That makes the same
-  attribute mean different things on different lists.
-- **Prefixed attribute names** such as `entry:styleNumber`. A colon is an XML namespace
-  separator.
-
-**Until then:** document the repeat-of-extends form as the way to restyle a set of components, on
-the `<collect>` and list reference pages.
+**Folded into INHERITANCE-1.5 (a list's own attributes fill in for its entries and never override them; a reference to each, as a `<repeat>` of extends, sets an attribute on many; a shorter form waits until authors ask).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D32. An extend cannot change what a tag makes
 
@@ -3196,7 +3033,7 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) and INTERACTION-1.1 (decision 6: an input bound by a reference child).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
@@ -3268,12 +3105,12 @@ Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
-**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15) and INTERACTION-2.4 (decision 13). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
+**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15), INTERACTION-2.4 (decision 13) and INHERITANCE-2.4 (decision 1). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
 
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
 
-1. **D9 (#246): (a).** A component's own `hide` carries to every reference to it.
+1. Folded into INHERITANCE-2.4: a component's own `hide` carries to every reference to it (#246).
 2. Folded into ANSWERS-1.7: an answer's `<label>` labels its one input; with several, a warning. Left: #2580, #2754.
 3. **`$x{…}` is removed from the reference grammar** (#1910, #1911, #1858; changed from the
    recommendation): now, on the 0.8 branch, with no warning first. 0.7 has been out for a while,
@@ -3935,37 +3772,7 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D87. What a style number means for text: style 0 is the page's text (decided, December 2026; #2695)
 
-**Why.** Style 1 doubled as the default for text nobody styled, so its text color had to stay
-black (white in dark mode) while its lines and markers are blue: a label on a style-1 curve could
-never match it (forum), a container's own words ignored its style number (#911), and a palette
-recoloring style 1 needed a special case (`applyNeutralTextColor`). The issue's "unstyled text"
-model fixed that, but made writing no style number differ from every number at the top of the
-document, unlike every other inherited attribute (INHERITANCE): with nothing to inherit, leaving an
-attribute out is its default value, and its property reports it.
-
-**Decided:**
-1. **Style 0 is the page's text:** today's text colors (black; white in dark mode), with no line
-   or marker settings. It is the default `styleNumber` of every component except graphical
-   objects, which default to style 1, as now. A per-tag default, as `includeParentNumber` is.
-   `$t.styleNumber` of unstyled text is `0`, and writing `styleNumber="0"` is the same as writing
-   none. Prose and graph text use the same values, so unstyled text looks as it does today.
-2. **Ordinary inheritance** (INHERITANCE): the nearest enclosing `styleNumber` wins; with none, the
-   component's own default. A label is its object's child, so it takes its object's style,
-   written or default (a style-1 curve's label is style 1's text color); a label's own
-   `styleNumber` wins (#2695 Q2).
-3. **Every component obeys its style number**, not only `<text>`, `<math>` and labels: a
-   `<p>`, a section's title and words, a list, a table, a container's own plain words (#911).
-   `styleNumber="1"` on a document or section colors all text in it that has no style of its
-   own in style 1's text color.
-4. **Style 1 gets a text color matching its graphics,** as every other style has.
-5. **Text size** (#2694) is a style setting, applied the same way; style 0 has the page's size.
-6. **A palette restyles 1 and up;** style 0 is the page's text, and a reader or host sets its
-   colors in one place. The special case for style 1's text goes.
-7. **No version gating or palette setting:** the behavior is the same for every document. The
-   changes authors see: labels on unstyled objects take style 1's text color; a `styleNumber`
-   on a container colors its own words; `styleNumber="1"` on text turns it style 1's color.
-
-Issues: #2695, #911, #2694.
+**Folded into INHERITANCE-1.5 (style 0 is the page's text and the default of everything but graphical objects; the nearest enclosing `styleNumber` wins; a label takes its object's style) and inheritance.md's Tier 3 note on styles (every component obeys its style; style 1's text color; text size; palettes). Left: #2695.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D88. `＿` is one value, "no usable value", and logic over it is two-valued (decided, December 2026; reverses D70)
 

@@ -179,7 +179,7 @@ PLACEMENT-1.3's.
 | Content | the same as the source (REFERENCES-1.9) | the source's DoenetML pasted (COPIES-1.1) |
 | Content attributes (`for`, `to`, `numToSelect`, `condition`) | ignored, with warning w0168 | `to` on a repeat applies; `condition` on a conditionalContent applies to the case its sugar made, and `valueName`/`indexName` apply (#2542) |
 | Children written inside | dropped, with warning w0169, except group and module, which append | **added to every iteration** of a repeat (#2212) |
-| `hide` on the source | an `extend` of a hidden list or collect is hidden | a bare `$x` of a hidden list, group, repeat, select or conditionalContent is **shown**; of a hidden collect, hidden (D9) |
+| `hide` on the source | an `extend` of a hidden list or collect is hidden | a bare `$x` of a hidden list, group, repeat, select, conditionalContent or collect is hidden too (INHERITANCE-2.4) |
 
 Each "but" in that table is an inconsistency. [decisions.md](decisions.md) D4 proposes a single
 rule:
@@ -187,7 +187,7 @@ rule:
 > A copy is the source's DoenetML pasted, then the attributes written on the copy override it.
 > Children written inside are appended after the source's content.
 
-D9 proposes that a reference to a hidden component is always hidden.
+INHERITANCE-2.4 states that a component's own `hide` carries to every reference to it.
 
 Evidence:
 - `T/diagnostics/warningsInfos.test.ts:1144-1406`;

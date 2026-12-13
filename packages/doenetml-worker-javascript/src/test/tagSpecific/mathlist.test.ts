@@ -1032,8 +1032,7 @@ describe("MathList tag tests @group3", async () => {
                 maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
                 pName: "p2",
                 // the hidden child is not drawn, but keeps its place (D29)
-                // a reference to the hidden list is hidden with it (D9,
-                // D66 decision 1); the `extend` with `hide="false"` is shown
+                // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "x, a, b, c",
             });
 
