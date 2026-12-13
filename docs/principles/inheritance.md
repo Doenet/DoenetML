@@ -14,18 +14,22 @@ a reader dragging `P` and letting go there; "click `uv`" is a reader clicking th
 the point `P`; "submit `a`" is a reader clicking the answer's check-work button.
 
 Each attribute combines up to three inputs: what the component writes itself, the container it sits
-in, and, for a reference, its source. Which inputs count differs, and the differences follow one
-line: `fixed`, `fixLocation` and `disabled` protect what can be written, and `hide`, `styleNumber`
-and display settings say how something is shown.
+in, and, for a reference, its source. One rule combines them for every attribute here
+(INHERITANCE-1.5): a value written on the component decides; otherwise it takes its container's, at
+every level; and a reference takes what its source writes, ahead of the container the reference
+sits in. Two exceptions, marked *, each have a reason: a reference also takes the `fixed` and
+`fixLocation` its source inherits, since a write through it is refused at the source anyway
+(INHERITANCE-1.6); and `hide="false"` can't unhide inside a hidden container, since a visible thing
+in an invisible box makes no sense.
 
 | Attribute | Written on the component | From its container | Through a reference |
 |---|---|---|---|
-| `fixed`, `fixLocation` | decides, `false` included (INHERITANCE-1.5); on a reference, can only add (INHERITANCE-1.6) | yes | the source's, its container's included (INHERITANCE-1.6) |
-| `disabled` | decides, `false` included; only on what takes input or acts, and containers (INHERITANCE-1.4) | yes | open: #3205 |
-| `hide` | can only add: `false` can't unhide inside a hidden container | yes | the source's own `hide` (INHERITANCE-2.4) |
-| `styleNumber` | decides | the nearest enclosing setting | the source's own (INHERITANCE-2.4) |
-| display settings | decide | never (INHERITANCE-1.8) | yes, through a property too |
-| `draggable` | the only input | no | yes |
+| `fixed`, `fixLocation`* | decides, `false` included; on a reference, can only add (INHERITANCE-1.6) | yes | the source's, its container's included (INHERITANCE-1.6) |
+| `disabled` | decides, `false` included; only on what takes input or acts, and containers (INHERITANCE-1.4) | yes | the source's own (INHERITANCE-2.4) |
+| `hide`* | can only add: `false` can't unhide inside a hidden container | yes | the source's own (INHERITANCE-2.4) |
+| `styleNumber` | decides | yes, the nearest setting | the source's own (INHERITANCE-2.4) |
+| display settings | decide | yes (#3214) | the source's own, through a property too (INHERITANCE-1.8) |
+| `draggable` | decides | yes (#3214) | the source's own |
 
 ---
 
@@ -106,14 +110,17 @@ that isn't drawn (a `<math>`'s, an input's) has no location: `fixLocation` on it
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
 
 **Rule.** `draggable="false"` refuses only the reader's direct drag of that object; every other
-change still moves it (INHERITANCE-2.2). It is not inherited: a container passes it to nothing, and
-the parts of an object that have a `draggable` of their own (`verticesDraggable`,
-`endpointsDraggable`) default to the object's.
+change still moves it (INHERITANCE-2.2). It passes down from a container as every attribute here
+does (INHERITANCE-1.5): `<graph draggable="false">`, or a `<group>` in a graph, makes the objects
+inside it not draggable, and an object that writes `draggable="true"` is draggable. The parts of an
+object that have a `draggable` of their own (`verticesDraggable`, `endpointsDraggable`) default to
+the object's.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<graph><point name="P" draggable="false">(1,2)</point></graph><p>$P</p>` | shows `[graph] (1, 2)`. Drag `P` to (3, 4): the same |
+| `<graph draggable="false"><point name="P">(1,2)</point><point name="Q" draggable="true">(3,4)</point></graph><p>$P $Q</p>` | shows `[graph] (1, 2) (3, 4)`. Drag `P` to (5, 6): the same. Drag `Q` to (7, 8): `[graph] (1, 2) (7, 8)` |
 
 **Exceptions.** Refusing every change: INHERITANCE-1.1. Position only, by any change:
 INHERITANCE-1.2.
@@ -121,9 +128,10 @@ INHERITANCE-1.2.
 **Why.** It answers a different question from `fixed`: "can the reader grab this?", not "can
 anything change it?".
 
-**Related.** INHERITANCE-1.1, INHERITANCE-2.2, INTERACTION-1.4.
+**Related.** INHERITANCE-1.1, INHERITANCE-1.5, INHERITANCE-2.2, INTERACTION-1.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3214 (a container doesn't pass `draggable` down: on a `<graph>` it is
+an attribute the tag doesn't have).
 
 ### INHERITANCE-2.2: other changes still move a component that isn't draggable
 
@@ -146,12 +154,18 @@ input bound to it, an action, a drag of something it is defined from.
 on; a disabled answer takes no submission. A disabled input's value can still change from
 elsewhere, and it shows that value.
 
+A fixed input (INHERITANCE-1.1) takes nothing the reader enters either, and is drawn as disabled. A
+fixed button still acts when clicked: `fixed` protects a value, and a button has none; on a button,
+`fixed` only stops it being dragged when it sits in a graph. So inside `<section fixed>`, inputs take
+nothing and buttons still work; `disabled` is what stops a button.
+
 `disabled` is an attribute only of what a reader works with, and of what holds it:
 - inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
 - the other interactive widgets: `<ref>` links, `<solution>` toggles, the paginator, the
   spreadsheet, and Parsons, matching and card-sort widgets;
-- containers (`<document>`, `<problem>`, `<section>`, `<group>`, …), which pass it to what is
-  inside them (INHERITANCE-1.5).
+- containers: any tag whose content can hold an input or a button (`<div>`, `<p>`, `<span>`,
+  `<li>`, `<section>`, `<problem>`, `<group>`, …), which pass it to what is inside them
+  (INHERITANCE-1.5).
 
 On any other tag, a graphical object included, it is an attribute the tag doesn't have: an error
 at the attribute (DIAGNOSTICS-2.8). `fixed`, `fixLocation` and `draggable` are what hold a
@@ -166,33 +180,52 @@ graphical object still.
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" disabled/>` | shows `1`. Click `uv`: the same |
 | `<answer name="a" disabled><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `x` in `mi`, submit `a`: the same |
 | `<graph><point name="P" disabled>(1,2)</point></graph>` | shows `[graph] ⟦e0004⟧`; an error at `disabled` |
+| `<number name="n">1</number><mathInput name="mi" fixed>$n</mathInput>` | shows `1 [1]`. Type `5` in `mi`: the same |
+| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" fixed/>` | shows `1`. Click `uv`: `2` |
+| `<number name="n">1</number><section fixed><mathInput name="mi">$n</mathInput><updateValue name="uv" target="$n" newValue="$n+1"/></section>` | shows `1 [1]`. Type `5` in `mi`: the same. Click `uv`: `2 [2]` |
 
-**Exceptions.** Where `disabled` comes from: INHERITANCE-1.5. An answer that stops taking
+**Exceptions.** Where `disabled` comes from: INHERITANCE-1.5; through a reference:
+INHERITANCE-2.4. An answer that stops taking
 submissions: INHERITANCE-1.10. What an input shows while disabled: SAVING-2.4. Holding a
 graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
 **Related.** INHERITANCE-1.5, INHERITANCE-1.10, ACTIONS-1.1, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a
-graphical object ignores it). Open: #3205 (whether a reference to a disabled input is disabled, and
-whether a `fixed` input is drawn disabled).
+graphical object ignores it; a fixed input is drawn as if it took input).
 
 ---
 
 ## How they are inherited
 
-### INHERITANCE-1.5: an attribute on a container applies to its content; an item inside opts out with its own
+### INHERITANCE-1.5: an attribute on a container applies to everything inside it; a reference takes what its source writes
 
-**Rule.** Content inside a container takes the container's `fixed`, `fixLocation`, `disabled`,
-`hide` and `styleNumber`, through every level, a `<group>` or `<repeat>` counting as a container:
-- **`fixed`, `fixLocation`, `disabled`:** an item that writes its own value decides for itself,
-  `false` included. A reader's change to an item's `fixed` is the item's own from then on.
-- **`hide`:** content inside a hidden container is hidden, and can't unhide itself: a visible thing
-  in an invisible box makes no sense.
-- **`styleNumber`:** the nearest enclosing setting wins. With none, the component's own default:
+**Rule.** An attribute written on a container applies to everything inside it, at every level; an
+item that writes its own value decides for itself. A reference takes the attribute its source
+*writes*, not what the source gets from its own container; a value written on the reference
+decides.
+
+This holds for `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings
+(`displayDigits`, `displayDecimals`, `padZeros`, …) and `draggable`. A container is any tag whose
+content can hold what the attribute acts on: for `disabled`, any tag that can hold an input or a
+button (`<div>`, `<p>`, `<span>`, `<li>`, `<section>`, `<problem>`, `<group>`, …); a `<group>` or
+`<repeat>` counts too. For a reference, what is written on the reference comes first, then what its
+source writes, then the container the reference sits in.
+
+Two exceptions, each for a reason:
+- **`fixed` and `fixLocation`:** a reference also takes what its source inherits, and `false`
+  written on the reference can't undo it (INHERITANCE-1.6): a write through the reference is
+  refused at the source anyway.
+- **`hide`:** `hide="false"` can't unhide anything inside a hidden container: a visible thing in an
+  invisible box makes no sense.
+
+What follows from the rule for each attribute:
+- A reader's change to an item's `fixed` is the item's own from then on.
+- **`styleNumber`:** with no setting written on the item or around it, the component's own default:
   style 0, the page's text, for everything but graphical objects, which default to style 1.
   `styleNumber="0"` is the same as writing none. A label takes its object's style, written or
   default; its own wins.
+- Through a reference, attribute by attribute: INHERITANCE-2.4.
 
 A list's own attributes act on its entries as a container's do: they fill in what an entry's source
 doesn't set, and never override or clear it. To set an attribute on many components at once, write
@@ -207,6 +240,7 @@ authors ask for one.
 | `<graph fixLocation><point name="P">(1,2)</point></graph><p>$P</p>` | shows `[graph] (1, 2)`. Drag `P` to (5, 6): the same |
 | `<graph fixed><point name="P">(1,2)</point></graph><booleanInput name="b">$P.fixed</booleanInput><p>$P</p>` | shows `[graph] [true] (1, 2)`. Uncheck `b`: `[graph] [false] (1, 2)`. Drag `P` to (3, 4): `[graph] [false] (3, 4)` |
 | `<div disabled><mathInput name="mi"/><mathInput name="mi2" disabled="false"/></div>` | shows `[] []`. Type `5` in `mi`: the same. Type `6` in `mi2`: `[] [6]` |
+| `<section disabled><mathInput name="mi"/></section><mathInput name="mi2" extend="$mi"/>` | shows `[] []`. Type `5` in `mi2`: `[5] [5]` |
 | `<p hide><text hide="false">a</text></p><p>b</p>` | shows `b` |
 | `<group styleNumber="3"><text name="t">a</text><group styleNumber="4"><text name="u">b</text></group><text name="v" styleNumber="2">c</text></group><p>$t.styleNumber $u.styleNumber $v.styleNumber</p>` | shows `a b c 3 4 2` |
 | `<text name="t">a</text><graph><point name="P"/></graph><p>$t.styleNumber $P.styleNumber</p>` | shows `a [graph] 0 1` |
@@ -215,18 +249,23 @@ authors ask for one.
 | `<list hide="false"><math hide>1</math><math>2</math></list>` | shows `2` |
 | `<graph name="g"><point name="A" styleNumber="3">(1,2)</point></graph><collect name="c" componentType="point" from="$g"/><graph><repeat name="r" for="$c" valueName="P"><point name="Q" extend="$P" styleNumber="2"/></repeat></graph><p>$r[1].Q.styleNumber $A.styleNumber</p>` | shows `[graph] (1, 2) [graph] 2 3` |
 
-**Exceptions.** Display settings never come from a container: INHERITANCE-1.8. `draggable` isn't
-inherited: INHERITANCE-1.3. Through a reference: INHERITANCE-1.6, INHERITANCE-2.4. Values that are
+**Exceptions.** `fixed` and `fixLocation` through a reference: INHERITANCE-1.6. Each attribute
+through a reference: INHERITANCE-2.4. Display settings and a value: INHERITANCE-1.8. Values that are
 fixed unless set otherwise: INHERITANCE-2.3. Which entries of a list are drawn: LISTS-1.5.
 
 **Why.** An author who fixes a graph, disables a section or styles a group means everything in it,
 and an author who writes something on one item means that item; neither should need to know which
-tags are containers inside.
+tags are containers inside. A reference shows its source as its author wrote it, in the
+surroundings where the reference sits. One rule, with as few exceptions as possible, keeps DoenetML
+easy to reason about.
 
-**Related.** INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-2.4, LISTS-1.5, REFERENCES-1.5.
+**Related.** INHERITANCE-1.1, INHERITANCE-1.3, INHERITANCE-1.4, INHERITANCE-1.6, INHERITANCE-1.8,
+INHERITANCE-2.4, LISTS-1.5, REFERENCES-1.5.
 
 **Status.** Known violations: #2695 (unstyled text and other components that aren't graphical
-default to style 1, not 0, and a container's style doesn't color its own words).
+default to style 1, not 0, and a container's style doesn't color its own words), #3214 (a container
+doesn't pass display settings or `draggable` down: on a `<section>` or `<graph>` they are attributes
+the tag doesn't have).
 
 ### INHERITANCE-2.3: generated values are fixed by default
 
@@ -276,11 +315,12 @@ unfix a fixed source, and the reference reports `true`. The same holds for `fixL
 | `<math name="m" fixed>1</math><math name="r" extend="$m.value"/><p>$r.fixed</p>` | shows `1 1 true` |
 
 **Exceptions.** A `copy` is a new component: INHERITANCE-1.7. Where a change to a reference's
-`fixed` lands: ATTRIBUTES-2.4. `hide`, `styleNumber` and display settings: INHERITANCE-2.4,
-INHERITANCE-1.8.
+`fixed` lands: ATTRIBUTES-2.4. Every other attribute through a reference: INHERITANCE-1.5,
+INHERITANCE-2.4.
 
-**Why.** A change through a reference lands on its source, and is refused there when the source is
-fixed; reading the source's `fixed` is what makes the reference say so truthfully.
+**Why.** This is one of the two exceptions to INHERITANCE-1.5's rule for references. A change
+through a reference lands on its source, and is refused there when the source is fixed; reading the
+source's `fixed` is what makes the reference say so truthfully.
 
 **Related.** INHERITANCE-1.1, INHERITANCE-1.5, INHERITANCE-2.4, ATTRIBUTES-2.4, PROPERTIES-1.1.
 
@@ -288,16 +328,20 @@ fixed; reading the source's `fixed` is what makes the reference say so truthfull
 `<math>`, `<number>` or `<text>` lets a write reach the fixed source), #3178 (the warning at a
 binding that can never write isn't given).
 
-### INHERITANCE-2.4: other attributes follow where the reference sits, not the source's container
+### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
 
-**Rule.** A reference takes its source's *own* `hide` and `styleNumber`, and not the hiding or style
-of the container the source sits in: those come from where the reference sits. So:
+**Rule.** This follows from INHERITANCE-1.5. A reference takes its source's *own* `hide`,
+`disabled`, `styleNumber`, display settings and `draggable`, and not what the source gets from the
+container it sits in: that comes from where the reference sits. So:
 - a component's own `hide` carries to every reference to it, of every kind of component, a group,
   list, repeat or select included, unless the reference writes its own `hide`;
 - hiding from a container of the source, or a `<setup>`, doesn't carry;
 - a reference to a part or a property of a hidden component is shown, as is a bare reference to a
   hidden input or answer, which is its value (REFERENCES-1.3); an extend of the input is the input
-  again, and hidden with it.
+  again, and hidden with it;
+- an extend of a disabled input is disabled, and with `disabled="false"` written on it, it takes
+  what the reader enters, which reaches the source; an extend of an input disabled only by its
+  container takes entries. A bare `$mi` is the input's value and takes no input (REFERENCES-1.3).
 
 **Examples.**
 | Written | Result |
@@ -310,16 +354,20 @@ of the container the source sits in: those come from where the reference sits. S
 | `<text name="t" hide>a</text><p>$t.value</p>` | shows `a` |
 | `<mathInput name="mi" hide prefill="2"/><p>$mi</p><mathInput extend="$mi"/>` | shows `2` |
 | `<graph styleNumber="5"><point name="P">(1,2)</point></graph><graph><point name="Q" extend="$P"/></graph><p>$P.styleNumber $Q.styleNumber</p>` | shows `[graph] [graph] 5 1` |
+| `<mathInput name="mi" disabled/><mathInput name="mi2" extend="$mi"/>` | shows `[] []`. Type `5` in `mi2`: the same |
+| `<mathInput name="mi" disabled/><mathInput name="mi2" extend="$mi" disabled="false"/>` | shows `[] []`. Type `5` in `mi2`: `[5] [5]` |
+| `<section disabled><mathInput name="mi"/></section><mathInput name="mi2" extend="$mi"/>` | shows `[] []`. Type `5` in `mi2`: `[5] [5]` |
 
 **Exceptions.** `fixed` and `fixLocation` follow the source wherever it sits: INHERITANCE-1.6.
-`disabled`: open, #3205. Display settings: INHERITANCE-1.8. A hidden entry inside a list: LISTS-1.5.
+Display settings: INHERITANCE-1.8. A hidden entry inside a list: LISTS-1.5.
 
-**Why.** `fixed` is about what can be written, which happens at the source; hiding and style are
-about presentation, which follows where the reference is drawn. Content meant to be shown only
-elsewhere is defined in a `<setup>`.
+**Why.** `fixed` is refused at the source, so a reference takes it whatever its source's reason;
+nothing at the source refuses a write past `disabled`, so the reference's own setting can decide.
+Hiding and style are about presentation, which follows where the reference is drawn. Content meant
+to be shown only elsewhere is defined in a `<setup>`.
 
-**Related.** INHERITANCE-1.5, INHERITANCE-1.6, REFERENCES-1.2, REFERENCES-1.3, PROPERTIES-1.1,
-LISTS-1.5.
+**Related.** INHERITANCE-1.4, INHERITANCE-1.5, INHERITANCE-1.6, REFERENCES-1.2, REFERENCES-1.3,
+PROPERTIES-1.1, LISTS-1.5.
 
 **Status.** Holds.
 
@@ -350,25 +398,29 @@ too. An attribute written on the copy decides.
 
 ## Formatting and labels
 
-### INHERITANCE-1.8: display settings travel with the value, not down from containers
+### INHERITANCE-1.8: display settings travel with the value, and pass down from containers
 
 **Rule.** A value shown directly keeps its source's `displayDigits` and the other display settings:
 `$n`, `<number>$n</number>`, an extend, and a property such as `$P.x`. An operand inside an
-expression takes the settings of the component it is in, and a setting written on a component
-wins. A container never passes display settings down to its content.
+expression takes the settings of the component it is in. A container's display settings pass down
+to every math and number inside it, at every level (INHERITANCE-1.5). A setting written on a
+component wins, and a reference keeps the setting its source writes ahead of the container the
+reference sits in.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<number name="n" displayDigits="2">3.14159</number><p>$n</p><number extend="$n"/><p>$n.value</p>` | shows `3.1 3.1 3.1 3.1` |
 | `<number name="n" displayDigits="2">3.14159</number><number displayDigits="4">$n+1</number>` | shows `3.1 4.142` |
+| `<section displayDigits="3"><number name="n">3.14159</number><number name="m" displayDigits="2">2.71828</number><p>$m</p></section>` | shows `3.14 2.7 2.7` |
 
 **Exceptions.** What a property keeps: PROPERTIES-1.1. A component whose whole content is one value
 takes that value's settings: VALUES-2.1.
 
-**Related.** VALUES-2.1, PROPERTIES-1.1, INHERITANCE-2.4.
+**Related.** VALUES-2.1, PROPERTIES-1.1, INHERITANCE-1.5, INHERITANCE-2.4.
 
-**Status.** Holds.
+**Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
+`<section>` they are attributes the tag doesn't have).
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
 
@@ -441,11 +493,13 @@ container, a value converted for its parent (a number shown as a math) treats th
 container, and, for `fixed` and `fixLocation`, a list entry treats the component it came from as
 its container. `readOnly` mode makes everything disabled.
 
-**One primitive for a rewrite.** Every row of the table at the top is one primitive with four
-settings: how the inputs combine (OR, or nearest wins), whether a component's own setting overrides,
-whether a reference follows the source's own attribute or its effective value, and whether the
-attribute protects writes. `utils/contextAttribute.js` alone is about 400 lines of special cases for
-two attributes; one primitive is simpler, and each setting is something an author can be told.
+**One primitive for a rewrite.** Every row of the table at the top is one primitive,
+INHERITANCE-1.5's rule: what is written on the component, then, for a reference, what its source
+writes, then the nearest container's. Two settings mark its exceptions: whether a reference follows
+its source's effective value rather than what the source writes (`fixed`, `fixLocation`), and
+whether a container's value can be undone inside it (not for `hide`). `utils/contextAttribute.js`
+alone is about 400 lines of special cases for two attributes; one primitive is simpler, and each
+setting is something an author can be told.
 
 **`modifyIndirectly` is gone.** It refused only changes passed back from what reads a component,
 while still allowing the reader's direct drag. It is now dropped with deprecation warning
@@ -473,7 +527,7 @@ and style 0, the page's text, is set by the reader or host in one place.
   a location.
 - `fixed` on triangle, rectangle, parabola, angle and slider.
 - That an object that isn't draggable still moves under other changes, for every graphical family.
-- Inputs, buttons and sliders inside `<section fixed>`.
+- Sliders, and inputs other than `<mathInput>`, inside `<section fixed>`.
 - A reference grid like `context_attributes.test.ts`'s for `fixed` and `fixLocation`, for `hide`,
   `disabled` and `styleNumber`: one shared grid would make INHERITANCE-1.6 and INHERITANCE-2.4
   explicit.

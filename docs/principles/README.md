@@ -258,9 +258,13 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
 **Inherited attributes**
 
-14. `hide`, `fixed`, `fixLocation`, `disabled` and `styleNumber` written on a container apply to
-    what is inside it. Something inside can opt out with its own attribute, except that nothing
-    inside a hidden container can unhide itself. (INHERITANCE-1.5)
+14. `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings and
+    `draggable` written on a container apply to everything inside it, at every level; an item that
+    writes its own value decides for itself. A reference takes what its source writes, not what the
+    source gets from its container; a value written on the reference decides. Two exceptions: a
+    reference also takes the `fixed` and `fixLocation` its source inherits, and `false` on the
+    reference can't undo them; and nothing inside a hidden container can unhide itself.
+    (INHERITANCE-1.5)
 15. What each one does:
 
     | Attribute | Effect |

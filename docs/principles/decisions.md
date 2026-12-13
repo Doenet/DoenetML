@@ -347,7 +347,7 @@ That needs checking.
 
 ## D8. What `disabled` protects
 
-**Folded into INHERITANCE-1.4 (what a disabled input, button or answer refuses) and INHERITANCE-1.5 (a container's `disabled` reaches its content). Left: #3205 (a reference to a disabled input, `disabled` on components that take no input, a `fixed` input drawn as disabled).** The reasoning is in the issues and PRs that decided and did it.
+**Folded into INHERITANCE-1.4 (what a disabled input, button or answer refuses) and INHERITANCE-1.5 (a container's `disabled` reaches its content; a reference takes its source's own). Left: #3212 (`disabled` on components that take no input, a `fixed` input drawn as disabled).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D9. Is a reference to a hidden component hidden?
 
