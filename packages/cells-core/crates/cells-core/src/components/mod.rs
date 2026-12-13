@@ -1684,7 +1684,7 @@ mod tests {
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        // D88 added `math_shape`, a math's `valueOnBlank` reading whether
+        // `valueOnBlank` (VALUES-2.5) added `math_shape`, a math's `valueOnBlank` reading whether
         // its expression is a number or one reference to a math, and
         // `lone_element`, a boolean reading a lone value element as a type
         // mix (D68).

@@ -355,29 +355,11 @@ That needs checking.
 
 ## D10. One way to show a missing value (decided by D37)
 
-**Decided by D37.** A missing value is a blank: `＿` inline, not drawn in a graph, and distinct
-from `<T/>`'s default. Operators treat it as a blank, and it never equals anything. VALUES-1.2 states
-it, and #2458 implemented it (closing #2456). The text below is the original recommendation, which D37 replaced:
-"the empty value of the type, drawn as nothing" became "missing, drawn as a blank".
-
-**Today** (VALUES-1.2) a missing reference shows as `[]`, `[NaN]`, `＿`, `NaN`, `""` or `[＿, ＿]`,
-depending on the parent and on the spelling.
-
-**Recommendation.** "A missing reference is the empty value of the type it presents as. A drawn
-one draws nothing. Operators and comparisons treat it as blank, and blank never equals blank."
-
-Keep the answer semantics (Tier 1). Accept changes to the display assertions:
-- `drawn_value_references.test.ts:234`;
-- `extend_references.test.ts:4790-4830`, `:7507-7616`;
-- `expressionAttributes.test.ts:400`.
-
-**A property with no value.** #2416: `$c.maxNumber` of a `<collect>` with no `maxNumber`
-shows `NaN`. The state variable is `null`, meaning "no limit", and a `<number>` made from it
-shows `NaN`. Under VALUES-1.2 and this recommendation it is missing, so it draws nothing, is `＿` in a
-`<math>`, and is blank in comparisons. A property is never left out of the schema because it is
-unset.
+**Folded into VALUES-1.2 (a reference to one thing that isn't there is a blank, `＿` inline and not drawn) and VALUES-2.3 (a property with no value now is a blank).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D11. When is a reference its value, and when is it the referent?
+
+**Open: #3209** (VALUES-1.1). Not decided; the question and its options are in the issue.
 
 **Today.** Hard-coded lists decide (VALUES-1.1):
 - only number, math, text and boolean values become value references;
@@ -469,15 +451,15 @@ The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the 
 
 ## D19. Smaller rules to settle
 
-**Partly folded into PROPERTIES-1.3 (deep property chains), INHERITANCE-1.9 (`labelIsName` on a copy) and inheritance.md's Tier 3 note (`draggable` belongs in the writer).** The rest is left for its family's fold.
+**Partly folded into PROPERTIES-1.3 (deep property chains), INHERITANCE-1.9 (`labelIsName` on a copy), inheritance.md's Tier 3 note (`draggable` belongs in the writer) and VALUES-2.1 (display settings through arithmetic).** The rest is left for its family's fold.
 
 - **`labelIsName` on a copy.** Folded into INHERITANCE-1.9: a copy shows the label its source
   showed, its name included.
 - **A type-changing extend of a scalar.** Lists take the source's same-named attributes and
   scalars do not (REFERENCES-2.2). Choose "a type-changing extend takes the source's attributes that its
   own class declares" for both.
-- **Display settings through arithmetic.** These are open from #2127. Keep "a sole child passes
-  its formatting up" (VALUES-2.1) unless authors ask for more.
+- **Display settings through arithmetic.** Folded into VALUES-2.1: a reference that is the whole
+  content shows the referent's settings; an operand takes the settings of what holds it.
 - **Deep property chains.** Folded into PROPERTIES-1.3: each step after a property is a property
   of the value so far, and a step that names nothing is an error at the reference. Left: #2852.
 - **`asList` defaults.** State "groups are not lists". Decide whether a conditionalContent
@@ -976,7 +958,7 @@ and adds a special case that users of modules would have to know about.
 
 ## D29. Hidden entries in lists
 
-**Partly folded into INHERITANCE-1.5 (a list's own attributes act on its entries as a container's do: they fill in, and never override or clear what an entry's source sets).** The rest is left for its family's fold.
+**Partly folded into INHERITANCE-1.5 (a list's own attributes act on its entries as a container's do: they fill in, and never override or clear what an entry's source sets) and VALUES-2.2 (rule 3: a list read as a value includes a hidden entry).** The rest is left for its family's fold.
 
 The rules are stated in LISTS-1.5 ([lists.md](lists.md)).
 
@@ -1555,77 +1537,7 @@ New tests:
 
 ## D34. A text's notation when it is read as math: `isLatex` and `format` (decided, D65; Tier 2)
 
-**Today** (#2408 and its comment; **[probe]** on main at `a53fbb9`). `tl` is
-`<text isLatex>\frac{x+1}{2}</text>`, `tt` is `<text>x+1</text>`, and `mm` is `<math>y/3</math>`.
-
-| Written | Shows |
-|---|---|
-| `<math format="text">$tl</math>` | `(x + 1)/2`: the text's `isLatex` wins |
-| `<math format="latex">$t</math>`, `t` = `<text>\frac{x}{2}</text>` | `＿`: parsed as plain text (#2408) |
-| `<math format="latex">1 + $t</math>` | `1 + ＿` |
-| `<math>2$tt</math>` | `2 (x + 1)`: the text is parsed on its own, as one operand |
-| `<math>$mm.latex</math>` | `y/3`: a `.latex` property is read as LaTeX with no `isLatex` |
-| a write of `\sqrt{y}` through `<math>$tl</math>` | `tl` holds `\sqrt{y}`: written back in its own notation |
-
-A `<text>` child of a `<math>` goes through the text's math adapter, `textToMath({ value, isLatex })`
-(`W/utils/valueFunctions/text.js`), before the `<math>` sees it, so the `<math>`'s `format` is
-never consulted. `<math format="latex">$tt</math>` with `tt` = `x+1` shows `x + 1` only because
-`x+1` parses the same way in both notations.
-
-**Proposed rule (Tier 2): a text whose notation is known keeps it. A text whose notation is not
-known is read in the notation of the place that reads it.**
-- **Known notation:**
-  - `isLatex` written on the `<text>`, true or false;
-  - a value that is LaTeX by where it comes from, such as a `.latex` property. Main already reads
-    `$mm.latex` this way.
-
-  The reader's `format` does not override it.
-- **Unknown notation:** `isLatex` not written. The string is just characters, read as if
-  written at that place (VALUES-1.1). Inside `<math format="latex">`, that is LaTeX.
-- **Defaults don't count.** "Written" means the author wrote the attribute, as for the reader's
-  own display settings in VALUES-2.1. `format` defaults to `"text"` and `isLatex` to `false`. If
-  defaults counted, neither could ever give way.
-
-**Why the source's notation wins, unlike display settings in VALUES-2.1.** In VALUES-2.1 a reader's own
-setting overrides the referent's, but display settings only change how a value looks. Notation
-decides the value itself. A write through the reference lands on the text (ATTRIBUTES-2.4) and must be
-stored in the notation it is read in.
-- If `format="text"` overrode `isLatex`, a write would store LaTeX in `tl` that the reader then
-  parses as plain text, and the round trip would show `＿`.
-- When the known notation wins, reading and writing always use the same notation.
-
-**What follows:**
-- **One text reference is one operand,** as today. In `<math format="latex">1 + $tt</math>`, the
-  `1 + ` and `$tt` are each read as LaTeX, separately.
-- **Every place that reads a text as math** follows the rule: `<number>`, `<point>`, math-typed
-  attributes, `bindValueTo`. Only `<math>` has `format`, so it is the only place whose behavior
-  changes. Elsewhere an unknown-notation text is read as plain text, as today.
-- **A write through `<math format="latex">` into an unknown-notation text stores LaTeX
-  characters.** The text does not declare `isLatex`, consistent with "just characters". But
-  the stored string is now LaTeX:
-  - another reader of the same text with plain-text notation then shows `＿`;
-  - the text itself, drawn in a `<p>`, shows the LaTeX source.
-
-  This only happens when one text is read in two notations and written through one of them,
-  which is rare. An author who reads a text as LaTeX in several places should declare
-  `isLatex`.
-- **Text operators.** The motivating case in #2408 is a `<substitute type="text">` of
-  `$fp.latex`, which has no `isLatex`. Under the rule, `<math format="latex">` reads it as LaTeX,
-  which fixes it. Whether a text operator should keep its input's known notation is left open.
-  Without that, `<math>` with the default format still reads such a substitute as plain text.
-
-**Tests to add:**
-- `format="latex"` with an unknown-notation text parses it as LaTeX, using a string that parses
-  differently in the two notations (`\frac{x}{2}`);
-- `isLatex` written as true, and as false, wins over either `format`;
-- a `.latex` property is read as LaTeX under either `format`;
-- a write round-trips in each case;
-- `1 + $t` under `format="latex"` reads both parts as LaTeX.
-
-No test pins the #2408 case today.
-
-A candidate addition to VALUES-1.1: "a reference to a text, read as math, is parsed in its known
-notation, or else in the reader's".
+**Folded into VALUES-2.7 (a text read as math keeps its own notation, `isLatex` written or a `.latex` property, or else takes the reader's; one text reference is one operand) and values.md's Tier 3 note (whether a text operator keeps its input's notation). Left: #2408.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D35. What error, warning and info mean (decided, Tier 2)
 
@@ -1783,6 +1695,8 @@ extended as a scalar tag in the other tests has an `<else>` holding one type
 extended as a scalar picks one.
 
 ## D37. A missing value is a blank, and a bare reference is its extend again (decided, Tier 1; revises D10, D36, REFERENCES-1.1, REFERENCES-1.2)
+
+**Partly folded into VALUES-1.2 (rules 1–3 and question 4: a reference to one thing gives it or a blank; a collection gives its members, possibly none; a blank is `＿` inline and not drawn; `hide` still hides it) and VALUES-2.3 (question 2: an operator holds or propagates a blank).** The rest is left for its family's fold.
 
 **Decided**, and with it D10. REFERENCES-1.1, REFERENCES-1.2, REFERENCES-2.2, VALUES-1.2, CHOICES-1.5, DIAGNOSTICS-2.1 and DIAGNOSTICS-2.5 state it. **Done by #2458** (closing
 #2456), except a bare reference's index info, postponed to the new core (#2281) because
@@ -2156,22 +2070,16 @@ variant misses a blank another variant shows.
 
 ## D40. Decisions from the review of open issues (November 2026)
 
-**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info) and SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it).** The rest is left for its family's fold.
+**Partly folded into ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info), SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it) and VALUES-2.3 (decisions 1–3 and the type rule decided after: what is computed from a blank, `null` never shown, an `<angle>` with no measure). Left: #3210.** The rest is left for its family's fold.
 
 A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
 decided here; the rest are listed as still open.
 
 **Decided:**
-1. **A component whose content holds a missing child is missing** (#2461). Exceptions: `<math>`
-   and `<text>`, where the blank takes part, and containers, which show it inline. A missing
-   list entry is a blank entry. An award whose condition is missing gives no credit. VALUES-1.2.
-   Done by #2514, #2524 (lists), #2543 (#2516) and #2595 (#2544); the leftovers are #2596.
-2. **`null` is never shown; where it means "no value" the value is missing, and a `NaN` caused by
-   a missing input is missing** (#2460). Only a computation on present inputs that has no value
-   stays `NaN`. VALUES-1.2. Done by #2543, with the type rule below, and #2595 (#2544); the leftovers
-   are #2596.
-3. **An `<angle>` whose measure isn't determined is blank** (#2324), for a bare `<angle/>`, one or
-   two `through` points, and one line. 0.7 documents are not converted. VALUES-1.2, D10. Done by #2543.
+1. Folded into VALUES-2.3: a component whose content holds a blank child is a blank, but a math or a
+   text holds it, and a list holds a blank entry.
+2. Folded into VALUES-2.3: `null` is never shown, and a number computed from a blank is a blank.
+3. Folded into VALUES-2.3: an `<angle>` whose measure nothing gives is a blank.
 4. **Names in the arguments of a function reference that names nothing are made, as if in a
    `<setup>`** (#2489; done by #2518). Feasible in the Rust expansion: keep the argument nodes in an unrendered
    `<setup>`-like wrapper instead of dropping them and pointing their names at the failed
@@ -2184,14 +2092,8 @@ decided here; the rest are listed as still open.
 7. **A space beside a reference keeps deciding a list's entries** (#2168); the editor hints at
    it (`i0059`, done by #2522). LISTS-1.6.
 
-**Decided after (November 2026): the result's type decides how a missing input acts** (#2460,
-VALUES-1.2). A math holds the blank (`＿ + 1`, a symbolic function's `f(＿)`); a number or a boolean
-computed from a missing input is missing (`<number>$nothing + 1</number>`, a numeric function at a
-blank, `not ＿`, `＿ and true`). This replaces VALUES-1.2's rule that a boolean operator takes a missing
-operand as not true. Comparisons stay false (`＿ = 1`), since a blank never equals anything.
-**Revised by D70:** a comparison with a missing operand is missing too (`＿ = 1` is `＿`). **Reversed by D88**
-(December 2026): a boolean is never blank; a comparison with `＿` is `false` and a blank operand of
-a boolean operator is not true. A number computed from a blank still shows `＿`.
+**Decided after (November 2026), folded into VALUES-2.3:** the result's type decides how a blank
+acts; a boolean is never blank (VALUES-1.3).
 
 **Still open** (recommendations from the review, not decided):
 - #2235 (D7, D23): a write to `fixed` through a reference. Recommendation: to the source for a
@@ -2672,6 +2574,8 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 
+**Partly folded into VALUES-1.4 (decisions 3 and 4, except the type change made by an `extend`: a boolean is not a number and a number is not a boolean where a value is read, a mix is a blank with a warning, `convertBoolean` and a comparison are the ways to ask, `credit` takes a boolean).** The rest is left for its family's fold.
+
 1. **`<variantControl>` never stops the document** (#2579, DIAGNOSTICS-2.5; done by #2610). Each case that threw is an
    error at its attribute, with a fallback:
    - valid names that exclude every variant: every variant is included, as when
@@ -2763,46 +2667,7 @@ function given a list of non-values or a `<conditionalContent>`; leftovers #2731
 
 ## D49. Decisions from the review of #2595 (November 2026)
 
-1. **A point or vector is missing only when a coordinate it uses is missing** (VALUES-1.2; #2596 item
-   6). Its value takes `x`/`y` (or `z`) first, then `coords`, then the content, coordinate by
-   coordinate. Missingness follows the same order: `<point x="3" y="4">$nothing</point>` is the
-   point `(3, 4)`, while `<point x="3">$nothing</point>` is missing, its `y` coming from the
-   content. #2595 made a point missing whenever its content names nothing, whatever its
-   attributes give.
-2. **Content that attributes override entirely is a warning.** `(5,6)` in
-   `<point x="3" y="4">(5,6)</point>`, and in `<point coords="(3,4)">(5,6)</point>`, is unused;
-   the warning, decided at load, says the attributes give every coordinate, so the content isn't
-   used (as REFERENCES-1.7 warns of an unused second child). The same applies to a vector whose
-   attributes give its whole value.
-3. **Content of unknown size gives as many coordinates as its value has** (decided December 2026,
-   #2655 item 6): in `<point x="3">$ml[$i]</point>`, `x` overrides the first. An entry `5` makes
-   the point `3`, one-dimensional, the content overridden entirely (an info, since a value
-   decides it, DIAGNOSTICS-2.2; `<point x="3">5</point>` is `w0202` at load); an entry `(4, 5)` makes
-   `(3, 5)`; a missing entry makes the point missing (decision 1). A scalar never fills `y`: for
-   `(3, 5)` write `<point x="3" y="$ml[$i]"/>`. The same for a vector. **Done by #2772** (closing
-   #2737), which also lets `<vector>$Q</vector>` of a point and a 1D vector drag, gives `w0202` for
-   `⟨5,6⟩`, and reads an array as no coordinates (`<point>[5,6]</point>` has a blank coordinate,
-   D82). Leftovers #2778. **Decided December 2026 (#2778 items 1–2):** a vector follows the
-   point's rule for its count: `x`, `y` or `z` written alone give at least two coordinates, the
-   unwritten ones `0` (`<vector x="3"/>` is `(3, 0)`; breaking, rare), while content gives its own
-   count (`<vector>(7)</vector>` stays 1D, as `<point>(7)</point>`). An array given as
-   coordinates is a **warning** when written (content, a list entry, an attribute), suggesting a
-   tuple such as `(5, 6)`, as `e0098` does for `<point>1, 2</point>`, and an info when it comes
-   from a value that can change (DIAGNOSTICS-2.2): `$arr` of a `<math>` the author wrote is decided by the
-   DoenetML, so a warning; `$arr` of a `<mathInput>`, or in a graph that isn't fixed, an info.
-   **Done by #2802** (closing #2778): a set and an interval are read as an array is (blank, the
-   same `i0053`, suggesting the tuple of their entries or endpoints); a math entry of a point or
-   vector list that isn't coordinates is blank with the list's `i0053`; a drag never writes
-   through a blank coordinate (INTERACTION-1.1); one cause gives one diagnostic (no `w0008`/`w0006` beside a
-   piece's `i0053`, none repeated by a copy; DIAGNOSTICS-2.4); a list entry's message is at the list.
-   Leftovers #2809. **Done by #2820** (closing #2809): `⟨ ⟩` groups a written list entry as
-   `( [ {` do; a copy's own written `tail` of another dimension is a warning; `x`/`y`/`z` against
-   a one-coordinate `head` or `tail` says to give it more coordinates or remove them.
-
-**Done by #2650** (closing #2596), for a point; the warning is `doenet-w0202`. For a vector, only
-a written `displacement` overrides its content. Left for a decision (#2655): a vector's `x`/`y`/`z`
-come after its content and `displacement`, the reverse of a point's; decided (D67 decisions 6 and
-7): the point's order, and a written `xs` ranks with `coords`.
+**Folded into VALUES-2.6 (a point takes each coordinate from `x`/`y`/`z`, then `coords`, then its content; content they override entirely is a warning; content of unknown size gives as many coordinates as its value has; the point is blank only when a coordinate it uses is). Left: #3210.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D50. Decisions from the review of #2597 (November 2026)
 
@@ -2917,14 +2782,7 @@ never true, silently (#2623 item 8).
 
 ## D58. Ordering a text against a number is a type mix (decided, Tier 1; November 2026)
 
-`$s.sectionNumber > 2` is never true, silently: `sectionNumber` is a text (D56), and `<`, `>`,
-`<=` and `>=` between a text and a number give false (#2623 item 8). `=` between them already
-works and is unchanged.
-
-**Decided:** ordering a text against a number is a type mix, with a warning at load saying the
-comparison can never be true, as D47's other type mixes are. Nothing is converted. When the text
-is a `sectionNumber`, the warning suggests `ownNumber` (D56). **Done by #2651:** `doenet-w0204`,
-naming each ordering as written.
+**Folded into VALUES-1.4 (ordering a text against a number can never hold: `false`, with a warning).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D59. A name or property after a collection is the collection's own (decided, Tier 1; November 2026; done by #2636)
 
@@ -3033,7 +2891,7 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is) and VALUES-2.7 (decision 5).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
@@ -3078,7 +2936,7 @@ Each follows the recommendation in #2509, except where noted.
      `<mathInput extend="$mi"/>`, the input again, is hidden with it.
 4. **Copy replacement ids derived from the sources' `stateId`s** (#2485 item 3): left to the new
    core.
-5. **D34 is accepted** (#2408): a text's `isLatex` decides how it is read as math.
+5. Folded into VALUES-2.7: a text's own notation decides how it is read as math. Left: #2408.
 6. Folded into INTERACTION-1.1: an input bound to a value is written with a reference child, by the
    converter and in messages; `bindValueTo` stays for a `<choiceInput>`.
 7. **What a `<select>` returns** (#2156) is answered by the rules decided since it was opened,
@@ -3167,22 +3025,17 @@ already decided.
 
 ## D67. Decisions from the leftovers of #2648, #2650 and #2651, and `$slider.items` (decided, November 2026)
 
-**Partly folded into ANSWERS-1.3 (decisions 2–5). Left: #2647.** The rest is left for its family's fold.
+**Partly folded into ANSWERS-1.3 (decisions 2–5), VALUES-1.4 (decision 1: `convertBoolean` counts every boolean) and VALUES-2.6 (decisions 6 and 7: a vector takes the point's order; a written `xs` ranks with `coords`). Left: #2647.** The rest is left for its family's fold.
 
 Each follows the recommendation in its issue.
 
-1. **`<number convertBoolean>` counts every boolean in its expression as `1` or `0`** (#2656 item
-   2): `<number convertBoolean>$b + 1</number>` is `2` when `b` is true. The author asked for
-   the conversion. Elsewhere a boolean in arithmetic stays a type mix (D47 decision 3).
+1. Folded into VALUES-1.4: `<number convertBoolean>` counts every boolean in its expression.
 2. Folded into ANSWERS-1.3: an answer's `type` is matched exactly, after trimming. Left: #2647.
 3. Folded into ANSWERS-1.3: where award content is both of another type and a boolean–number mix, the one warning is the type's.
 4. Folded into ANSWERS-1.3: a warning about a reference names its value.
 5. Folded into ANSWERS-1.3: a `type` that names no type is a warning at `type`.
-6. **A vector takes the point's order** (#2655 item 1; D49): `x`/`y`/`z`, then `displacement`,
-   then its content, coordinate by coordinate, with `w0202` for content they override entirely.
-   A vector's value changes where both are written, and so does what a drag writes: a changeset.
-7. **A written `xs` ranks with `coords`** (#2655 item 2): it is the whole value, so it comes before
-   the content, with `w0202` when it overrides it entirely.
+6. Folded into VALUES-2.6: a vector takes the point's order.
+7. Folded into VALUES-2.6: a written `xs` ranks with `coords`.
 8. **`$slider.items` of a `from`/`to`/`step` slider is the values it steps through** (#2581 item
    4), as a list, as it is for a slider given its items. It can then take an index (#2581 item 5).
 
@@ -3191,6 +3044,8 @@ source's coordinate attributes (D78 decision 2), and a value passed to a module 
 default's whole value (PLACEMENT-1.3). Leftovers #2737; #2655 items 3–4 wait for the cells core.
 
 ## D68. A text is never read as a boolean; a comparison decides one (decided, November 2026)
+
+**Partly folded into VALUES-1.4 (decisions 2–4).** The rest is left for its family's fold.
 
 **Why.** REFERENCES-2.2 listed "boolean and text" among the related value types, so `<boolean extend="$t"/>`
 of a text holding `true` was `true`. Every other form gave a silent `false`: `<boolean><text>true
@@ -3203,13 +3058,9 @@ conversion D47 decision 4 ruled out for a number: one the author didn't ask for.
 1. **`<boolean extend="$t"/>` of a text is `e0065`**, suggesting `<boolean>$t = true</boolean>`.
    The same goes for anything that stands in as a text (a `<label>`, a `<textInput>`, a
    `<choiceInput>` of texts).
-2. **A text where a boolean is wanted is a type mix:** a blank in its place with `w0203`, suggesting
-   the comparison. This covers a `<boolean>`'s or `<when>`'s content, a boolean attribute
-   (`hide="$t"`) and `<booleanInput bindValueTo="$t"/>`.
-3. **A comparison decides a boolean from a text:** `$t = true`, `$animal = cat`. A literal `true` or
-   `false` written as a boolean, or in a boolean attribute, is a keyword, not a text.
-4. **A boolean still shows as the word `true` or `false` in text** (`<text>$b</text>`,
-   `<text extend="$b"/>`): that is display, as for a number (D47).
+2. Folded into VALUES-1.4: a text where a boolean is wanted is a type mix.
+3. Folded into VALUES-1.4: a comparison decides a boolean from a text; `true` and `false` written are keywords.
+4. Folded into VALUES-1.4: a boolean shows as the word `true` or `false` in text.
 
 `<boolean extend="$ci"/>` of a `<choiceInput>` whose choices are "true" and "false" followed the
 selection (`type_change_run_time.test.ts`); it becomes `e0065`, suggesting `$ci = true`.
@@ -3256,25 +3107,7 @@ content through a composite, a number from a text in content, an angle writing b
 
 ## D70. A comparison with a missing operand is missing (decided, November 2026; revises D40; reversed by D88)
 
-**Why.** D40 kept `<boolean>$nothing = 1</boolean>` `false`, "since a blank never equals
-anything". But `false` is a value that can equal something: a `<booleanInput>` answer whose award
-compares with something that names nothing credited the response "false", and `not ($nothing = 1)`
-was `true`. #2658 (PR 63) made logic holding a boolean–number mix missing for the same reason; one
-rule should cover both.
-
-**Decided:** any logic with a missing operand is missing, a comparison included: `＿ = 1`,
-`＿ < 2`, `not (＿ = 1)`, `＿ = ＿` are all `＿`. VALUES-1.2's "a missing value never equals anything"
-still holds: a missing boolean equals nothing, so it never earns credit, and where a boolean decides
-something (an award's `<when>`, a case's `condition`, `credit`) a missing one doesn't hold.
-**Done by #2658** (PR 63). One shared rule (`valueFalseWhileMissing`): a missing boolean is shown
-`＿` and equals nothing, and whatever reads it as a condition (`hide`, a case's `condition`, an
-award) reads `false`, so `hide="$nothing != 1"` no longer hides. An input left blank is a value,
-not missing: `$mi != x` is true while `mi` is empty. `<isNumber>`, `<isBetween>`, `<matchesPattern>`
-and the like are missing with a missing operand. `credit="$nothing"` gives no credit.
-
-**Reversed by D88** (December 2026): blank and missing are one value, `＿`, and logic over it is
-two-valued again (D40's rule). `valueOnMissing` and the missing-condition info, decided here
-briefly, are replaced by `<isBlank>` (#2782).
+**Folded into VALUES-1.3, which states the rule that reversed it: a comparison with a blank operand is `false`, and a boolean is never blank.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D71. A container's extend can present more; a value's or object's can't (decided, November 2026; REFERENCES-1.9)
 
@@ -3407,24 +3240,7 @@ in #2700.
 
 ## D73. A wrapper or conditional with nothing to show shows nothing (decided, November 2026)
 
-**Why.** VALUES-1.2 lets a reference show nothing only when it reaches a collection with no members, and
-listed `$cc` with no case shown among them, because a `<conditionalContent>` counted as a
-collection of 0 or 1 cases. D72 ends that view. LISTS-2.4 also said a wrapper holding none is missing,
-which disagreed with VALUES-1.2's listing of a `<group>` among the collections.
-
-**Decided:**
-1. **`$cc` while no case is shown shows nothing,** as the `<conditionalContent>` does where it is
-   written. Showing something only while a condition holds is its main use; a blank would make
-   that use harder. (First decided as `＿`, then revised the same day.)
-2. **An empty `<group>` shows nothing,** bare or by reference: it says nothing is there, and a
-   blank would surprise an author. The same holds for a shown case, `<else>`, option or iteration
-   that holds nothing, so `$cc` whose shown case is empty shows nothing. An author who wants
-   nothing when no condition holds writes an empty `<else/>`.
-3. A tag made from an empty wrapper (`<math extend="$g"/>`) is still missing, since a tag needs one
-   component (D37), and an index into one names nothing.
-
-Revises D37 item 2 (the list of what shows nothing) and LISTS-2.4's "None". Implementation: **done by
-#2679**.
+**Folded into VALUES-1.2 (an empty `<group>`, an empty case that is shown and a `<conditionalContent>` with no case shown show nothing, by reference too; a tag made from one is a blank).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D74. A reference whose meaning depends on the branch shown is an error (decided, November 2026)
 
@@ -3776,100 +3592,7 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D88. `＿` is one value, "no usable value", and logic over it is two-valued (decided, December 2026; reverses D70)
 
-**Partly folded into ANSWERS-1.9 (decision 2: an answer with nothing entered earns no credit) and ANSWERS-1.2 (decision 6: a response before the first submission is blank in every form).** The rest is left for its family's fold.
-
-**Why.** An author's activity passed an answer's response, blank before the first submission,
-into a `<number>` module attribute and compared it: `<boolean name="selected">$doorNum=$doorSelected</boolean>`
-with `hide="not $selected"`. By D40/#2460 the blank-caused `NaN` was missing, by D70 the
-comparison and its `not` were missing, and a missing condition reads as false, so every door
-showed its "selected" mark, with `Selected: ＿` and `Not selected: ＿` on the page. Keeping
-"blank" (a value) and "missing" (unknown) apart would fix this, but both look like `＿` and the
-distinction is too subtle for authors. Making every blank unknown would make every "not answered
-yet" condition fail this way.
-
-**Decided:**
-1. **`＿` is one value, "no usable value",** whatever produced it: a math that doesn't parse
-   (`<math>@</math>`, a reader typing `@`), an empty input or a response not yet given, a
-   reference naming nothing, and a number, integer or text that is computed wholly from one
-   (`<number>` of a blank). A `<math>` or `<text>` holding a blank part is not `＿`: it holds it
-   (`x + ＿`, `x ＿ y`, VALUES-1.2), is shown as written, and equals nothing. For a text, an empty input
-   or `<text/>` is the empty string, not `＿` (item 10).
-2. Folded into ANSWERS-1.9 (an answer with nothing entered earns no credit, unless `matchBlanks`; its `credit="0"` awards still fire); that a blank equals nothing stays with VALUES-1.2.
-3. **Logic over it is two-valued** (D40's rule, reversing D70): a comparison with a blank operand
-   is `false` (`=`, `<`, `>`, `≤`, `≥`; `≠` is `not =`, item 9); a blank operand of a boolean operator is not true (`not ＿` is `true`, `＿ and true`
-   `false`, `＿ or true` `true`); a boolean is never blank, and a condition holding a blank doesn't
-   hold. A number or math computed from a blank still shows `＿` (#2460's display stays).
-4. **The cause is reported, not stored:** an author's own math that doesn't parse is a warning at
-   load (DIAGNOSTICS-2.2, #2581's known violation); a reference proved to name nothing is an error at load
-   (D75); a blank that a value decides (a case not shown, an index past the end) is an info; a
-   reader's entry an input can't read gets the input's own info (`i0066`). An input knowing whether
-   its text was empty or unreadable is the input's business, if authors ever need it.
-5. **`<isBlank>` and `isblank()`** (#2782) are true for any `＿`, false otherwise, and never blank.
-   `valueOnMissing` and the missing-condition info (briefly decided under D70) are dropped.
-6. Folded into ANSWERS-1.2: an answer's response before the first submission is blank in every form.
-7. **`valueOnBlank`** (decided December 2026) on `<math>`, `<number>`, `<integer>` and `<text>` (a
-   `<boolean>` is never blank): when the tag's value would be `＿`, it is this value instead, read
-   as the tag's type, and an ordinary value from then on (shown, compared; `<isBlank>` of it is
-   false). `<number name="doorSelected" valueOnBlank="0">` is `0` until the student answers.
-   Writes are unchanged (INTERACTION-1.1). Not on lists for now. On `<number>`, `valueOnNaN` keeps covering
-   any `NaN`, a blank included (as its documented use with an empty `<mathInput>` does);
-   `valueOnBlank` covers only blanks; with both written, a blank takes `valueOnBlank` and a `NaN`
-   from a computation (`0/0`) `valueOnNaN`. `<isBlank>` stays for conditions.
-8. **Both act on the whole value** (decided December 2026): `<isBlank>` is true, and
-   `valueOnBlank` applies, only for a value that is wholly `＿`. A `<math>` or `<text>` holding a
-   blank part (`x + ＿` from a student typing `x +`, `<text>x $nothing y</text>`) is not blank: the
-   student gave something, and replacing it would discard what they gave (filling only the blank
-   part would quietly repair a half-typed entry). It is shown as written, equals nothing (VALUES-1.2),
-   and earns credit only with `matchBlanks`. Through a `<number>` such a value is wholly `＿`
-   (`<number>x + ＿</number>`), so there both apply. A test for "holds a blank anywhere"
-   (`<hasBlank>`) waits until authors need it.
-9. **`≠` is `not =`** (decided December 2026, on review of #2815): a blank equals nothing, so it
-   is unequal to everything: `$mi != 1` is `true` for an empty `<mathInput>`, as `not ($mi = 1)`
-   is, and as it was before D88; `$t != $t` is `true` for a blank `t`. **Every negated relation is
-   the negation of its relation** (amended December 2026): `notin` is `not (in)`, `notsubset` is
-   `not (subset)`, so each is `true` with a blank operand. `<`, `>`, `≤`, `≥` with a blank operand
-   stay `false`. Credit is guarded by the answer, not by `≠` (item 2): an answer with nothing
-   entered earns no credit, so `<when>$mi != 1</when>` doesn't credit an empty submission.
-10. **An empty text is the empty string, not a blank** (decided December 2026, on review of
-    #2815). Math has no empty value (nothing written is no expression, so `＿`); text does. An
-    empty `<textInput>`, `<text/>`, `<text></text>` and `""` in logic are `""`: shown as nothing,
-    equal to themselves (`"" = ""`, `$ti = <text/>` are `true`; `$ti != hello` is `true`), and
-    concatenating as nothing. A text is `＿` only when it has no usable value: a reference that
-    names nothing, a type mix, a text made from a blank math, an answer's text response before the
-    first submission (item 6); it is shown `＿` and equals nothing. The rule an author sees: what
-    shows as nothing equals itself; what shows as `＿` equals nothing. **`<isBlank>` and
-    `valueOnBlank` treat an empty text as blank**, as authors mean "blank" for a form field:
-    `<isBlank>$ti</isBlank>` is `true` while the input is empty, and
-    `<text valueOnBlank="(no answer)">$ti</text>` shows `(no answer)`. (A submitted empty text
-    response is `""`, not `＿`; `<isBlank>` is true for it too.)
-
-**What it gives back:** D70's worry, a `false` from a comparison with something naming nothing
-matching a response, returns only for a reference whose value is blank at run time: D75 makes one
-proved to name nothing an error at load, and a blank response never earns credit.
-
-**Done by #2815** (closing #2782), with items 9–10 and the amended item 2: `<isBlank>`/`isblank()`,
-`valueOnBlank` on `<math>`, `<number>`, `<integer>`, `<text>`, a boolean never blank
-(`neverBlank`), negated relations (`≠`, `∉`, `⊄`, `⊅`) as negations, an empty text `""`, and the
-answer's `nothingEntered` guard; the D70 machinery is removed. An unselected `<choiceInput>` reads
-as `＿`. Leftovers: `∋`, `⊆`, `⊇` and their negations aren't evaluated, and a lone value is read
-as a set of one (`x ∈ x`, D89 amended) (#2830); a `<math>` that doesn't parse has no diagnostic
-yet (#2581). `<when>not 1</when>` (a number where logic is wanted,
-`w0203`) is `not ＿`, so `true`.
-
-Issues: #2782 (rewritten), #2581.
-
-**Done by #2815** (closing #2782): items 2, 3, 5–8, 9 and 10. A comparison with a blank operand is
-`false` (`=`, `<`, `>`, `≤`, `≥`, `∈`, `⊂`, `⊃`) and a negated relation (`≠`, `∉`, `⊄`, `⊅`) `true`
-(unless `matchBlanks`, when a blank equals a blank). An award with credit earns none while its
-answer has nothing entered (`Answer.nothingEntered`: every response wholly blank, an empty text
-included) unless `matchBlanks`; otherwise it credits when its condition is true (`Award`). An empty text is `""`, equal to itself; a text is `＿` only when it has no
-usable value. A blank operand of `not`, `and`, `or` is not true, and a `<boolean>` and every tag
-built on it is never blank (`neverBlank`), also when made for a reference that names nothing; logic
-holding a type mix has its blank and is two-valued. `<isBlank>`/`isblank()` are true for a math that
-is `＿`, a missing number, an empty text or one that is `＿`, and a reference that names nothing.
-`$a.submittedResponse` is the blank of its type before a submission. `valueOnBlank` on the four
-tags (an empty text included), before `valueOnNaN` on `<number>`. Item 4's diagnostics are
-unchanged.
+**Folded into VALUES-1.2 (decision 1: `＿` is one value, "no usable value"; decision 4: the cause is reported by DIAGNOSTICS-2.2), VALUES-1.3 (decisions 3 and 9: a blank equals nothing, logic over it is two-valued, each negated relation is the negation of its relation), VALUES-2.4 (decision 10: an empty text is the empty string), VALUES-2.5 (decisions 5, 7 and 8: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank), ANSWERS-1.9 (decision 2) and ANSWERS-1.2 (decision 6). Left: #2830, #2581.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D89. A set answer: a lone value never matches a set, and duplicates count only as written (decided, December 2026; #2792)
 

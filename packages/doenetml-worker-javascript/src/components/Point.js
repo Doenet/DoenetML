@@ -80,7 +80,7 @@ export default class Point extends GraphicalComponent {
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
 
-    // The attributes that give what its content gives, before it (D49,
+    // The attributes that give what its content gives, before it (VALUES-2.6,
     // D67): on a copy, children written replace them with the source's
     // content (`addChildrenFromComposite`, D78 decision 2), unless they are
     // written on the copy too.
@@ -121,7 +121,7 @@ export default class Point extends GraphicalComponent {
             description: "The point's coordinates as a single math expression.",
         };
         // Set by sugar, not by authors: content that `coords` or `xs`
-        // overrides entirely, made but not read (D49, D67, `doenet-w0202`).
+        // overrides entirely, made but not read (VALUES-2.6, D67, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
             excludeFromSchema: true,
@@ -129,7 +129,7 @@ export default class Point extends GraphicalComponent {
         // Set by sugar, not by authors: whether the number of coordinates
         // of the content is decided only by its value
         // (`<point x="3">$ml[$i]</point>`), so whether `x`, `y` and `z`
-        // override it entirely is decided as it changes (D49 decision 3,
+        // override it entirely is decided as it changes (VALUES-2.6,
         // `doenet-w0202`; `contentAttributes`)
         attributes._contentSizeFromValue = {
             createPrimitiveOfType: "boolean",
@@ -261,7 +261,7 @@ export default class Point extends GraphicalComponent {
                 componentInfoObjects.componentIsSpecifiedType;
 
             // The value takes `x`/`y`/`z` first, then `coords` or a
-            // written `xs`, then the content (D49, D67). Content the
+            // written `xs`, then the content (VALUES-2.6, D67). Content the
             // attributes override entirely is unused, with a warning.
             const wholeValueAttribute = ["coords", "xs"].find((name) =>
                 writtenAttributeNames.includes(name),
@@ -574,7 +574,7 @@ export default class Point extends GraphicalComponent {
         // D40), and makes the point itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where they give a coordinate `x`, `y` and `z` don't: the point is
-        // missing only when a coordinate it uses is (D49, #2596). An `xs`,
+        // missing only when a coordinate it uses is (VALUES-2.6, #2596). An `xs`,
         // written or made from tuple content, holds a blank in an entry, so
         // never names nothing as a whole, and comes before a point or vector
         // child (D67).
@@ -784,8 +784,7 @@ export default class Point extends GraphicalComponent {
                     childGroups: ["pointsAndVectors"],
                     variableNames: ["numDimensions"],
                 },
-                // what the content gives is judged as its value is (D49
-                // decision 3, `contentDiagnosticsFromValue`): an info when
+                // what the content gives is judged as its value is (VALUES-2.6, `contentDiagnosticsFromValue`): an info when
                 // it can change, a warning when the DoenetML decides it
                 // (DIAGNOSTICS-2.2)
                 contentSizeFromValue: {

@@ -12,7 +12,7 @@ vi.mock("hyperformula");
  * A `<conditionalContent>` and a chooser that picks one are not collections
  * (D72, LISTS-1.3): each stands for what it shows, so an index after one reaches
  * into what it shows, and neither has a `numItems`. One with nothing to show
- * shows nothing (D73). A reference whose meaning would change with the branch
+ * shows nothing (VALUES-1.2). A reference whose meaning would change with the branch
  * shown is an error, decided when the document loads (D74).
  */
 async function load(doenetML: string, requestedVariantIndex?: number) {
@@ -349,35 +349,39 @@ describe(
     },
 );
 
-describe("A one-shown-thing with nothing to show shows nothing (D73) @group4", () => {
-    it("while no case is shown, and while the case shown is empty", async () => {
-        for (const cases of [
-            `<case condition="$b"><math>(1,2)</math></case>`,
-            `<case condition="$b"><math>(1,2)</math></case><else/>`,
-        ]) {
-            const d = await load(
-                `<booleanInput name="b"/><conditionalContent name="cc">${cases}</conditionalContent><p name="p0">$cc</p><p name="p1">$cc[1]</p><math name="m" extend="$cc"/>`,
-            );
-            const check = async () => {
-                expect(await d.text("p0")).eq("");
-                expect(await d.text("p1")).eq("＿");
-                expect(await d.text("m")).eq("＿");
-                expect(d.codes()).includes("doenet-i0055");
-            };
-            await check();
-            await d.setBoolean("b", true);
-            expect(await d.text("p0")).eq("(1, 2)");
-            expect(await d.text("p1")).eq("1");
-            expect(await d.text("m")).eq("(1, 2)");
-            await d.setBoolean("b", false);
-            await check();
-            await d.reload();
-            await check();
-        }
-    });
+describe("A one-shown-thing with nothing to show shows nothing (VALUES-1.2) @group4", () => {
+    it(
+        "while no case is shown, and while the case shown is empty",
+        { tags: principle("VALUES-1.2") },
+        async () => {
+            for (const cases of [
+                `<case condition="$b"><math>(1,2)</math></case>`,
+                `<case condition="$b"><math>(1,2)</math></case><else/>`,
+            ]) {
+                const d = await load(
+                    `<booleanInput name="b"/><conditionalContent name="cc">${cases}</conditionalContent><p name="p0">$cc</p><p name="p1">$cc[1]</p><math name="m" extend="$cc"/>`,
+                );
+                const check = async () => {
+                    expect(await d.text("p0")).eq("");
+                    expect(await d.text("p1")).eq("＿");
+                    expect(await d.text("m")).eq("＿");
+                    expect(d.codes()).includes("doenet-i0055");
+                };
+                await check();
+                await d.setBoolean("b", true);
+                expect(await d.text("p0")).eq("(1, 2)");
+                expect(await d.text("p1")).eq("1");
+                expect(await d.text("m")).eq("(1, 2)");
+                await d.setBoolean("b", false);
+                await check();
+                await d.reload();
+                await check();
+            }
+        },
+    );
 });
 
-describe("A group holding a one-shown-thing that shows nothing holds nothing (D73) @group4", () => {
+describe("A group holding a one-shown-thing that shows nothing holds nothing (VALUES-1.2) @group4", () => {
     it("an index after it reports what an index after the one-shown-thing reports", async () => {
         const d = await load(
             `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case></conditionalContent><group name="g">$cc</group><p name="p1">$cc[1]</p><p name="p2">$g[1]</p><math name="m1" extend="$cc[1]"/><math name="m2" extend="$g[1]"/>`,

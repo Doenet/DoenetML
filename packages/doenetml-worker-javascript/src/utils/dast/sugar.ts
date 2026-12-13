@@ -67,7 +67,7 @@ export function applySugar({
      * the copy, which its attributes from its source are not: those children
      * replace the source's content (D78 decision 2), and a source's `xs` or
      * `coords` with it, so only an attribute written on the copy overrides
-     * them (D49, D67). Only for the components in `serializedComponents`,
+     * them (VALUES-2.6, D67). Only for the components in `serializedComponents`,
      * not what they hold.
      */
     writtenAttributeNames?: string[];
@@ -149,7 +149,7 @@ export function applySugar({
                         componentAttributes,
                         // every attribute written, primitive or not: a
                         // `<point>` whose `coords` is written uses none of
-                        // its content (D49)
+                        // its content (VALUES-2.6)
                         writtenAttributeNames:
                             writtenAttributeNames ??
                             Object.keys(component.attributes ?? {}),

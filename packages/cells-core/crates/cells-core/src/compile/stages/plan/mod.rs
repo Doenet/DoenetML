@@ -61,7 +61,7 @@ struct Planning<'a> {
     clones: Clones,
     /// What each answer response planned reads of its input, by template
     /// and element: whether it is blank decides whether anything was
-    /// entered (D88 item 2).
+    /// entered (ANSWERS-1.9).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
 }
 

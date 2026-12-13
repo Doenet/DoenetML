@@ -138,7 +138,7 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
     }
 
     it(
-        "<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VALUES-1.2, D88)",
+        "<boolean> of a label through a <conditionalContent> is a text, a blank with w0203, so false (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             const d = await load(
@@ -147,7 +147,7 @@ describe("A stand-in is judged through a composite (D69, #2677 item 1) @group4",
             expect(d.diagnostics()).eqls([
                 "doenet-w0203: `$cc` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `$cc = true`.",
             ]);
-            // a boolean is never blank (D88)
+            // a boolean is never blank (VALUES-1.3)
             expect(await d.stateValue("b", "value")).eq(false);
         },
     );
@@ -254,14 +254,14 @@ describe("What stands in as more than a text is not one (D69, #2677 item 4) @gro
         ["an <m>", `<m name="x">x</m>`, "m"],
     ]) {
         it(
-            `<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VALUES-1.2, D88)`,
+            `<boolean> of ${what} is a blank naming what it is read as, suggesting no comparison, so false (VALUES-1.2, VALUES-1.3)`,
             { tags: [...principle("VALUES-1.2"), "changed"] },
             async () => {
                 const d = await load(`${source}<boolean name="b">$x</boolean>`);
                 expect(d.diagnostics()).eqls([
                     `doenet-w0203: \`$x\` is a \`<${tag}>\`, which is read only as one of \`<math>\`, \`<text>\`, none of which a \`<boolean>\` takes, so it is a blank here. To show it, write it outside the \`<boolean>\`.`,
                 ]);
-                // a boolean is never blank (D88)
+                // a boolean is never blank (VALUES-1.3)
                 expect(await d.stateValue("b", "value")).eq(false);
             },
         );

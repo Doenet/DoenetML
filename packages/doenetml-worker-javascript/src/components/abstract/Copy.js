@@ -12167,7 +12167,7 @@ function replaceContentOfCopy(
     }
     // The source's attributes that give what the content gives (a point's
     // `x`, `y`, `z`, `xs` and `coords`), which come before the content
-    // (D49, D67), are the source's content too; those written on the copy
+    // (VALUES-2.6, D67), are the source's content too; those written on the copy
     // are not.
     if (writtenAttributeNames) {
         const componentClass =

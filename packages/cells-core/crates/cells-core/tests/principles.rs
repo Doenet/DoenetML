@@ -268,7 +268,7 @@ fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
 
 /// VALUES-1.2, D40: missing is not NaN. A number made from a missing value is
 /// missing; a math holds the blank; a comparison with one is false, and
-/// a boolean is never blank (D88 item 3); NaN stays for a computation that
+/// a boolean is never blank (VALUES-1.3); NaN stays for a computation that
 /// has no value.
 #[test]
 fn values_1_2_missing_propagates_and_is_not_nan() {
@@ -415,7 +415,7 @@ fn d47_a_boolean_is_not_a_number() {
 }
 
 /// D47 decision 4, D68: a number, a math or a text is not true or false;
-/// read as one it is a type mix, reported, and false (D88 item 3). A
+/// read as one it is a type mix, reported, and false (VALUES-1.3). A
 /// comparison decides a boolean.
 #[test]
 fn d47_d68_a_number_or_a_text_is_not_a_boolean() {
@@ -628,7 +628,7 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
 }
 
 /// D47 decision 4, D68: `hide` is true or false, so a number or a text
-/// given it is a type mix, the missing value, which hides nothing (D70).
+/// given it is a type mix, the missing value, which hides nothing (VALUES-1.3).
 #[test]
 fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
     let doc = load(
@@ -686,8 +686,7 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     assert_eq!(text(&doc, "bools"), "false, true");
 }
 
-/// D58: a text ordered against a number can never hold: false (D88 item
-/// 3), with a warning of its own. `=` compares texts as before.
+/// VALUES-1.4: a text ordered against a number can never hold: false (VALUES-1.3), with a warning of its own. `=` compares texts as before.
 #[test]
 fn d58_a_text_ordered_against_a_number_is_a_type_mix() {
     let doc = load(

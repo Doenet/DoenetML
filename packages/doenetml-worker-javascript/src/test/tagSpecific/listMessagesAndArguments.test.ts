@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * (`e0005`) and suggesting an index into a list of components (`e0064`), a
  * list of what aren't values given to a function (`w0203`, D47, D81), and a
  * `<conditionalContent>` given to a function standing for what it shows
- * (D72, D73). The editor's `e0099` is tested in `@doenet/lsp-tools`.
+ * (D72, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
  */
 describe("list messages and arguments @group3", async () => {
     /** The core, the text of each named component, and the diagnostics. */
@@ -753,7 +753,7 @@ describe("list messages and arguments @group3", async () => {
             });
             expect(await all()).eqls(["3", "3", "＿", "＿", "＿"]);
 
-            // an empty case shows nothing, so gives no argument (D73)
+            // an empty case shows nothing, so gives no argument (VALUES-1.2)
             await updateBooleanInputValue({
                 boolean: false,
                 componentIdx: b,

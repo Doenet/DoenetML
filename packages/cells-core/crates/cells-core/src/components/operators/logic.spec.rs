@@ -51,7 +51,7 @@ spec! {
 
     // A boolean cannot hold a blank, so one made from a missing operand is
     // missing, whatever the other operands are (D40, ADR 0046).
-    case "a blank operand is not true, and the boolean is never blank (D88)" {
+    case "a blank operand is not true, and the boolean is never blank (VALUES-1.3)" {
         doenet r#"<list type="boolean" name="l">true</list>
                   <mathInput name="mi"><label>m</label></mathInput>
                   <and name="a">$l[2] true</and>

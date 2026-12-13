@@ -425,9 +425,9 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("a number with no value is a blank (D10)", async () => {
+    it("a number with no value is a blank (VALUES-1.2)", async () => {
         // A `<number>` whose value is `NaN` (content that is not a number,
-        // or a missing value) is a blank in comparisons (D10): it equals
+        // or a missing value) is a blank in comparisons (VALUES-1.2): it equals
         // nothing, itself included, and is placed after every other value,
         // blanks in written order, as `<tally>` already counted it in no
         // category.

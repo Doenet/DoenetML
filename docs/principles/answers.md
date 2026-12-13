@@ -230,7 +230,7 @@ negation true, so `x ∈ x` is false.
 | `<answer name="a"><mathInput name="mi" prefill="{x}"/><award>{x}</award></answer><answer name="b"><mathInput name="mj" prefill="{x}"/><award>x</award></answer><answer name="c"><mathInput name="mk" prefill="(x)"/><award>x</award></answer><answer name="d"><mathInput name="ml" prefill="x"/><award>{x}</award></answer><p>$a.creditAchieved $b.creditAchieved $c.creditAchieved $d.creditAchieved</p>` | submit each: `1 0 1 0` |
 | `<answer name="a"><mathInput name="mi" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><answer name="b" symbolicEquality><mathInput name="mj" prefill="{HT, TH, TH}"/><award>{HT, TH}</award></answer><p>$a.creditAchieved $b.creditAchieved</p>` | submit each: `1 0` |
 
-**Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.2.
+**Related.** ANSWERS-1.3, ANSWERS-1.8, VALUES-1.3.
 
 **Status.** Known violations: #2830 (membership and containment still read a lone value as a set
 of one, and `∋`, `⊆`, `⊇` aren't evaluated), #2818 (under `symbolicEquality`,
@@ -286,7 +286,7 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 | `<answer name="a"><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><boolean>$mi != 1</boolean><p>$a.creditAchieved</p>` | shows `true 0`. Submit `a`: `true 0`. Type `2` in `mi`, submit `a`: `true 1` |
 | `<answer name="a" matchBlanks><mathInput name="mi"/><award><when>$mi != 1</when></award></answer><p>$a.creditAchieved</p>` | shows `0`. Submit `a`: `1` |
 
-**Related.** ANSWERS-1.1, VALUES-1.2.
+**Related.** ANSWERS-1.1, VALUES-1.3.
 
 **Status.** Holds.
 

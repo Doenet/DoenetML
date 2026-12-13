@@ -1275,7 +1275,7 @@ action-target-not-one-value = { $container ->
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
 # The content of a `<point>` or `<vector>` ($componentType) that its
-# attributes override entirely, so it isn't used (D49, D67). A point takes
+# attributes override entirely, so it isn't used (VALUES-2.6, D67). A point takes
 # each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then
 # from its content; a vector takes the same order, with `displacement` for
 # `coords`. $reason is `coords` when `coords` is written, `displacement` when
@@ -1536,7 +1536,7 @@ counted-boolean-compared-with-number = { $reason ->
        *[boolean] Here `{ $source }` counts as 1 when true and 0 when false, so comparing it with a number works, but is hard to read. To test it, write `{ $source }` or `{ $source } = true`.
     }
 
-# Ordering a text against a number with `<`, `>`, `<=` or `>=` (D58): it is
+# Ordering a text against a number with `<`, `>`, `<=` or `>=` (VALUES-1.4): it is
 # never true, and nothing is converted. `=` between them compares the text with
 # the number and is not warned of. $source is the text, as written (`$t`), and
 # $operator the ordering written. When $isSectionNumber is `true`, $source is

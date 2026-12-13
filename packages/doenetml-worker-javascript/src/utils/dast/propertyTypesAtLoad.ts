@@ -1587,7 +1587,7 @@ export function propertyTypeReader({
                     // what was submitted is of the types the DoenetML gives,
                     // never those saved (TYPES-2.4)
                     result.submittedResponses = types;
-                    // the singulars, the first response's (ANSWERS-1.2, D88)
+                    // the singulars, the first response's (ANSWERS-1.2)
                     const first = typeof types === "string" ? types : types[0];
                     if (typeof first === "string") {
                         result.currentResponse = first;

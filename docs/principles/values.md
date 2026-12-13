@@ -1,398 +1,359 @@
 # Values
 
-What a reference becomes where a value is read (in a `<math>`, a `<text>`, a condition), and
-what a reference shows when it has nothing to read.
+What a reference becomes where a value is read (in a `<math>`, a `<text>`, a condition, an
+attribute), what a blank `＿` is and how it travels, and how values of different types meet.
 
 Part of the [DoenetML principles](README.md). `VALUES-1.n` are Tier 1, author guarantees;
 `VALUES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/values.json](cases/values.json), run on the JavaScript core and
+the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank;
+an input shows its value in brackets, `[x]`, and an answer shows as `[answer]`. "Type `x` in `mi`"
+is a reader entering `x` in the input `mi`.
 
 ---
+
+## A reference where a value is read
 
 ### VALUES-1.1: a reference where a value is read acts as that value written there
-A reference inside `<math>`, `<number>`, `<text>`, `<boolean>`, an operator or an attribute acts
-as the referent's current value written there, converted to the type the parent wants. In a
-`<p>` it shows the value. Below, `n` is `<number name="n">5</number>`.
 
-| Written | Means |
+**Rule.** A reference inside a `<math>`, `<number>`, `<text>` or `<boolean>`, an operator or an
+attribute acts as the referent's current value written at that place, read as the type the place
+wants. In a `<p>` it shows the value. A value that has no reading as that type is what that type
+makes of it: a math with no numeric value is `NaN` in a `<number>`.
+
+**Examples.**
+| Written | Result |
 |---|---|
-| `<text>$n</text>` | `"5"` |
-| `<math>$n</math>` | n as math |
-| `<number>$q</number>` of a non-numeric math | `NaN` |
-| `<boolean>$P = (1,2)</boolean>` | compares the coordinates |
+| `<number name="n">5</number><text>$n</text><math>$n + x</math>` | shows `5 5 5 + x` |
+| `<number name="n">5</number><p>$n</p>` | shows `5 5` |
+| `<math name="q">x</math><number>$q</number>` | shows `x NaN` |
+| `<point name="P">(1,2)</point><boolean>$P = (1,2)</boolean>` | shows `(1, 2) true` |
+| `<number name="n">2</number><sequence length="$n"/>` | shows `2 1, 2` |
 
-Evidence:
-- `T/copying/value_references.test.ts`: `:149` "stands in as the type its parent accepts",
-  `:815`, `:1721`;
-- `T/copying/drawn_value_references.test.ts:88`, `:136`.
+**Exceptions.** A value of a type the place can't read (a boolean in a math, a text in a boolean)
+is a type mix: VALUES-1.4. A text's notation, read as math: VALUES-2.7. How it is displayed:
+VALUES-2.1. A reference to an input is its value: REFERENCES-1.3. Where a reference stands for the
+component itself, not its value (a graph, an input, a `<collect>`): open, #3209.
 
-Code:
-- `W/utils/valueReference.ts:97` `planValueReference`;
-- `W/utils/dast/valueReferences.ts:81`;
-- `W/components/abstract/Copy.js:2646`.
+**Related.** VALUES-1.4, VALUES-2.1, VALUES-2.2, VALUES-2.7, REFERENCES-1.3, ATTRIBUTES-1.2.
 
-A text read as math is parsed in its own notation when that is known (`isLatex` written, or a
-`.latex` property), and otherwise, as proposed in D34, in the reader's: today `<math format="latex">`
-does not reach a `<text>` (#2408).
+**Status.** Holds. Open: #3209 (whether a `<collect>` finds a reference written inside a `<math>`).
 
-Whether a reference becomes a value reference or a full copy is decided by hard-coded lists:
-- only number, math, text and boolean values become value references;
-- `<graph>`, inputs, `slider`, `matrixInput` and `fractionInput` keep copies;
-- points always copy.
+### VALUES-2.1: display settings follow a reference that is the whole content, not one inside an expression
 
-The visible consequences are:
-- **`<collect>`** finds `$n` written in a `<p>` but not `$n` written inside a `<math>`
-  (`T/copying/value_references.test.ts:987`; #2140 changed this).
-- **A reference to an input is its value only when the input is named directly.** `$repeat[1]`
-  gives a `mathInput`, while `$repeat[1].mi` gives a math
-  (`T/copying/extend_references.test.ts:6172`, `:6209`).
+**Rule.** A reference that is the whole content of a `<math>`, `<number>` or `<text>`, or that
+stands alone in a `<p>`, shows the referent's display settings (`displayDigits`,
+`displayDecimals`, `padZeros`, …), unless the place writes its own. A reference that is an operand
+of an expression (`$n + 1`, `($n, 1)`) is shown with the settings of the component that holds the
+expression.
 
-The rule authors should be given is:
-
-> A reference is its value where its parent reads or draws a value, and the referent itself
-> where its parent takes components (graph, inputs, collect).
-
-The `<collect>` case does not fit that rule yet (D11).
-
-### VALUES-2.1: number display follows a reference that is the whole content, not one inside an expression
-These show the referent's `displayDigits` and related settings, unless they set their own:
-- `<number>$n</number>`, `<math>$n</math>` and `<text>$n</text>`;
-- `$n` in a `<p>`;
-- `<math>$Q.x</math>`.
-
-`$n+1` and `($n,1)` use the enclosing component's settings:
-- **[probe]** with `n` at `displayDigits="5"`, `<math>$n</math>` shows `5.1235` and
-  `<math>($n,1)</math>` shows `(5.12, 1)`.
-
-Evidence:
-- `T/copying/value_references.test.ts`:
-  - `:119` "display settings follow a direct reference, not an operand, and yield to the
-    parent's own";
-  - `:900`, `:2448`.
-- `T/tagSpecific/math.test.ts:4637`.
-- #563 for lists: `numberlist`, `mathlist`, `pointlist`, `vectorlist`, `intervallist`.
-
-Code: `W/utils/numberDisplay.js:250`, the "a sole child passes its formatting up" rule.
-
-Whether formatting should pass through arithmetic was left open in #2127 (D19).
-
-### VALUES-1.2: a reference to one thing that isn't there is missing, and shows as a blank
-A reference can name nothing *at the moment*: an index past the end of a list that can grow, an
-index from an input, `selectedIndex` before a choice is made, `$ans.submittedResponse` before a
-submission. Such a reference is *missing*. Any component can be missing, and a tag whose source is
-missing is missing too (REFERENCES-1.1). A reference the DoenetML proves can never name anything (a typo,
-a property the component doesn't have, an index into a group of several) is not missing but an
-error at load (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1).
-- **(Tier 1)** A reference to one thing (a name, an index, a property, an iteration or a pick)
-  gives that thing, or a missing value. A reference to a collection (a list, a repeat, a collect)
-  or to a `<group>` gives its members, possibly none. That is the only way a reference shows
-  nothing (D73): an empty `<group>`, an empty case that is shown, and a `<conditionalContent>`
-  with no case shown say nothing is there, by reference as where they are written. A tag made
-  from one (`<math extend="$cc"/>`) is still missing, since a tag needs one component.
-- **(Tier 1)** Missing shows as `＿` inline, and is not drawn in a graph: a missing point can't
-  be dragged. `$ans.submittedResponse` is `＿` until a submission.
-- **(Tier 1, answers depend on it)** A missing value never equals anything: another missing
-  value, a blank input, or a value. Two missing values give no credit.
-- **(Tier 2)** In an operator a missing operand is a blank, as `<math>$a + 1</math>` gives
-  `＿ + 1`. `<sum>$l[5] 3</sum>` is missing. A missing number shows `＿`, and `NaN` is kept for a
-  computation that has no value.
-- **(Tier 2)** `hide` still hides it: a hidden referent stays hidden (VALUES-2.2), and
-  `<math extend="$l[$i]" hide/>` shows nothing while `$i` is past the end of `l`.
-- **(Tier 2)** It behaves the same in a repeat and a group as at the document level.
-- **(Tier 2)** A reference to a component in error is missing too: `$m` of an `m` shown as an
-  error is `＿`, with no diagnostic of its own (DIAGNOSTICS-2.5, #2449).
-
-Evidence: `T/copying/value_references.test.ts`, the "references with nothing to read" describe:
-- `:2133`, `:2275`, `:2358`, `:2513`, `:2556`, `:2671`;
-- and the responses section at `:2764`.
-
-**Done by #2458** (closing #2456). How the rules land:
-- **Operators** (as revised by the type rule below, done by #2543): a numeric operator with a
-  missing number operand among numbers is `＿` (`<sum>$l[5] 3</sum>` of a `<numberList>`, a
-  `<mean>` of a list with a blank entry); with a math operand, or a missing operand of no type,
-  the blank takes part (`<sum>$nothing 3</sum>` is `＿ + 3`, a `<sum>` of a `<mathList>` is
-  `1 + ＿ + 3`). `<count>` counts a missing operand. A blank operand of a boolean operator is not
-  true, and a comparison with one is `false`, `≠` (`not =`) `true` (D88, done by #2815; it was
-  missing under D70).
-- **`<text>` and `<label>`** read a missing child as `＿`: `<text>x $tl[5] y</text>` is `x ＿ y`.
-  A `<text>` reads its children's values and ignores their `hide`, so a hidden missing child is a
-  blank in it too. A `<label>` honours its children's `hide`, as a `<p>` does.
-- **Answers:** a missing component, or a reference to one, is recorded as one blank math and
-  counted as one response, wherever it is.
-- **Collections:** `$r`, `$r.y`, a list, and an array property (`$ci.selectedValues`,
-  `$f.minima`) give their members, possibly none. A bare `$g` shows what the group holds, but a
-  property after a group of several names nothing (LISTS-2.4, D41).
-
-Since DIAGNOSTICS-2.7 (**done by #2855**), `$nothing` in the examples below, a name no component has, is an
-error at load (`e0104`); they hold for a reference that names nothing for now, such as an index
-past the end from a value (`$l[$i]`).
-
-**Known violations and open questions:**
-- **A component whose content holds a missing child is missing (decided, D40; #2461).** A
-  component whose value is made from its children (`<number>`, `<integer>`, `<boolean>`,
-  `<function>`, the shapes, an award's condition) is missing when a child it reads is missing:
-  `<number>$nothing</number>` is `＿`, not `NaN`, and an award whose condition is missing gives
-  no credit. Two exceptions: in a `<math>` and a `<text>` the blank takes part
-  (`<math>$a + 1</math>` is `＿ + 1`, `<text>x $nothing y</text>` is `x ＿ y`), and a container
-  shows the blank inline. In a list a missing entry is a blank entry:
-  `<mathList>$l[5] 2</mathList>` is `＿, 2`.
-
-  **Done by #2514** for components that aren't lists. `<number>`, `<integer>`, `<boolean>` (and
-  `<when>`, `<matchesPattern>`, `<hasSameFactoring>`; no longer since #2815, D88: a boolean is
-  never blank), `<function>` and the shapes set `missingWhenContentMissing` (`BaseComponent`; `contentMissing` and `valueMissing` in
-  `W/utils/missing.ts`). Such a component is missing when it has a missing child and nothing else
-  but blank text, labels and descriptions. `<math>` gets `contentMissing` only, so a `<number>`
-  or `<function>` of such a math is missing. Operators and `<piecewiseFunction>` opt out. An
-  expression is decided by the type rule below: `<number>$nothing + 1</number>` is `＿` since
-  #2543.
-  - It can be missing for a while: `<number>$l[$i]</number>` comes back once `i` names an entry,
-    and the renderer switches to the blank and back (`canBecomeMissing`, `drawnMissing`).
-  - What is made from it follows it (D37): a tag of another type around it, a property tag of it
-    (`<number extend="$n.value"/>`), and its adapter. An unlinked `copy` made while it is missing
-    is missing for good, and a reload keeps that (`madeFrom.madeMissing`).
-
-  **Done by #2524 for lists** (closing the list part of #2461): in an authored list, a child
-  reference that names nothing, one past the end of a list, or `$nothing` is a blank entry
-  (`entriesMissing` in `AuthoredValueList`), and so is a child that is itself missing.
-  - A reference to a blank entry is missing (`<number>$a[1]</number>`, `$a = $a`), also through a
-    run-time path (`$r[1].a[1]`); a tag of one is missing while it is; an unlinked copy made
-    while it is blank is missing for good, also after a reload, and one made before keeps the
-    value it was made with.
-  - A blank point or vector is missing, drawn as a blank, not `(0, 0)`. It takes no write and no
-    action.
-  - A shape made from a missing point is missing (`missingWhenEntriesMissing`: a polyline's,
-    polygon's and their kin's `vertices`, a curve's and circle's `through`, a line's `through`,
-    a line segment's `endpoints`, an angle's `through`), and so are a `<function>` through one
-    and a `<bestFitLine>` fit to one (before, the blank was skipped). Skipping it would hide that a
-    blank was involved, which is what the type rule's propagation avoids (below).
-  - A property a list computes from each entry (`$pl.y`, `$pl.xs`) is `＿` for a blank entry.
-  - A list tag over an index that names nothing holds one blank entry, even where a valid index
-    would name a row (`<vectorList extend="$c.controlVectors[$m]"/>`), except with
-    `removeEmptyArrayEntries`.
-  - A `<collect>`, `<sort>` or `<shuffle>` of a list keeps its blank entries.
-
-  **Done by #2543** (closing #2516 and the list items of #2460; #2525 items 1, 5 and the list part
-  of 4): a list's `text` and `latex` show a blank entry as `＿` (`$nl.text` is `1, ＿, 3`),
-  `matrixSize` of a blank entry is `＿`, a `<math>` list child whose content is only missing
-  references is a blank entry, a list of a property of every entry (`$pl.y`) marks its blank
-  entries, and a `<math>` reading a child missing for a while is `＿`, not `NaN`. `valueMissing`
-  no longer marks the parent's rendered children on every keystroke.
-
-  **Known violations:**
-  - **fixed by #2595** (closing #2544): an entry of a repeat's list form of numbers is missing
-    where the composite is (`<repeatForSequence …><number>$l[$i] + 1</number></repeatForSequence>`
-    shows `11, 21, ＿` in both forms; it was `NaN` as a list). **Fixed by #2650** (closing
-    #2596): a numeric `<evaluate>` in a repeat's list form of maths is `＿` where the composite
-    is, and `<number>$i + $nothing</number>` in a repeat is `＿`, as outside one;
-  - **fixed by #2565** (closing #2525): a `<sort>` keeps a child reference that names nothing,
-    placed last (`<sort>$l[5] 3 1</sort>` is `1, 3, ＿`), and a `<ray>`, a `<circle>`'s,
-    `<regularPolygon>`'s or `<rectangle>`'s center and a `<parabola>`'s vertex that is a reference
-    naming nothing make the shape missing. **Fixed by #2650:** `<ray through="(1,2) $nothing"/>` is
-    missing, and a circle centered at a property of a missing circle is missing;
-  - **fixed by #2595:** a point or vector whose content is only a reference that names nothing,
-    or a blank entry of a `<pointList>`, is missing and not drawn (`<point>$pl[$i]</point>` past
-    the end, `<point>$nothing</point>`, `<vector displacement="$pl[2]"/>`). It reads whether the
-    references name anything, not whether their sources are missing, so a point and a vector
-    defined from each other make no cycle. An unlinked `copy` made while such a point is missing
-    stays missing (COPIES-1.1).
-  - **A point or vector is missing only when a coordinate it uses is missing** (decided, D49).
-    Its value takes `x`/`y` first, then `coords`, then the content, coordinate by coordinate
-    (**[probe]**: `<point x="3" y="4">(5,6)</point>` is `(3, 4)`, `<point x="3">(5,6)</point>`
-    is `(3, 6)`). So `<point x="3" y="4">$nothing</point>` is the point `(3, 4)`, and
-    `<point x="3">$nothing</point>` is missing, its `y` coming from the content. Content the
-    attributes override entirely is unused, with a warning that says so. **Done by #2650:**
-    `<point x="3" y="4">$nothing</point>` is `(3, 4)`; content the attributes override entirely
-    is **`doenet-w0202`** at load, and a written `coords` or `displacement` now comes before the
-    content whatever form it takes; a point holding a value reference to a list entry past the end
-    or blank, or to a missing point (`<point>$ml[3]</point>`, `<point>$Q</point>`), is missing;
-    a vector whose `head` or `tail` names nothing is missing while it uses it. **Fixed by #2730:** a
-    vector takes the point's order (D67), a written `xs` ranks with `coords`, and `<latex>` of a
-    missing child is `＿`. **Left** for the cells core: a whole reference to a vector missing by
-    its endpoints doesn't make a point missing (the point–vector cycle). Content of unknown size
-    beside `x` (D49 decision 3): #2737.
-- **`null` is never shown, and a `NaN` from a missing input is missing (decided, D40; #2460).**
-  `null` or `undefined` never reaches what an author sees. Where `null` means "no value", the
-  value is missing (`＿`); #2483's opt-in for `maxNumber` becomes the rule for every such
-  attribute. A `NaN` caused by a missing or blank input is missing too: `<median>` of a blank and
-  `<clampNumber>` of nothing are `＿`. Only a computation on present inputs that has no value
-  stays `NaN`.
-
-  **Why missing propagates:** a blank is almost never what the author intended, or, when it is,
-  it is a temporary state until a reader enters something. So a result computed from a blank
-  shows that a blank was involved, rather than hiding it behind a value. That is why the rule
-  holds whatever the other operands are: `0 × ＿` is `＿`, not `0`. Logic is the exception
-  (D88): a boolean is true or false, never blank.
-
-  **The type of the result decides, so a function is not a separate case.** A blank takes part
-  in a math, which can hold it, and makes missing a number, which can't:
-  - `<math>$nothing + 1</math>` is `＿ + 1`, and so is a symbolic function evaluated at a blank
-    (`f(＿)`, `1 + ＿` for `f` = `1+u`);
-  - `<number>$nothing + 1</number>` is `＿`, and so is a numeric function evaluated at a blank,
-    whether by `<evaluate>`, `$$f($nothing)` or an input not yet submitted;
-  - the same holds for a list operator over a blank entry: a math `<sum>` gives `1 + ＿ + 3`, a
-    number `<sum>` or `<mean>` gives `＿`;
-  - **a boolean is true or false, never blank** (D88, December 2026, reversing D70 back to D40's
-    rule): a comparison with a blank operand is `false`, since a blank equals nothing
-    (`＿ = 1` is `false`, `not (＿ = 1)` is `true`); `≠` is `not =`, so `＿ != 1` is `true` (D88
-    item 9); an empty text is the empty string, not a blank, and equals itself (D88 item 10), and a blank operand of a boolean operator is
-    not true (`not ＿` is `true`, `＿ and true` is `false`, `＿ or true` is `true`). An answer
-    with nothing entered earns no credit (unless `matchBlanks`); otherwise an award credits
-    exactly when its condition is true (D88 item 2). `<isBlank>`/`isblank()` asks whether
-    something is blank (#2782).
-
-  **Done by #2543** (closing #2460): a `<number>` is missing while its value is a `NaN` and a child
-  is a missing input; numeric operators, `<median>`, `<clampNumber>` and `<wrapNumberPeriodic>`
-  follow; `<evaluate>` and `$$f` follow how the function is evaluated (`symbolic="false"` or
-  `forceNumeric` gives `＿`; symbolic gives `1 + ＿`); `not`, `and`, `or` and the boolean operators
-  are missing for a missing operand (reversed by D88, #2815: the operand is not true); tests (`<isNumber>`, `<matchesPattern>`,
-  `<hasSameFactoring>`) stay false, as comparisons do. `null` is never shown: #2483's
-  `nullIsMissing` is the rule for every variable, and a regression test references every public
-  property of every type and checks that no text or renderer value holds `null`, `undefined` or
-  `[object`.
-
-  **Known violations:**
-  - **fixed by #2595:** a tag of a property follows it back to `null`: with `<image
-    aspectRatio="2">` and its bound input cleared, `<math extend="$im.aspectRatio"/>`, `<text>`
-    of it and a `<number>` computed from it are `＿` (they read `NaN`). An unlinked `copy` made
-    while the property had a value keeps it;
-  - **fixed by #2572** (closing #2545): `$slider.items` is a `<numberList>` or `<textList>`, and
-    `$P.scales` and `$sort.sortByComponent` are not properties (`w0104`); decided (D67 decision 8,
-    #2581 item 4): a slider given by `from`/`to`/`step` lists the values it steps through, and
-    `$slider.items[2]` takes an index (it is `w0100` today, #2581 item 5).
-- **`<angle/>` with no measure is blank (decided, D40; #2324).** An angle whose measure nothing
-  gives or determines (bare, one or two `through` points, one line) has a blank measure and draws
-  nothing, not a right angle. 0.7 documents are not converted (the changeset says to add
-  `radians="pi/2"`). **Done by #2543.**
-- a bare reference to a name in a branch that isn't active is a blank whatever it names, so
-  `<indexOf target="$cc.shown">` of a `<numberList>` in that case has one blank target.
-- a bare text child of `<considerAsResponses>` beside a component throws (as before #2458).
-
-Before #2458, what it looked like depended on the parent and on the spelling (**[probe]**):
-
-| Where | Shows |
+**Examples.**
+| Written | Result |
 |---|---|
-| `<p>[$l[5]]</p>` | `[]` |
-| `<p>[<number extend="$l[5]"/>]</p>` | `[NaN]` |
-| `<math>` | `＿` |
-| `<number>` | `NaN` |
-| `<text>` | `""` |
-| `<p>[$P.xs[3]]</p>` | `[]` |
-| `<p>[$pl.xs[3]]</p>` | `[＿, ＿]` |
-| `<sum>$l[5] 3</sum>` | `3` |
+| `<number name="n" displayDigits="5">5.123456</number><math>$n</math><math>($n,1)</math><math displayDigits="2">$n</math>` | shows `5.1235 5.1235 (5.12, 1) 5.1` |
+| `<number name="n" displayDigits="5">5.123456</number><number>$n</number><text>$n</text><p>$n</p><math>$n + x</math>` | shows `5.1235 5.1235 5.1235 5.1235 5.12 + x` |
 
-How a missing reference is reported follows NAMES-1.3 since #2410, #2431 and #2432:
-`$n.value[1]`, `$ms[1]` (of `<math name="ms">5</math>`) and `$pl[2].coords[1]` (of a
-`<pointList>`) name nothing (the last is the first coordinate under D80, done by #2844); since #2458 they are missing and
-show `＿`. An index into a scalar entry of a
-list still gives `＿` (B34, #2438). A property with no value, such as `$c.maxNumber` with no
-limit, is missing (`＿`) since #2483 (closing #2416); since #2543 that holds for every variable
-holding `null`. **Fixed by #2514
-(closing #2487):** a tag of a property entry with no value is missing while it has none
-(`<number extend="$P.z"/>` of a point in the plane, `$f.minimumValue1`, `$ci.selectedValue`
-before a choice, `$ans.submittedResponse` before a submission, a spreadsheet cell it doesn't
-have). A reference naming one thing that makes nothing is `＿` in a `<text>`, `<math>` or
-`<boolean>` (`<text>$c.maxNumber</text>`, `$r[3]`), as is a property no member of a collection
-has (`$terms.maths`, `$cc.notThere`), in a `<p>` too. A whole array (`$f.minima`) is still a
-list, possibly empty.
+**Exceptions.** A property keeps its source's display settings: PROPERTIES-1.1.
 
-**A property the source doesn't have** is a mistake in what the author wrote, so it is warning
-`doenet-w0104` (DIAGNOSTICS-2.2), bare or on a tag, and the reference is missing (D37). Since #2447 it is
-an error on a tag, which D37 reversed (#2458). Examples: `$n.nonexistent`,
-`$$f.x(2)`, and `$cc.notThere`. It is decided in this order:
-1. **A name first.** `.notThere` is a property only if no component of the document has that
-   name (#2447's `pathStartsWithProperty`).
-2. **Then the type's properties, not the value.** It is a mistake only if the referent's type has
-   no property of that name (`__prop_name_not_found` in `W/components/abstract/Copy.js`). A
-   property the type has, but with no value now, stays missing with no warning: `$P.z` of a 2D
-   point, `$c.maxNumber` with no limit (above).
-3. **For a conditional or a one-pick chooser, everything its cases or options can be** (LISTS-2.3; a
-   wrapper of several takes no property, LISTS-2.4). `$cc.value` is fine when every case holds one
-   math. (A collection's own properties don't reach its items, D59.)
-   **It warns, decided at load, if any component the composite can hold lacks the property**,
-   and each component that lacks it contributes a blank `＿` (decided, D40; #2452). A property
-   none has is `w0104`, as before. **Done by #2547** for a select and a conditional whose options
-   or cases each hold one component (`doenet-w0192`), and by #2565 for repeats.
+**Why.** A reference that is the whole content is the value shown again, so it is shown as its
+source shows it; an operand is part of a new value, which has its own settings.
 
-Decided with D22 (#2434 item 1). **Done by #2451** (closing #2450), including after names
-(`$x.nonexistent`) and after an index (`$s[1].nonexistent`, `$r[1].nonexistent`). On a tag it
-is, since #2458 (D37), the same warning as the bare form, and the tag is missing.
+**Related.** PROPERTIES-1.1, INHERITANCE-1.8.
 
-For example, nothing is named `x`, so `$cc1.x` of a case holding a math, a text and a number
-warns (the text and number have no `x`) and shows the math's `x` beside two blanks.
-
-Before #2458 that table held, a bare reference to one thing that isn't there showed nothing
-(`a $l[5] b` was `a  b`), and `<sum>` left a missing operand out.
+**Status.** Holds.
 
 ### VALUES-2.2: `hide` and `fixed` don't pass through where a value is read
-These are hidden with their referent:
-- `$t` in a `<p>`;
-- `<number extend="$n"/>`;
-- named extends.
 
-A reference to a graphical component whose value is a math or a text, in a value position
-(a `<label>`, `<text>`, `<m>`, `<math>`, `<number>`, a value list), reads that value, not a copy
-of the component with its label (done by #2645): `<text>$P</text>` shows the coordinates, and a
-point in its own label through an extend loads. In a `<label>`, which leaves out what is hidden,
-it is hidden with the point.
+**Rule.** `hide` applies to what is drawn. A value read inside a `<math>`, `<text>`, `<number>`, an
+operator or a list read as a value is not drawn on its own, so a hidden referent, or a hidden child
+written there, still takes part. Only drawn content, such as a `<p>`, leaves a hidden item out. A
+`fixed` component doesn't fix the referents it reads.
 
-Every value position ignores `hide`. This covers a reference used *inside* `<math>`, `<text>`
-or an operator, and a hidden child written there directly: hiding part of an expression is
-meaningless. Only drawn content, such as a `<p>`, leaves hidden items out. A `fixed` parent does not fix the referent it reads. The
-statement to give is: "`hide` applies to what is drawn; a value inside an expression is not
-drawn on its own".
+**Examples.**
+| Written | Result |
+|---|---|
+| `<number name="n" hide>5</number><text>[$n]</text><math>$n + x</math><p>[$n]</p>` | shows `[5] 5 + x []` |
+| `<p><text hide>a</text>b</p><text><text hide>a</text>b</text><math><number hide>5</number> + x</math>` | shows `b ab 5 + x` |
+| `<list name="l"><number hide>1</number><number>2</number></list><text>$l</text>` | shows `2 1, 2` |
+| `<number name="n">1</number><math fixed>$n + x</math><mathInput name="mi">$n</mathInput>` | shows `1 1 + x [1]`. Type `3` in `mi`: `3 3 + x [3]` |
 
-Evidence:
-- `T/copying/value_references.test.ts:268` "a hidden referent does not hide the reference", and
-  `:226`;
-- **[probe]**, with `n` a hidden number 5:
+**Exceptions.** A reference shown on its own carries its source's `hide`: INHERITANCE-2.4. A list
+entry hidden in a drawn list: LISTS-1.5.
 
-  | Written | Shows |
-  |---|---|
-  | `<text>[$n]</text>` | `[5]` |
-  | `<math>$n+1</math>` | `5 + 1` |
-  | `<math><number hide>5</number>+1</math>` | `5 + 1` |
-  | `<math><group><number hide>5</number><number>2</number></group></math>` | `5 * 2` |
-  | `<sum><number hide>5</number><number>2</number></sum>` | `7` |
-  | `<text><text hide>a</text>b</text>` | `ab` |
-  | `<p><text hide>a</text>b</p>` | `b`: drawn content leaves the hidden item out |
+**Related.** INHERITANCE-2.4, LISTS-1.5, INHERITANCE-1.1.
 
-- For a list with a hidden entry, `<math>$l</math>` and `<text>$l</text>` include it (D29).
+**Status.** Holds.
+
+### VALUES-2.7: a text read as math keeps its own notation, or else takes the reader's
+
+**Rule.** A text read as math is parsed in its own notation when that is known: `isLatex`
+written on the `<text>` (true or false), or a value that is LaTeX by where it comes from, such as
+a `.latex` property. Otherwise it is just characters, read as if written at that place: inside
+`<math format="latex">`, as LaTeX. Only a written `format` or `isLatex` counts, not a default. One
+text reference is one operand: in `<math>2$tt</math>` the text is parsed on its own. A write
+through the reference is stored in the notation it is read in.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<text name="tl" isLatex>\frac{x+1}{2}</text><math format="text">$tl</math>` | the math is `(x + 1)/2` |
+| `<text name="t">\frac{x}{2}</text><math format="latex">$t</math>` | the math is `x/2` |
+| `<math name="mm">y/3</math><math>$mm.latex</math>` | the math is `y/3` |
+| `<text name="tt">x+1</text><math>2$tt</math>` | the math is `2 (x + 1)` |
+
+**Why.** Notation decides the value itself, unlike a display setting; keeping the source's
+notation means a value read and written back through the reference round-trips.
+
+**Related.** VALUES-1.1, ATTRIBUTES-2.4.
+
+**Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
+plain text).
 
 ---
 
-## Tier 3: tests that pin incidental behavior (properties, values, attributes, types)
+## Blanks
 
-- **Census and structure assertions.**
-  - `T/copying/value_references.test.ts` has 46 census and 39 `valueRefs(core)` assertions, plus
-    `referentInfo` and `presentedComponentType` checks (`:38`, `:1289`, `:1549`, `:2036`, `:2784`,
-    `:2846`, `:3416`).
-  - `T/copying/attribute_values.test.ts:926` (`componentType === "_ref"`, `isDrawn`), `:1107`
-    "what each attribute construct creates", and `:608`.
-  - These files are already `describe.skipIf(rust)`. Keep the value assertions and drop the
-    structure.
-- **`T/tagSpecific/expressionAttributes.test.ts`:** the both-ways harness and the `held` lists
+### VALUES-1.2: a reference to one thing that isn't there is a blank, `＿`
+
+**Rule.** A reference to one thing (a name, an index, a property, an iteration or a pick) gives
+that thing, or, when there is nothing there now, a blank: an index past the end of a list that can
+change, `$a.submittedResponse` before a submission, a component shown as an error. A blank shows as
+`＿` inline and isn't drawn in a graph, so a blank point can't be dragged. A tag made from a blank
+is a blank, and `hide` still hides it. `＿` is one value, "no usable value", whatever produced it:
+a reference that names nothing now, a math that doesn't parse, an empty math input, a response not
+yet given. A reference to a collection (a list, a repeat, a `<group>`) gives its members, possibly
+none; that, an empty case that is shown, and a `<conditionalContent>` with no case shown are the
+only ways a reference shows nothing, as where they are written. A tag made from one of those is a
+blank, since a tag needs one component. It is the same in a repeat or a group as anywhere else.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>[$l[$i]]</p>` | shows `1, 2, 3 [1] [1]`. Type `0` in `i`: `1, 2, 3 [0] [＿]`, an info at `$l[$i]` (DIAGNOSTICS-2.9) |
+| `<answer name="a"><mathInput/><award>x</award></answer><p>You answered $a.submittedResponse.</p>` | shows `[answer] You answered ＿.` |
+| `<math>@</math><p>end</p>` | shows `＿ end`, a warning at the `<math>` |
+| `<math name="m"><bogus/></math><p>[$m]</p>` | shows `＿ [＿]` with the error's box, an error at `<bogus/>` |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><math extend="$l[$i]" hide/><p>end</p>` | shows `1, 2, 3 [0] end`, an info at the `<math>` |
+| `<group name="g"></group><p>[$g]</p>` | shows `[]` |
+| `<group name="g"></group><math extend="$g"/><p>end</p>` | shows `＿ end`, an info at the `<math>` |
+| `<boolean name="b">false</boolean><conditionalContent name="cc"><case condition="$b">hi</case></conditionalContent><p>[$cc]</p>` | shows `false []` |
+
+**Exceptions.** A reference the DoenetML proves can never name anything (a typo, a property the
+component doesn't have) is an error, not a blank: DIAGNOSTICS-2.7. What a blank does to the value
+holding it: VALUES-2.3. The cause of a blank is reported, not stored: a math the author wrote that
+doesn't parse is a warning, a blank a value decides (an index past the end) is an info:
+DIAGNOSTICS-2.2.
+
+**Why.** A reference that always shows something surprises an author less than one that shows
+nothing and appears later; a blank shows where something is expected.
+
+**Related.** VALUES-1.3, VALUES-2.3, DIAGNOSTICS-2.7, DIAGNOSTICS-2.9, REFERENCES-1.1, LISTS-2.4,
+ANSWERS-1.2.
+
+**Status.** Known violations: #2581 (a `<math>` the author wrote that doesn't parse has no
+diagnostic).
+
+### VALUES-1.3: a blank equals nothing, and logic over it is true or false
+
+**Rule.** A blank never equals anything: a value, another blank, or itself. A comparison with a
+blank operand is `false` (`=`, `<`, `>`, `≤`, `≥`, `∈`, `⊂`, `⊃`), and each negated relation is the
+negation of its relation, so `≠` with a blank is `true`. A blank operand of `not`, `and` or `or` is
+not true. A boolean is true or false, never blank, and a condition holding a blank doesn't hold.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><mathInput name="mj"/><boolean>$mi = $mj</boolean><boolean>$mi = $mi</boolean><boolean>$mi < 2</boolean><boolean>$mi != 1</boolean><boolean>not ($mi = 1)</boolean>` | shows `[] [] false false false true true`. Type `1` in `mi`: `[1] [] false true true false false` |
+| `<mathInput name="mi"/><conditionalContent><case condition="$mi < 2">small</case><else>other</else></conditionalContent>` | shows `[] other`. Type `1` in `mi`: `[1] small` |
+
+**Exceptions.** An answer with nothing entered earns no credit, whatever its awards say:
+ANSWERS-1.9. `matchBlanks` lets a blank match a blank in an answer: ANSWERS-1.9. An empty text is
+not a blank: VALUES-2.4.
+
+**Why.** Every comparison with a blank in it could be meant either way; a blank never matching
+anything keeps a reader's unanswered question from earning credit or satisfying a condition, and a
+two-valued boolean keeps every "not answered yet" condition simple.
+
+**Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.9.
+
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated).
+
+### VALUES-2.3: what is computed from a blank: the result's type decides
+
+**Rule.** A math or a text holds a blank as a part, and is shown with it: `＿ + 1`, `x ＿ y`. A
+number or an integer computed from a blank is a blank, not `NaN`: a `<number>` of one, an
+expression, a number operator such as `<sum>` or `<mean>` over one, a numeric function evaluated at
+one. `NaN` is kept for a computation on present values that has no value, such as `0/0`. A
+component made from its content (a point, a function, a shape) is a blank when a child it reads is
+one, and a shape made from a blank point is a blank. A list holds a blank as a blank entry. A
+property with no value now is a blank, never an empty or `null` value: `$P.z` of a point in the
+plane, `$c.maxNumber` of a `<collect>` with no limit. An `<angle>` whose measure nothing gives is a
+blank.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><math>$mi + 1</math><number>$mi + 1</number><number>$mi</number><text>x $mi y</text>` | shows `[] ＿ + 1 ＿ ＿ x ＿ y`. Type `2` in `mi`: `[2] 2 + 1 3 2 x 2 y` |
+| `<mathInput name="mi"/><list name="m" type="number">1 $mi 3</list><p><sum>$m</sum></p>` | shows `[] 1, ＿, 3 ＿` |
+| `<mathInput name="mi"/><list name="m" type="math">1 $mi 3</list><p><sum>$m</sum></p>` | shows `[] 1, ＿, 3 1 + ＿ + 3` |
+| `<number>0/0</number>` | shows `NaN` |
+| `<point name="P">(1,2)</point><p>[$P.z] [<number extend="$P.z"/>]</p>` | shows `(1, 2) [＿] [＿]` |
+| `<angle/><p>end</p>` | shows `＿ end` |
+
+**Exceptions.** A boolean is never blank: VALUES-1.3. A point's coordinates: VALUES-2.6.
+`valueOnBlank` gives a value in place of a blank: VALUES-2.5.
+
+**Why.** A blank is almost never what the author meant, or it is a state that lasts until a reader
+enters something. So a result computed from one shows that a blank was involved, rather than
+hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a part; a number can't.
+
+**Related.** VALUES-1.2, VALUES-2.5, VALUES-2.6, LISTS-1.2.
+
+**Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
+blank input or entry, for a number list's blank entry and `<sum>`, and for
+`<number extend="$P.z"/>`).
+
+### VALUES-2.4: an empty text is the empty string, not a blank
+
+**Rule.** A math has no empty value: nothing written is no expression, so it is `＿`. A text has
+one. An empty `<textInput>`, `<text/>` and `""` are the empty string: shown as nothing, equal to
+themselves, and joining others as nothing. A text is `＿` only when it has no usable value: a
+reference that names nothing now, a type mix, a text made from a blank math. What shows as nothing
+equals itself; what shows as `＿` equals nothing.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<text name="e"/><textInput name="ti"/><boolean>$e = $e</boolean><boolean>$ti = $e</boolean><boolean>$ti != hello</boolean>` | shows `[] true true true` |
+
+**Exceptions.** `<isBlank>` and `valueOnBlank` count an empty text as blank: VALUES-2.5.
+
+**Related.** VALUES-1.3, VALUES-2.5.
+
+**Status.** Holds.
+
+### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
+
+**Rule.** `<isBlank>` and `isblank()` are `true` for a value that is `＿`, or an empty text, and
+`false` otherwise; they are never blank. `valueOnBlank` on a `<math>`, `<number>`, `<integer>` or
+`<text>` is the value the tag takes, read as its type, when its value would be `＿` or an empty
+text; from then on it is an ordinary value. Both act on the whole value: a math or a text holding a
+blank part (`x + ＿`) is not blank, since the reader gave something.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi"/><boolean>isblank($mi)</boolean><number valueOnBlank="0">$mi</number>` | shows `[] true 0`. Type `3` in `mi`: `[3] false 3` |
+| `<textInput name="ti"/><text valueOnBlank="(no answer)">$ti</text>` | shows `[] (no answer)`. Type `hi` in `ti`: `[hi] hi` |
+| `<mathInput name="mi"/><math valueOnBlank="0">$mi + x</math><boolean>isblank($mi + x)</boolean>` | shows `[] ＿ + x false` |
+
+**Exceptions.** On a `<number>`, `valueOnNaN` covers any `NaN`; with both written, a blank takes
+`valueOnBlank`.
+
+**Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
+
+**Status.** Holds.
+
+### VALUES-2.6: a point takes each coordinate from its attributes first, and is blank only when a coordinate it uses is
+
+**Rule.** A point takes each coordinate from `x`, `y` and `z` first, then from `coords` (or
+`xs`), then from its content, coordinate by coordinate. Content those override entirely isn't used,
+with a warning, or an info when a value decides it. Content whose size a value decides gives as
+many coordinates as its value has; a number never fills `y`. The point is a blank only when a
+coordinate it uses is one. A vector takes the same order, with `displacement` in place of `coords`;
+`x`, `y` or `z` written alone give it at least two coordinates, the rest `0`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point x="3">(5,6)</point>` | shows `(3, 6)` |
+| `<point x="3" y="4">(5,6)</point>` | shows `(3, 4)`, a warning at the `<point>` |
+| `<point coords="(3,4)">(5,6)</point>` | shows `(3, 4)`, a warning at the `<point>` |
+| `<list name="l" type="math">(1,2) (5,6)</list><mathInput name="i" prefill="2"/><point x="3">$l[$i]</point>` | shows `(1, 2), (5, 6) [2] (3, 6)`. Type `0` in `i`: `(1, 2), (5, 6) [0] ＿`, an info at `$l[$i]` |
+| `<vector x="3">(5,6)</vector><vector x="3"/>` | shows `(3, 6) (3, 0)` |
+
+**Exceptions.** An array given as coordinates (`<point>[5,6]</point>`) is a blank coordinate with a
+warning, suggesting a tuple: DIAGNOSTICS-2.2 says when it is an info.
+
+**Related.** VALUES-2.3, INTERACTION-1.4.
+
+**Status.** Known violations: #3210 (a point whose content is a blank list entry, beside `x`, is
+one-dimensional in the JavaScript core).
+
+---
+
+## Values of different types
+
+### VALUES-1.4: booleans, numbers and texts don't turn into each other where a value is read
+
+**Rule.** A boolean is not a number, and a number, a math or a text is not a boolean. Where one is
+read as the other (in a tag's content, an operator, an attribute), it is a type mix: a blank in its
+place, with a warning at it that says how to ask. `<number convertBoolean>` counts every boolean
+in its expression as `1` or `0`, and a comparison (`$n != 0`, `$t = true`) decides a boolean.
+Ordering a text against a number (`<`, `>`, `≤`, `≥`) can never hold: it is `false`, with a
+warning. `true` and `false` written in a boolean or a boolean attribute are keywords, in any case.
+A boolean shows as the word `true` or `false` in a text. `credit` on an `<award>` or a `<choice>`
+asks for the count: `true` is full credit and `false` none.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<boolean name="b">true</boolean><math>$b + 1</math>` | shows `true ＿ + 1`, a warning at `$b` |
+| `<boolean name="b">true</boolean><number>$b</number>` | shows `true ＿`, a warning at `$b` |
+| `<boolean name="b">true</boolean><number convertBoolean>$b + 1</number>` | shows `true 2` |
+| `<number name="n">1</number><boolean>$n</boolean>` | shows `1 false`, a warning at `$n` |
+| `<boolean>1</boolean>` | shows `false`, a warning at the `<boolean>` |
+| `<text name="t">true</text><boolean>$t</boolean><boolean>$t = true</boolean>` | shows `true false true`, a warning at the first `$t` |
+| `<text name="t">true</text><p hide="$t">hi</p>` | shows `true hi`, a warning at `$t` |
+| `<text name="t">3</text><boolean>$t > 2</boolean>` | shows `3 false`, a warning at `$t` |
+| `<p hide="TRUE">hi</p><p>shown</p>` | shows `shown` |
+| `<boolean name="b">true</boolean><text>$b</text>` | shows `true true` |
+| `<answer name="a"><mathInput name="mi"/><award credit="$mi > 2"><when>$mi > 0</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `3` in `mi`, submit `a`: `[answer] 1` |
+
+**Exceptions.** A different tag made from a reference (`<math extend="$b"/>`,
+`<boolean extend="$t"/>`) is an error: REFERENCES-2.2.
+
+**Why.** Reading `true` as `1`, a nonzero number as `true`, or the word "true" as the boolean are
+conversions the author didn't ask for and is unlikely to expect; `<math>$b+1</math>` meaning `2` is
+programming notation, not math.
+
+**Related.** VALUES-1.1, VALUES-2.3, REFERENCES-2.2, DIAGNOSTICS-2.2, TYPES-1.1.
+
+**Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
+not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
+`$b $c`, a group reached by reference).
+
+---
+
+## Tier 3
+
+- **Whether a text operator keeps its input's known notation** (a `<substitute type="text">` of a
+  `.latex` property) is not settled. Without that, a `<math>` with the default `format` reads such
+  a substitute as plain text.
+- **Census and structure assertions.** `copying/value_references.test.ts` (its census and
+  `valueRefs(core)` assertions, `referentInfo`, `presentedComponentType`) and
+  `copying/attribute_values.test.ts` (`componentType === "_ref"`, `isDrawn`, "what each attribute
+  construct creates") pin how the JavaScript core builds a value reference. Keep the value
+  assertions and drop the structure.
+- **`tagSpecific/expressionAttributes.test.ts`:** the both-ways harness and the `held` lists
   (ATTRIBUTES-1.3).
-- **`T/utils/valueFunctions.test.ts`:** unit tests of internal functions. Their semantics are
-  covered by PROPERTIES-1.2 and INTERACTION-1.3.
-- **Exact diagnostic texts.** `value_references.test.ts:1379` (`Could not find prop xs[$i] …`), and
+- **`utils/valueFunctions.test.ts`:** unit tests of internal functions. Their semantics are covered
+  by PROPERTIES-1.2 and INTERACTION-1.3.
+- **Exact diagnostic texts** in `value_references.test.ts` (`Could not find prop xs[$i] …`), and
   `circularReferences.test.ts` asserting that a message names no `<_copy>`.
-- **`value_references.test.ts:2723`, `:3061`:** a function's global extremum treated as missing.
-  This is an artifact of how `Function.js` stores empty arrays.
-- **`value_references.test.ts:1724-1760`:** the exact `byType` counts of a point.
-- **`compositeCommas.test.tsx:403`:** where implicit multiplication lands around a list in
-  math.
+- **A function's global extremum treated as a blank** in `value_references.test.ts`: an artifact of
+  how `Function.js` stores empty arrays.
+- **`compositeCommas.test.tsx`:** where implicit multiplication lands around a list in a math.
 
-## Coverage gaps (properties, values, attributes, types)
+## Coverage gaps
 
-- **Deep prop chains:** about 20 assertions are commented out
-  (`extend_references.test.ts:4703`). Decide whether they are supported (D19).
-- **Display settings:** carried by about 40 hand declarations, but tested only for point,
-  polygon vertex, mathInput, number, list entries and `$P.xs`. A grid like
-  `context_attributes.test.ts` would make the coverage uniform.
-- **Drawn versus not drawn:** tested for `<p>`, `<label>`, `<cell>`, section and document only,
-  not `<li>`, `<title>`, `<caption>` or `<em>`.
+- **Deep property chains:** about 20 assertions are commented out
+  (`extend_references.test.ts`). PROPERTIES-1.3 says what they should give.
+- **Display settings:** carried by about 40 hand declarations, but tested only for point, polygon
+  vertex, mathInput, number, list entries and `$P.xs`. A grid like `context_attributes.test.ts`
+  would make the coverage uniform.
+- **Drawn versus not drawn:** tested for `<p>`, `<label>`, `<cell>`, section and document only, not
+  `<li>`, `<title>`, `<caption>` or `<em>`.
 - **Writes through attributes:** only `hide` and `xMin` are tested.
-- **Chains of references:** only two levels are tested (`value_references.test.ts:1162`,
-  `attribute_values.test.ts:72`).
+- **Chains of references:** only two levels are tested.

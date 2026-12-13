@@ -729,7 +729,7 @@ describe("An index after a conditionalContent reaches into the case shown (#2520
         const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math>(6,7)</math></case></conditionalContent>
 <p name="p">[$cc] [$cc[2]]</p>`);
-        // `$cc` with no case shown shows nothing (D73); an index into it
+        // `$cc` with no case shown shows nothing (VALUES-1.2); an index into it
         // names nothing (D74)
         expect(await d.text()).eq("[] [＿]");
         expect(d.codes()).eqls(["info doenet-w0104"]);

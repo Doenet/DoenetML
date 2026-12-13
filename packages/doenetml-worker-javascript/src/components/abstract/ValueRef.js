@@ -1312,7 +1312,7 @@ function fixedReferentMissingDefinition(fixedReferent) {
 /**
  * The definition of `namesNothing` of a value reference: whether it names
  * nothing now, which makes a `<point>` or `<vector>` holding only it missing
- * (`contentNamesNothingDefinition` in `utils/missing.ts`, D40, D49, #2596).
+ * (`contentNamesNothingDefinition` in `utils/missing.ts`, D40, VALUES-2.6, #2596).
  * It does so with no referent, at an entry of a list past its end or blank
  * (`<point>$ml[3]</point>` of a two-entry `<mathList>`, `$mb[2]` of
  * `<mathList name="mb">1 $nothing</mathList>`), and, as a reference to a

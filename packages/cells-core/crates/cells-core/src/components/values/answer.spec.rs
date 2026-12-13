@@ -22,10 +22,10 @@ spec! {
         expect { "a.credit" = 1, "a.numSubmissions" = 1 }
     }
 
-    // D88 item 2: an answer with nothing entered earns no credit, though
+    // ANSWERS-1.9: an answer with nothing entered earns no credit, though
     // its condition holds of a blank; a response partly entered is the
     // author's logic's.
-    case "nothing entered earns no credit (D88)" {
+    case "nothing entered earns no credit (ANSWERS-1.9)" {
         doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
                   <answer name="a"><award><when>$mi != 1</when></award></answer>
                   <answer name="b"><award><when>not ($mi = $mj)</when></award></answer>
@@ -43,9 +43,9 @@ spec! {
         expect { "t.credit" = 1 }
     }
 
-    // D88 items 2 and 8: with `matchBlanks`, nothing entered may earn
+    // ANSWERS-1.9, VALUES-2.5: with `matchBlanks`, nothing entered may earn
     // credit, and a blank part matches a blank part.
-    case "matchBlanks (D88)" {
+    case "matchBlanks (ANSWERS-1.9)" {
         doenet r#"<mathInput name="mi"/><mathInput name="mj"/>
                   <answer name="r" matchBlanks><award><when>$mi = $mj</when></award></answer>
                   <answer name="a" matchBlanks><award><when>$mi != 1</when></award></answer>
@@ -681,7 +681,7 @@ spec! {
 
     // A text answer's response is a string id, refused inside math.
     // In math, a text answer's response is the number it writes (none
-    // for `hello`); ordered against a number it can never hold (D58).
+    // for `hello`); ordered against a number it can never hold (VALUES-1.4).
     case "a text answer's response is read as a text" {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>

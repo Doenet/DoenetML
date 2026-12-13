@@ -1552,7 +1552,7 @@ export class RefResolutionDependency extends Dependency {
      * one reference it holds (`holderReference`, `<group>$cc</group>`) names
      * what shows nothing now (a `<conditionalContent>` with no case shown,
      * or a one-pick `<select>` that made no pick), report what the index
-     * after that reports (`$cc[1]`, D73; `$s[1]`): `w0104`, or for the
+     * after that reports (`$cc[1]`, VALUES-1.2; `$s[1]`): `w0104`, or for the
      * select `w0181`, an info while what the reference names can change
      * (DIAGNOSTICS-2.2), and, for a tag, nothing here, as the tag says so itself
      * (`doenet-i0054`). Returns whether it reported (or left it to the tag).

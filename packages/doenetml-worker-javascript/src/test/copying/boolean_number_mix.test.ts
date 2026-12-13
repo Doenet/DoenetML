@@ -76,11 +76,11 @@ function literalAsBoolean(source: string) {
 // read as 1 or 0, and a comparison is how a number decides a boolean. Each
 // other mix is a blank in its place (VALUES-1.2), with a warning decided at load
 // (DIAGNOSTICS-2.2), and a type change between them is a REFERENCES-2.2 error. Ordering a text
-// against a number is warned of too (D58).
+// against a number is warned of too (VALUES-1.4).
 describe("Booleans and numbers kept apart @group2", () => {
     it(
         "a boolean where a number or a math is wanted is a blank, with a warning that suggests convertBoolean",
-        { tags: [...principle("VALUES-1.2", "DIAGNOSTICS-2.2"), "internal"] },
+        { tags: [...principle("VALUES-1.4", "DIAGNOSTICS-2.2"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -159,7 +159,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "a number or a math where a boolean is wanted is a blank, with a warning that suggests a comparison",
-        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.2") },
+        { tags: principle("VALUES-1.4", "DIAGNOSTICS-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -219,7 +219,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "a boolean compared with a number is a blank, with a warning, so never equal",
-        { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.2") },
+        { tags: principle("VALUES-1.4", "VALUES-1.3", "DIAGNOSTICS-2.2") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -328,7 +328,7 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     it(
         "an input bound to a value of the other type is bound to a blank, with a warning",
-        { tags: principle("VALUES-1.2") },
+        { tags: principle("VALUES-1.4") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -562,11 +562,14 @@ describe("Booleans and numbers kept apart @group2", () => {
         ]);
     }, 15000);
 
-    // D58: a text ordered against a number is never true. Nothing is
+    // VALUES-1.4: a text ordered against a number is never true. Nothing is
     // converted, and `=` is unchanged.
-    it("ordering a text against a number is warned of at load", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "ordering a text against a number is warned of at load",
+        { tags: principle("VALUES-1.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <section name="s"><title>A</title>
     <text name="t">abc</text>
     <boolean name="c1">$s.sectionNumber > 2</boolean>
@@ -576,41 +579,52 @@ describe("Booleans and numbers kept apart @group2", () => {
     <boolean name="c5">$s.ownNumber > 0</boolean>
     </section>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const value = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues.value;
-        expect(await value("c1")).eq(false);
-        expect(await value("c2")).eq(false);
-        expect(await value("c3")).eq(true);
-        expect(await value("c5")).eq(true);
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const value = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                    .value;
+            expect(await value("c1")).eq(false);
+            expect(await value("c2")).eq(false);
+            expect(await value("c3")).eq(true);
+            expect(await value("c5")).eq(true);
 
-        expect(diagnosticsOf(core, ["doenet-w0204", "doenet-w0203"])).eqls([
-            [
-                4,
-                "`$s.sectionNumber` is a text, so ordering it against a number with `>` is never true. To compare the section's own position as a number, write `$s.ownNumber`.",
-            ],
-            [
-                5,
-                "`$t` is a text, so ordering it against a number with `>` is never true.",
-            ],
-            [
-                7,
-                "`$t` is a text, so ordering it against a number with `<` is never true.",
-            ],
-            [
-                7,
-                "`$t` is a text, so ordering it against a number with `<=` is never true.",
-            ],
-        ]);
-    });
-    // A mix in logic is a blank, and logic over a blank is two-valued (D88):
+            expect(diagnosticsOf(core, ["doenet-w0204", "doenet-w0203"])).eqls([
+                [
+                    4,
+                    "`$s.sectionNumber` is a text, so ordering it against a number with `>` is never true. To compare the section's own position as a number, write `$s.ownNumber`.",
+                ],
+                [
+                    5,
+                    "`$t` is a text, so ordering it against a number with `>` is never true.",
+                ],
+                [
+                    7,
+                    "`$t` is a text, so ordering it against a number with `<` is never true.",
+                ],
+                [
+                    7,
+                    "`$t` is a text, so ordering it against a number with `<=` is never true.",
+                ],
+            ]);
+        },
+    );
+    // A mix in logic is a blank, and logic over a blank is two-valued (VALUES-1.3):
     // a comparison with it is false, so its `not` is true, and a boolean is
     // never blank (#2656).
     it(
-        "logic holding a mix compares a blank, and is true or false (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "logic holding a mix compares a blank, and is true or false (VALUES-1.2, VALUES-1.3)",
+        {
+            tags: [
+                ...principle("VALUES-1.3", "VALUES-1.4"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -658,10 +672,10 @@ describe("Booleans and numbers kept apart @group2", () => {
 
     // A blank never equals anything (VALUES-1.2), so a comparison with one is
     // false, and `!=`, which is `not =`, true, whether the blank is a
-    // reference that names nothing or an input left blank (D88 item 9). An
-    // answer with nothing entered gives no credit all the same (D88 item 2).
+    // reference that names nothing or an input left blank (VALUES-1.3). An
+    // answer with nothing entered gives no credit all the same (ANSWERS-1.9).
     it(
-        "a comparison with a blank operand is false, `!=` true, and an answer with nothing entered gives no credit (VALUES-1.2, ANSWERS-1.2, D88)",
+        "a comparison with a blank operand is false, `!=` true, and an answer with nothing entered gives no credit (VALUES-1.2, ANSWERS-1.2, ANSWERS-1.9)",
         {
             tags: [
                 ...principle("VALUES-1.2", "ANSWERS-1.2"),
@@ -714,7 +728,7 @@ describe("Booleans and numbers kept apart @group2", () => {
                 expect((await sv(name)).valueMissing, name).not.eq(true);
             }
             // the awards' conditions are true, but each answer has nothing
-            // entered (its responses are blank), so no credit (D88 item 2)
+            // entered (its responses are blank), so no credit (ANSWERS-1.9)
             expect((await sv("a1")).creditAchieved).eq(0);
             expect((await sv("a2")).creditAchieved).eq(0);
             // the same `!=` in a `<number convertBoolean>` is 1, and a
@@ -732,8 +746,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // as 1 or 0 (D67 decision 1), compared with a number too, which works
     // but is hard to read: `doenet-w0208` suggests the plainer form (#2656).
     it(
-        "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "convertBoolean, credit included, compares a boolean with a number as 1 or 0, with a warning (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.4"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -795,7 +809,7 @@ describe("Booleans and numbers kept apart @group2", () => {
                 n4: 1,
                 n5: 1,
                 n6: 1,
-                // a comparison with a blank is false (D88)
+                // a comparison with a blank is false (VALUES-1.3)
                 n7: 0,
                 n8: 1,
                 n9: 0,
@@ -836,13 +850,13 @@ describe("Booleans and numbers kept apart @group2", () => {
         },
     );
 
-    // D88: logic over a blank is two-valued wherever it is read, a
+    // VALUES-1.3: logic over a blank is two-valued wherever it is read, a
     // condition included: a comparison with a blank is false (`!=` true), a blank
     // operand of `not`, `and`, `or` is not true, and a test of a blank
     // (`<isNumber>`, `<isBetween>`, …) is false.
     it(
-        "logic over a blank is two-valued wherever it is read as a condition (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "logic over a blank is two-valued wherever it is read as a condition (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -874,7 +888,7 @@ describe("Booleans and numbers kept apart @group2", () => {
                 stateVariables[await resolvePathToNodeIdx(name)]?.stateValues;
 
             // a blank equals nothing, so `!=` with one is true, also with an
-            // input left blank (D88 item 9)
+            // input left blank (VALUES-1.3)
             expect((await sv("t1")).hidden).eq(true);
             expect((await sv("t2")).hidden).eq(true);
             expect((await sv("t3")).hidden).eq(true);
@@ -901,13 +915,13 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     // A boolean made from a reference that names nothing is false, never
-    // blank (D88), so a `hide` or a `condition` that refers to it (an
+    // blank (VALUES-1.3), so a `hide` or a `condition` that refers to it (an
     // attribute held as an expression, with no attribute component,
     // `utils/expressionAttribute.js`) reads false, also as a list index
     // starts and stops naming an entry.
     it(
-        "a boolean made from a reference that names nothing is false as a condition (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "a boolean made from a reference that names nothing is false as a condition (VALUES-1.2, VALUES-1.3)",
+        { tags: [...principle("VALUES-1.3"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -981,7 +995,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     // D67 decision 1 (#2656 item 2)
     it(
         "convertBoolean counts every boolean in its expression",
-        { tags: ["internal"] },
+        { tags: [...principle("VALUES-1.4"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1081,8 +1095,14 @@ describe("Booleans and numbers kept apart @group2", () => {
     );
 
     it(
-        "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "a number compared with true or false, and a boolean in arithmetic compared, are mixes, and false (VALUES-1.2, VALUES-1.3)",
+        {
+            tags: [
+                ...principle("VALUES-1.4", "VALUES-1.3"),
+                "changed",
+                "internal",
+            ],
+        },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1102,7 +1122,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             );
             const sv = async (name: string) =>
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // a blank in place of each mix, so each comparison is false (D88)
+            // a blank in place of each mix, so each comparison is false (VALUES-1.3)
             for (const name of ["c1", "c2", "c3", "c4", "c6"]) {
                 expect((await sv(name)).valueMissing, name).not.eq(true);
                 expect((await sv(name)).value, name).eq(false);
@@ -1136,8 +1156,8 @@ describe("Booleans and numbers kept apart @group2", () => {
     // still a component of its own, which a reference elsewhere reads
     // (#2656 item 5).
     it(
-        "a tag written where a mix is keeps its value elsewhere (VALUES-1.2, D88)",
-        { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
+        "a tag written where a mix is keeps its value elsewhere (VALUES-1.2)",
+        { tags: [...principle("VALUES-1.4"), "changed", "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1161,7 +1181,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             expect((await sv("q")).value).eq(true);
             expect((await sv("q2")).value).eq(true);
             expect((await sv("q2")).valueMissing).not.eq(true);
-            // a comparison with the blank in place of the mix is false (D88)
+            // a comparison with the blank in place of the mix is false (VALUES-1.3)
             expect((await sv("c1")).value).eq(false);
             expect((await sv("z2")).value).eq(2);
             expect((await sv("c2")).value).eq(false);
