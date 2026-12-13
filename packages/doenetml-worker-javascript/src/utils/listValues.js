@@ -497,7 +497,7 @@ export function returnListValueStateVariableDefinitions({
                         variableName: item.valuesVariable,
                     };
                     if (keepMissing) {
-                        // which of its entries are blank (D40)
+                        // which of its entries are blank (VALUES-2.3)
                         dependencies[`listMissing${item.componentIdx}`] = {
                             dependencyType: "stateVariable",
                             componentIdx: item.componentIdx,

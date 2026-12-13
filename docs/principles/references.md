@@ -575,7 +575,7 @@ Known violations:
 - **fixed by #2591:** a composite tag (`<repeat>`, `<select>`, `<collect>`, `<sort>`, …) made
   from a property or an entry (`$s.value`, `$l[2]`) is `doenet-e0071` ("a `<repeat>` makes its
   content itself, so it can be made only from another `<repeat>`"); it showed nothing;
-- **done by #2670** (#2594 item 2, D48 decision 2): `e0071` for every tag that makes its own
+- **done by #2670** (#2594 item 2, COPIES-2.4): `e0071` for every tag that makes its own
   content, made from anything but the very same tag (`<repeat extend="$n"/>`, `$r[1]`); only from a
   reference that always names the same written tag, not through a branch or a wrapper (D78.1,
   #2676); also
@@ -751,7 +751,7 @@ element written with `extend`, which fixed B12.
 `valueName` or `indexName` gets aliases for each name; `replacement` on a copy of a `<substitute>`
 is read with its `type`. **Fixed by #2591:** `<substitute copy="$t" type="math">` of a text
 substitute (and the reverse) loads and substitutes, and a substitute with no `match` passes a
-written value to its child. **Decided** (D48 decision 1): a child written in a copy of a repeat
+written value to its child. **Decided** (NAMES-1.5): a child written in a copy of a repeat
 doesn't see the source's `valueName` or `indexName` (NAMES-1.5); the copy writes its own, which
 overrides the source's as any attribute written on a copy does.
 **[probe]** at `894d3ea`, #2218 and the copy half of #2215 look fixed. #2219
@@ -777,7 +777,7 @@ overrides the source's as any attribute written on a copy does.
 
   Evidence: `T/copying/extend_references.test.ts:6549` "reference inside composite adds to index
   resolution but not names". That test also asserts that `$sec2.g[1].t` reaches `t` by its
-  position in the group. That part changes under D27, which decides that an index never selects
+  position in the group. That part changes under NAMES-1.3, which decides that an index never selects
   a child of a group (#2518).
 
 To reach into a reference, name it: `<p extend="$p" name="e"/>`, then `$e.t`.

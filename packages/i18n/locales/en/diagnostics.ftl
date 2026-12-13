@@ -482,7 +482,7 @@ target-not-found = Invalid target for `<{ $source }>`: cannot find target.
 # $property is the state variable that was looked for; $component is the tag it
 # was looked for on. $suggestion (when $hasSuggestion is `true`) is the
 # property in the case the component has it: property names are
-# case-sensitive (D51), so `$n.Value` suggests `value`, and an array entry is
+# case-sensitive (NAMES-1.1), so `$n.Value` suggests `value`, and an array entry is
 # suggested by index (`X1` on a point suggests `xs[1]`).
 target-state-variable-not-found = Invalid target for `<{ $source }>`: cannot find a state variable named "{ $property }" on a `<{ $component }>`{ $hasSuggestion ->
         [true] . Did you mean "{ $suggestion }"?
@@ -834,7 +834,7 @@ reference-branches-hold-several = `{ $reference }`: { $what ->
 
 # A property after a `<select>` or `<conditionalContent>` whose options or
 # cases each hold one component, where some of those components have the
-# property and others don't (D40, #2452): each that lacks it gives a blank.
+# property and others don't (LISTS-2.4, #2452): each that lacks it gives a blank.
 # Decided at load from every option or case. $reference is the reference as
 # written, with its `$`; $property the property and $lackingType the tag of a
 # component that lacks it, both as written. $container is the container's
@@ -1046,7 +1046,7 @@ math-input-invalid-function-names = <mathInput>: ignored invalid function name(s
 
 # $suggestion (when $hasSuggestion is `true`) is the tag the one written
 # differs from only in case: tags are case-sensitive, with `copy` or `extend`
-# as without (D51). Tag names stay in English.
+# as without (NAMES-1.1). Tag names stay in English.
 component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSuggestion ->
         [true] . Did you mean `<{ $suggestion }>`?
        *[other] {""}
@@ -1055,7 +1055,7 @@ component-type-invalid = Invalid component type: `<{ $componentType }>`{ $hasSug
 attribute-repeated = Cannot repeat attribute { $attribute }.
 
 # $suggestion (when $hasSuggestion is `true`) is the attribute the one written
-# differs from only in case: attribute names are case-sensitive (D51).
+# differs from only in case: attribute names are case-sensitive (NAMES-1.1).
 # Attribute and tag names stay in English.
 attribute-invalid-for-component = Invalid attribute "{ $attribute }" for a component of type `<{ $componentType }>`.{ $hasSuggestion ->
         [true] {" "}Did you mean "{ $suggestion }"?
@@ -1223,7 +1223,7 @@ composite-circular-dependency =
 # $reference is the reference as the author wrote it, already carrying its `$`.
 # $suggestion (when $hasSuggestion is `true`) is the reference with its
 # property in the case the component has it: property names are
-# case-sensitive (D51), so `$P.X` names nothing and suggests `$P.x`. An array
+# case-sensitive (NAMES-1.1), so `$P.X` names nothing and suggests `$P.x`. An array
 # entry is suggested by index (NAMES-1.3): `$P.X1` suggests `$P.xs[1]`, and
 # `$poly.Vertex2` suggests `$poly.vertices[2]`.
 reference-no-referent = No referent found for reference: `{ $reference }`{ $hasSuggestion ->
@@ -1311,14 +1311,14 @@ matrix-math-child-ignored = { $reason ->
 # $attribute and $componentType are an attribute name and an element name,
 # part of the DoenetML language, so they stay in English. $suggestion (when
 # $hasSuggestion is `true`) is the attribute the component does have that the
-# one written differs from only in case: names are case-sensitive (D51).
+# one written differs from only in case: names are case-sensitive (NAMES-1.1).
 copy-attribute-invalid-for-component = The `{ $attribute }` attribute is ignored: a `<{ $componentType }>` has no such attribute.{ $hasSuggestion ->
         [true] {" "}Did you mean `{ $suggestion }`?
        *[other] {""}
     }
 
 # An attribute written in another case than the component's spelling
-# (`xmin` for `xMin`). Names are case-sensitive (D51), but for now the
+# (`xmin` for `xMin`). Names are case-sensitive (NAMES-1.1), but for now the
 # attribute is still applied, under the component's spelling, with this
 # warning; in a later release it will be an error, as a misspelled attribute
 # is. $attribute is the name as written, $suggestion the component's spelling,
@@ -1327,7 +1327,7 @@ copy-attribute-invalid-for-component = The `{ $attribute }` attribute is ignored
 #
 # With $kind `value`, it is the attribute's value that names a tag or a
 # property in another case (`<collect componentType="Point">`,
-# `<sort sortByProp="X">`), which is a name, matched exactly (D62): then
+# `<sort sortByProp="X">`), which is a name, matched exactly (NAMES-1.1): then
 # $attribute is the attribute (spelled right), $value the value as written and
 # $suggestion the value to write.
 attribute-name-case = { $kind ->
@@ -1337,7 +1337,7 @@ attribute-name-case = { $kind ->
 
 # An attribute written twice in the same case on one element
 # (`<math simplify="full" simplify="none">`): the first is used and this one,
-# the second (or a later one), is ignored (D62 decision 1). $attribute and
+# the second (or a later one), is ignored (DIAGNOSTICS-2.8). $attribute and
 # $componentType (the element name) are part of the DoenetML language, so they
 # stay in English.
 attribute-written-twice = The attribute `{ $attribute }` is written more than once on this `<{ $componentType }>`. The first is used, and this one is ignored.
@@ -1755,7 +1755,7 @@ math-input-entered-list = What was entered in this `<mathInput>` is a list, item
 # (`<mathList>`, `<textList>` and the other list tags), a reference written
 # with no space beside other text or another reference is part of the one
 # entry they make together, so `2$a` is one entry and `2 $a` two (#2168,
-# D40). The hint points at the entry so an author can see where the list was
+# LISTS-1.6). The hint points at the entry so an author can see where the list was
 # split. $entry is the entry as written and $componentType an element name;
 # both are DoenetML, so they stay in English.
 list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType }>`: a reference written with no space beside the text around it is part of the same entry. To make them separate entries, put a space between them.
@@ -2051,8 +2051,7 @@ type-change-composite-not-one =
 # property or a list (`$s.value`, `$l[2]`), which is a value, never such a tag
 # (#2546); otherwise it is `values`. With `content`, $sourceIs is `value` for
 # such a value, and `other` for anything else that isn't the same tag: a
-# component of another type (`$n`), or an iteration or pick (`$r[1]`) (D48
-# decision 2). With either, $sourceIs is `branch` when `$source` is a
+# component of another type (`$n`), or an iteration or pick (`$r[1]`) (COPIES-2.4). With either, $sourceIs is `branch` when `$source` is a
 # `<conditionalContent>` or a `<select>` that picks one, or reaches through
 # one or through the picks of a `<select>` (`$cc`, `$cc.r`, `$s[2].r`), so
 # that it can name a different written tag, or none, as what is shown
@@ -2542,7 +2541,7 @@ pluralize-english-only = `<pluralize>` can only pluralize English, so its text i
 # punctuation this catalog supplies, not part of the name.
 
 # $suggestion (when $hasSuggestion is `true`) is the element the tag written
-# differs from only in case: tag names are case-sensitive (D51). Tag names
+# differs from only in case: tag names are case-sensitive (NAMES-1.1). Tag names
 # stay in English.
 schema-element-unrecognized = Element `<{ $tag }>` is not a recognized Doenet element.{ $hasSuggestion ->
         [true] {" "}Did you mean `<{ $suggestion }>`?
@@ -3193,7 +3192,7 @@ attribute-written-as-reference = The attribute `{ $attribute }` can't be written
 # property ($property) of an item it sorts, the first such of the tag $item
 # (#2627 item 5, DIAGNOSTICS-2.3). Reported at load. $suggestion (when $hasSuggestion is
 # `true`) is the property in the case the item has it, as property names are
-# case-sensitive (D51). `sortByProp`,
+# case-sensitive (NAMES-1.1). `sortByProp`,
 # the property and the tags stay in English.
 sort-by-prop-names-nothing = `sortByProp="{ $property }"` names no property of a `<{ $item }>`, so the `<{ $component }>` can't compare its items by it{ $hasSuggestion ->
         [true] . Did you mean `sortByProp="{ $suggestion }"`?

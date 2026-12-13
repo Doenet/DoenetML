@@ -84,7 +84,7 @@ export default class MathComponent extends InlineComponent {
     static variableForImplicitProp = "value";
     static implicitPropReturnsSameType = true;
     // An index selects the entries of the value: a tuple's entries or a
-    // matrix's rows (D27).
+    // matrix's rows (NAMES-1.3).
     static variableForIndexAsProp = VALUE_ENTRIES;
 
     static descendantCompositesMustHaveAReplacement = true;
@@ -472,7 +472,7 @@ export default class MathComponent extends InlineComponent {
         // `<sequence/>`), and if so how many items it has, read from the
         // children as the child dependency presents them (one child per
         // entry of the list, or one blank child marked `emptyList` for a
-        // list with none), not from their values (D79). A list of
+        // list with none), not from their values (NAMES-1.7). A list of
         // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
         // the items of such a coordinate as coordinates (LISTS-2.9): `($l, 7)` is
         // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
@@ -789,7 +789,7 @@ export default class MathComponent extends InlineComponent {
             set: convertValueToMathExpression,
             hasEssential: true,
             defaultValue: me.fromAst("\uff3f"), // long underscore
-            // A missing child holding `NaN` takes part as a blank (D37, D40,
+            // A missing child holding `NaN` takes part as a blank (D37, VALUES-2.3,
             // #2516): `<math><number>$nothing</number></math>` and
             // `<math><math extend="$n"/></math>` of a missing `n` are `＿`,
             // not the `NaN` the missing number holds. One holding a value
@@ -838,10 +838,10 @@ export default class MathComponent extends InlineComponent {
         // Whether its content is only missing children (`<math>$nothing</math>`).
         // It is not missing then, since a blank takes part in a math (D37),
         // but a component made from it is: a `<function>` or a `<number>`
-        // whose children a sugar wrapped in a math (D40).
+        // whose children a sugar wrapped in a math (VALUES-2.3).
         stateVariableDefinitions.contentMissing = contentMissingDefinition();
         // Whether it holds only references that name nothing, which makes a
-        // shape whose point it gives missing (`center="$nothing"`, D40).
+        // shape whose point it gives missing (`center="$nothing"`, VALUES-2.3).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition();
 

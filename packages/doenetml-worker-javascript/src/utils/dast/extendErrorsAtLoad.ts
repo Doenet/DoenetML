@@ -131,7 +131,7 @@ export function checkExtendErrorsAtLoad({
     const copyAttributeNames = Object.keys(copyAttributesObj);
 
     function writtenTypeOf(copy: SerializedComponent) {
-        // the tag written, matched exactly (D51)
+        // the tag written, matched exactly (NAMES-1.1)
         const attr: any = copy.attributes?._createComponentOfType;
         return attr?.primitive?.value as string | undefined;
     }
@@ -421,7 +421,7 @@ export function checkExtendErrorsAtLoad({
      * The attributes written on `copy` that its replacement, of type
      * `replacementType`, is given (`convertUnresolvedAttributesForComponentType`
      * in `convertNormalizedDast.ts`): those its class declares, matched
-     * exactly (D51), other than the `_copy`'s own, except `asList`, and any
+     * exactly (NAMES-1.1), other than the `_copy`'s own, except `asList`, and any
      * other a class that accepts any attribute (`<module>`) is given, as
      * written.
      */

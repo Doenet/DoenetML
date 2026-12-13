@@ -852,7 +852,7 @@ export default class Select extends CompositeComponent {
                 // What made the pick, for the warning of an index after it.
                 // An index after the pick passes to its content when that is
                 // one component, and otherwise names nothing, as the resolver
-                // decides from its children (D27, NAMES-1.3,
+                // decides from its children (NAMES-1.3,
                 // `IndexKind::of_content`).
                 attributes: {
                     _instanceOf: instanceOfAttribute(component.componentType),

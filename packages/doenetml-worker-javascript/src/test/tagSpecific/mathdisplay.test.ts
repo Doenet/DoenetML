@@ -981,7 +981,7 @@ describe("Displayed math tag tests @group1", async () => {
                                 stateVariables[
                                     await resolvePathToNodeIdx(`pm${i}`)
                                 ].stateValues.text,
-                            ).eq(`m${i}: ＿, equation ???`); // an unnumbered row has no tag (`null`), so a tag of it is missing (D40)
+                            ).eq(`m${i}: ＿, equation ???`); // an unnumbered row has no tag (`null`), so a tag of it is missing (VALUES-2.3)
                             expect(
                                 stateVariables[
                                     await resolvePathToNodeIdx(`etm${i}`)
@@ -1077,7 +1077,7 @@ describe("Displayed math tag tests @group1", async () => {
                                 stateVariables[
                                     await resolvePathToNodeIdx(`pn${i}`)
                                 ].stateValues.text,
-                            ).eq(`n${i}: ＿, equation ???`); // no tag, so missing (D40)
+                            ).eq(`n${i}: ＿, equation ???`); // no tag, so missing (VALUES-2.3)
                             expect(
                                 stateVariables[
                                     await resolvePathToNodeIdx(`etn${i}`)

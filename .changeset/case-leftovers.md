@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-More names are matched exactly, as written (D51), and a few more messages suggest the name written in another case:
+More names are matched exactly, as written (NAMES-1.1), and a few more messages suggest the name written in another case:
 
 - A `<module>`'s own attributes, declared in its `<moduleAttributes>`, are matched exactly. `<module copy="$mod" A="5"/>` for a declared `a` sets `a`, as before, but now with the warning `doenet-w0197` that other attributes in another case get, saying it will be an error in a later release; before, it was silent. With both `a` and `A` declared, each attribute sets the one of its own name, where before `A="5"` set both.
 - The element of an external reference (`copy="doenet:…"`) and the external content merged into it follow the same rule: `Copy="doenet:…"`, `Name` or `Simplify` written in another case is given its spelling, with `doenet-w0197`. An external `Name` is the external document's `name`, where before it could become the `name` of the element it was merged into. An attribute written on the element takes precedence over the external one, also when one of them is in another case, where before the two clashed, and the one in another case was an attribute the component doesn't have (`doenet-e0004`).

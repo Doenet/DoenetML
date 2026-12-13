@@ -288,7 +288,7 @@ describe("Repeats whose template is one point @group4", () => {
         "a drag through an index into a scalar entry is refused, as of a list outside",
         { tags: ["internal"] },
         async () => {
-            // `$x[2]` and `$x[1]` of `3` name nothing (D27, #2438), as `$l2[2][2]`
+            // `$x[2]` and `$x[1]` of `3` name nothing (NAMES-1.3, #2438), as `$l2[2][2]`
             // and `$l2[2][1]` do outside a repeat, so the point is blank and a
             // drag of it writes nothing: it no longer lengthens the entry.
             const doenetML = `

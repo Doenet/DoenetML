@@ -909,7 +909,7 @@ fn a_function_reference_that_fails_to_resolve_keeps_its_arguments() {
 }
 
 /// The arguments of a function reference that fails to resolve are made as if
-/// written in a `<setup>` (D40, #2489), so a name written in them names what is
+/// written in a `<setup>` (NAMES-1.5, #2489), so a name written in them names what is
 /// made there: `$m` with `$$f(<math name="m"/>)` is that math, both as the
 /// reference expanded already and as the worker resolves it again.
 #[test]
@@ -954,7 +954,7 @@ fn a_name_in_the_arguments_of_a_function_reference_that_fails_names_what_is_writ
 
 /// A name in the arguments of a function reference that fails to resolve is
 /// declared where the reference is, as a name in a `<setup>` there is, so the
-/// same name in that scope is ambiguous (D40).
+/// same name in that scope is ambiguous (NAMES-1.5).
 #[test]
 fn a_name_in_the_arguments_of_a_function_reference_that_fails_is_declared_in_its_scope() {
     let source = r#"<math name="m"/><p>$$f(<math name="m"/>)</p>$m"#;

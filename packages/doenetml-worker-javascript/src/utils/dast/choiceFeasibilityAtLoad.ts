@@ -422,7 +422,7 @@ function valueCaveatOf(
     const caveats = VALUE_ATTRIBUTES[componentType] ?? {};
     let found: Caveat | undefined;
     for (const name of Object.keys(component?.attributes ?? {})) {
-        // Matched exactly (NAMES-1.1, D51), as the attributes were given the
+        // Matched exactly (NAMES-1.1), as the attributes were given the
         // component's spelling before the document loads.
         const caveat = Object.hasOwn(caveats, name) ? caveats[name] : undefined;
         if (caveat === "unknown") {

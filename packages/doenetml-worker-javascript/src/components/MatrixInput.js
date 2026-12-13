@@ -52,7 +52,7 @@ export class MatrixInput extends Input {
     };
     static variableForImplicitProp = "value";
     // An index selects a row, as a 1×n matrix, and a second index an entry,
-    // as for a `<matrix>` (D27).
+    // as for a `<matrix>` (NAMES-1.3).
     static variableForIndexAsProp = "matrix";
 
     static processWhenJustUpdatedForNewComponent = true;

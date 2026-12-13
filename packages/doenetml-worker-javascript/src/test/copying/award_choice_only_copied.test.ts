@@ -72,7 +72,7 @@ describe("An award or a choice can only be copied (ANSWERS-2.2) @group4", () => 
         },
     );
 
-    it("an `<Award>` in another case is an unknown tag, not an award (D51)", async () => {
+    it("an `<Award>` in another case is an unknown tag, not an award (NAMES-1.1)", async () => {
         for (const how of ["extend", "copyWithState", "copy"]) {
             const { core, stateVariables } = await load(
                 `${awardSetup}<answer name="ans"><Award name="aw2" ${how}="$aw"/></answer>`,

@@ -581,7 +581,7 @@ function definedToBeReferenced({
             return true;
         }
         // `$r[1].aw` names, in an iteration of `r`, the tag `aw` placed by
-        // it, or a composite placing it (D79, D27)
+        // it, or a composite placing it (NAMES-1.7, NAMES-1.3)
         if (
             names.some((name) =>
                 core.componentsReferencedWhole.has(
@@ -672,9 +672,9 @@ export function noteReferencedWhole(
         }
         // A name after an index (`$r[1].aw`, or `$r[1].q[2].aw` through a
         // repeat `q` in it) can name a tag in the item the index names, or a
-        // property of it, which is known only as the document runs (D27);
+        // property of it, which is known only as the document runs (NAMES-1.3);
         // read as a name, it uses the tag it names there, if one has it
-        // (D79's reading of a name after an index).
+        // (NAMES-1.7's reading of a name after an index).
         const last = path[path.length - 1];
         if (
             path.length >= 2 &&
@@ -1251,7 +1251,7 @@ export async function substituteAdapter({
             };
         } else if (originalChild.canBecomeMissing) {
             // and missing while it is, for one that can be missing for a
-            // while (`<number>$l[$i]</number>`, D40)
+            // while (`<number>$l[$i]</number>`, VALUES-2.3)
             newSerializedChild.doenetAttributes = {
                 ...newSerializedChild.doenetAttributes,
                 missingWhileAdaptedMissing: true,

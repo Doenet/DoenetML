@@ -945,7 +945,7 @@ describe("Warning Tests @group4", async () => {
         // A tag always makes that tag (D36): while its index names nothing,
         // it is `<text/>`, with an info. The composite is a
         // `<conditionalContent>` showing no case: an index after a `<group>`
-        // names nothing by a warning of its own (D27).
+        // names nothing by a warning of its own (NAMES-1.3).
         let { core } = await createTestCore({
             doenetML: `
 <conditionalContent name="g" condition="false"><text>a</text></conditionalContent>

@@ -50,7 +50,7 @@ export function isAuthoredListType(
 }
 
 /**
- * An attribute of `component`, matched exactly (NAMES-1.1, D51): one written
+ * An attribute of `component`, matched exactly (NAMES-1.1): one written
  * in another case was given the component's spelling before the document
  * loads (`doenet-w0197`), or is an attribute the component doesn't have.
  */

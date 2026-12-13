@@ -541,7 +541,7 @@ describe("An index that names nothing @group4", async () => {
             // A warning in what is written in the tag says nothing about its
             // index; one in its reference (`$l[$nothing]`) does. The index is
             // past the iterations of a repeat: after a `<group>`, it would name
-            // nothing by a warning of its own (D27). A `copy`, as an extend of a
+            // nothing by a warning of its own (NAMES-1.3). A `copy`, as an extend of a
             // value can't be given children (D71).
             const { warnings, errors, infos } = await shownAndReported(
                 `<mathInput name="i" prefill="5"/><repeat name="pg" for="a b" valueName="v"><text>$v</text></repeat><p name="p"><text copy="$pg[$i]">$nothing</text><math extend="$l[$nothing]"/></p>`,
@@ -581,7 +581,7 @@ describe("An index that names nothing @group4", async () => {
         { tags: errorAtLoad },
         async () => {
             // `Extend` is applied as `extend` for now, with a warning that names
-            // are case-sensitive (D51): the warning in its index says why the
+            // are case-sensitive (NAMES-1.1): the warning in its index says why the
             // index names nothing, as for the lowercase attribute.
             for (const attribute of ["extend", "Extend", "COPY"]) {
                 const { warnings, errors, infos } = await shownAndReported(

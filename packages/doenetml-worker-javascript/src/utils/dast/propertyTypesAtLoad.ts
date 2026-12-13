@@ -176,7 +176,7 @@ export function propertyTypeReader({
      */
     const decided = new Map<number, PropertyTypes | null>();
 
-    // matched exactly, as a tag is (NAMES-1.1, D51)
+    // matched exactly, as a tag is (NAMES-1.1)
     function canonical(type: string | undefined) {
         return type === undefined
             ? undefined

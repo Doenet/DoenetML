@@ -272,7 +272,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // `$g[1]`, the first number a collect finds there, is it, so `a`
             // and `b` are made from the reference itself
             // (`ValueRef.serialize`). (An index never selects a child of a
-            // group, D27.)
+            // group, NAMES-1.3.)
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <mathInput name="k" prefill="4" />

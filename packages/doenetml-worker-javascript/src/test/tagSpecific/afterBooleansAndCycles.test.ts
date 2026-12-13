@@ -261,7 +261,7 @@ describe("An index into a pick of a group made from a reference @group4", async 
 /**
  * `<number>` whose child is a `<boolean>`: a boolean is not a number
  * (D47 decision 3), so the number has no value from it, which is missing
- * and shows as `＿` (D40), as one from a reference to nothing does, in
+ * and shows as `＿` (VALUES-2.3), as one from a reference to nothing does, in
  * whatever reads it.
  */
 describe("A number made from a boolean @group4", async () => {

@@ -336,7 +336,7 @@ export default class ValueListComponent extends BaseComponent {
             );
         }
         // What an index into the entry reads (`$l[2][1]`), as `$m[1]` reads
-        // of a `<math>` (D27).
+        // of a `<math>` (NAMES-1.3).
         // Further indices index that entry in turn (`$l[2][1][2]`,
         // `__valueEntry1_2`), as `$m[1][2]` does.
         if (name.startsWith(VALUE_ENTRY_PREFIX)) {
@@ -785,7 +785,7 @@ export default class ValueListComponent extends BaseComponent {
         // `entryValueEntryProperty`), and the entry takes them together.
         // An array of an entry per entry, each reading that entry's value
         // alone, so that a property of one entry (`$l[1].x`) reads only that
-        // entry (D79).
+        // entry (NAMES-1.7).
         if (kind === "math") {
             const entryPrefix = this.listValuesEntryPrefix;
             stateVariableDefinitions.entryCoordinateWrites = {

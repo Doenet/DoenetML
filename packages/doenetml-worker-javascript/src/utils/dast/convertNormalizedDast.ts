@@ -227,7 +227,7 @@ function hasIndexBelowOne(path: any[] | null | undefined): boolean {
  * name anything, whatever the document does: an error at load, at the
  * reference (DIAGNOSTICS-2.7, DIAGNOSTICS-2.1, DIAGNOSTICS-1.1), `doenet-e0104` or `doenet-e0105`, shown
  * in its place. A name given to none suggests a name of the document it
- * differs from only in case (`documentNames`, D51, DIAGNOSTICS-2.3). A reference the
+ * differs from only in case (`documentNames`, NAMES-1.1, DIAGNOSTICS-2.3). A reference the
  * worker resolves itself, once what it goes through is made, keeps the
  * warnings, as it may name something as the document runs
  * (`refResolutionDependencies.ts`).
@@ -432,7 +432,7 @@ export async function normalizedDastToSerializedComponents(
      * Give an attribute of `node` written in another case than its
      * component's (`<subsetOfRealsInput xmin>` for `xMin`) the component's
      * spelling, with the warning the parser gives (`doenet-w0197`), for this
-     * release (D51's migration). The parser (`attribute-name-case.ts`) has
+     * release (NAMES-1.1's migration). The parser (`attribute-name-case.ts`) has
      * renamed those the schema lists, before anything read them; this is the
      * backstop for those it does not know of, an attribute the schema hides
      * and every attribute of a tag it hides (`<embed>`), so that every
@@ -561,8 +561,8 @@ export async function normalizedDastToSerializedComponents(
      * (`valueNamesComponentType`, `<collect componentType>`), written as text
      * in another case than the tag's (`componentType="Point"`), the tag's
      * spelling, with `doenet-w0197`, for this release. A value that names a
-     * tag is a name, matched exactly (NAMES-1.1, D62), but the fallback for an
-     * attribute in another case (D51) applies to it too. Run before anything
+     * tag is a name, matched exactly (NAMES-1.1), but the fallback for an
+     * attribute in another case (NAMES-1.1) applies to it too. Run before anything
      * reads the value, so every reader can match it exactly. A value that
      * matches no tag, or two that differ only in case, or that is not
      * written as text (a reference), is left as written.
@@ -917,7 +917,7 @@ export async function normalizedDastToSerializedComponents(
                             // names nothing (`$a` of `$$f($a)`), which the
                             // resolver keeps in a `<setup>` (`ref_expand.rs`).
                             // They are made as if written in a `<setup>` at
-                            // the reference's place (D40, #2489): not shown,
+                            // the reference's place (NAMES-1.5, #2489): not shown,
                             // but a component named in them is made, and a
                             // reference in them is resolved, and reported when
                             // it fails, now rather than once the function
@@ -2121,7 +2121,7 @@ export function expandUnflattenedToSerializedComponents({
         try {
             if (componentClass === undefined) {
                 // A tag is matched exactly, with `copy` or `extend` as
-                // without (D51); one in another case suggests the tag.
+                // without (NAMES-1.1); one in another case suggests the tag.
                 throw new DiagnosticError({
                     code: "doenet-e0002",
                     args: {
@@ -2410,7 +2410,7 @@ export function expandAllUnflattenedAttributes({
     diagnostics.push(...sizesRead.diagnostics);
     unflattenedAttributes = sizesRead.attributes;
 
-    // Matched exactly (D51). One written in another case was given the
+    // Matched exactly (NAMES-1.1). One written in another case was given the
     // component's spelling already, with a warning, for now: by the parser
     // (`attribute-name-case.ts`), or, for one the schema hides, by
     // `correctAttributeNameCase`.
@@ -2717,7 +2717,7 @@ export function expandAttribute({
             }
 
             if (attrDef.copyComponentAttributesForCreatedComponent) {
-                // Attribute names are matched exactly (D51): one the author
+                // Attribute names are matched exactly (NAMES-1.1): one the author
                 // wrote in another case was given the declared spelling
                 // already (`attribute-name-case.ts`, `correctAttributeNameCase`).
                 for (let attrName of attrDef.copyComponentAttributesForCreatedComponent) {
@@ -3194,7 +3194,7 @@ export function convertUnresolvedAttributesForComponentType({
     const newClass = componentInfoObjects.allComponentClasses[componentType];
     const newAttributesObj = newClass.createAttributesObject();
 
-    // Attribute names are matched exactly (D51), and only as the class's
+    // Attribute names are matched exactly (NAMES-1.1), and only as the class's
     // own, so that an attribute an author names `constructor` or `toString`
     // finds nothing rather than `Object`'s.
     function ownAttribute<T>(
@@ -3405,7 +3405,7 @@ export function convertAttributeValuesForComponentType({
 
     const newAttributes: Record<string, SerializedAttribute> = {};
 
-    // Matched exactly (D51).
+    // Matched exactly (NAMES-1.1).
     for (const attrName in attributeValues) {
         const attributeVal = attributeValues[attrName];
 

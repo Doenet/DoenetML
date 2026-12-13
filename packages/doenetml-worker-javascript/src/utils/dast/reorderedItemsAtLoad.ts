@@ -1290,8 +1290,8 @@ export function itemReader({
         return item.kind === "one" && inherits(item.tag, base);
     }
 
-    // Matched exactly, as a tag is (NAMES-1.1, D51), and a tag written as a
-    // value (`<collect componentType>`, D62), which was given the tag's
+    // Matched exactly, as a tag is (NAMES-1.1), and a tag written as a
+    // value (`<collect componentType>`, NAMES-1.1), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonical(type: string | undefined) {
         return type === undefined
@@ -2441,11 +2441,11 @@ export function checkReorderedItemsAtLoad({
      * as text isn't checked (one written as a reference is an error,
      * `doenet-e0090`).
      *
-     * A `sortByProp` is a name, matched exactly (NAMES-1.1, D62). One that
+     * A `sortByProp` is a name, matched exactly (NAMES-1.1). One that
      * names, in another case, a property every item read has in one
      * spelling (`sortByProp="X"` of points) is applied in that spelling for
      * this release, with `doenet-w0197`, as an attribute in another case is
-     * (D51): the value is rewritten here, before the sort reads it. Where
+     * (NAMES-1.1): the value is rewritten here, before the sort reads it. Where
      * the items don't agree on one, it is `doenet-w0198`, suggesting the
      * spelling of the first item lacking it, if it has one.
      */

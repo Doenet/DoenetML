@@ -664,9 +664,9 @@ function itemCells({
     const isTuple = type === "point" || type === "vector";
 
     // an index after it reaches an entry of its value; a scalar has none
-    // (D-index table, D80 item 2: `w0100`, "this value has no entries"),
+    // (D-index table, NAMES-1.3: `w0100`, "this value has no entries"),
     // which the DoenetML proves, so it is to be an error (DIAGNOSTICS-2.7).
-    // Whether an interval's value has entries isn't decided (D27 names
+    // Whether an interval's value has entries isn't decided (NAMES-1.3 names
     // tuples, vectors, matrices and lists), so it isn't checked.
     if (type !== "interval") {
         cells.push({
@@ -812,7 +812,7 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
 /**
  * The principles each row checks, its test's tags. Rows whose comments name
  * only decisions (brackets, LISTS-2.9; a group made from it, D64/D77; an index
- * after an item, D80; the type check beside another type, D46) are left
+ * after an item, NAMES-1.3; the type check beside another type, D46) are left
  * untagged. The rows of a collection and of an index into one (`itemCells`)
  * share some names, so they are kept apart.
  */

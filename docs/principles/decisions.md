@@ -128,113 +128,7 @@ If per-iteration addition is wanted, it deserves its own syntax.
 
 ## D6. Where does a reference written in or on a copy tag resolve?
 
-**Decided: a reference resolves where it is written, among what is written. Done by #2401**
-(closing #2399). See NAMES-1.5 and NAMES-2.1. What #2401 leaves: a module attribute that refers to
-itself through another component, or through a copy's name, is still a circular dependency that
-stops the document (D14). `doenet-e0055` is reported at the `<moduleAttributes>`, not at the
-attribute.
-
-**Before #2401** (**[probe]**), a reference written in or on a `copy` or `extend` had its own
-starting point:
-
-| Written | Resolves from | Sees |
-|---|---|---|
-| an attribute on an ordinary element | the element | its written descendants, then outward |
-| an attribute on `copy`, `extend` or `<module copy>` | the element's parent, skipping the copy (#2039) | **not** the children written inside the copy tag, nor the copied content |
-| a child added inside a copy | inside the copy | the copied content first |
-| an attribute on a module's own definition | the module's parent | "ambiguous" warning (`module.test.ts:1930`) |
-
-Examples:
-- `<section name="w" hide="$h"><boolean name="h">true</boolean></section>` is hidden: `$h` is its
-  own child.
-- `<section copy="$orig" hide="$h"><boolean name="h">true</boolean></section>`, with an outer
-  `<boolean name="h">false</boolean>`, is shown: `$h` skips the child written inside the copy tag,
-  and finds the outer `h`. An `extend` does the same.
-- `$h` in a `<p>` added inside `<section copy="$S">` finds the copied `h` (NAMES-2.1).
-
-A name in an attribute that names the component itself resolves to that component ahead of a
-sibling with the same name, but **not** ahead of a descendant with that name (**[probe]**):
-- `<point name="Q" copy="$S" styleNumber="$Q.x"/>` beside another `<point name="Q">` uses its own
-  `x`, and so does an ordinary `<point>`;
-- `<point name="P" styleNumber="$P.x">(2, <number name="P">3</number>)</point>` has no style
-  number: `$P` is the inner number, which has no `x`;
-- `<point name="R" styleNumber="$R">(2, <number name="R">3</number>)</point>` has style number 3.
-
-So today an attribute's search order is its component's descendants, then the component, then its
-siblings. **A child's is the same** (**[probe]**): `<point name="P">(2, <number name="P">3</number>$P.x)</point>`
-gives `(2, 3 ＿)`, and `<label>$A.x</label>` inside `<point name="A">(2, <number name="A">3</number>)</point>`
-is empty. Both follow NAMES-1.2's nearest scope. The component's contents are the nearest scope. The
-component's own name belongs to its parent's scope, where it beats a same-named sibling, because a
-reference can always name its own ancestor. So an attribute on an ordinary element already acts as
-if written in a child.
-
-**Principle (Tier 1, decided): a reference resolves where it is written, among what is written.**
-- **The first name in a path resolves only to a component written in the DoenetML.** Content a
-  copy, extend, repeat iteration or external document makes is never found by a bare name. It is
-  reached through the name of the component that made it: `$c.h`, `$r[2].h`, `$s.s1`.
-- **That holds wherever the reference is:** beside the copy, in an attribute on it, or in a child
-  written inside it. A reference inside a copy or extend follows no special rule.
-- **An attribute resolves as if it were written in a child of its component.** It sees the
-  component's written descendants first, then the component's own name, ahead of its siblings,
-  then outward (NAMES-1.2's nearest scope, as for a child). An attribute on a copy or extend is no different from any other attribute:
-  - it sees the children written inside the copy tag, because they are written;
-  - it does not see the copied content, because that is not written there.
-- **The existing privacy rules still apply** to written content. Children of `repeat` and
-  `option` are reached only through their container (NAMES-1.2). Since D22, names in a `case` or
-  `else`, and in the options of a one-pick select, are visible when every branch declares them
-  with the same type (CHOICES-1.5).
-- **References inside the copied content** resolve where they were written, in the source. D1
-  settles what they point to in the copy.
-
-With D1, every reference resolves among the components written around it in the DoenetML. An
-author who knows the resolution rules (nearest wins, a tie is ambiguous, paths walk down) can
-tell where any reference lands by reading the DoenetML, with no rules specific to copies.
-
-**What it changes:**
-- **NAMES-1.5** is restated as this rule (done). Its old purpose is kept: `xmin="$xmin"` on
-  `<module copy="$m">` does not find the copied `<moduleAttributes>`' `xmin`, which is not written
-  there. So it resolves outside the copy.
-- **An attribute on a copy or extend sees the children written inside the tag.** In the second
-  example above, `$h` becomes the inner `h`, and the section is hidden, as `w` is.
-- **A child added inside a copy no longer sees the copied content.** `$h` in a `<p>` added inside
-  `<section copy="$S" name="S2">` resolves outward, as it would beside the copy. To reach the
-  copied `h`, write `$S2.h`. An unnamed copy's content can't be reached from a child added inside
-  it: give the copy a name.
-- **An attribute on a module's own definition** that names one of its own `<moduleAttributes>`
-  refers to it, as `<p hide="$h"><boolean name="h"/></p>` does. `<module name="m" xmin="$xmin">`
-  is then a cycle, reported as one (NAMES-1.7, D14) instead of "Multiple referents". The diagnostic
-  should say that the attribute refers to the module's own `xmin`.
-- **Nothing changes for an attribute on an ordinary element.** It already acts as if written in a
-  child: a same-named descendant first, then the component, ahead of its siblings. That order
-  should be stated and tested, since no principle or test states it. Making the component beat its
-  own descendants instead would need a new rule for references inside a component, both in
-  children and in attributes. It is not proposed.
-
-**Code:**
-- The special origins for attributes on copies go: `W/utils/dast/convertToCopy.ts:195-229` and
-  `W/components/ModuleAttributes.js:178-185` (#2039, #2038).
-- The resolver must never index names in content a copy or extend adds for bare-name search,
-  only for path steps through the copy's name. `add_nodes_does_not_make_previous_resolution_ambiguous`
-  (`RS/build_resolver.test.rs:89`) already covers part of this.
-
-**Tests that change:**
-- `module.test.ts:1930` "attribute written on the module's own definition is ambiguous" becomes a
-  cycle diagnostic;
-- any test where a child added inside a copy finds copied content by a bare name (to find; NAMES-2.1's
-  **[probe]**);
-- any test of an attribute on a copy or extend where the tag also has a written child with that
-  name (none known).
-
-The NAMES-1.5 tests (`T/copying/extend_references.test.ts:7583-7790`, `T/tagSpecific/module.test.ts:1715-1930`)
-should all still pass, since none of their copies has a written child with the referenced name.
-That needs checking.
-
-**Tests to add:**
-- the search order from an attribute and from a child, on an ordinary element and on a copy: a
-  same-named descendant, then the component, ahead of a same-named sibling;
-- an attribute on a copy and on an extend that names a child written inside the tag;
-- a child added inside a copy: a bare name, and the path through the copy's name;
-- the module-definition cycle diagnostic.
+**Folded into NAMES-1.5 (a reference resolves where it is written, among what is written: beside a copy, in an attribute on it, and in a child written inside it; an attribute on a module's definition naming its own attribute is an error there) and NAMES-2.1 (an attribute resolves as if written in a child of its tag). Left: #3233.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D7. `fixed` through linked references
 
@@ -505,190 +399,7 @@ about an unrecognized tag name, not an unrelated pair, and is unaffected.
 
 ## D27. What may an index select?
 
-**Partly folded into REPEATS-1.2 (an index after a repeat selects an iteration; nested repeats take one index per level, an iteration holding one repeat passing the next index to it).** The rest is left for its family's fold.
-
-**Decided: an index never selects among a container's children. Done by #2424** (closing #2420; value half done by #2431, closing #2421).
-
-**Revised (November 2026): no deprecation period; child indexing is removed** (#2517; done by
-#2518). The
-cells core, meant to be 0.8's core, won't build a shim for the deprecated form, so the
-JavaScript core doesn't keep investing in one that won't survive to a 0.8 release. An index that
-would select a child (`w0179` today) names nothing, with a **warning** and a blank, like any
-reference that names nothing (D37). The warning says to name the child. It covers every
-`<group>` an index reaches: one the author wrote (and its extend or copy), a select's pick, a
-`<conditionalContent>` case or `<else>`, a repeat's iteration, an extend of an iteration, and a
-group reached through `<collect>`. Pass-through, instances and entries of values are unchanged.
-The v07-to-v08 converter (#2457) names the child and rewrites the reference where it can, with
-the same name in every branch; where those children differ in type, so the name couldn't be
-referenced (D22), it reports the reference instead.
-
-**Revised again (November 2026): a group, or an instance, whose content is one component stands
-for it** (#2517; done by #2518). Two changes to pass-through:
-1. **A `<group>` the author writes passes an index through like an instance.** A group already
-   stands for its content for a tag (`<math extend="$g"/>` of a group holding one math is that
-   math; of a `<span>` it is `e0065`) and for a property (`$g.value`, VALUES-1.2's collections). So
-   `$g[2]` of `<group name="g">$nl</group>` is the list's second entry. Considered against:
-   authors may wonder why a group takes an index and a `<span>` doesn't. Accepted because the
-   group already differs from a span in the other two ways, and the author model now says what a
-   group is (README item 1).
-2. **"Indexable" includes values with entries.** Any one component passes the index on, and that
-   component decides what it means: a list's or value's entry (`$s[1][2]` of an option holding
-   `<math>(1,2,3)</math>` is `2`), an instance, or nothing with a warning (a scalar, `w0100`; a
-   `<p>`, `w0180`).
-
-"One component" ignores blank text, comments and a `<setup>`; any other text counts. It is
-decided at load. A composite inside passes the index to its own instances (`<group>$cc</group>`:
-`$g[1]` is the shown case). This changes the meaning of some 0.7 references with no warning:
-`[1]` after a group or instance holding one component selected that component, and now applies
-to it (`$s[1][1]` of an option holding one point was the point, and is now its x). The converter
-(#2457) drops that `[1]` (`$s[1][1]` → `$s[1]`, `$g[1]` → `$g`).
-
-NAMES-1.3 states the rule. It selects among the
-instances a tag produces, as proposed below, with consequences 1–4. Nested repeats then take one
-index per level: `$r[1][2]` is iteration 2 of the inner repeat in iteration 1 of the outer.
-
-**Also decided: an index selects the entries of a value that has entries** (see "Values with
-entries" at the end of this entry; #2421). A row of a matrix is a 1×n matrix.
-
-**Today** an index can select several different things, and which one depends on what the
-current core makes a composite (**[probe]**):
-
-| Written | Means today |
-|---|---|
-| `$l[2]` on a list, `$P.xs[2]` on an array prop | the second entry |
-| `$r[2]` on a repeat | the second iteration |
-| `$r[2][2]` on a repeat whose template has two children | the second child of iteration 2 |
-| `$s[1]` on a select | the first pick |
-| `$s[1][2]` on a select | the second child of the first pick's option |
-| `$g[2]` on a `<group>` | its second child |
-| `$sec[2]` on a `<section>`, `$p[2]` on a `<p>` | nothing ("Could not find prop sec[2]") |
-| `$o[1]` on a named `<option>` | nothing, though `$s[1][1]` reaches into an option |
-| `$r[1][2]` on `<repeat name="r"><repeat>…</repeat></repeat>` | nothing; `$r[1][1][2]` is needed, because `[1][1]` steps over the iteration's wrapper to the inner repeat |
-
-For the select from the question,
-`<select name="s"><option><text>a</text><number>1</number></option><option><text>b</text><number>2</number></option></select>`:
-
-| | `numToSelect="1"` | `numToSelect="2"` |
-|---|---|---|
-| `$s[1]` | the picked option's content, e.g. `b2` | the first pick, e.g. `a1` |
-| `$s[2]` | nothing | the second pick, e.g. `b2` |
-| `$s[1][1]` | the picked option's text, e.g. `b` | the first pick's text, e.g. `a` |
-| `$s[1][2]` | the picked option's number, e.g. `2` | the first pick's number, e.g. `1` |
-
-Adding `numToSelect` does not change what an index means; it only makes more picks exist. The
-diagnostics for a missing index are confusing. They name internal types and props:
-- "Could not find prop s[2] on a component of type text";
-- "… on a component of type _repeatValueList".
-
-**Why it is unsatisfying.** Indexing by child position works on a group, a repeat iteration and
-a picked option. Those are exactly the tags the current core makes composites. It does not work
-on a section, a `<p>` or a named option. Authors cannot predict this without the composite
-concept (D24). Positional child indices are also fragile: adding a child to an option or a
-template shifts every index after it.
-
-The docs for `<select>` (`reference/select.mdx:104-108`) currently recommend either style:
-- reach a child of a picked option by index;
-- or name the child, "the same names for that particular child over the range of all possible
-  options", and write `$s[1].num`.
-
-**Proposed rule.** An index selects among the *instances* a tag produces. It never selects among
-a container's children:
-- entries of a list or an array prop;
-- iterations of a repeat;
-- picks of a select (and of `selectFromSequence`, `shuffle`, `sort`, `collect`).
-
-To reach inside an instance, name what is inside: `$r[2].x`, `$s[1].x`. Consequences:
-1. **No child indexing on group, option, section or `<p>`.** `$g[2]` and `$s[1][2]` become
-   errors, with a diagnostic that says to name the child.
-2. **Names across the options of a select follow the same rule as across the cases of a
-   conditionalContent** (D22). A name reached as `$s[1].x` must be declared in every option,
-   with the same type. That is the docs' existing advice, made a rule, and matches ADR 0009.
-3. **An instance whose whole content is one indexable thing passes the next index through to
-   it.** Only one meaning is left for `[2]` after an iteration, so nested repeats become
-   unambiguous: in `<repeat name="r"><repeat>…</repeat></repeat>`, `$r[1][2]` is iteration 2 of
-   the inner repeat in iteration 1 of the outer. The same holds for an option holding one list,
-   and for an option holding one component, as `$f[1].formula` in `select.mdx` already does.
-4. **Diagnostics name what the author wrote** ("`$s[2]`: the select made only 1 pick"), never an
-   internal type.
-
-**Alternative.** Make positional indexing uniform the other way, so that every container takes
-child indices (`$sec[2]`). This is harder to define: text and whitespace children would need
-to be counted. It is also fragile under edits, and it would make (3) ambiguous again.
-
-**Tests and docs that change under the proposal:**
-- `repeatForSequence.test.ts:156` (`$a[2][1][3]` becomes `$a[2][3]`);
-- the positional option tests (`select.test.ts:2897`, `conditionalcontent.test.ts:1306`), already
-  rewritten in PR #2281;
-- `extend_references.test.ts:6549`'s `$sec2.g[1].t`;
-- `repeat.test.ts` / `repeatForSequence.test.ts` tests that index children of an iteration;
-- `compositeCommas.test.tsx:318`;
-- the select docs examples: the dice example `$roll[1][1]` and `$groupSelect[2][2]` in
-  `reference/select.mdx`, plus `option.mdx`, `vectorList.mdx` and `tupleList.mdx`.
-
-The list examples keep working, since entries are instances. Child indexing is on 0.7, and its
-select docs taught it (`$roll[1][1]`, `$groupSelect[2][2]`), so 0.8 was to give a deprecation
-warning first. **Superseded by the revision above:** no deprecation period; the converter
-migrates what it can (#2517, #2457). Pass-through takes its new meaning directly, with no compatibility mode: the old reading
-of nested repeats was confusing and little used. `$a[2][1][3]` becomes `$a[2][3]`, and the old
-form now reads differently (#2420).
-
-### Values with entries (decided)
-
-An index also selects among the entries of a value: the coordinates of a point, the entries of
-a tuple or vector, the rows and entries of a matrix. These are not a container's children, so
-the decision above does not touch them. They are what the value is made of.
-
-**Today** (**[probe]** on main at `7c2bb1f`), each kind works a different way:
-
-| Written | Shows |
-|---|---|
-| `$P[1]` of `<point>(3,4)</point>` | `3` (`variableForIndexAsProp = "xs"`) |
-| `$v[1]` of `<vector>(5,6)</vector>` | `5` (`variableForIndexAsProp = "displacement"`) |
-| `$c[1]` of `<coords>(1,2)</coords>` | `1` |
-| `$mt[1]` of `<math>(8,9)</math>`, and `$x[1]` of `<mathInput prefill="(1,2)"/>` | `8`, `1` |
-| `$mt.value[1]` | nothing, `doenet-w0100` |
-| `$mv[1]` of a `<math>` holding `⟨8,9⟩` | `＿` |
-| `$M[1]` and `$M[1][2]` of a `<matrix>`, or of a `<math>` holding a matrix | the whole matrix: the index is ignored |
-| `$M[2][1]` | nothing |
-| `$M.matrix[2][1]`, `$M.matrix[1]` | `3`; the first row as a 1×2 matrix |
-| `$ms[1]` of `<math>5</math>` | `5`: a scalar indexed as itself |
-| `$n[1]`, `$t[1]` of a `<number>`, a `<text>` | nothing, info `doenet-i0018` |
-| `$mi[1]`, `$mi[2][1]` of a `<matrixInput>` | nothing, info `doenet-i0018`; `$mi.matrix[2][1]` works |
-| `$ss[1]` of a `<spreadsheet>` | nothing, info `doenet-i0018`; `$ss.cells[1][2]` works |
-
-**Decided.** An index on a component whose value has entries selects them, the same way for
-every such component. The value decides, not the tag:
-- **a point, vector or coords, or a math whose value is a tuple or vector:** `[i]` is entry i.
-  The `⟨8,9⟩` case is a defect.
-- **a math whose value is a matrix, including `<matrix>`:** `[i]` is row i, `[i][j]` is the
-  entry. `$M[i]` is the same as `$M.matrix[i]` today.
-- **an input** follows the type of its value: `<mathInput>` as `<math>`, `<matrixInput>` as
-  `<matrix>`.
-- **`$x.value[i]` is the same as `$x[i]`**, since the index applies to the value either way.
-  Today it names nothing.
-- **a scalar has no entries.** `$ms[1]` names nothing, as `$n[1]` and `$t[1]` already do, rather
-  than showing the scalar. This is reported once, the same way for every type: `doenet-w0100`,
-  "this value has no entries", not an info naming an internal prop.
-- **out of range** follows NAMES-1.3 and #2410: below 1, `doenet-w0104`; past the end, silent while
-  the value can change size (#1499).
-- **the pass-through rule (3)** applies: `$pl[2][1]` is the first coordinate of a point list's
-  second entry, and `$r[1][2]` is coordinate 2 of iteration 1's one point. #2413's list-entry
-  cases follow from it.
-
-**A `<spreadsheet>` keeps `.cells`.** It is a component with several arrays (`cells`, and
-whatever rows or columns it exposes), not a value with entries. `$ss[1]` should give a
-diagnostic that says to write `$ss.cells[1][2]`, not an info naming an internal prop.
-
-**A row of a matrix is a 1×n matrix,** as `$M.matrix[1]` is today. `$M[1]` and `$M.matrix[1]`
-agree.
-
-**A value whose shape changes.** `<math>$a</math>` can be a scalar at one moment and a tuple
-  the next. `$m[2]` then names an entry or nothing as it changes. That is consistent with an
-  index past the end, and needs no special rule.
-
-**Tests to add:** each row of the table, under the rule. Also `.value[i]` equal to `[i]`, a
-`<matrixInput>` and a `<mathInput>` holding a tuple and a matrix, `$ss[1]` giving its diagnostic,
-and pass-through into a list of points.
+**Folded into NAMES-1.3 (an index selects what a tag makes and the entries of a value, never a container's children; an input's value and `.value` index alike; a scalar has no entries) and REPEATS-1.2 (an index after a repeat selects an iteration; nested repeats take one index per level). Left: #2674, #1499.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D28. Can "start from a passed-in value" work without `.value`?
 
@@ -1223,48 +934,7 @@ Most of the plumbing exists for value references, and can be made general:
 
 ## D40. Decisions from the review of open issues (November 2026)
 
-**Partly folded into LISTS-2.4 (decision 5: a property that what some branch shows lacks warns at load, and is a blank there), LISTS-1.6 (decision 7), ACTIONS-1.1 (decision 6 for an action: an action on content not shown does nothing, with an info), SAVING-1.1 (decision 6 for state: withheld content keeps its state, and comes back with it) and VALUES-2.3 (decisions 1–3 and the type rule decided after: what is computed from a blank, `null` never shown, an `<angle>` with no measure). Left: #3210.** The rest is left for its family's fold.
-
-A review of the open issues (after #2466's plan; the next plan is #2509) found fifteen waiting on a decision. Seven are
-decided here; the rest are listed as still open.
-
-**Decided:**
-1. Folded into VALUES-2.3: a component whose content holds a blank child is a blank, but a math or a
-   text holds it, and a list holds a blank entry.
-2. Folded into VALUES-2.3: `null` is never shown, and a number computed from a blank is a blank.
-3. Folded into VALUES-2.3: an `<angle>` whose measure nothing gives is a blank.
-4. **Names in the arguments of a function reference that names nothing are made, as if in a
-   `<setup>`** (#2489; done by #2518). Feasible in the Rust expansion: keep the argument nodes in an unrendered
-   `<setup>`-like wrapper instead of dropping them and pointing their names at the failed
-   reference (`ref_expand.rs`, `compactify.rs`). NAMES-1.5.
-5. Folded into LISTS-2.4: a property that what some branch shows lacks warns at load; that branch gives a blank.
-6. **From outside, withheld content acts as missing:** a value reference is `＿`, an action on
-   it does nothing with an info, reading it does not evaluate it, and its state is kept
-   (#2152). SAVING-1.1, D18. Done by #2549.
-7. Folded into LISTS-1.6: a space beside a reference keeps deciding a list's entries; the editor hints at it.
-
-**Decided after (November 2026), folded into VALUES-2.3:** the result's type decides how a blank
-acts; a boolean is never blank (VALUES-1.3).
-
-**Still open** (recommendations from the review, not decided):
-- #2235 (D7, D23): a write to `fixed` through a reference. Recommendation: to the source for a
-  component reference with no `fixed` of its own; refused for a property or list entry; a
-  sequence's default-fixed entries can't be unfixed through a reference; a `copy` has its own
-  `fixed`, an `extend` shares it.
-- #2257: a drag writing one value twice. Recommendation: first write wins.
-- #2365 (D30): report a `stateId` for a component with no root name, accepting a one-time split.
-- #2485 item 3: a copy's replacement ids derived from each source's `stateId`. Recommendation:
-  leave it to the new core.
-- #2408 (D34): accept D34 as proposed.
-- #2457: its four converter candidates. Recommendation: rewrite D32 extends to `copy` and an
-  input's `extend` to `bindValueTo`; report names that differ across branches. **Child indexing
-  decided** (D27 revised, #2517): the converter names the child, the same in every branch, and
-  rewrites the reference; where the children differ in type, it reports.
-- #2156: what a `<select>` returns. Recommendation: defer.
-- #2155: showing a student's answer without presenting a wrong one as fact. Recommendation: defer
-  (a feature).
-- #2127 item 9: the `_copy` name and role. Closed (December 2026) as an implementation matter (Tier 3), held to D24 and the reference tests.
-
+**Folded into VALUES-2.3 (decisions 1–3 and the type rule decided after: what is computed from a blank, `null` never shown, an `<angle>` with no measure), NAMES-1.5 (decision 4: the names in the arguments of a function reference that names nothing are made, as if in a `<setup>`), LISTS-2.4 (decision 5), ACTIONS-1.1 and SAVING-1.1 (decision 6) and LISTS-1.6 (decision 7). Left: #3210; the review's undecided recommendations are in #2485, #2408, #2457 and #2155.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D41. One thing, many things, and wrappers: what an index and a property reach (decided, Tier 1)
 
@@ -1406,23 +1076,7 @@ Every item is now in a principle (item 13, the hints' stage, goes with item 5). 
 
 ## D48. Decisions from the review of #2591 (November 2026)
 
-1. **NAMES-1.5 holds for a copy's new children, also for a repeat's `valueName`** (#2594 item 1;
-   #2546 item 7). The idea of NAMES-1.5 is that how every reference resolves can be seen directly
-   from the DoenetML, with no logic about what a copy brings. So in
-   `<repeat copy="$r"><number>2$v</number></repeat>`, of `<repeat name="r" for="1 2"
-   valueName="v">`, `$v` doesn't see the source's `v`. `<repeat copy="$r" valueName="v">` makes
-   `$v` the copy's value: an attribute written on a copy (or an extend) overrides the source's,
-   the standard rule. #2591 already does this. Left: `w0104` for such a `$v` could suggest writing
-   `valueName="v"` on the copy (DIAGNOSTICS-2.3).
-2. **One code for a tag made only from its own kind** (#2594 item 2). A `<repeat>`, `<select>`,
-   `<collect>`, `<sort>` or another tag that makes its own content, made with `extend` or `copy`
-   from anything but the same tag, is **`e0071`** ("A `<repeat>` makes its content itself, so it
-   can be made only from another `<repeat>`…"), however the source is written. #2591 gave
-   `e0071` for a property or a list entry (`$n.value`, `$s.value`, `$l[2]`), but left `e0065`
-   ("…can't be made from `$n`, which gives a `<number>`") for a component (`$n`) or an iteration
-   (`$r[1]`). The rule for these tags is "only from another of the same tag", which `e0071` says;
-   `e0065`'s naming of the source's type suggests another type might work, which is never so.
-   `e0065` stays for tags made from an unrelated type (REFERENCES-2.2).
+**Folded into NAMES-1.5 (decision 1: a child written in a copy doesn't see the source's `valueName`; the copy writes its own) and COPIES-2.4 (decision 2: a tag that makes its own content is made only from its own kind, one error however the source is written). Left: #3233.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D49. Decisions from the review of #2595 (November 2026)
 
@@ -1435,47 +1089,7 @@ Every item is now in a principle (item 13, the hints' stage, goes with item 5). 
 
 ## D51. Tag, attribute and property names are case-sensitive (decided, Tier 1; November 2026)
 
-**Partly folded into ATTRIBUTES-1.1 (decision 3).** The rest is left for its family's fold.
-
-From the review of #2603, which found #2605. Tag names were case-sensitive (`<MATH>` is
-`doenet-e0002`), names were case-sensitive (`$mm` doesn't find `name="Mm"`), but attribute and
-property names were matched without case. Some attributes were still matched exactly (`name`,
-`for`, `valueName`, `indexName`), and a tag with `copy`/`extend` was matched without case.
-
-**Decided:**
-1. **Tag, attribute and property names are matched exactly** (NAMES-1.1), like the names an author gives
-   components. A name in another case is an unknown name:
-   - a tag is `doenet-e0002`, as now;
-   - an attribute is `doenet-e0004`, as a misspelled one is now;
-   - a property names nothing, as a misspelled one does now.
-
-   Each message suggests the name the written one differs from only in case.
-2. **A tag written with `copy` or `extend` follows the same rule** (#2605). That settles #2580 item 3
-   (`<Award copy>` in an `<answer>`) as an error, with no change to the answer's sugar.
-3. Folded into ATTRIBUTES-1.1: a keyword in an attribute's value is read without case.
-
-**Why not make tags case-insensitive instead?**
-- Names can't be: `$Mm` and `$mm` are different.
-- Matching without case would require every comparison of a tag to go through a lowercase table, and
-  each one that forgets is a bug (#2605).
-- The Rust core matches exactly.
-- The schema, autocomplete and docs use one spelling.
-
-A suggestion in the message gives the forgiveness without hiding the mistake.
-
-**Migration.** `e0004` is an error that replaces the component, as for a misspelled attribute
-today. So under D51, `<math SIMPLIFY="full">x+x</math>` shows an error in place of the math, not
-the math with a message. Before the switch, scan the tests, docs, Cypress specs and available
-course content for wrong-case attributes and property names, and fix them. If there are many in
-course content, a first release may give a warning and still apply the attribute. The scan
-decides. `<document>` is not replaced by an error (#2614 item 1, done by #2618), so a wrong-case
-attribute on it is reported and ignored.
-
-**Done by #2624.** The scan found about 1,500 wrong-case names in the repo's docs and tests, so
-the fallback was taken: for one release, a wrong-case attribute is applied, with `doenet-w0197`
-naming the right spelling. The parser renames it before anything reads it, with a backstop in the
-core. Tags and properties have no fallback. Leftovers are #2627, including a decision: rename the
-all-lowercase compound names (`halign`, `xintercept`, …) to camelCase before the release.
+**Folded into NAMES-1.1 (decisions 1 and 2: tag, attribute and property names are matched exactly, a tag with `copy` or `extend` too, with a suggestion; an attribute in another case is applied with a warning for one release) and ATTRIBUTES-1.1 (decision 3). Left: #2627 (the warning becomes an error in a later release).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D52. Decisions from the review of #2603 (decided, November 2026)
 
@@ -1523,19 +1137,7 @@ never true, silently (#2623 item 8).
 
 ## D60. Compound attribute and property names are camelCase (decided, Tier 1; November 2026; done by #2632)
 
-Some components declared all-lowercase compound names where the convention is camelCase (`xMin`,
-`numItems`): `circumradius`, `inradius`, `coeffvar1`, `coeffvar2`, `xintercept`, `yintercept`,
-`righthandside`, `righthandsides`, `xoffset`/`yoffset`/`zoffset`, `xthreshold`/`ythreshold`/
-`zthreshold`, `halign`, `valign`, `valigns`. The docs taught the camelCase spellings, which
-worked until names became case-sensitive (D51, #2624) (#2627 item 1).
-
-**Decided:** rename them to camelCase (`circumRadius`, `inRadius`, `coeffVar1`, `xIntercept`,
-`rightHandSide`, `xOffset`, `xThreshold`, `hAlign`, `vAlign`, …), before the release that ships
-#2624, so authors meet one change rather than two. The one-release fallback (`w0197`) covers the
-old attribute spellings, since they differ only in case. A property written the old way names
-nothing, with a suggestion. Single words (`endpoints`, `eigenvalues`) are not in scope. The rename covers attributes and public
-properties alike: the implementing PR scans every declared attribute and public property for an
-all-lowercase compound, not only the names above. A new compound name is camelCase.
+**Folded into NAMES-2.2 (a name made of several words is camelCase).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D61. Decisions from the review of #2625 (decided, November 2026)
 
@@ -1543,20 +1145,7 @@ all-lowercase compound, not only the names above. A new compound name is camelCa
 
 ## D62. Decisions from the review of #2628 (decided, November 2026)
 
-1. **An attribute written twice is a warning at the second** (#2627 item 10). `simplify="full"
-   simplify="none"` is collapsed by the parser with no diagnostic today. The second gets a warning
-   (a new code; `e0003` is retired) saying it is ignored and naming which one is kept.
-2. **A value that names a tag or a property is a name, matched exactly** (#2627 item 11; NAMES-1.1).
-   Examples are `<collect componentType="Point">`, `sortByProp` and `propForSort`. For the
-   fallback release, a value in another case is applied with `w0197` naming the right spelling,
-   as for an attribute. Keywords in values (`simplify="FULL"`, `hide="True"`) stay
-   case-insensitive (D51 decision 3).
-
-**Done by #2641** (PR 44). Decision 1 is `doenet-w0201`, keeping the first. Decision 2 covers
-`componentType` and `sortByProp` (`propForSort` is no attribute), and an attribute a `<collect>`
-passes on. An attribute read at load and written with a reference is `doenet-e0090`. Left
-(#2647): `componentType="$t"` is still allowed (decided by D63: `e0090`), `<select type="Math">`
-isn't read as a keyword (D63 decision 4 may change this).
+**Folded into DIAGNOSTICS-2.8 (decision 1: an attribute written twice is a warning at the second, the first kept), NAMES-1.1 and TYPES-2.5 (decision 2: a value naming a tag or a property is a name, matched exactly). Left: #2647.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D63. A type, tag or property named in an attribute is written literally (TYPES-2.5; November 2026)
 
@@ -1986,66 +1575,11 @@ in #2686 (through a copy of a section, `$cc[1].r`); D74 through an iteration or 
 
 ## D79. An index into a list reads one entry, not the whole list (decided, November 2026; revises #2513's edge)
 
-**Why.** #2685, found converting an activity in use on doenet.org (0.7.30) to 0.8: a
-`<numberList>` whose entries are each made from the earlier ones
-(`<number>$L[1]+1</number>` as entry 2) is `e0005` on `main`, and every reference to it a blank.
-It worked in 0.7. #2513 made an index into a `<mathList>` or `<numberList>` an edge to the whole
-list at load (NAMES-1.7), matching a run time whose entry structure reads every child's value, to
-count the entries a math holding a list gives.
-
-1. **`$L[k]` depends on entry k and on what decides where entry k is:** the children before it
-   whose count of entries can vary (a `<math>`, whose value may be a list, D46.9; a reference to
-   a list or a composite). A `<number>`, a `<text>`, a `<boolean>` or a literal piece of text is
-   one entry whatever its value, so it decides no place.
-2. **So an entry may read an earlier entry of its own list.** A real cycle is still `e0005`:
-   entry 1 reading `$L[2]` while entry 2 reads `$L[1]`. (A `<math>` child reading an entry after it
-   was a second example while a math could be several entries; under D46.9 as revised it is one
-   entry, so that is valid.)
-3. The load-time edge (`referenceCycles.ts`) and the run time's entry structure
-   (`AuthoredValueList.js`) both follow this; `<textList>` and `<booleanList>` already did.
-   PR 69's one `<list>` (D46 part 1, with D46.9's always-merging) must keep it.
-
-Implementation: **done by #2696** (closing #2685). The load check counts each child's entries
-(`entryCountOf`); the run time reads each entry's settings one by one. Leftovers in #2699; the
-load-time cost to every list in #2697.
+**Folded into NAMES-1.7 (an index into a list reads the entry it names and the entries before it that decide its place, so an entry may read an earlier entry of its own list). Left: #2699.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D80. An index after a property selects the entries of its value (decided, November 2026; generalizes D27; done by #2844)
 
-**Why.** #2696's open question. D27 ("Values with entries") decided that an index on a component
-whose value has entries selects them, "the value decides, not the tag", and that `$x.value[i]`
-is `$x[i]`. It said nothing of other properties, so an index after one selects entries only
-when the property happens to be an array state variable (`xs`, `displacement`, `list`,
-`matrix`). `$P.coords[1]` of `<point name="P">(3,4)</point>` names nothing (`w0100`), though
-`coords` is a math holding the tuple `(3, 4)`, and `$P[1]` and `$P.xs[1]` are `3`. B18 and B27
-pinned that, and D59 carried it to list entries (`$pl[2].coords[1]`).
-
-1. **An index after any property selects the entries of the property's value**, by D27's rule
-   for that value: entry i of a tuple or vector, row i of a matrix (`[i][j]` its entry), the
-   entries of a list. So `$P.coords[1]` is `3`, `$v.displacement[1]` and `$v.head[2]` the
-   coordinates, `$m.vector[1]` the first entry, and `$pl[2].coords[1]` of a `<pointList>` follows
-   (an index into the list, then a property of its entry). `$l.coords[1]` after a list itself is
-   not one: `coords` there is the list's own property, `w0200` by D59 (corrected on #2844).
-2. **A property whose value has no entries** (a scalar math, a number, a text, a boolean) still
-   names nothing with `w0100`, as `$n.value[1]` does; an index past the entries names nothing
-   as D27 says.
-3. **Writing** through such an index changes that entry of the property, through its inverse
-   (ACTIONS-1.2, INTERACTION), as `$P.xs[1]` does.
-
-4. **An index after an alias of an array's entry reads that entry's value** (decided December
-   2026 on #2844; supersedes #2518's alias sentence). `$P.x[2]` of `<point name="P">(a,b,c)</point>`
-   is not `b`: `x` is one coordinate, whose value has no entries, so it is `w0100` (an error with
-   D75, #2674), as `$P.x1[2]` is. `$ci.selectedValue[2]` of a choice holding `(7,8)` is `8`, and
-   `$ode.numericalSolution[2]` is `w0100` (write `$ode.numericalSolutions[2]`).
-5. **An answer's `currentResponse` names the one response**, as `submittedResponse` does (D84
-   item 3), so an index after it selects that response's entries, not a response by position.
-
-Reverses B18's and B27's list-entry case (`$pl[2].coords[1]`, `w0100`). The converter (#2457) has
-nothing to rewrite for items 1–3: those references showed nothing. Item 4 changes references that
-gave values (`$P.x[2]`, `$ode.numericalSolution[2]`); the converter rewrites an index after an
-alias of an array's entry to the same index on the array (`$P.x[2]` and `$P.x1[2]` → `$P.xs[2]`,
-`$ode.numericalSolution[2]` → `$ode.numericalSolutions[2]`, `$ci.selectedValue[2]` →
-`$ci.selectedValues[2]`), keeping what 0.7 documents meant. Implementation: #2702 (PR 78), done by #2844;
-leftovers #2853.
+**Folded into NAMES-1.3 (an index after any property selects the entries of its value, also after an alias of an array's entry; a change through it changes that entry) and ANSWERS-1.2 (item 5: an answer's one response is a response, not a record). Left: #2853, #2674.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D81. A math is one value; several values are a `<list>` (decided, November 2026, on review of #2708)
 

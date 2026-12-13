@@ -30,7 +30,7 @@ export default class Ray extends GraphicalComponent {
     }
     static componentType = "ray";
 
-    // Missing while its endpoint, a point it goes through or its direction is a missing point (D40, VALUES-1.2;
+    // Missing while its endpoint, a point it goes through or its direction is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["endpoint", "through", "direction"];
     static styleOverrideCategories = ["line"];

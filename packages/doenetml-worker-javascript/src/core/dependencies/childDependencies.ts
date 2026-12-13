@@ -57,7 +57,7 @@ export class ChildDependency extends Dependency {
         // among them one child, rather than once the lists are expanded into
         // their entries, so that a parent that knows where an entry is (a
         // list's `entryStructure`) reads that child alone, not every child
-        // to place it (D79).
+        // to place it (NAMES-1.7).
         this.childIndicesBeforeExpansion =
             this.definition.childIndicesBeforeExpansion;
         // With `childIndicesBeforeExpansion`, the entry of a list component

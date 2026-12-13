@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 /**
  * A property after a `<conditionalContent>` or a `<group>` whose items
  * include ones lacking it, or items that are wrappers of several components,
- * gives one blank `＿` per such item, in every parent (D40 decisions 1 and 5, LISTS-2.4,
+ * gives one blank `＿` per such item, in every parent (VALUES-2.3, LISTS-2.4,
  * VALUES-1.2): a `<p>`, a `<text>`, a `<math>` (which holds the blanks as it
  * holds the items' values), a `<mathList>`, a `<number>` (missing), an
  * attribute, `bindValueTo` and an `extend`. A collection with no items
@@ -282,7 +282,7 @@ async function state(core: any, resolvePathToNodeIdx: any) {
 }
 
 describe(
-    "A blank for each item lacking a property, in every parent (#2452, D40, LISTS-1.3, LISTS-2.3)",
+    "A blank for each item lacking a property, in every parent (#2452, LISTS-2.4, LISTS-1.3, LISTS-2.3)",
     { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.6") },
     () => {
         for (const { name, source, ref, steps } of cases) {

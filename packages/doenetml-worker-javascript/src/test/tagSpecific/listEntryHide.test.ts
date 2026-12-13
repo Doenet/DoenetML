@@ -176,7 +176,7 @@ describe("A hidden entry of a list @group4", async () => {
             value: "1, 2",
         },
         // A `<group asList>` is not here: an index after a `<group>` names
-        // nothing (D27), so it has no entries `$l[k]`; it is tested below.
+        // nothing (NAMES-1.3), so it has no entries `$l[k]`; it is tested below.
     ];
 
     for (const { list, setup, drawnAs, shown, value, graphical } of lists) {

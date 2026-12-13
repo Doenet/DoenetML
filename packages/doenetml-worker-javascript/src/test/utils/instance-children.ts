@@ -5,7 +5,7 @@ import type { ResolvePathToNodeIdx } from "./test-core";
  * The index of the component at `position` (from 1) of what the iteration,
  * pick, shown case or `<group>` that `path` names holds, counting what a
  * composite in it made in its place and not counting blank strings or the
- * `<setup>` a repeat adds. An index does not select such a component (D27),
+ * `<setup>` a repeat adds. An index does not select such a component (NAMES-1.3),
  * so a test reaches one that has no name this way. `-1` if there is none.
  */
 export async function childOfInstance(
@@ -90,7 +90,7 @@ export function childOfInstanceAt(
 /**
  * The index of the component `path` names, or, when `path` ends with an index
  * that names nothing because it comes after an iteration, a pick, a shown
- * case or a `<group>` (D27), of the component at that position of what it
+ * case or a `<group>` (NAMES-1.3), of the component at that position of what it
  * holds (`childOfInstance`). Tests use it to reach a component with no name
  * that `path` reached when an index selected a child.
  */

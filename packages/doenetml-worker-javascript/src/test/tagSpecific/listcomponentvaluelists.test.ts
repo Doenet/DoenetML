@@ -1572,7 +1572,7 @@ describe("Value lists as list components @group4", async () => {
     });
 
     it("a second index reads a coordinate of a math entry", async () => {
-        // `$ml[2][1]` indexes the scalar `c`, which has no entries (D27): a
+        // `$ml[2][1]` indexes the scalar `c`, which has no entries (NAMES-1.3): a
         // blank, as an index past an entry's end is.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1612,7 +1612,7 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a reference past the end of a list is a blank entry (D40)", async () => {
+    it("a reference past the end of a list is a blank entry (VALUES-2.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="l" maxNumber="$max">1 2 3</numberList>
@@ -1662,7 +1662,7 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a reference with nothing to read is a blank entry, which takes no write (D40)", async () => {
+    it("a reference with nothing to read is a blank entry, which takes no write (VALUES-2.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeatForSequence name="r" length="2" valueName="v"><number name="x">10$v</number></repeatForSequence>

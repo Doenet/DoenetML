@@ -65,7 +65,7 @@ export default class Vector extends GraphicalComponent {
     static componentType = "vector";
 
     // Missing while what it holds is only references that name nothing, or
-    // a blank entry of a list (`contentNamesNothing`, D40, #2544).
+    // a blank entry of a list (`contentNamesNothing`, VALUES-2.3, #2544).
     static missingWhenContentNamesNothing = true;
     static styleOverrideCategories = ["line"];
 
@@ -513,7 +513,7 @@ export default class Vector extends GraphicalComponent {
         // Whether it holds only references that name nothing, as its
         // children or its `displacement` (`center="$nothing"`), which makes a shape
         // it gives a point to missing (`BaseComponent.missingWhenPointsMissing`,
-        // D40), and makes the vector itself missing
+        // VALUES-2.3), and makes the vector itself missing
         // (`BaseComponent.missingWhenContentNamesNothing`, #2544). Only
         // where it gives a coordinate `x`, `y` and `z` don't, as for a point
         // (VALUES-2.6, D67).

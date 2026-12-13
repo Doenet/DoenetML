@@ -955,7 +955,7 @@ describe("Group tag tests @group2", async () => {
 
             // `h` holds one reference, to a group holding four components, which
             // the reference stands for (NAMES-1.3), so an index after `h` names
-            // nothing (D27), with a warning that says so, however many items the
+            // nothing (NAMES-1.3), with a warning that says so, however many items the
             // sequence makes.
             await check("＿ ＿ ＿ ＿ ＿ ＿");
             const warnings = getDiagnosticsByType(core).warnings;
@@ -997,7 +997,7 @@ describe("Group tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
         ).eq("＿ ＿ ＿");
         // `h` stands for the three components of `g`, and an index never
-        // selects one of them (D27)
+        // selects one of them (NAMES-1.3)
         expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
             "doenet-w0188",
             "doenet-w0188",

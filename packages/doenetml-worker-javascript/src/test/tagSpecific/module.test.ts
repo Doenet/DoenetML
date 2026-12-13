@@ -2038,9 +2038,12 @@ ${moduleDefinition}
             });
         });
 
-        it("copy of a module copy resolves both sets of attributes where they are written", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "copy of a module copy resolves both sets of attributes where they are written",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 ${moduleDefinition}
 <problem name="prob">
     <setup>
@@ -2052,34 +2055,38 @@ ${moduleDefinition}
     <module copy="$m2" xmin="$xmax" name="m4" />
 </problem>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.m2.p",
-                text: "-3, 10",
-            });
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.m3.p",
-                text: "-3, 5",
-            });
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.m4.p",
-                text: "5, 10",
-            });
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.m2.p",
+                    text: "-3, 10",
+                });
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.m3.p",
+                    text: "-3, 5",
+                });
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.m4.p",
+                    text: "5, 10",
+                });
+            },
+        );
 
-        it("attribute written on the module's own definition refers to the module's own attribute", async () => {
-            // As `<p hide="$h"><boolean name="h"/></p>` names its own `h`, `xmin="$xmin"`
-            // names the module's own `xmin`, which would then depend on itself.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute written on the module's own definition refers to the module's own attribute",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                // As `<p hide="$h"><boolean name="h"/></p>` names its own `h`, `xmin="$xmin"`
+                // names the module's own `xmin`, which would then depend on itself.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <problem name="prob">
     <setup>
         <number name="xmin">-3</number>
@@ -2093,38 +2100,42 @@ ${moduleDefinition}
     <p name="after">rendered</p>
 </problem>
 `,
-            });
+                });
 
-            const diagnosticsByType = getDiagnosticsByType(core);
-            expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
-                "doenet-e0055",
-            ]);
-            expect(diagnosticsByType.errors[0].message).toContain(
-                "The `xmin` attribute of this `<module>` refers to the module's own `xmin`",
-            );
-            expect(diagnosticsByType.warnings).eqls([]);
+                const diagnosticsByType = getDiagnosticsByType(core);
+                expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
+                    "doenet-e0055",
+                ]);
+                expect(diagnosticsByType.errors[0].message).toContain(
+                    "The `xmin` attribute of this `<module>` refers to the module's own `xmin`",
+                );
+                expect(diagnosticsByType.warnings).eqls([]);
 
-            // The module attribute keeps its own value, and the rest of the document renders.
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.g.p",
-                text: "-10",
-            });
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.after",
-                text: "rendered",
-            });
-        });
+                // The module attribute keeps its own value, and the rest of the document renders.
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.g.p",
+                    text: "-10",
+                });
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.after",
+                    text: "rendered",
+                });
+            },
+        );
 
-        it("attribute written on the module's own definition sees what is written inside the module", async () => {
-            // `$a` finds the `a` written inside the module ahead of the one beside it,
-            // as for an attribute on any other component.
-            // With no `xmin` outside the module, `xmin="$xmin"` still names the module's own `xmin`.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute written on the module's own definition sees what is written inside the module",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                // `$a` finds the `a` written inside the module ahead of the one beside it,
+                // as for an attribute on any other component.
+                // With no `xmin` outside the module, `xmin="$xmin"` still names the module's own `xmin`.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <problem name="prob">
     <number name="a">1</number>
     <module name="g" xmin="$a">
@@ -2142,30 +2153,34 @@ ${moduleDefinition}
     </module>
 </problem>
 `,
-            });
+                });
 
-            const diagnosticsByType = getDiagnosticsByType(core);
-            expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
-                "doenet-e0055",
-            ]);
-            expect(diagnosticsByType.warnings).eqls([]);
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.g.p",
-                text: "5",
-            });
-            await expectModuleText({
-                core,
-                resolvePathToNodeIdx,
-                path: "prob.h.p",
-                text: "-10",
-            });
-        });
+                const diagnosticsByType = getDiagnosticsByType(core);
+                expect(diagnosticsByType.errors.map((e: any) => e.code)).eqls([
+                    "doenet-e0055",
+                ]);
+                expect(diagnosticsByType.warnings).eqls([]);
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.g.p",
+                    text: "5",
+                });
+                await expectModuleText({
+                    core,
+                    resolvePathToNodeIdx,
+                    path: "prob.h.p",
+                    text: "-10",
+                });
+            },
+        );
 
-        it("copy of a module attribute keeps resolving where the module is written", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "copy of a module attribute keeps resolving where the module is written",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 ${moduleDefinition}
 <problem name="prob">
     <setup>
@@ -2180,18 +2195,19 @@ ${moduleDefinition}
     <number extend="$prob.m2.xmin" name="copied" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("sec.copied")]
-                    .stateValues.value,
-            ).eq(-6);
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("sec.copied")]
+                        .stateValues.value,
+                ).eq(-6);
+            },
+        );
 
         // An outer composite or list is found the same way as an outer
         // `<number>`, and the copied module attribute of the same name is not
@@ -2234,7 +2250,7 @@ ${moduleDefinition}
         // `xmin` takes no part: it is not written there (#2403).
         it(
             "attribute value is ambiguous when the module's definition is written beside the outer component, as anywhere in that scope, an error (DIAGNOSTICS-2.1)",
-            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+            { tags: [...principle("DIAGNOSTICS-2.1", "NAMES-1.5"), "changed"] },
             async () => {
                 for (const outer of [
                     `<number name="xmin">-3</number>`,

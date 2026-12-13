@@ -525,13 +525,13 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0053",
         "doenet-i0057",
         // An index never selects a child of a container, with no deprecation
-        // period (D27 revised): the reference names nothing, with `w0188`.
+        // period (NAMES-1.3 revised): the reference names nothing, with `w0188`.
         "doenet-w0179",
         // Neither can be reached from authored DoenetML since names are
-        // case-sensitive (D51, #2627 item 6). A tag that is no component
+        // case-sensitive (NAMES-1.1, #2627 item 6). A tag that is no component
         // type, written with `copy` or `extend`, is `e0002` before a copy is
         // made; the parser keeps the first of an attribute written twice in
-        // one case (with `w0201`, D62), so the core never sees both, and of one
+        // one case (with `w0201`, NAMES-1.1), so the core never sees both, and of one
         // written in two cases, one not given the component's spelling stays
         // an attribute the component doesn't have (`e0004`).
         "doenet-w0065",

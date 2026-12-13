@@ -4,7 +4,7 @@ Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
 `claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5,
 REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, VALUES-1.4 and
-D68, values with entries (D27, "Values with entries"; LISTS-1.3) and DIAGNOSTICS-2.3.
+D68, values with entries (NAMES-1.3; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
 of its own) and ADR 0041 (every list is a sequence).
@@ -44,7 +44,7 @@ Here the representation decides the type. Probes of the core at `6a6c5a5`
 | `<point extend="$v"/>`, `<math extend="$P"/>`, `<point extend="$m"/>` | allowed (REFERENCES-2.2) | refused |
 | `<number extend="$a"/>` of an angle, `<math extend="$l"/>` of a line | allowed (D69) | refused |
 | `<mathInput extend="$m"/>` | `e0062`, an input is not its value | allowed |
-| `$v[1]`, `$mi[1]`, `$mv[1]` of `⟨8,9⟩`, `$m.value[2]` | an entry (D27) | "cannot be indexed" |
+| `$v[1]`, `$mi[1]`, `$mv[1]` of `⟨8,9⟩`, `$m.value[2]` | an entry (NAMES-1.3) | "cannot be indexed" |
 | `$ms[1]` of a scalar | `w0100`, "has no entries" | `cells-not-indexable` |
 | diagnostic for `<label extend="$t"/>` | names `<label>` (DIAGNOSTICS-2.3) | names `<group>` |
 

@@ -470,7 +470,7 @@ export default class Repeat extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAMES-1.3, `IndexKind::of_content`).
+        // from its children (NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );

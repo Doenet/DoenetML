@@ -1025,7 +1025,7 @@ function referentListEntrySource(component, stateValues) {
         componentIdx: referentInfo.componentIdx,
         index,
         variables,
-        // its own entry, where the list holds one per entry (D79)
+        // its own entry, where the list holds one per entry (NAMES-1.7)
         entryVariables: referentInfo.listEntryContextVariables,
     };
 }
@@ -1271,7 +1271,7 @@ function wholeReferentResponse(referent) {
  * (`fixedReferent`): whether its referent is a missing component (D37,
  * `BaseComponent.isMissing`), as `$r[1].n.value` of an iteration whose `n`
  * is missing, or, of an entry of a list, whether the entry is a blank entry
- * (D40). Its other ways of having nothing to read are the copy's, which
+ * (VALUES-2.3). Its other ways of having nothing to read are the copy's, which
  * makes no reference for an entry that is not there.
  */
 function fixedReferentMissingDefinition(fixedReferent) {
@@ -1283,7 +1283,7 @@ function fixedReferentMissingDefinition(fixedReferent) {
                 variableName: "valueMissing",
                 variablesOptional: true,
             },
-            // A blank entry of a list (D40), which the copy does make a
+            // A blank entry of a list (VALUES-2.3), which the copy does make a
             // reference for: `$r[1].a[1]` of `<numberList name="a">$l[5]
             // 2</numberList>`.
             ...(fixedReferent.listEntryPosition === undefined
@@ -1312,7 +1312,7 @@ function fixedReferentMissingDefinition(fixedReferent) {
 /**
  * The definition of `namesNothing` of a value reference: whether it names
  * nothing now, which makes a `<point>` or `<vector>` holding only it missing
- * (`contentNamesNothingDefinition` in `utils/missing.ts`, D40, VALUES-2.6, #2596).
+ * (`contentNamesNothingDefinition` in `utils/missing.ts`, VALUES-2.3, VALUES-2.6, #2596).
  * It does so with no referent, at an entry of a list past its end or blank
  * (`<point>$ml[3]</point>` of a two-entry `<mathList>`, `$mb[2]` of
  * `<mathList name="mb">1 $nothing</mathList>`), and, as a reference to a

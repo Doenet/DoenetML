@@ -555,7 +555,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     `,
             });
 
-            // An index does not select the reference in a group (D27), so the
+            // An index does not select the reference in a group (NAMES-1.3), so the
             // copies are of what a collect finds for the drawn references.
 
             async function copies() {

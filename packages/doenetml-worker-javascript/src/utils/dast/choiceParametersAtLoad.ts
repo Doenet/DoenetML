@@ -543,7 +543,7 @@ export function checkChoiceParametersAtLoad({
         if (!info) {
             return undefined;
         }
-        // matched exactly, as a property is (NAMES-1.1, D51)
+        // matched exactly, as a property is (NAMES-1.1)
         return [
             ...Object.keys(info.stateVariableDescriptions ?? {}),
             ...Object.keys(info.aliases ?? {}),
@@ -1246,7 +1246,7 @@ export function makeChoicesErrors({
 }
 
 /**
- * The attribute of `component` named `name`, matched exactly (NAMES-1.1, D51):
+ * The attribute of `component` named `name`, matched exactly (NAMES-1.1):
  * one written in another case was given the component's spelling before the
  * document loads (`doenet-w0197`). With the name it has, which is `name`.
  */

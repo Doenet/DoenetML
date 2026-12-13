@@ -1681,7 +1681,7 @@ describe("Extend and references tests @group2", async () => {
     `,
             });
 
-            // An index never selects a child of a group (D27), so the groups
+            // An index never selects a child of a group (NAMES-1.3), so the groups
             // `thegrp` is chosen from by a variable index are the iterations of a
             // repeat, each wrapping a group `g`.
 
@@ -2936,9 +2936,12 @@ describe("Extend and references tests @group2", async () => {
         });
     }
 
-    it("references to parent", { tags: ["internal"] }, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "references to parent",
+        { tags: [...principle("NAMES-1.2"), "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="mi" prefill="p" />
     <answer name="answer1">x</answer>
 
@@ -2961,10 +2964,11 @@ describe("Extend and references tests @group2", async () => {
     <problem extend="$p2" name="p4" />
 
     `,
-        });
+            });
 
-        await test_reference_parent(core, resolvePathToNodeIdx);
-    });
+            await test_reference_parent(core, resolvePathToNodeIdx);
+        },
+    );
 
     async function test_extend_repeat(
         core: PublicDoenetMLCore,
@@ -6056,7 +6060,7 @@ describe("Extend and references tests @group2", async () => {
         expect(
             stateVariables[await resolvePathToNodeIdx("p11")].stateValues.text,
         ).eq("text from p: word");
-        // An index does not select a child of a group (D27)
+        // An index does not select a child of a group (NAMES-1.3)
         expect(
             stateVariables[await resolvePathToNodeIdx("p12")].stateValues.text,
         ).eq("nothing: ＿");
@@ -6595,7 +6599,7 @@ describe("Extend and references tests @group2", async () => {
         { tags: principle("NAMES-1.1") },
         async () => {
             // A tag that is not a component type is the same error written with
-            // `extend` or `copy` as written alone (NAMES-1.1, D51).
+            // `extend` or `copy` as written alone (NAMES-1.1).
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
         <graph>
@@ -6746,7 +6750,7 @@ describe("Extend and references tests @group2", async () => {
         // Note: cypress test of same name in `renderCommas.cy.js` tests the DOM
         //
         // An index after a `<group>` holding several components, here text
-        // beside a reference, names nothing (D27), whatever they are.
+        // beside a reference, names nothing (NAMES-1.3), whatever they are.
         // An iteration whose whole content is one reference to a list
         // selects among the list's entries, which change as the list does.
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7083,7 +7087,7 @@ describe("Extend and references tests @group2", async () => {
             // second of them — the same question `$$fs[2](3)` asks.
             // The functions are the iterations' content, which an index
             // selects among: an index into a `<group>` would name nothing
-            // (D27).
+            // (NAMES-1.3).
             const functions = `
     <repeat name="fs" for="2 3" valueName="k">
       <function variables="x">x^$k</function>
@@ -7657,9 +7661,12 @@ describe("Extend and references tests @group2", async () => {
             return stateVariables[await resolvePathToNodeIdx(path)].stateValues;
         }
 
-        it("attribute named the same as a component inside the copy", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute named the same as a component inside the copy",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="S"><boolean name="h">false</boolean><p name="q">x</p></section>
 <section name="T">
     <booleanInput name="h" prefill="true" />
@@ -7669,39 +7676,43 @@ describe("Extend and references tests @group2", async () => {
     <section extend="$S" hide="$S5.h" name="S5" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
-            ).eq(true);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S3")).hidden,
-            ).eq(true);
-            // Reaching inside the copy takes its name
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S4")).hidden,
-            ).eq(false);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S5")).hidden,
-            ).eq(false);
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
+                ).eq(true);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S3")).hidden,
+                ).eq(true);
+                // Reaching inside the copy takes its name
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S4")).hidden,
+                ).eq(false);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S5")).hidden,
+                ).eq(false);
 
-            await updateBooleanInputValue({
-                boolean: false,
-                componentIdx: await resolvePathToNodeIdx("T.h"),
-                core,
-            });
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
-            ).eq(false);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S3")).hidden,
-            ).eq(false);
-        });
+                await updateBooleanInputValue({
+                    boolean: false,
+                    componentIdx: await resolvePathToNodeIdx("T.h"),
+                    core,
+                });
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
+                ).eq(false);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S3")).hidden,
+                ).eq(false);
+            },
+        );
 
-        it("attribute of a copied or extended group or module", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute of a copied or extended group or module",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <group name="G"><boolean name="h">false</boolean><p name="q">x</p></group>
 <module name="M"><boolean name="h">false</boolean><p name="q">x</p></module>
 <section name="T">
@@ -7712,79 +7723,95 @@ describe("Extend and references tests @group2", async () => {
     <module extend="$M" hide="$h" name="M3" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.G2.q")).hidden,
-            ).eq(true);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.M2.q")).hidden,
-            ).eq(true);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.G3.q")).hidden,
-            ).eq(true);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.M3.q")).hidden,
-            ).eq(true);
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.G2.q"))
+                        .hidden,
+                ).eq(true);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.M2.q"))
+                        .hidden,
+                ).eq(true);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.G3.q"))
+                        .hidden,
+                ).eq(true);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.M3.q"))
+                        .hidden,
+                ).eq(true);
+            },
+        );
 
-        it("non-boolean attribute named the same as a component inside the copy", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "non-boolean attribute named the same as a component inside the copy",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <graph name="G"><point name="n">(1,2)</point></graph>
 <section name="T">
     <setup><number name="n">-3</number></setup>
     <graph copy="$G" xMin="$n" name="G2" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect((await stateOf(core, resolvePathToNodeIdx, "T.G2")).xMin).eq(
-                -3,
-            );
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.G2")).xMin,
+                ).eq(-3);
+            },
+        );
 
-        it("attribute whose only referent is in the original, not the copy", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute whose only referent is in the original, not the copy",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="S"><booleanInput name="h" /><p name="q">x</p></section>
 <section name="T">
     <section copy="$S" hide="$h" name="S2" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
-            ).eq(false);
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
+                ).eq(false);
 
-            // The copy's own input does not hide it
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("T.S2.h"),
-                core,
-            });
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
-            ).eq(false);
+                // The copy's own input does not hide it
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("T.S2.h"),
+                    core,
+                });
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
+                ).eq(false);
 
-            // The original's input does
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx("S.h"),
-                core,
-            });
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
-            ).eq(true);
-        });
+                // The original's input does
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx("S.h"),
+                    core,
+                });
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.S2")).hidden,
+                ).eq(true);
+            },
+        );
 
-        it("attribute of a copy inside a repeat", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute of a copy inside a repeat",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <p name="P"><number name="v">100</number></p>
 <section name="T">
     <repeatForSequence from="1" to="2" valueName="v" name="r">
@@ -7792,37 +7819,47 @@ describe("Extend and references tests @group2", async () => {
     </repeatForSequence>
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.r[1].P2")).hidden,
-            ).eq(false);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.r[2].P2")).hidden,
-            ).eq(true);
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.r[1].P2"))
+                        .hidden,
+                ).eq(false);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.r[2].P2"))
+                        .hidden,
+                ).eq(true);
+            },
+        );
 
-        it("attribute of a copied list", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute of a copied list",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <mathList name="L"><math name="h">1</math><math>2</math></mathList>
 <section name="T">
     <setup><boolean name="h">true</boolean></setup>
     <mathList copy="$L" hide="$h" name="L2" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.L2")).hidden,
-            ).eq(true);
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.L2")).hidden,
+                ).eq(true);
+            },
+        );
 
-        it("attribute inherited by a copy of a copy keeps the referent it has in the copy it copies", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "attribute inherited by a copy of a copy keeps the referent it has in the copy it copies",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <graph name="G"><point name="n">(1,2)</point></graph>
 <section name="T">
     <setup><number name="n">-3</number></setup>
@@ -7833,19 +7870,20 @@ describe("Extend and references tests @group2", async () => {
     <graph copy="$T.G2" name="G3" />
 </section>
 `,
-            });
+                });
 
-            const diagnosticsByType = getDiagnosticsByType(core);
-            expect(diagnosticsByType.errors).eqls([]);
-            expect(diagnosticsByType.warnings).eqls([]);
-            expect((await stateOf(core, resolvePathToNodeIdx, "T.G2")).xMin).eq(
-                -3,
-            );
-            // In `G2`, `$n` names `T.n`, which is outside what `G3` copies.
-            expect((await stateOf(core, resolvePathToNodeIdx, "U.G3")).xMin).eq(
-                -3,
-            );
-        });
+                const diagnosticsByType = getDiagnosticsByType(core);
+                expect(diagnosticsByType.errors).eqls([]);
+                expect(diagnosticsByType.warnings).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.G2")).xMin,
+                ).eq(-3);
+                // In `G2`, `$n` names `T.n`, which is outside what `G3` copies.
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "U.G3")).xMin,
+                ).eq(-3);
+            },
+        );
     });
 
     describe("a reference resolves where it is written, among what is written", () => {
@@ -7863,7 +7901,7 @@ describe("Extend and references tests @group2", async () => {
 
         /**
          * The section at `position` (from 1) of the `<group name="G">`. An
-         * index does not select a child of a group (D27), and these have no
+         * index does not select a child of a group (NAMES-1.3), and these have no
          * unique names, so it is found among what the group holds.
          */
         async function sectionOfG(
@@ -7874,9 +7912,12 @@ describe("Extend and references tests @group2", async () => {
             return childOfInstance(core, resolvePathToNodeIdx, "G", position);
         }
 
-        it("an attribute on a copy or extend sees the children written inside the tag", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an attribute on a copy or extend sees the children written inside the tag",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="orig"><title>o</title></section>
 <module name="m"><p name="q">x</p></module>
 <boolean name="h">false</boolean>
@@ -7885,20 +7926,25 @@ describe("Extend and references tests @group2", async () => {
 <module name="mc" copy="$m" hide="$h"><boolean name="h">true</boolean></module>
 <section name="w" hide="$h"><boolean name="h">true</boolean></section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            for (const name of ["c", "e", "mc", "w"]) {
-                expect(
-                    (await stateOf(core, resolvePathToNodeIdx, name)).hidden,
-                    name,
-                ).eq(true);
-            }
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                for (const name of ["c", "e", "mc", "w"]) {
+                    expect(
+                        (await stateOf(core, resolvePathToNodeIdx, name))
+                            .hidden,
+                        name,
+                    ).eq(true);
+                }
+            },
+        );
 
-        it("an attribute on a module copy sees a module attribute written inside the tag, not the copied one", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "an attribute on a module copy sees a module attribute written inside the tag, not the copied one",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <setup>
     <module name="g">
         <moduleAttributes>
@@ -7916,16 +7962,17 @@ describe("Extend and references tests @group2", async () => {
     <module copy="$g" xmin="$xmin" name="m3" />
 </section>
 `,
-            });
+                });
 
-            expect(getDiagnosticsByType(core).errors).eqls([]);
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "T.m2.p")).text,
-            ).eq("7, 10");
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "U.m3.p")).text,
-            ).eq("-3, 10");
-        });
+                expect(getDiagnosticsByType(core).errors).eqls([]);
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "T.m2.p")).text,
+                ).eq("7, 10");
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "U.m3.p")).text,
+                ).eq("-3, 10");
+            },
+        );
 
         it("a child added inside a copy or extend reaches the copied content only through the copy's name", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7960,7 +8007,7 @@ describe("Extend and references tests @group2", async () => {
 
         it(
             "a bare name in a child added inside a copy is ambiguous where it would be beside the copy (DIAGNOSTICS-2.1)",
-            { tags: [...principle("DIAGNOSTICS-2.1"), "changed"] },
+            { tags: [...principle("DIAGNOSTICS-2.1", "NAMES-1.5"), "changed"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -7989,33 +8036,37 @@ describe("Extend and references tests @group2", async () => {
             },
         );
 
-        it("a bare name in a child added inside a copy finds the written component, not the copied one", async () => {
-            // Without an outer `h`, `$h` finds the original `S.h`, not the copy of it inside `S2`.
-            // The copy is not linked, so changing the original tells the two apart.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a bare name in a child added inside a copy finds the written component, not the copied one",
+            { tags: principle("NAMES-1.5") },
+            async () => {
+                // Without an outer `h`, `$h` finds the original `S.h`, not the copy of it inside `S2`.
+                // The copy is not linked, so changing the original tells the two apart.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
 <section name="S"><textInput name="h" prefill="original" /></section>
 <section copy="$S" name="S2"><p name="q">$h</p><p name="q2">$S2.h</p></section>
 `,
-            });
+                });
 
-            const diagnosticsByType = getDiagnosticsByType(core);
-            expect(diagnosticsByType.errors).eqls([]);
-            expect(diagnosticsByType.warnings).eqls([]);
+                const diagnosticsByType = getDiagnosticsByType(core);
+                expect(diagnosticsByType.errors).eqls([]);
+                expect(diagnosticsByType.warnings).eqls([]);
 
-            await updateTextInputValue({
-                text: "changed",
-                componentIdx: await resolvePathToNodeIdx("S.h"),
-                core,
-            });
+                await updateTextInputValue({
+                    text: "changed",
+                    componentIdx: await resolvePathToNodeIdx("S.h"),
+                    core,
+                });
 
-            expect((await stateOf(core, resolvePathToNodeIdx, "S2.q")).text).eq(
-                "changed",
-            );
-            expect(
-                (await stateOf(core, resolvePathToNodeIdx, "S2.q2")).text,
-            ).eq("original");
-        });
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "S2.q")).text,
+                ).eq("changed");
+                expect(
+                    (await stateOf(core, resolvePathToNodeIdx, "S2.q2")).text,
+                ).eq("original");
+            },
+        );
 
         it(
             "a child added inside a copy of a container reaches the container's children only through the copy's name",
@@ -8065,7 +8116,7 @@ describe("Extend and references tests @group2", async () => {
 
         it(
             "an attribute searches the component's written descendants, then the component, ahead of a same-named sibling",
-            { tags: ["internal"] },
+            { tags: [...principle("NAMES-2.1"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -8118,7 +8169,7 @@ describe("Extend and references tests @group2", async () => {
 
         it(
             "a child searches its component's written descendants, then the component, ahead of a same-named sibling",
-            { tags: ["internal"] },
+            { tags: [...principle("NAMES-2.1"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `

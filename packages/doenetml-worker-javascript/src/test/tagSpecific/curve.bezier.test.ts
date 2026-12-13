@@ -2463,7 +2463,7 @@ describe("Curve Tag Bezier Tests @group3", async () => {
         let stateVariables = await core.returnAllStateVariables(false, true);
 
         // A list tag of an index that names nothing (`m` and `n` are blank)
-        // holds one blank entry (D40), as an index names one thing or
+        // holds one blank entry (VALUES-2.3), as an index names one thing or
         // nothing, even where it would name a row.
         for (const name of ["pV", "pP", "pVb", "pPb"]) {
             expect(

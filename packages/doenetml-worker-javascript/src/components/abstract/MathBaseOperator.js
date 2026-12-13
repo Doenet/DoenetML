@@ -54,7 +54,7 @@ export default class MathOperator extends MathComponent {
     /**
      * Whether the operator counts its operands rather than computing from
      * their values (`<count>`), so a missing operand is counted (VALUES-1.2)
-     * rather than making the result missing (D40).
+     * rather than making the result missing (VALUES-2.3).
      */
     static countsMissingOperands = false;
 
@@ -303,7 +303,7 @@ export default class MathOperator extends MathComponent {
                 const children = dependencyValues.mathNumberChildren;
 
                 // A numeric operator computes a number, which can't hold a
-                // blank, so a missing number operand makes it missing (D40,
+                // blank, so a missing number operand makes it missing (VALUES-2.3,
                 // VALUES-1.2, #2460): `<sum>` or `<mean>` of `<numberList>1
                 // $nothing 3</numberList>` is `＿`, not `NaN`, while every
                 // other operand is a number too. An operator forced symbolic,
@@ -345,7 +345,7 @@ export default class MathOperator extends MathComponent {
                 }
 
                 // A `NaN` caused by a missing or blank operand is missing
-                // (D40, #2460): `<median><math>＿</math></median>`. A `NaN`
+                // (VALUES-2.3, #2460): `<median><math>＿</math></median>`. A `NaN`
                 // from present operands (`<median>1 2 x</median>`) stays. An
                 // operator of one input does the same
                 // (`MathBaseOperatorOneInput`).
