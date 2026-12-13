@@ -372,7 +372,7 @@ converted to the cells core:
 ## 4. Suggested order of work
 
 1. Fix B1 and B2 in [decisions.md](decisions.md). They break a Tier 1 guarantee today.
-2. Settle D2, and INHERITANCE-1.4's #3205; INHERITANCE-1.1, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (D3 and D29 are done: #2367, #2368. D1 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
+2. Settle D2; INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (D3 and D29 are done: #2367, #2368. D1 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
    doenet.org; its fix is #2365. These decide what the Tier 1 author model says.
 3. Add `registry.ts`, the tags and the `principle()` helper. Tag the principle-stating files.
    Change the parity scripts to report by principle.
