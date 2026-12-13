@@ -78,8 +78,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
 [inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
 [choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth,
-[copies.md](copies.md) the fifteenth, [names.md](names.md) the sixteenth and
-[references.md](references.md) the seventeenth:
+[copies.md](copies.md) the fifteenth, [names.md](names.md) the sixteenth,
+[references.md](references.md) the seventeenth and [editor.md](editor.md) the eighteenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written

@@ -1,6 +1,11 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import dts from "vite-plugin-dts";
 import { ignoreWireitCachesPlugin } from "../../scripts/vite-plugins";
+// The principle tags (`docs/principles/`), read by the worker's registry, so
+// a test of the editor is tagged as the worker's tests are:
+// `{ tags: principle("EDITOR-2.1") }`, with `principle` from `test/principle.ts`.
+import { principleTagDefinitions } from "../doenetml-worker-javascript/src/test/principles/registry";
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -30,5 +35,9 @@ export default defineConfig({
                 /vscode-jsonrpc/,
             ],
         },
+    },
+    test: {
+        // Tags are strict: a test tagged with anything else fails.
+        tags: principleTagDefinitions(),
     },
 });

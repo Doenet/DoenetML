@@ -179,7 +179,7 @@ remove the snapshot idiom (COPIES-1.2). That is Tier 1, so do not take it.
 
 ## D24. How to present repeating, choosing and grouping to authors
 
-**Partly folded into PLACEMENT-1.1 (content a tag produces appears where it is written, and each tag is taught by what it shows).** The rest is left for its family's fold.
+**Partly folded into PLACEMENT-1.1 (content a tag produces appears where it is written, and each tag is taught by what it shows) and EDITOR-2.5 (the words kept out of the editor's text, the schema's descriptions included).** The rest is left for its family's fold.
 
 **Today.** The docs and these principles group `group`, `repeat`, `select`, `conditionalContent`,
 `collect`, `module` and others as "composites" that disappear and are replaced by their content.
@@ -625,36 +625,7 @@ default's whole value (PLACEMENT-1.3). Leftovers #2737; #2655 items 3–4 wait f
 
 ## D91. The editor follows the principles: autocomplete, help, and what it shows as a document is edited (decided, December 2026; #2836)
 
-**Why.** Since #2752 an answer's responses are fields reached by name (D84), but autocomplete
-offers none after `$a.submittedResponses.`, and help on `$a.submittedResponses.x` says "Help for
-multi-part references like $a.b.c is not yet supported". Help on `<module copy="$m">` doesn't list
-the attributes `m` declares, though autocomplete offers them. A declared module attribute is
-flagged after every edit until the viewer updates (#2786). No principle said what the editor
-should offer, so none of this could be audited.
-
-**Decided:**
-1. **A new family, EDITOR (`editor.md`, Tier 2):** autocomplete offers what the DoenetML accepts
-   there, no more and no less (EDITOR-2.1); the editor reads the core's resolution (EDITOR-2.2, as D45
-   item 2 already says for types); help covers everything autocomplete offers, at every depth
-   (EDITOR-2.3); help on something with members lists them (EDITOR-2.4); editor text follows the
-   author-facing words (EDITOR-2.5); the editor follows the text, not the viewer's last update
-   (EDITOR-2.6). Tier 2: they govern authoring, not what a document computes.
-2. **What the editor shows comes from three sources:** the parser, schema and Rust resolver; what
-   the core decides at load (in `convertNormalizedDast`, before any component is created); and
-   what depends on values. The first two follow each edit, if the load phase is fast enough to
-   repeat after each pause in typing (#2838 measures it first; otherwise the cells core). The
-   third comes from the viewer's last run until the cells core.
-3. **Text invalid only while being typed:** a diagnostic at the token being typed waits for a
-   pause; an unfinished tag doesn't take over the rest of the document, which keeps the last
-   parse without errors there. The viewer still shows every error as a box (DIAGNOSTICS-1.2).
-
-Issues: #2838 (the core's resolution in the language server, measured first), #2839 (an answer's
-response fields), #2840 (help for every chain, a module copy's tag), #2841 (a conformance test),
-#2842 (typing). Tracking: #2836. Related: #2786, #1555.
-
-**Decided December 2026:** a list has no property giving its item type. The type is literal and
-fixed at load (TYPES-2.5, D83), so no DoenetML acts on it; help on a list names it instead, written
-or inferred (EDITOR-2.3, #2840).
+**Folded into EDITOR-2.1 (autocomplete offers what the DoenetML accepts, sound and complete), EDITOR-2.2 (the editor reads the core's resolution), EDITOR-2.3 (help at every depth; on a list, its item type, which no property gives), EDITOR-2.4 (help lists members), EDITOR-2.5 (author-facing words) and EDITOR-2.6 (the three sources, following the text, and text invalid only while typed). Left: #2786, #2838, #2839, #2840, #2841, #2842, #3239.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D92. `asList` becomes `displayWithCommas`, a display setting only (decided, December 2026)
 

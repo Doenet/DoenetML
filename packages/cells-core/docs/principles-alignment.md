@@ -344,7 +344,7 @@ matches blanks between responses and values, not against a written `＿`.
   list loads (§3's ACTIONS-1.4 row; what it sets was not probed).
 
 Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title
-color is the renderer's), and D91's EDIT family, which governs the editor.
+color is the renderer's), and the EDITOR family, which governs the editor.
 
 ### 6.5 What to do
 
