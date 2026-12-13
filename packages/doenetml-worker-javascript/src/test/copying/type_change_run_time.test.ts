@@ -18,7 +18,7 @@ vi.mock("hyperformula");
 /**
  * The codes of the diagnostics a reference written as a tag reports: a type
  * change (D26), a reference that names nothing (D36), an index that
- * names nothing or can't be used (D74), and a composite that holds nothing
+ * names nothing or can't be used (CHOICES-1.5), and a composite that holds nothing
  * now (D37).
  */
 const TYPE_CHANGE_CODES = [
@@ -334,7 +334,7 @@ describe("A reference written as a tag of a composite is decided when the docume
             }
             expect(await d.replacedBy("p8")).eqls(["math"]);
             // A reference is an error, even while its value is 1. An index
-            // after a select that picks one reaches into its pick (D72):
+            // after a select that picks one reaches into its pick (CHOICES-1.8):
             // `$s1[2]` of the math `x` names nothing, so the tag is missing.
             expect(d.newDiagnostics()).eqls([
                 {
@@ -500,7 +500,7 @@ describe("A reference written as a tag of a composite is decided when the docume
         },
     );
 
-    // A one-shown-thing in a case or pick stands for what it shows (D72,
+    // A one-shown-thing in a case or pick stands for what it shows (CHOICES-1.8,
     // LISTS-1.3), so a tag made from the case or pick is made from that.
     it(
         "a pick holding a conditionalContent is held to the same rules",
@@ -1062,7 +1062,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 `);
         // A copied else is an else; a copied case or option holding a text
         // is one of the types the composite can hold, and one of the types
-        // an index after a one-pick select reaches into (D72, D74).
+        // an index after a one-pick select reaches into (CHOICES-1.8, CHOICES-1.5).
         expect(await d.texts(["p1"])).eqls({ p1: "2" });
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0066", 8],
@@ -1083,7 +1083,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$m2.s[2]"/></p>
 `);
         // `$m2.s[1]` and `$m2.s[2]` reach into the pick of a one-pick
-        // select, whose option holds several: an error at load (D74), as
+        // select, whose option holds several: an error at load (CHOICES-1.5), as
         // `$m.s[1]` would be; `$m2.r[1]` is an iteration of two
         expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
             ["doenet-e0095", 7],

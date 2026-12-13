@@ -595,7 +595,7 @@ fn elements_with_children_invisible_to_their_grandparents() {
 fn names_in_branches_resolve_through_their_container() {
     // The names in the cases and the `<else>` of a `<conditionalContent>` are visible outside it,
     // and the same name in two branches is not ambiguous: `$x` is resolved as `$cc.x`,
-    // left for the container to resolve with the active branch (D13, D22).
+    // left for the container to resolve with the active branch (CHOICES-1.5).
     let dast_root = dast_root_no_position(
         r#"
         <conditionalContent name="cc">

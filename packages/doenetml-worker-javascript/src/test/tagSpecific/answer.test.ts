@@ -6353,7 +6353,7 @@ Enter any letter:
         stateVariables = await core.returnAllStateVariables(false, true);
 
         // The case shown. An index after a `<conditionalContent>` reaches
-        // into what it shows (D72), so no path names the case; it is the
+        // into what it shows (CHOICES-1.8), so no path names the case; it is the
         // same group while it is withheld below.
         const caseIdx = await instanceOf(core, resolvePathToNodeIdx, "cond");
         expect(caseIdx).not.eq(-1);
@@ -11904,7 +11904,7 @@ describe("An answer's submitted responses through a reload @group4", async () =>
         { tags: ["internal"] },
         async () => {
             // A `$sor` is a value reference presenting as a math, and is
-            // recorded as the math (D13)
+            // recorded as the math (CHOICES-1.5)
             const doenetML = `
     <subsetOfReals name="sor">(0,1)</subsetOfReals>
     <answer name="ans">

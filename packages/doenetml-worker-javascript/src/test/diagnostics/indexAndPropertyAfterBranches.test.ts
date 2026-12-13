@@ -148,9 +148,9 @@ describe("A property some of a collection's items lack (#2452, D40)", () => {
             await setup(`<select name="s"><option><math>x</math></option><option><text>hi</text></option></select>
 <p name="p">[$s.x] [$s[1].x]</p>`);
         // the same in every variant, whichever option is picked. An index
-        // after a one-pick select reaches into what it picks (D72), and the
+        // after a one-pick select reaches into what it picks (CHOICES-1.8), and the
         // options hold components of different types, so it is an error at
-        // load (D74).
+        // load (CHOICES-1.5).
         expect(d.codes()).eqls(["warning doenet-w0192", "error doenet-e0095"]);
     });
 
@@ -221,7 +221,7 @@ describe("Options or cases that hold one component and several (#2520 item 1)", 
 <conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point><point>(5,6)</point></else></conditionalContent>
 <p name="p">[$cc.x] [$cc[2]]</p>`);
         // A property is a warning; an index, which reaches into what the
-        // case shown holds (D72), an error in its place (D74).
+        // case shown holds (CHOICES-1.8), an error in its place (CHOICES-1.5).
         // (The `<else>` shown adds the info `w0193` at run time.)
         const decided = () =>
             d.diagnostics().filter((x: any) => x.code !== "doenet-w0193");
@@ -345,8 +345,8 @@ describe("An index after options or cases that hold several, decided at load (Do
             // component, so only the variants picking it were told, at run time;
             // so was a group written with `extend` or `copy`, or a bare `$g2`,
             // read through the group it names (Doenet/DoenetML#2654 item 6).
-            // An index after a one-pick select reaches into what it picks (D72),
-            // an error in its place when an option holds several (D74).
+            // An index after a one-pick select reaches into what it picks (CHOICES-1.8),
+            // an error in its place when an option holds several (CHOICES-1.5).
 
             // `g1` extends `g2`, so an extend of `g1` reads through both
             const groups = `<setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup>`;
@@ -405,7 +405,7 @@ describe("An index after options or cases that hold several, decided at load (Do
         async () => {
             // read through what it extends, as is a bare `$g2`
             // (Doenet/DoenetML#2654 item 6), as a group written in the case is
-            // (D74)
+            // (CHOICES-1.5)
             for (const second of [
                 `<group extend="$g2"/>`,
                 `<group copy="$g2"/>`,
@@ -679,7 +679,7 @@ describe(
             { tags: principle("DIAGNOSTICS-2.6") },
             async () => {
                 // A select that picks several: an index after a one-pick select
-                // reaches into its pick (D72), so `w0181` does not arise for it.
+                // reaches into its pick (CHOICES-1.8), so `w0181` does not arise for it.
                 const d = await setup(`<mathInput name="mi" prefill="3"/>
 <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
 <repeatForSequence from="1" to="$mi" indexName="i"><math>$s[$i].x</math></repeatForSequence>
@@ -705,7 +705,7 @@ describe(
     },
 );
 
-describe("An index after a conditionalContent reaches into the case shown (#2520 item 2, D72)", () => {
+describe("An index after a conditionalContent reaches into the case shown (#2520 item 2, CHOICES-1.8)", () => {
     it("is an error at load when a case holds several, also through a group", async () => {
         const d = await setup(`<booleanInput name="b"/>
 <conditionalContent name="cc"><case condition="$b"><math>(6,7)</math><math>(8,9)</math></case><else><math>(1,2)</math></else></conditionalContent>
@@ -713,8 +713,8 @@ describe("An index after a conditionalContent reaches into the case shown (#2520
 <p name="p">[$cc[2]] [$e[2]] [$cc]</p>`);
         // was `2` (and `7, 9` with the case shown); then a blank, the index
         // not applied to what the shown case holds (#2520 item 2). Now an
-        // index reaches into the case shown (D72), and a case holding
-        // several makes it an error in its place, whichever is shown (D74).
+        // index reaches into the case shown (CHOICES-1.8), and a case holding
+        // several makes it an error in its place, whichever is shown (CHOICES-1.5).
         expect(await d.text()).eq("[] [] [(1, 2)]");
         await d.setBoolean("b", true);
         expect(await d.text()).eq("[] [] [(6, 7)(8, 9)]");
@@ -730,7 +730,7 @@ describe("An index after a conditionalContent reaches into the case shown (#2520
 <conditionalContent name="cc"><case condition="$b"><math>(6,7)</math></case></conditionalContent>
 <p name="p">[$cc] [$cc[2]]</p>`);
         // `$cc` with no case shown shows nothing (VALUES-1.2); an index into it
-        // names nothing (D74)
+        // names nothing (CHOICES-1.5)
         expect(await d.text()).eq("[] [＿]");
         expect(d.codes()).eqls(["info doenet-w0104"]);
         await d.setBoolean("b", true);
@@ -778,7 +778,7 @@ describe("An index past a repeat through a group holding a reference to it (#252
 });
 
 // An index after a one-pick select or a conditionalContent reaches into
-// what it shows (D72): these were `$s[1][1]` and `$cc[1][1]`.
+// what it shows (CHOICES-1.8): these were `$s[1][1]` and `$cc[1][1]`.
 describe("An index into a scalar through a pick (#2520 item 4)", () => {
     it("`<option>$g</option>` gives the same level as `<option>$m</option>`", async () => {
         for (const doenetML of [

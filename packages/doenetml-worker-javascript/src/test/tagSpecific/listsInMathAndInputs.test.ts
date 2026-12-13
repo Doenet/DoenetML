@@ -575,7 +575,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         { tags: principle("LISTS-2.4") },
         async () => {
             // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
-            // that list (D72, LISTS-2.4): the write goes to the list shown now,
+            // that list (CHOICES-1.8, LISTS-2.4): the write goes to the list shown now,
             // whose own rule decides the count; a case showing nothing is no
             // list, so the count is fixed (none), and another snaps back. The
             // same for a one-pick `<select>`, a `<group>` of one list and a
@@ -661,7 +661,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it(
-        "a list holding a select of two, or a group of several, has its count fixed (D72 item 5, LISTS-1.3, LISTS-2.4)",
+        "a list holding a select of two, or a group of several, has its count fixed (CHOICES-1.8, LISTS-1.3, LISTS-2.4)",
         { tags: principle("LISTS-1.3", "LISTS-2.4") },
         async () => {
             // a `<select numToSelect="2">` is a collection, not a one-shown-thing,
@@ -771,7 +771,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.text("pe")).eq("1, 2, 3");
     });
 
-    it("a select written with copy of a one-pick select shows one, as its source does (D72 item 5)", async () => {
+    it("a select written with copy of a one-pick select shows one, as its source does (CHOICES-1.8)", async () => {
         // `<select copy="$s"/>` with no `numToSelect` of its own picks as `s`
         // does, one: an index after it reaches into the pick, a function
         // takes the list it shows as arguments, and a list holding it passes
@@ -807,7 +807,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     });
 
     it(
-        "a write through a select reached by a reference follows what the load read it as (D72 item 5, ACTIONS-1.4)",
+        "a write through a select reached by a reference follows what the load read it as (CHOICES-1.8, ACTIONS-1.4)",
         { tags: principle("LISTS-1.3") },
         async () => {
             // a `<select>` whose `numToSelect` is a reference is a collection
@@ -815,7 +815,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             // it has its count fixed, written entry by entry (ACTIONS-1.4). So is
             // a copy of it with no `numToSelect` of its own, and a group holding
             // a reference to it. A select that picks one by its tag stands for
-            // its pick (D72), so a list holding a reference to it passes the
+            // its pick (CHOICES-1.8), so a list holding a reference to it passes the
             // write to the list it shows (ACTIONS-1.4), with any count
             const doenetML = `
     <number name="n">1</number>

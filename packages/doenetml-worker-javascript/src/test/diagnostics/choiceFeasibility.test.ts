@@ -44,7 +44,7 @@ async function errorsInVariants(doenetML: string, variants = [1, 2, 3, 4]) {
 }
 
 /**
- * Every choice that can appear can be made as written (D39, CHOICES-2.5): proven
+ * Every choice that can appear can be made as written (CHOICES-2.5): proven
  * at load over every value its parameters can take, or an error in every
  * variant that names the value that fails.
  */

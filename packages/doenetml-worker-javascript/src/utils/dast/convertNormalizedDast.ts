@@ -1382,7 +1382,7 @@ export async function normalizedDastToSerializedComponents(
         });
     }
 
-    // A chooser written to pick one is not a collection (D72): marked for the
+    // A chooser written to pick one is not a collection (CHOICES-1.8): marked for the
     // worker, which reads it as the document runs.
     markOnePickChoosers(sugarResult.components, componentInfoObjects);
     // An index right after one, or after a `<conditionalContent>`, reaches
@@ -1413,9 +1413,9 @@ export async function normalizedDastToSerializedComponents(
     });
     // A reference to a name the branches of a `<conditionalContent>` or a
     // one-pick `<select>` do not all declare with one tag would name
-    // something different, or nothing, with the active branch (D13, D22):
+    // something different, or nothing, with the active branch (CHOICES-1.5):
     // an error, shown in place of the reference, as it is for the reference
-    // written as a tag (D74, DIAGNOSTICS-2.5).
+    // written as a tag (CHOICES-1.5, DIAGNOSTICS-2.5).
     for (const { copy, code, args } of branchNameWarnings) {
         const ref: any = (copy.extending as any)?.Ref;
         const originalPath = ref?.originalPath;
@@ -1451,7 +1451,7 @@ export async function normalizedDastToSerializedComponents(
     // A reference to a name the branches declare as collections, the item
     // type of one of which can't be read at load: the every-branch rule
     // can't check it, a warning at the reference, which shows the collection
-    // shown (the D74 amendment, #2745 item 1), bare or on a tag.
+    // shown (CHOICES-1.5, #2745 item 1), bare or on a tag.
     for (const { copy, code, args } of itemTypeUnreadableWarnings) {
         const ref: any = copy.extending
             ? unwrapSource(copy.extending as any)
@@ -1746,7 +1746,7 @@ export async function normalizedDastToSerializedComponents(
     });
 
     // A random choice whose parameter reaches what a reader can change is an
-    // error in every variant (D39, CHOICES-2.1), reported now, wherever the choice
+    // error in every variant (CHOICES-2.1), reported now, wherever the choice
     // is, and made an `_error` in place of the choice. On the final tree, as
     // the pass that finds what a reader can change reads it in `Core`, and
     // before the variants are counted, so that the choice is not one.
@@ -1758,7 +1758,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // Every random choice that can appear can be made as written (D39,
+    // Every random choice that can appear can be made as written (
     // CHOICES-2.5 to CHOICES-2.7): proven over every value its parameters can take, or
     // an error in every variant, reported now and made an `_error` in place
     // of the choice. After CHOICES-2.1, whose errors leave the choices reading

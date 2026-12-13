@@ -33,7 +33,7 @@ vi.mock("hyperformula");
  * `utils/dast/referenceCycles.ts`): an index into a composite or a list of
  * values (`$a[1]`) reads what it is made from, its attributes, so the
  * reference in the attribute is an error, `doenet-e0005`, where it is
- * written, and the rest of the document renders (DIAGNOSTICS-2.5, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
+ * written, and the rest of the document renders (DIAGNOSTICS-2.5, DIAGNOSTICS-2.4).
  *
  * The shapes are gathered here rather than spread over the component suites
  * because none of them is about the component: they all fail at the same step
@@ -193,7 +193,7 @@ function errorsAt(core: any) {
  * found when the document loads, from the references the resolver resolved
  * (`utils/dast/referenceCycles.ts`): it is an error, `doenet-e0005`, at
  * where the reference is written, one at each reference on the cycle, and
- * the rest of the document renders (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5).
+ * the rest of the document renders (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4).
  *
  * So is a cycle through an input's `prefill` (#2473).
  *
@@ -793,7 +793,7 @@ describe("Reference cycles decided at load @group2", async () => {
  * only when it was reached; each is now decided when the document loads, an
  * error at each reference on the cycle, whether or not the branch holding it
  * is shown, while the rest renders, and nothing new appears when a reader
- * changes the case (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5, DIAGNOSTICS-1.1).
+ * changes the case (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.4, DIAGNOSTICS-1.1).
  */
 describe("Cycles through a property, an attribute, an index or a branch name, decided at load @group2", async () => {
     it(
@@ -1153,7 +1153,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     );
 
     // Before, the variant that picked the first option did not finish
-    // loading (D39).
+    // loading (CHOICES-1.2).
     it(
         "a name every option of a one-pick select declares, in every variant",
         {

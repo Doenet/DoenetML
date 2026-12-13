@@ -883,10 +883,10 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
     }
 });
 
-describe("An index into what a conditionalContent shows is type-checked at load (REFERENCES-2.2, D72, D74) @group4", () => {
+describe("An index into what a conditionalContent shows is type-checked at load (REFERENCES-2.2, CHOICES-1.8, CHOICES-1.5) @group4", () => {
     // An index after a `<conditionalContent>` reaches into what its shown case
-    // holds, as after a `<group>` of one (D72), typed at load from what the
-    // cases hold (D74).
+    // holds, as after a `<group>` of one (CHOICES-1.8), typed at load from what the
+    // cases hold (CHOICES-1.5).
     const cc = (a: string, b: string) =>
         `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
 
@@ -1030,7 +1030,7 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
         ]);
         expect(await r.text("f")).eq("2");
-        // an index after `$cc` reaches into the list its case holds (D72)
+        // an index after `$cc` reaches into the list its case holds (CHOICES-1.8)
         const c = await load(
             `<conditionalContent name="cc"><case condition="true"><mathList name="l">1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[1]"/>`,
         );
@@ -1077,8 +1077,8 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             expect(s.diagnostics()).eqls([
                 "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
             ]);
-            // An index after the select reaches into its pick (D72): a
-            // `<mathList>` in one option and a `<math>` in another (D74).
+            // An index after the select reaches into its pick (CHOICES-1.8): a
+            // `<mathList>` in one option and a `<math>` in another (CHOICES-1.5).
             const si = await load(
                 `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
             );

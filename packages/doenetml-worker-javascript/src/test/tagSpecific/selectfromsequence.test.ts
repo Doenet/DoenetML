@@ -730,7 +730,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
         { tags: principle("CHOICES-2.1") },
         async () => {
             // What a selection chooses from can't come from an input
-            // (D39, CHOICES-2.1): an error at load in every variant, and the choice
+            // (CHOICES-2.1): an error at load in every variant, and the choice
             // chooses nothing.
             const { core } = await createTestCore({
                 doenetML: `
@@ -1541,7 +1541,7 @@ describe("SelectFromSequence tag tests @group4", async () => {
 
             // The selected value is fixed unless `fixed` says otherwise. `$a[1]` of a
             // one-value selectFromSequence names nothing and `$a.fixed` is the
-            // selectFromSequence's own (D72), so the test reads the value's `fixed`.
+            // selectFromSequence's own (CHOICES-1.8), so the test reads the value's `fixed`.
             // A `<text extend="$a"/>` made from it, the form left for the value,
             // takes that `fixed` (INHERITANCE-1.6), as the entry `$a[1]` was.
             expect(

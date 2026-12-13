@@ -506,7 +506,7 @@ pub struct FlatFragment {
     /// worker decided when the document loaded: one written with `copy` or `extend` and no
     /// `numToSelect` of a select that picks one (REFERENCES-1.9, COPIES-1.1), which
     /// `branch_container_kind` can't see from the tag. The parent is then a branch container
-    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (D72).
+    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (CHOICES-1.8).
     #[serde(default)]
     #[cfg_attr(feature = "web", tsify(optional))]
     pub parent_picks_one: bool,

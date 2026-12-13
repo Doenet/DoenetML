@@ -148,7 +148,7 @@ function namesInstances(
 ): boolean {
     if (!referent || unresolvedPath !== null || showsOneThing(referent)) {
         // A `<conditionalContent>` or a one-pick chooser is not a
-        // collection (D72): a reference to one stands for what it shows,
+        // collection (CHOICES-1.8): a reference to one stands for what it shows,
         // which an index reaches into.
         return false;
     }

@@ -1,6 +1,6 @@
 /**
  * What a random choice chooses from comes from what the author wrote, never
- * from what a reader enters or does (D39, CHOICES-2.1). A choice whose parameter
+ * from what a reader enters or does (CHOICES-2.1). A choice whose parameter
  * reaches anything a reader can change is an error at load, the same in
  * every variant, even where the effect could be worked out
  * (`from="$n"` with `n` from an input).

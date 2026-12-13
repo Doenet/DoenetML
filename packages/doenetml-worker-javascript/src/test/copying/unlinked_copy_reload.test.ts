@@ -1017,7 +1017,7 @@ describe("A copy of a name in a case through a reload @group4", () => {
 
     it("of a name inside a group in a case, keeps the case", async () => {
         // A name in only some cases is an error at load, in the copy's
-        // place (`$cc.y` of a `y` only in the first case, D74), so is not
+        // place (`$cc.y` of a `y` only in the first case, CHOICES-1.5), so is not
         // made from one.
         const doenetML = `
     <mathInput name="n" prefill="1"/>

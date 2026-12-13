@@ -555,7 +555,7 @@ export function decideAnswerTypesAtLoad({
 
     /**
      * Whether `c` is a `<select>` of one (a one-shown-thing, by the one
-     * definition of the description, `showsOne`, D72 item 5) whose every
+     * definition of the description, `showsOne`, CHOICES-1.8) whose every
      * option holds a list (`isListContent`): whichever it picks, the answer
      * compares a list. A select of several is a collection, a list itself.
      */

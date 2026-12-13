@@ -227,7 +227,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
 
     it("reports a literal index past the picks as a warning, bare or tag", async () => {
         // (two picks: an index after a one-pick select reaches into the
-        // pick, D72)
+        // pick, CHOICES-1.8)
         const { text, warnings, errors } = await shownAndReported(
             `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p name="p">[$s[3]][<math extend="$s[3]"/>][<math extend="$s[3].x"/>]</p>`,
         );
