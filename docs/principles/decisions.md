@@ -2987,7 +2987,7 @@ come after its content and `displacement`, the reverse of a point's; decided (D6
 
 ## D50. Decisions from the review of #2597 (November 2026)
 
-**Folded into SAVING-2.4 (an input that isn't being edited shows its edit entered: at a reload, shown again, disabled, in a `copyWithState`; under `readOnly` with nothing saved). Left: #3196.** The reasoning is in the issues and PRs that decided and did it.
+**Folded into SAVING-2.4 (an input that isn't being edited shows its edit entered: at a reload, shown again, hidden or disabled, in a `copyWithState`; under `readOnly` with nothing saved). Left: #3196.** The reasoning is in the issues and PRs that decided and did it.
 
 
 ## D51. Tag, attribute and property names are case-sensitive (decided, Tier 1; November 2026)

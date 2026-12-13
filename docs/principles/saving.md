@@ -118,7 +118,7 @@ different contents).
 
 **Rule.** An edit the reader typed and didn't enter (no Enter, no leaving the input) is entered once
 the input can't be the one being edited: when it is shown again after being withheld, when it
-becomes disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
+becomes hidden or disabled, and at a reload, after which nothing is being edited. A `copyWithState` of an
 input with such an edit starts with it entered. It is entered as leaving the input would enter it, and counts as the reader's answer.
 Under `readOnly`, the edit is entered so the input shows its value, and nothing is saved or
 reported.
@@ -129,15 +129,14 @@ reported.
 | `<textInput name="ti"/><p>$ti</p>` | edit `ti` to `hello`, then a reload: `[hello] hello` |
 | `<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><textInput name="ti"/><p>$ti</p></case></conditionalContent>` | edit `cc.ti` to `hello`, uncheck `b`: `[false]`. Check `b`: `[true] [hello] hello` |
 | `<booleanInput name="b"/><textInput name="ti" disabled="$b"/><p>$ti</p>` | edit `ti` to `hello`, check `b`: `[true] [hello] hello` |
+| `<booleanInput name="b"/><textInput name="ti" hide="$b"/><p>$ti</p>` | edit `ti` to `hello`, check `b`: `[true] hello`. Uncheck `b`: `[false] [hello] hello` |
 
-**Exceptions.** An input hidden with `hide`: open, #3196.
-
-**Why.** An input that can't be focused can't be left, so an edit in it would otherwise never be
+**Why.** An input that can't be focused (hidden or disabled) can't be left, so an edit in it would otherwise never be
 entered: the reader would see a value that nothing in the document has.
 
 **Related.** SAVING-2.1, SAVING-1.1, COPIES-1.2, INTERACTION-1.1.
 
-**Status.** Holds. Open: #3196.
+**Status.** Known violations: #3196 (a hidden input keeps its edit unentered).
 
 ### SAVING-2.5: what names a component to a host is the same on every load
 
