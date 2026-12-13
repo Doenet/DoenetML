@@ -666,6 +666,38 @@
         },
         {
             "principle": "INHERITANCE-1.5",
+            "name": "a style written on a reference's source beats the container the reference sits in",
+            "doenetML": "<text name=\"t\" styleNumber=\"2\">a</text><group styleNumber=\"3\"><text name=\"u\" extend=\"$t\"/></group><p>$u.styleNumber</p>",
+            "expect": {
+                "shows": "a a 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no styleNumber property: an error box"
+                }
+            }
+        },
+        {
+            "principle": "INHERITANCE-1.5",
+            "name": "with no style on its source, a reference takes the container it sits in",
+            "doenetML": "<text name=\"t\">a</text><group styleNumber=\"3\"><text name=\"u\" extend=\"$t\"/></group><p>$u.styleNumber</p>",
+            "expect": {
+                "shows": "a a 3"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3214",
+                    "reason": "the extend takes its source's default style 1, not the 3 of the group it sits in"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no styleNumber property: an error box"
+                }
+            }
+        },
+        {
+            "principle": "INHERITANCE-1.5",
             "name": "content of a hidden container can't unhide itself",
             "doenetML": "<p hide><text hide=\"false\">a</text></p><p>b</p>",
             "expect": {
