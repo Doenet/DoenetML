@@ -687,7 +687,7 @@
             },
             "expectedFailures": {
                 "js": {
-                    "ref": "#3214",
+                    "ref": "#3218",
                     "reason": "the extend takes its source's default style 1, not the 3 of the group it sits in"
                 },
                 "cells": {
@@ -1218,6 +1218,24 @@
             "doenetML": "<section hide><text name=\"t\">a</text></section><text copy=\"$t\"/>",
             "expect": {
                 "shows": "a"
+            }
+        },
+        {
+            "principle": "INHERITANCE-1.7",
+            "name": "with no style on its source, a copy takes the container it sits in",
+            "doenetML": "<text name=\"t\">a</text><group styleNumber=\"3\"><text name=\"u\" copy=\"$t\"/></group><p>$u.styleNumber</p>",
+            "expect": {
+                "shows": "a a 3"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3218",
+                    "reason": "the copy takes its source's default style 1, not the 3 of the group it sits in"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "no styleNumber property: an error box"
+                }
             }
         },
         {

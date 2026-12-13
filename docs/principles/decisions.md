@@ -359,19 +359,7 @@ That needs checking.
 
 ## D11. When is a reference its value, and when is it the referent?
 
-**Open: #3209** (VALUES-1.1). Not decided; the question and its options are in the issue.
-
-**Today.** Hard-coded lists decide (VALUES-1.1):
-- only number, math, text and boolean values become value references;
-- graph, inputs and slider keep copies;
-- points always copy.
-
-`<collect>` finds `$n` in a `<p>` but not inside a `<math>`.
-
-**Recommendation.** One stated rule: "a reference is its value where its parent reads or draws a
-value, and the referent itself where its parent takes components". Under that rule `<collect>`
-never finds references, only the components they stand for, once each. Changes:
-`value_references.test.ts:987`, `drawn_value_references.test.ts:262`, `:293`.
+**Folded into VALUES-1.5 (what is written inside a value component, a display wrapper or an object made from its content is part of its value, and a collect doesn't find it; a reference follows the same rule, as the `extend` it means; a collect never looks into an attribute). Left: #3219.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D12. Iteration state belongs to iteration k
 
