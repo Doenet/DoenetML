@@ -10,10 +10,9 @@ vi.mock("hyperformula");
 
 /**
  * A `<list>` with no `type` and nothing written in it, written directly as
- * an item of a `<list>` or typed list, takes that list's type (D46 part 1
- * item 16's amendment, #2735), so that ACTIONS-1.4's idiom of appending to a list
- * of references works: through other such lists, math when every list in
- * the chain is so, never through a reference (TYPES-2.1), and not in other
+ * an item of a `<list>` or typed list, takes that list's type (LISTS-1.8,
+ * #2735), so that ACTIONS-1.4's idiom of appending to a list of references
+ * works: through other such lists, math when every list in the chain is so, never through a reference (TYPES-2.1), and not in other
  * surroundings.
  */
 describe("an empty <list> takes the type of the list it is in @group3", async () => {

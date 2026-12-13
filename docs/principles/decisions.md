@@ -310,43 +310,7 @@ internal id. Known violations: #2588.
 
 ## D46. What a type is for a list, sort, shuffle or repeat: values, objects and content (decided; Tier 1)
 
-**Partly folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content), REFERENCES-1.11 (part 2 item 1 as amended: an input written as a tag is shown where it is written, never a value), LISTS-2.5 (part 2: values, objects and content, with integer, number and math one type; a written input is no item; item 8's comparison of values, blanks last), TYPES-2.6 (item 8 and its amendment: plain text is maths unless `type` says otherwise, in the tags that compare or count too), LISTS-1.8 (part 1, items 1–5, 12 and 16: one `<list>`, its type decided at load, every list typed, how it shows, `<ol>` and `<ul>`, the hints), LISTS-1.7 (item 9: a math is one entry), LISTS-2.8 (item 11, as D83 revised it) and lists.md's Tier 3 note (items 6, 7, 10, 14 and 15: the typed tags' migration, how an entry reads its settings). Left: #2678, #2768.** The reasoning is in the issues and PRs that decided and did it.
-
-Every item is now in a principle (item 13, the hints' stage, goes with item 5). Kept partly folded until the citations of D46 across the repository (about 300, in code, tests, diagnostics and the cells core's docs) are rewritten to principle ids; item 8 stays below until then.
-
-8. **Pieces of text are math unless `type` says otherwise** (decided, option (a)): the rule a
-   `<repeat>`'s `for`, `<select>`'s and `<answer>`'s sugar use (D45 decision 7), so DoenetML keeps
-   one rule for values to show or compute with. `<list>1, 2, 3</list>` is a math list showing
-   `1, 2, 3`. Detecting numbers was rejected: numbers are floating point, so `1/3` would turn into
-   `0.3333…`, and the display would flip as a piece changed (`1/2, 3` showing `0.5, 3`, then
-   `1/2, 3, x`). `type="number"` asks for numbers.
-   **Amended December 2026, on review of #2758: the same for the tags that compare or count
-   items.** `<sort>`, `<shuffle>`, `<sortIndices>`, the counting operators (`<tally>`, …) and the
-   list-index operators (`<indexOf>`, `<argMin>`, `<argMax>`, `<searchSorted>`) read text pieces
-   as maths unless `type` says otherwise, replacing their own "numbers, else texts" reading
-   (`inferTypeFromStrings`). On `main` that reading made `<sort>10 9 x</sort>` the texts
-   `10, 9, x`, `<sort>(3,4) (1,2)</sort>` strings, and `<indexOf target="b">a b c</indexOf>` `0`
-   (the target a math, the items texts). As maths they are `9, 10, x`, tuples, and `2`; maths with
-   no numerical value are ordered by their text, so `<sort>b a c</sort>` is still `a, b, c`.
-   Words need `type="text"`, as in a `<list>` (`<sort>banana apple</sort>` as maths shows
-   `a p p l e`). The converter (#2457) writes `type="text"` where 0.7 read the pieces as texts.
-   **How maths compare** (decided December 2026, on review of #2765), pair by pair, for ordering
-   and equality alike, so no item changes how two others compare: two values that both have a
-   numerical value compare by value (a `<number>` and a `<math>` alike, D44: `1/2` equals `0.5`
-   and comes before `1`); when only one has, it comes first and they differ; when neither has,
-   they compare by their text, as the author sees it (not math-expressions' sort key, which
-   orders terms within an expression). Ties keep their written order. A tally's `categories`
-   keep the items' type. **A blank equals nothing** (VALUES-1.2), by text included, so two blanks
-   never match (`<indexOf target="x²">x² y</indexOf>` is `0`: `x²` doesn't parse, so both are
-   blanks); `matchBlanks` stays an `<answer>`'s own exception. **A value holding a blank goes
-   after every other value**, in the order written, in `<sort>`, `<sortIndices>`,
-   `<argMin>`/`<argMax>`, `<searchSorted>` and a tally's categories (`<sort>a+＿ b</sort>` is
-   `b, a + ＿`). **A blank takes no part in what `<argMin>`, `<argMax>` and `<searchSorted>` compute**
-   (decided December 2026, #2768 item 1): they skip blank items and `NaN`, as a `<searchSorted>`
-   target that takes no part in the ordering gives `0` (D66 decision 5); the position still
-   counts them (`<argMax>1 ＿ 3</argMax>` is `3`); with every item blank, the result is missing,
-   with an info while it lasts (DIAGNOSTICS-2.2). Blanks sorting last is a display order, kept by `<sort>`
-   and `<sortIndices>`. **Done by #2765**, the whole amendment (`inferTypeFromStrings` removed). Leftovers #2768 (a blank in `<argMin>`/`<argMax>`, an invalid `type` on `<indexOf>`, a copy changing a sort's `type`).
+**Folded into REPEATS-2.1 (in a repeat's `for`, several components held together are content), REFERENCES-1.11 (part 2 item 1 as amended: an input written as a tag is shown where it is written, never a value), LISTS-2.5 (part 2: values, objects and content, with integer, number and math one type; a written input is no item; item 8's comparison of values, blanks last), TYPES-2.6 (item 8 and its amendment: plain text is maths unless `type` says otherwise, in the tags that compare or count too), LISTS-1.8 (part 1, items 1–5, 12 and 16: one `<list>`, its type decided at load, every list typed, how it shows, `<ol>` and `<ul>`, the hints), LISTS-1.7 (item 9: a math is one entry), LISTS-2.8 (item 11, as D83 revised it) and lists.md's Tier 3 note (items 6, 7, 10, 14 and 15: the typed tags' migration, how an entry reads its settings). Left: #2678, #2768.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D47. Decisions from the review of #2571–#2576 (November 2026)
 

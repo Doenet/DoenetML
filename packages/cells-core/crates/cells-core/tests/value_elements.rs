@@ -162,7 +162,7 @@ fn an_inputs_element_child_binds_it() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A written input is never its value (D46 part 2 item 1): one inside
+/// A written input is never its value (REFERENCES-1.11): one inside
 /// math or a `<number>` stays refused, where its reference is its value.
 #[test]
 fn a_written_input_is_not_its_value() {

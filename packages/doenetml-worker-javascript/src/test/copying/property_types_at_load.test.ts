@@ -297,8 +297,7 @@ describe("Every property's type is decided at load (TYPES-1.1) @group4", () => {
 `);
             expect((await d.shown("p1")).text).eq("1, 2");
             // A math's category is a math, as the values are (LISTS-2.5: number and
-            // math are one type); text pieces with no `type` are maths (D46
-            // part 1 item 8).
+            // math are one type); text pieces with no `type` are maths (TYPES-2.6).
             expect((await d.shown("p2")).text).eq("1, 2");
             expect((await d.shown("p3")).text).eq("7, 8");
             const stateVariables = await d.core.returnAllStateVariables(

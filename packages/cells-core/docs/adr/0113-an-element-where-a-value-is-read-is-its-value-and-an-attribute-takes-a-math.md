@@ -72,7 +72,7 @@ Decided refusals that stay: no element-wise operation on lists (a
      `<mathList>` in a `<when>`) is refused, "a condition does not compare
      lists entry by entry", and so is `<hasSameFactoring>` in a `<when>`
      (`refuse_when_elements`).
-   - **A written input is never its value** (D46 part 2 item 1, REFERENCES-1.3):
+   - **A written input is never its value** (REFERENCES-1.11, REFERENCES-1.3):
      `<math><mathInput/>+1</math>` is refused, saying to write the input
      outside with a name and its reference here (`ComponentType::is_input`).
    - An element inside index brackets.

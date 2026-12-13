@@ -18,7 +18,7 @@
 
 use super::ComponentType;
 
-/// The three kinds of type (D46).
+/// The three kinds of type (LISTS-2.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TypeKind {
     /// A math, a number, an integer, a text or a boolean, or a type that
@@ -382,7 +382,7 @@ impl ComponentType {
         const POINT: &[Converts] = &[both(Vector), both(Math)];
         const VECTOR: &[Converts] = &[both(Point), both(Math)];
         match self {
-            // The five value types (D46), and REFERENCES-2.2's pairs among them: math,
+            // The five value types (LISTS-2.5), and REFERENCES-2.2's pairs among them: math,
             // number and text among each other, text from a boolean. A
             // boolean and a number, and a text and a boolean, are not a
             // pair (VALUES-1.4).
@@ -492,7 +492,7 @@ impl ComponentType {
             Document
             | Graph
             | P
-            // A list of components is content holding them (D46 part 2).
+            // A list of components is content holding them (LISTS-2.5).
             | ItemList
             | ShortDescription
             | Error

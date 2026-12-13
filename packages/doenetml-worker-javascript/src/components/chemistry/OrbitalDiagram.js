@@ -56,7 +56,7 @@ export default class OrbitalDiagram extends BlockComponent {
                         return { success: false };
                     }
 
-                    // a math `<list>` (D46 part 1 item 11), as the load
+                    // a math `<list>` (LISTS-2.8), as the load
                     // makes one (`listTypesAtLoad.ts`), which has run
                     return {
                         success: true,

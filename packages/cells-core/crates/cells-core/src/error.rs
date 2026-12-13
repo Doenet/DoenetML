@@ -14,7 +14,7 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (D46 part 1, item 6).
+    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
     #[error("<{tag}> is no longer a tag: write {written}")]
     RetiredListTag {
         /// The tag as written.

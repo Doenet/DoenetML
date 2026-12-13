@@ -916,8 +916,7 @@ describe("Lists held by what searches for them @group4", () => {
             expect(values.sp.targets).toEqual(["1", "2", "3"]);
             expect(values.ofOperator.targets).toEqual(["3", "1", "2"]);
             expect(values.asText.targets).toEqual(["b", "c"]);
-            // with no `type`, the targets are maths, as text pieces are (D46
-            // part 1 item 8)
+            // with no `type`, the targets are maths, as text pieces are (TYPES-2.6)
             expect(values.textAsMaths.targets).toEqual(["b", "c"]);
             expect(values.asMath.targets).toEqual(["x", "2"]);
             expect(values.ofLetters.targets).toEqual(["b", "c", "d"]);

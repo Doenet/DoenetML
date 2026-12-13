@@ -4,7 +4,7 @@
  * input="$l">` reads it. A list here is what is many things (LISTS-1.3): a
  * `<list>` or a typed list, a `<sequence>`, a `<collect>`, a `<sort>`, a
  * `<shuffle>`, a `<repeat>`, a chooser or sampler of several; and a property
- * holding several values (`$P.xs`), which is a list too (D46 part 1 item 3:
+ * holding several values (`$P.xs`), which is a list too (LISTS-1.8:
  * `<list extend="$P.xs"/>` is a list).
  *
  * A one-shown-thing (a `<conditionalContent>`, or a `<select>` or other

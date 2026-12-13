@@ -137,7 +137,7 @@ export class Placeholder extends Setup {
 
 export class Br extends InlineComponent {
     static componentType = "br";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {
@@ -147,7 +147,7 @@ export class Br extends InlineComponent {
 
 export class Hr extends BlockComponent {
     static componentType = "hr";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

@@ -1,6 +1,6 @@
 /**
  * A math is one value; several values are a list (option D, which amends
- * D46.9). Each `<math>` child of a list of maths or numbers (`<list>`,
+ * LISTS-1.7). Each `<math>` child of a list of maths or numbers (`<list>`,
  * `<mathList>`, `<numberList>` and the lists built on them) is one entry,
  * whatever its value, so a `<math>` written there with a comma outside
  * brackets (`<list><math>1, 2</math></list>`) would show several values as

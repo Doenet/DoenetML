@@ -12,7 +12,7 @@
  *   never from how many items it holds. A `<group>` is a wrapper, not a
  *   collection (LISTS-2.4), and a `<conditionalContent>`, or a chooser that
  *   picks one, stands for what it shows (CHOICES-1.8);
- * - **its items' kind and type** (D46 part 2): what each item is, as a
+ * - **its items' kind and type** (LISTS-2.5): what each item is, as a
  *   `<sort>` or `<shuffle>` reads it (LISTS-2.5: a list or collection in it is
  *   flattened, a wrapper of one stands for it, a wrapper of several is one
  *   item of content), from the item reader of `reorderedItemsAtLoad.ts`
@@ -168,7 +168,7 @@ export type CollectionDescription = {
     /** The tag of the collection it is written as, `undefined` if none. */
     tag: string | undefined;
     /**
-     * The one type its items are all of (D46 part 2: a value's type, an
+     * The one type its items are all of (LISTS-2.5: a value's type, an
      * object's tag, or `content`), when it is a collection whose items the
      * DoenetML gives as all of one type.
      */
@@ -249,7 +249,7 @@ export function collectionDescriber({
     }
 
     /**
-     * The one type the items of `node` are all of (D46 part 2), when it is
+     * The one type the items of `node` are all of (LISTS-2.5), when it is
      * a collection whose items the DoenetML gives, else `undefined`.
      */
     function itemTypeOf(node: SerializedComponent): string | undefined {

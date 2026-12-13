@@ -10,9 +10,9 @@ vi.mock("hyperformula");
 /**
  * A `<list>` of components with no typed list (D-B of PR 69): objects such
  * as `<atom>`s and `<line>`s, or content such as `<p>`s and groups kept whole
- * as records (D46 part 2). It stays a `<list>`, a collection (D46 part 1
- * item 1, LISTS-1.3, LISTS-2.3, LISTS-2.5), shown with commas between objects and one
- * item after another for content (item 12). Also the two hints of item 5,
+ * as records (LISTS-2.5). It stays a `<list>`, a collection (LISTS-1.8,
+ * LISTS-1.3, LISTS-2.3, LISTS-2.5), shown with commas between objects and one
+ * item after another for content (LISTS-1.8). Also LISTS-1.8's two hints,
  * for a list of maths written as text.
  */
 describe("list of objects or content tests @group3", async () => {

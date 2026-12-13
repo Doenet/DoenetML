@@ -32,7 +32,7 @@ export class M extends InlineComponent {
         });
     }
     static componentType = "m";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
     // Its children make one expression, so it counts as a value for what an
     // `extend` of it may be given (REFERENCES-1.9): `<m extend="$e">+1</m>`
@@ -484,7 +484,7 @@ export class M extends InlineComponent {
                 } catch (e) {
                     // LaTeX that isn't math (`\text{hi}`), read as math, as a
                     // `<math>` around the `<m>` reads it: a blank, said so,
-                    // so that the wrap D46 suggests doesn't fail silently.
+                    // so that the wrap LISTS-2.5 suggests doesn't fail silently.
                     // Reported while the LaTeX is what it is (B33), and an
                     // info when a value the reader can change decides it.
                     const latex = dependencyValues.latex.trim();

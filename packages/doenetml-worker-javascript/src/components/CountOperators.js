@@ -231,7 +231,7 @@ export class Tally extends CountingBaseListOperator {
         // Bare string children are a separate question with a separate answer:
         // they are read by the sugar below, from the attribute rather than
         // from this state variable, and when it is absent they are maths
-        // (D46 part 1 item 8). Writing `type` overrides that.
+        // (TYPES-2.6). Writing `type` overrides that.
         attributes.type = {
             ...returnListTypeAttribute(),
             description:
@@ -276,7 +276,7 @@ export class Tally extends CountingBaseListOperator {
         // through `parentStateVariable`, and falls back to text — the reading
         // that survives comparison against values of any type. Bare string
         // children resolve the *attribute*, in sugar, and fall back to maths
-        // (D46 part 1 item 8), so `<tally>1 2 10</tally>` counts three maths
+        // (TYPES-2.6), so `<tally>1 2 10</tally>` counts three maths
         // by their values, and `<tally type="text">a b</tally>` two words.
         //
         // Declaring text as the attribute's default would publish it to the
@@ -568,7 +568,7 @@ function comparableCategory(
     value.fromText = true;
 
     // The text of the math the category reads as, as a text piece among the
-    // values is read (D46 part 1 item 8), for a math value with no numerical
+    // values is read (TYPES-2.6), for a math value with no numerical
     // value: `x+1` is the math `x + 1`, `apple` the math `a p p l e`. Not
     // with a `type` written on the `<tally>`, which reads the categories
     // only as it says.

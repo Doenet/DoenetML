@@ -1,8 +1,8 @@
-# Plan: one `<list>` for every list (D46 part 1, NAMES-1.7, LISTS-1.7 to D85)
+# Plan: one `<list>` for every list (LISTS-1.8, NAMES-1.7, LISTS-1.7 to D85)
 
 Status: proposed 2026-12-02; steps 1 to 7 done (2026-12-03). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
-(`docs/principles/decisions.md`: D46 part 1 "One `<list>` for every list",
+(LISTS-1.8, one `<list>` for every list, and `docs/principles/decisions.md`'s
 NAMES-1.7, LISTS-1.7 to D85), which `main` implements from #2708 to #2755. Builds on
 ADR 0041 (every list is a sequence), ADR 0063 (a list over a math value
 is settled late), ADR 0076 (a type is what an author can name) and the
@@ -13,13 +13,13 @@ math entries plan (a `<math>` is always a math).
 - **One tag.** `<list>` replaces `<mathList>`, `<numberList>`,
   `<textList>`, `<booleanList>`, `<pointList>`, `<vectorList>`,
   `<intervalList>` and `<tupleList>` (a math list). The typed tags still
-  load on `main`; a converter removes them later (D46.6, stage 2).
+  load on `main`; a converter removes them later (LISTS-1.8; lists.md's Tier 3 note).
 - **Its entry type is decided at load:** from a literal `type` (`math`,
   `number`, `text`, `boolean`, `point`, `vector`, `interval`; another
   letter case applies with a warning; anything else is `doenet-e0099`
   and ignored), else from the components in it (`<list>$P $Q</list>` is a
   list of points, text beside them read as points), else math. An empty
-  untyped `<list>` written in a list takes that list's type (D46.16).
+  untyped `<list>` written in a list takes that list's type (LISTS-1.8).
   Kinds that don't match are `doenet-e0076`; an attribute of another
   type is `doenet-e0004`; `<list>` counts only with `numItems`.
 - **A math is one value (LISTS-1.7):** each math in a list is one entry,
@@ -31,8 +31,7 @@ math entries plan (a `<math>` is always a math).
 - **Brackets around a list are its items (LISTS-2.9):** `($l)` a tuple.
 - **A list is set as a whole (ACTIONS-1.4)**; one entry is one target.
 - **An answer's responses are a record reached by name (ANSWERS-1.2).**
-- **A `<list>` of objects or content is a collection of them** (D46
-  part 2, LISTS-2.8).
+- **A `<list>` of objects or content is a collection of them** (LISTS-2.5, LISTS-2.8).
 
 ## What the cells core does today (probed 2026-12-02)
 
@@ -69,7 +68,7 @@ Each step leaves the suite passing.
    `<tupleList>` is a math list (a second tag of `<mathList>`). Not yet:
    `<vectorList>` (no vector list in the core; `type="vector"` is
    unsupported), `$P.xs` (no such prop in the core).
-2. **A math is one entry (LISTS-1.7, D46.9).** A math child or a reference to a
+2. **A math is one entry (LISTS-1.7).** A math child or a reference to a
    math in a list is one entry: no merging, ADR 0063's over-a-math-value
    case retired (a list over a `<mathInput list>`'s value or a list prop
    stays). `doenet-e0098` for a `<math>` written in a list with a comma
@@ -100,7 +99,7 @@ Each step leaves the suite passing.
    for another reason first, so `w0213` has no document that reaches it
    yet.
 
-4. **Lists of objects and content** (D46 part 2, LISTS-2.8): a `<list>` of
+4. **Lists of objects and content** (LISTS-2.5, LISTS-2.8): a `<list>` of
    components with no typed list is a collection of them.
    **Done** (2026-12-02), in part. A `<list>` whose items have no typed
    list (lines, `<p>`s, a group kept whole, which counts as content)
@@ -206,7 +205,7 @@ Each step leaves the suite passing.
    over a value (ADR 0063). Every test, spec, golden document and fixture
    was rewritten to `<list>` (a `<mathList>` holding a boolean, a text or
    a number among its items now writes `type="math"`, since `<list>` types
-   itself by them, D46 part 1, item 2). The renderers still see the
+   itself by them, LISTS-1.8). The renderers still see the
    typed lists' names (`mathList`, …), which the contracts key on.
 
 ## Earlier open items, against the principles

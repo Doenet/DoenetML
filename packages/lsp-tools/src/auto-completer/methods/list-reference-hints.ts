@@ -18,7 +18,7 @@ import { codedLspDiagnostic } from "../../coded-lsp-diagnostic";
  * joins the entry it is written in rather than being an entry of its own.
  */
 const LIST_TAGS = new Set([
-    // of any type, decided at load (D46 part 1)
+    // of any type, decided at load (LISTS-1.8)
     "list",
     "mathList",
     "numberList",

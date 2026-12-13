@@ -1187,7 +1187,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
+    // A `<list>`'s entry type is decided from the DoenetML (LISTS-1.8), and
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
     // which see the typed list. First, so an answer's type reads it typed.

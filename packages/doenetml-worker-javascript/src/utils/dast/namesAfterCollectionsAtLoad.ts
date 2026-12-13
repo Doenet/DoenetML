@@ -189,7 +189,7 @@ export function checkNamesAfterCollectionsAtLoad({
     /**
      * The tag of the list a property of the component at `idx` named
      * `part` is, when it holds several values of one type (`$P.xs`, a list
-     * of maths, `$poly.vertices`, of points; D46 part 1 item 3), so that a
+     * of maths, `$poly.vertices`, of points; LISTS-1.8), so that a
      * name or property after it is the list's own (LISTS-2.3); `undefined`
      * otherwise, a composite's property included.
      */
@@ -1217,10 +1217,10 @@ export function checkNamesAfterCollectionsAtLoad({
         const path = fullPath.slice(at);
         const first = path[0];
         // A `<list>` (made the typed list of its type) counts its items only
-        // with `numItems` (D46 part 1 item 10): a count property of the
+        // with `numItems` (LISTS-1.8): a count property of the
         // typed tags names nothing after it.
-        // A property holding several values is a `<list>` (D46 part 1 item
-        // 3), as the messages name it.
+        // A property holding several values is a `<list>` (LISTS-1.8), as the
+        // messages name it.
         const writtenAs = ofProperty
             ? "list"
             : collectionNode?.componentType === collection
@@ -1231,7 +1231,7 @@ export function checkNamesAfterCollectionsAtLoad({
             COUNT_PROPERTIES_NOT_ON_LIST.includes(first.name);
         // A list a property makes has a list's own properties, `numItems`,
         // not its owner's settings (`$P.xs.hide` names nothing; #2794 item
-        // 2, LISTS-2.3, D46.3).
+        // 2, LISTS-2.3, LISTS-1.8).
         if (
             !countNotOnList &&
             (ofProperty

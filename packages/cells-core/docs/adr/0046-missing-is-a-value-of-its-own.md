@@ -40,7 +40,10 @@ chose the principles:
   shows nothing.
 - **NAMES-1.2 (Tier 1), VALUES-1.2.** An ambiguous or unknown name is a warning and a
   blank, not an error: components do not disappear because a reference
-  in them is wrong.
+  in them is wrong. (Changed 2026-12-13: the principle is now
+  DIAGNOSTICS-2.7, under which an ambiguous or unknown name is an error at
+  the reference, still a blank, and the component it is in still builds;
+  see the amendment above.)
 - **VALUES-2.3.** `NaN` is kept for a computation on present inputs that has no
   value. A number or a boolean cannot hold a blank, so one computed from a
   missing operand is missing (`<number>$nothing + 1</number>`,

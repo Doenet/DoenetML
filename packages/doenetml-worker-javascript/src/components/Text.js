@@ -35,7 +35,7 @@ export default class Text extends InlineComponent {
         });
     }
     static componentType = "text";
-    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {

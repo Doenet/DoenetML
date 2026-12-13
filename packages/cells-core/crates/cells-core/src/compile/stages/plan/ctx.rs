@@ -614,14 +614,13 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// A list of components' rows: its children as they stand, the
-    /// components written in it and the copies its references make (D46
-    /// part 2).
+    /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {
         self.p.component_rows(self.t, self.e);
     }
 
     /// The items of the list of components reference `p` names, each a
-    /// reference to it; none where it names no such list (D46 part 2).
+    /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
         self.p.item_refs(self.t, p)
     }
@@ -1028,7 +1027,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// How many items a list of components holds: its element and `$ref`
-    /// children (D46 part 2).
+    /// children (LISTS-2.5).
     pub(crate) fn item_count(&self) -> usize {
         self.p.rd.list_items(self.t, self.e).len()
     }

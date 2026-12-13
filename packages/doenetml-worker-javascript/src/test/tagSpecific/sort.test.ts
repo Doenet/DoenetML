@@ -855,10 +855,10 @@ describe("Sort tag tests @group4", async () => {
     });
 
     it("string children with no type are maths", async () => {
-        // Pieces of text are maths unless `type` says otherwise (D46 part 1
-        // item 8, amended December 2026), as in a `<list>`. These used to
-        // warn and sort nothing at all, and then were read as numbers when
-        // every piece named one, and as texts otherwise.
+        // Pieces of text are maths unless `type` says otherwise (TYPES-2.6), as
+        // in a `<list>`. These used to warn and sort nothing at all, and then
+        // were read as numbers when every piece named one, and as texts
+        // otherwise.
         for (const [children, sorted] of [
             ["d a b", "a, b, d"],
             ["10 2 1", "1, 2, 10"],

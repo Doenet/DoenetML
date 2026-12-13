@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<list>`, the one tag for a list (D46 part 1): its entry type is decided at
+ * `<list>`, the one tag for a list (LISTS-1.8): its entry type is decided at
  * load, and it is made the typed list of that type, so each behavior of the
  * typed lists is checked written as `<list>`.
  */
@@ -681,7 +681,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p")).eq("1, 2, 3, ＿");
     });
 
-    // D46 part 1 item 12: every `<list>` takes `asList`. Its default is set
+    // LISTS-1.8: every `<list>` takes `asList`. Its default is set
     // by kind: commas between inline items, none for content. Written
     // `false`, a list of values shows its entries one after another, as a
     // `<group>` does; the typed tags take it too.
@@ -757,7 +757,7 @@ describe("list tag tests @group3", async () => {
     });
 
     // LISTS-1.7 for a property: one holding several values (`$P.xs`) is a list
-    // (D46 part 1 item 3), so its items are the arguments, wherever it is
+    // (LISTS-1.8), so its items are the arguments, wherever it is
     // among them. A property of one value (`$P.x`, `$P.xs[1]`) is one.
     it("a property holding a list given to a function call gives its items as the arguments", async () => {
         const { textOf, diagnostics } = await load(`
