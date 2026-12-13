@@ -118,8 +118,8 @@ worse than a missed one.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence name="a" from="1" to="2" hide/><selectFromSequence name="b" from="1" to="2" exclude="$a" hide/><number>$a+$b</number>` | shows `3`, in every variant |
-| `<repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>` | shows `1 2 3` |
+| `<selectFromSequence name="a" from="1" to="2" hide/><selectFromSequence name="b" from="1" to="2" exclude="$a" hide/><number>$a+$b</number>` | shows `3`, in every variant; an info at the second tag that its variants may repeat (CHOICES-2.10) |
+| `<repeatForSequence from="1" to="3" indexName="i"><selectFromSequence from="$i" to="$i"/></repeatForSequence>` | shows `1 2 3`; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
 | `<graph><point name="P">(3,2)</point></graph><selectFromSequence from="1" to="$P.x"/>` | shows `[graph]` and a box; an error at `to="$P.x"` (today `e0070`) |
 | `<sampleRandomNumbers name="r" from="1" to="5" type="discreteUniform"/><selectFromSequence from="1" to="$r"/>` | shows `«r»` and a box; an error at `to="$r"`: "a sampler, which draws again" |
 
@@ -173,8 +173,8 @@ at load (CHOICES-2.5).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2 3`, in every variant |
-| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows a box; an error at the tag, in every variant |
+| `<selectFromSequence from="1" to="3" numToSelect="2" sort excludeCombinations="(1,2) (1,3) (2,1) (3,1)"/>` | shows `2 3`, in every variant; an info at the tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence from="2" to="400" step="2" numToSelect="2" coprime/>` | shows a box; an error at the tag, in every variant, and an info there that variants may repeat (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.5.
 
@@ -198,9 +198,9 @@ rounded up ends at `to` exactly.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence name="a" from="5" to="10"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | no diagnostic, in every variant |
+| `<selectFromSequence name="a" from="5" to="10"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | no error, in every variant; an info at the second tag that variants may repeat (CHOICES-2.10) |
 | `<repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i" numToSelect="3"/></repeatForSequence>` | an error at the `<selectFromSequence>` (today `e0073`: "when `$i` = 1, it has 1 value to select 3 from") |
-| `<repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i"/></repeatForSequence>` | no diagnostic |
+| `<repeatForSequence from="1" to="10" indexName="i"><selectFromSequence from="1" to="$i"/></repeatForSequence>` | no error; an info at the `<selectFromSequence>` that variants may repeat (CHOICES-2.10) |
 
 **Related.** CHOICES-1.2, CHOICES-2.6, CHOICES-2.7, DIAGNOSTICS-1.1.
 
@@ -230,7 +230,7 @@ as `selectWeight`, isn't held to this rule. The list of forms may grow.
 | Written | Result |
 |---|---|
 | `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a^2+5"/>` | shows `«a»` and a box; an error at `to="$a^2+5"` that quotes `$a^2` |
-| `<selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>` | shows `5 1 2 3 4 5`, with no diagnostic |
+| `<selectFromSequence name="a" from="3" to="3" hide/><number name="m">$a + 2</number><selectFromSequence from="1" to="$m" numToSelect="5" sort/>` | shows `5 1 2 3 4 5`; no error, and an info at the last tag that variants may repeat (CHOICES-2.10) |
 
 **Why.** A selection that can't be analysed can't be proven at load (CHOICES-2.5).
 
@@ -247,8 +247,8 @@ an error at a component on it, and the rest renders (DIAGNOSTICS-2.5).
 **Examples.**
 | Written | Result |
 |---|---|
-| `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1 2 3 3`, with no diagnostic |
-| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two boxes; an error at `$b` and at `$a` |
+| `<selectFromSequence from="1" to="$a" numToSelect="3" sort/><selectFromSequence name="a" from="3" to="3"/>` | shows `1 2 3 3`; no error, and an info at the first tag that variants may repeat (CHOICES-2.10) |
+| `<selectFromSequence name="a" from="1" to="$b"/><selectFromSequence name="b" from="1" to="$a"/>` | shows two boxes; an error at `$b` and at `$a`, and an info at the first tag that variants may repeat (CHOICES-2.10) |
 
 **Related.** CHOICES-2.5, DIAGNOSTICS-2.5, NAMES-1.7.
 
@@ -463,16 +463,21 @@ A selection whose options or parameters read another selection is counted with i
 variant is still a different combination. Where the combinations can't be counted, variants aren't
 claimed to be unique, and naming variants then needs `numVariants`.
 
+A selection whose parameter stops the count (a reference in `to`, `from`, `numToSelect` or
+`exclude`, `excludeCombinations`, `selectWeight`, `selectForVariants`) has an info at that
+selection, in plain words: some variants may repeat, quoting the parameter, with a link to the
+page on unique variants (DIAGNOSTICS-2.1).
+
 **Examples.**
 | Written | Result |
 |---|---|
-| `<variantControl variantNames="apple banana cherry"/><select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>` | shows `«v»`, with no diagnostic, in every variant |
+| `<variantControl variantNames="apple banana cherry"/><select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>` | shows `«v»`, with no error, in every variant; an info at the `<select>` that variants may repeat |
 
 **Related.** CHOICES-1.6, CHOICES-2.9.
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
-whose options depend on another selection claims more variants than it has). Open: #3215 (an info
-where unique variants can't be counted).
+whose options depend on another selection claims more variants than it has), #3222 (the info's
+wording and link).
 
 ---
 
