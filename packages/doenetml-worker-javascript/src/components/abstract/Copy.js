@@ -507,7 +507,7 @@ export default class Copy extends CompositeComponent {
                             // A property is not passed into a wrapper
                             // holding several components: the wrapper is
                             // kept, and the property names nothing there
-                            // (D41 decision 3, `wrapperOfSeveralBlank`).
+                            // (LISTS-2.4, `wrapperOfSeveralBlank`).
                             stopAtWrappersOfSeveral: Boolean(
                                 firstPropNameFromPath,
                             ),
@@ -830,7 +830,7 @@ export default class Copy extends CompositeComponent {
                     !stateValues.implicitProp &&
                     stateValues.unresolvedPath?.[0]?.name === "";
                 // A `<conditionalContent>` holds at most one item, the case it
-                // shows (D41): an index past it names nothing, rather than
+                // shows (LISTS-1.3): an index past it names nothing, rather than
                 // being passed to what that case holds (#2520 item 2, #2166).
                 const indexPastConditional =
                     indexPastComposite &&
@@ -889,7 +889,7 @@ export default class Copy extends CompositeComponent {
                                 publicStateVariablesOnly: true,
                                 useMappedVariableNames: true,
                                 // `$g.fixed` of a group of several is the
-                                // group's own (D41 decision 3).
+                                // group's own (LISTS-2.4).
                                 ownSettingsOfWrappersOfSeveral: true,
                                 // An index past the composite's items was
                                 // reported where the reference was resolved,
@@ -2037,7 +2037,7 @@ export default class Copy extends CompositeComponent {
         //   carry: only the composite's `hide` is read, not its `hidden`.
         // - A reference to part of the composite (`$r[1]`, `$s.t`) or to a
         //   property of it is not hidden by this, as an entry referenced on
-        //   its own is not hidden by its list's `hide` (D29 rule 4).
+        //   its own is not hidden by its list's `hide` (LISTS-1.5 rule 4).
         // - A named reference of the composite's own type (`<group
         //   name="g2" extend="$g"/>`) shadows the composite's `hide`, so
         //   `$g2` reads `g2`'s `hide` here and is hidden too.
@@ -4828,7 +4828,7 @@ async function diagnosticForUnusedIndex({
     // A property after an entry of a list that the entry's type does not
     // have (`$g[2].xs` of a `<mathList>`) names nothing, as the same property
     // of a component of that type does (`$w.xs` of a `<math>`,
-    // `doenet-w0104`), not an index left over (D59, Doenet/DoenetML#2699
+    // `doenet-w0104`), not an index left over (LISTS-2.3, Doenet/DoenetML#2699
     // item 6); so does one with more steps after it (`$pl[2].bad.latex`,
     // PROPERTIES-1.3).
     const entryType = sourceClass?.listEntryComponentType;
@@ -5037,7 +5037,7 @@ export async function replacementFromProp({
             // (`propertyCountVariables.ts`)
             isPropertyCountVariable(propName) ||
             // `$g.fixed` of a group of several is the group's own
-            // (`ownSettingOfWrapper`, D41 decision 3)
+            // (`ownSettingOfWrapper`, LISTS-2.4)
             (ownSettingOfWrapper(propName) === propName &&
                 isWrapperOfSeveral(target))
                 ? propName
@@ -5226,7 +5226,7 @@ export async function replacementFromProp({
             // is read a step at a time (`propertyChainReplacements`,
             // PROPERTIES-1.3).
             // One whose first step is a list (`$r[1].P.xs.text`, a list the
-            // load could not see, D59) is not a chain, and is reported as
+            // load could not see, LISTS-2.3) is not a chain, and is reported as
             // before.
             if (chainFirstStepNamesNoProperty) {
                 // reported below
@@ -5322,8 +5322,7 @@ export async function replacementFromProp({
         ) {
             // A wrapper holding several components is only a container: a
             // property after it names nothing, a blank for that item, with
-            // the warning `wrapperOfSeveralDiagnostics` reports (D41
-            // decision 3, LISTS-2.4).
+            // the warning `wrapperOfSeveralDiagnostics` reports (LISTS-2.4).
             // A property some of the options or cases of a `<select>` or
             // `<conditionalContent>` have and this one lacks gives a blank,
             // with the warning decided at load (D40 decision 5, #2452;
@@ -8437,7 +8436,7 @@ async function missingPropertyError({
 /**
  * The wrappers holding several components among the sources of the copy
  * `component` that a property was not found on ({@link isWrapperOfSeveral}):
- * a property is not passed into them (D41 decision 3).
+ * a property is not passed into them (LISTS-2.4).
  */
 async function wrapperSourcesOfSeveral(
     component,
@@ -8477,7 +8476,7 @@ async function wrapperSourcesOfSeveral(
  * two, `$s.x` of a pick holding two, `$cc.x` of the case shown holding two):
  * the property names nothing there (a blank, `replacementFromProp`), with
  * `doenet-w0193`, which says to name the component and reach it by its name
- * (D41 decision 3, LISTS-2.4). One for the reference, of the first such
+ * (LISTS-2.4). One for the reference, of the first such
  * wrapper.
  *
  * The level is decided as for `doenet-w0188` (DIAGNOSTICS-2.2): a warning when how
@@ -8500,7 +8499,7 @@ async function wrapperOfSeveralDiagnostics({
     if (
         severalAtLoad === "every" ||
         // a tag in error at load reports that error only, and one after a
-        // collection, which names nothing, its warning only (D59)
+        // collection, which names nothing, its warning only (LISTS-2.3)
         component.doenetAttributes?.typeChangeAtLoad?.code?.startsWith(
             "doenet-e",
         ) ||

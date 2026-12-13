@@ -1,6 +1,6 @@
 /**
  * `numItems`: the number of items an index selects among, a property of
- * every collection however it is built (LISTS-2.3, D41 decision 2). A
+ * every collection however it is built (LISTS-2.3). A
  * collection's own properties are a fixed set: `numItems` and the settings
  * every component has. They win over the items' properties of the same name.
  */
@@ -68,7 +68,7 @@ const attributeNamesNotPropertiesByClass = new WeakMap<any, Set<string>>();
 /**
  * The names, in lower case, of the state variables of a component of class
  * `componentClass` that are its attributes and so not properties an author
- * reads (D41 decision 2, LISTS-2.3): a collection's attributes are not
+ * reads (LISTS-2.3): a collection's attributes are not
  * properties, so that adding one never shadows the items' properties
  * (`$c.maxNumber` of a `<collect>` of points is each point's `maxNumber`,
  * which a point does not have). A class that is a collection says so with

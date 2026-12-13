@@ -44,7 +44,7 @@ component! {
     attributes {
         prefill: Content,
         bindValueTo: Ref,
-        // Its value a list of maths, decided at load (D81 item 3).
+        // Its value a list of maths, decided at load (LISTS-1.7).
         list: LiteralFlag,
         // `false` keeps the multi-letter symbols a student types whole: a
         // literal, read when what is typed is parsed (ADR 0098).

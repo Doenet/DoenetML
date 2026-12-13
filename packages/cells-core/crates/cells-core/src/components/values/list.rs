@@ -157,7 +157,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
-            // Any other tag of an object or of content (D83): a list of
+            // Any other tag of an object or of content (LISTS-2.8): a list of
             // those components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
                 Some(ty) => {
@@ -205,7 +205,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
-/// (D83): an object or content, not an input, a composite or a value.
+/// (LISTS-2.8): an object or content, not an input, a composite or a value.
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
     ty.response().is_none()

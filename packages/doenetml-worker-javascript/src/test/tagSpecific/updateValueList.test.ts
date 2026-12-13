@@ -675,7 +675,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
     <updateValue name="u" target="$pl.x" newValue="7" />
     <p name="p">$pl</p>
     `);
-            // names nothing, reported at load (D59, LISTS-2.3)
+            // names nothing, reported at load (LISTS-2.3)
             expect(diagnostics()).eqls([
                 { type: "warning", code: "doenet-w0200" },
             ]);

@@ -11,7 +11,7 @@ export default class ConditionalContent extends CompositeComponent {
     static componentType = "conditionalContent";
 
     // Not a collection (CHOICES-1.8), but, as for one, its attributes are not
-    // properties (D41 decision 2).
+    // properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     // An index reaches into what the shown case holds (CHOICES-1.8, LISTS-1.3).

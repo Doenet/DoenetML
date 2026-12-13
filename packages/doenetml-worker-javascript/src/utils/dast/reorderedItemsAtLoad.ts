@@ -1,6 +1,6 @@
 /**
  * The errors of a `<sort>`, `<sortIndices>` or `<shuffle>` whose items are
- * not of one type, decided when the document loads (LISTS-2.5, D41 decision 4,
+ * not of one type, decided when the document loads (LISTS-2.5,
  * DIAGNOSTICS-1.1):
  *
  * - `doenet-e0076`: items of more than one type, as a `<number>` and a
@@ -49,7 +49,7 @@
  * once. A `<sortIndices>`, which sorts as a `<sort>` does but is not a
  * composite, becomes that error itself.
  *
- * A `<repeat>`'s `for` holds one type too (REPEATS-2.1, D44), read as a
+ * A `<repeat>`'s `for` holds one type too (REPEATS-2.1, LISTS-2.5), read as a
  * `<shuffle>`'s children are: `doenet-e0081`, reported at the `for`, for
  * items of more than one type, or, with `type` written, an item of another
  * type than it says. The repeat is marked as a `<sort>` is, and shows the
@@ -82,7 +82,7 @@ import { propertyDifferingOnlyInCase, suggestionArgs } from "./nameCase";
  * components a `<collect>` of `first` collects, if known; or an empty list
  * of content (`"emptyContent"`, `tag` `list`, `count` 0: an empty
  * `<list type="content">`, or an empty `<list>` with no `type` written in
- * one), which is content where it is an item (D46 part 1 item 16, D83).
+ * one), which is content where it is an item (D46 part 1 item 16, LISTS-2.8).
  */
 type Item =
     | {
@@ -1269,7 +1269,7 @@ export function itemReader({
 
     /**
      * The object tag a `<list>`'s literal `type` names, when it has no typed
-     * list (`type="polygon"`, D83 item 2), else `undefined`.
+     * list (`type="polygon"`, LISTS-2.8), else `undefined`.
      */
     function writtenObjectTag(list: SerializedComponent): string | undefined {
         const attribute = attributeOf(list, "type");
@@ -1490,7 +1490,7 @@ export function itemReader({
                 return found;
             }
             // its items are of the type written, whatever their own tags
-            // (TYPES-2.1, D83 item 2): the items of `<list type="polygon">`
+            // (TYPES-2.1, LISTS-2.8): the items of `<list type="polygon">`
             // are polygons, a `<triangle>` among them
             return {
                 ...found,
@@ -2078,7 +2078,7 @@ export function itemReader({
 
     /**
      * The error of the `<repeat>` `repeat` whose `for` does not hold items
-     * of one type (REPEATS-2.1, D44): `doenet-e0081`, for items of more than
+     * of one type (REPEATS-2.1, LISTS-2.5): `doenet-e0081`, for items of more than
      * one type, or, with `type` written, an item of another type. Text
      * written in `for` is of the repeat's `type` (`math` if not written).
      * Only the types the DoenetML gives are compared (DIAGNOSTICS-1.1).
@@ -2126,7 +2126,7 @@ export function itemReader({
         }
         const [[, first], [, second]] = [...firstOfType.entries()];
         // Text beside a text is read as a math unless `type="text"` says
-        // otherwise (D44 decision 4).
+        // otherwise (REPEATS-2.1).
         const isPiece = (item: Item) =>
             item.kind === "one" && item.piece !== undefined;
         const suggestText =
@@ -2146,8 +2146,8 @@ export function itemReader({
 
     /**
      * The tag `$v` is, for `v` the `valueName` of the `<repeat>` `repeat`,
-     * decided from its `type` when written (D44 decision 4), else from its
-     * `for` (REPEATS-2.1, D44 decisions 2 and 3): the tag its
+     * decided from its `type` when written (REPEATS-2.1), else from its
+     * `for` (REPEATS-2.1, LISTS-2.5): the tag its
      * items share, or, for values of one type, the widest (integer, then
      * number, then math), and for objects of tags built on one, that one.
      * `undefined` when the DoenetML doesn't decide it: an item whose type
@@ -2165,7 +2165,7 @@ export function itemReader({
             // whatever `type` says
             return undefined;
         }
-        // `type`, when written, types every item (D44 decision 4), also
+        // `type`, when written, types every item (REPEATS-2.1), also
         // when the DoenetML doesn't give the items: a `<number>` item of
         // `type="math"` is a math
         const written = typeWrittenOn(repeat);
@@ -2179,7 +2179,7 @@ export function itemReader({
      * The tag the items `items`, all of one type (`typeOf`), share: the tag
      * of each, or, for values of tags built on one another, the widest
      * (integer, then number, then math), and for objects of tags built on
-     * one, that one (D44 decisions 2 and 3, D46: a `<number>` beside a
+     * one, that one (REPEATS-2.1, LISTS-2.5, D46: a `<number>` beside a
      * `<math>` is a math). `undefined` for items of several components or
      * content of several tags, or an item whose type isn't known.
      */

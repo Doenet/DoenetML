@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
 
 /**
- * A repeat's `for` holds one type, decided at load (REPEATS-2.1, D44, #2567):
+ * A repeat's `for` holds one type, decided at load (REPEATS-2.1, LISTS-2.5, #2567):
  *
  * - its items are read as a `<shuffle>`'s are (LISTS-2.5): a list or a
  *   collection is flattened, a wrapper of one component stands for it, and
@@ -25,7 +25,7 @@ const DIAG1 = { tags: principle("DIAGNOSTICS-2.1") };
  * - `$v` has the type of the items, so a tag made from it is checked at
  *   load (REFERENCES-2.2);
  * - a name after `$v` when the items hold several components names what
- *   every item declares by it, with one tag (D44 decision 6, CHOICES-1.5).
+ *   every item declares by it, with one tag (REPEATS-2.1, CHOICES-1.5).
  *
  * Each document is loaded with a repeat whose template is one value built
  * as a list and as a composite, and what an author sees must be the same
@@ -366,7 +366,7 @@ describe("a repeat's for holds one type @group4", () => {
         "a written type types every item: numbers of type math are maths, and maths of type number numbers (#2731 item 18)",
         { tags: principle("REPEATS-2.1", "LISTS-2.2") },
         async () => {
-            // D44 decision 4: `type`, when written, types every item, with
+            // REPEATS-2.1: `type`, when written, types every item, with
             // integer, number and math one type (decision 3)
             const doenetML = `<numberList name="nl">1 2</numberList><mathList name="ml">3 4</mathList>
 <repeat name="r1" for="$nl" type="math" valueName="v"><math name="m">$v</math></repeat>
@@ -414,7 +414,7 @@ describe("a repeat's for holds one type @group4", () => {
         "a written type types every item when the load can't read the `for` (#2781)",
         DIAG1,
         async () => {
-            // D44 decision 4: `type`, when written, types every item, so `$v`
+            // REPEATS-2.1: `type`, when written, types every item, so `$v`
             // has that type for every pass at load, not only the type check
             const { texts, errors, warnings } = await bothBuilds(
                 `<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/>

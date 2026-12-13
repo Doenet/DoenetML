@@ -140,8 +140,8 @@ describe("Collect, sort and shuffle of values @group4", async () => {
                 pt: "apple, fig",
                 pb: "true, false",
                 pi: "(1, 2)",
-                // in brackets, a list is its items (D82); outside them a type
-                // mismatch (D81 item 5)
+                // in brackets, a list is its items (LISTS-2.9); outside them a type
+                // mismatch (LISTS-1.7)
                 mathCm: "(x + 1, 3.14, (1, 2))",
                 mathCmPlus: "＿ + 1",
                 sumCn: "7.5",
@@ -773,16 +773,16 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
         });
 
-        // `$ct.hide` is the list's own; each entry's is its source's (D29).
-        // `$c.styleNumber` was each entry's (D41); a property after a
-        // collect is its own (D59), and a collect has no `styleNumber`, so
+        // `$ct.hide` is the list's own; each entry's is its source's (LISTS-1.5).
+        // `$c.styleNumber` was each entry's (LISTS-1.3); a property after a
+        // collect is its own (LISTS-2.3), and a collect has no `styleNumber`, so
         // it names nothing (`doenet-w0200`).
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "2 (1, 2) ＿ x",
             p2: "[b]",
             p3: "[] [b] false true",
             // the collect's `hide="false"` does not show an entry whose
-            // source is hidden (D29)
+            // source is hidden (LISTS-1.5)
             p4: "[b] []",
         });
     });
@@ -902,7 +902,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "[]",
             // a collect's `hide="false"` does not show an entry whose source
-            // is hidden, nor does a reference to that entry (D29)
+            // is hidden, nor does a reference to that entry (LISTS-1.5)
             p2: "[1, 5]",
             p3: "[1, 5]",
             p4: "[]",
@@ -998,7 +998,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             expect(await drawn(core, resolvePathToNodeIdx, "p5")).eqls([
                 displayX,
             ]);
-            // the inner collect's `hide="false"` does not show the hidden 9 (D29)
+            // the inner collect's `hide="false"` does not show the hidden 9 (LISTS-1.5)
             expect(await drawn(core, resolvePathToNodeIdx, "p6")).eqls([
                 black1,
                 green4,
@@ -1305,8 +1305,8 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         });
 
         await expectTexts(core, resolvePathToNodeIdx, {
-            // in brackets, a list is its items (D82); outside them a type
-            // mismatch (D81 item 5)
+            // in brackets, a list is its items (LISTS-2.9); outside them a type
+            // mismatch (LISTS-1.7)
             m: "(1, 2, 3)",
             m2: "＿ + 1",
             n: "4",
@@ -1439,7 +1439,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
             });
 
             // no limit unless given (a collect's `maxNumber` is an attribute, not
-            // a property, D41 decision 2)
+            // a property, LISTS-2.3)
             await expectTexts(core, resolvePathToNodeIdx, {
                 p: "[2] [1]",
                 p1: "123456789012345690000000, 0.0000000000000123",
@@ -2496,7 +2496,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         }
     });
 
-    it("updateValue writes a property of one entry; after the collect, it names nothing (D59)", async () => {
+    it("updateValue writes a property of one entry; after the collect, it names nothing (LISTS-2.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <group name="grp"><point name="p">(3,2)</point><point name="p2">(1,5)</point></group>
@@ -2507,8 +2507,8 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     `,
         });
 
-        // `$col.x` wrote every entry's x (D41); a property after a collect
-        // is its own (D59), so the target names nothing, reported at load
+        // `$col.x` wrote every entry's x (LISTS-1.3); a property after a collect
+        // is its own (LISTS-2.3), so the target names nothing, reported at load
         expect(
             core
                 .core!.diagnostics.filter(

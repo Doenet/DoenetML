@@ -8,7 +8,7 @@
 //! a shuffled entry lands on the operand it shows.
 //!
 //! A `<sort>`'s or `<shuffle>`'s operands have one type, decided at load
-//! (LISTS-2.5): numbers and maths (one type, D44), texts, booleans, or points
+//! (LISTS-2.5): numbers and maths (one type, LISTS-2.5), texts, booleans, or points
 //! and vectors. A mix is `doenet-e0076` (`one_type`). Bare text is split at
 //! spaces and read as `type` says (`number`, `math`, `text`, `boolean`),
 //! else as the type of the components beside it, else as numbers when
@@ -398,7 +398,7 @@ pub(crate) fn wire_order(ctx: &mut PlanCtx<'_, '_>, how: How, out: Out) -> Resul
 }
 
 /// The type a `<sort>` or `<shuffle>` compares by, for LISTS-2.5: a number
-/// and a math are one (D44), a point and a vector one (a vector is read
+/// and a math are one (LISTS-2.5), a point and a vector one (a vector is read
 /// by its displacement).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ItemType {

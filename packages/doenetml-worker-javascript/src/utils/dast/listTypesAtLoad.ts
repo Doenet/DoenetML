@@ -3,11 +3,11 @@
  * document loads (D46 part 1 item 2, TYPES-1.1), before the sugar, which
  * splits a list's text by its type:
  *
- * 1. a literal `type`, matched exactly (TYPES-2.5), naming (D83,
+ * 1. a literal `type`, matched exactly (TYPES-2.5), naming (LISTS-2.8,
  *    `listTypeNamed`) a value type (`math`, `number`, `text`, `boolean`),
  *    the tag of an object (`point`, `polygon`, `atom`), or `content`. A value
  *    type says how the entries are read and held: integer, number and math
- *    are one type (D44), so a `<number>` in a math list, or a `<math>` in a
+ *    are one type (LISTS-2.5), so a `<number>` in a math list, or a `<math>` in a
  *    number list (holding its numerical value), is no error. An object tag
  *    admits that tag and the tags built on it, by the tag written (TYPES-2.1):
  *    a list of `polygon`s takes a `<triangle>`, a list of `triangle`s no
@@ -71,7 +71,7 @@
  * is ignored: the type is decided from the items. So are `integer`,
  * suggesting `type="number"`, a content tag (`p`, `section`), suggesting
  * `type="content"`, and a tag that is neither a value type nor an object
- * (`group`, an input, a composite) (D83). `content` in another case is
+ * (`group`, an input, a composite) (LISTS-2.8). `content` in another case is
  * applied with `doenet-w0197`, as a tag in another case is before the
  * document loads (`valueNamesComponentType`). An `<li>` written
  * directly in a `<list>` is left out, with a warning suggesting `<ul>` or
@@ -80,7 +80,7 @@
  * A `<list>` of components with no typed list (objects such as `<atom>`s or
  * `<line>`s, content such as `<p>`s, or groups of several kept whole as
  * records), from its items or a `type` naming them (`type="atom"`,
- * `type="content"`, D83), stays a `<list>`, the collection `List.js` is
+ * `type="content"`, LISTS-2.8), stays a `<list>`, the collection `List.js` is
  * (D-B of PR 69). An empty one with such a `type` is of that type where it
  * is an item (`doenetAttributes.emptyCollectionOf`, D46 part 1 item 16).
  * Text beside its items only separates them (commas and blanks, left out);
@@ -163,7 +163,7 @@ export function decideListTypesAtLoad({
     const reader = description.reader;
     type Item = Parameters<typeof reader.typeOf>[0];
     /**
-     * A `type` naming an object with no typed list, or `content` (D83): the
+     * A `type` naming an object with no typed list, or `content` (LISTS-2.8): the
      * list stays a `<list>` of it, and admits only items of it.
      */
     type WrittenCollection = {
@@ -1203,7 +1203,7 @@ export function decideListTypesAtLoad({
 
     /**
      * Keep `list`, whose `type` names an object with no typed list or
-     * `content` (`written`, D83), a `<list>` of it (`decideCollection`):
+     * `content` (`written`, LISTS-2.8), a `<list>` of it (`decideCollection`):
      * an item it doesn't admit (`typed`, the items of a type known) is
      * `doenet-e0076`, as is text other than commas and blanks.
      */
@@ -1249,7 +1249,7 @@ export function decideListTypesAtLoad({
         mayWait: boolean,
     ): SerializedComponent[] | undefined {
         // a literal `type`, a tag name matched exactly (TYPES-2.5), naming a
-        // value type, an object tag or `content` (D83)
+        // value type, an object tag or `content` (LISTS-2.8)
         const typeAttribute = attributeOf(list, "type");
         let written: string | undefined;
         let writtenCollection: WrittenCollection | undefined;
@@ -1374,7 +1374,7 @@ export function decideListTypesAtLoad({
 
         let type: string | undefined;
         if (written !== undefined) {
-            // a number is a math (D44 decision 3)
+            // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
             const other = typed.find(({ key }) => key !== writtenKey);
             if (other) {

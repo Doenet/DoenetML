@@ -547,7 +547,7 @@ export function propertyTypeReader({
      * A `<tally>`'s `categories` (`CountOperators.js`): of its `type` when
      * they are written, else of the type of the values it counts: a number
      * when every value is a number by its tag, a math when they are numbers
-     * and maths, with at least one math (D44: number and math are one type;
+     * and maths, with at least one math (LISTS-2.5: number and math are one type;
      * text pieces with no `type` are maths, D46 part 1 item 8), and a text
      * otherwise, or with none.
      */
@@ -828,7 +828,7 @@ export function propertyTypeReader({
         }
         if (inherits(tag, LIST_INPUT)) {
             // a `<mathInput list>` is one response holding a list of maths
-            // (D81 item 3, ANSWERS-1.2)
+            // (LISTS-1.7, ANSWERS-1.2)
             return { type: "mathList", count: 1 };
         }
         const inputType = Object.entries(INPUT_RESPONSE_TYPES).find(([input]) =>
@@ -880,7 +880,7 @@ export function propertyTypeReader({
             return undefined;
         }
         // a value that is a list of entries (a `<mathInput list>`'s
-        // `items`) is one list, a `<list>` of their type (D81 item 3, ANSWERS-1.2)
+        // `items`) is one list, a `<list>` of their type (LISTS-1.7, ANSWERS-1.2)
         if (description.isArray && allClasses[`${declared}List`]) {
             return `${declared}List`;
         }

@@ -81,7 +81,7 @@ export default class List extends Shuffle {
             // a tag name, matched exactly (TYPES-2.5); one in another case is
             // given the tag's spelling, with a warning, for now
             valueNamesComponentType: true,
-            // a value type, an object tag or `content` (D83, `listTypeNamed`
+            // a value type, an object tag or `content` (LISTS-2.8, `listTypeNamed`
             // in `utils/listTypes.ts`), decided at load: the schema's values
             // are every one of them, and these are offered
             namesListType: true,

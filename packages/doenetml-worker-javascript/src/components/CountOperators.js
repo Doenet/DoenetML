@@ -369,7 +369,7 @@ export class Tally extends CountingBaseListOperator {
                     // with `categories` written, the type they are read as;
                     // else the type of the values: a number when every
                     // value is a number by its tag, a math when they are
-                    // numbers and maths (D44: one type), else a text.
+                    // numbers and maths (LISTS-2.5: one type), else a text.
                     propertyTypes: {
                         dependencyType: "doenetAttribute",
                         attributeName: "propertyTypes",

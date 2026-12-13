@@ -212,7 +212,7 @@ export default class Evaluate extends MathComponent {
                 }
 
                 // A function given another number of arguments than it takes
-                // is a blank (D81 item 5), with a warning, or an info when
+                // is a blank (LISTS-1.7), with a warning, or an info when
                 // what decides a count can change (DIAGNOSTICS-2.2, #2794 item 1).
                 const conditionDiagnostics = [];
                 const numInputs = functionComp.stateValues.numInputs;
@@ -622,7 +622,7 @@ function domainIsUnbounded(domain) {
 
 /**
  * The diagnostic for a function given `inputMaths.length` arguments where it
- * takes `numInputs` (`doenet-w0249`; D81 item 5, #2794 item 1): a warning when
+ * takes `numInputs` (`doenet-w0249`; LISTS-1.7, #2794 item 1): a warning when
  * the DoenetML decides both counts, an info when a value decides either
  * (DIAGNOSTICS-2.2).
  *

@@ -87,7 +87,7 @@ describe("A circular dependency at load becomes a located e0005 @group2", () => 
                 ],
                 // an iteration of a repeat whose iteration reads the number (was
                 // `$r.numIterations`, each iteration's, which names nothing since
-                // D59)
+                // LISTS-2.3)
                 [
                     `$r[1]
 <repeatForSequence name="r" to="2"><conditionalContent condition="$s.sectionNumber=1"><p>a</p></conditionalContent></repeatForSequence>

@@ -456,7 +456,7 @@ That is worth doing there, not retrofitting into the JavaScript core.
       descendants, including in what a copy among them copies. `<math name="go">` in one option
       and `<number name="go">` in another are two types;
     - a property is typed at load (TYPES-1.1; done by #2602 and #2603), and a repeat's
-      `valueName` has the one type of its `for`'s items (D44, #2600). Only a property whose type
+      `valueName` has the one type of its `for`'s items (REPEATS-2.1, #2600). Only a property whose type
       the DoenetML doesn't decide is TYPES-2.3's **`doenet-e0091`**, at the reference (#2642).
       `doenet-e0067` remains only for a composite holding such a reference (#2646).
   - a type that already is the tag written counts as that tag: an `<integer>` case and a

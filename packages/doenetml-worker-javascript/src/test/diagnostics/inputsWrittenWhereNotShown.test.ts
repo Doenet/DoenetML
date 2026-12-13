@@ -688,8 +688,8 @@ describe("inputs written where they are not shown @group4", async () => {
             const tags = ["sum", "tally", "math", "text", "label", "list"];
             const forms = ["$mi", "$g", `<group extend="$g"/>`];
             // a tally counts its items, written apart, without a comma
-            // and a math takes a list in brackets (D82): outside them it is a
-            // mismatch (D81 item 5)
+            // and a math takes a list in brackets (LISTS-2.9): outside them it is a
+            // mismatch (LISTS-1.7)
             const repeatForms = (tag: string) =>
                 tag === "tally"
                     ? ["$a $b", "$r"]

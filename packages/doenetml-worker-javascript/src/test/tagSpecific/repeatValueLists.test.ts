@@ -448,7 +448,7 @@ describe("Repeats whose template is one value @group4", () => {
                         component?.componentType === "_repeatValueList",
                 ).length,
             ).toBe(2);
-            // each iteration shows its `<functionIterates>`, a list (D41)
+            // each iteration shows its `<functionIterates>`, a list (LISTS-1.3)
             expect(texts.p.replace(/\s+/g, " ").trim()).toBe(
                 "(2, 2), (3, 4) 1, 2, 3, (3, 2), (4, 4) 2, 3, 4",
             );
@@ -1506,7 +1506,7 @@ describe("Repeats whose template is one value @group4", () => {
                     p: "NaN, NaN",
                     // a math is one value, one argument, at which a function of
                     // two variables has none (option D; a math written `2, 5` is
-                    // `doenet-e0098`, D81)
+                    // `doenet-e0098`, LISTS-1.7)
                     p2: "＿ + 1, ＿ + 2",
                     p3: "|＿| + ＿ + 1, |＿| + ＿ + 2",
                 });

@@ -14,8 +14,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<sort>` and `<shuffle>` take one type, decided at load (LISTS-2.5, D41
- * decision 4): a list or a collection among the children is flattened into
+ * `<sort>` and `<shuffle>` take one type, decided at load (LISTS-2.5): a list or a collection among the children is flattened into
  * its items; a wrapper (a `<group>`, an iteration, a pick) is not, and with
  * one component it stands for that component. Items of more than one type
  * are an error at load, and so is a `<sort>` of an item holding several
@@ -286,7 +285,7 @@ describe("sort and shuffle take one type @group4", () => {
                 names: ["p2", "p3", "p4", "p6", "p7"],
             });
             // (`<sort>$r.n</sort>`, which it also suggested, names nothing since
-            // D59: a name after a repeat is the repeat's own.)
+            // LISTS-2.3: a name after a repeat is the repeat's own.)
             expect(result.texts).eqls({
                 p2: "1, 2, 3",
                 p3: "4, 5",

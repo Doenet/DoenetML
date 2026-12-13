@@ -1,5 +1,5 @@
 /**
- * A list given to a function call gives its items as the arguments (D81):
+ * A list given to a function call gives its items as the arguments (LISTS-1.7):
  * `$$f($l)` is `$$f(2, 5)` for a list `l` of `2` and `5`, as `<evaluate
  * input="$l">` reads it. A list here is what is many things (LISTS-1.3): a
  * `<list>` or a typed list, a `<sequence>`, a `<collect>`, a `<sort>`, a
@@ -25,7 +25,7 @@
  * LISTS-2.4), an input or other value whose reference is its value (`$$f($s)`
  * of a `<slider>`). A reference that is an argument by itself to what isn't a value
  * a function takes (`$$f($c)` of a `<circle>`, a `<group>` of several,
- * which is a container and not spread, D81 item 5, or a
+ * which is a container and not spread, LISTS-1.7, or a
  * one-shown-thing that can show either, a case of several components
  * among them, a wrapper of several, LISTS-2.4) is a type mix too,
  * `doenet-w0203` at the reference, and a blank (#2731 items 19–21).
@@ -39,7 +39,7 @@
  *
  * A list whose items aren't values a function takes (`<circle>`s, `<p>`s,
  * a `<group>` of several: what the `<mathList>` takes neither as itself nor
- * through an adapter, D69) is a type mix (D47, D81 item 5): the argument is a
+ * through an adapter, D69) is a type mix (D47, LISTS-1.7): the argument is a
  * blank, with `doenet-w0203`, given as a function call's argument
  * (`$$f($cl)`) or in an `<evaluate>`'s `input` (`input="$cl"`). A list of
  * objects that stand in as a math (`<atom>`s, `<point>`s, `<line>`s) gives
@@ -441,7 +441,7 @@ export function spreadListArgumentsAtLoad({
             const notTaken = items.find((item) =>
                 item.kind === "several"
                     ? // several components are a container, not spread
-                      // (D81 item 5): a `<group>` of several, and a case or
+                      // (LISTS-1.7): a `<group>` of several, and a case or
                       // option of several, a wrapper of several (LISTS-2.4)
                       // as what a one-shown-thing shows. A list it shows is
                       // one item, a list, and spreads.

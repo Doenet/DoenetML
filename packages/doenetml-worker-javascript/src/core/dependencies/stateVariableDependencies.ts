@@ -251,8 +251,7 @@ export class StateVariableFromUnresolvedPathDependency extends Dependency {
 
         // A wrapper holding several components keeps as its own the
         // settings a composite keeps private (`$g.fixed` of a `<group>` of
-        // two is the group's), for a property is not passed into it (D41
-        // decision 3, `stopAtWrappersOfSeveral`).
+        // two is the group's), for a property is not passed into it (LISTS-2.4, `stopAtWrappersOfSeveral`).
         const ownSetting = this.definition.ownSettingsOfWrappersOfSeveral
             ? ownSettingOfWrapper(variableName)
             : undefined;

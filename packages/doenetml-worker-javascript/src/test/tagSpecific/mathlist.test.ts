@@ -839,7 +839,7 @@ describe("MathList tag tests @group3", async () => {
         { tags: ["internal"] },
         async () => {
             // a math whose value is a list is computed: a written one would be
-            // `doenet-e0098` (D81)
+            // `doenet-e0098` (LISTS-1.7)
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <convertSetToList name="m">{a,b,c,d,e}</convertSetToList>
@@ -1031,7 +1031,7 @@ describe("MathList tag tests @group3", async () => {
                 name: "ml2",
                 maths: ["x", "a", "b", "c", "y", "a", "b", "c"],
                 pName: "p2",
-                // the hidden child is not drawn, but keeps its place (D29)
+                // the hidden child is not drawn, but keeps its place (LISTS-1.5)
                 // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "x, a, b, c",
             });
@@ -1625,7 +1625,7 @@ describe("MathList tag tests @group3", async () => {
 
         const stateVariables = await core.returnAllStateVariables(false, true);
         // a math is one value, so a list in it outside brackets is a type
-        // mismatch, a blank (D81 item 5); in brackets it is its items (D82)
+        // mismatch, a blank (LISTS-1.7); in brackets it is its items (LISTS-2.9)
         expect(
             stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
                 .tree,
@@ -1723,7 +1723,7 @@ describe("MathList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pLatex")].stateValues
                 .text,
         ).eq("Latex: \\frac{x}{y}, a^{b}");
-        // A list's text and LaTeX are not properties of its own (D59):
+        // A list's text and LaTeX are not properties of its own (LISTS-2.3):
         // `$ml.text` and `$ml.latex` name nothing.
         expect(
             stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,

@@ -3654,8 +3654,7 @@ describe("Point tag tests @group4", async () => {
     // gap not so relevant any more with new sugar, but test still works
     it("sugar coords with defining gap", async () => {
         // A list written beside other values in a coordinate is a list in a
-        // math outside brackets, a type mismatch for every count (D81 item
-        // 5, PR F decisions of #2509): a blank with `doenet-w0203`, which
+        // math outside brackets, a type mismatch for every count (LISTS-1.7, PR F decisions of #2509): a blank with `doenet-w0203`, which
         // the number of its items doesn't change.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

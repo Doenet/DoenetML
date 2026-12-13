@@ -668,7 +668,7 @@ describe("Sort tag tests @group4", async () => {
         "texts, numbers and maths together are an error at load",
         { tags: principle("LISTS-2.5") },
         async () => {
-            // A `<sort>` takes items of one type (LISTS-2.5, D41): this used to sort
+            // A `<sort>` takes items of one type (LISTS-2.5): this used to sort
             // them all as text.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1505,7 +1505,7 @@ describe("Sort tag tests @group4", async () => {
         );
 
         // Each item by index: a property after the sort itself is the sort's
-        // own, so `$s.x` names nothing (D59).
+        // own, so `$s.x` names nothing (LISTS-2.3).
         it(
             "a prop reference follows the reorder",
             { tags: ["internal"] },
@@ -1913,7 +1913,7 @@ describe("Sort tag tests @group4", async () => {
         ).eq("[＿]");
         const warnings = getDiagnosticsByType(core).warnings;
         expect(warnings.map((w) => [w.code, w.message])).eqls([
-            // not a property of the sort's own, so it names nothing (D59)
+            // not a property of the sort's own, so it names nothing (LISTS-2.3)
             [
                 "doenet-w0200",
                 "`$s.sortByComponent` names nothing: a `<sort>` has no property `sortByComponent` of its own, and a property after it does not reach into its items. To read it from one item, give its index, such as `$s[1].sortByComponent`.",

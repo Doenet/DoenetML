@@ -23,7 +23,7 @@ Tags the core understands: `document`, `graph`, `point`, `number`,
 literal `type` — `math`, `number`, `text`, `boolean`, `point`, `interval`
 — else its items, else math, `docs/list-plan.md`; from text, references,
 element children and nested lists, literal `maxNumber`; a math one entry,
-D81; each entry a row, ADR 0041; a list of points extending one entry by
+LISTS-1.7; each entry a row, ADR 0041; a list of points extending one entry by
 an index, `extend="$l.points[$n]"`, a list of that point or of none, ADR
 0074; a list of objects or content, its items; the typed tags it replaced,
 `mathList` and the rest, are `doenet-e0002`), `p`, `setup`, `stickyGroup`, `mathInput`,

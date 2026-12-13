@@ -5,7 +5,7 @@ import type { ComponentInfoObjects } from "./componentInfoObjects";
  * the typed list class a `<list>` of that type is made
  * (`utils/dast/listTypesAtLoad.ts`): the value types and the objects
  * `point`, `vector` and `interval`. A `<list>` of any other object, or of
- * content, stays a `<list>` (`listTypeNamed`, D83).
+ * content, stays a `<list>` (`listTypeNamed`, LISTS-2.8).
  */
 export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
     math: "mathList",
@@ -18,8 +18,8 @@ export const LIST_TYPES: Readonly<Record<string, string>> = Object.freeze({
 });
 
 /**
- * The value types a `<list>`'s `type` names (D83 item 1): how its entries are
- * read and held. Integer, number and math are one type (D44 decision 3), so
+ * The value types a `<list>`'s `type` names (LISTS-2.8): how its entries are
+ * read and held. Integer, number and math are one type (LISTS-2.5), so
  * there is no `integer`.
  */
 export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
@@ -29,7 +29,7 @@ export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
     "boolean",
 ]);
 
-/** What a `<list>`'s `type` names (D83), by `listTypeNamed`. */
+/** What a `<list>`'s `type` names (LISTS-2.8), by `listTypeNamed`. */
 export type ListTypeNamed =
     /** a value type, `LIST_VALUE_TYPES` */
     | { kind: "value"; type: string }
@@ -44,7 +44,7 @@ export type ListTypeNamed =
     | { kind: "none"; suggestion?: "number" | "content" };
 
 /**
- * What `type`, written on a `<list>` (matched exactly, TYPES-2.5), names (D83):
+ * What `type`, written on a `<list>` (matched exactly, TYPES-2.5), names (LISTS-2.8):
  * 1. a value type: `math`, `number`, `text` or `boolean`; `integer` is no
  *    type of list, suggesting `number`;
  * 2. an object tag (D46 part 2: neither a value nor content, nor a

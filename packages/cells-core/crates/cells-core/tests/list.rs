@@ -125,7 +125,7 @@ fn a_whole_write_of_another_count_warns() {
 }
 
 /// A `<mathInput list>` is a list of maths a `<list>` takes the items of
-/// (D81 item 3), and bound to a list writes it as a whole, or bound to one
+/// (LISTS-1.7), and bound to a list writes it as a whole, or bound to one
 /// math sees a list of one (INTERACTION-1.7, ACTIONS-1.4). Typing a list
 /// is parsed for the input, which a spec's request is not, so it stays
 /// here.

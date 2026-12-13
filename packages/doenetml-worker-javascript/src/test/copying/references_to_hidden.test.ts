@@ -13,7 +13,7 @@ vi.mock("hyperformula");
  * ancestor or a `<setup>` does not carry, and a reference that writes `hide`
  * itself is hidden or shown as it says. A reference to part of a hidden
  * component (`$r[1]`, `$s.t`) or to a property of it is not hidden by the
- * component's `hide` (D29 rule 4, PROPERTIES-1.1).
+ * component's `hide` (LISTS-1.5 rule 4, PROPERTIES-1.1).
  */
 describe("A reference to a hidden component @group3", async () => {
     async function textsOf(
@@ -205,7 +205,7 @@ describe("A reference to a hidden component @group3", async () => {
     );
 
     // A bare reference to an input or an answer is its value (REFERENCES-1.3), a
-    // property, and is shown (PROPERTIES-1.1, D29 rule 4); an `extend` of the input
+    // property, and is shown (PROPERTIES-1.1, LISTS-1.5 rule 4); an `extend` of the input
     // is the input again, and is hidden with it (D65, #2750 item 8).
     it(
         "a bare reference to a hidden input or answer is shown, and an extend of the input is hidden",

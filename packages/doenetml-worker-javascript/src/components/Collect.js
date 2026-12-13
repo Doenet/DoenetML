@@ -28,7 +28,7 @@ function collectedKey(collected) {
 export default class Collect extends CompositeComponent {
     static componentType = "collect";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     static componentDocs = {
@@ -496,7 +496,7 @@ export default class Collect extends CompositeComponent {
             },
         };
 
-        // The number of items, what it collects (LISTS-2.3, D41 decision 2).
+        // The number of items, what it collects (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "collectedComponents",
         });
@@ -660,7 +660,7 @@ export default class Collect extends CompositeComponent {
 
         // The `<collect>`'s `styleNumber` fills in for a component that
         // sets none; it does not override one the component sets
-        // (D29's container model, INHERITANCE-1.5).
+        // (LISTS-1.5's container model, INHERITANCE-1.5).
         const collectedAttributes =
             component.attributes.styleNumber &&
             (await collectedSetsStyle(
@@ -994,7 +994,7 @@ export default class Collect extends CompositeComponent {
 
 /**
  * Whether what a `<collect>` collects sets its own style, which the
- * collect's `styleNumber` then does not override (D29's container model,
+ * collect's `styleNumber` then does not override (LISTS-1.5's container model,
  * INHERITANCE-1.5).
  *
  * An entry of a list (`listInd`) sets one when its source or its list does

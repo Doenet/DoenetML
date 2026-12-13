@@ -437,7 +437,7 @@ describe("every author tag has a kind (D46) @group4", () => {
     });
 
     it(
-        "a list's type names a value type, an object tag or content, by these kinds (D83)",
+        "a list's type names a value type, an object tag or content, by these kinds (LISTS-2.8)",
         { tags: ["internal"] },
         () => {
             const named = (tag: string) =>

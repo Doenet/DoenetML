@@ -142,7 +142,7 @@ describe("generated schema top-level elements", () => {
         expect(ulMarker.suggestedValuesOnly).toBeUndefined();
     });
 
-    it("a list's type takes the value types, content and object tags, offering a few (D83)", () => {
+    it("a list's type takes the value types, content and object tags, offering a few (LISTS-2.8)", () => {
         const schema = getSchema();
         const list = schema.elements.find((element) => element.name === "list");
         const type = list?.attributes.find(

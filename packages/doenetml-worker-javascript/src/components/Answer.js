@@ -745,7 +745,7 @@ export default class Answer extends InlineComponent {
         };
 
         // Set by `answerTypesAtLoad.ts`, not by authors: the answer compares
-        // a list of maths (D81 item 4, Doenet/DoenetML#2710), decided from
+        // a list of maths (ANSWERS-1.8, Doenet/DoenetML#2710), decided from
         // the DoenetML when it loads (TYPES-2.1), so the input its sugar adds
         // is a `<mathInput list>`, and an award's plain text with a comma
         // outside brackets is a `<mathList>` (`Award.js`).
@@ -1034,7 +1034,7 @@ export default class Answer extends InlineComponent {
                 foundText = false,
                 foundBoolean = false;
             // a list of maths or numbers compared: the input added takes a
-            // list (`<mathInput list>`, D81 items 3 and 4), as a plain one
+            // list (`<mathInput list>`, LISTS-1.7, ANSWERS-1.8), as a plain one
             // takes one value. Decided at load for the answer's content and
             // awards as written (`_listAnswer`, `answerTypesAtLoad.ts`, which
             // an `<answer copy>` copies); a `<mathList>` or `<numberList>`
