@@ -14,7 +14,7 @@ import { holdsNaN, isMissingInput } from "../../utils/missing";
  * `children` (which a write through the operator addresses). A missing
  * operand (`valueMissing`: a value reference with nothing to read, such as
  * `$l[$i]` with `$i` past the end of the list, or a missing component) is a
- * blank, as it is in a `<math>` (D37): `<sum>$l[$i] 5</sum>` is `＿ + 5`,
+ * blank, as it is in a `<math>` (VALUES-2.3): `<sum>$l[$i] 5</sum>` is `＿ + 5`,
  * not 5, and `<count>$l[$i] 5</count>` is 2.
  */
 function operandChildren(children) {
@@ -100,7 +100,7 @@ export default class MathOperator extends MathComponent {
                 group: "maths",
                 // `_missing`: a bare reference to one thing that names
                 // nothing (`$nothing`), a blank operand (`operandChildren`,
-                // D37), as `<math extend="$nothing"/>` is
+                // REFERENCES-1.1), as `<math extend="$nothing"/>` is
                 componentTypes: ["math", "_missing"],
             },
             {

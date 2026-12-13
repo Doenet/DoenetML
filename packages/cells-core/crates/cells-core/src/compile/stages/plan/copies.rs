@@ -777,7 +777,7 @@ mod tests {
     fn a_flag_is_the_elements_else_its_referents_else_the_default() {
         let mut doc = load(document([
             // A flag bound to a boolean (one bound to a number is a type
-            // mix, D47).
+            // mix, VALUES-1.4).
             el("booleanInput").name("v").attr("prefill", "true"),
             el("testShape").name("plain"),
             el("testShape").name("s").flag("hide"),

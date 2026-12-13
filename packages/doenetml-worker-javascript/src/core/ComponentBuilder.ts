@@ -949,7 +949,7 @@ export async function createChildrenThenComponent({
                     !newComponent.doenetAttributes.missingWhileEntryEmpty
                 ) {
                     // A property of a component that can be missing for a
-                    // while is missing while it is (D37):
+                    // while is missing while it is (REFERENCES-1.1):
                     // `<number extend="$n.value"/>` of
                     // `<number name="n">$l[$i]</number>`. So is one that
                     // holds `null` for no value, while it does, though it had

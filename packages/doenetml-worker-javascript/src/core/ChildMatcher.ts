@@ -1242,7 +1242,7 @@ export async function substituteAdapter({
             valueAdapter !== undefined
                 ? `${originalChild.stateId}@@value`
                 : `${originalChild.stateId}@@adapt${adapterIndUsed}`;
-        // An adapter of a missing component is missing too (D37): what a
+        // An adapter of a missing component is missing too (VALUES-1.2): what a
         // `<p>` draws of a missing `<point>` is its missing `<coords>`.
         if (originalChild.isMissing) {
             newSerializedChild.doenetAttributes = {

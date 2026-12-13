@@ -2094,7 +2094,7 @@ export function referencesToUndecidedTypes({
             // responses, as a bare `$a` does, and needs their type
             // (`readsImplicitProp` in `typeChangeAtLoad.ts`). One made from
             // a `<choiceInput>` is checked by what its choices hold there,
-            // and made from its value as it runs (D4).
+            // and made from its value as it runs (REFERENCES-2.2).
             return undefined;
         }
         const property = propertyTypeOf({

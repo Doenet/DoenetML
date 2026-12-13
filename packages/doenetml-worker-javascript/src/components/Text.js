@@ -115,7 +115,7 @@ export default class Text extends InlineComponent {
                     "_singleCharacterInline",
                     "_inlineRenderInlineChildren",
                     // a bare reference to one thing that names nothing
-                    // (`$nothing`), which reads as a blank (D37)
+                    // (`$nothing`), which reads as a blank (VALUES-1.2)
                     "_missing",
                 ],
             },
@@ -178,7 +178,7 @@ export default class Text extends InlineComponent {
                     dependencyType: "child",
                     childGroups: ["textLike"],
                     // a missing child reads as a blank (`textFromComponent`,
-                    // D37); like any child, whether or not it is hidden, as
+                    // VALUES-1.2); like any child, whether or not it is hidden, as
                     // a `<text>` reads its children's values and ignores
                     // their `hide`
                     variableNames: ["text", "valueMissing"],

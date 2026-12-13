@@ -332,7 +332,7 @@ function blankPropertyValue(componentType: string | undefined) {
         case "integer":
             return NaN;
         case "text":
-            // a missing text shows as a blank (D37)
+            // a missing text shows as a blank (VALUES-1.2)
             return "＿";
         case "latex":
             return "＿";

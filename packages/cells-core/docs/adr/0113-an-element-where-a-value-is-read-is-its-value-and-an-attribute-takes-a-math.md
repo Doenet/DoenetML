@@ -18,8 +18,7 @@ Two user decisions of sweep 7:
   entry (ADR 0041 decision 9). The user chose the upstream principles:
   VALUES-1.1 (a reference where a value is read acts as that value written
   there), VALUES-2.2 (`<math><number hide>5</number>+1</math>` is `5 + 1`),
-  PLACEMENT-1.1 (a composite disappears inside a typed container) and D47 items
-  4 and 5 (`<math><boolean>true</boolean>+1</math>` is `<math>$b+1</math>`,
+  PLACEMENT-1.1 (a composite disappears inside a typed container) and VALUES-1.4 (`<math><boolean>true</boolean>+1</math>` is `<math>$b+1</math>`,
   a blank with `w0203`).
 - **An attribute that takes a number or a boolean takes a math** (ATTRIBUTES-1.1 to
   ATTRIBUTES-1.3). `xMin="$a+1"`, `hide="!$h"`, `credit="$$f($x)"`,

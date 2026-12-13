@@ -423,7 +423,7 @@ impl Record {
             return Some(self);
         }
         self.children.content = match kind {
-            // Math read from source nodes (an `<angle>`'s measure, D69):
+            // Math read from source nodes (an `<angle>`'s measure, REFERENCES-2.2):
             // the `$x` the extend wrote, as if written in it.
             ChildrenKind::Math if node != NodeId::NONE => Content::Math(Box::new([node])),
             ChildrenKind::List => Content::List(vec![ListPiece::Reference(p)]),
@@ -1100,7 +1100,7 @@ impl Reader<'_> {
 
     /// `source`, a reference given to attribute `decl`, where its type fits
     /// what the attribute wants; else the missing value, with a type-mix
-    /// warning where it is written (D47, ADR 0076 §4): `hide="$n"` of a
+    /// warning where it is written (VALUES-1.4, ADR 0076 §4): `hide="$n"` of a
     /// number.
     fn fitted(&self, ar: &mut Arenas, t: TemplateId, decl: &AttrDecl, source: Source) -> Source {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {

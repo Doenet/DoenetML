@@ -391,7 +391,7 @@ describe("list tag tests @group3", async () => {
     });
 
     it(
-        "children in an extend of a list of values are entries after its source's (D71 item 8)",
+        "children in an extend of a list of values are entries after its source's (REFERENCES-1.9)",
         { tags: ["internal"] },
         async () => {
             const { component, diagnostics } = await load(`

@@ -52,7 +52,7 @@ export default class BooleanOperator extends BooleanComponent {
             {
                 group: "booleans",
                 // `_missing`: a bare reference to one thing that names
-                // nothing (`$nothing`), a blank operand (D37), as
+                // nothing (`$nothing`), a blank operand (REFERENCES-1.1), as
                 // `<boolean extend="$nothing"/>` is
                 componentTypes: ["boolean", "_missing"],
             },

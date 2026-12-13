@@ -35,7 +35,7 @@ export class M extends InlineComponent {
     // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
     static isContent = true;
     // Its children make one expression, so it counts as a value for what an
-    // `extend` of it may be given (D71 decision 7): `<m extend="$e">+1</m>`
+    // `extend` of it may be given (REFERENCES-1.9): `<m extend="$e">+1</m>`
     // is an error suggesting `<m>$e+1</m>` (`extendErrorsAtLoad.ts`).
     static extendTakesNoContent = true;
 
@@ -527,7 +527,7 @@ export class M extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this
-     * doesn't stand in as (D69, `valuePropertyFor`): its math.
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`): its math.
      */
     static valueProperties = { number: "math" };
 

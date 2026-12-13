@@ -7566,7 +7566,7 @@ describe("Point tag tests @group4", async () => {
         // The child `(3,4)` is sugar for `xs="3 4"`, also on a `copy`,
         // which it takes precedence over the source with (#2395), whether
         // the source wrote its coordinates as a child or as `xs`. On an
-        // `extend` it is an error at load (D71): an extend of a point is
+        // `extend` it is an error at load (REFERENCES-1.9): an extend of a point is
         // the same point, and can't be given more. A written `xs` comes
         // before the content (D67), so `plain`'s content isn't used, with a
         // warning.

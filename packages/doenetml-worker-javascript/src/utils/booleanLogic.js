@@ -446,8 +446,7 @@ export function evaluateLogic({
             }
         } else if (typeof logicTree === "number") {
             // A number where logic is wanted (`<boolean>not 1</boolean>`,
-            // `hide="1"`) is a type mix, a blank in its place (D47 decision
-            // 4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
+            // `hide="1"`) is a type mix, a blank in its place (VALUES-1.4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
             // is not true (VALUES-1.3): `not 1` is `true`, `1 or true` `true`.
             return 0;
         }

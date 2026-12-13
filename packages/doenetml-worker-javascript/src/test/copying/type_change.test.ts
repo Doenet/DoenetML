@@ -154,7 +154,7 @@ describe("A copy of a <sort> reads the text written in it as its own type (#2414
     });
 });
 
-describe("A reference written as a different tag is allowed only between related types (D26) @group4", () => {
+describe("A reference written as a different tag is allowed only between related types (REFERENCES-2.2) @group4", () => {
     const SOURCES = `
 <setup>
   <text name="t5">5</text>
@@ -286,7 +286,7 @@ describe("A reference written as a different tag is allowed only between related
             for (const name of names) {
                 expect(shown[name], name).eq("");
             }
-            // A group holding nothing is no error: the math is missing (D37).
+            // A group holding nothing is no error: the math is missing (VALUES-1.2).
             expect(shown.mathFromEmptyGroup).eq("＿");
 
             // The error is shown in place of the reference.
@@ -439,7 +439,7 @@ describe("A reference written as a different tag is allowed only between related
         expect(typeChangeDiagnostics()).eqls([
             {
                 // a tag that makes its content itself is made only from a
-                // reference that always names the same written tag (D78.1)
+                // reference that always names the same written tag (REFERENCES-2.2)
                 code: "doenet-e0071",
                 type: "error",
                 line: 9,
@@ -506,7 +506,7 @@ describe("A reference written as a different tag is allowed only between related
         ]);
     });
 
-    it("a math's value that does not allow the type is an info, and the tag is missing (D37)", async () => {
+    it("a math's value that does not allow the type is an info, and the tag is missing (VALUES-1.2)", async () => {
         const { texts, typeChangeDiagnostics } = await setup(`
 <math name="m">x+1</math><text name="t">x+1</text>
 <mathInput name="mi" prefill="x"/>
@@ -557,7 +557,7 @@ describe("A reference written as a different tag is allowed only between related
         // What a list stands for can change without the composite holding
         // it making new replacements, so it is left as it was: here it
         // shows its one entry. A `<repeatForSequence>` can hold any number
-        // of components, so an iteration holding one is an error (D36).
+        // of components, so an iteration holding one is an error (REFERENCES-2.2).
         const { texts, typeChangeDiagnostics } = await setup(`
 <group name="g"><mathList>7</mathList></group>
 <repeat name="rep" for="1 2" valueName="v"><repeatForSequence length="$v"><math>1</math></repeatForSequence></repeat>
@@ -658,7 +658,7 @@ describe("A reference written as a different tag is allowed only between related
     it("a copy of the content holding a point made from a math is missing while it is", async () => {
         // The copy of the content (`<p extend>`, `$h`, an extend of `h`) is
         // made from what the point is: missing while the value is not a
-        // tuple (D37). An empty point made by the copy of the content itself
+        // tuple (VALUES-1.2). An empty point made by the copy of the content itself
         // once took the index of the point when the value became a tuple
         // ("Found a duplicate componentIdx").
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
@@ -706,7 +706,7 @@ describe("A reference written as a different tag is allowed only between related
         ).eq(true);
     });
 
-    it("a group holding a reference holds what it names, decided when the document loads (D36)", async () => {
+    it("a group holding a reference holds what it names, decided when the document loads (REFERENCES-2.2)", async () => {
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
             await setup(`
 <mathInput name="n" prefill="1"/>
@@ -745,7 +745,7 @@ describe("A reference written as a different tag is allowed only between related
         expect(await texts(["p1"])).eqls({ p1: "8" });
     });
 
-    it("a group holding an extend written as a tag holds that tag, whatever the value it is made from (D36)", async () => {
+    it("a group holding an extend written as a tag holds that tag, whatever the value it is made from (REFERENCES-2.2)", async () => {
         // `a2` always holds one point, whatever the value of the math in
         // `a1`, so a text or a boolean made from it is an error.
         const { texts, typeChangeDiagnostics } = await setup(`
@@ -764,7 +764,7 @@ describe("A reference written as a different tag is allowed only between related
     });
 
     it(
-        "a group holding a reference to a conditionalContent with no else is missing while no case is true (D37)",
+        "a group holding a reference to a conditionalContent with no else is missing while no case is true (VALUES-1.2)",
         { tags: ["internal"] },
         async () => {
             // What `$cc` holds is the active case, which is nothing while no
@@ -829,7 +829,7 @@ describe("A reference written as a different tag is allowed only between related
 
     it("an extend of a group holding an extend follows it when what it holds changes", async () => {
         // `g0` and `h0` each always hold one component of one type, so each
-        // is allowed (D36) and made from what it holds now: the math from
+        // is allowed (REFERENCES-2.2) and made from what it holds now: the math from
         // the text `a`.
         const { core, resolvePathToNodeIdx, texts, typeChangeDiagnostics } =
             await setup(`
@@ -870,7 +870,7 @@ describe("A reference written as a different tag is allowed only between related
 `);
         // `g` holds two components, `h` a conditionalContent with no
         // else, and `r` is a repeat, all decided when the document loads
-        // (D36); `k` and `l`, each made from a copy of the other, are a
+        // (REFERENCES-2.2); `k` and `l`, each made from a copy of the other, are a
         // circular dependency.
         expect(await texts(["p1", "p2", "p3", "p4", "p5"])).eqls({
             p1: "a",
@@ -1038,7 +1038,7 @@ describe("A reference written as a different tag is allowed only between related
     );
 
     it("a boolean is not made from an interval, or a list of them, which are maths", async () => {
-        // D47 decision 4: a math is not true or false
+        // VALUES-1.4: a math is not true or false
         const { texts, typeChangeDiagnostics } = await setup(`
 <mathInput name="mi" prefill="x"/>
 <intervalList name="il"><interval>$mi</interval></intervalList>
@@ -1099,7 +1099,7 @@ describe("A reference written as a different tag is allowed only between related
     });
 
     it("a boolean is not made from a math, whatever its value", async () => {
-        // D47 decision 4: a number or a math is not true or false. A
+        // VALUES-1.4: a number or a math is not true or false. A
         // comparison (`$half != 0`) decides a boolean from it.
         const { texts, typeChangeDiagnostics } = await setup(`
 <math name="half">1/2</math>
@@ -1191,8 +1191,8 @@ describe("A related type is made from the value of what is referenced, not from 
     it("a value type from an input, and the value types from one another", async () => {
         // Each was the tag's default before #2440, most with the source put
         // in as a child it can't hold (`doenet-w0107`). A boolean is not a
-        // number or a math (D47 decision 3): an error, which suggests
-        // `<number convertBoolean>`. A text is not a boolean either (D68).
+        // number or a math (VALUES-1.4): an error, which suggests
+        // `<number convertBoolean>`. A text is not a boolean either (REFERENCES-2.2).
         const { texts, typeChangeDiagnostics } = await setup(`
 <mathInput name="mi" prefill="(1,2)"/>
 <mathInput name="mi2" prefill="2"/>

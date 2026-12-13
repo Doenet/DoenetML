@@ -7,6 +7,7 @@ import {
     updateBooleanInputValue,
     updateMathInputValue,
 } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -200,7 +201,7 @@ describe("Click target tests @group1", async () => {
 
     it(
         "a bare reference to a click target is a click target, but an extension is not",
-        { tags: ["internal"] },
+        { tags: [...principle("REFERENCES-2.3"), "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

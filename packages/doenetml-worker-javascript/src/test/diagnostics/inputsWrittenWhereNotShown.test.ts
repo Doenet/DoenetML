@@ -90,7 +90,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in a list operator or a collect is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { textOf } = await expectErrors([
                 {
@@ -132,7 +132,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in a row or column of a matrix is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             await expectErrors([
                 {
@@ -160,7 +160,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in a value, an operator or a graphical object is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             await expectErrors([
                 { tag: "math" },
@@ -203,7 +203,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in a label, title, short description or a choice of an inline choice input is an error",
-        { tags: principle("REFERENCES-1.3", "LISTS-2.4") },
+        { tags: principle("REFERENCES-1.11", "LISTS-2.4") },
         async () => {
             await expectErrors([
                 { tag: "label", doenetML: `<label><mathInput/></label>` },
@@ -264,7 +264,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a choice of a choice input shown as a list may hold an input, which works",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // the user's decision: shown there, so allowed; also with
             // `inline="false"`, in an `<answer>`, and a copy not writing
@@ -338,7 +338,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a choice input's or an answer's inline is literal: a reference there is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // REFERENCES-1.3 (8612a0a): a dropdown or a list of choices is part of what
             // the input is; `doenet-e0090`, alone, also with an input in a
@@ -365,7 +365,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input as the one component of a wrapper there is the same error",
-        { tags: principle("REFERENCES-1.3", "LISTS-2.4") },
+        { tags: principle("REFERENCES-1.11", "LISTS-2.4") },
         async () => {
             const { textOf } = await expectErrors([
                 {
@@ -392,7 +392,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input in a ref's link text, at any depth, is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // a `<ref>`'s children are the text of its link, clicked as a
             // whole, as a `<label>`'s name what it labels
@@ -445,7 +445,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an inline copy or extend of a choice input: an input in a choice it adds is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // its `inline` is decided at load: its own, else its source's (the
             // attribute is copied), else an `<answer>` holding it
@@ -553,7 +553,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an inline copy or extend of a choice input whose source's choice holds an input is an error at the copy",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const source = `<choiceInput name="ci"><choice>x</choice><choice><mathInput/></choice></choiceInput>
     <answer name="a0"><choiceInput><choice credit="1">x</choice><choice><textInput/></choice></choiceInput></answer>`;
@@ -615,7 +615,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a copy whose source is a name in an iteration of a repeat is read from the template",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const repeat = `<repeat name="r" for="1 2" valueName="v"><choiceInput name="c" inline><choice>x</choice><choice>y</choice></choiceInput><group name="g"><mathInput prefill="$v"/></group></repeat>`;
             for (const [written, tag] of [
@@ -651,7 +651,7 @@ describe("inputs written where they are not shown @group4", async () => {
         "a choice input or other input made from an answer is e0065, with no e0100 for a choice it adds, and the document runs",
         { tags: principle("REFERENCES-2.2") },
         async () => {
-            // REFERENCES-2.2: an input is no answer, so it can't be made from one (D77);
+            // REFERENCES-2.2: an input is no answer, so it can't be made from one (REFERENCES-2.2);
             // it is not inline by the answer's `inline`, so a choice it adds
             // is no more said of
             const answer = `<answer name="a0" inline><choiceInput><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>
@@ -1103,7 +1103,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in a mathInput, matrixInput or textInput, which read their children as their value, is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             await expectErrors(
                 [
@@ -1164,7 +1164,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a copy of something holding an input pastes a new input: the error in a tag that doesn't show its children",
-        { tags: principle("COPIES-1.1", "REFERENCES-1.3") },
+        { tags: principle("COPIES-1.1", "REFERENCES-1.11") },
         async () => {
             // COPIES-1.1: `copy` is the source's DoenetML pasted in place, so the
             // source's input is a new input written there
@@ -1275,7 +1275,7 @@ describe("inputs written where they are not shown @group4", async () => {
             expect((await sv("t1")).stateValues.value).eq("7");
             expect((await sv("t2")).stateValues.value).eq("8");
             expect((await sv("l1")).componentType).not.eq("_error");
-            // a copy of another tag is made from the input's value (D26, REFERENCES-2.2;
+            // a copy of another tag is made from the input's value (REFERENCES-2.2;
             // LISTS-2.4 for a group of one), not pasted
             expect(
                 (await sv("pt")).stateValues.xs.map((x: any) => x.tree),
@@ -1286,7 +1286,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input in a tag that shows its children, or in a setup, is no error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <setup><mathInput name="m" prefill="7"/></setup>
@@ -1326,7 +1326,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input in a setup is no error: \$mi is its value, and extends show it, tied together",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<setup><mathInput name="mi" prefill="1"/></setup>
@@ -1384,7 +1384,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input at any depth in a tag that doesn't show its children is an error",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // REFERENCES-1.3 (98b44b0): a wrapper of several, a `<p>` or a `<module>`
             // under such a tag isn't shown either; the nearest such tag is named
@@ -1449,7 +1449,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a shuffle or list of content shows groups holding inputs, which work",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1502,7 +1502,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a wrapper of several in a tag that shows its children, or its items, may hold an input, but not in a math in a setup",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             // a `<list>`, `<sort>` or `<shuffle>` shows an item that is content
             // (D46 part 1 item 12, REFERENCES-1.3 98b44b0)
@@ -1527,7 +1527,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a setup holding a tag that doesn't show its children still errs there",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <setup><math name="m"><mathInput/></math></setup>
@@ -1542,7 +1542,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "an input written in an extend is its own error, not also children written in an extend (DIAGNOSTICS-2.4)",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { diagnostics } = await load(`
     <math name="m0">1</math>
@@ -1560,7 +1560,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "children in an extend beside an input there suggest a form without the input",
-        { tags: principle("REFERENCES-1.3") },
+        { tags: principle("REFERENCES-1.11") },
         async () => {
             const { diagnostics } = await load(`
     <math name="m0">1</math>
@@ -1578,7 +1578,7 @@ describe("inputs written where they are not shown @group4", async () => {
 
     it(
         "a reference to, or a repeat over, a tag made an error this way runs",
-        { tags: principle("REFERENCES-1.3", "DIAGNOSTICS-2.5") },
+        { tags: principle("REFERENCES-1.11", "DIAGNOSTICS-2.5") },
         async () => {
             const { textOf, diagnostics } = await load(`
     <tally name="t1"><mathInput/> 3</tally>

@@ -12,12 +12,12 @@ vi.mock("hyperformula");
 
 /**
  * The leftovers of #2705 (#2707, PR 80 of #2509): the tags whose copies add
- * children (`holdsItems`, D78 decision 2, the lists too, D71 item 8), a
+ * children (`holdsItems`, COPIES-1.10, the lists too), a
  * child a copy doesn't take (DIAGNOSTICS-2.1), a name among the entries a list copy
  * has from its source, an entry of
  * a list copy reading an earlier one (NAMES-1.7), a composite written in a value
- * tag (D69), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
- * a text holding LaTeX (D78 decision 3, VALUES-1.2).
+ * tag (REFERENCES-2.2), a `NaN` written back to a text (INTERACTION-1.1), and an angle made from
+ * a text holding LaTeX (REFERENCES-2.2, VALUES-1.2).
  */
 async function load(doenetML: string) {
     let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
@@ -82,7 +82,7 @@ async function load(doenetML: string) {
     };
 }
 
-describe("A tag holding a set of like things adds children on a copy (D78 decision 2, #2707 item 1) @group4", () => {
+describe("A tag holding a set of like things adds children on a copy (COPIES-1.10, #2707 item 1) @group4", () => {
     it(
         "the tags are marked with holdsItems, which the copy rule reads",
         { tags: ["internal"] },
@@ -186,7 +186,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
     );
 
     it(
-        "a list copy given entries adds them after its source's, unlinked (D71 item 8)",
+        "a list copy given entries adds them after its source's, unlinked (COPIES-1.10)",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -294,7 +294,7 @@ describe("A tag holding a set of like things adds children on a copy (D78 decisi
 });
 
 describe(
-    "A child a copy doesn't take is left out (D78 decision 2, DIAGNOSTICS-2.1, #2707 item 2) @group4",
+    "A child a copy doesn't take is left out (COPIES-1.10, DIAGNOSTICS-2.1, #2707 item 2) @group4",
     { tags: principle("DIAGNOSTICS-2.1") },
     () => {
         it("a <point> or a <circle> on a copy of a <number>", async () => {
@@ -606,11 +606,10 @@ describe(
  * A copy of a list given only one child, against a list holding a
  * reference to the source and that child (`<mathList>$src child</mathList>`):
  * the copy has the same entries, its source's and then what the list takes
- * of the child (an entry, a blank, or none), as lists are `holdsItems` (D71
- * item 8, D78 decision 2). Each child is written in the list and named by a
+ * of the child (an entry, a blank, or none), as lists are `holdsItems` (COPIES-1.10). Each child is written in the list and named by a
  * reference (`$r_point`).
  */
-describe("A copy of a list adds what the list written alone takes (D71 item 8, D78 decision 2, #2707 item 2) @group4", () => {
+describe("A copy of a list adds what the list written alone takes (COPIES-1.10, #2707 item 2) @group4", () => {
     const sources: Record<string, string> = {
         mathList: "1 2",
         numberList: "1 2",
@@ -733,7 +732,7 @@ describe("A copy of a list adds what the list written alone takes (D71 item 8, D
     });
 });
 
-describe("A name among the entries a list copy has from its source names them (D71 item 8, #2707 item 3) @group4", () => {
+describe("A name among the entries a list copy has from its source names them (COPIES-1.10, #2707 item 3) @group4", () => {
     it(
         "on a copy given entries, bare and as a tag, and through a copy of one",
         { tags: ["internal"] },
@@ -813,7 +812,7 @@ describe("An entry of a list copy given entries reads an earlier one (NAMES-1.7,
     });
 });
 
-describe("A list's extend given children is its source's entries, shared, then its own (D71 item 8) @group4", () => {
+describe("A list's extend given children is its source's entries, shared, then its own (REFERENCES-1.9) @group4", () => {
     const maths = async (d: any, name: string) =>
         (await d.stateValue(name, "maths")).map((m: any) => m.tree);
 
@@ -943,7 +942,7 @@ describe("A list's extend given children is its source's entries, shared, then i
 `);
             // as in `<mathList>$l <label>L</label></mathList>`: left out with
             // a warning; a `<textList>` reads it as an entry's text (it was
-            // `e0057`, D71 item 8 over item 5 for a list)
+            // `e0057`, REFERENCES-1.9 over item 5 for a list)
             expect(d.diagnostics()).eqls([
                 "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<label>`",
                 "doenet-w0107: Invalid children for `<mathList>`: Found invalid children: `<shortDescription>`",
@@ -955,7 +954,7 @@ describe("A list's extend given children is its source's entries, shared, then i
     );
 });
 
-describe("A list made from any collection may add entries (D71 item 8) @group4", () => {
+describe("A list made from any collection may add entries (REFERENCES-1.9) @group4", () => {
     it(
         "of a <sequence>, a <sort>, a <shuffle>, a <collect>, a <repeat> and a property of several values",
         { tags: ["internal"] },
@@ -1017,7 +1016,7 @@ describe("A list made from any collection may add entries (D71 item 8) @group4",
     });
 });
 
-describe("A composite written in a value tag is judged as a stand-in (D69, #2707 item 5) @group4", () => {
+describe("A composite written in a value tag is judged as a stand-in (REFERENCES-2.2, #2707 item 5) @group4", () => {
     it(
         "a <line> a <conditionalContent> shows in a <number> is a blank, with a warning naming the slope",
         { tags: ["internal"] },
@@ -1088,7 +1087,7 @@ describe(
     },
 );
 
-describe("An angle (D78 decision 3, VALUES-1.2, #2707 item 7) @group4", () => {
+describe("An angle (REFERENCES-2.2, VALUES-1.2, #2707 item 7) @group4", () => {
     it(
         "made from a text holding LaTeX without isLatex is what a math made from it is, missing with an info",
         { tags: principle("VALUES-1.2") },

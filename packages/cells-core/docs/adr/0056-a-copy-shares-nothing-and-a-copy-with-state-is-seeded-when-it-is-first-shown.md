@@ -23,7 +23,7 @@ The principles define two unlinked copies (COPIES-1.1 to COPIES-1.3, Tier 1):
   that snapshot through a reload, even when x changes after.
 
 Both cut the link to x in both directions. Attributes written on the copy
-override x's, and children written inside it are appended (COPIES-1.1, D4). A
+override x's, and children written inside it are appended (COPIES-1.1, COPIES-1.10). A
 reference whose referent is inside the copied part names the copy's
 counterpart; one whose referent is outside keeps it and stays live (COPIES-1.4,
 COPIES-1.6). Names inside are private, reached through the copy's name

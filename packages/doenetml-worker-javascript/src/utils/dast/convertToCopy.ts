@@ -618,7 +618,7 @@ export function convertRefsToCopies({
 
         if (wrappingComponent) {
             // The entries written on a `copy` of a list are added after the
-            // source's (D71 item 8, D78 decision 2: lists are `holdsItems`),
+            // source's (COPIES-1.10: lists are `holdsItems`),
             // so the `_copy` the list is made with gives all of its source's
             // entries, and the list takes what it is given as it takes what
             // is written in it alone.

@@ -323,7 +323,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
                 p7: "2, 1",
                 p8: "1",
                 // text that does not parse is a blank, as the piece is, and
-                // a blank equals nothing (D37)
+                // a blank equals nothing (VALUES-1.2)
                 p9: "0",
             },
         );
@@ -361,7 +361,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         }
     });
 
-    it("a blank equals nothing, another blank and itself included (D37)", async () => {
+    it("a blank equals nothing, another blank and itself included (VALUES-1.2)", async () => {
         // A math holding a blank (`＿`, text that does not parse such as
         // `x²`, a blank among other terms) is never equal to anything, as
         // `<math>` compares without `matchBlanks`. It is in no category, and

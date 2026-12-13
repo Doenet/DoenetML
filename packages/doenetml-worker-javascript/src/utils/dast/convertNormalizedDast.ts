@@ -279,7 +279,7 @@ function unresolvedReferenceError(
  * Whether a reference the resolver could not resolve, which it marked
  * `doenet-w0104`, may still name something as far as the load check can
  * tell (DIAGNOSTICS-2.7), so that it stays the warning, a blank in its place
- * (D37). The resolver gives `doenet-w0104` too when an index passes, through
+ * (VALUES-1.2). The resolver gives `doenet-w0104` too when an index passes, through
  * a group of one, to a reference whose tag it can't tell (`$g[1]` of `<group
  * name="g">$x</group>` while `$x` names nothing, or names `$g[1]` again):
  * the first name names something, and what the index reaches is not decided
@@ -375,7 +375,7 @@ export async function normalizedDastToSerializedComponents(
     /**
      * The placeholders made for a reference in an `extend` or `copy`
      * attribute that names nothing, or more than one thing: the tag is then
-     * missing (D37), whatever it adds. The placeholder is replaced by the
+     * missing (REFERENCES-1.1), whatever it adds. The placeholder is replaced by the
      * missing tag (`missingTag`). With the error for the reference, when it
      * is one (DIAGNOSTICS-2.7, `unresolvedReferenceError`), which is shown beside the
      * missing tag (`showReferenceErrorsAtLoad`); with nothing, when it may
@@ -787,7 +787,7 @@ export async function normalizedDastToSerializedComponents(
                     }
                     if (inPlaceOfTag) {
                         // The tag, with what its `extend` or `copy` names
-                        // unresolved, is missing (D37), under its own index
+                        // unresolved, is missing (VALUES-1.2), under its own index
                         // and name, so a reference to it reads as missing,
                         // and the error, if it is one, is shown beside it
                         // (DIAGNOSTICS-2.7, `showReferenceErrorsAtLoad`).
@@ -934,7 +934,7 @@ export async function normalizedDastToSerializedComponents(
                                 );
                             }
 
-                            // A blank, as `<T extend="$l[5]"/>` is (D37,
+                            // A blank, as `<T extend="$l[5]"/>` is (REFERENCES-1.1,
                             // `Copy.js`), so what holds it is made. When the
                             // reference is an error, it is shown where what
                             // holds the blank can show one
@@ -1214,7 +1214,7 @@ export async function normalizedDastToSerializedComponents(
     // A property holding a list given to a function call (`$$f($P.xs)`)
     // gives its items as the arguments (LISTS-1.7). After the `<list>`s are
     // typed, which the types of properties read.
-    // A list whose items a function doesn't take is a type mix there (D47).
+    // A list whose items a function doesn't take is a type mix there (VALUES-1.4).
     diagnostics.push(
         ...spreadListArgumentsAtLoad({
             serializedComponents: expandedRoot,
@@ -1395,7 +1395,7 @@ export async function normalizedDastToSerializedComponents(
 
     // After sugar, which makes an `<else>` a `<case>`, and before the list
     // forms and value references, so that what a reference written as a tag
-    // is of is read as the author wrote it (D36, `typeChangeAtLoad.ts`).
+    // is of is read as the author wrote it (REFERENCES-2.2, `typeChangeAtLoad.ts`).
     // First among them: a name or a property after a collection is the
     // collection's own, so anything else after one names nothing (LISTS-2.3,
     // `doenet-w0200`, `namesAfterCollectionsAtLoad.ts`), with the
@@ -1635,7 +1635,7 @@ export async function normalizedDastToSerializedComponents(
 
     // A boolean where a number or a math is wanted, or a number where a
     // boolean is, is a type mix: a warning at load and a blank in its place
-    // (D47 decisions 3 and 4). So is a text ordered against a number, which
+    // (VALUES-1.4). So is a text ordered against a number, which
     // is only warned of (VALUES-1.4). After sugar, which wraps a `<number>`'s
     // several children in a `<math>`, and before the list forms and value
     // references, while each reference is still a `_copy`.
@@ -1650,7 +1650,7 @@ export async function normalizedDastToSerializedComponents(
 
     // A math is one value (LISTS-1.7), so a list in a `<math>` outside brackets
     // (`<math>$l + 1</math>`, a bare `<math>$l</math>`) is a type mismatch:
-    // a warning at load and a blank in its place (D47, LISTS-1.7). After
+    // a warning at load and a blank in its place (VALUES-1.4, LISTS-1.7). After
     // the boolean check, which leaves a list of booleans its blank, and
     // before the list forms and value references, while each reference is
     // still a `_copy`.
@@ -1674,7 +1674,7 @@ export async function normalizedDastToSerializedComponents(
 
     // The errors of an extend that would change what it extends are decided
     // by what is written, so they are marked on it and reported now,
-    // wherever the extend is (D32, DIAGNOSTICS-1.1). After the list forms, so that
+    // wherever the extend is (REFERENCES-1.9, DIAGNOSTICS-1.1). After the list forms, so that
     // the tag extended is the one the extend's replacement has, and after
     // the type check, whose error the extend shows first.
     diagnostics.push(
@@ -2058,8 +2058,7 @@ function authorGivenName(component: SerializedComponent): string | undefined {
  * or `copyWithState`, whether or not what it references is found. A document's
  * variants are decided before anything in it is made, so before what the
  * attribute references could be read: a `<variantControl>` must be written
- * out, and one made from another is an error at load (`doenet-e0088`, D47
- * decision 1).
+ * out, and one made from another is an error at load (`doenet-e0088`, CHOICES-2.9).
  */
 export function variantControlMadeFrom(
     component: UnflattenedComponent,
@@ -2431,7 +2430,7 @@ export function expandAllUnflattenedAttributes({
                 // A blank number (`<variantControl numVariants="">`) is
                 // ignored, with an error at the attribute, rather than read
                 // as 0 or made an error that replaces the component: these
-                // never stop the document (D47 decision 1).
+                // never stop the document (CHOICES-2.9).
                 if (
                     (attrDef.createPrimitiveOfType === "number" ||
                         attrDef.createPrimitiveOfType === "integer") &&

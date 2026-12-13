@@ -314,7 +314,7 @@ describe("Copies of composites @group3", () => {
  * on a copy (REFERENCES-1.7), and any child a component has no use for beside its
  * source's is ignored, with a warning (DIAGNOSTICS-2.1). An extend of a value or an
  * object is what it holds, so a child written inside one is an error at
- * load (`doenet-e0057`, D71), not ignored.
+ * load (`doenet-e0057`, REFERENCES-1.9), not ignored.
  */
 describe("Children a copy or extend does not use @group3", () => {
     async function load(doenetML: string) {
@@ -385,7 +385,7 @@ describe("Children a copy or extend does not use @group3", () => {
             expect((await sv("mc")).value).eq(false);
             // A piece written on a copy of a piecewise function replaces the
             // source's pieces: a function is an object, and its pieces are its
-            // content (D78 decision 2).
+            // content (COPIES-1.10).
             expect((await sv("pf")).numericalfs[0](2)).eqls(NaN);
             expect((await sv("pfc")).numericalfs[0](-2)).eqls(NaN);
             expect((await sv("pfc")).numericalfs[0](2)).eq(2);
@@ -409,7 +409,7 @@ describe("Children a copy or extend does not use @group3", () => {
     });
 
     it(
-        "a matrix copy's rows or math replace its source's rows (D78 decision 2)",
+        "a matrix copy's rows or math replace its source's rows (COPIES-1.10)",
         { tags: principle("REFERENCES-1.7") },
         async () => {
             const { sv, errors, warnings } = await load(
@@ -471,10 +471,10 @@ describe("Children a copy or extend does not use @group3", () => {
             expect((await sv("Mb")).matrixSize).eqls([2, 2]);
             expect((await sv("Mm")).text).eq((await sv("B")).text);
             // A row written on a copy of a matrix whose value is a math
-            // replaces the source's math (D78 decision 2).
+            // replaces the source's math (COPIES-1.10).
             expect((await sv("Mr")).text).eq("[[5, 6]]");
             // Plain text is one `<math>`, and so is a group holding a math, in
-            // place of the source's (D78 decision 2).
+            // place of the source's (COPIES-1.10).
             expect((await sv("Mg")).text).eq((await sv("B")).text);
             expect((await sv("Mt")).text).eq("[[5]]");
         },
@@ -590,7 +590,7 @@ describe("Children a copy or extend does not use @group3", () => {
             expect((await sv("cr")).curveType).eq("bezier");
             expect((await sv("fc")).curveType).eq("function");
             // An ignored child makes no value, so it replaces none of the
-            // source's content (D78 decision 2): `fc` is still x², and `bf`
+            // source's content (COPIES-1.10): `fc` is still x², and `bf`
             // keeps its source's bezier controls.
             expect((await sv("fc")).fs[0](2)).eq(4);
             expect((await sv("bf")).haveBezierControls).eq(true);

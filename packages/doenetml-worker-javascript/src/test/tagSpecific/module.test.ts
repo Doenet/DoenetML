@@ -522,7 +522,7 @@ describe("Module tag tests @group1", async () => {
         async () => {
             // The value passed replaces the default's value, whether its
             // content or the attributes that give what the content gives
-            // (PLACEMENT-1.3; as a copy's written children do, D78 decision 2).
+            // (PLACEMENT-1.3; as a copy's written children do, COPIES-1.10).
             // The other attributes stay.
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

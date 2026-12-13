@@ -794,7 +794,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
-    /// comparison meant (D47, D68).
+    /// comparison meant (VALUES-1.4).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {
         let plan = &self.p.ar.refs[p.index()];
         if plan.node == NodeId::NONE {
@@ -824,7 +824,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Why reference `p`, a boolean, is not a number, suggesting
-    /// `convertBoolean` (D47).
+    /// `convertBoolean` (VALUES-1.4).
     pub(crate) fn boolean_as_number(&self, p: RefId) -> String {
         let plan = &self.p.ar.refs[p.index()];
         if plan.node == NodeId::NONE {
@@ -837,7 +837,7 @@ impl<'a> PlanCtx<'_, 'a> {
         boolean_as_number(&display_of(self.p.rd.dast, plan))
     }
 
-    /// A type mix (D47, D68; ADR 0064): warned at reference `at`, or on the
+    /// A type mix (VALUES-1.4; ADR 0064): warned at reference `at`, or on the
     /// element for its own content (a literal `1` in a `<boolean>`), and
     /// the missing value in its place.
     /// The tag of the one element among `nodes`, when it is all they hold

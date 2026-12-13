@@ -245,7 +245,7 @@ fn census() {
     // reader reads it. An
     // answer's `responded` (ADR 0098), whether what it last submitted is
     // not blank, which a cascade reads only of a hand-graded answer: 12
-    // more, all dead. A line's equation (D69), which it stands in as for a
+    // more, all dead. A line's equation (REFERENCES-2.2), which it stands in as for a
     // math: `lines.doenet`'s two lines have 2 more, live. An answer's
     // credit is held at 0 while nothing is entered (ANSWERS-1.9), its
     // credit times whether it was: 6 more, live. Logic is two-valued (VALUES-1.3): each operand of an `and` or an `or` holds or not, a blank

@@ -71,8 +71,7 @@ function literalAsBoolean(source: string) {
     return `\`${source}\` is a number, not true or false, so it is a blank here. Write \`true\` or \`false\`, or, to test a number, a comparison such as \`$n != 0\`.`;
 }
 
-// Booleans and numbers are kept apart unless the author asks (D47 decisions
-// 3 and 4, #2582): `<number convertBoolean>` is the one place a boolean is
+// Booleans and numbers are kept apart unless the author asks (VALUES-1.4, #2582): `<number convertBoolean>` is the one place a boolean is
 // read as 1 or 0, and a comparison is how a number decides a boolean. Each
 // other mix is a blank in its place (VALUES-1.2), with a warning decided at load
 // (DIAGNOSTICS-2.2), and a type change between them is a REFERENCES-2.2 error. Ordering a text
@@ -408,7 +407,7 @@ describe("Booleans and numbers kept apart @group2", () => {
                 ).eq("_error");
             }
             // a boolean still shows as the word in a text, but a text is not
-            // read as a boolean (D68)
+            // read as a boolean (VALUES-1.4)
             expect(
                 stateVariables[await resolvePathToNodeIdx("t1")].stateValues
                     .value,
@@ -1237,7 +1236,7 @@ describe("Booleans and numbers kept apart @group2", () => {
     });
 
     // #2656 item 6: a label stands in as its text, which is not true or
-    // false either (D68, D69)
+    // false either (VALUES-1.4, REFERENCES-2.2)
     it(
         "a boolean can't be made from a label",
         { tags: principle("REFERENCES-2.2") },

@@ -57,7 +57,7 @@
  *   integer, number and math are one type (LISTS-2.5), and the
  *   target's is used.
  * - `newValue="true"` (or `false`) on a target read as a number or a math
- *   (`doenet-w0203`, ACTIONS-1.3): a type mix (D47), a blank.
+ *   (`doenet-w0203`, ACTIONS-1.3): a type mix (VALUES-1.4), a blank.
  * - targets of more than one type (`doenet-e0097`, ACTIONS-1.3): a
  *   wrapper whose cases or options hold a `<boolean>` in one and a
  *   `<number>` in another. `newValue` is one value, read one way, so the
@@ -814,8 +814,7 @@ export function decideUpdateValueTypesAtLoad({
             continue;
         }
 
-        // `true` or `false` read as a number or a math is a type mix (D47
-        // decisions 3 and 4, ACTIONS-1.3), a blank, as a reference to a
+        // `true` or `false` read as a number or a math is a type mix (VALUES-1.4, ACTIONS-1.3), a blank, as a reference to a
         // `<boolean>` there is (`doenet-w0203`, `booleanNumberMixAtLoad.ts`).
         const newValueText = attributeOf(update, "newValue");
         const literalWritten =

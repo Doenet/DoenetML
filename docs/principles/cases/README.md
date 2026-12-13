@@ -13,12 +13,13 @@ states only public behavior.
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
 core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case
-that fails unlisted, **and on a listed case that passes**, so the lists stay true. Set
+that fails unlisted, **and on a listed case that passes**, so the lists stay true. A core that throws while the
+case loads it, reads it or takes a step fails the case, as a check that doesn't hold does. Set
 `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's result, per core,
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', `lists.json` LISTS', `copies.json` COPIES', and `names.json` NAMES'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', `lists.json` LISTS', `copies.json` COPIES', `names.json` NAMES', and `references.json` REFERENCES'.
 
 ## A case
 

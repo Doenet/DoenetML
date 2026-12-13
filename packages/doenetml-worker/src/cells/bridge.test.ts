@@ -403,7 +403,7 @@ describe("missing values", () => {
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (D37, VALUES-2.3).
+        // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
         // A lowered math (ADR 0005) shows the blank in its expression.
         expect(props("math").map((p) => p.latex)).toEqual([

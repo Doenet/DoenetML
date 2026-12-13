@@ -371,7 +371,7 @@ export class RendererInstructionBuilder {
                         } else if (item.child.rendererType) {
                             // a value reference as the type it is drawn as,
                             // which its instruction records, and whether it
-                            // is drawn as a blank (D37)
+                            // is drawn as a blank (VALUES-1.2)
                             currentChildIdentifiers.push(
                                 `nameType:${item.child.componentIdx};${
                                     item.child.presentedComponentType ??
@@ -729,7 +729,7 @@ export class RendererInstructionBuilder {
         const stateValues: Record<string, any> = {};
         let alwaysUpdate = false;
         if (component.rendererConstants && component.drawnMissing) {
-            // A reference drawn as a blank (D37, `updateDrawnMissing`), whose
+            // A reference drawn as a blank (VALUES-1.2, `updateDrawnMissing`), whose
             // renderer reads only whether it is hidden: the rest of what the
             // type it presents as draws is not calculated while it is. It is
             // drawn anew, with all of it, once it has something to read
@@ -875,7 +875,7 @@ export class RendererInstructionBuilder {
     /**
      * Record on `child`, when it is a drawn value reference, whether it has
      * nothing to read now (`valueMissing`), so it is
-     * drawn as a blank while it has nothing (D37, `ValueRef.rendererType`).
+     * drawn as a blank while it has nothing (VALUES-1.2, `ValueRef.rendererType`).
      * Its `hidden` reads `valueMissing`, so a change to it updates the
      * children its parent renders, which calls this again. So too for a
      * component that can be missing for a while
@@ -1794,7 +1794,7 @@ export class RendererInstructionBuilder {
 
 /**
  * What the identifier of a rendered child adds for a child drawn as a blank
- * (D37), so a value reference that comes to have nothing to read, or comes
+ * (VALUES-1.2), so a value reference that comes to have nothing to read, or comes
  * to have something again, is drawn anew.
  */
 function blankSuffix(rendererType: string | undefined): string {

@@ -803,7 +803,7 @@ describe("Repeats whose template is one point @group4", () => {
                 // a point of one coordinate keeps the composite (#2221)
                 repeatName: "r2",
             });
-            // a coordinate a point does not have is missing (D37), read of each
+            // a coordinate a point does not have is missing (VALUES-1.2), read of each
             // point by a repeat over `r` (`$r.y` was nothing of every point, LISTS-1.3;
             // a property after a repeat is its own, LISTS-2.3)
             expect(result).toMatchObject({

@@ -889,7 +889,7 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The source the `copy` `copy` pastes: one of the copy's own tag, or,
      * for a `<group>`, a `<conditionalContent>` or `<select>`. A copy
      * of another tag is made from the source's value (`<number
-     * copy="$mi"/>`, D26, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
+     * copy="$mi"/>`, COPIES-2.2, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
      * LISTS-2.4), not its DoenetML pasted, so it pastes no input.
      */
     function pastedSourceOf(copy: SerializedComponent) {
@@ -900,7 +900,7 @@ export function inputsWrittenWhereNotShownAtLoad({
         const copyType = tagOf(copy)?.type;
         const sourceType = tagOf(source)?.type;
         // A `<group>` made from a `<conditionalContent>` or a `<select>`
-        // holds what it shows (D77: a group is made from a composite), so
+        // holds what it shows (REFERENCES-2.2: a group is made from a composite), so
         // pastes what any case or option holds.
         return copyType !== undefined &&
             (copyType === sourceType ||

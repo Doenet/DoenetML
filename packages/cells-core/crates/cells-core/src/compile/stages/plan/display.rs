@@ -119,7 +119,7 @@ impl Planning<'_> {
 
     /// `source`, a setting that is true or false (`hide`), where it is one
     /// reference to a value of another type: the missing value, with a
-    /// type-mix warning where it is written (D47 decision 4, D68), as a
+    /// type-mix warning where it is written (VALUES-1.4), as a
     /// declared boolean attribute's is (`hide="$n"`, `hide="$t"`). The
     /// missing value hides nothing (VALUES-1.3).
     fn fit_boolean(&mut self, t: TemplateId, source: Source) -> Source {

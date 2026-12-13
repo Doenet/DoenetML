@@ -1689,7 +1689,7 @@ export class Dependency {
 
 /**
  * Whether `component` is a reference written as a tag that the document
- * found in error when it loaded (`doenetAttributes.typeChangeAtLoad`, D36):
+ * found in error when it loaded (`doenetAttributes.typeChangeAtLoad`, REFERENCES-2.2):
  * that error is all it reports (DIAGNOSTICS-2.5), not an index its reference leaves
  * on what it reaches.
  */

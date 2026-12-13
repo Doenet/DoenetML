@@ -201,7 +201,7 @@ function responseIsBlank(response) {
  * - A component with several values (a `<choiceInput selectMultiple>`, a
  *   `<mathInput list>`, a list) is one response holding the list of them
  *   (ANSWERS-1.2).
- * - A missing component (D37) is one missing value of its type
+ * - A missing component (VALUES-1.2) is one missing value of its type
  *   (TYPES-2.2).
  */
 function responsesOfComponents(
@@ -210,7 +210,7 @@ function responsesOfComponents(
 ) {
     const values = [];
     const sources = [];
-    // the responses that are missing (D37), by place
+    // the responses that are missing (VALUES-1.2), by place
     const missingAt = [];
     const inherits = (componentType, baseComponentType) =>
         componentType !== undefined &&
@@ -292,7 +292,7 @@ function responsesOfComponents(
         sources.push(component.componentIdx);
 
         if (stateValues.valueMissing) {
-            // A missing component (D37), such as
+            // A missing component (REFERENCES-1.1), such as
             // `<boolean extend="$nothing"/>`, is recorded as one missing
             // value of its type (TYPES-2.2), as a value reference with
             // nothing to read is: its own, else, with no value, a math for a
@@ -511,7 +511,7 @@ export default class Answer extends InlineComponent {
     static componentType = "answer";
     // Its children are a set of like things it holds (its awards and inputs), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {
@@ -2211,7 +2211,7 @@ export default class Answer extends InlineComponent {
                     // a `<choiceInput>` selecting several
                     "selectMultiple",
                     "componentType",
-                    // a missing input (D37)
+                    // a missing input (VALUES-1.2)
                     "valueMissing",
                 ];
                 let dependencies = {
@@ -2272,7 +2272,7 @@ export default class Answer extends InlineComponent {
                                 "componentTypeAsResponse",
                                 "referentInfo",
                                 "responseMadeBy",
-                                // a missing component (D37)
+                                // a missing component (VALUES-1.2)
                                 "valueMissing",
                                 // a subset of the reals, whose value is this
                                 "subsetValue",
