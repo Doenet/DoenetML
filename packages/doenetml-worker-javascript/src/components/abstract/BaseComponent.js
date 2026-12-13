@@ -155,7 +155,7 @@ export default class BaseComponent {
         }
 
         if (this.constructor.neverBlank) {
-            // A boolean is never blank (D88, `neverBlank`): one made for a
+            // A boolean is never blank (VALUES-1.3, `neverBlank`): one made for a
             // reference that names nothing, or whose source is missing, has
             // no `valueMissing`, and holds the value `<boolean/>` holds.
         } else if (this.doenetAttributes.missing) {
@@ -403,7 +403,7 @@ export default class BaseComponent {
     static missingWhenContentMissing = false;
 
     /**
-     * Whether a component of this type is never blank (D88): set on
+     * Whether a component of this type is never blank (VALUES-1.3): set on
      * `<boolean>`, so on every tag whose value is a boolean, which is true or
      * false whatever it is computed from. It has no `valueMissing`, so it is
      * never drawn as a blank and equals what its value equals, also when it
@@ -412,7 +412,7 @@ export default class BaseComponent {
     static neverBlank = false;
 
     /**
-     * Whether a component of this type takes `valueOnBlank` (D88 item 7):
+     * Whether a component of this type takes `valueOnBlank` (VALUES-2.5):
      * the value it has instead of a blank, given by the attribute, so that
      * it is not missing while one is given
      * (`missingWhenContentMissingDefinitions`). Set on `<number>`,
@@ -425,7 +425,7 @@ export default class BaseComponent {
      * computed from a missing input (D40, VALUES-1.2, #2460;
      * `missingWhenContentMissingDefinitions`): a number can't hold a blank,
      * so `<number>$nothing + 1</number>` is missing, not `NaN`. (A boolean
-     * is never blank instead, `neverBlank`, D88.) A type that sets it
+     * is never blank instead, `neverBlank`, VALUES-1.3.) A type that sets it
      * defines `computedFromMissing`.
      */
     static missingWhenComputedFromMissing = false;

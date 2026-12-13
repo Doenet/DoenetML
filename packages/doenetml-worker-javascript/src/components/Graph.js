@@ -1821,7 +1821,7 @@ export default class Graph extends BlockComponent {
             },
         };
 
-        // Not a property (D45 decision 4): its type, a text or a list of
+        // Not a property (TYPES-2.1): its type, a text or a list of
         // numbers, would follow its value, and every property's type is
         // decided from the DoenetML (TYPES-1.1). Public again if someone asks.
         stateVariableDefinitions.grid = {

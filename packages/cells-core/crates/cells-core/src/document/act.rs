@@ -161,7 +161,7 @@ impl ActionView<'_> {
     }
 
     /// The responses below the component that are not its children: an
-    /// answer's in the iterations of a `<repeat>` in it (D84 item 8), in
+    /// answer's in the iterations of a `<repeat>` in it (ANSWERS-1.2), in
     /// order.
     pub fn responses_below(&self) -> Vec<CompIdx> {
         let mut out = Vec::new();
@@ -243,7 +243,7 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (D85 item 3, `doenet-w0223`).
+        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`).
         if warns && !out.dropped.is_empty() {
             out.warnings.push(crate::Diagnostic::warning(
                 "doenet-w0223",

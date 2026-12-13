@@ -559,7 +559,7 @@ function placedWhereNoParentUsesIt({
  * (`<group name="g"><when>…</when></group>`), is referenced whole elsewhere
  * (`<award copy="$aw"/>`, `<award>$g</award>`). Then it is a definition, used
  * where it is referenced: an `<award>` or `<option>` defined outside where it
- * is used and copied there gets no warning, as in a `<setup>` (D42: nothing
+ * is used and copied there gets no warning, as in a `<setup>` (ANSWERS-2.2: nothing
  * is required to be in a `<setup>`).
  */
 function definedToBeReferenced({
@@ -802,7 +802,7 @@ async function substituteValueOfReferencedInput({
         componentInfoObjects.publicStateVariableInfo[child.componentType]
             ?.stateVariableDescriptions[variable];
     // a `<slider>`'s `value` is of its `type`, decided when the document
-    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1, D45)
+    // loads (`doenetAttributes.propertyTypes`, TYPES-1.1)
     const valueType =
         description?.createComponentOfType ??
         child.doenetAttributes?.propertyTypes?.[variable];

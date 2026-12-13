@@ -20,7 +20,7 @@ component! {
     // list it may settle as reads.
     presentation { asList }
     attributes {
-        // The entry type, a literal tag name (D63.4).
+        // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,
         maxNumber: Literal(f64::INFINITY),
     }
@@ -79,11 +79,11 @@ pub(crate) fn is_list(ty: ComponentType) -> bool {
     )
 }
 
-/// A list's entries as one value (D85): a hidden port per entry and the
+/// A list's entries as one value (ACTIONS-1.4): a hidden port per entry and the
 /// tuple of them, or with `list` the list of them, whose inverse writes
 /// each entry a value of as many entries changes, through what the entry
 /// reads, and none for a value of another count, which the entries can't
-/// take (D85 item 3).
+/// take (ACTIONS-1.4).
 pub(crate) fn entries_op(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,

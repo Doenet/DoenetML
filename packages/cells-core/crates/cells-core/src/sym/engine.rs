@@ -697,7 +697,7 @@ impl Engine {
     /// How many entries `h` holds read as a list's (ADR 0063): a list's
     /// items, else 1 (a tuple, a point, a scalar, the blank expression).
     /// `h` read as a list's, its first `max` items where it has more (a
-    /// list with `maxNumber`, D85 item 8); else `h` itself.
+    /// list with `maxNumber`, ACTIONS-1.4); else `h` itself.
     pub fn list_at_most(&mut self, h: Handle, max: usize) -> Handle {
         match Self::list_items(&self.exprs[h.index()]) {
             Some(xs) if xs.len() > max => {
@@ -1193,12 +1193,12 @@ impl Engine {
     }
 
     /// Whether `h` is the blank expression itself, not one holding a blank
-    /// part (D88 item 8).
+    /// part (VALUES-2.5).
     pub fn is_wholly_blank(&self, h: Handle) -> bool {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }
 
-    /// Whether `a` stands in relation `rel` to `b` (D89).
+    /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6).
     pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel) -> bool {
         super::compare::set_relation(
             &self.exprs[a.index()],

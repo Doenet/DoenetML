@@ -7,7 +7,7 @@
 "@doenet/doenetml-headless": patch
 ---
 
-An `<updateValue>` reads `newValue` as its target's type (D54), so `type` is no longer needed.
+An `<updateValue>` reads `newValue` as its target's type (ACTIONS-1.3), so `type` is no longer needed.
 
 - **`newValue` is read as the type of the `target`**, decided when the document loads: a bare `$b` is b's tag, an input what it holds, and a property its type. `<updateValue target="$b" newValue="true"/>` now sets a `<boolean>` to true, and `<updateValue target="$t" newValue="bye now"/>` sets a `<text>` (or a `<textInput>`, `<codeEditor>` or `<label>`) to the text `bye now`. Before, `newValue` was a math unless `type` was written, so these left the target unchanged, silently (and `newValue="false"` only seemed to work on a boolean). A target that a `<group>`, a case of a `<conditionalContent>`, an option of a `<select>` or an iteration stands for is read as the component it stands for, and a list as its entries. A number and a math stay as they were.
 - **A `newValue` of a related type converts:** a `<math>` written into a `<text>` target is its text. `newValue="true"` (or `false`) on a `<number>` or `<math>` target is a type mix, a blank, with the boolean–number warning (`doenet-w0203`), as a `<boolean>` there already was.

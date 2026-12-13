@@ -1511,7 +1511,7 @@ export function breakReferenceCycles({
      * An index into a list is one entry of it whether or not it is written
      * as a number (`$o[$i]`), and a reference to a property is counted by
      * the type of one value the property holds, which the load decides
-     * (TYPES-2.3, D45, `propertyTypeReader`): `$P.x` is one entry, and
+     * (TYPES-2.3, TYPES-1.1, `propertyTypeReader`): `$P.x` is one entry, and
      * `$P.xs`, which holds several, is `"any"`.
      */
     function entryCountOf(child: SerializedComponent) {

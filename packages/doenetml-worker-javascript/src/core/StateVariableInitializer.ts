@@ -1646,7 +1646,7 @@ export async function initializeStateVariable({
 /**
  * The type a reference to a public variable whose class declares none
  * makes (`shadowingInstructions.createComponentOfType`): the one decided
- * from the DoenetML when the document loaded (TYPES-1.1, D45, D52;
+ * from the DoenetML when the document loaded (TYPES-1.1, D52;
  * `doenetAttributes.propertyTypes`, `propertyTypesAtLoad.ts`), for an array
  * one type for every entry or the type of each. A type the DoenetML doesn't
  * decide stays unset: a reference that reads it is an error at load

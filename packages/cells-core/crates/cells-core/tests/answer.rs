@@ -169,7 +169,7 @@ fn for_answer_inputs_are_the_answers_inputs() {
 }
 
 /// An answer's inputs of more than one type are no type of the answer when
-/// every award is decided by a `<when>` (D55: what a `<when>` reads is not
+/// every award is decided by a `<when>` (ANSWERS-1.3: what a `<when>` reads is not
 /// part of the type), as types.md's `<mathInput>` and
 /// `<textInput>` read by `$mi = x and $ti = hi` (D68 decision 3). An award
 /// with content there has nothing to compare: refused.
@@ -245,7 +245,7 @@ fn text_comparisons_join() {
     }
 }
 
-/// Each response's source is named for a host (D84 item 6) as a field
+/// Each response's source is named for a host (ANSWERS-1.2) as a field
 /// reaches it: the path to its input from the answer, an index included
 /// (`r[2].mi`), for every input written in the answer (item 8). What the
 /// fields hold is in the answer's spec.
@@ -279,7 +279,7 @@ fn each_response_is_named_by_its_path_from_the_answer() {
 
 /// A `<when>` in a text answer's award (ADR 0076 step 6): its `$ti` is the
 /// submitted text, so its credit changes on submit alone; an answer of a
-/// `<textInput>` with no `type` is a text answer too (D55).
+/// `<textInput>` with no `type` is a text answer too (ANSWERS-1.3).
 #[test]
 fn a_when_in_a_text_answer_reads_the_submitted_text() {
     for kind in [r#" type="text""#, ""] {

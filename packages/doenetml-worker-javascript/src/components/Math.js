@@ -98,7 +98,7 @@ export default class MathComponent extends InlineComponent {
      */
     static valueIsLocation = false;
 
-    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
     // on `<math>`, not the tags built on it
     static get takesValueOnBlank() {
         return this.componentType === "math";
@@ -530,7 +530,7 @@ export default class MathComponent extends InlineComponent {
                 },
             };
             // A math that is one list (`listContent`) written as a whole, a
-            // list of values of another count included (D85): the list
+            // list of values of another count included (ACTIONS-1.4): the list
             // decides (`wholeListWrite`): any count when its entries are its
             // own, the same count when they come from elsewhere, none for a
             // fixed list or one that takes no whole write. Only written to,
@@ -918,7 +918,7 @@ export default class MathComponent extends InlineComponent {
         };
 
         if (this.takesValueOnBlank) {
-            // a value instead of a blank, when `valueOnBlank` is given (D88),
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5),
             // and so content that is only missing children makes nothing
             // made from it missing
             stateVariableDefinitions.value = withValueOnBlank(

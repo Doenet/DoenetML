@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import {
     movePoint,
@@ -118,9 +119,12 @@ describe("Base component property tests @group4", async () => {
                 .text,
         ).eq("Coordinates of P: (5, 6)");
     }
-    it("change the fixed attribute even when fixed", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change the fixed attribute even when fixed",
+        { tags: principle("INHERITANCE-1.1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><point name="P" /></graph>
   <p><updateValue type="boolean" target='$P.fixed' newValue="true" name="makeFixed"><label>Make fixed</label></updateValue></p>
   <p><updateValue type="boolean" target='$P.fixed' newValue="false" name="makeNotFixed"><label>Make not fixed</label></updateValue></p>
@@ -128,14 +132,18 @@ describe("Base component property tests @group4", async () => {
   <p name="pIsFixed">Is fixed? $P.fixed</p>
   <p name="pCoords">Coordinates of P: $P</p>
   `,
-        });
+            });
 
-        await test_change_fixed_attribute(core, resolvePathToNodeIdx);
-    });
+            await test_change_fixed_attribute(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("change the fixed attribute even when fixed, have attribute", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change the fixed attribute even when fixed, have attribute",
+        { tags: principle("INHERITANCE-1.1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><point name="P" fixed="false" /></graph>
   <p><updateValue type="boolean" target='$P.fixed' newValue="true" name="makeFixed"><label>Make fixed</label></updateValue></p>
   <p><updateValue type="boolean" target='$P.fixed' newValue="false" name="makeNotFixed"><label>Make not fixed</label></updateValue></p>
@@ -143,14 +151,18 @@ describe("Base component property tests @group4", async () => {
   <p name="pIsFixed">Is fixed? $P.fixed</p>
   <p name="pCoords">Coordinates of P: $P</p>
   `,
-        });
+            });
 
-        await test_change_fixed_attribute(core, resolvePathToNodeIdx);
-    });
+            await test_change_fixed_attribute(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("change the fixed attribute even when fixed, start out fixed", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change the fixed attribute even when fixed, start out fixed",
+        { tags: principle("INHERITANCE-1.1") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph><point name="P" fixed /></graph>
   <p><updateValue type="boolean" target='$P.fixed' newValue="true" name="makeFixed"><label>Make fixed</label></updateValue></p>
   <p><updateValue type="boolean" target='$P.fixed' newValue="false" name="makeNotFixed"><label>Make not fixed</label></updateValue></p>
@@ -158,14 +170,18 @@ describe("Base component property tests @group4", async () => {
   <p name="pIsFixed">Is fixed? $P.fixed</p>
   <p name="pCoords">Coordinates of P: $P</p>
   `,
-        });
+            });
 
-        await test_change_fixed_attribute(core, resolvePathToNodeIdx, true);
-    });
+            await test_change_fixed_attribute(core, resolvePathToNodeIdx, true);
+        },
+    );
 
-    it("can override fixed of parent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "can override fixed of parent",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph name="g">
     <point name="A" labelIsName>(1,2)</point>
     <point name="B" fixed="false" labelIsName>(3,4)</point>
@@ -189,183 +205,184 @@ describe("Base component property tests @group4", async () => {
   <p name="pBCoords">Coordinates of B: $B</p>
   <p name="pCCoords">Coordinates of C: $C</p>
   `,
-        });
+            });
 
-        async function check_items({
-            gFixed,
-            AFixed,
-            BFixed,
-            CFixed,
-            A,
-            B,
-            C,
-        }: {
-            gFixed: boolean;
-            AFixed: boolean;
-            BFixed: boolean;
-            CFixed: boolean;
-            A: number[];
-            B: number[];
-            C: number[];
-        }) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pgIsFixed")]
-                    .stateValues.text,
-            ).eq(`Is g fixed? ${gFixed}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pAIsFixed")]
-                    .stateValues.text,
-            ).eq(`Is A fixed? ${AFixed}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pBIsFixed")]
-                    .stateValues.text,
-            ).eq(`Is B fixed? ${BFixed}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pCIsFixed")]
-                    .stateValues.text,
-            ).eq(`Is C fixed? ${CFixed}`);
+            async function check_items({
+                gFixed,
+                AFixed,
+                BFixed,
+                CFixed,
+                A,
+                B,
+                C,
+            }: {
+                gFixed: boolean;
+                AFixed: boolean;
+                BFixed: boolean;
+                CFixed: boolean;
+                A: number[];
+                B: number[];
+                C: number[];
+            }) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pgIsFixed")]
+                        .stateValues.text,
+                ).eq(`Is g fixed? ${gFixed}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pAIsFixed")]
+                        .stateValues.text,
+                ).eq(`Is A fixed? ${AFixed}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pBIsFixed")]
+                        .stateValues.text,
+                ).eq(`Is B fixed? ${BFixed}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pCIsFixed")]
+                        .stateValues.text,
+                ).eq(`Is C fixed? ${CFixed}`);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pACoords")]
-                    .stateValues.text,
-            ).eq(`Coordinates of A: (${A.join(", ")})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pBCoords")]
-                    .stateValues.text,
-            ).eq(`Coordinates of B: (${B.join(", ")})`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pCCoords")]
-                    .stateValues.text,
-            ).eq(`Coordinates of C: (${C.join(", ")})`);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pACoords")]
+                        .stateValues.text,
+                ).eq(`Coordinates of A: (${A.join(", ")})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pBCoords")]
+                        .stateValues.text,
+                ).eq(`Coordinates of B: (${B.join(", ")})`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pCCoords")]
+                        .stateValues.text,
+                ).eq(`Coordinates of C: (${C.join(", ")})`);
+            }
 
-        let gFixed = false;
-        let AFixed = false;
-        let BFixed = false;
-        let CFixed = true;
+            let gFixed = false;
+            let AFixed = false;
+            let BFixed = false;
+            let CFixed = true;
 
-        let A = [1, 2];
-        let B = [3, 4];
-        let C = [5, 6];
+            let A = [1, 2];
+            let B = [3, 4];
+            let C = [5, 6];
 
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        A = [-1, 2];
-        B = [-3, -4];
+            A = [-1, 2];
+            B = [-3, -4];
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: A[0],
-            y: A[1],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("C"),
-            x: -5,
-            y: -6,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: B[0],
-            y: B[1],
-            core,
-        });
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: A[0],
+                y: A[1],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("C"),
+                x: -5,
+                y: -6,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: B[0],
+                y: B[1],
+                core,
+            });
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        // A changes fixed with g
+            // A changes fixed with g
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makegFixed"),
-            core,
-        });
-        gFixed = true;
-        AFixed = true;
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makegFixed"),
+                core,
+            });
+            gFixed = true;
+            AFixed = true;
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        B = [8, 7];
+            B = [8, 7];
 
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 10,
-            y: 9,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("C"),
-            x: 6,
-            y: 5,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: B[0],
-            y: B[1],
-            core,
-        });
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 10,
+                y: 9,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("C"),
+                x: 6,
+                y: 5,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: B[0],
+                y: B[1],
+                core,
+            });
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        // change fixed of points
+            // change fixed of points
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeANotFixed"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeBFixed"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeCNotFixed"),
-            core,
-        });
-        AFixed = false;
-        BFixed = true;
-        CFixed = false;
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeANotFixed"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeBFixed"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeCNotFixed"),
+                core,
+            });
+            AFixed = false;
+            BFixed = true;
+            CFixed = false;
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        A = [10, 9];
-        C = [6, 5];
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("B"),
-            x: 12,
-            y: 11,
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: A[0],
-            y: A[1],
-            core,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("C"),
-            x: C[0],
-            y: C[1],
-            core,
-        });
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            A = [10, 9];
+            C = [6, 5];
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("B"),
+                x: 12,
+                y: 11,
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: A[0],
+                y: A[1],
+                core,
+            });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("C"),
+                x: C[0],
+                y: C[1],
+                core,
+            });
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        // changing fixed of g does not affect points
+            // changing fixed of g does not affect points
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makegNotFixed"),
-            core,
-        });
-        gFixed = false;
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makegNotFixed"),
+                core,
+            });
+            gFixed = false;
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
 
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makegFixed"),
-            core,
-        });
-        gFixed = true;
-        await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
-    });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makegFixed"),
+                core,
+            });
+            gFixed = true;
+            await check_items({ gFixed, AFixed, BFixed, CFixed, A, B, C });
+        },
+    );
 
     it("fixed propagates to shadow even if essential", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -669,9 +686,12 @@ describe("Base component property tests @group4", async () => {
         });
     });
 
-    it("an extend of a component fixed by its graph or group is fixed, even where its own graph sets fixed false", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an extend of a component fixed by its graph or group is fixed, even where its own graph sets fixed false",
+        { tags: principle("INHERITANCE-1.6") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph fixed><point name="P">(1,2)</point></graph>
   <group fixed><mathInput name="mi">x</mathInput></group>
 
@@ -679,41 +699,45 @@ describe("Base component property tests @group4", async () => {
   <graph fixed="false"><point name="Qf" extend="$P" /></graph>
   <mathInput name="mi2" extend="$mi" />
   `,
-        });
+            });
 
-        const stateValuesOf = async (name: string) =>
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx(name)
-            ].stateValues;
+            const stateValuesOf = async (name: string) =>
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx(name)
+                ].stateValues;
 
-        expect((await stateValuesOf("Q")).fixed).eq(true);
-        expect((await stateValuesOf("mi2")).fixed).eq(true);
-        // a graph's fixed="false" only stops the graph from fixing it
-        expect((await stateValuesOf("Qf")).fixed).eq(true);
+            expect((await stateValuesOf("Q")).fixed).eq(true);
+            expect((await stateValuesOf("mi2")).fixed).eq(true);
+            // a graph's fixed="false" only stops the graph from fixing it
+            expect((await stateValuesOf("Qf")).fixed).eq(true);
 
-        // as before, a drag or a change of one of them does not reach its source
-        for (const name of ["Q", "Qf"]) {
-            await movePoint({
-                componentIdx: await resolvePathToNodeIdx(name),
-                x: 5,
-                y: 6,
+            // as before, a drag or a change of one of them does not reach its source
+            for (const name of ["Q", "Qf"]) {
+                await movePoint({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    x: 5,
+                    y: 6,
+                    core,
+                });
+            }
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
                 core,
             });
-        }
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        expect((await stateValuesOf("P")).xs.map((x: any) => x.tree)).eqls([
-            1, 2,
-        ]);
-        expect((await stateValuesOf("mi")).value.tree).eq("x");
-    });
+            expect((await stateValuesOf("P")).xs.map((x: any) => x.tree)).eqls([
+                1, 2,
+            ]);
+            expect((await stateValuesOf("mi")).value.tree).eq("x");
+        },
+    );
 
-    it("change disabled, inverse direction", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change disabled, inverse direction",
+        { tags: principle("INHERITANCE-1.4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <textInput name="ti" prefill="a" />
   <p><updateValue type="boolean" target='$ti.disabled' newValue="true" name="makeDisabled"><label>Make disabled</label></updateValue></p>
   <p><updateValue type="boolean" target='$ti.disabled' newValue="false" name="makeNotDisabled"><label>Make not disabled</label></updateValue></p>
@@ -721,66 +745,70 @@ describe("Base component property tests @group4", async () => {
   <p name="pIsDisabled">Is disabled? $ti.disabled</p>
   <p name="pText">Text: $ti</p>
   `,
-        });
+            });
 
-        async function check_items(disabled: boolean, text: string) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pIsDisabled")]
-                    .stateValues.text,
-            ).eq(`Is disabled? ${disabled}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pText")].stateValues
-                    .text,
-            ).eq(`Text: ${text}`);
-        }
+            async function check_items(disabled: boolean, text: string) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pIsDisabled")]
+                        .stateValues.text,
+                ).eq(`Is disabled? ${disabled}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pText")]
+                        .stateValues.text,
+                ).eq(`Text: ${text}`);
+            }
 
-        await check_items(false, "a");
+            await check_items(false, "a");
 
-        await updateTextInputValue({
-            text: "b",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await check_items(false, "b");
+            await updateTextInputValue({
+                text: "b",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await check_items(false, "b");
 
-        // disable input
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeDisabled"),
-            core,
-        });
-        await check_items(true, "b");
+            // disable input
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeDisabled"),
+                core,
+            });
+            await check_items(true, "b");
 
-        // can't change input
-        await updateTextInputValue({
-            text: "no",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await check_items(true, "b");
+            // can't change input
+            await updateTextInputValue({
+                text: "no",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await check_items(true, "b");
 
-        // enable input
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeNotDisabled"),
-            core,
-        });
-        await check_items(false, "b");
+            // enable input
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeNotDisabled"),
+                core,
+            });
+            await check_items(false, "b");
 
-        // can change input again
-        await updateTextInputValue({
-            text: "c",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await check_items(false, "c");
-    });
+            // can change input again
+            await updateTextInputValue({
+                text: "c",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await check_items(false, "c");
+        },
+    );
 
-    it("can override disabled of parent", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "can override disabled of parent",
+        { tags: principle("INHERITANCE-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <section name="s">
     <textInput name="ti1" prefill="a" />
     <textInput name="ti2" prefill="b" disabled />
@@ -804,198 +832,199 @@ describe("Base component property tests @group4", async () => {
   <p name="pti2Text">Text: $ti2</p>
   <p name="pti3Text">Text: $ti3</p>
   `,
-        });
+            });
 
-        async function check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        }: {
-            ti1Disabled: boolean;
-            ti2Disabled: boolean;
-            ti3Disabled: boolean;
-            sDisabled: boolean;
-            t1: string;
-            t2: string;
-            t3: string;
-        }) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti1IsDisabled")]
-                    .stateValues.text,
-            ).eq(`Is ti1 disabled? ${ti1Disabled}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti2IsDisabled")]
-                    .stateValues.text,
-            ).eq(`Is ti2 disabled? ${ti2Disabled}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti3IsDisabled")]
-                    .stateValues.text,
-            ).eq(`Is ti3 disabled? ${ti3Disabled}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("psIsDisabled")]
-                    .stateValues.text,
-            ).eq(`Is s disabled? ${sDisabled}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti1Text")]
-                    .stateValues.text,
-            ).eq(`Text: ${t1}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti2Text")]
-                    .stateValues.text,
-            ).eq(`Text: ${t2}`);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("pti3Text")]
-                    .stateValues.text,
-            ).eq(`Text: ${t3}`);
-        }
+            async function check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            }: {
+                ti1Disabled: boolean;
+                ti2Disabled: boolean;
+                ti3Disabled: boolean;
+                sDisabled: boolean;
+                t1: string;
+                t2: string;
+                t3: string;
+            }) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti1IsDisabled")]
+                        .stateValues.text,
+                ).eq(`Is ti1 disabled? ${ti1Disabled}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti2IsDisabled")]
+                        .stateValues.text,
+                ).eq(`Is ti2 disabled? ${ti2Disabled}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti3IsDisabled")]
+                        .stateValues.text,
+                ).eq(`Is ti3 disabled? ${ti3Disabled}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("psIsDisabled")]
+                        .stateValues.text,
+                ).eq(`Is s disabled? ${sDisabled}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti1Text")]
+                        .stateValues.text,
+                ).eq(`Text: ${t1}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti2Text")]
+                        .stateValues.text,
+                ).eq(`Text: ${t2}`);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("pti3Text")]
+                        .stateValues.text,
+                ).eq(`Text: ${t3}`);
+            }
 
-        let ti1Disabled = false;
-        let ti2Disabled = true;
-        let ti3Disabled = false;
-        let sDisabled = false;
-        let t1 = "a";
-        let t2 = "b";
-        let t3 = "c";
+            let ti1Disabled = false;
+            let ti2Disabled = true;
+            let ti3Disabled = false;
+            let sDisabled = false;
+            let t1 = "a";
+            let t2 = "b";
+            let t3 = "c";
 
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        t1 = "d";
-        await updateTextInputValue({
-            text: t1,
-            componentIdx: await resolvePathToNodeIdx("ti1"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
-        t3 = "e";
-        await updateTextInputValue({
-            text: t3,
-            componentIdx: await resolvePathToNodeIdx("ti3"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            t1 = "d";
+            await updateTextInputValue({
+                text: t1,
+                componentIdx: await resolvePathToNodeIdx("ti1"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
+            t3 = "e";
+            await updateTextInputValue({
+                text: t3,
+                componentIdx: await resolvePathToNodeIdx("ti3"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        // ti1 changed disabled with s
-        sDisabled = true;
-        ti1Disabled = true;
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeSDisabled"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            // ti1 changed disabled with s
+            sDisabled = true;
+            ti1Disabled = true;
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeSDisabled"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        t3 = "f";
-        await updateTextInputValue({
-            text: t3,
-            componentIdx: await resolvePathToNodeIdx("ti3"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            t3 = "f";
+            await updateTextInputValue({
+                text: t3,
+                componentIdx: await resolvePathToNodeIdx("ti3"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        // change disabled of inputs
-        ti1Disabled = false;
-        ti2Disabled = false;
-        ti3Disabled = true;
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeTi1NotDisabled"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeTi2NotDisabled"),
-            core,
-        });
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeTi3Disabled"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            // change disabled of inputs
+            ti1Disabled = false;
+            ti2Disabled = false;
+            ti3Disabled = true;
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeTi1NotDisabled"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeTi2NotDisabled"),
+                core,
+            });
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeTi3Disabled"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        // changing fixed of s does not affect inputs
-        sDisabled = false;
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeSNotDisabled"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
+            // changing fixed of s does not affect inputs
+            sDisabled = false;
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeSNotDisabled"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
 
-        sDisabled = true;
-        await updateValue({
-            componentIdx: await resolvePathToNodeIdx("makeSDisabled"),
-            core,
-        });
-        await check_items({
-            ti1Disabled,
-            ti2Disabled,
-            ti3Disabled,
-            sDisabled,
-            t1,
-            t2,
-            t3,
-        });
-    });
+            sDisabled = true;
+            await updateValue({
+                componentIdx: await resolvePathToNodeIdx("makeSDisabled"),
+                core,
+            });
+            await check_items({
+                ti1Disabled,
+                ti2Disabled,
+                ti3Disabled,
+                sDisabled,
+                t1,
+                t2,
+                t3,
+            });
+        },
+    );
 
     it("disabled propagates to shadow even if essential", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

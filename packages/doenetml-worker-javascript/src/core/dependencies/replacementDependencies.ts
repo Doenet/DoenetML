@@ -105,8 +105,8 @@ export class ReplacementDependency extends Dependency {
         // As `throughGroupsOfOne`, also through a one-shown-thing showing
         // one component: a `<conditionalContent>` or its shown `<case>`, a
         // one-pick `<select>` or its `<option>` (D72, LISTS-2.4), so that what
-        // is shown now is returned, followed as the case changes (D85 item
-        // 7: `<list>$cc</list>` of one list is that list).
+        // is shown now is returned, followed as the case changes (ACTIONS-1.4:
+        // `<list>$cc</list>` of one list is that list).
         this.throughOneShown = this.definition.throughOneShown;
 
         this.expandReplacements = true;
@@ -259,7 +259,7 @@ export class ReplacementDependency extends Dependency {
                 : ["group"];
             // What a wrapper holds, as an author counts it (LISTS-2.4, as
             // `componentsOfWrapper` and the load's `isWrapperOfOneAtLoad`
-            // count it): not blank text or a `<setup>` (D85 item 7).
+            // count it): not blank text or a `<setup>` (ACTIONS-1.4).
             const nonBlank = (components: any[]) =>
                 components.filter((x: any) =>
                     typeof x === "string"

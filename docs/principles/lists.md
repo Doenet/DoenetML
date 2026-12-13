@@ -232,7 +232,7 @@ or a shown case. Authors see a `<group>` (LISTS-1.3's last bullet); the others t
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing, with a warning that says to name the component.
 - **None:** the wrapper shows nothing, bare or by reference: an empty `<group>` or case says
-  nothing is there (D73). A tag made from it (`<math extend="$g"/>`) is missing, since a tag needs
+  nothing is there (VALUES-1.2). A tag made from it (`<math extend="$g"/>`) is missing, since a tag needs
   one component (D37), and an index into it names nothing.
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 
@@ -334,7 +334,7 @@ so a `<choiceInput>` of text choices beside a `<number>` is `e0076` at load (it 
 **Known violations** (#2569):
 - **fixed by #2599:** `<sort><p>b</p><p>a</p></sort>` showed nothing, silently; it is `e0080`;
 - not checked at load: a `copy` with another `type`, a wrapper of several the DoenetML doesn't
-  reveal, and items whose type isn't known at load (a `valueName`, until D44 and D45);
+  reveal, and items whose type isn't known at load (a `valueName`, until D44 and TYPES-1.1);
 - text beside a reference isn't read as its type: `<sort>$A (0,1)</sort>` with `A` a point is
   `e0076`, where a written `<point>` works (TYPES-2.1 types `$A` at load);
 - `e0077`'s suggested `<collect>` names one tag, so for a group of a `<number>` and a `<math>`
@@ -458,8 +458,8 @@ The rules, for every list (the entry's `.hide` and `.hidden` are LISTS-2.7) (D29
    - It is shown when only something holding it is hidden: the list, or a hidden inner list or
      group between the entry and the list (#2390). This is how `$n` of a number inside a hidden
      section is shown (INHERITANCE-2.4).
-   - `$l` placed elsewhere keeps an entry hidden when that entry's source is hidden. Whether `$l`
-     of a hidden list is hidden is D9.
+   - `$l` placed elsewhere keeps an entry hidden when that entry's source is hidden. `$l` of a
+     hidden list is hidden with it (INHERITANCE-2.4).
 3. **Properties are values and include hidden entries.** `$l.text`, `$l.maths`, the number of
    entries and indices all include them, and `$l.text[k]` is `$l[k].text`. A property has no
    `hide` (PROPERTIES-1.1).
@@ -469,7 +469,7 @@ The rules, for every list (the entry's `.hide` and `.hidden` are LISTS-2.7) (D29
    - `hide="false"` on a list does not reveal entries whose sources are hidden.
    - The entry's own `styleNumber` and display settings win, and the list's apply where the
      source sets none.
-   - To override many entries, write an extend of each: D31.
+   - To override many entries, write an extend of each (INHERITANCE-1.5).
 6. **A parent that ignores its own hiding counts a child exactly when the child would be drawn if
    the parent were shown.** This covers a `<choice>`'s text, the child an `<li>` leads with, and a
    `<chart>`'s series. Everything between the child and the parent counts toward it, including

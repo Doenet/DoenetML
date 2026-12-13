@@ -1046,7 +1046,7 @@ impl ComponentType {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
     }
 
-    /// Whether it is a graphical object (D87): one drawn only in a graph,
+    /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.
     pub fn is_graphical(self) -> bool {
@@ -1680,11 +1680,11 @@ mod tests {
         // `<math>`'s own text is (a math's `assumptions`, `x ∈ R`).
         // ADR 0044 (amended) added `enclosing_type`, the type an element
         // sits in through the structure (an `<mrow>`'s display).
-        // D86 (amended) removed `is_step`: a cascade's step aggregates only
+        // ANSWERS-1.5 (amended) removed `is_step`: a cascade's step aggregates only
         // when its author says so.
         // ADR 0077 (amended) added `parent_record`, a choice reading
         // whether its input selects several.
-        // D88 added `math_shape`, a math's `valueOnBlank` reading whether
+        // `valueOnBlank` (VALUES-2.5) added `math_shape`, a math's `valueOnBlank` reading whether
         // its expression is a number or one reference to a math, and
         // `lone_element`, a boolean reading a lone value element as a type
         // mix (D68).

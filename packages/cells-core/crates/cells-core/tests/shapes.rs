@@ -84,7 +84,7 @@ fn values_with_entries_compare_by_the_lattice() {
         ("[x, 2) = [x, 2)", true),
         ("(x+x, y) = (2x, y)", true),
         ("{x, y} = {y, x}", true),
-        // A lone value never matches a set (D89 item 1).
+        // A lone value never matches a set (ANSWERS-1.6).
         ("{1} = 1", false),
         ("{1} = {1}", true),
         ("(1) = 1", true),

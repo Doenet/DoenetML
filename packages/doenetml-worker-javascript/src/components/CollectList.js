@@ -75,7 +75,7 @@ function collectListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
-        // It takes no write as a whole (D85 item 3).
+        // It takes no write as a whole (ACTIONS-1.4).
         static listTakesWholeWrite = false;
 
         // Its `entryDisplaySettings` and `entryPresentation` are read from

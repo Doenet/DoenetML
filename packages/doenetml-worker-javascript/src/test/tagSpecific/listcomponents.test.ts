@@ -309,7 +309,7 @@ describe("List operator results as children @group4", async () => {
             });
 
             // A reference to the operator, or to what holds such a reference,
-            // is hidden with it (D9, D66 decision 1). Its entries collected one
+            // is hidden with it (INHERITANCE-2.4). Its entries collected one
             // by one take their own `hide`, not the operator's (D29 rule 4).
             for (const [show, shown] of [
                 [false, ""],

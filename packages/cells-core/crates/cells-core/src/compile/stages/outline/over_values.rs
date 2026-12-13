@@ -27,7 +27,7 @@ impl Outlining<'_> {
         for a in d.attrs(el) {
             match d.attr_name(a) {
                 // A `<list>`'s `type` says what it settled as; a list over
-                // a value reads `maxNumber` too (D85 item 8).
+                // a value reads `maxNumber` too (ACTIONS-1.4).
                 "name" | "type" | "maxNumber" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
@@ -104,7 +104,7 @@ impl Outlining<'_> {
     }
 
     /// Each list of its own literal pieces that an element writes as a
-    /// whole (D85 item 2): what a `target` names, or a `<mathInput list>`'s
+    /// whole (ACTIONS-1.4): what a `target` names, or a `<mathInput list>`'s
     /// `bindValueTo`, with no prop or index. It is made a list over a
     /// value of its own, the list of its pieces, an essential math cell,
     /// so a write may change its count. Returns the lists made so.

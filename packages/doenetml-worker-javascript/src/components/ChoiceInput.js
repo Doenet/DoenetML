@@ -699,7 +699,7 @@ export default class Choiceinput extends Input {
         };
 
         // The type of its values, decided from what is written when the
-        // document loaded (TYPES-1.1, D45, `propertyTypesAtLoad.ts`): a math when
+        // document loaded (TYPES-1.1, `propertyTypesAtLoad.ts`): a math when
         // every choice holds one math, else a text. Where the DoenetML
         // doesn't decide it, it is worked out from the choices only for the
         // values it holds and records as a response: no reference reads it
@@ -1114,7 +1114,7 @@ export default class Choiceinput extends Input {
             description: "Text values of the currently selected choices.",
             public: true,
             // a math when every choice holds one math, else a text, decided
-            // when the document loads (TYPES-1.1, D45, `propertyTypesAtLoad.ts`)
+            // when the document loads (TYPES-1.1, `propertyTypesAtLoad.ts`)
             shadowingInstructions: {},
             isArray: true,
             allowExtraArrayKeysInInverse: true,

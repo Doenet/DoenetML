@@ -21,12 +21,12 @@ matter for this core:
   written input where a value is read (REFERENCES-1.3, `e0100`), and a top-level
   comma in a math (D81).
 - **Types are stricter.** A text is never a boolean (D68), and a
-  component becomes only what it stands in as (D69). A comparison with a
-  missing operand is missing (D70, revising D40).
+  component becomes only what it stands in as (D69). (A comparison with a
+  missing operand was made missing too, a rule since reversed: VALUES-1.3.)
 - **Lists.** One `<list>` with a `type` decided at load replaces the typed
   lists (D46 part 1). A math is one value, and several values are a list
-  (D81). Lists have brackets (D82) and a record of responses (D84), and a
-  list is set as a whole (D85). An index into a list reads one entry
+  (D81). Lists have brackets (D82) and a record of responses (ANSWERS-1.2), and a
+  list is set as a whole (ACTIONS-1.4). An index into a list reads one entry
   (D79), and an index after a property selects entries (D80).
 
 Method: the rule documents' changes since `cf6c3df` were read against the
@@ -44,9 +44,9 @@ entry (the list plan, steps 1 and 2; D46 part 1, D81). The type rows of
 §2 were probed again and are fixed (§2).
 
 §6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAGNOSTICS-1.2,
-and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and D89. It was probed
-at `ade3cc06`. D88 reverses D70, so §2's row 12 and §3's D70 row now
-conform; §6 says which other rows it changes.
+and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and ANSWERS-1.6. It was probed
+at `ade3cc06`. VALUES-1.3 (logic over a blank is two-valued) reverses the rule this review was
+probed against, so §2's row 12 and §3's VALUES-1.3 row now conform; §6 says which other rows it changes.
 
 ## 1. The short version
 
@@ -69,7 +69,7 @@ now decides each such read while planning, from what the referent is
 (`ref_value_kind`), on every path these probes reach.
 
 Three ADRs differed from a decided principle (§4): ADR 0046 against DIAGNOSTICS-2.7
-and D70, ADR 0021's error boxes against DIAGNOSTICS-2.8, and the typed lists with
+and VALUES-1.3, ADR 0021's error boxes against DIAGNOSTICS-2.8, and the typed lists with
 `mergeMathLists` against D46 part 1 and D81. The first two now follow the
 principles, and the ADRs are amended (§6.2).
 
@@ -99,7 +99,7 @@ and a plain `<mathInput>` refuses one typed (D81 items 1 and 3).
 | 9 | `<math>1,2</math>`; `<number>1,000</number>`; `<mathInput prefill="1,2"/>` | `1, 2`; `NaN`; accepted | an error suggesting a `<list>`, or the number without the comma (D81.1); the input refuses the comma (`i0066`) | math text reading |
 | 10 | `<mathList>x+1, y, z</mathList>`; `<numberList>1, 2, 3</numberList>` | `x + 1, ＿, y, ＿, z`; `NaN, NaN, 3` | commas split (LISTS-1.6) | ADR 0041 decision 9 (§4) |
 | 11 | `$l[0]`, `$l[5]` of `<numberList>1 2 3</numberList>` | `＿` with **no diagnostic**. **New** | an error at the reference (DIAGNOSTICS-2.7); ADR 0046 itself says a warning | the literal-index path reports nothing |
-| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms since D88** (reverses D70): `false`, `true` | ADR 0046 follows D40, which D88.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
+| 12 | `<boolean>$l[$i] = 1</boolean>`, `not (…)`, while the index names nothing | `false`, `true` | **Conforms to VALUES-1.3**: `false`, `true` | ADR 0046 follows D40, which VALUES-1.3 restores; pinned by `values_1_2_missing_propagates_and_is_not_nan` |
 | 13 | `<mathList><mathInput prefill="3"/> 4</mathList>`; `<sum><mathInput prefill="3"/> 4</sum>`; `<ref to="$s">go <mathInput/></ref>` | `3, 4`; `3 + 4`; accepted | `e0100` at the input (REFERENCES-1.3, D46 part 2 item 1) | `<math>`, `<boolean>` and `<point>` already refuse one |
 
 Still open from the earlier review, probed again:
@@ -125,10 +125,10 @@ answer. "Departs" means a different answer.
 |---|---|
 | D68 | `<boolean extend="$t"/>` is refused (holds). The content form is silent (§2.4). Text from a boolean is refused (`<text extend="$b"/>`, `cells-extend-type-mismatch`) and wrong in content (§2.1) |
 | D69 | Holds where D69 wants `e0065`: a number from a line, an angle from a point. Refused where it allows: `<math extend="$line"/>` (its equation), `<number extend="$t"/>` (missing with `i0053` when not a number), `<angle extend="$t"/>` (D78.3). `<label extend="$m"/>` is refused with two errors that name a `<group>` |
-| D70 | Reversed by D88: **holds** (§2.12, §6) |
+| VALUES-1.3 | **Holds** (§2.12, §6) |
 | D71 | **Departs** for values and objects (§2.8). For containers, `<p extend="$p"> there</p>` appends, and a section extend's `<title>` is a second title, which the bridge reads last-wins (REFERENCES-1.7) |
 | D72 | `$cc[2]` is refused (`cells-not-indexable`, a warning and a blank); `$s[k]` is wrong (§2.7); `$cc.numItems` names nothing, as D72.2 says |
-| D73 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
+| VALUES-1.2 | `$cc` and `$g` written bare are refused (`cells-banned`, `cells-uncopyable-type`): REFERENCES-1.2's gap. `<math extend="$cc"/>` is refused |
 | D74 | **Holds** for names: a name some branch lacks and a name with two types are errors at load (`cells-not-in-interface`, one code for `e0093` and `e0094`). **Departs** in where: the choice is replaced by an error box, not the reader. An index into branches is refused as a warning, where D74.2 reaches in when the branches qualify and is `e0095` when not |
 | DIAGNOSTICS-2.7 | **Departs by ADR 0046**: a typo (`w0104`), an ambiguous name (`w0105`), a missing property (`cells-unknown-prop`), an index into a group of several (`cells-not-indexable`) and `$n.value[1]` (`cells-path-too-deep`) are warnings with a blank. A literal index that names nothing is silent (§2.11). The blank in the reference's place is what DIAGNOSTICS-2.7 asks (DIAGNOSTICS-2.5); the level is not |
 | DIAGNOSTICS-2.8 | **Partial.** An unknown attribute is an error, plainly and on an extend (ADR 0021), but it replaces the element with an error box: `<math foo="1">x</math>` shows nothing, where DIAGNOSTICS-2.8 shows `x`. One code, `cells-unsupported-attribute`, covers both "the tag has no such attribute" (`e0004`) and "this core does not read it yet". An attribute with no effect in its mode (`mean` on a uniform sampler) is refused, which is stricter than `w0217` |
@@ -139,12 +139,12 @@ answer. "Departs" means a different answer.
 | D81 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (D81.5 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | D82 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | D46 part 1 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
-| D84 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
-| D85 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. D85.6 is N/A, since a `<mathInput>` bound to a point is refused |
+| ANSWERS-1.2 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
+| ACTIONS-1.4 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. INTERACTION-1.6 is N/A, since a `<mathInput>` bound to a point is refused |
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | LISTS-1.1 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
 | LISTS-1.6 | **Departs**: `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4` and `<numberList>3 / 4</numberList>` is `3, NaN, 4`, with no warning. The JavaScript core has the same known violation |
-| D9, D65 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
+| INHERITANCE-2.4, D65 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
 
 The rows of the earlier review not named here or in §2 were not probed
 again. They stand as written there: NAMES-1.1, NAMES-1.5, NAMES-2.1, DIAGNOSTICS-2.3,
@@ -199,22 +199,21 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 Each is located, so none misleads: `<list>` (D46 part 1), lists in
 brackets and in functions (D82, D81.5), a list target set as a whole
-(D85), the response record (D84), `$cc[k]` (D72), `$cc` and `$g` bare
-(D73, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
-`<angle extend="$t"/>` (D78.3), `hide` (D9, D65), and everything §4.2 of
+(ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
+(VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
+`<angle extend="$t"/>` (D78.3), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
 expression, extends of a select or a conditionalContent).
 
 ### 4.3 Decisions first
 
-- **ADR 0046 against DIAGNOSTICS-2.7 and D70.** ADR 0046 made a reference that names
+- **ADR 0046 against DIAGNOSTICS-2.7 and VALUES-1.3.** ADR 0046 made a reference that names
   nothing a warning and a comparison with a blank false, following D37 and
-  D40; DIAGNOSTICS-2.7 and D70 revise both. DIAGNOSTICS-2.7 keeps the blank in the reference's
+  D40; DIAGNOSTICS-2.7 revises the first, and VALUES-1.3 keeps the second. DIAGNOSTICS-2.7 keeps the blank in the reference's
   place (DIAGNOSTICS-2.5), which the core already does, so only the level changes.
   But `DiagnosticKind::Error` here means "the element did not build". An
   error that leaves its element built needs that meaning amended, or a
-  kind of its own. D70 is S once decided, and the test that pins `false`
-  changes with it.
+  kind of its own.
 - **ADR 0021 against DIAGNOSTICS-2.8.** An attribute nothing reads replaces its
   element with an error box, so a feature this core lacks is never silently ignored. DIAGNOSTICS-2.8
   makes the tag without an attribute the tag doesn't have. The two can
@@ -227,7 +226,7 @@ expression, extends of a select or a conditionalContent).
   D81's error. Amend ADR 0041 with LISTS-1.6's commas (decision 9) at the
   same time.
 - **Carried:** rounding an index (NAMES-1.3 against ADR 0041 §3), credit
-  (ANSWERS-1.1 and D16 against ADR 0017), `$a + $b` typed into (INTERACTION-1.3 against
+  (ANSWERS-1.1 against ADR 0017), `$a + $b` typed into (INTERACTION-1.3 against
   ADR 0026), `<mathInput extend="$n"/>` (REFERENCES-2.2 against ADR 0025), and
   value-driven infos (DIAGNOSTICS-2.2 against ADR 0013).
 
@@ -242,16 +241,17 @@ expression, extends of a select or a conditionalContent).
   0012, ADR 0041), so it can prove more than the JavaScript core, such as
   `$l[5]` of a literal list. The principles could say that a core proving more reports more errors, and
   that this is conformance, not a difference.
-- **D70's one rule.** The cells core already reads a missing condition as
-  false where it decides something (an award earns no credit); only a
-  comparison's own value differs. So D70 is a small change here.
-- **D17, the Tier 3 note in choices.md and D7** stand as the earlier review wrote them: seeding
-  from (seed, stable key) is implemented, and D7 cannot arise.
+- **VALUES-1.3.** The cells core already reads a blank condition as false where it
+  decides something (an award earns no credit), and a comparison with a blank is
+  `false`, as VALUES-1.3 says.
+- **D17, the Tier 3 note in choices.md and INHERITANCE-1.6** stand as the earlier review wrote them: seeding
+  from (seed, stable key) is implemented, and `fixed` through a reference is checked in one place
+  (its known violation, #3204, is shared with the JavaScript core).
 
 ## 6. Since D85: D86 to D91 and DIAGNOSTICS-1.2
 
 Probed at `ade3cc06` against the principles at `1bd0d9662`, the same way
-(**[probe]** throughout). D88 is the decision with most reach here: `＿`
+(**[probe]** throughout). VALUES-1.3 is the decision with most reach here: `＿`
 is one value, "no usable value"; logic over it is two-valued, and a
 boolean is never blank; an answer with nothing entered earns no credit.
 
@@ -259,13 +259,13 @@ boolean is never blank; an answer with nothing entered earns no credit.
 
 | # | Written | Shows | The principles want | Where |
 |---|---|---|---|---|
-| 14 | `<answer><award><when>$mi != 1</when></award></answer>` submitted with `mi` empty; so `not ($mi = 1)`, and `$ti != hello` with an empty `<textInput>` | credit 1 | credit 0: an answer with nothing entered earns none unless `matchBlanks` (D88.2) | the answer has no `nothingEntered` guard |
-| 15 | `<boolean>$mi and true</boolean>`, `$mi or true`, `<boolean>$mi</boolean>`, `not $mi`, `<boolean>not 1</boolean>`, `mi` empty | `＿` each | `false`, `true`, `false`, `true`, `true`: a blank operand is not true, and a boolean is never blank (D88.3) | logic over a type mix or a blank keeps the blank |
-| 16 | `<boolean>isblank($mi)</boolean>`, `mi` empty | `＿`, no diagnostic; `<math>isblank(2)</math>` is `i s b l a n k * 2` | `true` (D88.5) | `isblank` is not a function here, so it parses as a product |
-| 17 | `x = {x}`; an award `$mi = {HT}` with `HT` typed, and `$mi = HT` with `{HT}`; `<answer>{HT}</answer>` with `HT` | `true`; credit 1 each | `false`, no credit: a lone value never matches a set (D89.1) | math equality reads a lone value as a set of one |
-| 18 | `{HT, TH, TH} = {HT, TH}` under `symbolicEquality`, in a `<boolean>` and in an answer | `true`; credit 1 | `false`: each element counts as often as written (D89.2) | sets drop repeats in every mode |
-| 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (D88.9, D89 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as D89 asks, likely for this reason |
-| 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (D86, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
+| 14 | `<answer><award><when>$mi != 1</when></award></answer>` submitted with `mi` empty; so `not ($mi = 1)`, and `$ti != hello` with an empty `<textInput>` | credit 1 | credit 0: an answer with nothing entered earns none unless `matchBlanks` (ANSWERS-1.9) | the answer has no `nothingEntered` guard |
+| 15 | `<boolean>$mi and true</boolean>`, `$mi or true`, `<boolean>$mi</boolean>`, `not $mi`, `<boolean>not 1</boolean>`, `mi` empty | `＿` each | `false`, `true`, `false`, `true`, `true`: a blank operand is not true, and a boolean is never blank (VALUES-1.3) | logic over a type mix or a blank keeps the blank |
+| 16 | `<boolean>isblank($mi)</boolean>`, `mi` empty | `＿`, no diagnostic; `<math>isblank(2)</math>` is `i s b l a n k * 2` | `true` (VALUES-2.5) | `isblank` is not a function here, so it parses as a product |
+| 17 | `x = {x}`; an award `$mi = {HT}` with `HT` typed, and `$mi = HT` with `{HT}`; `<answer>{HT}</answer>` with `HT` | `true`; credit 1 each | `false`, no credit: a lone value never matches a set (ANSWERS-1.6) | math equality reads a lone value as a set of one |
+| 18 | `{HT, TH, TH} = {HT, TH}` under `symbolicEquality`, in a `<boolean>` and in an answer | `true`; credit 1 | `false`: each element counts as often as written (ANSWERS-1.6) | sets drop repeats in every mode |
+| 19 | `<boolean>2 elementof {1,2}</boolean>`, `3 notin {1,2}`, `{1} subset {1,2}` | `false` each; with `mi` empty, `$mi notin {1,2}` is `＿` | `true`, `true`, `true`; a negated relation with a blank is `true` (VALUES-1.3, ANSWERS-1.6 amended) | the relations parse (`<math>` shows `2 ∈ {1, 2}`) but a boolean does not evaluate them. `x elementof x` and `x subset x` show `false`, as ANSWERS-1.6 asks, likely for this reason |
+| 20 | A `<cascade revealAll>` in an `aggregateScores` section: step A with two answers, step B with one, only B's correct | `0.5` | `1/3`: a cascade tracks its steps' progress and does not change scoring; a step aggregates only when its author says so (ANSWERS-1.5, amended by #2808) | `components/containers/cascade.rs`: "each step aggregates its own scores, as the current core's `childrenAggregateScores` makes it" |
 
 Since fixed, each with spec cases: row 14 in `cfcaf46af` (an award
 over a response credits only once a response holds something), row 15
@@ -278,10 +278,10 @@ a text input a when reads is a response, as a math input is.
 
 ### 6.2 Departures with a diagnostic, or in presentation
 
-All fixed except one property, following D88.4 and DIAGNOSTICS-2.7 where they
+All fixed except one property, following DIAGNOSTICS-2.2 and DIAGNOSTICS-2.7 where they
 differ from ADR 0046 and ADR 0013 (both amended):
 
-- **DIAGNOSTICS-2.7 and D88.4, diagnostic levels** (`7d99481b4`). A reference that
+- **DIAGNOSTICS-2.7 and DIAGNOSTICS-2.2, diagnostic levels** (`7d99481b4`). A reference that
   names nothing (`$zz`, `extend="$zz"`, a literal index below 1 or past
   a fixed end) is an error at the reference, the element still made
   (DIAGNOSTICS-2.5). An author's math that does not parse (`<math>@</math>`,
@@ -294,7 +294,7 @@ differ from ADR 0046 and ADR 0013 (both amended):
   and before the outermost content not shown (a `<setup>`, a hidden
   element, a case not shown). The core gives them
   (`Document::error_boxes`); the viewer draws them.
-- **D87, style 0.** Style 0 is the page's text, black and white in dark
+- **INHERITANCE-1.5, style 0.** Style 0 is the page's text, black and white in dark
   mode, which no table or palette restyles. It is the default of every
   component but a graphical object (one drawn only in a graph, or one
   that takes a line, marker or fill setting) and what is inside one, so
@@ -321,29 +321,29 @@ vector loads.
 vector list, so D90's vector lists from points wait on one; and `$v.xs`,
 `$P.xs` (D65 item 10): a combined prop is a tuple, so a list-valued one
 needs new plumbing. `valueOnBlank` on a `<text>` or `<math>` makes its
-value computed, so a request no longer writes through it (D88.7 keeps
+value computed, so a request no longer writes through it (VALUES-2.5 keeps
 writes unchanged); a `<number>`'s writes through. A blank written into a
 `<when>` by hand (`$mi = x + ＿`) parses as a symbol, so `matchBlanks`
 matches blanks between responses and values, not against a written `＿`.
 
 ### 6.4 What holds
 
-- D88.6: `$a`, `$a.submittedResponse` and `$a.submittedResponses.mi` are
-  `＿` before the first submission (§3's D84 row: the record now loads).
-- D88.3 for comparisons: with `mi` empty, `$mi = 1` and `$mi < 1` are
-  `false`, `$mi != 1` and `not ($mi > 1)` `true`. D88.9 and D88.10 for a
+- ANSWERS-1.2: `$a`, `$a.submittedResponse` and `$a.submittedResponses.mi` are
+  `＿` before the first submission (§3's ANSWERS-1.2 row: the record now loads).
+- VALUES-1.3 for comparisons: with `mi` empty, `$mi = 1` and `$mi < 1` are
+  `false`, `$mi != 1` and `not ($mi > 1)` `true`. VALUES-1.3 and VALUES-2.4 for a
   blank text: `$t != $t` is `true`, `$t = $t` `false`. A `<number>` or
   `<math>` of an empty `<textInput>` is `＿`.
-- D89.2's default: `{HT, TH, TH} = {HT, TH}` is `true`, and credits.
+- ANSWERS-1.6's default: `{HT, TH, TH} = {HT, TH}` is `true`, and credits.
 - D90 for point lists: `<list type="point">` takes a vector, by
   reference or as a child, at its displacement (`$V` with tail `(1,1)`
   and head `(3,4)` is `(2, 3)`), and `<point>$V</point>` too. D90.2: a
   `<list>` without `type` of points and vectors is `e0076`.
 - D46 part 1: the typed tags are `e0002`, "no longer a tag: write
   `<list type=…>`" (§3's D46 row). `<updateValue target="$l">` of a whole
-  list loads (§3's D85 row; what it sets was not probed).
+  list loads (§3's ACTIONS-1.4 row; what it sets was not probed).
 
-Not probed: D86.2 (a section's `colorCorrectness="false"` on its title
+Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title
 color is the renderer's), and D91's EDIT family, which governs the editor.
 
 ### 6.5 What to do
@@ -361,9 +361,9 @@ No decision needed:
 4. **Done.** ~~The cascade (S; row 20).~~ Drop the steps' own aggregation; a step's
    progress gates the cascade, and scoring is as if the cascade were not
    there.
-5. **Done.** ~~D88's tags (M).~~ `<isBlank>`, `isblank()` on a text,
+5. **Done.** ~~VALUES-2.5's tags (M).~~ `<isBlank>`, `isblank()` on a text,
    `valueOnBlank`, `matchBlanks`.
-6. **Done but one property.** ~~D87 (M).~~ Style 0 as the default of every
+6. **Done but one property.** ~~INHERITANCE-1.5's style 0 (M).~~ Style 0 as the default of every
    non-graphical component, style 1's text color, and a palette that
    restyles from 1; a readable `styleNumber` is left (§6.2).
 7. **Done.** ~~DIAGNOSTICS-1.2 (M).~~ An attribute in error drops the attribute and
@@ -372,7 +372,7 @@ No decision needed:
 8. **Coverage, left:** `<list type="vector">` (D90), `xs` as a property of a
    vector and a point (D65 item 10).
 
-**Done.** ~~Decisions first: D88.4 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
+**Done.** ~~Decisions first: DIAGNOSTICS-2.2 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;
 they belong with §4.3's first item.~~ Followed, as the principles say;
 ADR 0046 and ADR 0013 are amended.

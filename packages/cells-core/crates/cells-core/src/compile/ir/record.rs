@@ -1181,7 +1181,7 @@ impl Reader<'_> {
             )));
         }
         // The author's math that doesn't parse is a warning, and the value
-        // the blank (D88 items 1 and 4).
+        // the blank (VALUES-1.2, DIAGNOSTICS-2.2).
         let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
             Err(error @ Error::BadMath { .. }) => {
                 ar.warn(node, error.code(), &error.to_string());

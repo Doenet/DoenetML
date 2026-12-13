@@ -31,7 +31,7 @@ mod integer {
             ..anchor
         }
         attributes {
-            // Its value when it would be `＿` (D88 item 7).
+            // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
         }
         children: Value,

@@ -197,7 +197,7 @@ pub enum SymKind {
         opts: crate::sym::CompareOpts,
     },
     /// 1 when input 0 stands in relation `rel` to input 1 (`∈`, `∋`, `⊂`,
-    /// `⊃`), sets compared as D89 says; 0 otherwise, also with a blank or
+    /// `⊃`), sets compared as ANSWERS-1.6 says; 0 otherwise, also with a blank or
     /// a non-math input.
     SetRelation {
         /// Which relation.
@@ -216,12 +216,12 @@ pub enum SymKind {
         /// What it looks for.
         find: crate::program::TextFind,
     },
-    /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
+    /// 1 when input 0 is wholly blank (`isblank()`, VALUES-2.5):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
     IsBlank,
     /// Input 0, unless it is wholly blank, then input 1: a math's
-    /// `valueOnBlank` (D88 item 7). Input 2 is 1 when input 0 is one
+    /// `valueOnBlank` (VALUES-2.5). Input 2 is 1 when input 0 is one
     /// reference to a math, whose NaN is the blank.
     MathOnBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
@@ -301,8 +301,8 @@ pub enum SymKind {
     /// list's items, else 1; 0 for the missing value.
     ListCount,
     /// The value input 0 holds, read as a list's, its first `max` items
-    /// where it has more: a list with `maxNumber` over a value (D85 item
-    /// 8). Its inverse writes a value of at most `max` entries to input 0,
+    /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
+    /// Its inverse writes a value of at most `max` entries to input 0,
     /// and drops one of more, so the edit snaps back.
     ListAtMost {
         /// How many items it keeps; `u32::MAX` for no limit.
@@ -340,7 +340,7 @@ pub enum SymKind {
         n: u8,
     },
     /// Input 0 (a string id), unless it is `＿` or the empty text, then
-    /// input 1: a text's `valueOnBlank` (D88 items 7 and 10). Reads the
+    /// input 1: a text's `valueOnBlank` (VALUES-2.5, VALUES-2.4). Reads the
     /// strings and makes none.
     TextOnBlank,
     /// The number the text of input 0 (a string id) writes, trimmed (`88`
@@ -419,7 +419,7 @@ pub enum SymKind {
     },
     /// The list of its `n` inputs, as [`SymKind::Tuple`] is the tuple of
     /// them: a `<mathInput list>` bound to a `<list>`, over its entries'
-    /// cells (D85 item 5). Its inverse writes each entry a desired list of
+    /// cells (INTERACTION-1.7). Its inverse writes each entry a desired list of
     /// `n` entries changes; one of another count is dropped.
     ListOf {
         /// How many inputs.

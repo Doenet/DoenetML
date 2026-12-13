@@ -986,7 +986,8 @@ export default class Copy extends CompositeComponent {
             },
         };
 
-        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`, D19):
+        // A deep property chain (`$Q.x.latex`, `$l.points[1].coords`,
+        // PROPERTIES-1.3):
         // for a source on which the whole path is not one property, the
         // first step read alone (`chainPrefix`), and the chain read a step
         // at a time when it names something (`propertyChainOf`). Only then:
@@ -2021,8 +2022,8 @@ export default class Copy extends CompositeComponent {
             returnCopyReplacementsToHideDefinitions(),
         );
 
-        // A component's own `hide` carries to every reference to it (D9,
-        // D66 decision 1, #246). A reference to a plain component makes a
+        // A component's own `hide` carries to every reference to it (INHERITANCE-2.4,
+        // #246). A reference to a plain component makes a
         // copy of it, which takes its `hide` with its other attributes. A
         // reference to a whole composite (`$g` of a `<group>`, a `<select>`,
         // a `<repeat>`, …), or one that makes a type other than the
@@ -2846,7 +2847,7 @@ export default class Copy extends CompositeComponent {
         let link = await component.stateValues.link;
         const withState = !link && (await component.stateValues.copyWithState);
 
-        // A deep property chain (`$Q.x.latex`, D19) is read a step at a
+        // A deep property chain (`$Q.x.latex`, PROPERTIES-1.3) is read a step at a
         // time, by references this copy makes (`propertyChainReplacements`)
         if (!heldCase && propName === PROPERTY_CHAIN) {
             const results = propertyChainReplacements({
@@ -3327,7 +3328,7 @@ export default class Copy extends CompositeComponent {
             /**
              * The errors not marked when the document loaded, as where the
              * DoenetML does not give the tag extended: an `extend` or a
-             * `copyWithState` of a tag that can only be copied (D42), then
+             * `copyWithState` of a tag that can only be copied (ANSWERS-2.2), then
              * what an extend would change (D32), or what a `copyWithState`
              * would change of the choices it carries (D33).
              */
@@ -4829,7 +4830,7 @@ async function diagnosticForUnusedIndex({
     // of a component of that type does (`$w.xs` of a `<math>`,
     // `doenet-w0104`), not an index left over (D59, Doenet/DoenetML#2699
     // item 6); so does one with more steps after it (`$pl[2].bad.latex`,
-    // D19).
+    // PROPERTIES-1.3).
     const entryType = sourceClass?.listEntryComponentType;
     const unresolvedPath = await component.stateValues.unresolvedPath;
     const propName = unresolvedPath?.[1]?.name;
@@ -5145,7 +5146,7 @@ export async function replacementFromProp({
                 // (`$pl[5].coords.latex`), or an index after a property of
                 // one (`$pl[5].coords[1]`, D80), whose entry is past the end
                 // names nothing, silently, as `$pl[5].coords` does (#1499,
-                // D19).
+                // PROPERTIES-1.3).
                 const entryType =
                     components[replacementSource.componentIdx]?.constructor
                         .listEntryComponentType;
@@ -5222,7 +5223,8 @@ export async function replacementFromProp({
             // line through two points), names nothing as that step alone
             // does (`$l.points[3]`): silent, as an index past an end that
             // can change is (NAMES-1.3). One whose first step names something
-            // is read a step at a time (`propertyChainReplacements`, D19).
+            // is read a step at a time (`propertyChainReplacements`,
+            // PROPERTIES-1.3).
             // One whose first step is a list (`$r[1].P.xs.text`, a list the
             // load could not see, D59) is not a chain, and is reported as
             // before.
@@ -5253,7 +5255,7 @@ export async function replacementFromProp({
             // A step of a chain that names nothing (`$Q.bad.x`, and `bad` of
             // `$Q.x.bad.y`, read on the math `$Q.x` gives) gets the warning
             // and suggestion a single property gets (`$Q.bad`,
-            // `reportMissingProperty`; D19, DIAGNOSTICS-2.7), naming the reference as
+            // `reportMissingProperty`; PROPERTIES-1.3, DIAGNOSTICS-2.7), naming the reference as
             // written. What follows a composite may be a name it does not
             // hold now (`pathStartsWithProperty` unset), reported as before.
             else if (
@@ -9146,7 +9148,7 @@ function missingInPlaceOfReplacements({
  * list of them: a `<choiceInput>` selecting one, whose `selectedValues`
  * has its selected value as its only entry. An `<answer>` records it as
  * that value, where it records a `<choiceInput selectMultiple>` as the list
- * (D84 item 1).
+ * (ANSWERS-1.2).
  */
 async function holdsOneValue(target, componentInfoObjects) {
     return (
@@ -10612,7 +10614,7 @@ export const PARTS_OF_CHOOSING_TAGS = {
 };
 
 /**
- * The tags that can only be copied (D42), each mapped to the tag holding it,
+ * The tags that can only be copied (ANSWERS-2.2), each mapped to the tag holding it,
  * whose submissions it records. An `<award>`'s `awarded` and a `<choice>`'s `submitted` record the
  * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (the same component again, sharing that record) and a
@@ -10626,7 +10628,7 @@ export const TAGS_ONLY_COPIED = {
 
 /**
  * The error for an `extend` or a `copyWithState` written as a tag that can
- * only be copied (`TAGS_ONLY_COPIED`, D42), decided by the tag written
+ * only be copied (`TAGS_ONLY_COPIED`, ANSWERS-2.2), decided by the tag written
  * (`writtenType`) alone, whatever it is of. None for any other tag, and none
  * for a bare reference (`$aw`), which has no tag written and is the value
  * (REFERENCES-1.3). `how` is `extend` or `copyWithState`, and `source` the reference
@@ -12165,7 +12167,7 @@ function replaceContentOfCopy(
     }
     // The source's attributes that give what the content gives (a point's
     // `x`, `y`, `z`, `xs` and `coords`), which come before the content
-    // (D49, D67), are the source's content too; those written on the copy
+    // (VALUES-2.6, D67), are the source's content too; those written on the copy
     // are not.
     if (writtenAttributeNames) {
         const componentClass =

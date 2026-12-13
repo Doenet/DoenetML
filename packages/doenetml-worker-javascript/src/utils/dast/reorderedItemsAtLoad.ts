@@ -6,7 +6,7 @@
  * - `doenet-e0076`: items of more than one type, as a `<number>` and a
  *   `<text>`, or a `<math>` and a `<group>` of several components. Of a
  *   `<tally>` or `<markers>` too, whose categories or markers are of one
- *   type (D45 decision 6): there each component a wrapper of several holds
+ *   type (TYPES-2.6): there each component a wrapper of several holds
  *   (a `<group>`) counts on its own, as the tally counts it, and the tag
  *   becomes the error, as a `<sortIndices>` does;
  * - `doenet-e0077`: a `<sort>` or `<sortIndices>` of an item holding
@@ -38,7 +38,7 @@
  * so the error is reported only for the types that are known; and a
  * reference that names nothing is a blank, of no type. A reference to a
  * `<slider>` or a `<choiceInput>` is of the type of its value, decided from
- * what is written (`propertyTypesAtLoad.ts`, TYPES-1.1, D45), and left out when
+ * what is written (`propertyTypesAtLoad.ts`, TYPES-1.1), and left out when
  * what is written doesn't decide it. An input written as an item is an
  * error, made so before any of this is read
  * (`inputsWrittenWhereNotShownAtLoad`, `doenet-e0100`), and an error adds
@@ -178,7 +178,7 @@ const ITEMS_PICKED_BY_INDEX = new Set([
 /**
  * The components that take items of one type: those that reorder them, and
  * a `<tally>` and `<markers>`, whose categories or markers are of one type
- * (D45 decision 6).
+ * (TYPES-2.6).
  */
 const CHECKED = new Set(["sort", "sortIndices", "shuffle", "tally", "markers"]);
 
@@ -2236,7 +2236,7 @@ export function itemReader({
         const written = itemsOfChildren(component.children ?? [], new Set());
         // A `<tally>` or `<markers>` reads each component a wrapper holds
         // (a `<group>` of a number and a text), so each counts on its own
-        // (D45 decision 6, #2606 item 6).
+        // (TYPES-2.6, #2606 item 6).
         const { items } = ORDERS.has(component.componentType)
             ? written
             : eachComponent(written, new Set());

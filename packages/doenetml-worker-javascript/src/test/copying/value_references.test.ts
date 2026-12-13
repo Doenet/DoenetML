@@ -119,9 +119,12 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             expect(valueRefs(core)).toHaveLength(3);
         });
 
-        it("display settings follow a direct reference, not an operand, and yield to the parent's own", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "display settings follow a direct reference, not an operand, and yield to the parent's own",
+            { tags: principle("VALUES-2.1") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <number name="n" displayDigits="5">5.123456</number>
     <number name="m1">$n</number>
     <number name="m2">$n+1</number>
@@ -131,27 +134,31 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <number name="m6" displayDigits="2">$n</number>
     <number name="m7" displayDecimals="1">$n</number>
     `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const text = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .text;
-            expect(await text("n")).eq("5.1235");
-            expect(await text("m1")).eq("5.1235");
-            expect(await text("m2")).eq("6.12");
-            expect(await text("m3")).eq("5.1235");
-            expect(await text("m4")).eq("5.12 + 1");
-            expect(await text("m5")).eq("10.25");
-            expect(await text("m6")).eq("5.1");
-            expect(await text("m7")).eq("5.1");
-        });
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const text = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .text;
+                expect(await text("n")).eq("5.1235");
+                expect(await text("m1")).eq("5.1235");
+                expect(await text("m2")).eq("6.12");
+                expect(await text("m3")).eq("5.1235");
+                expect(await text("m4")).eq("5.12 + 1");
+                expect(await text("m5")).eq("10.25");
+                expect(await text("m6")).eq("5.1");
+                expect(await text("m7")).eq("5.1");
+            },
+        );
 
-        it("stands in as the type its parent accepts", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "stands in as the type its parent accepts",
+            { tags: principle("VALUES-1.1") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <number name="n">5</number>
     <math name="q">q</math>
     <text name="t">$n</text>
@@ -159,33 +166,34 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
     <math name="m">$n</math>
     <number name="k">$q</number>
     `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const value = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues
-                    .value;
-            expect(await value("t")).eq("5");
-            expect(await value("b")).eq(true);
-            expect((await value("m")).tree).eq(5);
-            expect(await value("k")).eqls(NaN);
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const value = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)].stateValues
+                        .value;
+                expect(await value("t")).eq("5");
+                expect(await value("b")).eq(true);
+                expect((await value("m")).tree).eq(5);
+                expect(await value("k")).eqls(NaN);
 
-            const refs = [];
-            for (const ref of valueRefs(core)) {
-                refs.push([
-                    ref.presentedComponentType,
-                    (await ref.stateValues.referentInfo).variableName,
+                const refs = [];
+                for (const ref of valueRefs(core)) {
+                    refs.push([
+                        ref.presentedComponentType,
+                        (await ref.stateValues.referentInfo).variableName,
+                    ]);
+                }
+                expect(refs).eqls([
+                    ["text", "text"],
+                    ["number", "value"],
+                    ["math", "math"],
+                    ["math", "value"],
                 ]);
-            }
-            expect(refs).eqls([
-                ["text", "text"],
-                ["number", "value"],
-                ["math", "math"],
-                ["math", "value"],
-            ]);
-        });
+            },
+        );
 
         it("a reference to an input is written through and shows the input's settings", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -268,23 +276,27 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             ).eq(5);
         });
 
-        it("a hidden referent does not hide the reference", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a hidden referent does not hide the reference",
+            { tags: principle("VALUES-2.2") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <number name="n" hide>5</number>
     <math name="m" simplify>$n+1</math>
     `,
-            });
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const m = stateVariables[await resolvePathToNodeIdx("m")];
-            expect(m.stateValues.value.tree).eq(6);
-            expect(m.stateValues.hidden).eq(false);
-            const [ref] = valueRefs(core);
-            expect(await ref.stateValues.hidden).eq(false);
-        });
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const m = stateVariables[await resolvePathToNodeIdx("m")];
+                expect(m.stateValues.value.tree).eq(6);
+                expect(m.stateValues.hidden).eq(false);
+                const [ref] = valueRefs(core);
+                expect(await ref.stateValues.hidden).eq(false);
+            },
+        );
 
         it("an index into a list resolves itself and re-resolves as the index changes", async () => {
             // The entries of a `<numberList>` are numbers, so `$l[$i]` reads
@@ -616,7 +628,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
         });
 
         it(
-            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1, D45)",
+            "a reference to a choiceInput's value keeps the type its choices decide at load (TYPES-1.1)",
             { tags: principle("TYPES-1.1") },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -667,7 +679,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // A text choice is written, so `selectedValue` is a text from
                 // the start, before the case holding it is shown: the type is
                 // the DoenetML's, never the value's, and the references are made
-                // once, as texts (TYPES-1.1, D45).
+                // once, as texts (TYPES-1.1).
                 expect(await state()).eqls({
                     x: 1,
                     y: true,
@@ -1855,77 +1867,87 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             expect(censusOfCore(core).copies).eq(0);
         });
 
-        it("a reference to a location cannot write to a referent at a fixed location", async () => {
-            // `fixLocation` keeps a location (`isLocation`: a point's
-            // coordinates, a line's equation) from changing, whether the
-            // reference reads it through an adapter (`$X`) or by name
-            // (`$X.x`). Any other value (an `<m>`'s, a `<text>`'s) takes the
-            // write: `fixLocation` keeps those where they are drawn.
-            for (const [referent, reference, latex, before, after, blocks] of [
-                [
-                    `<point name="X" $fl>(1,2)</point>`,
-                    "$X",
-                    "(7,8)",
-                    "(1, 2)",
-                    "(7, 8)",
-                    true,
-                ],
-                [
-                    `<point name="X" $fl>(1,2)</point>`,
-                    "$X.x",
-                    "7",
-                    "1",
-                    "7",
-                    true,
-                ],
-                [
-                    `<line name="X" $fl>y=2x+1</line>`,
-                    "$X",
-                    "y=3x+5",
-                    "y = 2 x + 1",
-                    "y = 3 x + 5",
-                    true,
-                ],
-                [`<m name="X" $fl>x</m>`, "$X", "y", "x", "y", false],
-                [`<text name="X" $fl>a</text>`, "$X", "b", "a", "b", false],
-            ] as const) {
-                for (const fixLocation of [true, false]) {
-                    const doenetML = `
+        it(
+            "a reference to a location cannot write to a referent at a fixed location",
+            { tags: principle("PROPERTIES-1.2") },
+            async () => {
+                // `fixLocation` keeps a location (`isLocation`: a point's
+                // coordinates, a line's equation) from changing, whether the
+                // reference reads it through an adapter (`$X`) or by name
+                // (`$X.x`). Any other value (an `<m>`'s, a `<text>`'s) takes the
+                // write: `fixLocation` keeps those where they are drawn.
+                for (const [
+                    referent,
+                    reference,
+                    latex,
+                    before,
+                    after,
+                    blocks,
+                ] of [
+                    [
+                        `<point name="X" $fl>(1,2)</point>`,
+                        "$X",
+                        "(7,8)",
+                        "(1, 2)",
+                        "(7, 8)",
+                        true,
+                    ],
+                    [
+                        `<point name="X" $fl>(1,2)</point>`,
+                        "$X.x",
+                        "7",
+                        "1",
+                        "7",
+                        true,
+                    ],
+                    [
+                        `<line name="X" $fl>y=2x+1</line>`,
+                        "$X",
+                        "y=3x+5",
+                        "y = 2 x + 1",
+                        "y = 3 x + 5",
+                        true,
+                    ],
+                    [`<m name="X" $fl>x</m>`, "$X", "y", "x", "y", false],
+                    [`<text name="X" $fl>a</text>`, "$X", "b", "a", "b", false],
+                ] as const) {
+                    for (const fixLocation of [true, false]) {
+                        const doenetML = `
     <graph>${referent.replace("$fl", fixLocation ? "fixLocation" : "")}</graph>
     <math name="h">${reference}</math>
     <mathInput name="mi" bindValueTo="$h" />
     `;
-                    const blocked = blocks && fixLocation;
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        { doenetML },
-                    );
-                    expect(censusOfCore(core).copies, doenetML).eq(0);
-                    const hIdx = await resolvePathToNodeIdx("h");
-                    let stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    expect(
-                        stateVariables[hIdx].stateValues.canBeModified,
-                        doenetML,
-                    ).eq(!blocked);
+                        const blocked = blocks && fixLocation;
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({ doenetML });
+                        expect(censusOfCore(core).copies, doenetML).eq(0);
+                        const hIdx = await resolvePathToNodeIdx("h");
+                        let stateVariables = await core.returnAllStateVariables(
+                            false,
+                            true,
+                        );
+                        expect(
+                            stateVariables[hIdx].stateValues.canBeModified,
+                            doenetML,
+                        ).eq(!blocked);
 
-                    await updateMathInputValue({
-                        latex,
-                        componentIdx: await resolvePathToNodeIdx("mi"),
-                        core,
-                    });
-                    stateVariables = await core.returnAllStateVariables(
-                        false,
-                        true,
-                    );
-                    expect(
-                        stateVariables[hIdx].stateValues.value.toString(),
-                        doenetML,
-                    ).eq(blocked ? before : after);
+                        await updateMathInputValue({
+                            latex,
+                            componentIdx: await resolvePathToNodeIdx("mi"),
+                            core,
+                        });
+                        stateVariables = await core.returnAllStateVariables(
+                            false,
+                            true,
+                        );
+                        expect(
+                            stateVariables[hIdx].stateValues.value.toString(),
+                            doenetML,
+                        ).eq(blocked ? before : after);
+                    }
                 }
-            }
-        });
+            },
+        );
 
         it("a math holding a location at a fixed location solves for its other operands", async () => {
             // The location is held at its referent's fixed location, so
@@ -2141,7 +2163,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             }
 
             it(
-                "is a blank math in a comparison, equal to nothing (VALUES-1.2, D88)",
+                "is a blank math in a comparison, equal to nothing (VALUES-1.2, VALUES-1.3)",
                 { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
@@ -2202,7 +2224,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
                     // A blank equals nothing, so a comparison with one is false
                     // and `!=`, which is `not =`, true, as `not` of `=` is;
-                    // under `matchBlanks` a blank equals a blank input (D88).
+                    // under `matchBlanks` a blank equals a blank input (VALUES-1.3).
                     expect(
                         await values(core, resolvePathToNodeIdx, [
                             ...comparisons,
@@ -2380,7 +2402,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         core,
                     });
                     // `a1`'s response, its own empty `<mathInput>`, is all it has:
-                    // nothing entered earns no credit (D88 item 2)
+                    // nothing entered earns no credit (ANSWERS-1.9)
                     const after = await credits();
                     expect([after.a1, after.a3]).eqls([0, 1]);
                 },
@@ -2546,7 +2568,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
 
             it(
-                "a boolean operator reads it as not true, and is never blank (VALUES-1.2, D88)",
+                "a boolean operator reads it as not true, and is never blank (VALUES-1.2, VALUES-1.3)",
                 { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
                 async () => {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
@@ -2566,7 +2588,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     );
                     // A boolean is never blank: a missing operand of a boolean
                     // operator is not true, so `implies` with a true conclusion
-                    // is true (D88).
+                    // is true (VALUES-1.3).
                     const names = [
                         "and",
                         "andOnly",
@@ -2615,7 +2637,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
 
             it(
-                "behaves the same in a repeat and a group as at document level (VALUES-1.2, D88)",
+                "behaves the same in a repeat and a group as at document level (VALUES-1.2)",
                 { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     const block = (prefix: string, i: string, j: string) => `
@@ -2639,7 +2661,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         },
                     );
                     // A blank equals nothing, so `=` with one is false and `!=`,
-                    // which is `not =`, true (D88 item 9), the same inside a
+                    // which is `not =`, true (VALUES-1.3), the same inside a
                     // composite (where the copy once made nothing) as at
                     // document level. A missing number makes a sum of numbers
                     // missing (D40).
@@ -2742,7 +2764,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             });
 
             it(
-                "is missing when its entry is withheld (VALUES-1.2, D88)",
+                "is missing when its entry is withheld (VALUES-1.2)",
                 { tags: [...principle("VALUES-1.2"), "changed"] },
                 async () => {
                     // When `numSamples` drops, `<sampleRandomNumbers>` withholds
@@ -2781,7 +2803,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         core,
                     });
                     // a missing number among numbers makes the sum missing (D40);
-                    // it equals nothing, so `!=`, which is `not =`, is true (D88)
+                    // it equals nothing, so `!=`, which is `not =`, is true (VALUES-1.3)
                     expect(
                         await values(core, resolvePathToNodeIdx, names),
                     ).eqls({
@@ -3227,7 +3249,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     });
                     const noValueIdx = await resolvePathToNodeIdx("noValue");
                     await submitAnswer({ componentIdx: noValueIdx, core });
-                    // two empty texts: nothing entered, no credit (D88 item 2)
+                    // two empty texts: nothing entered, no credit (ANSWERS-1.9)
                     expect(await submitted(core, noValueIdx)).eqls({
                         responses: ["", ""],
                         types: ["text", "text"],
@@ -3354,7 +3376,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                             },
                         ],
                         // its only response blank: nothing entered, no credit
-                        // (D88 item 2), whatever the condition
+                        // (ANSWERS-1.9), whatever the condition
                         [
                             "input",
                             {

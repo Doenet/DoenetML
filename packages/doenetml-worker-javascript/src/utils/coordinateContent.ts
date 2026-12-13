@@ -1,5 +1,5 @@
 /**
- * Which coordinates of a `<point>` or `<vector>` its content gives (D49,
+ * Which coordinates of a `<point>` or `<vector>` its content gives (VALUES-2.6,
  * D67, VALUES-1.2).
  *
  * A point's value takes each coordinate from `x`, `y` or `z` first, then
@@ -69,7 +69,7 @@ export function holdsOneTuple(children: any[]): boolean {
  * that names nothing, or a point or vector child) counts as two, as a point
  * given only `x` is a point in the plane: so `<point x="3">$nothing</point>`
  * takes its `y` from the content, and `<point x="3" y="4">$nothing</point>`
- * takes nothing from it (D49).
+ * takes nothing from it (VALUES-2.6).
  */
 export function contentGivesACoordinate(
     written: boolean[],
@@ -148,8 +148,7 @@ function innerOfOneBracketGroup(
  * `xs`), so a message can name it as written (DIAGNOSTICS-2.3, a vector's
  * `doenet-w0008`); and whether how many coordinates it gives is decided
  * only by its value (`<point x="3">$ml[$i]</point>`), so whether `x`, `y`
- * and `z` override it entirely is decided as the value changes (D49
- * decision 3), with `doenet-w0202` (`contentDiagnosticsFromValue`). A
+ * and `z` override it entirely is decided as the value changes (VALUES-2.6), with `doenet-w0202` (`contentDiagnosticsFromValue`). A
  * point adds only what it needs, so that a point in a `<repeat>` can still
  * be a list of points (`utils/dast/repeatLists.ts`).
  */
@@ -182,7 +181,7 @@ export function contentAttributes({
 
 /**
  * The diagnostics of the content of a `<point>` or `<vector>` that are
- * decided as its value is (D49 decision 3, DIAGNOSTICS-2.2), from `value`, the math
+ * decided as its value is (VALUES-2.6, DIAGNOSTICS-2.2), from `value`, the math
  * the content gives now, `written`, whether `x`, `y` and `z` are written,
  * and `level`, `info` when the content can change and `warning` when the
  * DoenetML decides it:
@@ -193,7 +192,7 @@ export function contentAttributes({
  *   `z` override entirely (`<point x="3">$ml[$i]</point>` while the entry
  *   is `5`): `doenet-w0202`, as it is at load for `<point x="3">5</point>`.
  *   Content that names nothing has no coordinates to override: the point is
- *   missing (D49 decision 1).
+ *   missing (VALUES-2.6).
  */
 export function contentDiagnosticsFromValue({
     componentType,
@@ -345,7 +344,7 @@ export function contentHoldsMoreThanErrors(children: any[]): boolean {
 
 /**
  * The warning that the content of a `<point>` or `<vector>` isn't used,
- * since its attributes give its whole value (D49, D67): `reason` `coords`,
+ * since its attributes give its whole value (VALUES-2.6, D67): `reason` `coords`,
  * `displacement` or `xs`, the attribute that does, or `coordinates`, for
  * `x`, `y` and `z` giving every coordinate the content would.
  */

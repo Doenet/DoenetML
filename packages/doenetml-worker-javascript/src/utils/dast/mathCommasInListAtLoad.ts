@@ -385,11 +385,11 @@ export function mathCommasAtLoad({
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
         // `newValue` for a `<mathInput list>` target is a list, as typed
-        // into it (D85 item 5, D81 item 3): `<updateValue target="$mi"
+        // into it (INTERACTION-1.7, D81 item 3): `<updateValue target="$mi"
         // newValue="1, 2">` sets two items. The target is resolved, through
         // wrappers and paths (LISTS-2.4), where its type is decided
         // (`updateValueTypesAtLoad.ts`), which marks it. Any other target
-        // decides how `newValue` is read (D54): a list target's is built as
+        // decides how `newValue` is read (ACTIONS-1.3): a list target's is built as
         // a list there, not a math; a math target's (`$P.xs` too, one
         // tuple) is one math, and a top-level comma in it is the error.
         if (

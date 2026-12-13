@@ -23,9 +23,9 @@ vi.mock("hyperformula");
  * - `<mathInput list>`, a literal attribute decided at load, takes a list:
  *   its value is a list of maths (REFERENCES-1.3), so `$mi[2]` is an item and
  *   `$mi.numItems` counts them, and it binds to a list, written as a whole
- *   (D85): any count when the list's entries are its own, the same count
+ *   (ACTIONS-1.4): any count when the list's entries are its own, the same count
  *   when they come from elsewhere, and none for a `<sequence>`, `<collect>`
- *   or fixed list (the input snaps back, INTERACTION-1.1);
+ *   or fixed list (the input snaps back, INTERACTION-1.7);
  * - a plain `<mathInput>` refuses a list entered (a comma outside brackets)
  *   as invalid input, with an info (`doenet-i0066`), and one bound to a list
  *   is bound to a blank, with `w0203`; a `<textInput>` keeps commas as text.
@@ -275,7 +275,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it("a mathInput list bound to a list of its own entries takes any number of items, kept after a reload", async () => {
-        // literal pieces, or none, are the list's own entries (D85 item 2)
+        // literal pieces, or none, are the list's own entries (ACTIONS-1.4)
         const doenetML = `
     <list name="l">3 4</list>
     <mathList name="ml">1, 2</mathList>
@@ -346,11 +346,11 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a mathInput list bound to a list whose entries come from elsewhere writes the same number of items, and snaps back for another",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.7") },
         async () => {
             // references, a property of several values, a mix of a reference
-            // and a literal piece (D85 item 3); an extend of a list of its own
-            // pieces is that list, which takes any count (D85 amended, below)
+            // and a literal piece (ACTIONS-1.4); an extend of a list of its own
+            // pieces is that list, which takes any count (ACTIONS-1.4, below)
             const doenetML = `
     <math name="a">1</math>
     <math name="b">2</math>
@@ -384,7 +384,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
             await loaded.type("mxs", "1, 2");
             expect(await loaded.text("pxs")).eq("1, 2");
 
-            // another count snaps back, with no message (INTERACTION-1.1)
+            // another count snaps back, with no message (INTERACTION-1.7)
             await loaded.type("mrefs", "1, 2, 3");
             expect(await loaded.text("prefs")).eq("z, y");
             expect(await loaded.tree("mrefs")).eqls(["list", "z", "y"]);
@@ -404,7 +404,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         },
     );
 
-    it("a list whose whole content is one list passes a write as a whole to it (D85 amended)", async () => {
+    it("a list whose whole content is one list passes a write as a whole to it (ACTIONS-1.4)", async () => {
         const doenetML = `
     <mathInput list name="mi" prefill="1, 2" />
     <mathList name="wmi">$mi</mathList>
@@ -509,7 +509,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         expect(await loaded.tree("mi")).eqls(["list", 1, 2, 3, 4]);
     });
 
-    it("a list whose whole content is one list written in it passes a write as a whole to it (D85 amended)", async () => {
+    it("a list whose whole content is one list written in it passes a write as a whole to it (ACTIONS-1.4)", async () => {
         const doenetML = `
     <list name="w"><mathList name="ml">1 2</mathList></list>
     <mathInput list name="iw">$w</mathInput>
@@ -571,7 +571,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     });
 
     it(
-        "a list whose whole content shows one list passes a write to the list shown now (D85 item 7)",
+        "a list whose whole content shows one list passes a write to the list shown now (ACTIONS-1.4)",
         { tags: principle("LISTS-2.4") },
         async () => {
             // `<list>$cc</list>` of a `<conditionalContent>` showing one list is
@@ -666,7 +666,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         async () => {
             // a `<select numToSelect="2">` is a collection, not a one-shown-thing,
             // and a `<group>` of two lists holds several: the list's entries come
-            // from elsewhere, written entry by entry (D85 item 3), and another
+            // from elsewhere, written entry by entry (ACTIONS-1.4), and another
             // count snaps back. A group of one list is that list (LISTS-2.4): a
             // write is passed through to it, which takes any count
             const doenetML = `
@@ -716,12 +716,12 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         },
     );
 
-    it("a list with a component written in it has its count fixed, though it shows nothing (D85 item 3)", async () => {
+    it("a list with a component written in it has its count fixed, though it shows nothing (ACTIONS-1.4)", async () => {
         // an empty `<group>`, two of them, a `<conditionalContent>` showing
         // nothing or a `<select>` of no options gives the list no entries,
         // but they are written in it: a write changes values, never adds or
         // removes a written component, so another count snaps back. A list
-        // of its own text, or of nothing, takes any count (D85 item 2)
+        // of its own text, or of nothing, takes any count (ACTIONS-1.4)
         const doenetML = `
     <mathList name="g1"><group/></mathList>
     <mathInput list name="ig1">$g1</mathInput>
@@ -807,16 +807,16 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     });
 
     it(
-        "a write through a select reached by a reference follows what the load read it as (D72 item 5, D85 items 3 and 7)",
+        "a write through a select reached by a reference follows what the load read it as (D72 item 5, ACTIONS-1.4)",
         { tags: principle("LISTS-1.3") },
         async () => {
             // a `<select>` whose `numToSelect` is a reference is a collection
             // (LISTS-1.3), though it picks one now: a list holding a reference to
-            // it has its count fixed, written entry by entry (D85 item 3). So is
+            // it has its count fixed, written entry by entry (ACTIONS-1.4). So is
             // a copy of it with no `numToSelect` of its own, and a group holding
             // a reference to it. A select that picks one by its tag stands for
             // its pick (D72), so a list holding a reference to it passes the
-            // write to the list it shows (D85 item 7), with any count
+            // write to the list it shows (ACTIONS-1.4), with any count
             const doenetML = `
     <number name="n">1</number>
     <select name="sel" numToSelect="$n"><option><mathList>1 2</mathList></option></select>
@@ -877,7 +877,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
     );
 
     it(
-        "a group holding one list and a setup is passed a write, as the load reads it (D85 item 7, LISTS-2.4)",
+        "a group holding one list and a setup is passed a write, as the load reads it (ACTIONS-1.4, LISTS-2.4)",
         { tags: principle("LISTS-2.4") },
         async () => {
             // a `<setup>`, blank text and a comment aren't counted: the group
@@ -927,7 +927,7 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
 
     it(
         "a mathInput list bound to a sequence, a collect or a fixed list snaps back",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.7") },
         async () => {
             const { text, tree, type, codes, sv } = await load(`
     <sequence name="s" length="2" />
@@ -1033,16 +1033,20 @@ describe("A list in a math, and math inputs of one value or a list @group3", asy
         },
     );
 
-    it("list is literal: a reference there is an error, and false is a plain input", async () => {
-        const { codes, sv, type } = await load(`
+    it(
+        "list is literal: a reference there is an error, and false is a plain input",
+        { tags: principle("TYPES-2.5") },
+        async () => {
+            const { codes, sv, type } = await load(`
     <boolean name="b">true</boolean>
     <mathInput list="$b" name="ref" />
     <mathInput list="false" name="plain" />
     `);
-        expect(codes("error")).eqls(["doenet-e0090"]);
-        await type("plain", "1, 2");
-        expect((await sv("plain")).value.tree).eq("＿");
-    });
+            expect(codes("error")).eqls(["doenet-e0090"]);
+            await type("plain", "1, 2");
+            expect((await sv("plain")).value.tree).eq("＿");
+        },
+    );
 
     it("a plain mathInput refuses a list entered, with an info while it is there", async () => {
         const { tree, codes, messages, type } = await load(`

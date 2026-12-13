@@ -1,6 +1,6 @@
 /**
  * Booleans and numbers are kept apart unless the author asks (D47 decisions
- * 3 and 4, #2582), and a text is not ordered against a number (D58). Each is
+ * 3 and 4, #2582), and a text is not ordered against a number (VALUES-1.4). Each is
  * a type mix, decided at load from what is written (DIAGNOSTICS-2.2), wherever it is:
  *
  * - **A boolean where a number or a math is wanted** (`doenet-w0203`,
@@ -17,11 +17,11 @@
  *   content, or a boolean attribute's (`hide="$n"`, `hide="1"`), or an
  *   operand of its `and`, `or` or `not`, and a number child of a
  *   `<booleanList>` or a boolean operator (`<and>`). It is a blank, which
- *   is not true (D88), and the warning suggests the comparison meant
+ *   is not true (VALUES-1.3), and the warning suggests the comparison meant
  *   (`$n != 0`).
  * - **A boolean compared with a number** (`comparedWithNumber`):
  *   `<boolean>$b = 1</boolean>`. The boolean is a blank, so the comparison
- *   is `false` (D88). `$b = true` compares booleans.
+ *   is `false` (VALUES-1.3). `$b = true` compares booleans.
  * - **A number compared with `true` or `false`**
  *   (`numberComparedWithBoolean`): `<boolean>$n = true</boolean>`, whose
  *   warning suggests a comparison such as `$n != 0`. The comparison is
@@ -37,7 +37,7 @@
  *
  * A mix is found also inside logic that is compared (`$bi = not ($b =
  * 1)`). In logic written as a tag or in an attribute, each child the mix
- * is made of becomes a blank, and logic over the blank is two-valued (D88):
+ * is made of becomes a blank, and logic over the blank is two-valued (VALUES-1.3):
  * `$b = 1` is `false` and `not ($b = 1)` `true`, so `hide="not ($b = 1)"`
  * hides. A literal (`not 1`) stays as written, and logic reads a number in
  * its place as a blank (`evaluateLogic`), so `not 1` is `true`. In an
@@ -58,7 +58,7 @@
  *
  * What a child is, is read as `itemReader` reads the items of a `<sort>`
  * (`reorderedItemsAtLoad.ts`): a bare reference is its referent's type, a
- * property its declared or decided type (TYPES-1.1, D45), a list its entries'
+ * property its declared or decided type (TYPES-1.1), a list its entries'
  * type, and a wrapper of one component that component. A child whose type
  * the DoenetML doesn't decide, or a wrapper holding several, is not judged.
  * A composite (and a reference to one) is read once (`summaryOf`), so
@@ -102,7 +102,7 @@ type MixReason =
     | "booleanInputBoundToText"
     | "standsInAs";
 
-/** The relations that order (D58); `=` and `≠` don't. */
+/** The relations that order (VALUES-1.4); `=` and `≠` don't. */
 const ORDERINGS = new Set(["<", ">", "le", "ge", "lts", "gts"]);
 
 /** The relations between two values, which compare them. */
@@ -1629,7 +1629,7 @@ export function checkBooleanNumberMixAtLoad({
         }
         if (found.length > 0) {
             // A type mix is a blank in its place (VALUES-1.2), and logic over a
-            // blank is two-valued (D88): `<boolean>$b = 1</boolean>` is
+            // blank is two-valued (VALUES-1.3): `<boolean>$b = 1</boolean>` is
             // `false`. In a component written as a tag or in an attribute,
             // each child the mix is made of is made a blank, so that what else
             // is written stays (an award's responses) and the logic around it

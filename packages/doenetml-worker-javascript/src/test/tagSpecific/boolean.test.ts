@@ -14,7 +14,7 @@ vi.mock("hyperformula");
 
 describe("Boolean tag tests @group1", async () => {
     it(
-        "basic boolean evaluation (VALUES-1.2, D88)",
+        "basic boolean evaluation (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -102,7 +102,7 @@ describe("Boolean tag tests @group1", async () => {
 
             // A number or a math where true or false is wanted is a type mix (D47
             // decision 4, #2582): a blank in its place, with a warning at load,
-            // so the boolean is false, never blank (D88), and `not` of one is
+            // so the boolean is false, never blank (VALUES-1.3), and `not` of one is
             // true (`not 1`, `not 0`). A `<boolean>` written in one is false, and
             // compares as false. `true` and `false`, or a comparison, are the way
             // to write them. So is a text (D68).
@@ -151,11 +151,11 @@ describe("Boolean tag tests @group1", async () => {
     );
 
     // A math is not true or false: `<boolean>$mi</boolean>` is a type mix,
-    // false whatever `mi` holds, never blank (D88), with a warning at load
+    // false whatever `mi` holds, never blank (VALUES-1.3), with a warning at load
     // that suggests a comparison (D47 decision 4, #2582). Before, a nonzero
     // number was true.
     it(
-        "boolean based on math is a type mix (VALUES-1.2, D88)",
+        "boolean based on math is a type mix (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1304,7 +1304,7 @@ describe("Boolean tag tests @group1", async () => {
     });
 
     it(
-        "math errors and invalid targets are not equal, so they are unequal (VALUES-1.2, D88)",
+        "math errors and invalid targets are not equal, so they are unequal (VALUES-1.2, VALUES-1.3)",
         { tags: [...principle("VALUES-1.2"), "changed"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1328,7 +1328,7 @@ describe("Boolean tag tests @group1", async () => {
             // nothing now.)
             // A blank (an empty math, something that names nothing) equals
             // nothing, so `=` with one is false and `!=`, which is `not =`, is
-            // true (D88 item 9). A math holding blank parts (`/` and `-` that
+            // true (VALUES-1.3). A math holding blank parts (`/` and `-` that
             // don't parse) equals nothing too.
             let nTrues = 4,
                 nFalses = 4;

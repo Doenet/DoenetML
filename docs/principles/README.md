@@ -71,7 +71,12 @@ Two more labels appear:
 
 Every principle has the same parts, in this order. The ids and families are in place (December
 2026); the principles take this form one family at a time, as the decisions behind them are folded
-in. [diagnostics.md](diagnostics.md) is the first in this form:
+in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](types.md) the
+second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
+[placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
+[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
+[saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
+[inheritance.md](inheritance.md) the eleventh and [values.md](values.md) the twelfth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -99,9 +104,14 @@ in. [diagnostics.md](diagnostics.md) is the first in this form:
 - **Title:** one sentence, in author words. The words the core uses for how it is built
   (composite, replacement, shadow, state variable, …) stay out, as in author-facing text.
 - **Rule:** says nothing about any core, so a new core can be checked against it.
-- **Examples:** exact. Each one names everything it uses, and gives the result an author sees,
-  with the diagnostic code where there is one. Examples are what the tests of a new core are
-  written from.
+- **Examples:** exact. Each one names everything it uses, and gives the result an author sees.
+  Examples are what the tests of a new core are written from: each family's examples are cases in
+  [cases/](cases/), run on both cores. Two rules keep them about the principle:
+  - **A diagnostic is its level and the text it marks.** Its code and its message's words may be
+    given, as today's, but they are not the rule: a maintainer may change them.
+  - **A list is written with `<list>`** (with `type` where needed), never the typed list tags
+    (`<mathList>`, `<numberList>`, …), which are being phased out, unless the example is about
+    such a tag.
 - **Exceptions:** each one names the principle that covers it instead.
 - **Why:** the reason a reader might ask for; the history of how it was decided stays in the
   issues and PRs, not here.
@@ -175,8 +185,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
      index past the end, `$ans.submittedResponse` before a submission. A reference that can never
      name anything, such as a typo, is an error (DIAGNOSTICS-2.7). Only what is empty shows nothing: an
      empty list, a repeat with no iterations, an empty `<group>` or case, a `<conditionalContent>`
-     with no case shown (D73). A blank never equals anything, so it never earns
-     credit. (VALUES-1.2, D37)
+     with no case shown (VALUES-1.2). A blank never equals anything, so it never earns
+     credit. (VALUES-1.2, VALUES-1.3)
 
    (REFERENCES-1.1, REFERENCES-1.5 to REFERENCES-2.2)
 
@@ -206,7 +216,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 9. A reference written where a value is read (`<math>$n+1</math>`, `xMin="$n"`) acts like
    the referent's current value written there. (VALUES-1.1) Every value a reference reaches has one
    type, decided from the DoenetML; what the reader enters, and saved state, never change it.
-   (TYPES-1.1)
+   (TYPES-1.1) A boolean is never read as a number, nor a number or a text as a boolean:
+   written where the other is wanted, it is a blank with a warning. (VALUES-1.4)
 10. An attribute is read in one of three ways:
    - plain text is parsed as the attribute's type;
    - exactly one reference *is* that reference, in both directions;
@@ -248,9 +259,13 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
 **Inherited attributes**
 
-14. `hide`, `fixed`, `fixLocation`, `disabled` and `styleNumber` written on a container apply to
-    what is inside it. Something inside can opt out with its own attribute, except that nothing
-    inside a hidden container can unhide itself. (INHERITANCE-1.1 to INHERITANCE-2.3)
+14. `fixed`, `fixLocation`, `disabled`, `hide`, `styleNumber`, the display settings and
+    `draggable` written on a container apply to everything inside it, at every level; an item that
+    writes its own value decides for itself. A reference takes what its source writes, not what the
+    source gets from its container; a value written on the reference decides. Two exceptions: a
+    reference also takes the `fixed` and `fixLocation` its source inherits, and `false` on the
+    reference can't undo them; and nothing inside a hidden container can unhide itself.
+    (INHERITANCE-1.5)
 15. What each one does:
 
     | Attribute | Effect |
@@ -260,13 +275,14 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
     | `draggable="false"` | the reader cannot drag it; other changes still reach it |
     | `disabled` | an input or button takes no input and does not act |
 
-    The word "fixed" suggests a constant value, which is not what it means
-    ([decisions.md](decisions.md), D23). (INHERITANCE-1.1 to INHERITANCE-1.4)
+    The word "fixed" suggests a constant value, which is not what it means.
+    (INHERITANCE-1.1 to INHERITANCE-1.4)
 
 **Interaction**
 
 16. An input shows the value it is bound to. Typing into it changes that value if a formula
-    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back. (INTERACTION-1.1 to INTERACTION-1.3)
+    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back, and a binding that can
+    never write is a warning. (INTERACTION-1.1 to INTERACTION-1.3)
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 

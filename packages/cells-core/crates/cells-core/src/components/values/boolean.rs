@@ -35,7 +35,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
     if let Some(tag) = &children.element {
         // A value alone that is not true or false is a type mix (D47
-        // decision 4, D68), reported, and false (D88 item 3).
+        // decision 4, D68), reported, and false (VALUES-1.3).
         let kind = match ctx.lone_element(&children.nodes).as_deref() {
             Some("text") => Some("a text"),
             Some("math") => Some("a math"),
@@ -64,7 +64,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             s if s.parse::<f64>().is_ok() => {
                 let message =
                     format!("`{s}` is a number, not true or false: write `true` or `false`");
-                // Reported, and false: a boolean is never blank (D88 item 3).
+                // Reported, and false: a boolean is never blank (VALUES-1.3).
                 ctx.type_mix(None, &message);
                 let value = Source::constant(0.0).into();
                 wiring.set_planned(Planned { value });
@@ -78,7 +78,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(v), _) => Wire::given(GivenId::Children(0), v),
         // A reference to a number, a math or a text is not true or false
         // (D47 decision 4, D68): a type mix, suggesting the comparison, and
-        // false (D88 item 3).
+        // false (VALUES-1.3).
         (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
             Some(
                 kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),

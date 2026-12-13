@@ -878,7 +878,7 @@ export async function createChildrenThenComponent({
         stateId,
         // A component with no root name is named on events by its
         // `stateId`, which is the same on every load of the document with the
-        // same saved state, where its index is not (D30, D65 decision 3; the Tier 3 note in saving.md)
+        // same saved state, where its index is not (SAVING-2.5, D65 decision 3)
         rootName: core.rootNames?.[componentIdx] ?? stateId,
         ancestors,
         definingChildren,
@@ -1111,7 +1111,7 @@ export async function createChildrenThenComponent({
     });
 
     // an edit not entered it was made with, from saved state or carried by a
-    // `copyWithState`, is committed once the update is over (D50)
+    // `copyWithState`, is committed once the update is over (SAVING-2.4)
     if (componentClass.holdsUnenteredEdit) {
         core.inputsToCommit.add(componentIdx);
     }

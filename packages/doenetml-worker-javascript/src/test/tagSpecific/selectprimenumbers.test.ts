@@ -1129,7 +1129,7 @@ describe("selectPrimeNumbers tag tests @group2", async () => {
         },
     );
 
-    // A reference to a hidden select is hidden with it (D9, D66 decision 1,
+    // A reference to a hidden select is hidden with it (INHERITANCE-2.4,
     // #246), so the second paragraph shows what the first does.
     it(
         "selectPrimeNumbers hides dynamically",

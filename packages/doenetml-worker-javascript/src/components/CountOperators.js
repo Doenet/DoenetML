@@ -365,7 +365,7 @@ export class Tally extends CountingBaseListOperator {
                         variableName: "countLabels",
                     },
                     // Their type, decided from what is written when the
-                    // document loaded (TYPES-1.1, D45, `propertyTypesAtLoad.ts`):
+                    // document loaded (TYPES-1.1, `propertyTypesAtLoad.ts`):
                     // with `categories` written, the type they are read as;
                     // else the type of the values: a number when every
                     // value is a number by its tag, a math when they are

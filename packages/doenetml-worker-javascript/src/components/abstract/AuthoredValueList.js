@@ -102,7 +102,7 @@ export default class AuthoredValueList extends ValueListComponent {
 
     static listEntriesFixedByDefault = false;
 
-    // Whether the list takes a write as a whole (`wholeListWrite`, D85): a
+    // Whether the list takes a write as a whole (`wholeListWrite`, ACTIONS-1.4): a
     // list an author writes out does; one that collects or reorders other
     // components (`<collect>`, `<sort>`, `<shuffle>`) does not.
     static listTakesWholeWrite = true;
@@ -609,7 +609,7 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
-        // The entries written to the list as a whole (D85, #2689), which
+        // The entries written to the list as a whole (ACTIONS-1.4, #2689), which
         // stand for its entries from then on, of any count, when its entries
         // are its own (`entriesOwn`); `null` until then. Kept and saved, as
         // a value written to a piece of text is.
@@ -631,7 +631,7 @@ export default class AuthoredValueList extends ValueListComponent {
             }),
         };
 
-        // Whether the list's entries are its own (D85 item 2): literal
+        // Whether the list's entries are its own (ACTIONS-1.4): literal
         // pieces of its own text, or none. Not when any entry comes from
         // elsewhere: a component or reference written among its children
         // (`$a`), even one showing nothing now (an empty `<group>`; marked
@@ -699,7 +699,7 @@ export default class AuthoredValueList extends ValueListComponent {
 
         // The reference (`$ml`, `$mi`, or what an `extend` or `copy` of a
         // list is made with) that is the list's whole content, if it is
-        // (D85 amended, item 3): nothing else written beside it. `null`
+        // (ACTIONS-1.4): nothing else written beside it. `null`
         // otherwise.
         // (marked at load, `markWholeContentReferencesAtLoad`)
         stateVariableDefinitions.wholeContentReference = {
@@ -744,8 +744,8 @@ export default class AuthoredValueList extends ValueListComponent {
         // What the reference that is the list's whole content shows now
         // (`wholeContentReference`), through a `<group>` holding one
         // component and a one-shown-thing showing one (a
-        // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; D85
-        // item 7, D72, LISTS-2.4): `{ component }`, the one list shown, or
+        // `<conditionalContent>`, its `<case>`, a one-pick `<select>`; ACTIONS-1.4,
+        // D72, LISTS-2.4): `{ component }`, the one list shown, or
         // `{ reference }`, the reference whose replacements and sources
         // `wholeContentList` reads (the innermost one shown, or the
         // reference itself). It follows the case changing. `null` when
@@ -802,8 +802,8 @@ export default class AuthoredValueList extends ValueListComponent {
             },
         };
 
-        // The list that is the list's whole content (D85 amended, items 3
-        // and 7), which a write as a whole is passed to: the authored list
+        // The list that is the list's whole content (ACTIONS-1.4),
+        // which a write as a whole is passed to: the authored list
         // written there, the one list a reference gives (a `<mathList>`, a
         // `<sequence>`, a `<collect>`, …) or shows now (through a group of
         // one or a one-shown-thing, `wholeContentShown`), or the
@@ -909,14 +909,14 @@ export default class AuthoredValueList extends ValueListComponent {
         };
 
         // The list written as a whole, by a `<mathInput list>` bound to it
-        // (D85 item 5, through `oneListWrite` of the `<math>` that is the
+        // (INTERACTION-1.7, through `oneListWrite` of the `<math>` that is the
         // list). When the entries are the list's own (`entriesOwn`), it
-        // takes any number of them (D85 item 2). When its whole content is
+        // takes any number of them (ACTIONS-1.4). When its whole content is
         // one list (`wholeContentList`), the write is passed to that list,
-        // whose rule decides (D85 amended, item 3). When they come from
+        // whose rule decides (ACTIONS-1.4). When they come from
         // elsewhere otherwise, the same number is written to each entry,
         // through where it comes from, and another number is refused, so the
-        // input snaps back (INTERACTION-1.1), as is more than `maxNumber` (an edit
+        // input snaps back (INTERACTION-1.7), as is more than `maxNumber` (an edit
         // applies or snaps back, never half). A fixed list, and one that takes no
         // write (`listTakesWholeWrite`: a `<collect>`, `<sort>` or
         // `<shuffle>`), refuse any.
@@ -978,8 +978,8 @@ export default class AuthoredValueList extends ValueListComponent {
                         : coordinatesValueOf(entry);
                 });
                 // a list whose whole content is one list passes the write
-                // to that list, whose rule decides the count (D85 amended,
-                // item 3): any for a list input or a list of its own
+                // to that list, whose rule decides the count (ACTIONS-1.4):
+                // any for a list input or a list of its own
                 // pieces, none for a `<sequence>` or `<collect>`
                 if ("wholeContentList" in dependencyValues) {
                     if (
@@ -1000,8 +1000,8 @@ export default class AuthoredValueList extends ValueListComponent {
                 }
                 // a reference or one-shown-thing that is the whole content
                 // but shows no one list now (a case showing nothing, or two
-                // maths) is entries from elsewhere: the count is fixed (D85
-                // item 7, item 3), not the list's own
+                // maths) is entries from elsewhere: the count is fixed (ACTIONS-1.4),
+                // not the list's own
                 if (
                     (await stateValues.entriesOwn) &&
                     (await stateValues.wholeContentReference) === null
@@ -1026,7 +1026,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     // an entry that can't be written (a fixed source, an
                     // entry of a `<sequence>`) would leave the others
                     // written and it not: an edit applies or snaps back,
-                    // never half (D85 item 6, ACTIONS-1.3)
+                    // never half (INTERACTION-1.6, ACTIONS-1.3)
                     someEntryRefusesWrite({
                         entryFixed: await stateValues.entryFixed,
                         entryFixLocation: listClass.listEntriesHaveSources
@@ -1048,7 +1048,7 @@ export default class AuthoredValueList extends ValueListComponent {
         };
 
         // What the list takes written as a whole (`wholeListWrite`), so that
-        // an `<updateValue>` it refuses can say why (`doenet-w0223`, D85,
+        // an `<updateValue>` it refuses can say why (`doenet-w0223`, ACTIONS-1.4,
         // ACTIONS-1.3): `{ takes: "any", maxNumber }` when its entries are its
         // own; `{ takes: "same", count, maxNumber }` when they come from
         // elsewhere; `{ takes: "none", reason }` for a fixed list (`fixed`),
@@ -1056,7 +1056,7 @@ export default class AuthoredValueList extends ValueListComponent {
         // `<shuffle>`, or a `<sequence>` as its whole content), and one with
         // an entry from elsewhere that can't be written (`entryFixed`: a
         // fixed source, an entry of a `<sequence>`, a point fixed in place),
-        // as writing the others would apply the edit in half (D85 item 6).
+        // as writing the others would apply the edit in half (INTERACTION-1.6).
         // A list whose whole content is one list has that list's rule,
         // within its own `maxNumber` (`contentFixed` when that list is
         // fixed). It follows the inverse of `wholeListWrite` step by
@@ -1644,7 +1644,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 }
 
                 // the list written as a whole, when its entries are its own
-                // (D85)
+                // (ACTIONS-1.4)
                 if (
                     dependencyValues.entriesOwn &&
                     dependencyValues.entriesWritten !== null
@@ -2477,8 +2477,8 @@ export default class AuthoredValueList extends ValueListComponent {
  * Whether a component of `componentType`, the one thing a list's whole
  * content gives, is a list a write as a whole can be passed to: a list
  * (`listEntryComponentType`) or a composite (a `<sequence>`, a `<collect>`),
- * not a group or one-shown-thing, which stands for what it shows (D85
- * item 7) and is passed through (`wholeContentShown`).
+ * not a group or one-shown-thing, which stands for what it shows (ACTIONS-1.4)
+ * and is passed through (`wholeContentShown`).
  */
 function isOneList(componentType, componentInfoObjects) {
     if (ONE_SHOWN_WRAPPERS.includes(componentType)) {
@@ -4213,7 +4213,7 @@ async function pasteWhatListExtends(list, serialized, parameters) {
 /**
  * Whether an entry of a list written as a whole can't take its new value,
  * so that the write is refused rather than applied to the other entries
- * alone (D85 item 6: an edit applies or snaps back, never half): its source
+ * alone (INTERACTION-1.6: an edit applies or snaps back, never half): its source
  * is fixed (`entryFixed`, which a `<sequence>`'s entries are, unless it is
  * written `fixed="false"`), or, for a point or vector, fixed in place
  * (`entryFixLocation`, whose coordinates are its location). A value's

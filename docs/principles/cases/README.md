@@ -2,20 +2,23 @@
 
 Each file here holds one family's principles as cases: documents, the steps a reader takes, and
 what must hold after each, written from the principles in `docs/principles/` and not from what
-either core does. Both cores run the same file:
-
-- the JavaScript core: `packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`, one
-  Vitest test per case, tagged with its principles, not `internal`: a case states only public
-  behavior, and the runner is the core's driver layer (`npx vitest run src/test/principles/`);
-- the cells core: `packages/cells-core/crates/cells-core/tests/principle_cases.rs`, one Cargo test
-  that runs every case and prints each result
-  (`cargo test -p cells-core --test principle_cases -- --nocapture`).
+either core does. Both cores run the same file, through one runner:
+`packages/doenetml-worker-javascript/src/test/principles/cases.test.ts`
+(`npx vitest run src/test/principles/` in that package). It reaches each core only through the
+core-neutral `HeadlessCore` interface of `@doenet/utils`, the JavaScript core's
+(`doenetml-worker-javascript/src/headless`) and the cells core's
+(`doenetml-worker/src/cells/headless.ts`), and runs every case on each as one Vitest test, under
+`Principle cases > <core> core > <file>`, tagged with its principles, not `internal`: a case
+states only public behavior.
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
-core in `expectedFailures`, with the issue or ADR that explains it. Each runner fails on a case
-that fails unlisted, **and on a listed case that passes**, so the lists stay true.
+core in `expectedFailures`, with the issue or ADR that explains it. The runner fails on a case
+that fails unlisted, **and on a listed case that passes**, so the lists stay true. Set
+`PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's result, per core,
+to it.
 
-`diagnostics.json` is the first file, for DIAGNOSTICS.
+`diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', and `values.json` VALUES'.
 
 ## A case
 
@@ -42,8 +45,8 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 - `name`: what the case shows, in a few words.
 - `doenetML`: the document, as the principle writes it.
 - `variants` (optional): run the whole case once per variant index listed, as a principle that
-  says "in every variant" asks. The JavaScript core takes it as `requestedVariantIndex`, the cells
-  core as `LoadOptions::variant`. Without it, each core loads its default variant.
+  says "in every variant" asks. Each core is created with it as `variantIndex`. Without it, each
+  core loads its default variant.
 - `expect`: what must hold after the load.
 - `steps` (optional): what the reader does next, each followed by its own `expect`.
 - `expectedFailures` (optional): `{ "js": { "ref", "reason" }, "cells": { "ref", "reason" } }`,
@@ -55,10 +58,20 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 | `do` | With | What a reader does |
 |---|---|---|
 | `typeMath` | `name`, `value` (text) | types `value` into the math input `name` and enters it |
+| `typeText` | `name`, `value` (text) | types `value` into the text input `name` and enters it |
+| `editText` | `name`, `value` (text) | types `value` into the text input `name` and doesn't enter it: no Enter, and the input keeps focus |
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
+| `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
+| `submit` | `name` | clicks the check-work button of the answer `name` |
+| `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
 
-A name is resolved from the document's root, as `$name` would be.
+A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
+the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
+core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
+with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
+(`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both `moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the end of a drag. `reload` is `serializeState`, then a
+new core created with that as its `savedState`.
 
 ### Checks
 
@@ -78,7 +91,8 @@ An `expect` has any of:
       case.
 
   Left out, or empty, the document must report none. Accessibility diagnostics (`doenet-a…`) are
-  left out on both sides: no case says anything about them.
+  left out on both sides: no case says anything about them. A diagnostic's `marks` is the source
+  text between the offsets of the `position` the core reports with it (`getDiagnostics`).
 
 ### `shows`
 
@@ -104,8 +118,8 @@ The rendered document as one line of text, in document order:
 So `<p>a <bogus/> b</p><p>c</p>` shows `a ⟦e0002⟧ b c`, and
 `<math>1 + $nothing</math><p>c</p>` shows `1 + ＿ ⟦e0104⟧ c`.
 
-Each runner computes this from what its core gives a viewer: the JavaScript core's renderer
-instructions and state, the cells core's component table, `rendered_text` and `error_boxes`. A
+The runner computes this the same way for both cores, by one function (`shows.ts`, beside the
+runner), from what each core gives its renderers: the document as flat DAST (`getFlatDast`). A
 `shows` states the whole document, so a case states what the rest of the document shows as well,
 and a principle that speaks of one part (DIAGNOSTICS-2.4's "the `<p>` shows `＿`") has its other
 parts filled in from the principles that cover them.

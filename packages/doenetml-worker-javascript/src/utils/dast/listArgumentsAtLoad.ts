@@ -11,7 +11,7 @@
  * chooser written to pick one) stands for what it shows (LISTS-1.3, D72), so it
  * is given as the reference too, as `<evaluate input="$cc">` reads it: a list
  * shown gives its items, one value is one argument, and nothing shown (no
- * case, or an empty one, D73) gives none. Which it shows can change as the
+ * case, or an empty one, VALUES-1.2) gives none. Which it shows can change as the
  * document runs; the `<mathList>` reads it then. So does a name every case
  * or option declares as a list (`$$f($cc.x)`): the shown list's items.
  * A name in an iteration of a repeat (`$$f($r[1].x)`) is the one its
