@@ -17,7 +17,7 @@ import { returnNumberDisplayAttributeComponentShadowing } from "../utils/numberD
  * and `$mi.numItems` how many there are. A blank input is a list of none.
  * It binds to a list: `<mathInput list>$l</mathInput>` shows the items of
  * `l`, and what the reader enters is written back to the list, as
- * `<updateValue target="$l">` writes it (D85): any number of items when the
+ * `<updateValue target="$l">` writes it (ACTIONS-1.4): any number of items when the
  * list's entries are its own, the same number otherwise. Its `value` is
  * the math the items make (`1, 2, 3`), which is what is bound.
  *
@@ -46,16 +46,16 @@ export default class MathListInput extends MathInput {
         const stateVariableDefinitions = super.returnStateVariableDefinitions();
 
         // Bound to a list (`<mathInput list>$l</mathInput>`, `bindValueTo`),
-        // what is entered is the list written as a whole (D85 item 5, as
+        // what is entered is the list written as a whole (INTERACTION-1.7, as
         // `<updateValue target="$l">` would write it): the bound math is one
         // list (`listContent`), written as a whole (`oneListWrite` of the
         // math, `wholeListWrite` of the list). A list whose entries are its
         // own (literal pieces, or none) takes any number of items; one whose
-        // whole content is one list passes it to that list (D85 amended);
+        // whole content is one list passes it to that list (ACTIONS-1.4);
         // one whose entries come from elsewhere takes the same number, written to each
         // entry through where it comes from; a `<sequence>`, `<collect>` or
         // fixed list takes none. A list that refuses makes the input snap
-        // back (INTERACTION-1.1). (A list of one item never takes the whole list as
+        // back (INTERACTION-1.7). (A list of one item never takes the whole list as
         // its item, a math holding several values, D81.)
         const value = stateVariableDefinitions.value;
         const valueDependencies = value.returnDependencies;
@@ -95,8 +95,8 @@ export default class MathListInput extends MathInput {
             // Bound to a math that is one value (`bindValueTo="$m"` of
             // `<math name="m">1</math>`), several items would make it hold
             // a list, which a math can't (D81): the input snaps back
-            // (INTERACTION-1.1), as `<updateValue target="$m">` given several values
-            // can't apply (D85). Its own content takes any count.
+            // (INTERACTION-1.7), as `<updateValue target="$m">` given several values
+            // can't apply (ACTIONS-1.4). Its own content takes any count.
             if (
                 !listContent &&
                 bound &&
@@ -242,7 +242,7 @@ export default class MathListInput extends MathInput {
 
         // The list written as a whole by a list whose whole content is
         // this input's list (`<mathList>$mi</mathList>` bound by another
-        // list input, D85 amended): any number of items, as typed here.
+        // list input, ACTIONS-1.4): any number of items, as typed here.
         stateVariableDefinitions.wholeListWrite = {
             returnDependencies: () => ({
                 value: {

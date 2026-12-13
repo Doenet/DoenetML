@@ -11,6 +11,7 @@ import {
 } from "../utils/actions";
 import me, { Expression, Tree } from "math-expressions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -11481,199 +11482,213 @@ describe("MathInput tag tests @group2", async () => {
         ).eq("1");
     });
 
-    it("mathInputs specifying point", async () => {
-        // two mathInputs specifying the x and y coordinate of a single point
-        // demonstrates two-way data binding
+    it(
+        "mathInputs specifying point",
+        { tags: principle("INTERACTION-1.2") },
+        async () => {
+            // two mathInputs specifying the x and y coordinate of a single point
+            // demonstrates two-way data binding
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="x" prefill="1"/>
     <mathInput name="y" prefill="2"/>
     <graph>
     <point name="P">($x,$y)</point>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(2);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(1);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(2);
 
-        // Enter -3 for x
-        await updateMathInputValue({
-            latex: "-3",
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
+            // Enter -3 for x
+            await updateMathInputValue({
+                latex: "-3",
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(2);
 
-        // Enter -4 for y
-        await updateMathInputValue({
-            latex: "-4",
-            componentIdx: await resolvePathToNodeIdx("y"),
-            core,
-        });
+            // Enter -4 for y
+            await updateMathInputValue({
+                latex: "-4",
+                componentIdx: await resolvePathToNodeIdx("y"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(-4);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(-3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(-4);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(-4);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(-3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(-4);
 
-        // move point to (5,-6)
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 5,
-            y: -6,
-            core,
-        });
+            // move point to (5,-6)
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 5,
+                y: -6,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(-6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(-6);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(-6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(5);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(-6);
+        },
+    );
 
-    it("mathInput specifying point -- non-invertible x", async () => {
-        // x-coordinate is the square of the first mathInput
-        // therefore, cannot invert from x-coordinate to mathInput
-        // so that cannot change x-coordinate directly by dragging point
+    it(
+        "mathInput specifying point -- non-invertible x",
+        { tags: principle("INTERACTION-1.3", "INTERACTION-2.2") },
+        async () => {
+            // x-coordinate is the square of the first mathInput
+            // therefore, cannot invert from x-coordinate to mathInput
+            // so that cannot change x-coordinate directly by dragging point
 
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <mathInput name="x" prefill="3"/>
     <mathInput name="y" prefill="2"/>
     <graph>
     <point name="P">($x^2,$y)</point>
     </graph>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(9);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(2);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(9);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(2);
 
-        // Enter -1.2 for x
-        await updateMathInputValue({
-            latex: "-1.2",
-            componentIdx: await resolvePathToNodeIdx("x"),
-            core,
-        });
+            // Enter -1.2 for x
+            await updateMathInputValue({
+                latex: "-1.2",
+                componentIdx: await resolvePathToNodeIdx("x"),
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(-1.2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(1.44);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(2);
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(-1.2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(1.44);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(2);
 
-        // try to move point to (5,6), only y changes
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 5,
-            y: 6,
-            core,
-        });
+            // try to move point to (5,6), only y changes
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 5,
+                y: 6,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(-1.2);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("y")].stateValues.value
-                .tree,
-        ).eq(6);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[0]
-                .tree,
-        ).eq(1.44);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs[1]
-                .tree,
-        ).eq(6);
-    });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(-1.2);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("y")].stateValues
+                    .value.tree,
+            ).eq(6);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[0].tree,
+            ).eq(1.44);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                    .xs[1].tree,
+            ).eq(6);
+        },
+    );
 
     it("mathInput specifying point -- product", async () => {
         // x-coordinate of a point is product of mathInputs

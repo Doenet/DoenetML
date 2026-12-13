@@ -61,6 +61,7 @@ type Step = (
     | { do: "setBoolean"; name: string; value: boolean }
     | { do: "click"; name: string }
     | { do: "submit"; name: string }
+    | { do: "drag"; name: string; to: number[] | number[][] }
     | { do: "reload" }
 ) & { expect: Expectation };
 
@@ -158,6 +159,53 @@ function editText(componentIdx: number, value: string): HeadlessAction[] {
     ];
 }
 
+/** A drag of a graphical object, released where it ends: the action each
+ * core's renderer sends at the end of the drag, the same on both cores but
+ * for a point's (`movePoint` in the JavaScript core, `move` in the cells
+ * core). `to` is where it ends: a point's coordinates, a vector's head, a
+ * circle's center, a line's or a segment's two points, or a polygon's
+ * vertices, every one. */
+function drag(
+    pointAction: string,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: number[] | number[][],
+) => HeadlessAction[] {
+    return (componentIdx, componentType, to) => {
+        const [first, second] = to as number[][];
+        const args: Record<string, unknown> =
+            componentType === "point"
+                ? { x: to[0], y: to[1] }
+                : componentType === "vector"
+                  ? { headcoords: to }
+                  : componentType === "circle"
+                    ? { center: to }
+                    : componentType === "line" ||
+                        componentType === "lineSegment"
+                      ? { point1coords: first, point2coords: second }
+                      : componentType === "polygon"
+                        ? { pointCoords: { ...(to as number[][]) } }
+                        : {};
+        const actionName =
+            componentType === "point"
+                ? pointAction
+                : componentType === "line"
+                  ? "moveLine"
+                  : componentType === "lineSegment"
+                    ? "moveLineSegment"
+                    : componentType === "vector"
+                      ? "moveVector"
+                      : componentType === "circle"
+                        ? "moveCircle"
+                        : componentType === "polygon"
+                          ? "movePolygon"
+                          : undefined;
+        if (!actionName) throw Error(`no drag for a <${componentType}>`);
+        return [{ componentIdx, actionName, args }];
+    };
+}
+
 /** An answer's check-work button, the same on both cores. */
 function submitAnswer(componentIdx: number): HeadlessAction[] {
     return [{ componentIdx, actionName: "submitAnswer", args: {} }];
@@ -175,6 +223,11 @@ const DRIVERS: Record<
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
         click(componentIdx: number, componentType: string): HeadlessAction[];
         submit(componentIdx: number): HeadlessAction[];
+        drag(
+            componentIdx: number,
+            componentType: string,
+            to: number[] | number[][],
+        ): HeadlessAction[];
     }
 > = {
     js: {
@@ -204,6 +257,7 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
+        drag: drag("movePoint"),
     },
     cells: {
         typeMath: (componentIdx, value) => [
@@ -227,6 +281,7 @@ const DRIVERS: Record<
             },
         ],
         submit: submitAnswer,
+        drag: drag("move"),
     },
 };
 
@@ -369,7 +424,13 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                                       ? driver.setBoolean(idx, step.value)
                                       : step.do === "submit"
                                         ? driver.submit(idx)
-                                        : driver.click(idx, componentType);
+                                        : step.do === "drag"
+                                          ? driver.drag(
+                                                idx,
+                                                componentType,
+                                                step.to,
+                                            )
+                                          : driver.click(idx, componentType);
                         for (const action of actions) {
                             await core.dispatchAction(action);
                         }

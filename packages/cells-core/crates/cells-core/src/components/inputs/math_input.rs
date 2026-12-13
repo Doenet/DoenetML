@@ -86,11 +86,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let evaluated = || Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
     // A list input bound to a list: the list of its entries, which typing
-    // writes as a whole (D85 item 5), entry by entry where the counts
+    // writes as a whole (INTERACTION-1.7), entry by entry where the counts
     // agree, and not at all where they don't.
-    // Bound to one value, it sees a list of one entry (D85 item 9).
+    // Bound to one value, it sees a list of one entry (INTERACTION-1.7).
     // Bound to a list over a value (its own pieces, another list input):
-    // that value, a list, which typing writes whole, any count (D85).
+    // that value, a list, which typing writes whole, any count (ACTIONS-1.4).
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = attrs.bindValueTo
         && ctx

@@ -761,8 +761,7 @@ export default class Vector extends GraphicalComponent {
                 desiredStateVariableValues,
                 stateValues,
             }) {
-                // a value held, not shadowed, keeps its dimension (INTERACTION-1.1,
-                // D85 item 6)
+                // a value held, not shadowed, keeps its dimension (INTERACTION-1.6)
                 const current = await stateValues.displacementShadow;
                 const desired = coordinatesValueOf(
                     convertValueToMathExpression(
@@ -2148,7 +2147,7 @@ export default class Vector extends GraphicalComponent {
                         // adds (`<vector z="7">$Q</vector>` of a 2D `Q`),
                         // are the vector's own, as the definition reads
                         // them, so a drag never asks `Q` for another
-                        // dimension (D85 item 6), as for a point
+                        // dimension (INTERACTION-1.6), as for a point
                         // (`Point.unconstrainedXs`)
                         const sourceValue =
                             globalDependencyValues.displacementAttr.stateValues.value
@@ -3158,8 +3157,8 @@ export default class Vector extends GraphicalComponent {
                         desiredStateVariableValues.displacementCoords,
                     ),
                 };
-                // An edit can't change the vector's dimension (INTERACTION-1.1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change the vector's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones.
                 if (
                     !editKeepsDimension(

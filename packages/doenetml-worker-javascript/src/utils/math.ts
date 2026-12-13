@@ -1618,7 +1618,7 @@ export function addsTuplesOfDifferentDimensions(expression: any): boolean {
 /**
  * Whether an edit sets `desiredValue` as the coordinates of an object of
  * `numDimensions` dimensions without changing its dimension. An object's
- * dimension is not changed from the inverse direction (INTERACTION-1.1, D85 item 6):
+ * dimension is not changed from the inverse direction (INTERACTION-1.6):
  * an edit giving a point, vector or other graphical object more or fewer
  * coordinates than it has snaps back, rather than keeping some of them.
  */

@@ -1723,7 +1723,7 @@ export async function normalizedDastToSerializedComponents(
     }).nComponents;
 
     // A list whose whole content is one reference (`<list>$ml</list>`)
-    // passes a write as a whole to the list it gives (D85 amended). After
+    // passes a write as a whole to the list it gives (ACTIONS-1.4). After
     // the value references, so that the reference is still a `_copy`, a
     // composite, only where it gives a list or a component of its own.
     markWholeContentReferencesAtLoad({

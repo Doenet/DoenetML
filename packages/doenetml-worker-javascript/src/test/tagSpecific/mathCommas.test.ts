@@ -185,10 +185,10 @@ describe("A comma in an authored math @group3", async () => {
         expect((await sv("x")).stateValues.value.tree).eq(3);
     });
 
-    // D85 item 1: `newValue` for a list target is a list, not one math
+    // ACTIONS-1.4: `newValue` for a list target is a list, not one math
     // The target decides how `newValue` is read (ACTIONS-1.3): a `<mathInput list>`
-    // takes what is typed into it (D85 item 5), a list target's `newValue`
-    // is built as a list (D85 item 1), and a math target's (`$P.xs` too,
+    // takes what is typed into it (INTERACTION-1.7), a list target's `newValue`
+    // is built as a list (ACTIONS-1.4), and a math target's (`$P.xs` too,
     // one tuple) is one math, where a top-level comma is the error
     it(
         "newValue for a list target keeps its commas",
@@ -221,8 +221,8 @@ describe("A comma in an authored math @group3", async () => {
     );
 
     // A wrapper standing for one `<mathInput list>` (LISTS-2.4, ACTIONS-1.3), and its
-    // `value`, is the input: `newValue` is what is typed into it (D85 item
-    // 5), its commas kept (D81 item 3), as for `$mi`, live and after a
+    // `value`, is the input: `newValue` is what is typed into it (INTERACTION-1.7),
+    // its commas kept (D81 item 3), as for `$mi`, live and after a
     // reload. A plain `<mathInput>` through the same wrappers is one math.
     const wrappedInputs = (list: string) => `
 <group name="g"><mathInput${list} name="gi"/></group>
@@ -356,11 +356,11 @@ describe("A comma in an authored math @group3", async () => {
 
     // F's "found here" (#2733): a `<mathInput list>` bound to a `<math>` of
     // one value wrote a list into it. A math is one value (D81), so several
-    // items can't be written there: the input snaps back (INTERACTION-1.1), as an
-    // `<updateValue>` of a math given several values can't apply (D85).
+    // items can't be written there: the input snaps back (INTERACTION-1.7), as an
+    // `<updateValue>` of a math given several values can't apply (ACTIONS-1.4).
     it(
         "a mathInput list bound to a math of one value takes one item, never several",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.7") },
         async () => {
             const { sv, type } = await load(`
 <math name="m">1</math>

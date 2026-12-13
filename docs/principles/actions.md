@@ -153,7 +153,7 @@ the list's entry type, split as the list's own content is (`newValue="$l 4"` app
 | `<sort name="s">3 1 2</sort><updateValue name="uv" target="$s" newValue="5 6 7"/>` | a warning at the `<updateValue>`; click `uv`: still `1, 2, 3` |
 
 **Exceptions.** An input bound to a list writes the same way, snapping back where an action warns:
-INTERACTION-1.1. A point's or vector's dimension: INTERACTION-1.1. A list's own actions:
+INTERACTION-1.7. A point's or vector's dimension: INTERACTION-1.6. A list's own actions:
 ACTIONS-1.5.
 
 **Related.** ACTIONS-1.2, ACTIONS-1.3, ACTIONS-1.5, LISTS-1.2, LISTS-1.6, LISTS-2.3, LISTS-2.5,

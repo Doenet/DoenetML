@@ -345,7 +345,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 dependencyType: "stateVariable",
                 variableName: "listValuesShadow",
             },
-            // the entries written as a whole (D85)
+            // the entries written as a whole (ACTIONS-1.4)
             written: {
                 dependencyType: "stateVariable",
                 variableName: "entriesWritten",
@@ -355,7 +355,7 @@ export default class GraphicalValueList extends AuthoredValueList {
         // The largest number of dimensions among the entries, 2 when there
         // are none, read from where each entry comes from, as the entries
         // are, so that it does not depend on their values (an entry written
-        // as a whole, D85, from the value written).
+        // as a whole, ACTIONS-1.4, from the value written).
         stateVariableDefinitions.numDimensions = {
             description:
                 "The number of dimensions of the items, the largest among them.",
@@ -1059,8 +1059,8 @@ export function graphicalEntryValuesDefinition({ listClass, baseValues }) {
                 }
                 const before = (await args.stateValues[arrayName])[arrayKey];
                 const current = written[arrayKey] ?? before;
-                // An edit can't change an entry's dimension (INTERACTION-1.1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change an entry's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones or filling in zeros. An entry's
                 // dimension is its own (D53 item 1).
                 let entry = coordinatesValue(

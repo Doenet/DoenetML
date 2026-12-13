@@ -29,7 +29,7 @@ math entries plan (a `<math>` is always a math).
 - **An index reads one entry (D79)**, placed by the counts before it, not
   their values.
 - **Brackets around a list are its items (D82):** `($l)` a tuple.
-- **A list is set as a whole (D85)**; one entry is one target.
+- **A list is set as a whole (ACTIONS-1.4)**; one entry is one target.
 - **An answer's responses are a record reached by name (ANSWERS-1.2).**
 - **A `<list>` of objects or content is a collection of them** (D46
   part 2, D83).
@@ -132,7 +132,7 @@ Each step leaves the suite passing.
    `numItems` counts them. A point is a value a sort compares, never such
    a component. The cells viewer still draws them as written.
 
-5. **Writes (D85):** a list target set as a whole; another count only
+5. **Writes (ACTIONS-1.4):** a list target set as a whole; another count only
    where the entries are the list's own.
    **Done** (2026-12-02), in part. `<updateValue target="$l">` reads
    `newValue` as a list (its text split as a list's, or another list's
@@ -142,7 +142,8 @@ Each step leaves the suite passing.
    `target="$l[2]"` was already one entry. Not yet: another count where
    the entries are the list's own (a list's count is static in the core,
    ADR 0041, so this needs a structural count), `doenet-w0223` at the
-   click, `<mathInput list>` (D85 item 5), and items 6 to 9.
+   click, `<mathInput list>` (INTERACTION-1.7), an object's dimension
+   (INTERACTION-1.6), `maxNumber` and a list whose whole content is one list.
    **Done** (2026-12-02), but for item 8. A list of its own literal pieces
    (with no attribute but `name`, `type`, `asList`) that an element
    writes as a whole (`target="$l"`, a `<mathInput list>`'s

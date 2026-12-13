@@ -1293,7 +1293,7 @@ pub struct Flags {
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
     /// A press whose write its target can't take says so, a warning as
-    /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
+    /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined

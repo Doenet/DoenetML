@@ -608,7 +608,7 @@ impl Core {
 
     /// The last tick's warnings as the document ran, a JSON array of
     /// diagnostics: an `<updateValue>` whose write changed nothing
-    /// (`doenet-w0223`, D85).
+    /// (`doenet-w0223`, ACTIONS-1.4).
     pub fn last_warnings(&self) -> String {
         self.last_warnings.clone()
     }

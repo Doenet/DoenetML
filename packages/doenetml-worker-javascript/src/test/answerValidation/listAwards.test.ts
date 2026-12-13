@@ -161,7 +161,7 @@ describe("List awards @group2", async () => {
                 ["1", 0],
             ],
         ],
-        // a list whose content is one list (D85 amended), or an extend of
+        // a list whose content is one list (ACTIONS-1.4), or an extend of
         // one: the answer's input is not bound to it, so only its value is
         // read
         [

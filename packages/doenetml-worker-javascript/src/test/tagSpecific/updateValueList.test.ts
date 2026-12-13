@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<updateValue>` sets a list as a whole (D85, Doenet/DoenetML#2689):
+ * `<updateValue>` sets a list as a whole (ACTIONS-1.4, Doenet/DoenetML#2689):
  *
  * - a list target (`$l`) is the list itself, and `newValue` is read as a
  *   list of its entry type, split and flattened as the list's own content is
@@ -339,7 +339,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
 
     it(
         "an entry that can't be written refuses the whole write, never half of it, also from a bound mathInput list",
-        { tags: principle("INTERACTION-1.1", "ACTIONS-1.4") },
+        { tags: principle("INTERACTION-1.7", "ACTIONS-1.4") },
         async () => {
             const { text, click, type, diagnostics, messages } = await load(`
     <math name="a">1</math>
@@ -390,7 +390,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
                 `This \`<updateValue>\` can't set \`$pl\`: ${entryFixed}`,
             ]);
 
-            // the bound input snaps back, with no diagnostic (INTERACTION-1.1)
+            // the bound input snaps back, with no diagnostic (INTERACTION-1.7)
             await type("mib", "11, 12");
             expect(await text("plb")).eq("1, 2");
             expect(await text("a")).eq("1");
@@ -477,7 +477,7 @@ describe("updateValue sets a list as a whole @group1", async () => {
     });
 
     it(
-        "to append to a list of references, target a list of its own written in it, untyped (D85's idiom)",
+        "to append to a list of references, target a list of its own written in it, untyped (ACTIONS-1.4's idiom)",
         { tags: principle("ACTIONS-1.4") },
         async () => {
             // the empty `<list>` takes the type of the list it is written in

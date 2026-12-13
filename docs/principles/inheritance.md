@@ -298,7 +298,7 @@ reference has no label.
 - **fixed by #2572:** `$ti2.label` of a copy of an input copies its source's `<label>` with its
   markup, and a write reaches a label held in markup with one child (`<label><em>Hello</em>
   </label>` takes `Bye` as `<em>Bye</em>`). A label with several children refuses a write, as a
-  `<text>` with several children does (INTERACTION-1.3); the refusal is silent (D15). #2537 stays open for
+  `<text>` with several children does (INTERACTION-2.2); a binding to it is a warning (INTERACTION-1.1). #2537 stays open for
   items 2 and 3 (D43).
 
 Code: `W/utils/label.ts:369-520`.

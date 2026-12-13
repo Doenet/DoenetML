@@ -3549,7 +3549,7 @@ describe("UpdateValue tag tests @group1", async () => {
                     .stateValues.text;
             }
 
-            // A list is set as a whole, of any count (D85; each entry was set
+            // A list is set as a whole, of any count (ACTIONS-1.4; each entry was set
             // to the value, D41). `$pl.x` was every entry's x (D41); it names
             // nothing now.
             for (const name of ["uvNumbers", "uvTexts", "uvX"]) {
@@ -3618,7 +3618,7 @@ describe("UpdateValue tag tests @group1", async () => {
         });
         expect(await trees()).eqls([5, 3, "＿", ["+", "x", 1]]);
 
-        // the list is set as a whole (D85): four blank entries, then one
+        // the list is set as a whole (ACTIONS-1.4): four blank entries, then one
         await updateValue({
             componentIdx: await resolvePathToNodeIdx("uvReset"),
             core,
@@ -4426,7 +4426,7 @@ describe("UpdateValue tag tests @group1", async () => {
                                 (idx: number) =>
                                     r.stateVariables[idx].stateValues,
                             );
-                    // a list is set as a whole (D85): `true` is one entry
+                    // a list is set as a whole (ACTIONS-1.4): `true` is one entry
                     expect((await lists("bl")).booleans).eqls([true]);
                     expect((await lists("tl")).texts).eqls(["a", "c d"]);
                     expect(r.errors).eqls([]);
@@ -4436,7 +4436,7 @@ describe("UpdateValue tag tests @group1", async () => {
             it("a target whose content is made as the document runs is read as the written type, or as a math", async () => {
                 // what a `<collect>` holds is not known when the document
                 // loads; an item of it is a target (the whole collect takes no
-                // value, D85: `updateValueList.test.ts`)
+                // value, ACTIONS-1.4: `updateValueList.test.ts`)
                 const r = await run(
                     `
     <p name="p"><math name="m">1</math><text name="t">a</text></p>

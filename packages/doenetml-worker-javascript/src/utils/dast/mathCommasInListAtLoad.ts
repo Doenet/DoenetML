@@ -385,7 +385,7 @@ export function mathCommasAtLoad({
             { component: SerializedComponent; attribute?: string } | undefined,
     ) {
         // `newValue` for a `<mathInput list>` target is a list, as typed
-        // into it (D85 item 5, D81 item 3): `<updateValue target="$mi"
+        // into it (INTERACTION-1.7, D81 item 3): `<updateValue target="$mi"
         // newValue="1, 2">` sets two items. The target is resolved, through
         // wrappers and paths (LISTS-2.4), where its type is decided
         // (`updateValueTypesAtLoad.ts`), which marks it. Any other target
