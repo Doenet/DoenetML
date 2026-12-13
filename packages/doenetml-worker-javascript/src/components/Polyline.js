@@ -30,7 +30,7 @@ export default class Polyline extends GraphicalComponent {
     }
     static componentType = "polyline";
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
     static styleOverrideCategories = ["line"];

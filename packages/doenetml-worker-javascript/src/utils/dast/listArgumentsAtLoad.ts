@@ -39,7 +39,7 @@
  *
  * A list whose items aren't values a function takes (`<circle>`s, `<p>`s,
  * a `<group>` of several: what the `<mathList>` takes neither as itself nor
- * through an adapter, D69) is a type mix (D47, LISTS-1.7): the argument is a
+ * through an adapter, REFERENCES-2.2) is a type mix (VALUES-1.4, LISTS-1.7): the argument is a
  * blank, with `doenet-w0203`, given as a function call's argument
  * (`$$f($cl)`) or in an `<evaluate>`'s `input` (`input="$cl"`). A list of
  * objects that stand in as a math (`<atom>`s, `<point>`s, `<line>`s) gives
@@ -347,7 +347,7 @@ export function spreadListArgumentsAtLoad({
         });
     /**
      * Whether the `<mathList>` of an input takes a component of
-     * `componentType`, as itself or through an adapter (D69), as its child
+     * `componentType`, as itself or through an adapter (REFERENCES-2.2), as its child
      * groups match it (`ChildMatcher`).
      */
     function takes(componentType: string) {

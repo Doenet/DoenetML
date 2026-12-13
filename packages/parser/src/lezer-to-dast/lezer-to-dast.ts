@@ -292,7 +292,7 @@ function _lezerToDast(node: SyntaxNode, source: string): DastRoot {
                         // An attribute written twice in the same case
                         // (`simplify="full" simplify="none"`): the first is
                         // used and this one is ignored, with a warning
-                        // (D62 decision 1). One in another case
+                        // (DIAGNOSTICS-2.8). One in another case
                         // (`xMin="1" xmin="2"`) is a different name, left
                         // to `attribute-name-case.ts`.
                         children.push(

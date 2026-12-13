@@ -35,7 +35,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D37: a missing value is a blank, and a tag whose source is missing is
+ * REFERENCES-1.1: a missing value is a blank, and a tag whose source is missing is
  * missing (Doenet/DoenetML#2456).
  *
  * - A reference to one thing (a name, an index, a property, an iteration or
@@ -72,7 +72,7 @@ function rendererTypesOf(core: any, componentIdx: number) {
         .map((child: any) => child.rendererType);
 }
 
-describe("Missing values and missing tags (D37) @group2", () => {
+describe("Missing values and missing tags (REFERENCES-1.1) @group2", () => {
     // A source that names nothing whatever the document does is the error,
     // in place of the tag (DIAGNOSTICS-2.7); a source that names nothing now makes the
     // tag missing (below).
@@ -382,7 +382,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
     <p name="p">[<sum>$l[5] 3</sum>][<sum>$nl[5] 3</sum>][<sum>$m 3</sum>][<boolean>$l[5] = $l[5]</boolean>][<boolean>$m = $m</boolean>][<and>$bl[3] true</and>][<or>$bl[3] true</or>]</p>
     `);
             // A missing number entry makes a sum of numbers missing: a number
-            // can't hold a blank (D40, #2460). A comparison with a missing
+            // can't hold a blank (VALUES-2.3, #2460). A comparison with a missing
             // operand is false, and a missing operand of a boolean operator is
             // not true: a boolean is never blank (VALUES-1.3).
             expect(text).eq("[＿ + 3][＿][＿ + 3][false][false][false][true]");
@@ -632,7 +632,7 @@ describe("Missing values and missing tags (D37) @group2", () => {
             ["$r[$i].m", "math", "＿", ["I doenet-i0054"]],
             ["$r[3].m", "math", "＿", ["I doenet-i0054"]],
             // an index after a group holding two components names nothing
-            // (D27)
+            // (NAMES-1.3)
             ["$g[2]", "math", "＿", ["W doenet-w0188"]],
             ["$s[$i]", "math", "＿", ["I doenet-i0054"]],
             ["$s[3]", "math", "＿", ["W doenet-w0181"]],
@@ -738,12 +738,12 @@ describe("Missing values and missing tags (D37) @group2", () => {
 });
 
 /**
- * D40 (Doenet/DoenetML#2461, #2487): a component whose value is made from
+ * VALUES-2.3 (Doenet/DoenetML#2461, #2487): a component whose value is made from
  * its children is missing while its content is only missing children, a
  * property that holds no value is missing as a tag, and a reference to one
  * thing that makes nothing is a blank in a `<text>` as in a `<p>`.
  */
-describe("Missing content and missing values (D40) @group2", () => {
+describe("Missing content and missing values (VALUES-2.3) @group2", () => {
     it(
         "makes a number or function whose content is only a missing reference missing, and a boolean false (VALUES-1.2, VALUES-1.3)",
         {
@@ -795,8 +795,8 @@ describe("Missing content and missing values (D40) @group2", () => {
             ],
         },
         async () => {
-            // The blank takes part in a math expression (D37). A number computed
-            // from it is missing (`n1`, D40, #2460). A comparison with it is
+            // The blank takes part in a math expression (VALUES-2.3). A number computed
+            // from it is missing (`n1`, VALUES-2.3, #2460). A comparison with it is
             // false (`b1`, `b2`), and so is a boolean operator of it alone
             // (`a1`): a boolean is never blank (VALUES-1.3).
             const { text, core, resolvePathToNodeIdx } =
@@ -1224,7 +1224,7 @@ describe("Missing content and missing values (D40) @group2", () => {
     );
 });
 
-describe("A missing entry of a list is a blank entry (D40) @group2", () => {
+describe("A missing entry of a list is a blank entry (VALUES-2.3) @group2", () => {
     /** The `text` of each of `names`. */
     async function texts(
         core: any,
@@ -1261,7 +1261,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         async () => {
             // A missing point is not `<point/>`'s (0, 0) (VALUES-1.2): it shows `＿`
             // inline and is not drawn, and a shape whose points include it is
-            // missing (D40), until the reference names a point again.
+            // missing (VALUES-2.3), until the reference names a point again.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
@@ -1498,7 +1498,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         { tags: [...principle("VALUES-2.3"), "internal"] },
         async () => {
             // A blank point among a function's `through` or a best-fit line's
-            // `data` is missing, as it is among a shape's points (D40, VALUES-1.2),
+            // `data` is missing, as it is among a shape's points (VALUES-2.3, VALUES-1.2),
             // rather than a point at (0, 0) it is made through.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -1556,7 +1556,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
     <mathInput name="i" prefill="5"/>
     <p name="p">[<numberList name="a" extend="$nl[$i]" removeEmptyArrayEntries/>][<pointList name="b" extend="$pts[$i]" removeEmptyArrayEntries/>][<mathList name="c" extend="$P.xs[$i]" removeEmptyArrayEntries/>][<numberList name="d" extend="$nl[$i]"/>]</p>
     `);
-        // an index that names nothing is a blank entry (D40), except where
+        // an index that names nothing is a blank entry (VALUES-2.3), except where
         // the tag asks to remove empty entries
         expect(text).eq("[][][][＿]");
         await updateMathInputValue({
@@ -1925,7 +1925,7 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
         async () => {
             // A `<collect>` of a list with a blank entry has that blank entry:
             // a blank point is not drawn, a shape made from it is missing, and a
-            // reference to it is missing (D40, VALUES-1.2), until it names a point.
+            // reference to it is missing (VALUES-2.3, VALUES-1.2), until it names a point.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
     <pointList name="pts">(1,2) (3,4)</pointList>
@@ -1995,12 +1995,12 @@ describe("A missing entry of a list is a blank entry (D40) @group2", () => {
 });
 
 /**
- * D40, VALUES-1.2 (#2460, #2516, #2525): the type of a result decides how a
+ * VALUES-2.3, VALUES-1.2 (#2460, #2516, #2525): the type of a result decides how a
  * missing input acts. A math holds the blank; a number or a boolean computed
  * from a missing input is missing; a comparison with a blank is false. `null`
  * is never shown: where it means "no value", the value is missing.
  */
-describe("A value computed from a missing input (D40) @group2", () => {
+describe("A value computed from a missing input (VALUES-2.3) @group2", () => {
     async function textsOf(doenetML: string, names: string[]) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML,
@@ -2949,7 +2949,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     `,
             });
             // A blank in one coordinate takes part in that coordinate's math
-            // (D37), written as content or as `coords` or `displacement`.
+            // (VALUES-2.3), written as content or as `coords` or `displacement`.
             expect(
                 await missingAndShown(core, resolvePathToNodeIdx, [
                     "A",
@@ -3663,8 +3663,8 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         },
     );
 
-    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
-        // A copy's written content replaces its source's (D78 decision 2),
+    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (COPIES-1.10)", async () => {
+        // A copy's written content replaces its source's (COPIES-1.10),
         // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
         // which come before the content (VALUES-2.6, D67), with it. Those written
         // on the copy still come first.
@@ -3727,7 +3727,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         ).eqls([7, 8, 9, 10]);
     });
 
-    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
+    it("replaces the value of a copy of a property with content written on the copy (COPIES-1.10)", async () => {
         // A point or vector made from a property's value holds it in its
         // `xs` or `displacement`, which the written content replaces, as it
         // replaces a whole source's. Those written on the copy still come

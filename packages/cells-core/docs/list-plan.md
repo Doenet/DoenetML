@@ -1,9 +1,9 @@
-# Plan: one `<list>` for every list (LISTS-1.8, D79 to D85)
+# Plan: one `<list>` for every list (LISTS-1.8, NAMES-1.7, LISTS-1.7 to D85)
 
 Status: proposed 2026-12-02; steps 1 to 7 done (2026-12-03). Follows the DoenetML principles on
 Doenet/DoenetML's branch `claude/wizardly-cray-9tas6j` at `7deb68b`
 (LISTS-1.8, one `<list>` for every list, and `docs/principles/decisions.md`'s
-D79, LISTS-1.7 to D85), which `main` implements from #2708 to #2755. Builds on
+NAMES-1.7, LISTS-1.7 to D85), which `main` implements from #2708 to #2755. Builds on
 ADR 0041 (every list is a sequence), ADR 0063 (a list over a math value
 is settled late), ADR 0076 (a type is what an author can name) and the
 math entries plan (a `<math>` is always a math).
@@ -26,7 +26,7 @@ math entries plan (a `<math>` is always a math).
   whatever its value; `mergeMathLists` is gone; a `<math>` child with a
   comma outside brackets is `doenet-e0098`. `<mathInput list>` is the
   input whose value is a list.
-- **An index reads one entry (D79)**, placed by the counts before it, not
+- **An index reads one entry (NAMES-1.7)**, placed by the counts before it, not
   their values.
 - **Brackets around a list are its items (LISTS-2.9):** `($l)` a tuple.
 - **A list is set as a whole (ACTIONS-1.4)**; one entry is one target.

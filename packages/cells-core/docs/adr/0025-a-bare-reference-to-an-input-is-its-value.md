@@ -20,7 +20,7 @@ We chose these because each is a Tier 1 author guarantee the core did
 not hold (`docs/principles-alignment.md` §3.7 to §3.9). REFERENCES-1.3: "a bare
 reference to an input is the input's value"; the core made a second
 input, and feedback written "you entered $mi" drew an input box. REFERENCES-2.2
-and D26: related pairs give the value as the written type, any other
+and REFERENCES-2.2: related pairs give the value as the written type, any other
 pair is an error; the core refused every pair, `<math extend="$n"/>`
 included. LISTS-1.1: repeated, picked or gathered items are separated by
 commas; the bridge spliced them with nothing between.
@@ -29,7 +29,7 @@ commas; the bridge spliced them with nothing between.
 
 - Deciding the implicit prop by the reference's position (a value where
   the parent reads a value, the component where it takes components), as
-  D11 proposes for every reference. Deferred: this ADR takes D21's
+  D11 proposes for every reference. Deferred: this ADR takes REFERENCES-1.3's
   declared form, one field in the input's definition, which the docs and
   a future D11 rule can both read; the position rule can be laid over it.
 - Re-planning the referent as the new type for a related-type extend
@@ -52,7 +52,7 @@ commas; the bridge spliced them with nothing between.
   takes for text and boolean types too. The build's type check stays as
   the backstop for pairs the compile cannot see (past an interface name).
 - A number and a text are not related here: there is no operator that
-  formats a number as text yet. D26 lists the pair; it joins the table
+  formats a number as text yet. REFERENCES-2.2 lists the pair; it joins the table
   with the operator.
 - The bridge's `_listItems` groups a repeat's or a select's children by
   scope (one iteration or pick is one item) and a collect's or group's

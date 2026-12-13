@@ -58,7 +58,7 @@ const REFERENCES: [string, string, string][] = [
     ["point", "copy", "$pl[1]"],
     ["mathInput", "extend", "$mi"],
     ["math", "extend", "$mi"],
-    // made as another type (D26), still a linked reference (INHERITANCE-1.6)
+    // made as another type (REFERENCES-2.2), still a linked reference (INHERITANCE-1.6)
     ["text", "extend", "$m"],
     ["math", "extend", "$n"],
     ["text", "extend", "$m.value"],

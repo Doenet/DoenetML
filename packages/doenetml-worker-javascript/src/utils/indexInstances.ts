@@ -1,5 +1,5 @@
 /**
- * What an index selects (D27, NAMES-1.3): an index selects among the instances a
+ * What an index selects (NAMES-1.3): an index selects among the instances a
  * component produces -- the entries of a list, the iterations of a
  * `<repeat>` or `<repeatForSequence>`, the picks of a `<select>`,
  * `<selectFromSequence>`, `<shuffle>`, `<sort>` or `<collect>` -- and never

@@ -391,7 +391,7 @@ describe("list tag tests @group3", async () => {
     });
 
     it(
-        "children in an extend of a list of values are entries after its source's (D71 item 8)",
+        "children in an extend of a list of values are entries after its source's (REFERENCES-1.9)",
         { tags: ["internal"] },
         async () => {
             const { component, diagnostics } = await load(`
@@ -575,7 +575,7 @@ describe("list tag tests @group3", async () => {
 
     // A math is one value; several values are a list (option D). Each math
     // child of a list is one entry, never merged into several.
-    it("each math child is one entry, and the D79 example is 3, 4", async () => {
+    it("each math child is one entry, and the NAMES-1.7 example is 3, 4", async () => {
         const { textOf, component, diagnostics } = await load(`
     <p name="p"><list name="l"><math>3</math><math simplify>$l[1]+1</math></list></p>
     <p name="n">$l.numItems</p>

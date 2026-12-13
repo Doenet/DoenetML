@@ -29,7 +29,7 @@ pub struct RefResolution {
     /// The index of the path that came after a `<group>` that does not hold one component
     /// (several, none, or only text)
     /// (see [`IndexKind::Children`]), if any. An index never selects a child of a
-    /// container (D27), so the path names nothing: the resolution stops at the group,
+    /// container (NAMES-1.3), so the path names nothing: the resolution stops at the group,
     /// `node_idx`, with that index left in `unresolved_path`, and the reference is reported
     /// with the child it would have selected, so that the warning can name it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,7 +39,7 @@ pub struct RefResolution {
 
 /// An index of a path written after a `<group>` that does not hold one component
 /// (several, none, or only text),
-/// which names nothing (D27).
+/// which names nothing (NAMES-1.3).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(test, derive(PartialEq))]
 #[cfg_attr(feature = "web", derive(Tsify))]
@@ -216,7 +216,7 @@ pub(super) fn branch_container_kind(
             let num_to_select = element
                 .attributes
                 .iter()
-                // Matched exactly (D51): one written in another case was
+                // Matched exactly (NAMES-1.1): one written in another case was
                 // given this spelling by the parser (`attribute-name-case.ts`).
                 .find(|attr| attr.name == "numToSelect");
             // A copy of a `<select>` picks as many as the one it copies,
@@ -729,7 +729,7 @@ impl Resolver {
                         content: ReferenceContent::Several { count },
                         ..
                     } => {
-                        // An index does not select a child of a container (D27), whatever its
+                        // An index does not select a child of a container (NAMES-1.3), whatever its
                         // value: the path names nothing. It stops here, with the child the
                         // index would have selected, for the warning to name.
                         let (first, num) = match node_data.index_kind {

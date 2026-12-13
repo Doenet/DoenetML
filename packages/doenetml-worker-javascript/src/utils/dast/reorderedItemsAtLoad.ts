@@ -213,7 +213,7 @@ function withoutSugarGroup(children: (SerializedComponent | string)[]) {
 
 /**
  * The tags of the inputs that are not built on `_input`: an input is a thing
- * an author interacts with, shown where it is written (D46, amended).
+ * an author interacts with, shown where it is written (REFERENCES-1.11).
  */
 const INPUTS_NOT_ON_INPUT = new Set([
     "slider",
@@ -395,7 +395,7 @@ const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
 
 /**
  * An input written as a child of a tag that does not show its children is
- * an error at load (`doenet-e0100`, D46 amended): an input is shown where it
+ * an error at load (`doenet-e0100`, REFERENCES-1.11): an input is shown where it
  * is written, not a value, and there it can't be shown; a reference to it
  * (`$s`) is its value (REFERENCES-1.3). A tag shows its children when its class
  * renders them (`renderChildren`): a `<p>`, a `<div>`, a section, an
@@ -889,7 +889,7 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The source the `copy` `copy` pastes: one of the copy's own tag, or,
      * for a `<group>`, a `<conditionalContent>` or `<select>`. A copy
      * of another tag is made from the source's value (`<number
-     * copy="$mi"/>`, D26, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
+     * copy="$mi"/>`, COPIES-2.2, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
      * LISTS-2.4), not its DoenetML pasted, so it pastes no input.
      */
     function pastedSourceOf(copy: SerializedComponent) {
@@ -900,7 +900,7 @@ export function inputsWrittenWhereNotShownAtLoad({
         const copyType = tagOf(copy)?.type;
         const sourceType = tagOf(source)?.type;
         // A `<group>` made from a `<conditionalContent>` or a `<select>`
-        // holds what it shows (D77: a group is made from a composite), so
+        // holds what it shows (REFERENCES-2.2: a group is made from a composite), so
         // pastes what any case or option holds.
         return copyType !== undefined &&
             (copyType === sourceType ||
@@ -1290,8 +1290,8 @@ export function itemReader({
         return item.kind === "one" && inherits(item.tag, base);
     }
 
-    // Matched exactly, as a tag is (NAMES-1.1, D51), and a tag written as a
-    // value (`<collect componentType>`, D62), which was given the tag's
+    // Matched exactly, as a tag is (NAMES-1.1), and a tag written as a
+    // value (`<collect componentType>`, NAMES-1.1), which was given the tag's
     // spelling before the document loads if written in another case.
     function canonical(type: string | undefined) {
         return type === undefined
@@ -2441,11 +2441,11 @@ export function checkReorderedItemsAtLoad({
      * as text isn't checked (one written as a reference is an error,
      * `doenet-e0090`).
      *
-     * A `sortByProp` is a name, matched exactly (NAMES-1.1, D62). One that
+     * A `sortByProp` is a name, matched exactly (NAMES-1.1). One that
      * names, in another case, a property every item read has in one
      * spelling (`sortByProp="X"` of points) is applied in that spelling for
      * this release, with `doenet-w0197`, as an attribute in another case is
-     * (D51): the value is rewritten here, before the sort reads it. Where
+     * (NAMES-1.1): the value is rewritten here, before the sort reads it. Where
      * the items don't agree on one, it is `doenet-w0198`, suggesting the
      * spelling of the first item lacking it, if it has one.
      */

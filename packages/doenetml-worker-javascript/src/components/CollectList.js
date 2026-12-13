@@ -363,7 +363,7 @@ function collectListClass(Base) {
                 },
             };
 
-            // Whether each entry is missing (D40): an entry of a list
+            // Whether each entry is missing (VALUES-2.3): an entry of a list
             // collected that is a blank entry (`entryMissing` of that list),
             // which the list form keeps as a blank entry, drawn as a blank,
             // and of which a reference (`$c[1]`) is missing. A component

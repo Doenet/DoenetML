@@ -433,7 +433,7 @@ export default class RepeatForSequence extends CompositeComponent {
         // What made the iteration, for the warning of an index after it. An
         // index after the iteration passes to its content when that is one
         // component, and otherwise names nothing, as the resolver decides
-        // from its children (D27, NAMES-1.3, `IndexKind::of_content`).
+        // from its children (NAMES-1.3, `IndexKind::of_content`).
         replacements[0].attributes._instanceOf = instanceOfAttribute(
             component.componentType,
         );
@@ -441,7 +441,7 @@ export default class RepeatForSequence extends CompositeComponent {
         const valueComponentIndices = aliasResult.valueComponentIndices;
 
         // only for a `copyWithState`: a `copy` makes its iterations as
-        // written, with its own random choices (D33)
+        // written, with its own random choices (COPIES-1.1)
         if (
             component.unlinkedCopySource &&
             !component.unlinkedCopyWithoutReaderState &&

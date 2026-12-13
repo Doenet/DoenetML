@@ -4,7 +4,7 @@
  *
  * A `<variantControl>` only sets how the variants of the document or section
  * it is written in are chosen, and that is decided before anything in the
- * document is made (D47 decision 1). It shows nothing, and nothing can be read from it:
+ * document is made (CHOICES-2.9). It shows nothing, and nothing can be read from it:
  * its settings are attributes, and the properties every component has
  * (`hidden`, `disabled`) say nothing about it. So `$vc` and `$vc.numVariants` have nothing to
  * show. They used to say something else was wrong:
@@ -16,7 +16,7 @@
  *   nothing reads, silently.
  *
  * Each is now `doenet-w0199` at the reference, which names nothing (a blank,
- * D37). So is a tag made from a property of one
+ * REFERENCES-1.1). So is a tag made from a property of one
  * (`<number extend="$vc.numVariants"/>`), which is then missing. A
  * `<variantControl>` written with `extend`, `copy` or `copyWithState` is
  * `doenet-e0088` (`convertToCopy.ts`), and another tag made from one itself
@@ -122,7 +122,7 @@ export function markReferencesToVariantControls({
                 sourceDoc: copy.sourceDoc,
             }),
         );
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         copy.extending = {
             [sourceKey]: {
                 ...ref,

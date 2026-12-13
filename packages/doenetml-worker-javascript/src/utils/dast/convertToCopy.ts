@@ -27,7 +27,7 @@ import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtL
 /**
  * The settings of the `_copy` an unlinked copy is made into: `_link` false,
  * and, for `copyWithState`, `_copyWithState`, so the copy carries its
- * source's reader state and random choices (D33). A `copy` carries neither:
+ * source's reader state and random choices (COPIES-1.2, COPIES-1.3). A `copy` carries neither:
  * it is the source's DoenetML pasted (COPIES-1.1).
  */
 function unlinkedCopyAttributes(
@@ -82,7 +82,7 @@ export function reportAttributesTheTagDoesNotHave({
     if (!componentClass || componentClass.acceptAnyAttribute) {
         return;
     }
-    // Matched exactly (D51), as everywhere.
+    // Matched exactly (NAMES-1.1), as everywhere.
     const known = new Set([
         ...Object.keys(componentClass.createAttributesObject()),
         ...Object.keys(
@@ -258,7 +258,7 @@ export function convertRefsToCopies({
         const extending = newComponent.extending;
 
         // A tag written with `extend`, `copy` or `copyWithState` is matched
-        // exactly, as the tag written alone is (D51): one that is not a
+        // exactly, as the tag written alone is (NAMES-1.1): one that is not a
         // component type as written is the same error (`doenet-e0002`), so
         // that `<Award copy="$aw"/>` in an `<answer>` is not read as an award
         // by its sugar, nor `<MATH extend="$m"/>` as a math. What it is made
@@ -618,7 +618,7 @@ export function convertRefsToCopies({
 
         if (wrappingComponent) {
             // The entries written on a `copy` of a list are added after the
-            // source's (D71 item 8, D78 decision 2: lists are `holdsItems`),
+            // source's (COPIES-1.10: lists are `holdsItems`),
             // so the `_copy` the list is made with gives all of its source's
             // entries, and the list takes what it is given as it takes what
             // is written in it alone.

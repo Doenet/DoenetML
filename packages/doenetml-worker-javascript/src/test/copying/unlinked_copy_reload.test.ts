@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
 import {
@@ -106,8 +107,11 @@ async function reloader(doenetML: string) {
  * of it when a copy made then would differ.
  */
 describe("An unlinked copy through a reload @group4", () => {
-    it("keeps its value and its children's values, and follows what its attributes reference", async () => {
-        const doenetML = `
+    it(
+        "keeps its value and its children's values, and follows what its attributes reference",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            const doenetML = `
     <mathInput name="mi" prefill="1" />
     <math copyWithState="$mi" name="c" />
     <booleanInput name="bi" />
@@ -118,57 +122,60 @@ describe("An unlinked copy through a reload @group4", () => {
     <mathInput name="other" prefill="7" />
     <math copyWithState="$other" name="co" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function check(expected: Record<string, any>) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("c")).value.tree).eq(expected.c);
-            expect((await sv("cm")).fixed).eq(expected.cmFixed);
-            expect((await sv("cp.inner")).value.tree).eqls(expected.inner);
-            expect((await sv("co")).value.tree).eq(7);
-        }
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function check(expected: Record<string, any>) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("c")).value.tree).eq(expected.c);
+                expect((await sv("cm")).fixed).eq(expected.cmFixed);
+                expect((await sv("cp.inner")).value.tree).eqls(expected.inner);
+                expect((await sv("co")).value.tree).eq(7);
+            }
 
-        const initial = { c: 1, cmFixed: false, inner: 2 };
-        await check(initial);
-        // `cm` has the `fixed="$bi"` written on `m`, which follows `bi`
-        const changed = { ...initial, cmFixed: true };
+            const initial = { c: 1, cmFixed: false, inner: 2 };
+            await check(initial);
+            // `cm` has the `fixed="$bi"` written on `m`, which follows `bi`
+            const changed = { ...initial, cmFixed: true };
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("bi"),
-            core,
-        });
-        await updateMathInputValue({
-            latex: "9",
-            componentIdx: await resolvePathToNodeIdx("p.inner"),
-            core,
-        });
-        await check(changed);
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("bi"),
+                core,
+            });
+            await updateMathInputValue({
+                latex: "9",
+                componentIdx: await resolvePathToNodeIdx("p.inner"),
+                core,
+            });
+            await check(changed);
 
-        await core.saveImmediately();
-        const savedState = scoreState.state;
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: savedState,
-        }));
-        await check(changed);
+            await core.saveImmediately();
+            const savedState = scoreState.state;
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: savedState,
+            }));
+            await check(changed);
 
-        // only the copies whose source changed are held (`c` and `cp`)
-        const coreState = JSON.parse(savedState);
-        const held = Object.keys(coreState.__copySnapshots ?? {});
-        expect(held.length).eq(2);
-    });
+            // only the copies whose source changed are held (`c` and `cp`)
+            const coreState = JSON.parse(savedState);
+            const held = Object.keys(coreState.__copySnapshots ?? {});
+            expect(held.length).eq(2);
+        },
+    );
 
     it("holds nothing when no copy's source changed", async () => {
         const doenetML = `
@@ -195,12 +202,15 @@ describe("An unlinked copy through a reload @group4", () => {
         expect(coreState.__copySnapshots).eq(undefined);
     });
 
-    it("keeps what it made while its case is not active", async () => {
-        // Switching the case deletes the copy in the case left, and makes it
-        // again when the case comes back, with what it made before, as a
-        // `<conditionalContent>` with one case keeps it by withholding it.
-        // That holds whether or not a save came between.
-        const doenetML = `
+    it(
+        "keeps what it made while its case is not active",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // Switching the case deletes the copy in the case left, and makes it
+            // again when the case comes back, with what it made before, as a
+            // `<conditionalContent>` with one case keeps it by withholding it.
+            // That holds whether or not a save came between.
+            const doenetML = `
     <booleanInput name="b" prefill="true" />
     <mathInput name="mi" prefill="1" />
     <conditionalContent name="cc">
@@ -208,53 +218,57 @@ describe("An unlinked copy through a reload @group4", () => {
         <else><text>none</text></else>
     </conditionalContent>
     `;
-        for (const saveBetween of [true, false]) {
-            const { core, resolvePathToNodeIdx, scoreState } =
-                await createTestCore({ doenetML });
-            async function setB(boolean: boolean) {
-                await updateBooleanInputValue({
-                    boolean,
-                    componentIdx: await resolvePathToNodeIdx("b"),
+            for (const saveBetween of [true, false]) {
+                const { core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({ doenetML });
+                async function setB(boolean: boolean) {
+                    await updateBooleanInputValue({
+                        boolean,
+                        componentIdx: await resolvePathToNodeIdx("b"),
+                        core,
+                    });
+                }
+                async function c() {
+                    const stateVariables = await core.returnAllStateVariables(
+                        false,
+                        true,
+                    );
+                    return stateVariables[await resolvePathToNodeIdx("cc.c")]
+                        .stateValues.value.tree;
+                }
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await resolvePathToNodeIdx("mi"),
                     core,
                 });
-            }
-            async function c() {
-                const stateVariables = await core.returnAllStateVariables(
-                    false,
-                    true,
-                );
-                return stateVariables[await resolvePathToNodeIdx("cc.c")]
-                    .stateValues.value.tree;
-            }
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolvePathToNodeIdx("mi"),
-                core,
-            });
-            if (saveBetween) {
+                if (saveBetween) {
+                    await core.saveImmediately();
+                }
+                await setB(false);
                 await core.saveImmediately();
+                expect(
+                    Object.keys(JSON.parse(scoreState.state).__copySnapshots),
+                ).toHaveLength(1);
+
+                await setB(true);
+                expect(await c()).eq(1);
+                await core.saveImmediately();
+                expect(
+                    Object.keys(JSON.parse(scoreState.state).__copySnapshots),
+                ).toHaveLength(1);
             }
-            await setB(false);
-            await core.saveImmediately();
-            expect(
-                Object.keys(JSON.parse(scoreState.state).__copySnapshots),
-            ).toHaveLength(1);
+        },
+    );
 
-            await setB(true);
-            expect(await c()).eq(1);
-            await core.saveImmediately();
-            expect(
-                Object.keys(JSON.parse(scoreState.state).__copySnapshots),
-            ).toHaveLength(1);
-        }
-    });
-
-    it("keeps its value through a reload while its source is inactive", async () => {
-        // On load the copy is made again from `cc`, inactive then, and
-        // takes the held snapshot. It is a `<group>`, which may hold
-        // nothing: `<math copyWithState="$cc.a"/>` is an error, as `a` is absent
-        // while the case is not (D36, #2450).
-        const doenetML = `
+    it(
+        "keeps its value through a reload while its source is inactive",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // On load the copy is made again from `cc`, inactive then, and
+            // takes the held snapshot. It is a `<group>`, which may hold
+            // nothing: `<math copyWithState="$cc.a"/>` is an error, as `a` is absent
+            // while the case is not (REFERENCES-2.2, #2450).
+            const doenetML = `
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc" condition="$b">
         <mathInput name="a" prefill="1" />
@@ -262,67 +276,74 @@ describe("An unlinked copy through a reload @group4", () => {
     <group copyWithState="$cc" name="g" />
     <mathInput name="other" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function check(c: any, a: any) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            expect((await sv("g.a")).value.tree).eq(c);
-            if (a !== undefined) {
-                expect((await sv("cc.a")).value.tree).eq(a);
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function check(c: any, a: any) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                expect((await sv("g.a")).value.tree).eq(c);
+                if (a !== undefined) {
+                    expect((await sv("cc.a")).value.tree).eq(a);
+                }
             }
-        }
-        async function reload() {
-            await core.saveImmediately();
-            const state = scoreState.state;
-            ({ core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-                doenetML,
-                initialState: state,
-            }));
-            return JSON.parse(state);
-        }
+            async function reload() {
+                await core.saveImmediately();
+                const state = scoreState.state;
+                ({ core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({
+                        doenetML,
+                        initialState: state,
+                    }));
+                return JSON.parse(state);
+            }
 
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolvePathToNodeIdx("cc.a"),
-            core,
-        });
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        await check(1, 5);
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolvePathToNodeIdx("cc.a"),
+                core,
+            });
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            await check(1, 5);
 
-        let saved = await reload();
-        expect(Object.keys(saved.__copySnapshots).length).eq(1);
-        // `cc.a` is not made while `b` is false
-        await check(1, undefined);
+            let saved = await reload();
+            expect(Object.keys(saved.__copySnapshots).length).eq(1);
+            // `cc.a` is not made while `b` is false
+            await check(1, undefined);
 
-        // the source active again does not make the copy again
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("b"),
-            core,
-        });
-        await check(1, 5);
-        saved = await reload();
-        expect(Object.keys(saved.__copySnapshots).length).eq(1);
-        await check(1, 5);
-    });
+            // the source active again does not make the copy again
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("b"),
+                core,
+            });
+            await check(1, 5);
+            saved = await reload();
+            expect(Object.keys(saved.__copySnapshots).length).eq(1);
+            await check(1, 5);
+        },
+    );
 
-    it("is made again from the case of a conditionalContent it was made from, with the reader's edits", async () => {
-        // A copy of a `<conditionalContent>` is made from whichever case is
-        // active. Made from the first case and edited, it is made again on
-        // load from that case, with the edit, whichever case is active then
-        // (#2441). Its components take nothing of the other case's: no
-        // textInput is made.
-        const doenetML = `
+    it(
+        "is made again from the case of a conditionalContent it was made from, with the reader's edits",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // A copy of a `<conditionalContent>` is made from whichever case is
+            // active. Made from the first case and edited, it is made again on
+            // load from that case, with the edit, whichever case is active then
+            // (#2441). Its components take nothing of the other case's: no
+            // textInput is made.
+            const doenetML = `
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">
         <case condition="$b"><mathInput name="a" prefill="1" /></case>
@@ -330,36 +351,37 @@ describe("An unlinked copy through a reload @group4", () => {
     </conditionalContent>
     <group copyWithState="$cc" name="c" />
     `;
-        const { sv, reload, setBoolean, core, resolve } =
-            await reloader(doenetML);
+            const { sv, reload, setBoolean, core, resolve } =
+                await reloader(doenetML);
 
-        await updateMathInputValue({
-            latex: "7",
-            componentIdx: await resolve("c.a"),
-            core: core(),
-        });
-        await updateMathInputValue({
-            latex: "5",
-            componentIdx: await resolve("cc.a"),
-            core: core(),
-        });
-        await setBoolean("b", false);
-        expect((await sv("c.a")).stateValues.value.tree).eq(7);
+            await updateMathInputValue({
+                latex: "7",
+                componentIdx: await resolve("c.a"),
+                core: core(),
+            });
+            await updateMathInputValue({
+                latex: "5",
+                componentIdx: await resolve("cc.a"),
+                core: core(),
+            });
+            await setBoolean("b", false);
+            expect((await sv("c.a")).stateValues.value.tree).eq(7);
 
-        const saved = await reload();
-        expect(Object.values(saved.__copySnapshots)).toMatchObject([
-            { caseIndex: 0 },
-        ]);
-        expect((await sv("cc.t")).stateValues.value).eq("hi");
-        expect((await sv("c.a")).stateValues.value.tree).eq(7);
-        expect(await sv("c.t")).eq(undefined);
+            const saved = await reload();
+            expect(Object.values(saved.__copySnapshots)).toMatchObject([
+                { caseIndex: 0 },
+            ]);
+            expect((await sv("cc.t")).stateValues.value).eq("hi");
+            expect((await sv("c.a")).stateValues.value.tree).eq(7);
+            expect(await sv("c.t")).eq(undefined);
 
-        // the case active again, and a reload then, keep what the copy made
-        await setBoolean("b", true);
-        await reload();
-        expect((await sv("cc.a")).stateValues.value.tree).eq(5);
-        expect((await sv("c.a")).stateValues.value.tree).eq(7);
-    });
+            // the case active again, and a reload then, keep what the copy made
+            await setBoolean("b", true);
+            await reload();
+            expect((await sv("cc.a")).stateValues.value.tree).eq(5);
+            expect((await sv("c.a")).stateValues.value.tree).eq(7);
+        },
+    );
 
     it(
         "made while no case was active, is made again with nothing",
@@ -454,7 +476,7 @@ describe("An unlinked copy through a reload @group4", () => {
             // Whether the copy is made from the math it copies, or is
             // `<point/>`, is decided from the value of the math, or of the math
             // a `<conditionalContent>` holds, when it is made. A reload makes it
-            // as it was, not from what is decided then (#2441, D36).
+            // as it was, not from what is decided then (#2441, REFERENCES-2.2).
             const doenetML = `
     <math name="m">x</math>
     <mathInput name="mi" bindValueTo="$m" />
@@ -529,35 +551,47 @@ describe("An unlinked copy through a reload @group4", () => {
         },
     );
 
-    it("of a mathInput, written as a point, keeps what it was made from", async () => {
-        // The point is made from mi's value (D26), and keeps the value it
-        // had, though mi's is not a tuple when it loads again
-        const doenetML = `
+    it(
+        "of a mathInput, written as a point, keeps what it was made from",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // The point is made from mi's value (REFERENCES-2.2), and keeps the value it
+            // had, though mi's is not a tuple when it loads again
+            const doenetML = `
     <mathInput name="mi" prefill="x" />
     <booleanInput name="b" />
     <conditionalContent>
         <case condition="$b"><point copyWithState="$mi" name="P" /></case>
     </conditionalContent>
     `;
-        const { reload, setBoolean, core, resolve, sv } =
-            await reloader(doenetML);
-        await updateMathInputValue({
-            latex: "(1,2)",
-            componentIdx: await resolve("mi"),
-            core: core(),
-        });
-        await setBoolean("b", true);
-        await updateMathInputValue({
-            latex: "y",
-            componentIdx: await resolve("mi"),
-            core: core(),
-        });
+            const { reload, setBoolean, core, resolve, sv } =
+                await reloader(doenetML);
+            await updateMathInputValue({
+                latex: "(1,2)",
+                componentIdx: await resolve("mi"),
+                core: core(),
+            });
+            await setBoolean("b", true);
+            await updateMathInputValue({
+                latex: "y",
+                componentIdx: await resolve("mi"),
+                core: core(),
+            });
 
-        expect((await sv("P")).stateValues.coords.tree).eqls(["vector", 1, 2]);
-        await reload();
-        expect((await sv("P")).stateValues.coords.tree).eqls(["vector", 1, 2]);
-        expect((await sv("mi")).stateValues.value.tree).eqls("y");
-    });
+            expect((await sv("P")).stateValues.coords.tree).eqls([
+                "vector",
+                1,
+                2,
+            ]);
+            await reload();
+            expect((await sv("P")).stateValues.coords.tree).eqls([
+                "vector",
+                1,
+                2,
+            ]);
+            expect((await sv("mi")).stateValues.value.tree).eqls("y");
+        },
+    );
 
     it(
         "deleted and made again without a reload, is made as it was",
@@ -622,58 +656,69 @@ describe("An unlinked copy through a reload @group4", () => {
         },
     );
 
-    it("keeps values its source holds in primitive children or in essential state", async () => {
-        // Dragging `<point>(1,2)</point>` or binding an input to
-        // `<text>hi</text>` changes the source's string child, not its
-        // essential state.
-        const doenetML = `
+    it(
+        "keeps values its source holds in primitive children or in essential state",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // Dragging `<point>(1,2)</point>` or binding an input to
+            // `<text>hi</text>` changes the source's string child, not its
+            // essential state.
+            const doenetML = `
     <graph><point name="P">(1,2)</point><point copyWithState="$P" name="Q" />
         <point name="A" /><point copyWithState="$A" name="B" /></graph>
     <text name="t">hi</text><textInput bindValueTo="$t" name="ti" />
     <text copyWithState="$t" name="t2" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 3,
-            y: 4,
-            core,
-        });
-        // a point with no children holds its coordinates in essential state
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("A"),
-            x: 5,
-            y: 6,
-            core,
-        });
-        await updateTextInputValue({
-            text: "yo",
-            componentIdx: await resolvePathToNodeIdx("ti"),
-            core,
-        });
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const sv = async (name: string) =>
-            stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-        expect((await sv("P")).xs.map((x: any) => x.tree)).eqls([3, 4]);
-        expect((await sv("Q")).xs.map((x: any) => x.tree)).eqls([1, 2]);
-        expect((await sv("A")).xs.map((x: any) => x.tree)).eqls([5, 6]);
-        expect((await sv("B")).xs.map((x: any) => x.tree)).eqls([0, 0]);
-        expect((await sv("t")).value).eq("yo");
-        expect((await sv("t2")).value).eq("hi");
-    });
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 3,
+                y: 4,
+                core,
+            });
+            // a point with no children holds its coordinates in essential state
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("A"),
+                x: 5,
+                y: 6,
+                core,
+            });
+            await updateTextInputValue({
+                text: "yo",
+                componentIdx: await resolvePathToNodeIdx("ti"),
+                core,
+            });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const sv = async (name: string) =>
+                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
+            expect((await sv("P")).xs.map((x: any) => x.tree)).eqls([3, 4]);
+            expect((await sv("Q")).xs.map((x: any) => x.tree)).eqls([1, 2]);
+            expect((await sv("A")).xs.map((x: any) => x.tree)).eqls([5, 6]);
+            expect((await sv("B")).xs.map((x: any) => x.tree)).eqls([0, 0]);
+            expect((await sv("t")).value).eq("yo");
+            expect((await sv("t2")).value).eq("hi");
+        },
+    );
 
-    it("keeps a value a reader wrote over a literal attribute of its source", async () => {
-        // `hide="false"` is a literal attribute; a copy takes it with what a
-        // reader wrote over it, so a copy made again after the reader
-        // toggled `t` would be hidden
-        const doenetML = `
+    it(
+        "keeps a value a reader wrote over a literal attribute of its source",
+        { tags: principle("COPIES-1.2") },
+        async () => {
+            // `hide="false"` is a literal attribute; a copy takes it with what a
+            // reader wrote over it, so a copy made again after the reader
+            // toggled `t` would be hidden
+            const doenetML = `
     <text name="t" hide="false">a</text>
     <text copyWithState="$t" name="c" />
     <p name="p"><text name="inner" hide="false">b</text></p>
@@ -681,39 +726,42 @@ describe("An unlinked copy through a reload @group4", () => {
     <booleanInput name="b1" bindValueTo="$t.hide" />
     <booleanInput name="b2" bindValueTo="$inner.hide" />
     `;
-        let { core, resolvePathToNodeIdx, scoreState } = await createTestCore({
-            doenetML,
-        });
-        async function hidden() {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            const sv = async (name: string) =>
-                stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            return [
-                (await sv("t")).hidden,
-                (await sv("c")).hidden,
-                (await sv("inner")).hidden,
-                (await sv("cp.inner")).hidden,
-            ];
-        }
-        for (const name of ["b1", "b2"]) {
-            await updateBooleanInputValue({
-                boolean: true,
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
-            });
-        }
-        expect(await hidden()).eqls([true, false, true, false]);
+            let { core, resolvePathToNodeIdx, scoreState } =
+                await createTestCore({
+                    doenetML,
+                });
+            async function hidden() {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const sv = async (name: string) =>
+                    stateVariables[await resolvePathToNodeIdx(name)]
+                        .stateValues;
+                return [
+                    (await sv("t")).hidden,
+                    (await sv("c")).hidden,
+                    (await sv("inner")).hidden,
+                    (await sv("cp.inner")).hidden,
+                ];
+            }
+            for (const name of ["b1", "b2"]) {
+                await updateBooleanInputValue({
+                    boolean: true,
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+            }
+            expect(await hidden()).eqls([true, false, true, false]);
 
-        await core.saveImmediately();
-        ({ core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML,
-            initialState: scoreState.state,
-        }));
-        expect(await hidden()).eqls([true, false, true, false]);
-    });
+            await core.saveImmediately();
+            ({ core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
+                initialState: scoreState.state,
+            }));
+            expect(await hidden()).eqls([true, false, true, false]);
+        },
+    );
 
     it(
         "keeps a reader's change to what a copy given a type read from its text",
@@ -1099,7 +1147,7 @@ describe("A copy of a name in a case through a reload @group4", () => {
     for (const form of ["copy", "copyWithState"]) {
         it(`${form}: a conditionalContent made from one named in a case is an error, also after a reload`, async () => {
             // A tag that makes its own content is made only from a
-            // reference that always names the same written tag (D78.1):
+            // reference that always names the same written tag (REFERENCES-2.2):
             // `$outer.inner` names the `inner` of whichever case of `outer`
             // is shown. Keeping the case a copy was made from through a
             // reload is tested above with `<text copy="$outer.t">`.
@@ -1138,7 +1186,7 @@ describe("A copy of a name in a case through a reload @group4", () => {
  * had.
  *
  * No construction reaches that any more (Doenet/DoenetML#2676 item 8): a
- * `<group>` made from a collection is an error (D64), a `<collect>` copied
+ * `<group>` made from a collection is an error (REFERENCES-2.2), a `<collect>` copied
  * keeps its kind, whose inputs are the collected ones, and a copy that is
  * made again from what a case shows, or from a group, an iteration or a pick
  * holding a case, gives each component a `stateId` that names the case it
@@ -1162,7 +1210,7 @@ describe("A saved value restored to a component of another type @group4", () => 
         // again on load from what the collect held then, so a textInput got
         // the `stateId` of the mathInput the reader typed into, and the
         // saved value was dropped. A `<group>` made from a collection is now
-        // an error (D64, #2649), and a `<collect>` copied keeps its kind,
+        // an error (REFERENCES-2.2, #2649), and a `<collect>` copied keeps its kind,
         // whose inputs are the collected ones, with their own `stateId`s.
         it(
             `a ${form} of a collect as a group is an error, and as a collect keeps its values with what it collects`,

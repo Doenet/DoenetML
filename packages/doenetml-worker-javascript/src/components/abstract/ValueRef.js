@@ -201,7 +201,7 @@ export default class ValueRef extends BaseComponent {
         if (!this.isDrawn) {
             return undefined;
         }
-        // While it has nothing to read, it is drawn as a blank (D37), as
+        // While it has nothing to read, it is drawn as a blank (VALUES-1.2), as
         // `RendererInstructionBuilder.updateDrawnMissing` records.
         if (this.drawnMissing) {
             return BLANK_RENDERER_TYPE;
@@ -363,7 +363,7 @@ export default class ValueRef extends BaseComponent {
         // reads the value of a graphical component in place of a copy of it
         // (`hiddenWithReferent`: `$P` in a `<label>`, `valueInPlaceOfCopy`
         // in `Copy.js`). One that has nothing to read (`valueMissing`) is
-        // not hidden but drawn as a blank (D37); `hidden` reads it so that a
+        // not hidden but drawn as a blank (VALUES-1.2); `hidden` reads it so that a
         // change to it updates the children its parent renders
         // (`markStale`), which then draws it as a blank or as its type
         // (`RendererInstructionBuilder`).
@@ -672,7 +672,7 @@ export default class ValueRef extends BaseComponent {
             // What it captured is what the component made from this with
             // the state carried (a `copyWithState`) was made with, so a
             // `copy` of that one starts from it (`initialEssentialState`,
-            // D33), not from a reader's later change to it. The baseline
+            // COPIES-1.1), not from a reader's later change to it. The baseline
             // inherited from the reference itself has none of it.
             if (!parameters.withoutReaderState) {
                 serialized.initialEssentialState = {
@@ -1025,7 +1025,7 @@ function referentListEntrySource(component, stateValues) {
         componentIdx: referentInfo.componentIdx,
         index,
         variables,
-        // its own entry, where the list holds one per entry (D79)
+        // its own entry, where the list holds one per entry (NAMES-1.7)
         entryVariables: referentInfo.listEntryContextVariables,
     };
 }
@@ -1081,7 +1081,7 @@ function responseMadeByDefinition() {
  * operands of an operator such as `<sum>` or `<and>`) or an empty text (in a
  * `<text>`), so that the number of responses does not depend on where the
  * answer is or whether an entry is there. A reference a copy made at run
- * time is missing only when its referent is a missing component (D37,
+ * time is missing only when its referent is a missing component (VALUES-1.2,
  * `fixedReferentMissingDefinition`): the copy makes no reference for an
  * entry that is not there.
  *
@@ -1120,7 +1120,7 @@ function valueAsResponseDefinition(referencedComponentType, fixedReferent) {
         },
         definition({ dependencyValues, componentInfoObjects }) {
             if (dependencyValues.valueMissing) {
-                // a missing value of its type (D52 decision 1)
+                // a missing value of its type (TYPES-2.2)
                 return {
                     setValue: {
                         valueAsResponse: missingResponseValue(
@@ -1209,7 +1209,7 @@ function componentTypeAsResponseDefinition(
 
 /**
  * The type a reference with nothing to read is recorded as by an `<answer>`
- * (D52 decision 1: a missing response has its entry's type): the type of
+ * (TYPES-2.2: a missing response has its entry's type): the type of
  * what it reads (`referencedComponentType`), or, for a reference to a whole
  * component, the type that component is recorded as. A blank math when no
  * type is known (a reference that names nothing).
@@ -1268,10 +1268,10 @@ function wholeReferentResponse(referent) {
 
 /**
  * The definition of `valueMissing` of a reference a copy made at run time
- * (`fixedReferent`): whether its referent is a missing component (D37,
+ * (`fixedReferent`): whether its referent is a missing component (REFERENCES-1.1,
  * `BaseComponent.isMissing`), as `$r[1].n.value` of an iteration whose `n`
  * is missing, or, of an entry of a list, whether the entry is a blank entry
- * (D40). Its other ways of having nothing to read are the copy's, which
+ * (VALUES-2.3). Its other ways of having nothing to read are the copy's, which
  * makes no reference for an entry that is not there.
  */
 function fixedReferentMissingDefinition(fixedReferent) {
@@ -1283,7 +1283,7 @@ function fixedReferentMissingDefinition(fixedReferent) {
                 variableName: "valueMissing",
                 variablesOptional: true,
             },
-            // A blank entry of a list (D40), which the copy does make a
+            // A blank entry of a list (VALUES-2.3), which the copy does make a
             // reference for: `$r[1].a[1]` of `<numberList name="a">$l[5]
             // 2</numberList>`.
             ...(fixedReferent.listEntryPosition === undefined
@@ -1312,7 +1312,7 @@ function fixedReferentMissingDefinition(fixedReferent) {
 /**
  * The definition of `namesNothing` of a value reference: whether it names
  * nothing now, which makes a `<point>` or `<vector>` holding only it missing
- * (`contentNamesNothingDefinition` in `utils/missing.ts`, D40, VALUES-2.6, #2596).
+ * (`contentNamesNothingDefinition` in `utils/missing.ts`, VALUES-2.3, VALUES-2.6, #2596).
  * It does so with no referent, at an entry of a list past its end or blank
  * (`<point>$ml[3]</point>` of a two-entry `<mathList>`, `$mb[2]` of
  * `<mathList name="mb">1 $nothing</mathList>`), and, as a reference to a

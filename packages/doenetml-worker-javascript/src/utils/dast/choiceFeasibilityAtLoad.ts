@@ -422,7 +422,7 @@ function valueCaveatOf(
     const caveats = VALUE_ATTRIBUTES[componentType] ?? {};
     let found: Caveat | undefined;
     for (const name of Object.keys(component?.attributes ?? {})) {
-        // Matched exactly (NAMES-1.1, D51), as the attributes were given the
+        // Matched exactly (NAMES-1.1), as the attributes were given the
         // component's spelling before the document loads.
         const caveat = Object.hasOwn(caveats, name) ? caveats[name] : undefined;
         if (caveat === "unknown") {
@@ -1766,7 +1766,7 @@ export function checkChoiceFeasibilityAtLoad({
         if (!target) {
             if (node.doenetAttributes?.typeMixAtLoad && type !== "boolean") {
                 // A boolean where a number is wanted, a blank with
-                // `doenet-w0203` (D47 decision 3): it is no number, so not
+                // `doenet-w0203` (VALUES-1.4): it is no number, so not
                 // analysable (CHOICES-2.6). `<number convertBoolean>` is the one
                 // way to ask for `1` or `0`. A number where a boolean is
                 // wanted (`withReplacement="$n"`, decision 4) is a blank

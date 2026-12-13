@@ -283,7 +283,7 @@ describe("A name or a property after a collection names nothing (LISTS-2.3)", ()
         ]);
     });
 
-    it("but an own property in another case is left for its spelling (D51)", async () => {
+    it("but an own property in another case is left for its spelling (NAMES-1.1)", async () => {
         const { diagnostics } = await both(
             `<repeat name="r" for="1 2" valueName="v"><point>($v,3)</point></repeat><p name="p1">$r.numitems</p>`,
             ["p1"],
@@ -821,7 +821,7 @@ describe("Names after collections, round 2 (#2638)", () => {
                 "error doenet-e0005",
                 "error doenet-e0005",
                 "error doenet-e0065",
-                // a `<select>` made from a `<p>`: only from its own kind (D48)
+                // a `<select>` made from a `<p>`: only from its own kind (COPIES-2.4)
                 "error doenet-e0071",
             ]);
         },

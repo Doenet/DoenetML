@@ -17,9 +17,9 @@ vi.mock("hyperformula");
 
 /**
  * The codes of the diagnostics a reference written as a tag reports: a type
- * change (D26), a reference that names nothing (D36), an index that
+ * change (REFERENCES-2.2), a reference that names nothing (REFERENCES-2.2), an index that
  * names nothing or can't be used (CHOICES-1.5), and a composite that holds nothing
- * now (D37).
+ * now (VALUES-1.2).
  */
 const TYPE_CHANGE_CODES = [
     "doenet-e0062",
@@ -43,7 +43,7 @@ const TYPE_CHANGE_CODES = [
 ];
 
 /**
- * A document whose references are written as tags (D26, D36), and what it
+ * A document whose references are written as tags (REFERENCES-2.2), and what it
  * shows, saved and reloaded when `reload` is called.
  */
 async function setup(doenetML: string) {
@@ -179,7 +179,7 @@ async function setup(doenetML: string) {
     };
 }
 
-describe("A reference written as a tag of a composite is decided when the document loads (D36) @group4", () => {
+describe("A reference written as a tag of a composite is decided when the document loads (REFERENCES-2.2) @group4", () => {
     it(
         "a conditionalContent with no else is missing while no case is true, and each case and the else need one component of one type",
         { tags: ["internal"] },
@@ -245,7 +245,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 expect(await d.replacedBy(p), p).eqls(["_error"]);
             }
             // A conditionalContent with no else is missing while no case is
-            // true (D37).
+            // true (VALUES-1.2).
             expect(await d.replacedBy("p1")).eqls(["math"]);
             expect(await d.texts(["p1"])).eqls({ p1: "＿" });
             expect(d.newDiagnostics()).eqls(errors);
@@ -567,7 +567,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p1"><math name="m1" extend="$c1"/></p>
 <p name="p2"><math extend="$c2"/></p>
 `);
-        // A case holding what can hold nothing is allowed (D37).
+        // A case holding what can hold nothing is allowed (VALUES-1.2).
         expect(await d.texts(["m1", "p2"])).eqls({ m1: "3", p2: "3" });
         expect(d.newDiagnostics()).eqls([]);
         await d.setBoolean("b", true);
@@ -646,7 +646,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 expect(await d.replacedBy(p), p).eqls(["_error"]);
             }
             // A case holding nothing is allowed: the math is missing while it
-            // is active, with the info that `cc3` holds nothing (D37).
+            // is active, with the info that `cc3` holds nothing (VALUES-1.2).
             expect(await d.texts(["p4"])).eqls({ p4: "＿" });
             expect(d.newDiagnostics().map((x) => x.message)).eqls([
                 "A `<math>` can be made from `$g` only when it always holds one component, and a case of the `<conditionalContent>` holds 2. To read what it holds as one value, write `<math>$g</math>`.",
@@ -979,7 +979,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$g3"/></p>
 <p name="p4"><math extend="$g4"/></p>
 `);
-            // `g2` holds nothing, so its math is missing (D37), with the info.
+            // `g2` holds nothing, so its math is missing (VALUES-1.2), with the info.
             expect(d.newDiagnostics().map((x) => [x.code, x.line])).eqls([
                 ["doenet-e0064", 7],
                 ["doenet-e0064", 9],
@@ -1177,7 +1177,7 @@ describe("A reference written as a tag of a composite is decided when the docume
     });
 });
 
-describe("What still changes at run time, without changing what the component is (D36) @group4", () => {
+describe("What still changes at run time, without changing what the component is (REFERENCES-2.2) @group4", () => {
     it(
         "a value that does not convert: the component is missing, with an info, until it does",
         { tags: ["internal"] },
@@ -1341,7 +1341,7 @@ describe("What still changes at run time, without changing what the component is
         "an index that names nothing makes the tag missing, without its own children, however the index came to name nothing",
         { tags: ["internal"] },
         async () => {
-            // A container's extend, which may be given children (D71); an
+            // A container's extend, which may be given children (REFERENCES-1.9); an
             // extend of a value can't be.
             const d = await setup(`
 <mathInput name="n"/>
@@ -1739,7 +1739,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: [...principle("VALUES-1.2"), "internal"] },
         async () => {
             // #2546 item 8: it was `(0, 0)`, made from no value, or the first
-            // of several (VALUES-1.2, D37).
+            // of several (VALUES-1.2).
             const d = await setup(`
 <choiceInput name="ci" selectMultiple><label>c</label><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput>
 <graph><point extend="$ci" name="Q"/></graph>
@@ -1793,7 +1793,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         "a boolean from a choiceInput of texts is an error, suggesting a comparison",
         { tags: ["internal"] },
         async () => {
-            // A text is never read as a boolean (D68): it followed the
+            // A text is never read as a boolean (VALUES-1.4): it followed the
             // selection, true while it was the word `true`.
             const d = await setup(`
 <choiceInput name="ci" preselectChoice="1"><label>c</label><choice>true</choice><choice>maybe</choice><choice>false</choice></choiceInput>
@@ -1834,7 +1834,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: ["internal"] },
         async () => {
             // #2546 item 8: the type of what is selected is decided from the
-            // choices (D36), also while none is selected.
+            // choices (REFERENCES-2.2), also while none is selected.
             const d = await setup(`
 <choiceInput name="ci"><label>c</label><choice>hi</choice><choice><math>(3,4)</math></choice></choiceInput>
 <graph><point extend="$ci" name="Q"/></graph>
@@ -1857,7 +1857,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: ["internal"] },
         async () => {
             // With no choices yet, a choiceInput's `componentType` is a text by
-            // default, which is not a text choice (D36).
+            // default, which is not a text choice (REFERENCES-2.2).
             const d = await setup(`
 <mathInput name="n" prefill="0"><label>n</label></mathInput>
 <choiceInput name="ci"><label>c</label><repeatForSequence length="$n" valueName="v"><choice><math>($v,1)</math></choice></repeatForSequence></choiceInput>
@@ -1942,7 +1942,7 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         { tags: [...principle("TYPES-2.1"), "internal"] },
         async () => {
             // The same rule: a tally's categories are numbers or texts, so a
-            // point is `e0065` (D36). Their type is decided when the document
+            // point is `e0065` (REFERENCES-2.2). Their type is decided when the document
             // loads (TYPES-2.1), a text for a tally with none, so a point is an
             // error with none too, where it was missing with `i0061` while its
             // type was worked out from its values. On `main` before #2440 both
@@ -1976,8 +1976,8 @@ describe("A related type made from a value follows it, and writes back (#2440, #
         },
     );
 
-    // A number or a math is not made from a boolean input (D47 decision 3),
-    // nor a boolean from a text input (D68): errors at load
+    // A number or a math is not made from a boolean input (VALUES-1.4),
+    // nor a boolean from a text input (VALUES-1.4): errors at load
     // (`copying/type_change.test.ts`). A number from a text input follows it.
     it("a number from a text input follows it, missing while it isn't a number", async () => {
         const d = await setup(`

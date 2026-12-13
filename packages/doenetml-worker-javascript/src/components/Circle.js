@@ -29,7 +29,7 @@ export default class Circle extends Curve {
     }
     static componentType = "circle";
 
-    // Missing while its center is a missing point (D40, VALUES-1.2;
+    // Missing while its center is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["center"];
 

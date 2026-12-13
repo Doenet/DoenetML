@@ -5882,7 +5882,7 @@ describe("Line tag tests @group3", async () => {
                             .stateValues.value.tree,
                     ).eq(t2y);
                 } else {
-                    // an index that names nothing gives one blank entry (D40)
+                    // an index that names nothing gives one blank entry (VALUES-2.3)
                     expect(
                         stateVariables[await resolvePathToNodeIdx("Ps")]
                             .stateValues.entriesMissing,

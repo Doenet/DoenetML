@@ -278,7 +278,7 @@ export default class ConditionalContent extends CompositeComponent {
                 components[selectedChildComponentIdx].doenetAttributes,
             );
             // Names the group in the warning for an index that selects one
-            // of its children (D27)
+            // of its children (NAMES-1.3)
             serializedChild.attributes = {
                 ...serializedChild.attributes,
                 _instanceOf: instanceOfAttribute(component.componentType),

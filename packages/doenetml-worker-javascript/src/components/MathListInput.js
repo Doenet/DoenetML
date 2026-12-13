@@ -33,7 +33,7 @@ export default class MathListInput extends MathInput {
     static acceptsList = true;
 
     // a bare reference is the list of the items (REFERENCES-1.3), and an index
-    // picks one (D27)
+    // picks one (NAMES-1.3)
     static variableForImplicitProp = "items";
     static variableForIndexAsProp = "items";
     // its value is a list of maths, read so at load

@@ -1095,7 +1095,7 @@ function addResponsesToDescendantsWithReference(components, reference) {
         // A reference that names nothing gets the placeholder resolution every
         // unresolvable reference shares. It is a blank, which equals nothing,
         // so it marks no reference as a response, not even another one that
-        // names nothing (VALUES-1.2, D37; #1853).
+        // names nothing (VALUES-1.2; #1853).
         return;
     }
     for (let component of components) {

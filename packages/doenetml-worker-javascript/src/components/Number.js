@@ -102,7 +102,7 @@ const MISSING_OPERAND = Symbol("missing operand");
 
 /**
  * The value of a `<number convertBoolean>` whose content is an expression:
- * every boolean in it counts as `1` or `0` (D47 decision 3, D67 decision 1,
+ * every boolean in it counts as `1` or `0` (VALUES-1.4, D67 decision 1,
  * #2656), a boolean child (`$b + 1` is `2` when `b` is true) as well as logic
  * (`($n > 2) + 1`, `$b and not $c`). Anything else is read as a `<number>`
  * reads it. Logic over a blank is two-valued, as in a `<boolean>` (VALUES-1.3): a
@@ -290,7 +290,7 @@ function numberCountingBooleans(dependencyValues) {
 /**
  * Whether `children`, the children a `<number>` computes its value from
  * (with `value`, `valueMissing` and a text's `number`), make a `NaN` value
- * blank (D40, VALUES-1.2, #2460): one is a missing input (`isMissingInput`),
+ * blank (VALUES-2.3, VALUES-1.2, #2460): one is a missing input (`isMissingInput`),
  * or a text that isn't a number, which is returned as `notANumber` for its
  * info.
  */
@@ -394,12 +394,12 @@ export default class NumberComponent extends InlineComponent {
     // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
-    // missing while its content is only missing children (D40,
+    // missing while its content is only missing children (VALUES-2.3,
     // `BaseComponent.missingWhenContentMissing`)
     static missingWhenContentMissing = true;
 
     // missing while it is computed from a missing input, as a number can't
-    // hold a blank (D40, `BaseComponent.missingWhenComputedFromMissing`)
+    // hold a blank (VALUES-2.3, `BaseComponent.missingWhenComputedFromMissing`)
     static missingWhenComputedFromMissing = true;
 
     // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
@@ -525,9 +525,9 @@ export default class NumberComponent extends InlineComponent {
             {
                 group: "maths",
                 // `_missing`: a blank for an item lacking a property
-                // (`$s.x` of picks one of which lacks `x`, D40 decision 5)
+                // (`$s.x` of picks one of which lacks `x`, LISTS-2.4)
                 // or a reference to one thing that names nothing, which
-                // makes the number missing (D40 decision 1)
+                // makes the number missing (VALUES-2.3)
                 componentTypes: ["math", "_missing"],
             },
             {
@@ -792,7 +792,7 @@ export default class NumberComponent extends InlineComponent {
         };
 
         // Whether the value is a `NaN` that comes from a missing input
-        // (D40, VALUES-1.2, #2460): `<number>$nothing + 1</number>`,
+        // (VALUES-2.3, VALUES-1.2, #2460): `<number>$nothing + 1</number>`,
         // `<number>$l[5] + 1</number>`, or `<number><math>＿</math>+1</number>`.
         // A number can't hold a blank, so it is missing (`valueMissing`),
         // shown as `＿`, rather than `NaN`. A `NaN` from present inputs

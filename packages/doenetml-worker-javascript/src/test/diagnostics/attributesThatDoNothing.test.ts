@@ -500,7 +500,7 @@ describe("A size it can't read as written @group4", () => {
     });
 
     it("a unit is read in any case", async () => {
-        // a unit is a keyword in the value (D51 decision 3)
+        // a unit is a keyword in the value (ATTRIBUTES-1.1)
         const doenetML = `<codeEditor name="c1" width="5 PX" height="1 In"/>
 <codeEditor name="c2" width="50 %" height="2 CM"/>
 <codeEditor name="c3" width="0.5 EM"/>`;

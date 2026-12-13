@@ -260,8 +260,8 @@ describe("An index into a pick of a group made from a reference @group4", async 
 
 /**
  * `<number>` whose child is a `<boolean>`: a boolean is not a number
- * (D47 decision 3), so the number has no value from it, which is missing
- * and shows as `＿` (D40), as one from a reference to nothing does, in
+ * (VALUES-1.4), so the number has no value from it, which is missing
+ * and shows as `＿` (VALUES-2.3), as one from a reference to nothing does, in
  * whatever reads it.
  */
 describe("A number made from a boolean @group4", async () => {
@@ -778,8 +778,7 @@ describe("A value read of a tag holding a copy of a point @group2", async () => 
 });
 
 /**
- * Children written on a `<group extend="$g2">` are the extend's own (D71
- * decision 3). In an option of a `<select>` or the template of a
+ * Children written on a `<group extend="$g2">` are the extend's own (REFERENCES-1.9). In an option of a `<select>` or the template of a
  * `<repeat>`, they were copied from components that are never made, and
  * waited for them: a circular dependency where there is none. They shadow
  * nothing, and the group holds `g2`'s content and then its own.
