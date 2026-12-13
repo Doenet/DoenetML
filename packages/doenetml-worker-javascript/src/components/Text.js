@@ -49,7 +49,7 @@ export default class Text extends InlineComponent {
     static descendantCompositesMustHaveAReplacement = true;
     static descendantCompositesDefaultReplacementType = "text";
 
-    // a value instead of a blank (D88, `BaseComponent.takesValueOnBlank`),
+    // a value instead of a blank (VALUES-2.5, `BaseComponent.takesValueOnBlank`),
     // on `<text>`, not the tags built on it
     static get takesValueOnBlank() {
         return this.componentType === "text";
@@ -244,7 +244,7 @@ export default class Text extends InlineComponent {
         };
 
         if (this.takesValueOnBlank) {
-            // a value instead of a blank, when `valueOnBlank` is given (D88).
+            // a value instead of a blank, when `valueOnBlank` is given (VALUES-2.5).
             // The value the text holds, its essential one included
             // (`<text/>`, or one an input bound to it wrote), is
             // `valuePreBlank` (saved state holds a write under that name);

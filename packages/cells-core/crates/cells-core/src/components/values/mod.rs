@@ -386,7 +386,7 @@ pub mod number {
             // Read where its children are planned: a boolean in them is 1
             // or 0, the one place one is (D47).
             convertBoolean: On,
-            // Its value when it would be `＿` (D88 item 7).
+            // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
         }
         // A click or a focus: what waits on it acts (ADR 0092).

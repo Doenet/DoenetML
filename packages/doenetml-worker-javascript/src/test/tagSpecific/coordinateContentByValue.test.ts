@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * The content of a `<point>` or `<vector>` beside `x`, `y` and `z`, read as
  * its value is, and drags of a vector made from a point or of one
- * dimension (Doenet/DoenetML#2737; D49 decision 3, D67 decision 6, INTERACTION-1.6,
+ * dimension (Doenet/DoenetML#2737; VALUES-2.6, D67 decision 6, INTERACTION-1.6,
  * INTERACTION-1.1, DIAGNOSTICS-2.2, D82).
  */
 describe("A point's or vector's content, as its value is @group4", async () => {
@@ -64,8 +64,8 @@ describe("A point's or vector's content, as its value is @group4", async () => {
 
     for (const componentType of ["point", "vector"]) {
         it(
-            `<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (D49 decision 3)`,
-            { tags: principle("DIAGNOSTICS-2.2") },
+            `<${componentType} x="3">$ml[$i]</${componentType}>: coordinate by coordinate, with an info while the content is overridden entirely (VALUES-2.6)`,
+            { tags: principle("DIAGNOSTICS-2.2", "VALUES-2.6") },
             async () => {
                 const { text, sv, diagnostics, type } = await load(`
     <mathList name="ml">5, (4,5)</mathList>
@@ -87,7 +87,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
                 expect(await text("p")).eq("[(3, 5)]");
                 expect(diagnostics("doenet-w0202")).eqls([]);
 
-                // missing: the point is missing (D49 decision 1), with no
+                // missing: the point is missing (VALUES-2.6), with no
                 // `w0202`, as the content has no coordinates to override
                 await type("i", "3");
                 expect(await text("p")).eq("[＿]");

@@ -951,7 +951,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// What math `id` is as written, for `valueOnBlank` (D88 item 7): a
+    /// What math `id` is as written, for `valueOnBlank` (VALUES-2.5): a
     /// number (never blank), else whether it is one reference to a math
     /// value, whose cell may be the blank as a NaN.
     pub(crate) fn math_shape(&self, id: ExprId) -> (bool, bool) {

@@ -3,7 +3,7 @@
 Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
 `claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5,
-REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, D58 and
+REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, VALUES-1.4 and
 D68, values with entries (D27, "Values with entries"; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
@@ -19,7 +19,7 @@ The principles separate two things this core runs together:
   between types happens only where the principles allow it (REFERENCES-2.2's
   table), and a value of one type where another is wanted is either
   converted (VALUES-1.1) or a *type mix*: a blank in its place and a warning at
-  load (D47, D68, D58).
+  load (D47, D68, VALUES-1.4).
 - **The core's representation**: which cells hold the value and whether
   each is a number, a string id or an engine handle (`PortType`,
   ADR 0032).
@@ -252,7 +252,7 @@ its own, one per principle code, so the switch is a rename
    leaf symbolic (`math_leaf`); math lowered to numbers reads a text leaf
    as the number it writes (`SymKind::TextAsNumber`), so
    `<number>$t + 1</number>` is 4 for `3`. A condition still compares a
-   text only as a text (D58): a text the typing tells but the reading by
+   text only as a text (VALUES-1.4): a text the typing tells but the reading by
    name misses, a text answer's response now among them (`ref_type`), is
    the order type mix alone and refused elsewhere. Test:
    `references_2_2_a_math_reads_a_text_as_the_expression_it_writes`.

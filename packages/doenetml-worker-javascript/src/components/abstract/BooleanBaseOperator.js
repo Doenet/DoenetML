@@ -86,7 +86,7 @@ export default class BooleanOperator extends BooleanComponent {
             definition: function ({ dependencyValues }) {
                 // A missing operand (`valueMissing`: a value reference with
                 // nothing to read, such as `$bl[$i]` with `$i` past the end
-                // of the list) is not true (D88): `<and>$nothing
+                // of the list) is not true (VALUES-1.3): `<and>$nothing
                 // true</and>` is false, `<or>$nothing true</or>` true.
                 return {
                     setValue: {

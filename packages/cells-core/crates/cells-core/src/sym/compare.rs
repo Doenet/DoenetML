@@ -16,7 +16,7 @@ use me::{EqOptions, Expr};
 
 /// A relation between a value and a set, or two sets (ANSWERS-1.6): `∈`, `∋`,
 /// `⊂` (and `⊆`), `⊃` (and `⊇`). A negated one is the negation of its
-/// relation, so it holds with a blank operand (D88 item 9).
+/// relation, so it holds with a blank operand (VALUES-1.3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SetRel {
     /// `a ∈ b`.
@@ -32,7 +32,7 @@ pub enum SetRel {
 /// Whether `a` stands in relation `rel` to `b`. A side that must be a set
 /// and is a lone value makes it false (`x ∈ x`, `x ⊂ x`), and elements
 /// compare by value as [`check_equality`] does, so `1 ∈ {{1}, 2}` is false
-/// (ANSWERS-1.6, amended). A blank operand makes it false (D88 item 3).
+/// (ANSWERS-1.6, amended). A blank operand makes it false (VALUES-1.3).
 pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> bool {
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
@@ -84,7 +84,7 @@ pub struct CompareOpts {
     pub simplify: crate::program::Simplify,
     /// Each side of a pair expanded first (`expandOnCompare`), likewise.
     pub expand: bool,
-    /// A blank matches a blank (`matchBlanks`, D88 items 2 and 8), so
+    /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5), so
     /// `x + ＿` equals `x + ＿`; otherwise a blank equals nothing (VALUES-1.2).
     pub match_blanks: bool,
 }

@@ -216,12 +216,12 @@ pub enum SymKind {
         /// What it looks for.
         find: crate::program::TextFind,
     },
-    /// 1 when input 0 is wholly blank (`isblank()`, D88 items 5 and 8):
+    /// 1 when input 0 is wholly blank (`isblank()`, VALUES-2.5):
     /// the blank, missing or NaN, or an expression that is the blank
     /// itself; 0 for anything else, `x + ＿` included. Never blank.
     IsBlank,
     /// Input 0, unless it is wholly blank, then input 1: a math's
-    /// `valueOnBlank` (D88 item 7). Input 2 is 1 when input 0 is one
+    /// `valueOnBlank` (VALUES-2.5). Input 2 is 1 when input 0 is one
     /// reference to a math, whose NaN is the blank.
     MathOnBlank,
     /// Entry `k` (input 1) of the value input 0 holds, inside the math
@@ -340,7 +340,7 @@ pub enum SymKind {
         n: u8,
     },
     /// Input 0 (a string id), unless it is `＿` or the empty text, then
-    /// input 1: a text's `valueOnBlank` (D88 items 7 and 10). Reads the
+    /// input 1: a text's `valueOnBlank` (VALUES-2.5, VALUES-2.4). Reads the
     /// strings and makes none.
     TextOnBlank,
     /// The number the text of input 0 (a string id) writes, trimmed (`88`

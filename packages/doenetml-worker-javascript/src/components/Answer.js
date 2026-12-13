@@ -163,7 +163,7 @@ function responseTypesAtLoad(atLoad, numEntries) {
 
 /**
  * Whether `response`, one of an `<answer>`'s responses, is wholly blank, as
- * `<isBlank>` tests a value (D88 items 5, 8 and 10): a math that is `＿` (an
+ * `<isBlank>` tests a value (VALUES-2.5, VALUES-2.4): a math that is `＿` (an
  * input left empty, a response not yet given), a text that is empty or `＿`,
  * a number with no value (`NaN`, as a missing number response is recorded),
  * or a list none of whose entries is given (a `<choiceInput selectMultiple>`
@@ -2415,7 +2415,7 @@ export default class Answer extends InlineComponent {
 
         // Whether nothing is entered: the answer has responses and every one
         // is wholly blank (`responseIsBlank`). An award with credit then
-        // earns none, unless blanks are matched (`Award`, D88 item 2).
+        // earns none, unless blanks are matched (`Award`, ANSWERS-1.9).
         stateVariableDefinitions.nothingEntered = {
             // Read by an award's credit, so `creditAchievedDependencies`
             // reaches it; it is hashed as the boolean it is, and the
@@ -2658,7 +2658,7 @@ export default class Answer extends InlineComponent {
         // Not an alias of the entry `submittedResponse1`, which isn't there
         // before the first submission: the response, and before it the
         // blank of its type, as `$a` and the fields of
-        // `$a.submittedResponses` are (D88). Its type is the response's,
+        // `$a.submittedResponses` are (ANSWERS-1.2). Its type is the response's,
         // decided when the document loads (`propertyTypesAtLoad.ts`).
         stateVariableDefinitions.submittedResponse = {
             description:

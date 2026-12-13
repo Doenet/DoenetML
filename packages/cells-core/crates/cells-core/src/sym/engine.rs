@@ -1193,7 +1193,7 @@ impl Engine {
     }
 
     /// Whether `h` is the blank expression itself, not one holding a blank
-    /// part (D88 item 8).
+    /// part (VALUES-2.5).
     pub fn is_wholly_blank(&self, h: Handle) -> bool {
         matches!(&self.exprs[h.index()], Expr::Blank)
     }

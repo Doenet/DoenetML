@@ -125,7 +125,7 @@ export function contentNamesNothingDefinition(
         anyChild?: boolean;
         /**
          * The attributes that give a point's coordinates one by one (`x`,
-         * `y`, `z`), which the content is read after (D49, #2596): it names
+         * `y`, `z`), which the content is read after (VALUES-2.6, #2596): it names
          * nothing only where it gives a coordinate they don't
          * (`contentGivesACoordinate`), so `<point x="3" y="4">$nothing</point>`
          * is the point `(3, 4)`, and `<point x="3">$nothing</point>` is
@@ -204,7 +204,7 @@ export function contentNamesNothingDefinition(
             if (dependencyValues.attribute) {
                 // the attribute, when there, is what is read: a written
                 // `coords` or `displacement` comes before a point or vector
-                // child (D49)
+                // child (VALUES-2.6)
                 return {
                     setValue: {
                         contentNamesNothing: Boolean(
@@ -311,7 +311,7 @@ export function missingWhenContentMissingDefinitions({
             : {}),
         valueMissing: {
             returnDependencies: () => ({
-                // The value given for a blank (`valueOnBlank`, D88 item 7),
+                // The value given for a blank (`valueOnBlank`, VALUES-2.5),
                 // which the value is instead of a blank, so it is not
                 // missing while one is given.
                 ...(valueOnBlank
@@ -748,7 +748,7 @@ export function holdsBlank(value: any): boolean {
 
 /**
  * Whether `value`, a text's value, is blank as a whole to `<isBlank>`,
- * `isblank()` and `valueOnBlank` (D88 items 5, 7 and 10): empty, as an input
+ * `isblank()` and `valueOnBlank` (VALUES-2.5, VALUES-2.4): empty, as an input
  * left empty is, or the blank `＿`, as a reference that names nothing reads
  * in a text. An empty text is the empty string, a value that equals itself
  * (`textIsMissing` is false for it), but these treat it as blank, as authors
@@ -763,8 +763,7 @@ export function textIsBlank(value: any): boolean {
 }
 
 /**
- * Whether `value`, a text's value, is wholly `＿`, no usable value (D88 item
- * 10): a reference that names nothing, a type mix, a text made from a blank
+ * Whether `value`, a text's value, is wholly `＿`, no usable value (VALUES-2.4): a reference that names nothing, a type mix, a text made from a blank
  * math, an answer's text response before the first submission. It equals
  * nothing. An empty text (`""`) is not: it is the empty string, which equals
  * itself.

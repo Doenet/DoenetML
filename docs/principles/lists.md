@@ -232,7 +232,7 @@ or a shown case. Authors see a `<group>` (LISTS-1.3's last bullet); the others t
 - **Several:** reach a component by name (`$g.P`). An index or a property after the wrapper names
   nothing, with a warning that says to name the component.
 - **None:** the wrapper shows nothing, bare or by reference: an empty `<group>` or case says
-  nothing is there (D73). A tag made from it (`<math extend="$g"/>`) is missing, since a tag needs
+  nothing is there (VALUES-1.2). A tag made from it (`<math extend="$g"/>`) is missing, since a tag needs
   one component (D37), and an index into it names nothing.
 - **Its own settings** are its own either way: `$g.hide` is the group's.
 

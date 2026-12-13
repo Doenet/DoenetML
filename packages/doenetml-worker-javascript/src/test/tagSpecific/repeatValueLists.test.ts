@@ -127,7 +127,7 @@ describe("Repeats whose template is one value @group4", () => {
     );
 
     it(
-        "an index past the end of the list read (VALUES-1.2, D88)",
+        "an index past the end of the list read (VALUES-1.2)",
         { tags: [...principle("VALUES-1.2"), "changed", "internal"] },
         async () => {
             await compare({
@@ -140,7 +140,7 @@ describe("Repeats whose template is one value @group4", () => {
             // A number computed from an entry past the end is missing
             // (`<number>$l[3] + 1</number>`, D40, #2460), and so is the list's
             // entry (`entriesMissing`, #2544), so the list shows a blank there,
-            // as the composite does. A comparison with it is false (D88).
+            // as the composite does. A comparison with it is false (VALUES-1.3).
             const computed = await compare({
                 doenetML: `
 <numberList name="l">10 20</numberList>

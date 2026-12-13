@@ -1293,7 +1293,7 @@ describe("Extend and references tests @group2", async () => {
     });
 
     it(
-        "copy of invalid source is the error, shown in the paragraph; a math and a boolean holding it are made with a blank (VALUES-1.2, D88, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
+        "copy of invalid source is the error, shown in the paragraph; a math and a boolean holding it are made with a blank (VALUES-1.2, VALUES-1.3, DIAGNOSTICS-2.1, DIAGNOSTICS-2.5)",
         {
             tags: [
                 ...principle(
@@ -1336,7 +1336,7 @@ describe("Extend and references tests @group2", async () => {
                     .value.tree,
             ).eqls(["+", "＿", "＿"]);
             // a comparison with a blank is false, so its `not` is true, and a
-            // boolean is never blank (D88)
+            // boolean is never blank (VALUES-1.3)
             expect(
                 stateVariables[await resolvePathToNodeIdx("b1")].stateValues
                     .value,
