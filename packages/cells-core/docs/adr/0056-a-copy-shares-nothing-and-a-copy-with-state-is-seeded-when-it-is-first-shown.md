@@ -7,7 +7,8 @@ it), ADR 0059 (a copy shares its referent's draw), ADR 0017 (saved state),
 ADR 0012 (the prefill rule) and ADR 0042 (a button pressed by the document
 is a follow-up tick). Implements the
 principles' `copy` and `copyWithState` (`docs/principles/copies.md`:
-COPIES-1.1 to COPIES-1.3, and `decisions.md` D2, on Doenet/DoenetML
+COPIES-1.1 to COPIES-1.3, and the question of which state a copy carries,
+since settled in COPIES-1.2 (#3243), on Doenet/DoenetML
 `claude/wizardly-cray-9tas6j` at `09aef56`).
 
 ## Context

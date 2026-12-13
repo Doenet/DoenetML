@@ -788,7 +788,7 @@ export default class Polyline extends GraphicalComponent {
                 // The first coordinate's write, of the first vertex, lands
                 // last: the core keeps the write that lands last, so when two
                 // reach one value (`vertices="($x, $x+1) …"`), the first
-                // wins (D65 decision 2), as for a point.
+                // wins (INTERACTION-2.4), as for a point.
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.unconstrainedVertices,
                 )) {

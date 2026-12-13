@@ -585,7 +585,7 @@ fn references_2_2_a_math_reads_a_text_as_the_expression_it_writes() {
     assert_eq!(text(&doc, "typed"), "2 (b + c)");
 }
 
-/// REFERENCES-2.2, D66 decision 6: a number reads a text as the number it
+/// REFERENCES-2.2, VALUES-2.8: a number reads a text as the number it
 /// writes, as math reads text (`1/2` is 0.5, `pi` π, no JavaScript
 /// literal such as `1e3`), and a text that is no number as the missing
 /// value; in every form, and as the text changes.

@@ -1844,7 +1844,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                     setValue: {
                         enumeration,
                         sectionNumber: enumeration.join("."),
-                        // its own number, without its parent's (D56)
+                        // its own number, without its parent's (PROPERTIES-1.4)
                         ownNumber: enumeration[enumeration.length - 1],
                     },
                 };

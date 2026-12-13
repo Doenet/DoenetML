@@ -135,7 +135,7 @@ export function contentNamesNothingDefinition(
         /**
          * The attributes that give the whole value as a list (a point's or
          * vector's `xs`), which come after `attributeName` and before a
-         * child (D67): a blank in one of its entries is in that coordinate,
+         * child (VALUES-2.6): a blank in one of its entries is in that coordinate,
          * so when one is there the content never names nothing as a whole.
          */
         listAttributes?: string[];

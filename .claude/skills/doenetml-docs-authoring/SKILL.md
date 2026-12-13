@@ -69,6 +69,38 @@ It is fine — and often necessary — to mention attribute names, child-tag nam
 
 Source-code references *are* appropriate in: PR descriptions, GitHub issue bodies, code comments, and skill/contributor docs like this file. Just not in `content/reference/*.mdx`.
 
+## Repeating, choosing and grouping: teach each tag by what it shows
+
+The core builds `<group>`, `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>`, `<module>` and others as one category, "composites", whose content replaces them. Authors don't need that category. Teach each tag by what the reader sees:
+
+- a `<repeat>` shows its content once per item;
+- a `<select>` shows what it picked;
+- a `<conditionalContent>` shows the active case;
+- a `<group>` holds content together.
+
+Three rules cover everything the category was used to explain, and each is true of every tag, so none needs a category name:
+
+1. **Content a tag produces appears where the tag is written**, and its parent reads it as if it had been written there (PLACEMENT-1.1).
+2. **Several items a tag repeats, picks or gathers show as a list**, separated by commas. A `<group>` shows as a list only with `displayWithCommas` (LISTS-1.1).
+3. **The naming rules belong to each tag**: names inside a repeat's iterations are private and are reached through the repeat (`$r[2].P`); names inside a `<conditionalContent>`, or a `<select>` with one pick, are visible, as a group's are, when every case declares them (NAMES-1.4, CHOICES-1.5).
+
+What only one of these tags does (an `extend` of a `<repeat>` can't take a new `for`; children added to a copy of a repeat) goes on that tag's own reference page.
+
+### Words kept out of author-facing text
+
+A word passes when authors meet it in what they write: a tag or attribute name, or its plain English sense. A word the core uses for how it is built stays out of the docs, the diagnostic messages, the schema's descriptions (editor hover and the reference pages) and the language server's text (EDITOR-2.5):
+
+| Don't write | Write instead |
+| --- | --- |
+| **composite** (the category of `<group>`, `<repeat>`, `<select>`, …) | name the tags, or say what they do: "a tag that holds others", "a choice" |
+| **template**, for what is written inside a `<repeat>` | "what is written inside the repeat". Authors don't write a `<template>` in a `<repeat>` (they did in the older `<map>`). Where authors type `<template>`, or in the plain sense (an editor snippet, a `pattern`), the word is fine |
+| **wrapper** (a group, iteration, pick or case holding several components) | say what holds them |
+| **state variable**, **prop** | "property" |
+| **replacement**, **shadow**, **sugar**, **essential**, **adapter**, in their implementation senses | describe what the author sees |
+| internal ids and names: `componentIdx`, `_error`, `_copy`, any tag starting with `_`, also as the type of an attribute or property (`_componentWithSelectableType`, `_variableName`) | name what the author writes: "number, math, text or letters, by `type`", "variable name" |
+
+A diagnostic locates its problem by position and by the names the author wrote, never by an internal id. The uses still to remove are listed in Doenet/DoenetML#2588.
+
 ## High-level page anatomy
 
 Every reference page lives at `packages/docs-nextra/content/reference/<slug>.mdx`. The standard skeleton (also available as the annotated, hidden template `content/reference/Sample_Component.mdx`) is:

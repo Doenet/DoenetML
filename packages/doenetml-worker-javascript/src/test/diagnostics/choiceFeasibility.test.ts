@@ -1060,7 +1060,7 @@ describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
                     `<selectFromSequence step="x" length="3"/>`,
                     notANumber("selectFromSequence", "step"),
                 ],
-                // `<selectRandomNumbers>` can fail too (D5 corrected): a
+                // `<selectRandomNumbers>` can fail too (CHOICES-2.5): a
                 // parameter that isn't a number, a discrete uniform distribution
                 // with no value, or parameters it can't draw from
                 [

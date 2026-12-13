@@ -1017,7 +1017,7 @@ export default class Curve extends GraphicalComponent {
 
                 let instructions = [];
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.throughPoints,
                 )) {
@@ -1751,7 +1751,7 @@ export default class Curve extends GraphicalComponent {
 
                 let instructions = [];
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.controlVectors,
                 )) {
@@ -2094,7 +2094,7 @@ export default class Curve extends GraphicalComponent {
 
                 let instructions = [];
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.controlPoints,
                 )) {

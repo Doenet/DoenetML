@@ -17,51 +17,7 @@ The first section lists defects that need no decision. Paths: `T/` is
 
 ## Defects found during the survey (no principle question)
 
-| # | Defect | Probe | Where |
-|---|---|---|---|
-| B1 | (#3204) `<math extend="$m" fixed="false"/>` of a fixed `m` lets a bound input change `m` (also for `<number>` and `<text>`). For points and inputs the same write is refused. | `m` becomes 5. Confirmed twice | The check "a shadow source is fixed" exists only on the `setEssentialValue` path (`W/core/EssentialValueWriter.ts:1200-1222`). A literal child is written through `setDependency`, which does not re-check |
-| B2 | **Symptom gone** (**[probe]** at `894d3ea`): setting `$Q2.fixed` false leaves the source fixed and a drag is refused; the write is now refused outright, and what such a write should do is #2235's question. Was: A write to `$Q.fixed`, where Q extends a point inside `<graph fixed>`, unfixes the source, which can then be dragged (#2197, open) | reproduces | `W/utils/contextAttribute.js:206-258` forwards the write |
-| B3 | One-input math operators report `canBeModified` from the wrong variable. `<sign>$n</sign>` claims it can be changed, but a bound input snaps back | yes | `W/components/abstract/MathBaseOperatorOneInput.js:94-97` reads `mathOperator` rather than `inverseMathOperator` |
-| B4 | `copy="$r[2].p"` of repeat content that shows `$i`, or a copy landing in a repeat whose `valueName` matches an outside name, shows `＿` **with no warning**. The `extend` form works. **Fixed by #2397** (D1): it shows the iteration's value | yes | `resolvesIntoOwnAncestry` (`W/core/dependencies/refResolutionDependencies.ts:320`). An unlinked copy has no shadows chain to fall back on |
-| B5 | **Fixed by #2542** (#2217, #2211, #2216); #2215 by earlier PRs. Before (**[probe]** at `894d3ea`): `maxNumber` on a copy of a collect (#2215) and `valueName` on a copy of a repeat with no children (#2211 row 1) now work; `condition` on a copy (#2217), `valueName`/`indexName` with children (#2211) and `replacement` on a copy of a substitute (#2216) remain. Was: Attributes on a copy or extend of a composite are mishandled: `condition` on a copy of a conditionalContent is ignored (#2217), `valueName` on a copy of a repeat misreads (#2211), and `maxNumber` on an extend of a collect blanks it (#2215) | #2217 confirmed | `W/components/abstract/Copy.js` |
-| B6 | **Fixed by #2518.** An index into a composite of references (`$g[1]` with `<group name="g">$x</group>`) can panic the resolver (#1942). Under D27 (revised) this form names nothing, with a warning; #2517 checks the panic goes with it | — | `ref_expand.rs` |
-| B7 | `doNotExpandAsShadowed` is read in four places but set by no component | — | `W/core/CompositeExpander.ts:338`, `CompositeReplacementUpdater.ts:125`, `:1650`, `ComponentLifecycle.ts:177` |
-| B8 | **Fixed by #2344.** A `<group copy>` drew new random values for nested content, and a random child added to it repeated the source's first draw (#2342). Both broke COPIES-1.3 | fixed on main, variants 1–3 | `copyVariants` in `W/components/abstract/Copy.js`; the group was serialized before its inner content expanded |
-| B9 | **Fixed** (by #2393; confirmed and pinned by #2470, closing #2371). **Partly fixed on main** (**[probe]** at `a90ac9b`, after #2393): `$r[1].d.h` and `$cc.d.h` in #2371's repeat and conditionalContent examples now resolve; its reload example is not rechecked. A reference that reaches a list copy through a repeat index or a `<conditionalContent>` case renders empty, where the `<p>` form works: `$r[1].d.h` from outside a repeat (also after a reload, for iterations made at load), and `$cc.d.h` after the case switches (#2371). It breaks NAMES-1.3 | reported in the issue | `RefResolutionDependency` waits for a list copy's `_copy` only when the path's first resolved node is the list copy itself (`W/core/dependencies/refResolutionDependencies.ts`) |
-| B10 | **Fixed by #2393** (closing #2376). `$e.h` named nothing for a list extend `<mathList name="e" extend="$l"/>`, while `$E.h` resolves for `<p name="E" extend="$P"/>`. It broke REFERENCES-1.10 | fixed on main | a linked list extend was made without its children; it now holds them when one of them holds a name (`childrenHoldAName`) |
-| B11 | **Fixed by #2468 and #2467** (closing #2389): a requested variant's choices are taken as given, a `copy` chooses again (D33), and no select throws. (#2389) A `copy` of a `<select>` with a different `numToSelect` makes the whole document fail to load ("Number of indices specified for select must match number to select"). The same on a `<selectFromSequence>` shows nothing, with that error | `<select copy="$x" numToSelect="4"/>` of a 2-pick select | the copy is given its source's picks (COPIES-1.3), which no longer fit; `Select.js:363` throws where `<selectFromSequence>` reports `doenet-e0037`. D33 proposes the rule |
-| B12 | **Fixed by #2409** (D32). Warnings on an extend of a tag that makes its own content were inconsistent: a child written inside `<shuffle extend>` was ignored with no warning, and a bare `<conditionalContent extend="$x"/>` warned that its children are ignored, though none were written (the parser's sugar gave it a `<case>`). Content changes are now errors, and the sugar skips an element written with `extend` | fixed on main | `extendChangesContentErrors` in `W/components/abstract/Copy.js`; the `conditionalContent` and `repeat` sugar |
-| B13 | **Fixed by #2483** (closing #2395); **the `extend` half is revised by REFERENCES-1.9 (#2668):** children inside an extend of a point are an error; `<point copy="$P">(3,4)</point>` keeps working. (#2395) Coordinates written as a child of a point `copy` or `extend` are ignored: `<point copy="$P">(3,4)</point>` and `<point extend="$P">(3,4)</point>` stay at P's coordinates, at load and after a drag, while `xs="3 4"` applies. The child is sugar for `xs`, so the two should agree (REFERENCES-1.5, REFERENCES-1.7) | **[probe]** on main, at load and after a drag | not traced: the point-children sugar seems not to apply to children appended to a copy or extend |
-| B14 | **Fixed by #2400** (closing #2398). A copy of an `extend` resolved references to outside names from where the extend is written, not from the source, breaking D1: `<group copy="$B.gB"/>` of `<group name="gB" extend="$A.g"/>` showed B's `n`. #2400 keeps an outside referent as a referent in every unlinked copy, and also fixed references between sibling replacements of an extend (`$g.x` in a copy of an extend of `g`) and `$me.a` through an extend of a `<module>` | fixed on main at `a53fbb9` | `remapCopiedRefResolution` (`W/utils/componentIndices.ts`), `createComponentIndicesForShadowedReplacements` |
-| B15 | **Fixed by #2412** (closing #2405). A copy of a section whose content references the section (`<section copy="$S"/>` of `<section name="S"><p>hi [$S]</p></section>`) stopped the document with "infinite loop while calculating replacement changes": the copy remade its counterpart of `$S` on every pass. Now both report `doenet-e0005` and render; a copy of a point whose label holds `$P` shows its own coordinates. The guard that stopped the document is still there for any other such loop (B21, #2418) | fixed on main | `sourceContainsCopy` in `Copy.replacementForSource` |
-| B16 | **Fixed by #2411** (closing #2406). A copy or extend of a `<collect>` inside an extended group showed nothing (`doenet-w0072`). The cause was not `from`, which kept its referent, but the type check: the copy, written as `<collect>`, got a `_collectList` and wrapped it in a new, empty `<collect>`. The same affected `<sort>` and `<shuffle>`, where a copy could show another order | fixed on main | `replacementIsOfType` in `verifyReplacementsMatchSpecifiedType` (`W/utils/copy.js`) |
-| B17 | **Fixed by #2410** (closing #2407). An index that names nothing was reported inconsistently. Now an index below 1 on something that exists gives `doenet-w0104` quoting the whole reference, literal or dynamic; past the end is silent (#1499); an index that cannot apply (`$n.value[1]`) gives `doenet-w0100` and shows nothing, so `bindValueTo="$n.value[1]"` no longer binds to `n`. Left: entries of a list component (B18, #2413) and function references (B19, #2419) | fixed on main | the Rust resolver codes the failure (`ref_expand.rs`); `arrayEntryNamesFromPropIndex` |
-| B18 | **Fixed by #2431** (closing #2413). An index on an entry of a list component was not reported like other indices: `$pl[2].coords[1]` showed the whole coordinates. Now `w0100`, and `$pl[1].xs[0]`, `$l[1][0]` give `w0104` | fixed on main | `W/utils/listEntryReference.ts` |
-| B19 | **Fixed by #2432** (closing #2419). A function reference that names nothing gave an uncoded warning. Now `w0104`/`w0105`, quoting `$$f(2)`, and `＿` in a `<math>`. Follow-ups: #2434 | fixed on main | `RS/ref_expand.rs`, `convertNormalizedDast.ts` |
-| B20 | **Fixed by #2427** (closing #2414). `type` on a copy of a `<sort>` was ignored. Now the copy re-reads its text with its own `type`, also for `<shuffle>`, `<sortIndices>`, `<tally>`, `<indexOf>`, `<searchSorted>`, `<argMin>`, `<argMax>` | fixed on main | `retypeTextPieces` |
-| B21 | **Fixed by #2425** (closing #2418). A replacement loop stopped the document after 100 passes with an internal error. Now the composites on the loop get `doenet-e0005` at their positions, stop updating, and the rest renders. The error is still thrown if no composite can be singled out | fixed on main | `replacementChangesFromCompositesToUpdate`, `markCompositeInError` |
-| B22 | **Fixed by #2484** (closing #2437). (#2437; #2447 did the load-time half: a case holding `$m` holds m's tag. Showing that component still gives the default, and so does a `<conditionalContent>` or `<select>` nested in a case or option, with no info.) A related-type extend whose one component comes **through a reference** shows the default of the written tag, with no diagnostic: `<point extend="$cc"/>` with active case `<case>$m</case>` shows `(0, 0)`; also a group holding `$cc`, a group holding an extend, and a group beside an empty repeat. Breaks REFERENCES-2.2 | reported in the issue | `componentStoodFor` does not look into a `_copy` (`W/components/abstract/Copy.js`) |
-| B23 | **Fixed by #2447** (closing #2433): the string is made the given type. `<text extend="$cc"/>` of a `<conditionalContent>` whose cases are bare text throws "Cannot create property 'componentIdx' on string". Breaks REFERENCES-2.2 and DIAGNOSTICS-2.5 | reported in the issue | the case's one component is a string |
-| B24 | **Fixed by #2484** (closing #2429). (#2429) `<mathInput bindValueTo="$sori"/>` or `bindValueTo="$sori.subsetValue"` of a `<subsetOfRealsInput>` throws "object is not a tree node", and so does an unnamed `<subsetOfReals extend="$S"/>`, the reference page's own example. `doenet-e0062` (D26) recommends exactly this `bindValueTo` | reported in the issue | not traced |
-| B25 | (#2430) With expression attributes disabled (a test-only setting), `<number extend="$r[2].io[1]"/>` gives `doenet-e0005` after its iteration is withheld and shown again. Since #2424 | reported in the issue | not traced |
-| B26 | **Fixed by #2472.** (#2438) An extend of an iteration, `<group name="g2" extend="$r[1]"/>`, takes child indices with `w0179` instead of passing through: `$g2[2]` names nothing where `$r[1][2]` is the inner repeat's iteration 2. Breaks REFERENCES-1.9 (an extend is the same component) with NAMES-1.3's pass-through. | #2424, "Not covered" | the extend is a `<group>` the author wrote |
-| B27 | **Fixed by #2472.** (#2438) An index is not applied uniformly to values (NAMES-1.3): an index beyond an array's dimensions is dropped for `<point>`, `<vector>`, `<matrix>`, `<matrixInput>` (`$P[1][1]` is `3`, `$M[1][2][3]` is `2`), while `$c[2][1]` of a `<coords>` names nothing and warns; a tuple of tuples is indexed one level (`$m[1][2]` of `((1,2),(3,4))` names nothing, silently); a list entry two levels deep (`$ml[1][1][2]` is a blank); `$l.coords[1]` ignores the index. | #2431, "Known gaps" | `variableForIndexAsProp` arrays (`xs`, `displacement`, `matrix`) |
-| B28 | **Fixed by #2472.** (#2438) An index past a list held by a repeat iteration reaches the `<setup>` the repeat adds for `valueName`: `$r[1][4].v` of `<repeat name="r" for="1 2" valueName="v">$l</repeat>` (3 entries) shows `1`, silently. Breaks NAMES-1.4. | #2431, "Known gaps" | `doenetAttributes.iterationAliases` |
-| B29 | **Fixed by #2471.** (#2439) `<math name="m">(1, $m[2])</math>` fails with an internal error ("Cannot read properties of undefined") instead of the circular-dependency error it gave before #2431. Breaks NAMES-1.7 and DIAGNOSTICS-2.3. | #2431, "Known gaps" | the scalar check evaluates the value while the reference is resolved |
-| B30 | **Fixed by #2484** (closing #2440). (#2440) Allowed REFERENCES-2.2 pairs that give a default instead of converting: `<point extend="$mi"/>` of a mathInput holding `(1,2)` shows `(0, 0)`; `<boolean extend="$t"/>` of text `true` is `false`. Also every value tag other than its own from a `<textInput>`, `<math>` and `<text>` from a `<booleanInput>`, `<text>` from a `<mathInput>`, and `<math>`/`<number>` from a `<boolean>`: the new tag holds the source itself as a child and warns `doenet-w0107` "Invalid children" (comment on #2440). A property source is not checked against its value: `<point extend="$P.x"/>` makes the point `3`. | #2427, "Known limits" | the wrapping in `verifyReplacementsMatchSpecifiedType` |
-| B31 | **Fixed by #2443** (closing #2441). A type-changed copy could change on reload: an unlinked `<point copy="$mi"/>` saved after `mi` changed whether it is a tuple, and a copy of a `<conditionalContent>` made during a mismatch or from another case, were remade from the state at reload. A save now holds the type-change decision and the case the copy was made from, and the same holds within a session when a copy is deleted and made again. Residuals: B35, B36, B37. | #2427, #2436 | the saved snapshot did not record the decision |
-| B32 | **Fixed by #2471**: `e0005` at both extends at load, nothing new after. (#2439) **Not fixed** (confirmed while working on #2458): with `c1` and `c2` each extending the other in a case, setting the case true reports two more `e0005`s and an uncoded error, so the errors appear after load (DIAGNOSTICS-1.1, #2463). #2447 had given one `e0005` per cycle in place of the inner extend. Before: Two `<conditionalContent>`s extending each other show "holds nothing" infos instead of `doenet-e0005` (on main before #2436 the switch threw). Breaks NAMES-1.7. | #2436, "Known limits" | the re-entrancy guard |
-| B33 | **Fixed by #2444** (closing #2442). A value-driven diagnostic did not track the value: diagnostics were append-only, so infos piled up, and an index diagnostic was decided once. Now a component reports a condition's diagnostics as they are now (`setConditionDiagnostics`), and `[]` withdraws them. Residuals: `doenet-w0181` past the end of a repeat that shrank is still reported only after a reload (#1499); `Chart.js`, `CountOperators.js` and `listIndexOperators.js` still use the append-only channel (#2422). | #2427, #2431, #2436 | `DiagnosticsManager` was append-only |
-| B34 | **Fixed by #2472** for `<mathList>`, and by #2518 for a `<numberList>`/`<textList>` entry (#2478). (#2438) An index into a scalar entry of a list, or past a list entry's end, gives a blank `＿` with no diagnostic, and a write through it lengthens or replaces the entry: `$tl[1][3]`, `$ml[2][1]`. Breaks VALUES-1.2 and NAMES-1.3. | #2431, "Known gaps"; same on main for an index past an entry's end | an entry property has a value for every entry |
-| B35 | **Fixed by #2481** (closing #2446), and through an extend of a `<conditionalContent>` by #2549; not for a source a composite in the case makes (#2485 item 1). (#2446) A copy of a component named inside a `<conditionalContent>`, `<p copy="$cc.p"/>`, is remade on load from the case active then, not the case it was made from. Only a copy of the `<conditionalContent>` itself keeps its case. Breaks SAVING-2.1 and COPIES-1.2. | #2443, "Known limits" | #2443's held case is recorded only for a copy of the `<conditionalContent>` |
-| B36 | **Fixed by #2481**: a saved value is restored only to its own type; the id collision remains (#2485). (#2446) `<group copy="$col"/>` of a `<collect>` whose collected `<mathInput>` the reader typed into throws on reload (`dependencyValues.value.trim is not a function`) once the collect holds a `<textInput>` instead, because its case changed. The saved value reaches the new textInput through the per-`stateId` restore. Breaks SAVING-2.1, SAVING-2.3 and DIAGNOSTICS-2.5. On main before #2443 too. | #2443, "Known limits" | a restored value is matched by `stateId`, not checked against the new component's type |
-| B37 | A copy that made nothing, and would make nothing again, is not held in a save, so a reload can report a different info for why it shows nothing: `doenet-i0053` "the math is not a tuple" before, `doenet-e0065` "a text" after, when its case changed. What is shown is the same. Breaks DIAGNOSTICS-2.6. #2447 removed the run-time `e0065`, so this example no longer arises. Whether two other infos can still differ is not checked. | #2443, "Known limits" | a save holds a copy only when its remake would differ |
-| B38 | **Fixed by #2482** (closing #2449). (#2449) `$m` of `<math name="m" extend="$nothing"/>` reports the error again where `$m` is written, because `$m` copies the `_error` now in m's place. The cause is at m alone (DIAGNOSTICS-2.4). Decided: a reference to a component in error shows a blank and reports nothing more. Since #2458 (D37) this example's `m` is a missing math, not an error; #2449 still applies to the errors that remain. | #2447, "Deviations" | a reference to an error component copies the `_error` |
-| B39 | **Fixed by #2468** (closing #2448): an `<option copy>` counts as one option; a bare `$o` among options gives up counting, info `doenet-i0056`. (#2448) A `<select>` whose options are all written with `copy` fails to load: "Number of indices specified for select must match number to select". Breaks DIAGNOSTICS-2.5. On main before #2447 too. | #2447, "Deviations" | not traced |
-| B40 | **Fixed by #2471.** (#2453) `<group extend="$cc.x"/>`, and since #2451 `<group extend="$x"/>`, of a name every case declares with one type, shows the active case's `x` until the case changes. The first switch reports a spurious `doenet-e0005`, and after it the group is empty for good. `<math extend="$cc.x"/>` and bare `$cc.x` follow the case. Breaks CHOICES-1.5 and NAMES-1.7. Same on main before #2451. | #2451, "Not changed" | the copy recomputes its replacement changes in a loop when the case changes; not pinned down |
-
-B1 and B2 both break the Tier 1 promise of INHERITANCE-1.1, "a fixed component cannot be changed by any
-interaction". They should be fixed on main whatever happens to the rewrite.
+**Folded.** Every row was fixed, or is an issue: B1 is #3204; B3 is #3247; B7 is #3248; B37 is #3071 (DIAGNOSTICS-2.6). B2's symptom is gone (#2235, closed), B4 was fixed by #2397, and B25 (#2430) no longer reproduces.
 
 ---
 
@@ -71,26 +27,7 @@ interaction". They should be fixed on main whatever happens to the rewrite.
 
 ## D2. Which of the source's current state does a copy carry?
 
-**Partly folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute, and, decided in #3229, a `copyWithState` carries every change the reader made, attributes included). Left: #3243.** The rest is left for its family's fold.
-
-**Today.** A copy starts from the source's current reader state (COPIES-1.2). How much of that state
-depends on how it is stored:
-
-| Reader's write on the source | Carried into a copy made later? | Test |
-|---|---|---|
-| a literal `hide` or `expand` | yes, also through a reload | `unlinked_copy_reload.test.ts:469`, `attribute_values.test.ts:690`, `:820` |
-| `fixed` or `fixLocation` | **no** ("the write is not written DoenetML") | `context_attributes.test.ts:594` |
-| a number written as text in a repeat iteration (`xMin`) | **no** | `attribute_values.test.ts:690` |
-
-The two stated rationales contradict each other.
-
-**Recommendation.** "A copy is the source's DoenetML pasted, starting from all of the source's
-current reader state." That means everything the reader changed, attributes included. This is the
-snapshot idiom authors already use, and it is one rule with no per-storage cases. It changes
-`context_attributes.test.ts:594` and the `xMin` half of `attribute_values.test.ts:690`.
-
-The alternative, "a copy is only the written DoenetML, and no reader state is carried", would
-remove the snapshot idiom (COPIES-1.2). That is Tier 1, so do not take it.
+**Folded into COPIES-1.2 (an attribute written on a `copyWithState` decides over the carried state, including the reader's change to that attribute, and a `copyWithState` carries every change the reader made, attributes included). Left: #3243.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D3. A copy of an authored value list is its DoenetML pasted (done, #2367)
 
@@ -179,49 +116,7 @@ remove the snapshot idiom (COPIES-1.2). That is Tier 1, so do not take it.
 
 ## D24. How to present repeating, choosing and grouping to authors
 
-**Partly folded into PLACEMENT-1.1 (content a tag produces appears where it is written, and each tag is taught by what it shows) and EDITOR-2.5 (the words kept out of the editor's text, the schema's descriptions included).** The rest is left for its family's fold.
-
-**Today.** The docs and these principles group `group`, `repeat`, `select`, `conditionalContent`,
-`collect`, `module` and others as "composites" that disappear and are replaced by their content.
-That is how the current core is built, but it is not a distinction authors need. To an author:
-- a `<repeat>` shows its content once per item;
-- a `<select>` shows what it picked;
-- a `<conditionalContent>` shows the active case;
-- a `<group>` just holds content together.
-
-**Recommendation.** Teach each tag by what it shows, and drop "composite" from author-facing
-text. Three rules then cover what the category was used to explain:
-1. "Content a tag produces appears where the tag is written, and any parent reads it as if you
-   had written it there." This is true for every tag, so it needs no category name.
-2. "Several items that a tag repeats, picks or gathers are shown as a list, separated by
-   commas. A `<group>` is not a list unless you say `asList`."
-3. The naming rules, which depend on the tag: repeat iterations are private; a choice per D22.
-
-What remains genuinely composite-specific, such as an `extend` of a repeat ignoring `for` (REFERENCES-1.9)
-or children on a copy of a repeat (D4), should be stated on the tag's own reference page.
-
-**Words kept out of author-facing text** (decided, November 2026). The test for a word is
-whether authors meet it in what they write: a tag or attribute name, or its plain English sense.
-A word the core uses for how it is built, which authors never write, stays out of the docs, the
-diagnostic messages, the schema's descriptions (editor hover and reference pages) and the
-language server's text:
-- **composite** (the category of `<group>`, `<repeat>`, `<select>` …): name the tags, or say what
-  they do ("a tag that holds others", "a choice");
-- **template** for what is written inside a `<repeat>`: say "what is written inside the
-  repeat". Authors don't write a `<template>` in a `<repeat>` (they did in the older `<map>`).
-  Nothing else is wrong with the word: where authors type `<template>`, or in its plain sense
-  (an editor snippet, a `pattern`), it is fine;
-- **wrapper** (a group, iteration, pick or case holding several components): say what holds them;
-- **state variable**, **prop**: say "property";
-- **replacement**, **shadow**, **sugar**, **essential**, **adapter** in their implementation
-  senses;
-- internal ids and names: `componentIdx`, `_error`, `_copy`, and other tags starting with `_`,
-  also as the type of an attribute or property on a reference page (`_componentWithSelectableType`,
-  `_variableName`): name what the author writes instead ("number, math, text or letters, by
-  `type`", "variable name").
-
-A diagnostic locates its problem by position and by the names the author wrote, never by an
-internal id. Known violations: #2588.
+**Folded into PLACEMENT-1.1, EDITOR-2.5 and the docs-authoring guide (`.claude/skills/doenetml-docs-authoring/SKILL.md`). Left: #2588.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D25. A table's title and a figure's caption take the first child, not the last
 
@@ -351,19 +246,7 @@ internal id. Known violations: #2588.
 
 ## D56. A section's own number is a number; `sectionNumber` stays a text (decided, Tier 1; November 2026; done by #2635)
 
-`sectionNumber` is the label shown: a `<section>` in a `<section>` includes its parent's number,
-so it is `"2.3"` (`enumeration.join(".")` in `SectioningComponent.js`). It can't be a number:
-section 2.10 follows 2.9, but the number 2.10 is less than 2.9. So `$s.sectionNumber > 2` is
-never true, silently (#2623 item 8).
-
-**Decided:**
-1. `sectionNumber` stays a text, the label shown.
-2. A new public property, **`ownNumber`**, is the section's own position as a number: 3 for
-   section 2.3, 2 for top-level section 2, missing for an unnumbered section (VALUES-1.2). A list item,
-   `<problem>`, `<part>` and every other component numbered the same way gets it too.
-3. `enumeration` (the parts, `[2, 3]`) stays internal.
-4. The type-mix warning for ordering a text against a number (#2623 item 8, if decided) suggests
-   `ownNumber` when the text is a `sectionNumber`.
+**Folded into PROPERTIES-1.4 (`sectionNumber` is the number shown, a text; `ownNumber` is the section's own place, a number, blank when it shows no number; ordering a `sectionNumber` against a number is a type mix whose warning suggests `ownNumber`).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D57. A circular dependency thrown while the document loads becomes a located `e0005` (decided, Tier 2; November 2026; done by #2625)
 
@@ -399,137 +282,15 @@ never true, silently (#2623 item 8).
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) INTERACTION-1.1 (decision 6: an input bound by a reference child) and INHERITANCE-2.4 (#2750 item 3: a bare reference to a hidden input or answer is shown; with #2776, a reference to a named copy is hidden as the copy is) and VALUES-2.7 (decision 5) and CHOICES-1.5 (#2781 items 1 and 2, under decision 3: a scalar tag of a name the branches type differently is an error, as the bare form is; a number beside a math is one type) and CHOICES-1.8 (decision 7).** The rest is left for its family's fold.
-
-Each follows the recommendation in #2509, except where noted.
-
-1. Folded into ATTRIBUTES-2.4: a change to a reference's `fixed` lands on its source, unless the
-   reference writes its own; a `copy` has its own; through a property or a list entry it is refused.
-2. Folded into INTERACTION-2.4: a drag writing one value twice, the first write wins.
-3. **An event's identity across a reload** (#2365, D30): a component with no root name is reported
-   by its `stateId`.
-
-   Decisions 1–3 **done by #2742**: a property reference or a type-changing `extend` of a
-   property or entry refuses a write to `fixed`, and a type-changing `extend` of a component
-   passes it to the source; the first write wins for points, repeats made a list and the
-   rectangle (#1510); an unnamed answer's `rootName` is its `stateId`. Leftovers #2750.
-
-   **Decided December 2026 (#2781 items 1–4):** a scalar tag of a name the branches type
-   differently is `e0094`, as the bare form and list tags are (D74 item 4, REFERENCES-1.2; CHOICES-1.5's `e0066`
-   is for other tag changes); a `<number name="x">` beside a `<math name="x">` in branches is one
-   type, the widest (D44), as collections are; a `<row>` written in a `<setup>` keeps its tabular
-   kind when a `<matrix>` references it (TYPES-2.1), the message suggesting a `<matrix>` in the setup;
-   a titled block inside a titled block is numbered within it (D66 decision 16). Items 1 and 2's
-   scalar-tag wording was then refined by #2779 (`e0066` naming the branches for an item). Items 1–4
-   **done by #2790** (closing #2781): a scalar tag of such a name is `e0094`; a number beside a math
-   is one type, also for what a one-shown-thing shows (`<math extend="$cc"/>`); the setup row's
-   `w0107` says why. Item 5 **done by #2795** (INTERACTION-1.4, with shapes that keep their shape); leftovers #2800, done by #2829 (leftovers #2832). Item 5: INTERACTION-1.4
-   (amended): a drag whose writes disagree deforms the object; `rigid` keeps it whole.
-   **Done by #2776** (closing #2750, items 3, 4, 11 carried to #2781): the first write wins in
-   every graphical component (each inverse writes in reverse order; `<math>`'s too); `fixLocation`
-   through a property is refused; a reference to a named copy is hidden as the copy is; the
-   sectioning Cypress tests follow D66 decision 16.
-
-   **Decided December 2026 (#2750 items 1–3, 8):**
-   - **The first write wins per component** for now: the polygon, polyline and every other
-     component writing coordinates to one value order their inverses so the first write lands
-     last. A core-wide rule waits for the cells core, where a drag's writes are one transaction.
-   - **`fixLocation` through a property reference is refused**, as `fixed` is (decision 1): a
-     property is a value, not the component. `disabled`, `hidden` and `draggable` are unchanged.
-   - **Every event gets a stable identity** (`rootName`, else the `stateId`) **and a field naming
-     its kind of object** (`answer`, `section`, `document`), so doenet.org records answers by
-     kind. A host change, low priority; until then section and document events stay as they are.
-   - **A bare reference to a hidden input or answer is shown** (D9's exception): it is the
-     input's value (REFERENCES-1.3), and a value reference is shown (PROPERTIES-1.1, D29 rule 4).
-     `<mathInput extend="$mi"/>`, the input again, is hidden with it.
-4. **Copy replacement ids derived from the sources' `stateId`s** (#2485 item 3): left to the new
-   core.
-5. Folded into VALUES-2.7: a text's own notation decides how it is read as math. Left: #2408.
-6. Folded into INTERACTION-1.1: an input bound to a value is written with a reference child, by the
-   converter and in messages; `bindValueTo` stays for a `<choiceInput>`.
-7. Folded into CHOICES-1.8: a selection's options need not agree; only a reference that needs one type is checked.
-8. **Showing a student's answer** (#2155) is a feature, deferred.
-9. **The older count names on authored lists** (`numComponents`, `numPoints`, `numVertices`, …)
-   are retired in favor of `numItems`, so that eventually every collection has the same names.
-   As in D60, an old property spelling names nothing, with a suggestion of `numItems`.
-10. Folded into PROPERTIES-2.1: a property with an attribute's name is the attribute's value,
-    written or default (not every attribute has one; #3181 decided not to add them all).
-
-Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
-(`$slider.items` of a `from`/`to`/`step` slider).
+**Folded into ATTRIBUTES-2.4 (decision 1), INTERACTION-2.4 (decision 2), SAVING-2.5 (decision 3, and every event names its object's kind; left: #3195), INTERACTION-1.4, INTERACTION-1.1 (decision 6), INHERITANCE-2.4, VALUES-2.7 (decision 5; left: #2408), CHOICES-1.5, CHOICES-1.8 (decision 7), LISTS-2.3 (decision 9: the older count names name nothing on a `<list>`) and PROPERTIES-2.1 (decision 10). Decision 4 (copy ids from the sources' `stateId`s) is left to the new core, #2485 item 3; decision 8 (showing a student's answer) is #2155. Left: #2832.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
-**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15), INTERACTION-2.4 (decision 13) and INHERITANCE-2.4 (decision 1) and CHOICES-2.10 (decisions 11 and 12) and REFERENCES-2.2 (decision 17). Left: #2013, #2580, #2754, #2653.** The rest is left for its family's fold.
-
-The sweep checked 121 older open issues against the principles on `main`. These were decided,
-each following the recommendation except where noted:
-
-1. Folded into INHERITANCE-2.4: a component's own `hide` carries to every reference to it (#246).
-2. Folded into ANSWERS-1.7: an answer's `<label>` labels its one input; with several, a warning. Left: #2580, #2754.
-3. **`$x{…}` is removed from the reference grammar** (#1910, #1911, #1858; changed from the
-   recommendation): now, on the 0.8 branch, with no warning first. 0.7 has been out for a while,
-   and the braces did nothing there either. The braces are then plain text. The docs examples
-   that still use them are rewritten (#1857).
-4. **The core decides what an author sees** (#1555): it warns of a tag placed where no parent uses
-   it (DIAGNOSTICS-2.1, #1886). The schema's checks stay as an editor hint. (Core half done by #2726;
-   the editor half stays on #1886.)
-5. **`<searchSorted>` with a target that takes no part in the ordering gives `0`** (#1965), as
-   `<indexOf>` does, with a warning at load for a literal target.
-6. **`<number>` reads text as `<math>` does** (#1849; D44: one type): no JavaScript literals
-   (`0x10`, `0b101`), and `1E3` only with `parseScientificNotation`.
-7. **`<isNumber>` and `isnumber()` read the expression as written**, neither simplifying first
-   (#1797).
-8. **Operator words in a `<boolean>` are keywords**, read without case (#1326; D51 decision 3):
-   `true AND true` is `true`. So are the tests `isblank()`, `isnumber()` and `isinteger()`
-   (decided December 2026): `isBlank($x)` is `isblank($x)`, as the tags `<isBlank>`, … suggest.
-9. **A one-value operator applies to each entry of a list and gives a list** (#1954; `<floor>`,
-   `<abs>`, …), with lists of different lengths an error at load where known. A feature, after the
-   type chain.
-10. **A `<text>`'s value is trimmed and its runs of spaces collapsed** (#21), so value and display
-    agree. Low priority.
-11. Folded into CHOICES-2.10: variants named without `numVariants` take that many of the document's combinations, as unique variants do. Left: #2653.
-12. Folded into CHOICES-2.10: a select whose options read another selection is allowed (CHOICES-2.1), and counted with it. Left: #2653.
-13. Folded into INTERACTION-2.4: #1510 is #2257, the first write wins.
-14. Folded into ANSWERS-1.5: a page with nothing to score has full credit.
-15. Folded into ANSWERS' Tier 3 note: one `submitLabel`, its default depending on `showCorrectness`.
-16. **Sections are numbered among themselves; titled blocks** (`<aside>`, `<definition>`,
-    `<example>`, `<problem>`, …) **share one counter within their section**, as PreTeXt does
-    (#1490, #1262).
-17. Folded into REFERENCES-2.2: an angle can be made from a math, number or text, not a point or vector.
-18. Folded into PLACEMENT-1.3: a declared attribute reads as a built-in attribute of its type.
-    Left: #2013.
-
-**Done so far:** decision 1 by #2746 (closing #246; no migration warning, by the user's
-decision), decision 16 by #2749 (closing #1490); decisions 2 and 15 by #2671 (with #1874, #1873, #2097, #1853, #1279, #1565 from
-the sweep); decision 14 by #2634 (closing #2630 and #388); decision 3 by #2725 (closing #1910,
-#1911, #1858, #1857): a `{…}` after a reference is text, so `$x{z}` shows `7{z}`, and the v0.6
-upgrade still turns the braces into the element form. No hint is added for a `{` after a reference (December 2026): the braces didn't work properly in 0.7, so no 0.7 document relied on them. Also from the sweep, by #2724: #1958,
-#1959 (the `<randomizedTextList>` deletion), #2207, and #1957's load failure (DIAGNOSTICS-2.5).
-
-Also from the sweep: 34 issues were closed as fixed, superseded or duplicates (with #2156, answered
-by D65 decision 7), and the rest still broken were scheduled in #2509 (PRs 51–60) under rules
-already decided.
+**Folded into INHERITANCE-2.4 (decision 1), ANSWERS-1.7 (decision 2), DIAGNOSTICS-2.1 (decision 4: a tag placed where no parent uses it is a warning; the editor half is #1886), LISTS-2.12 (decision 5), VALUES-2.8 (decision 6), VALUES-2.9 (decision 7), VALUES-1.6 (decision 8), LISTS-1.9 (decision 9), VALUES-2.10 (decision 10), CHOICES-2.10 (decisions 11 and 12), INTERACTION-2.4 (decision 13), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15), PROPERTIES-2.2 (decision 16), REFERENCES-2.2 (decision 17) and PLACEMENT-1.3 (decision 18). Decision 3 (`$x{…}` removed from the grammar) was done by #2725. Left: #1965, #1849, #1797, #1326, #1954, #21, #2013, #2580, #2754, #2653.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D67. Decisions from the leftovers of #2648, #2650 and #2651, and `$slider.items` (decided, November 2026)
 
-**Partly folded into ANSWERS-1.3 (decisions 2–5), VALUES-1.4 (decision 1: `convertBoolean` counts every boolean) and VALUES-2.6 (decisions 6 and 7: a vector takes the point's order; a written `xs` ranks with `coords`). Left: #2647.** The rest is left for its family's fold.
-
-Each follows the recommendation in its issue.
-
-1. Folded into VALUES-1.4: `<number convertBoolean>` counts every boolean in its expression.
-2. Folded into ANSWERS-1.3: an answer's `type` is matched exactly, after trimming. Left: #2647.
-3. Folded into ANSWERS-1.3: where award content is both of another type and a boolean–number mix, the one warning is the type's.
-4. Folded into ANSWERS-1.3: a warning about a reference names its value.
-5. Folded into ANSWERS-1.3: a `type` that names no type is a warning at `type`.
-6. Folded into VALUES-2.6: a vector takes the point's order.
-7. Folded into VALUES-2.6: a written `xs` ranks with `coords`.
-8. **`$slider.items` of a `from`/`to`/`step` slider is the values it steps through** (#2581 item
-   4), as a list, as it is for a slider given its items. It can then take an index (#2581 item 5).
-
-Decisions 6 and 7 **done by #2730** (closing #2655): also, a copy's written content replaces the
-source's coordinate attributes (D78 decision 2), and a value passed to a module replaces its
-default's whole value (PLACEMENT-1.3). Leftovers #2737; #2655 items 3–4 wait for the cells core.
+**Folded into VALUES-1.4 (decision 1), ANSWERS-1.3 (decisions 2–5), VALUES-2.6 (decisions 6 and 7) and PROPERTIES-1.1 (decision 8: a slider's `items` are the values it steps through, a list an index reads). Left: #2647, #2581.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D68. A text is never read as a boolean; a comparison decides one (decided, November 2026)
 

@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * boolean (VALUES-1.4), a component becomes only what it stands in as (REFERENCES-2.2), an
  * angle is a math both ways (REFERENCES-2.2), a value that doesn't convert
  * is missing with an info, and an input made from a value suggests the
- * input holding it (D65 decision 6). Each is decided when the document
+ * input holding it (INTERACTION-1.1). Each is decided when the document
  * loads, so the diagnostics are the same after a reload (DIAGNOSTICS-2.6, DIAGNOSTICS-1.1).
  */
 async function load(doenetML: string) {
@@ -921,7 +921,7 @@ describe(
     },
 );
 
-describe("An input made from a value suggests the input holding it (D65 decision 6) @group4", () => {
+describe("An input made from a value suggests the input holding it (INTERACTION-1.1) @group4", () => {
     it("<mathInput extend> of a math", async () => {
         const d = await load(
             `<math name="m">x</math><mathInput name="x" extend="$m"/>`,

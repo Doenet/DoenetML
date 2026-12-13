@@ -636,7 +636,7 @@ export function invertRepeatTemplate({
 /**
  * Add the `writes` and `texts` of `result` to those of `into`, skipping a
  * code or text written already: when one write reaches a value twice, as a
- * point at `($x, $x)` does, the first write wins (D65 decision 2), as it does
+ * point at `($x, $x)` does, the first write wins (INTERACTION-2.4), as it does
  * for a point that is not in a list.
  */
 function addFirstWrites(into, result) {

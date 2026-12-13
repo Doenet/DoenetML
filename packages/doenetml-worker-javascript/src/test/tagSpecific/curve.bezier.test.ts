@@ -2065,7 +2065,7 @@ describe("Curve Tag Bezier Tests @group3", async () => {
             // Both coordinates of the first control vector reach one value,
             // its second coordinate (the first is a reference to the second
             // of the opposite vector, its negative): the first coordinate's
-            // write wins (D65 decision 2).
+            // write wins (INTERACTION-2.4).
             if (side === 1) {
                 // need to flip if side===1
                 controlVectors[0][0][1] = newVec[0] + 0;

@@ -7568,7 +7568,7 @@ describe("Point tag tests @group4", async () => {
         // the source wrote its coordinates as a child or as `xs`. On an
         // `extend` it is an error at load (REFERENCES-1.9): an extend of a point is
         // the same point, and can't be given more. A written `xs` comes
-        // before the content (D67), so `plain`'s content isn't used, with a
+        // before the content (VALUES-2.6), so `plain`'s content isn't used, with a
         // warning.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -7673,7 +7673,7 @@ describe("Point tag tests @group4", async () => {
 
     // A coordinate `z` adds past those of a short `xs` or content holds its
     // own value, so a drag keeps what it writes to the middle coordinate,
-    // as for a vector (D67 decision 6).
+    // as for a vector (VALUES-2.6).
     it("a drag keeps a coordinate past those of xs or the content", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

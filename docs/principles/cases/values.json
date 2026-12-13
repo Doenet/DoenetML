@@ -874,6 +874,160 @@
                     "reason": "a comparison in credit doesn't parse: an error"
                 }
             }
+        },
+        {
+            "principle": "VALUES-1.6",
+            "name": "the operator words are read in any case",
+            "doenetML": "<p><boolean>true AND true</boolean> <boolean>true Or false</boolean> <boolean>NOT false</boolean></p>",
+            "expect": {
+                "shows": "true true true"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1326",
+                    "reason": "all three are false, silently"
+                },
+                "cells": {
+                    "ref": "#1326",
+                    "reason": "all three are false, silently"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-1.6",
+            "name": "isBlank() is isblank()",
+            "doenetML": "<mathInput name=\"x\"/><p><boolean>isBlank($x)</boolean></p>",
+            "expect": {
+                "shows": "[] true"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1326",
+                    "reason": "false, with a warning (w0203) that reads it as a product"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-1.6",
+            "name": "isNumber() and IsInteger() are the tests",
+            "doenetML": "<p><boolean>isNumber(3)</boolean> <boolean>IsInteger(3)</boolean></p>",
+            "expect": {
+                "shows": "true true"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1326",
+                    "reason": "both false, with warnings (w0203) that read them as products"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "both false: the tests aren't read"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.8",
+            "name": "a number reads text as math does",
+            "doenetML": "<p><number>1/2</number> <number>pi</number></p>",
+            "expect": {
+                "shows": "0.5 3.14"
+            }
+        },
+        {
+            "principle": "VALUES-2.8",
+            "name": "a number has no JavaScript literals",
+            "doenetML": "<p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>",
+            "expect": {
+                "shows": "NaN NaN NaN"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1849",
+                    "reason": "shows 16 5 1000"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.8",
+            "name": "a number reads scientific notation only when asked",
+            "doenetML": "<p><number parseScientificNotation>1E3</number></p>",
+            "expect": {
+                "shows": "1000"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1849",
+                    "reason": "parseScientificNotation is an invalid attribute on <number> (e0004)"
+                },
+                "cells": {
+                    "ref": "#1849",
+                    "reason": "parseScientificNotation is unsupported on <number>, a box, and NaN"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.9",
+            "name": "isNumber reads the expression as written",
+            "doenetML": "<isNumber name=\"a\">x-x</isNumber><isNumber name=\"b\">2+3</isNumber><p>$a.value $b.value</p>",
+            "expect": {
+                "shows": "false true"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "an <isNumber>'s value shows as 0 and 1"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.9",
+            "name": "isnumber() reads the expression as written",
+            "doenetML": "<p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>",
+            "expect": {
+                "shows": "false true"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#1797",
+                    "reason": "isnumber(x-x) is true: it simplifies first"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "isnumber() is false for both"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.10",
+            "name": "a text's value is trimmed, its spaces collapsed",
+            "doenetML": "<text name=\"t\">  a   b  </text><p>$t.numCharacters</p>",
+            "expect": {
+                "shows": "a b 3"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#21",
+                    "reason": "numCharacters is 9: the spaces are kept"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a text has no numCharacters property"
+                }
+            }
+        },
+        {
+            "principle": "VALUES-2.10",
+            "name": "a text compares by its trimmed value",
+            "doenetML": "<text name=\"t\">  a   b  </text><text name=\"u\">a b</text><p><boolean>$t = $u</boolean></p>",
+            "expect": {
+                "shows": "a b a b true"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#21",
+                    "reason": "false: the spaces are kept"
+                }
+            }
         }
     ]
 }

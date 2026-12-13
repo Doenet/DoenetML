@@ -131,7 +131,7 @@ type PerformUpdateArgs = {
 
 /**
  * What `performUpdate` tells its caller: whether two of its writes gave one
- * value different values (the first won, D65 decision 2), and whether it
+ * value different values (the first won, INTERACTION-2.4), and whether it
  * then left everything as it was (`cancelIfWritesDisagree`).
  */
 export type PerformUpdateResult = {

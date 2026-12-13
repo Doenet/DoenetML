@@ -80,8 +80,8 @@ export default class Point extends GraphicalComponent {
     static stateVariableToBeShadowed = "coords";
     static variableForIndexAsProp = "xs";
 
-    // The attributes that give what its content gives, before it (VALUES-2.6,
-    // D67): on a copy, children written replace them with the source's
+    // The attributes that give what its content gives, before it (VALUES-2.6):
+    // on a copy, children written replace them with the source's
     // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "coords"];
@@ -121,7 +121,7 @@ export default class Point extends GraphicalComponent {
             description: "The point's coordinates as a single math expression.",
         };
         // Set by sugar, not by authors: content that `coords` or `xs`
-        // overrides entirely, made but not read (VALUES-2.6, D67, `doenet-w0202`).
+        // overrides entirely, made but not read (VALUES-2.6, `doenet-w0202`).
         attributes._unusedContent = {
             createComponentOfType: "coords",
             excludeFromSchema: true,
@@ -261,7 +261,7 @@ export default class Point extends GraphicalComponent {
                 componentInfoObjects.componentIsSpecifiedType;
 
             // The value takes `x`/`y`/`z` first, then `coords` or a
-            // written `xs`, then the content (VALUES-2.6, D67). Content the
+            // written `xs`, then the content (VALUES-2.6). Content the
             // attributes override entirely is unused, with a warning.
             const wholeValueAttribute = ["coords", "xs"].find((name) =>
                 writtenAttributeNames.includes(name),
@@ -577,7 +577,7 @@ export default class Point extends GraphicalComponent {
         // missing only when a coordinate it uses is (VALUES-2.6, #2596). An `xs`,
         // written or made from tuple content, holds a blank in an entry, so
         // never names nothing as a whole, and comes before a point or vector
-        // child (D67).
+        // child (VALUES-2.6).
         stateVariableDefinitions.contentNamesNothing =
             contentNamesNothingDefinition("coords", {
                 coordinateAttributes: COORDINATE_ATTRIBUTES,

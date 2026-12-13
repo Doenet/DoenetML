@@ -16,9 +16,9 @@ that commit. Line numbers drift, so each citation also gives the test's name.
 ## The documents
 
 The principle files are the reference for reviewing a change: what a PR must keep or move
-toward. `decisions.md` is a working log. It records why each rule was chosen and the work in
-progress. Once a decision is settled, its rule is stated in a principle file, so a review never
-has to read the log.
+toward. Why each rule was chosen is in the issues and PRs that decided it, and in git history: the
+working log the rules were folded out of was retired once every rule was stated in a principle
+file (December 2026). A principle's open questions are issues, named in its Status.
 
 
 | Document | What it covers |
@@ -41,7 +41,6 @@ has to read the log.
 | [answers.md](answers.md) | ANSWERS: an answer's responses, its type, its credit, and when submission stops |
 | [diagnostics.md](diagnostics.md) | DIAGNOSTICS: what errors, warnings and infos mean, what a diagnostic says, and where it is reported |
 | [editor.md](editor.md) | EDITOR: what autocomplete and context-sensitive help offer, and what the editor shows as a document is edited |
-| [decisions.md](decisions.md) | the inconsistencies found, each with a proposed rule. Temporary: each decision is being folded into the principles it settles, and the file will then be deleted. Don't cite it |
 | [testing-principles.md](testing-principles.md) | how the suite is organized today, and how to tag, sweep and encode principles so they keep holding |
 
 ## Tiers
@@ -62,16 +61,15 @@ family, its tier `t`, and its number among the family's principles of that tier.
 
 Two more labels appear:
 
-- **Inconsistency.** Current behavior does not follow a clean rule. Each one is listed in
-  [decisions.md](decisions.md) with a proposed rule.
+- **Inconsistency.** Current behavior does not follow a clean rule. Each one is a known violation
+  in its principle's Status, with an issue.
 - **Changed.** A decision, for example in a cells-core ADR, deliberately replaces the current
   behavior. The old tests then count as expected failures, not parity gaps.
 
 ## How a principle is written
 
-Every principle has the same parts, in this order. The ids and families are in place (December
-2026); the principles take this form one family at a time, as the decisions behind them are folded
-in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](types.md) the
+Every principle has the same parts, in this order. Every family is in this form (December 2026):
+[diagnostics.md](diagnostics.md) was the first, [types.md](types.md) the
 second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
 [actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
@@ -231,7 +229,8 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
 **Grouping, repeating and choosing**
 
 These rules are stated per tag, in terms of what the reader sees. "Composite" is an
-implementation term, and authors do not need it ([decisions.md](decisions.md), D24).
+implementation term, and authors do not need it (PLACEMENT-1.1, EDITOR-2.5; how to write about these
+tags is in the docs-authoring guide, `.claude/skills/doenetml-docs-authoring/SKILL.md`).
 
 11. What a `<repeat>`, `<select>`, `<conditionalContent>`, `<collect>` or `<group>` produces is
     shown where the tag is written, as if written there. Content it repeats, picks or gathers
@@ -293,8 +292,8 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 
 - **For a rewrite.** Port the Tier 1 and Tier 2 principles first. Use the test lists under
   each principle as the acceptance set. Treat the Tier 3 lists as tests to rewrite against
-  observable behavior, or to retire. Settle the [decisions](decisions.md) before porting the
-  tests they touch.
+  observable behavior, or to retire. Settle a principle's open questions (its `needs-discussion`
+  issues) before porting the tests they touch.
 - **For reviewers.** When a PR changes behavior, ask which principle id it touches. A change
   to a Tier 1 principle needs a maintainer decision and a changeset. A new special case
   should be recorded as an exception on its principle, or as an inconsistency.
@@ -310,5 +309,5 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 ## Status
 
 This is a first survey, not a ratified contract. The tier given to each principle is a
-proposal. The decisions in [decisions.md](decisions.md) are open questions for the
-maintainers, though each one carries a recommendation.
+proposal. Its open questions are `needs-discussion` issues, each named in
+the Status of the principle it concerns.
