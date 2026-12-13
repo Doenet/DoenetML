@@ -149,7 +149,7 @@ impl Engine {
     /// (the engine keeps one handle per expression): a text inside math
     /// (REFERENCES-2.2, ADR 0064 §3). Text that is no math is the blank expression,
     /// shown as `＿`, as an unparsable `<mathInput>` is, and so is text of
-    /// several values separated by commas: a math is one value (D81).
+    /// several values separated by commas: a math is one value (LISTS-1.7).
     pub fn math_of_text(&mut self, text: &str) -> Handle {
         let e = if crate::components::one_value::comma_outside_brackets(text) {
             Expr::Blank

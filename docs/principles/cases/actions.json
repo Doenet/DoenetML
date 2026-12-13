@@ -1018,6 +1018,100 @@
             }
         },
         {
+            "principle": "ACTIONS-1.6",
+            "name": "a target that is a group of several is a warning at load, and changes nothing",
+            "doenetML": "<group name=\"g\"><number name=\"a\">1</number><number name=\"b\">2</number></group><updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>",
+            "expect": {
+                "shows": "1 2",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>",
+                        "code": "doenet-w0195"
+                    }
+                ]
+            },
+            "steps": [
+                {
+                    "do": "click",
+                    "name": "uv",
+                    "expect": {
+                        "shows": "1 2",
+                        "diagnostics": [
+                            {
+                                "level": "warning",
+                                "marks": "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>",
+                                "code": "doenet-w0195"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a target of a group is refused as having no value (cells-no-default-prop): an error box, no warning"
+                }
+            }
+        },
+        {
+            "principle": "ACTIONS-1.6",
+            "name": "a name in the group is the one component",
+            "doenetML": "<group name=\"g\"><number name=\"a\">1</number><number name=\"b\">2</number></group><updateValue name=\"uv\" target=\"$g.a\" newValue=\"7\"/>",
+            "expect": {
+                "shows": "1 2"
+            },
+            "steps": [
+                {
+                    "do": "click",
+                    "name": "uv",
+                    "expect": {
+                        "shows": "7 2"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "ACTIONS-1.6",
+            "name": "a group of one stands for its component",
+            "doenetML": "<group name=\"g\"><number name=\"c\">1</number></group><updateValue name=\"uv\" target=\"$g\" newValue=\"9\"/>",
+            "expect": {
+                "shows": "1"
+            },
+            "steps": [
+                {
+                    "do": "click",
+                    "name": "uv",
+                    "expect": {
+                        "shows": "9"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a target of a group of one is refused as having no value (cells-no-default-prop): an error box"
+                }
+            }
+        },
+        {
+            "principle": "ACTIONS-1.6",
+            "name": "an iteration of one stands for its component",
+            "doenetML": "<repeatForSequence name=\"r\" from=\"1\" to=\"2\"><number name=\"x\">3</number></repeatForSequence><updateValue name=\"uv\" target=\"$r[1]\" newValue=\"8\"/>",
+            "expect": {
+                "shows": "3 3"
+            },
+            "steps": [
+                {
+                    "do": "click",
+                    "name": "uv",
+                    "expect": {
+                        "shows": "8 3"
+                    }
+                }
+            ]
+        },
+        {
             "principle": "ACTIONS-2.1",
             "name": "a triggerSet's actions run in order, each seeing the one before",
             "doenetML": "<number name=\"n\">3</number><triggerSet name=\"ts\"><updateValue target=\"$n\" newValue=\"$n+10\"/><updateValue target=\"$n\" newValue=\"$n+100\"/></triggerSet>",

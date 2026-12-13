@@ -96,7 +96,7 @@ export default class AuthoredValueList extends ValueListComponent {
     static holdsItems = true;
 
     // Documented as properties of an authored list (`mathList.mdx`), so they
-    // stay, though attributes (D41 decision 2 leaves the older properties of
+    // stay, though attributes (LISTS-2.3 leaves the older properties of
     // authored lists open).
     static attributePropertiesKept = ["maxNumber", "unordered"];
 
@@ -144,7 +144,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // for a copy of it), as the copy of each child that `<sort>` and
     // `<shuffle>` made was (`entryPresentation`). Otherwise every entry is
     // shown in the list's style. Every entry, in any list, carries its
-    // source's own `hide` (D29).
+    // source's own `hide` (LISTS-1.5).
     static listEntriesShownAsSources = false;
 
     // A list shown as its sources has the style of each source, which a
@@ -292,7 +292,7 @@ export default class AuthoredValueList extends ValueListComponent {
     // the list that holds them: `hide`, `hidden` and the style for every
     // list, and `renderMode` for a list shown as its sources. An authored
     // child's own `styleNumber` beats the list's, which fills in for a child
-    // that sets none (D29's container model). An entry of a list of
+    // that sets none (LISTS-1.5's container model). An entry of a list of
     // graphical objects is drawn in its child's style already
     // (`listEntryChildRendererVariables`), so that list holds only its
     // `styleNumber`, which a component made from one entry takes.
@@ -1446,7 +1446,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 // (`$l`, `<sequence/>`; `listContent` of the `<math>`),
                 // which is its items, counted without their values (D79):
                 // `<point>($l, 7)</point>` is `(1, 2, 7)` for `l` of `1 2`
-                // and `(7)` for `l` empty (D82).
+                // and `(7)` for `l` empty (LISTS-2.9).
                 const component = this.svComponent;
                 const coordinateChildren = Boolean(
                     component?.doenetAttributes?.coordinateChildren,
@@ -1616,7 +1616,7 @@ export default class AuthoredValueList extends ValueListComponent {
                 if (emptyLists.length > 0 && entryStructure.length === 0) {
                     // Coordinates in brackets that are all lists with no
                     // items: the brackets hold nothing, which is a blank,
-                    // as `<math>($l)</math>` is (D82). One blank coordinate,
+                    // as `<math>($l)</math>` is (LISTS-2.9). One blank coordinate,
                     // and an info at each list.
                     entryStructure.push({ componentInd: 0, missing: true });
                     for (const {
@@ -3303,7 +3303,7 @@ export function restoredValue(value, kind) {
  * list, the others for a list shown as its sources). An entry's `hide` is its
  * source's own, never the list's; a list that reads the entry
  * (`<sort>$c</sort>`) hides it by that. Its `hidden` is also true when the
- * list is hidden (D29).
+ * list is hidden (LISTS-1.5).
  */
 export const ENTRY_PRESENTATION_ARRAYS = Object.freeze({
     hide: "entryHides",
@@ -3342,7 +3342,7 @@ export const ENTRY_PRESENTATION_SOURCE_VARIABLES = [
  * A source whose `styleNumber` is its default (`usedDefault`, the
  * dependency's record of which of those variables are) sets no style, so
  * its entry takes the list's: a list's style fills in what the source leaves
- * unset, and never overrides one it sets (D29's container model, INHERITANCE-1.5).
+ * unset, and never overrides one it sets (LISTS-1.5's container model, INHERITANCE-1.5).
  * A style the source has from where it sits (`<graph styleNumber="2">`) is
  * one it sets, as it is drawn with it.
  */
@@ -3468,7 +3468,7 @@ function returnEntryPresentationDefinitions(listClass) {
                 // and the list, such as an inner `<textList hide>` or a
                 // `<group hide>` it is a replacement of, hides the entry as
                 // the list's own `hide` does: not drawn and `hidden`, but
-                // its `hide` is still the source's own (D29, #2390). The
+                // its `hide` is still the source's own (LISTS-1.5, #2390). The
                 // list a `copy=` or `extend=` of this one is made of is not
                 // such a container: this list's own `hide` decides in its
                 // place.
@@ -3517,7 +3517,7 @@ function returnEntryPresentationDefinitions(listClass) {
     // a hidden container of its source inside the list, or with the list.
     // The list's `hiddenIgnoreParent` includes a hidden composite the list
     // came from, such as a `<group hide>` (#2375). The entry's `hide` stays
-    // its source's (D29).
+    // its source's (LISTS-1.5).
     definitions.entryHiddenIgnoreParents = {
         returnDependencies: () => ({
             entryPresentation: {
@@ -3857,7 +3857,7 @@ function entrySourceStateDefinitions({
                 // the list, such as an inner `<textList hide>` or a `<group
                 // hide>` it is a replacement of, hides the entry as the
                 // list's own `hide` does: not drawn and `hidden`, but its
-                // `hide` is still the source's own (D29, #2390). The list a
+                // `hide` is still the source's own (LISTS-1.5, #2390). The list a
                 // `copy=` or `extend=` of this one is made of is not such a
                 // container: this list's own `hide` decides in its place.
                 const shadowedList =
@@ -3904,7 +3904,7 @@ function entrySourceStateDefinitions({
                 // Each attribute a component made from the entry takes: the
                 // source's, if it sets one, else the list's `styleNumber`
                 // (or `renderMode`) where the list sets one, else the list's
-                // default. A list's `hide` is never an entry's (D29).
+                // default. A list's `hide` is never an entry's (LISTS-1.5).
                 for (const [entryVariable, arrayName] of attributeArrays) {
                     const listValue =
                         globalDependencyValues[`list_${entryVariable}`];
@@ -3975,7 +3975,7 @@ function entrySourceStateDefinitions({
  * one, else the list's. The list's `hide` is not taken for an entry's: it
  * hides the list, which hides its entries (`hidden`), but an entry's `hide`
  * stays its source's, and the list's `hide="false"` does not show an entry
- * whose source is hidden (D29). Those an
+ * whose source is hidden (LISTS-1.5). Those an
  * entry read by itself takes as attributes (`ENTRY_ATTRIBUTE_TYPES`) are
  * arrays with an entry per entry (`entryAttributeArrayDefinition`). Changing
  * which entries are hidden changes the children the parent draws.
@@ -4049,7 +4049,7 @@ export const ENTRY_ATTRIBUTE_TYPES = Object.freeze({
  * The array `arrayName` of `entryVariable` (one of `ENTRY_ATTRIBUTE_TYPES`)
  * of each entry of a list: the source's, if it sets one, else the list's
  * `styleNumber` (or `renderMode`) where the list sets one, else the list's
- * default. A list's `hide` is never an entry's (D29). It has an entry per
+ * default. A list's `hide` is never an entry's (LISTS-1.5). It has an entry per
  * entry (`entryStyleNumber2`), which the component made from one entry takes
  * as its own attribute (`companionOfEachEntry`); a value neither the list
  * nor the source sets is a default, which leaves that attribute to where the

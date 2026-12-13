@@ -104,7 +104,7 @@ async function createCompleterWithAdapter(
 describe.skipIf(!wasmAvailable)(
     "RustResolverAdapter integration (real WASM)",
     () => {
-        it("after a collection offers its own properties, and an item's after an index (D59)", async () => {
+        it("after a collection offers its own properties, and an item's after an index (LISTS-2.3)", async () => {
             const labelsAt = async (source: string) => {
                 const { completer } = await createCompleterWithAdapter(source);
                 const items = await completer.getCompletionItems(source.length);
@@ -676,7 +676,7 @@ describe.skipIf(!wasmAvailable)(
             expect(labels).not.toContain("x");
         });
 
-        it("offers a name branches declare as a number and a math, one type (D44, #2781 decision 2)", async () => {
+        it("offers a name branches declare as a number and a math, one type (LISTS-2.5, #2781 decision 2)", async () => {
             for (const [a, b] of [
                 ["number", "math"],
                 ["integer", "number"],

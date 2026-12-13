@@ -1,7 +1,7 @@
 //! A list over a math value (ADR 0063): its count follows the value, a
 //! change of it a rebuild, and each entry is entry `k` of the value read as
 //! a list's (`mathlist.test.ts`, `functionTag.test.ts`). A math, and a math
-//! input, is one value and one entry, whatever it holds (D81).
+//! input, is one value and one entry, whatever it holds (LISTS-1.7).
 
 use crate::spec;
 
@@ -76,7 +76,7 @@ spec! {
         expect { "a.value" = 1, "fromA.numbers" = [1, 2] }
     }
 
-    // D81 item 3.
+    // LISTS-1.7.
     case "a list takes the items of a list math input" {
         doenet r#"<mathInput name="src" list prefill="1, x, 3"><label>s</label></mathInput>
                   <list name="ov">$src</list>

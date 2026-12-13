@@ -176,16 +176,18 @@ type is named.
 a reference; a type in another case is `w0145` and read as no type), #2756 (`selectMultiple`
 takes a reference).
 
-### TYPES-2.6: plain text in a list is typed at load: numbers or texts where values are compared or counted, math elsewhere
+### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load
 
 **Rule.** Plain text written as a list's items is cut into pieces and typed when the document
-loads, by a `type` when one is written, which always wins. Otherwise:
-- **in the tags that compare or count values** (`<sort>`, `<sortIndices>`, `<shuffle>`,
-  `<argMin>`, `<argMax>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<binCounts>`): numbers if
-  every piece reads as a number, and texts otherwise. A number and a text behave differently
-  there (`2 < 10`, but the text `10` comes before `2`), so the kind is detected. A number keeps
-  its value only: `007` is `7`; `type="text"` keeps the zeros;
-- **elsewhere** (a `<repeat>`'s `for`, `<select>`'s text): math.
+loads, by a `type` when one is written, which always wins, and otherwise as maths. This holds
+wherever plain text gives items: a `<list>` (LISTS-1.8), a `<repeat>`'s `for`, `<select>`'s text,
+and the tags that compare or count values (`<sort>`, `<sortIndices>`, `<shuffle>`, `<argMin>`,
+`<argMax>`, `<indexOf>`, `<searchSorted>`, `<tally>`, `<binCounts>`). No kind is detected from
+the pieces: numbers are floating point, so `1/3` would turn into `0.3333…`, and what a list shows
+would change as one piece changed. Maths compare as LISTS-2.5 says: those with a numerical value
+by value, before those without, which compare by their text. A math keeps its value only: `007`
+is `7`. `type="number"` asks for numbers, and words need `type="text"`: as maths, `apple` is a
+product of letters.
 
 Components in those tags are typed by their tags, and a `<number>` beside a `<text>` in a
 `<tally>` or `<markers>` is an error at the tag, as LISTS-2.5 makes it for `<sort>`. Plain text is
@@ -195,8 +197,11 @@ never such a mix.
 | Written | Result |
 |---|---|
 | `<sort>10 2 1</sort>` | shows `1, 2, 10` |
+| `<sort>10 9 x</sort>` | shows `9, 10, x` |
 | `<sort>b 10 a</sort>` | shows `10, a, b` |
+| `<indexOf target="b">a b c</indexOf>` | shows `2` |
 | `<sort type="text">10 2 1</sort>` | shows `1, 10, 2` |
+| `<sort type="text">banana apple</sort>` | shows `apple, banana` |
 | `<sort>007 3</sort>` | shows `3, 7` |
 | `<sort type="text">007 3</sort>` | shows `007, 3` |
 | `<tally><number>1</number><text>a</text></tally>` | error at the `<tally>`, an error box in its place |
@@ -207,9 +212,11 @@ never such a mix.
 - A `<sort>` or `<shuffle>` of components of more than one type: LISTS-2.5.
 - How text is cut into pieces: LISTS-1.6.
 
-**Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, REPEATS-2.1, ANSWERS-1.3.
+**Related.** TYPES-2.1, LISTS-2.5, LISTS-1.6, LISTS-1.8, REPEATS-2.1, ANSWERS-1.3.
 
-**Status.** Holds.
+**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core reads the pieces
+in a `<sort>` as texts, so `<sort>10 9 x</sort>` shows `10, 9, x`, and an `<indexOf>` of them
+shows nothing; a number beside a text in a `<tally>` is counted, not an error).
 
 ---
 

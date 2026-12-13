@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 
 /**
- * An award holding a list (D81 item 4, #2710). Whether an answer compares a
+ * An award holding a list (ANSWERS-1.8, #2710). Whether an answer compares a
  * list is decided at load from what is written (TYPES-2.1), whatever the
  * list's count: a `<list>` or typed list, a `<sequence>`, a `<collect>`, a
  * chooser of several, a reference to one (`$l`, `$P.xs`), or text with a
@@ -23,7 +23,7 @@ const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
  * `matchPartial`. A count that differs gives partial credit by
  * `matchPartial`, otherwise none; never an error.
  *
- * Every credit here is the one `main` gave the same answer before D81, when
+ * Every credit here is the one `main` gave the same answer before LISTS-1.7, when
  * the award was a math holding a list and the input a plain `<mathInput>`
  * (checked against `main`'s worker for each row, but the `<mathInput list>`
  * written, which `main` doesn't have: it gives what the added one gives).
@@ -475,7 +475,7 @@ describe("List awards @group2", async () => {
         },
     );
 
-    // A `<math>` is one value (ANSWERS-1.3, D81 item 1, TYPES-2.1), so a `<math>`
+    // A `<math>` is one value (ANSWERS-1.3, LISTS-1.7, TYPES-2.1), so a `<math>`
     // written with a comma outside brackets is `doenet-e0098`, a blank in an
     // award (#2709 item 1), not a list: the answer reading it, directly or
     // through a reference, a copy or a chooser, gets a plain `<mathInput>`,
@@ -599,7 +599,7 @@ describe("List awards @group2", async () => {
             let answer = await loaded.enter("2, 1");
             expect(answer.creditAchieved).eq(0.5);
             expect(answer.numSubmittedResponses).eq(1);
-            // a list of maths, a `<list type="math">` (D81 item 3, ANSWERS-1.2)
+            // a list of maths, a `<list type="math">` (LISTS-1.7, ANSWERS-1.2)
             expect(
                 answer.submittedResponses.map((r: any) =>
                     r.map((entry: any) => entry.tree),

@@ -799,7 +799,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
             // an iteration holding a sequence and a text
             [`<sequence extend="$r[1]" to="5"/>`, ["doenet-e0071"], ""],
             // a property, a list of numbers (`$P.xs`; was `$s.value`, which
-            // names nothing since D59, as a list's value is not its own)
+            // names nothing since LISTS-2.3, as a list's value is not its own)
             [`<sequence extend="$P.xs" to="5"/>`, ["doenet-e0071"], ""],
             [`<sequence copy="$P.xs"/>`, ["doenet-e0071"], ""],
             [`<sequence copy="$s.value"/>`, ["doenet-w0200"], "＿"],
@@ -847,7 +847,7 @@ ${SOURCES.conditionalContent.doenetML.replace('name="x"', 'name="cc"')}
 <numberList name="l">1 2</numberList>`;
 
             // (`$P.xs` for a property holding several values; `$s.value` names
-            // nothing since D59, a list's value not being its own)
+            // nothing since LISTS-2.3, a list's value not being its own)
             for (const written of [
                 `<repeat extend="$P.xs"/>`,
                 `<repeat copy="$P.xs"/>`,

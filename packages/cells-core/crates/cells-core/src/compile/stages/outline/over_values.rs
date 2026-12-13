@@ -246,7 +246,7 @@ impl Outlining<'_> {
     /// value by the type of what it names: a prop of an element that
     /// stands for an expression (`$f.minima`), or an entry inside one
     /// (`$f.minima[2]`). A `<math>`'s or a `<mathInput>`'s value is one
-    /// value, one entry (D81).
+    /// value, one entry (LISTS-1.7).
     fn names_math_value(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if !plan.entries.iter().all(EntryIndex::in_handle) {
@@ -266,9 +266,9 @@ impl Outlining<'_> {
         };
         let rt = self.rd().template_up(t, whole.hops);
         let ty = self.outlined(rt).elems[x.index()].component_type;
-        // A math, or a math input, is one value, so one entry (D81): a
+        // A math, or a math input, is one value, so one entry (LISTS-1.7): a
         // list over its value reads it as one; a `<mathInput list>`'s value
-        // is a list, whose items it reads (D81 item 3).
+        // is a list, whose items it reads (LISTS-1.7).
         let node = self.outlined(rt).elems[x.index()].node;
         let list_input = node != NodeId::NONE
             && self.dast.attr_peek(node, "list").is_some_and(|a| {

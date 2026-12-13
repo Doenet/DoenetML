@@ -9,7 +9,7 @@ vi.mock("hyperformula");
 /**
  * One description of a collection at load (`utils/dast/collectionsAtLoad.ts`,
  * #2712 item 2): every pass reads a collection's items the same way, the
- * passes that run before the sugar (the type of a `<list>`, D46 part 1) as
+ * passes that run before the sugar (the type of a `<list>`, LISTS-1.8) as
  * those after it (the type of a `<sort>`'s items, LISTS-2.5).
  */
 describe("one description of a collection at load @group4", () => {
@@ -31,7 +31,7 @@ describe("one description of a collection at load @group4", () => {
     }
 
     it("text written in a sort is the items its sugar makes, in a list before the sugar", async () => {
-        // `3 1 2` is three maths (D46 part 1 item 8), so a text beside them
+        // `3 1 2` is three maths (TYPES-2.6), so a text beside them
         // is another type
         const mixed = await load(`
 <sort name="so">3 1 2</sort>
@@ -58,7 +58,7 @@ describe("one description of a collection at load @group4", () => {
 <p><list name="l2">$sh[1] <math>z</math></list></p>
 <p name="p3"><list name="l3">$tu[1] $tu[2]</list></p>`);
         // typed from the items, with no `doenet-w0213`: text pieces are
-        // maths (D46 part 1 item 8), tuples too
+        // maths (TYPES-2.6), tuples too
         expect(diagnostics).toEqual([]);
         expect(await typeOf("l")).toBe("mathList");
         expect(await textOf("p")).toBe("2, 3");
@@ -68,7 +68,7 @@ describe("one description of a collection at load @group4", () => {
     });
 
     it("an index into numbers and maths is a math, whichever is first", async () => {
-        // the items are of one type, math (D46), so what is picked is a
+        // the items are of one type, math (LISTS-2.5), so what is picked is a
         // math, which may be `$m` or the `<math>`, not the first item's
         // `<number>`, which would show `x` as `NaN`
         const { diagnostics, textOf, typeOf } = await load(`

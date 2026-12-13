@@ -73,7 +73,7 @@ export class ReplacementDependency extends Dependency {
 
         // A wrapper holding several components (`isWrapperOfSeveral`) is
         // returned itself, rather than its replacements, for a property is
-        // not passed into it (D41 decision 3).
+        // not passed into it (LISTS-2.4).
         this.stopAtWrappersOfSeveral = this.definition.stopAtWrappersOfSeveral;
 
         // The composite is a collection whose items are sought, as a

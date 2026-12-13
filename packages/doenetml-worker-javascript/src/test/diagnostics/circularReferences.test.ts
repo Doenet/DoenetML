@@ -883,7 +883,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
     };
     // A list's text and LaTeX were each entry's, read together; they are not
     // properties of its own, so a name after the list names nothing, with no
-    // cycle (D59, below).
+    // cycle (LISTS-2.3, below).
     const notOwnOfList = (tag: string, property: string) =>
         tag.endsWith("List") && ["text", "latex"].includes(property);
     // The lists match without regard to case; a property is written in the
@@ -921,7 +921,7 @@ describe("Cycles through a property, an attribute, an index or a branch name, de
         }
     }
 
-    it("a list's text or LaTeX in what is written names nothing, rather than a cycle (D59)", async () => {
+    it("a list's text or LaTeX in what is written names nothing, rather than a cycle (LISTS-2.3)", async () => {
         for (const doenetML of [
             `<mathList name="x">1 2 $x.latex</mathList>`,
             `<mathList name="x">1 2 $x.text</mathList>`,
@@ -2092,7 +2092,7 @@ describe("Reference cycles found at load since #2515 @group2", async () => {
 });
 
 /**
- * Doenet/DoenetML#2654 items 1–3, decided at load (DIAGNOSTICS-2.5, NAMES-1.7, DIAGNOSTICS-2.5,
+ * Doenet/DoenetML#2654 items 1–3, decided at load (DIAGNOSTICS-2.5, NAMES-1.7,
  * DIAGNOSTICS-1.1).
  */
 describe("Cycles through what a container holds, through fixed, and a copy in its own label @group2", async () => {

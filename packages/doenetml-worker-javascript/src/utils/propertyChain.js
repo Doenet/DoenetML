@@ -32,7 +32,7 @@ export const PROPERTY_CHAIN = "__property_chain";
  * first step is a property, or an index into a list and a property of that
  * entry (`chainPrefixLength`). A first step that gives a list
  * (`$l.points.x`, `$P.xs.text`, no index) is not a chain: a name or property
- * after a list is the list's own (D59, LISTS-2.3), decided at load
+ * after a list is the list's own (LISTS-2.3), decided at load
  * (`namesAfterCollectionsAtLoad.ts`) where it can be.
  */
 export function propertyChainOf({
@@ -296,7 +296,7 @@ export function chainPrefixLength(unresolvedPath) {
  * of type `componentType`, gives a list: an array with no index, unless
  * each of its dimensions is wrapped (a vector's `head` is one point; `xs`
  * and a line's `points` are lists of their entries). A name after a list is
- * the list's own (D59), so such a path is not a chain.
+ * the list's own (LISTS-2.3), so such a path is not a chain.
  */
 export function stepGivesList({ componentType, step, componentInfoObjects }) {
     if (step.index?.length > 0) {

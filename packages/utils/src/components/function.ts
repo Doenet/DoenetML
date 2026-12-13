@@ -20,7 +20,7 @@ type VariableFunction = (...args: any[]) => any;
  * the numeric route: numbers in, a number out.
  *
  * An input with no number, such as a tuple (`$$f2((x, y))`, one argument,
- * D81 item 5), can't be compiled. It gives `NaN` at every sample, as the
+ * LISTS-1.7), can't be compiled. It gives `NaN` at every sample, as the
  * function has no value there, rather than throwing while the document
  * loads (DIAGNOSTICS-2.5).
  */
@@ -993,7 +993,7 @@ export function returnSymbolicFunctionForEvaluate({
 }): VariableFunction {
     const f = function (input: any[]): any {
         // Each input is one argument, a tuple included: a tuple given alone
-        // is not spread across the variables (D81 item 5), so a function of
+        // is not spread across the variables (LISTS-1.7), so a function of
         // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");
@@ -1044,7 +1044,7 @@ export function returnNumericFunctionForEvaluate({
 }): VariableFunction {
     const f = function (input: any[]): any {
         // Each input is one argument, a tuple included: a tuple given alone
-        // is not spread across the variables (D81 item 5), so a function of
+        // is not spread across the variables (LISTS-1.7), so a function of
         // two variables given one tuple is missing its second argument.
         if (input.length !== numInputs) {
             return me.fromAst("\uFF3F");

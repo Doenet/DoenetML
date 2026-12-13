@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 /**
  * The collection conformance matrix (#2712 item 1): every source of several
  * things × every behavior, each cell a small piece of DoenetML and what the
- * principles (LISTS-1.3..5, REFERENCES-2.2, D46, D64, DIAGNOSTICS-2.7, D77, D81, D82) say it gives.
+ * principles (LISTS-1.3..5, REFERENCES-2.2, LISTS-2.5, D64, DIAGNOSTICS-2.7, D77, LISTS-1.7, LISTS-2.9) say it gives.
  *
  * How to read it:
  * - A **source** (a column) is a collection: a `<list>` of values or of
@@ -50,7 +50,7 @@ type Source = {
     tag: string;
     /** The counts it is written with. */
     counts: number[];
-    /** The type of its items (D46). */
+    /** The type of its items (LISTS-2.5). */
     type: ItemType;
     /** Its first `n` items' texts in order, or `null` for a random order. */
     items: ((n: number) => string[]) | null;
@@ -259,9 +259,9 @@ function sortedMaths(items: string[]) {
     return [...items].sort((a, b) => Number(a) - Number(b));
 }
 
-/** The items as a `<sort>` of them orders them (LISTS-2.5, D46), or `null` for
+/** The items as a `<sort>` of them orders them (LISTS-2.5), or `null` for
  * an error: a sort of objects other than points and vectors needs
- * `sortByProp` (`e0080`, D46 part 2). */
+ * `sortByProp` (`e0080`, LISTS-2.5). */
 function sortedItems(type: ItemType, items: string[]): string[] | null {
     switch (type) {
         case "math":
@@ -288,7 +288,7 @@ function sortedItems(type: ItemType, items: string[]): string[] | null {
 }
 
 /** Whether items of this type stand in as maths: a function takes them as
- * arguments, and brackets in a `<math>` hold them (D81 item 5, D82). A text
+ * arguments, and brackets in a `<math>` hold them (LISTS-1.7, LISTS-2.9). A text
  * is read as a math (REFERENCES-2.2: math, number and text among each other); a
  * boolean is not a math (D47 decision 3), so it is a type mismatch there
  * (`w0203`). */
@@ -387,7 +387,7 @@ function collectionCells({
         codes: [],
     });
 
-    // flattening in a `<list>` (D46.1, LISTS-2.5): its items, each one entry
+    // flattening in a `<list>` (LISTS-1.8, LISTS-2.5): its items, each one entry
     cells.push({
         row: "flattened in a <list>",
         doenetML: `<p name="flatN2_${id}"><list name="flat2_${id}">${ref} ${ref}</list>$flat2_${id}.numItems</p>`,
@@ -396,7 +396,7 @@ function collectionCells({
         codes: [],
     });
 
-    // spreading into a function (D81 item 5): its items are the arguments,
+    // spreading into a function (LISTS-1.7): its items are the arguments,
     // as written out; `<evaluate input>` agrees. A boolean isn't a value a
     // function takes (D47 decision 3, `w0203`); a text is read as a math
     // (REFERENCES-2.2, `isMathLike`).
@@ -444,7 +444,7 @@ function collectionCells({
             row: "<sort>",
             doenetML: `<p name="sort_${id}"><sort>${ref}</sort></p>`,
             name: `sort_${id}`,
-            // a sort of intervals has nothing to compare: `e0080` (D46)
+            // a sort of intervals has nothing to compare: `e0080` (LISTS-2.5)
             text: (items) =>
                 sorted(items) === null ? "" : join(sorted(items)!),
             codes: sortedItems(type, []) === null ? ["doenet-e0080"] : [],
@@ -458,7 +458,7 @@ function collectionCells({
         });
     }
 
-    // a property after it is its own (LISTS-2.3, D59): an item's names nothing,
+    // a property after it is its own (LISTS-2.3): an item's names nothing,
     // with `w0200` suggesting an index, for every count (LISTS-1.3). The
     // DoenetML proves it, so it is to be an error at load (DIAGNOSTICS-2.7).
     cells.push({
@@ -544,7 +544,7 @@ function collectionCells({
         });
     }
 
-    // brackets (D82): its items written there
+    // brackets (LISTS-2.9): its items written there
     if (isMathLike(type)) {
         cells.push({
             row: "brackets ($s)",
@@ -556,7 +556,7 @@ function collectionCells({
                     : items.length === 1
                       ? items[0]
                       : `(${join(items)})`,
-            // an empty list in brackets is a blank, with an info (D82)
+            // an empty list in brackets is a blank, with an info (LISTS-2.9)
             codes: n === 0 ? ["doenet-i0064"] : [],
         });
         cells.push({
@@ -577,7 +577,7 @@ function collectionCells({
     }
 
     // a list in a math outside brackets is a type mismatch, for every count
-    // (D81 item 5, D47; done by PR F of #2509, `listsInMathAtLoad.ts`)
+    // (LISTS-1.7, D47; done by PR F of #2509, `listsInMathAtLoad.ts`)
     cells.push({
         row: "in a math outside brackets ($s + 1)",
         doenetML: `<math name="op_${id}">${ref} + 1</math>`,
@@ -613,7 +613,7 @@ function collectionCells({
         });
     }
 
-    // its type takes part in a `<list>`'s type check (D46, LISTS-2.5), also
+    // its type takes part in a `<list>`'s type check (LISTS-1.8, LISTS-2.5), also
     // when it is empty: every list has a type, an empty `<list>` with no
     // `type` a list of maths (user decision on #2713 item 5). An empty
     // composite that isn't a list (`<collect>`, `<sort>`, `<shuffle>`,
@@ -688,7 +688,7 @@ function itemCells({
         codes: ["doenet-w0104"],
         provenNothing: true,
     });
-    // one entry in a `<list>` (D46.9)
+    // one entry in a `<list>` (LISTS-1.7)
     cells.push({
         row: "flattened in a <list>",
         doenetML: `<p name="iflat_${id}"><list name="ifl_${id}">${ref} ${ref}</list>$ifl_${id}.numItems</p>`,
@@ -696,12 +696,12 @@ function itemCells({
         text: (items) => `${item(items)}, ${item(items)}2`,
         codes: [],
     });
-    // one argument (D81 item 5: "an entry ... a math ... are each one
+    // one argument (LISTS-1.7: "an entry ... a math ... are each one
     // argument"), so `f1` of one variable gives a value
     if (isMathLike(type)) {
         if (isTuple) {
             // a tuple is one math, so one argument, also as `<evaluate input>`
-            // (D81 item 5): `f2` of it is missing its second argument
+            // (LISTS-1.7): `f2` of it is missing its second argument
             cells.push({
                 row: "spread into $$f(...)",
                 doenetML: `<p name="ispread_${id}">$$f1(${ref})</p><p name="ispreadW_${id}"><evaluate function="$f1" input="${ref}"/></p>`,
@@ -716,7 +716,7 @@ function itemCells({
                 doenetML: `<p name="iarg2_${id}">$$f2(${ref})</p>`,
                 name: `iarg2_${id}`,
                 text: () => "＿",
-                // a wrong argument count is a warning (D81 item 5, #2794)
+                // a wrong argument count is a warning (LISTS-1.7, #2794)
                 codes: ["doenet-w0249"],
             });
             cells.push({
@@ -724,7 +724,7 @@ function itemCells({
                 doenetML: `<p name="iarg2W_${id}"><evaluate function="$f2" input="${ref}"/></p>`,
                 name: `iarg2W_${id}`,
                 text: () => "＿",
-                // a wrong argument count is a warning (D81 item 5, #2794)
+                // a wrong argument count is a warning (LISTS-1.7, #2794)
                 codes: ["doenet-w0249"],
             });
         } else {
@@ -737,7 +737,7 @@ function itemCells({
                 codes: [],
             });
         }
-        // one value in brackets (D82: brackets around one value group it)
+        // one value in brackets (LISTS-2.9: brackets around one value group it)
         cells.push({
             row: "brackets",
             doenetML: `<math name="ibr_${id}">(${ref})</math>`,
@@ -745,8 +745,8 @@ function itemCells({
             text: (items) => item(items),
             codes: [],
         });
-        // an entry is one thing, so an operator on it is fine (D81 item 5).
-        // An interval is an object (D46), and what `+ 1` does to one isn't
+        // an entry is one thing, so an operator on it is fine (LISTS-1.7).
+        // An interval is an object (LISTS-2.5), and what `+ 1` does to one isn't
         // decided, so it isn't checked.
         if (type !== "interval") {
             cells.push({
@@ -811,8 +811,8 @@ function gapOf(source: Source, column: Column, cell: Cell): string | null {
 
 /**
  * The principles each row checks, its test's tags. Rows whose comments name
- * only decisions (brackets, D82; a group made from it, D64/D77; an index
- * after an item, D80; the type check beside another type, D46) are left
+ * only decisions (brackets, LISTS-2.9; a group made from it, D64/D77; an index
+ * after an item, D80; the type check beside another type, LISTS-2.5) are left
  * untagged. The rows of a collection and of an index into one (`itemCells`)
  * share some names, so they are kept apart.
  */

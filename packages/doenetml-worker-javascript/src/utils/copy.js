@@ -405,7 +405,7 @@ export async function referenceNamesOneThing(
     ) {
         // Unless each of its items is a wrapper of several (an iteration of
         // a `<repeat>` holding several), which gives a blank of its own
-        // (`replacementFromProp`, D41 decision 3): a property after a
+        // (`replacementFromProp`, LISTS-2.4): a property after a
         // collection gives one blank per item, and nothing when it has none
         // (VALUES-1.2).
         const sources = await component.stateValues.replacementSources;
@@ -478,7 +478,7 @@ async function isReferenceToOneThingInParentNeedingIt(component, components) {
  * a parent whose composites stand in as maths (a `<math>`), the blank made
  * in its place stands for a list with no items, as a list component's does
  * (`ChildDependency.listMustHaveAnEntry`): `{$s, 7}` of an empty sort is
- * `{7}`, and `($s)` a blank with an info (D82). So the blank is marked with
+ * `{7}`, and `($s)` a blank with an info (LISTS-2.9). So the blank is marked with
  * where the collection is referenced, which the child dependency gives the
  * parent (`emptyList`). For a bare reference to the collection (`$s`,
  * `component` the `_copy`), as for a referenced list. (A collection written

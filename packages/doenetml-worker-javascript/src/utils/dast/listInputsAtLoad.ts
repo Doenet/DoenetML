@@ -1,6 +1,6 @@
 /**
  * `list` on a `<mathInput>` is a literal attribute, decided when the
- * document loads (TYPES-2.1, D81 item 3, #2709 item 2): a `<mathInput list>`
+ * document loads (TYPES-2.1, LISTS-1.7, #2709 item 2): a `<mathInput list>`
  * is made a `_mathListInput` (`MathListInput.js`), whose value is a list of
  * maths, marked as written as `<mathInput>` (`doenetAttributes.writtenAs`),
  * so messages name the tag the author wrote. `list="false"` is a plain
@@ -70,7 +70,7 @@ export function convertListInputsAtLoad({
             // nothing (beside its label and descriptions), and it isn't
             // bound elsewhere: it takes any count;
             // bound to a math (`bindValueTo="$m"`, `<mathInput list>$m
-            // </mathInput>`), the math is one value (D81), and holds no
+            // </mathInput>`), the math is one value (LISTS-1.7), and holds no
             // list written to it (`MathListInput`); bound to a list input,
             // it takes any count too (below)
             if (

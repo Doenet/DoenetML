@@ -631,7 +631,7 @@ function collectListClass(Base) {
                             }
                             // An entry of a list is shown as that list shows
                             // it (`ENTRY_PRESENTATION_ARRAYS`): the `hide` of
-                            // the entry's source (D29), and the style of the
+                            // the entry's source (LISTS-1.5), and the style of the
                             // entry's source where it sets one, else the
                             // list's where the list sets one. Neither setting
                             // a style leaves it to this list.
@@ -862,7 +862,7 @@ function returnCollectedGraphicalDefinitions(listClass, definitions) {
     };
 
     // Each value has its own number of dimensions, as a point or vector
-    // list's does (D53 item 1).
+    // list's does (LISTS-2.2).
     const values = definitions[arrayName];
     collected[arrayName] = {
         ...values,

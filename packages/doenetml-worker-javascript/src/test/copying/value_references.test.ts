@@ -1231,7 +1231,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // each coordinate is a reference; between them the copy puts the
             // commas a list of inline components gets, so the math reads a
             // list, not a product. Outside brackets a list is a mismatch, a
-            // blank (D81 item 5), so `m` holds none.
+            // blank (LISTS-1.7), so `m` holds none.
             expect(valueRefs(core)).toHaveLength(4);
             const stateVariables = await core.returnAllStateVariables(
                 false,

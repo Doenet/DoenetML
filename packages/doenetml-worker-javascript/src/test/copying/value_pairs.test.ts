@@ -619,7 +619,7 @@ describe("An angle is made only from a value (user decision on D66 decision 17, 
     );
 
     // (a `<math>` written `1,2` is `doenet-e0098` since a math is one value,
-    // D81; the tuple stands in for it)
+    // LISTS-1.7; the tuple stands in for it)
     it(
         "from a math that is a vector, a tuple or an interval is missing with an info",
         { tags: ["internal"] },

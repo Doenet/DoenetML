@@ -338,9 +338,9 @@ component_types! {
     Interval => values::interval::DEFINITION,
     SubsetOfReals => values::subset_of_reals::DEFINITION,
     IntervalList => values::interval_list::DEFINITION,
-    /// `<list>`: settled at load as the typed list of its entry type (D46).
+    /// `<list>`: settled at load as the typed list of its entry type (LISTS-1.8).
     UntypedList => values::list::DEFINITION,
-    /// A `<list>` of objects or content, settled from one (D46 part 2).
+    /// A `<list>` of objects or content, settled from one (LISTS-2.5).
     ItemList => values::item_list::DEFINITION,
     StructuralSequence => values::structural_sequence::DEFINITION,
     Matrix => values::matrix::DEFINITION,
@@ -1665,14 +1665,14 @@ mod tests {
         // ADR 0095 added `may_be_number`, whether an operator's operand
         // may hold a number as it runs, so a sum of numbers is a number.
         // The list plan (step 4) added `item_count`, how many items a
-        // list of components holds (D46 part 2).
+        // list of components holds (LISTS-2.5).
         // ADR 0096 added `ref_shown` back (a callAction's missing-action
         // warning names its target as written) and `warn_with`, a coded
         // warning with the values of its message's blanks.
         // ADR 0097 added `check_work_ancestor`, the prop of the nearest
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
-        // shuffle's components as its rows (D46 part 2), and `item_refs`,
+        // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
         // the items of a list of components it is given by reference.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).

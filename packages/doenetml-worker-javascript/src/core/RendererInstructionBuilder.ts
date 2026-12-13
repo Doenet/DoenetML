@@ -973,7 +973,7 @@ export class RendererInstructionBuilder {
      * authored list, whose entry is hidden by its source's own `hide`);
      * `undefined` for another list, whose entries are hidden only with the
      * list. A hidden entry is not drawn, as a hidden component is not
-     * (`returnActiveChildrenIndicesToRender`; D29).
+     * (`returnActiveChildrenIndicesToRender`; LISTS-1.5).
      */
     async listEntriesHidden(list: any): Promise<boolean[] | undefined> {
         const listClass = list.constructor;

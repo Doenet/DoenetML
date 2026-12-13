@@ -200,21 +200,7 @@ Evidence:
 
 ---
 
-## Tier 3 candidates (lists and repeats)
+## Coverage gaps (copies of repeats and gathering tags)
 
-- **What was built.** Census and type checks: the
-  `_repeatValueList` assertions and the guard list in `repeatValueLists.test.ts:836-920`,
-  `repeatPointLists.test.ts:874`, `listcomponentcollections.test.ts:1263`, `:1283`.
-- **Reuse and rebuild heuristics.**
-  - `sort.test.ts:1096-1750` checks whether replacements are reused or rebuilt on a reorder,
-    including a "more than half moved means rebuild" rule at `:1168`.
-  - `compositeCommas.test.tsx:152` pins the exact range array.
-- **Saved-state key formats:** the stateId prefixes in `sort` and `collect`.
-- **Known differences between the list and composite forms:** `repeatValueLists.test.ts:177`,
-  `repeatPointLists.test.ts:271` (#2229, #2255).
-
-## Coverage gaps (lists and repeats)
-
-- Commas in math for repeat, select, collect and sequence.
 - Attributes on a copy of a composite (`condition`, `valueName`).
 - The extend warnings for collect, sort and shuffle.

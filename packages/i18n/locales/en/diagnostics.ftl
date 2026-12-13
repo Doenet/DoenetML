@@ -353,7 +353,7 @@ function-domain-insufficient-dimensions =
 function-domain-invalid-format = Invalid format for domain for function.
 
 # A warning, or an info when what decides a count can change: the function's
-# inputs or the arguments (DIAGNOSTICS-2.2; D81 item 5, #2794 item 1). A function
+# inputs or the arguments (DIAGNOSTICS-2.2; LISTS-1.7, #2794 item 1). A function
 # given $given arguments takes $count, so its value is a blank. $form is
 # `call` for a function call, quoted whole as $reference (`$$f((2, 3))`), and
 # `tag` for an `<evaluate>`, given its arguments in `input`. $kind is `tuple`
@@ -785,7 +785,7 @@ reference-name-types-differ-in-branches = `{ $reference }` names nothing: `{ $na
 
 # A property or an index after a `<select>` or `<conditionalContent>` whose
 # options or cases differ: some hold one component, to which it passes, and
-# others several, a container it does not pass into (#2520, D41). Decided at
+# others several, a container it does not pass into (#2520, LISTS-1.3). Decided at
 # load from every option or case. $reference is the reference as written,
 # with its `$`. $what is `index` or `property`. $branch is `option` or
 # `case`; $ordinals lists the options, or the cases (not the `<else>`), that
@@ -839,7 +839,7 @@ reference-branches-hold-several = `{ $reference }`: { $what ->
 # written, with its `$`; $property the property and $lackingType the tag of a
 # component that lacks it, both as written. $container is the container's
 # name when $hasName is `true`, else its tag name. $branch is `option` or
-# `case` (a property after a repeat names nothing, `doenet-w0200`, D59). A
+# `case` (a property after a repeat names nothing, `doenet-w0200`, LISTS-2.3). A
 # name in only some options or cases is an error from outside
 # (`doenet-e0093`), so the message does not suggest reading one by name.
 
@@ -855,7 +855,7 @@ reference-property-partly-held = `{ $reference }`: a `<{ $lackingType }>` in { $
 # `<group name="g">` holding two points, `$r[1].x` after a repeat whose
 # template holds two (`$r.x` names nothing, `doenet-w0200`) (said as "each item holds 2"; authors are not
 # told of iterations as groups), `$s.x` after a pick that holds two, or `$cc.x` after
-# the case a `<conditionalContent>` shows, holding two (D41). A group holding
+# the case a `<conditionalContent>` shows, holding two (LISTS-1.3). A group holding
 # one component stands for it, and the property is that component's; with
 # several, the group is only a container, and the reference names nothing
 # there. The group's own settings (`$g.hide`) are not this.
@@ -886,7 +886,7 @@ reference-property-after-several =
 # `<sort>`, `<shuffle>`, `<repeat>`, a list operator, or a `<select>` or other
 # random chooser that picks several): it is the collection's own (`numItems`,
 # `hide`, `fixed`, `disabled`, and those the tag declares), never each item's
-# (D59), so `$pl.x` and `$r.P` name nothing. $reference is the reference as
+# (LISTS-2.3), so `$pl.x` and `$r.P` name nothing. $reference is the reference as
 # the author wrote it, with its `$`. $name is the name or property after the
 # collection, and $component the collection's tag, both as written. $kind is
 # `item` when $name is the name of one of the collection's items itself (a
@@ -1270,7 +1270,7 @@ action-target-not-one-value = { $container ->
 
 # The LaTeX of an `<m>`, `<me>` or `<men>` ($component) is read as math, as a
 # `<math>` around it reads it (`<math><m>…</m></math>`, or `$mm.math`), but it
-# isn't math that can be read (`\text{hi}`), so the math is a blank (D46).
+# isn't math that can be read (`\text{hi}`), so the math is a blank (LISTS-2.5).
 # $latex is the LaTeX as written. The tags stay in English.
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
@@ -1379,7 +1379,7 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   composite written in the value tag ($source, such as
 #   `<conditionalContent>`) that shows such a component, a $sourceType.
 # - `functionGivenNotValues`: a list given to a function (`$$f($cl)`, or an
-#   `<evaluate>`'s `input`), whose items are the arguments (D81), holding
+#   `<evaluate>`'s `input`), whose items are the arguments (LISTS-1.7), holding
 #   components that are not values a function takes, neither as themselves
 #   nor through what they stand in as ($itemType, their tag, such as
 #   `circle`, `content` for content such as `<p>`s, or `several` for an
@@ -1388,23 +1388,23 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   reaches into). The argument is a blank. $form is `list` for a list
 #   given so, `one` for a reference that is an argument by itself to one
 #   component that isn't a value (`$$f($c)` of a `<circle>`; `several` for
-#   a `<group>` of several, which isn't spread, D81 item 5), and `shown`
+#   a `<group>` of several, which isn't spread, LISTS-1.7), and `shown`
 #   for one to a `<conditionalContent>` or a chooser picking one, which can
 #   show such a component, or several components together: a `<group>` of
-#   several, or a case or option holding several (`$$f($cc)`, D81 item 5,
+#   several, or a case or option holding several (`$$f($cc)`, LISTS-1.7,
 #   LISTS-2.4). For several, the message says to collect the maths with a
 #   `<collect>` first.
 # - `listInMath`: a list in a `<math>` outside brackets (`<math>$l +
 #   1</math>`, a bare `<math>$l</math>`), as a reference ($form `reference`,
 #   $source as written, `$l`) or a tag written there ($form `tag`, $source
-#   the tag, `<sequence>`). A math is one value (D81); in brackets a list is
+#   the tag, `<sequence>`). A math is one value (LISTS-1.7); in brackets a list is
 #   its items, and a function takes them as its arguments.
 # - `mathInputBoundToList`: a plain `<mathInput>` bound to a list, which
 #   holds one math; `<mathInput list>` holds a list.
 # - `listInCoordinates`: a list as the coordinates of a `<point>` or
 #   `<vector>` (`<point>$l</point>`, `coords="$l"`), outside brackets, with
 #   $form and $source as for `listInMath`. The coordinates are one value (a
-#   tuple); in brackets a list is its items (D82), and `xs` takes a list
+#   tuple); in brackets a list is its items (LISTS-2.9), and `xs` takes a list
 #   (#2794).
 # $valueKind is `math` when what is not true or false is a math (a `<math>`,
 # or an expression holding one or a variable), else `number`.
@@ -1558,7 +1558,7 @@ text-ordered-against-number = { $isSectionNumber ->
 # stays in English.
 list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`,
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`,
 # written as text alone, is a list of maths, and its pieces here are all runs
 # of letters, at least one of several letters ($piece, such as `red`), which
 # math reads as a product of one-letter variables (r·e·d). Text was probably
@@ -1567,7 +1567,7 @@ list-brackets-unmatched = The brackets in the list of `<{ $componentType }>` don
 list-math-pieces-read-as-products = This `<list>` is a list of maths, so `{ $piece }` is read as a product of variables, one per letter. For a list of words, write `<list type="text">`.
 
 # A math written with a comma outside brackets (`1, 2`): a math is one value
-# (D81), so it can't hold several. Commas inside brackets (a tuple, an
+# (LISTS-1.7), so it can't hold several. Commas inside brackets (a tuple, an
 # interval, a set) are fine. $where says where the math is written:
 # - `list`: a `<math>` as a child of a list of maths or numbers ($component,
 #   the list's tag as written: `list`, `mathList`, `numberList`, …), where
@@ -1636,7 +1636,7 @@ list-math-child-with-commas = { $where ->
         }; for one value such as a tuple, put it in brackets.
     }
 
-# A `<list>`'s `type` names no type of list: an error here (D83; #3072 asks
+# A `<list>`'s `type` names no type of list: an error here (LISTS-2.8; #3072 asks
 # about other attributes' values). The `type` is ignored and the list's type is decided from
 # what it holds, as if no `type` were written. $type is what the author wrote,
 # and $allowed the keywords a list's type may be (the value types and
@@ -1651,7 +1651,7 @@ list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type
        *[none] {""}
     } It is ignored, and the list's type is decided from what it holds.
 
-# A hint, not an error (D46 part 1 item 5): a `<list>` with no `type`, written
+# A hint, not an error (LISTS-1.8): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
 # ($piece, such as `(1, 2)`); in a `<graph>`, a list of maths draws nothing.
 # Where the list sits never changes its type. `type="point"` and the tags
@@ -1706,7 +1706,7 @@ input-written-where-not-shown = { $copied ->
         }
     }
 
-# An info (D82): a list in brackets in a `<math>` is its items written
+# An info (LISTS-2.9): a list in brackets in a `<math>` is its items written
 # there, and the list ($reference, the reference as written, such as `$l`,
 # given when $hasReference is `yes`) has no items now, so `($l)`, `[$l]` or
 # `⟨$l⟩` holds nothing. There is no empty tuple, array or vector, so that is
@@ -1744,7 +1744,7 @@ list-text-entry-holds-comma = The entry `{ $entry }` of { $component ->
        *[other] this `<{ $component }>`
     } holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole.
 
-# An info (D81 item 3): a math is one value, so a `<mathInput>` refuses what
+# An info (LISTS-1.7): a math is one value, so a `<mathInput>` refuses what
 # the reader entered when it is a list, items separated by a comma outside
 # brackets (`1, 2`), as invalid input. It is an info while that is what is
 # entered. `<mathInput list>` takes a list; `<mathInput>` and `list` are
@@ -1960,7 +1960,7 @@ type-change-from-container = A `<{ $componentType }>` can't be made from `{ $sou
 # `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
 # or name, which would be an error too. To keep several, the message
 # suggests a `<list>` made from `$source`, since a list in a tag of one value
-# is a mismatch (D81), with the `type` of the tag for an `<intersection>`,
+# is a mismatch (LISTS-1.7), with the `type` of the tag for an `<intersection>`,
 # whose type the load can't read; only a case, option or iteration, or a `<group>`
 # ($sourceType `group`), whose components are content, not a list, is read
 # as one value by the tag holding it. `numToSelect`, `<else>`
@@ -2208,14 +2208,14 @@ children-invalid = { $rowOfTabular ->
        *[other] Invalid children for `<{ $componentType }>`: Found invalid children: { $children }
     }
 
-# An `<li>` written directly in a `<list>` (D46 part 1 item 4). A `<list>`
+# An `<li>` written directly in a `<list>` (LISTS-1.8). A `<list>`
 # holds values, objects or content; the items of a bulleted or numbered list
 # are written in a `<ul>` or `<ol>`. The `<li>` is left out. The
 # tags stay in English.
 list-item-in-list = An `<li>` isn't an item of a `<list>`, so it is left out. For a bulleted list, write `<ul>` in place of `<list>`, or `<ol>` for a numbered one.
 
 # A `<list>` with no `type` decides its type from its items when the document
-# loads (D46 part 1 item 2), but the type of one of them can't be read then,
+# loads (LISTS-1.8), but the type of one of them can't be read then,
 # so the list is read as a list of maths (the fallback). $kind is
 # `reference` when $item is a reference as written (`$r[1].inner[1].a`), or
 # `component` when $item is a tag name (`collect`). `type`, `<list>` and
@@ -3124,7 +3124,7 @@ copy-with-state-of-uri = `copyWithState` of `{ $uri }` carries nothing more than
 copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice inside this `copyWithState`, which keeps the choices it copies, so it does not change them. Use `copy` to make the choices again.
 
 # A `<sort>`, `<shuffle>` or `<list>` ($component) whose items are of more
-# than one type (LISTS-2.5, D41, D46). $first and $second are two of the items found, each
+# than one type (LISTS-2.5). $first and $second are two of the items found, each
 # described by a kind: "one", a component of the tag $first; "piece", the
 # text $firstPiece the author wrote, read as the tag $first; "group", a
 # `<group>` of $firstCount components; or "item", the items of the
@@ -3137,7 +3137,7 @@ copy-with-state-attribute-reaches-choice = `{ $attribute }` reaches a choice ins
 # one of them is text the author wrote and the other a number, math or text,
 # so that `type` (how to read the text) can make them one type; it can't
 # beside a `<p>`, a point, a boolean or a group. $wrap says how to make them
-# one type when one is content an author may take for a value (D46): `m`, an
+# one type when one is content an author may take for a value (LISTS-2.5): `m`, an
 # `<m>` ($mTag: `m`, `me` or `men`) beside a math, which a `<math>` around it
 # reads as math; `label`, a `<label>` beside a text, which a `<text>` around it
 # reads as text; `type`, for a `<list>` only, one of them a reference, $emptyRef
@@ -3169,7 +3169,7 @@ reorder-items-of-several-types = `<{ $component }>` takes items of one type, but
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of items with no value to
-# compare, with no `sortByProp` (LISTS-2.5, D46): content ($kind `content`, as a
+# compare, with no `sortByProp` (LISTS-2.5): content ($kind `content`, as a
 # `<p>`), or objects other than points and vectors ($kind `object`, as an
 # `<atom>` or a `<line>`). $item is the tag of the first item. $suggestText is
 # `yes` for content with a `text` property, which `sortByProp="text"` sorts by.
@@ -3357,9 +3357,8 @@ award-content-type-mix =
        *[true] `{ $reference }` gives a `{ $type }`, which is compared with the answer's `<{ $input }>`, which gives a `{ $inputType }`, so it can never earn credit. Compare a `{ $inputType }`, or use an input that gives a `{ $type }`.
     }
 
-# A list of maths in an award (D81 item 4), compared with the answer's
-# `<mathInput>`, which takes one value and refuses a list entered (D81 item
-# 3). $ownContent is `true` when the content is written directly in the
+# A list of maths in an award (ANSWERS-1.8), compared with the answer's
+# `<mathInput>`, which takes one value and refuses a list entered (LISTS-1.7). $ownContent is `true` when the content is written directly in the
 # `<answer>` and `false` when it is in an `<award>`. Tags stay in English.
 award-list-compared-with-one-value =
     { $ownContent ->
@@ -3421,7 +3420,7 @@ choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` w
 # written. Tags and attribute names stay in English.
 action-target-not-a-component = The `target` of this `<{ $component }>`, `{ $reference }`, names a property, not a component, so the action does nothing. Its `target` names the component to act on: remove the property.
 
-# The `for` of a `<repeat>` holds items of one type (REPEATS-2.1, D44), decided
+# The `for` of a `<repeat>` holds items of one type (REPEATS-2.1, LISTS-2.5), decided
 # at load. $reason is `mix` for items of more than one type, the first two
 # described as in `reorder-items-of-several-types` ($firstKind, $first,
 # $firstCount, $firstPiece and the same for $second); or `type` when the
@@ -3456,12 +3455,12 @@ repeat-for-items-of-several-types = { $reason ->
     }
 
 # A `<sort>` or `<sortIndices>` ($component) of an item holding several
-# components, which has nothing to be compared by (LISTS-2.5, D41). The item is
+# components, which has nothing to be compared by (LISTS-2.5). The item is
 # described by $itemKind: "group", a `<group>` of $itemCount components, or
 # "item", the items of the collection $item, each holding $itemCount
 # components. The message names what to write instead: a `<collect>` of the
 # components, of the tag $firstType of the first of them (a name after the
-# collection names nothing, D59); and, for a `<sort>`, a `<shuffle>`, which
+# collection names nothing, LISTS-2.3); and, for a `<sort>`, a `<shuffle>`, which
 # keeps them together.
 sort-item-of-several = { $itemKind ->
         [item] `<{ $component }>` can't compare the items of a `<{ $item }>`, each of { $itemCount } components. To sort their components, sort a `<collect>` of them (`<collect componentType="{ $firstType }" from="$r"/>` of a repeat `r`).

@@ -11,7 +11,7 @@ vi.mock("hyperformula");
  * The content of a `<point>` or `<vector>` beside `x`, `y` and `z`, read as
  * its value is, and drags of a vector made from a point or of one
  * dimension (Doenet/DoenetML#2737; VALUES-2.6, D67 decision 6, INTERACTION-1.6,
- * INTERACTION-1.1, DIAGNOSTICS-2.2, D82).
+ * INTERACTION-1.1, DIAGNOSTICS-2.2, LISTS-2.9).
  */
 describe("A point's or vector's content, as its value is @group4", async () => {
     async function load(doenetML: string) {
@@ -141,7 +141,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
         });
 
         it(
-            `<${componentType}> doesn't take an array as coordinates (D82)`,
+            `<${componentType}> doesn't take an array as coordinates (LISTS-2.9)`,
             { tags: principle("DIAGNOSTICS-2.2") },
             async () => {
                 const arrayMessage = (level: string) =>
@@ -382,7 +382,7 @@ describe("A point's or vector's content, as its value is @group4", async () => {
     <p name="p">$pl, $vl</p>
     `);
             // the vector list's blank entry is one coordinate, as the point
-            // list's is (each entry keeps its own dimension, D53 item 1)
+            // list's is (each entry keeps its own dimension, LISTS-2.2)
             expect(await text("p")).eq("＿, (1, 2), ＿, (1, 2)");
             expect(
                 (await sv("l")).endpoints.map((e: any) =>

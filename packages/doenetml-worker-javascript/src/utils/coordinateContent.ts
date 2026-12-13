@@ -118,7 +118,7 @@ export function nonTupleContentDimensions(children: any[]): number | undefined {
 /**
  * What `text` holds between `open` and `close`, when the whole of it is one
  * group in those brackets: `⟨5,6⟩`, but not `⟨1,2⟩+⟨3,4⟩`. Any closer
- * closes any opener, as in LISTS-1.6 (D53 item 2).
+ * closes any opener, as in LISTS-1.6.
  */
 function innerOfOneBracketGroup(
     text: string,
@@ -186,7 +186,7 @@ export function contentAttributes({
  * and `level`, `info` when the content can change and `warning` when the
  * DoenetML decides it:
  * - an array (`[5, 6]`), a set (`{5, 6}`) or an interval (`(5, 6]`),
- *   which isn't coordinates (D82: `( )` make a tuple and `⟨ ⟩` a vector):
+ *   which isn't coordinates (LISTS-2.9: `( )` make a tuple and `⟨ ⟩` a vector):
  *   its coordinate is blank, with `doenet-i0053` (`notCoordinatesKind`);
  * - with `sizeFromValue`, content of as few coordinates as `x`, `y` and
  *   `z` override entirely (`<point x="3">$ml[$i]</point>` while the entry
@@ -268,7 +268,7 @@ export function contentDiagnosticsFromValue({
 
 /**
  * What `value`, what a point's or vector's content or `coords` gives, is
- * when it isn't coordinates (D82: `[ ]` make an array, `{ }` a set, `( ]`
+ * when it isn't coordinates (LISTS-2.9: `[ ]` make an array, `{ }` a set, `( ]`
  * or `[ )` an interval, while `( )` make a tuple and `⟨ ⟩` a vector):
  * `array`, `set` or `interval`, or `undefined` for anything else. The
  * coordinate it gives is blank (`＿`), with `doenet-i0053`

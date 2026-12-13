@@ -3418,7 +3418,7 @@ describe("Sectioning tag tests @group3", async () => {
 <conditionalContent name="cc" condition="$s.sectionNumber = 1"><p/></conditionalContent>`,
                     "$s.sectionNumber",
                 ],
-                // (was `$r.numIterations`, which names nothing since D59: a
+                // (was `$r.numIterations`, which names nothing since LISTS-2.3: a
                 // property after a repeat is its own)
                 [
                     `$r.numItems<section name="s"><p name="p">hi</p></section>

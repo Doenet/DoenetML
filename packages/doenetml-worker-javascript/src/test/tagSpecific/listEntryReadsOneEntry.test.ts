@@ -192,9 +192,8 @@ describe("An entry reading another entry of its own list @group4", async () => {
 });
 
 /**
- * A name or property after an index into a list is the entry's own (D59,
- * LISTS-2.3): `$g[2].list` is what `.list` gives of the entry written alone
- * (Doenet/DoenetML#2684).
+ * A name or property after an index into a list is the entry's own (LISTS-2.3):
+ * `$g[2].list` is what `.list` gives of the entry written alone (#2684).
  */
 describe("An array property after an index into a list @group4", async () => {
     it(
@@ -516,7 +515,7 @@ describe("Entries counted at load, and lists holding a list @group4", async () =
 });
 
 /**
- * A math whose value is a list is merged into the list (D46.9), so a
+ * A math whose value is a list is merged into the list (LISTS-1.7), so a
  * `<math>` among the children may be several entries. The list places an
  * entry by the counts of the children before it, read from how each is
  * written where that says it, not from their values (D79 at run time,
@@ -625,7 +624,7 @@ describe("A list placing an entry by the counts of the children before it @group
     // A math is one value, so a math whose value is a list (`2, 3`) is one
     // entry, never merged into several (option D), and a value written to
     // that entry goes to the math whole.
-    // (A written `<math>` can't hold a list, `doenet-e0098`, D81: a math
+    // (A written `<math>` can't hold a list, `doenet-e0098`, LISTS-1.7: a math
     // whose value is a list is computed, here by an operator, which takes
     // no write.)
     it("a math whose value is a list is one entry, among other children", async () => {
@@ -664,7 +663,7 @@ describe("A list placing an entry by the counts of the children before it @group
             core,
         });
         // a plain `<mathInput>` takes one value, so a list typed in it is
-        // refused (D81 item 3): the input is blank, one entry still
+        // refused (LISTS-1.7): the input is blank, one entry still
         expect(await texts()).eqls({ p: "1, ＿, 6", q: "6", n: "3" });
     });
 });

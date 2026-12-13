@@ -45,7 +45,7 @@
  *
  * **A `<mathInput list>` target** (also through a wrapper of one, or its
  * `value`) is one value, a math, but `newValue` is what is typed into it
- * (INTERACTION-1.7), a list whose commas separate items (D81 item 3). When every
+ * (INTERACTION-1.7), a list whose commas separate items (LISTS-1.7). When every
  * target is one, the `<updateValue>` is marked
  * (`doenetAttributes.newValueKeepsCommas`), and a comma in `newValue` is not
  * the error it is in a math (`mathCommasAtLoad`).
@@ -54,7 +54,7 @@
  *
  * - a written `type` that disagrees with the target's, or names no type
  *   (`doenet-e0096`): the target's is used. A number and a math agree, as
- *   integer, number and math are one type (D44 decision 3), and the
+ *   integer, number and math are one type (LISTS-2.5), and the
  *   target's is used.
  * - `newValue="true"` (or `false`) on a target read as a number or a math
  *   (`doenet-w0203`, ACTIONS-1.3): a type mix (D47), a blank.
@@ -501,7 +501,7 @@ export function decideUpdateValueTypesAtLoad({
                 componentInfoObjects,
             })
         ) {
-            // a property of the wrapper's own (`$g.hide`, D59)
+            // a property of the wrapper's own (`$g.hide`, LISTS-2.3)
             return propertyAsTarget(tag, composite, path);
         }
         // Each wrapper of one component an index into it, or the wrapper
@@ -684,7 +684,7 @@ export function decideUpdateValueTypesAtLoad({
 
         // A `<mathInput list>` target (also through a wrapper of one, or
         // its `value`): `newValue` is what is typed into it (INTERACTION-1.7), a
-        // list whose commas separate items (D81 item 3), so its commas are
+        // list whose commas separate items (LISTS-1.7), so its commas are
         // kept (`mathCommasAtLoad`). Only when every target is one.
         if (found.every((f) => f.listInput)) {
             update.doenetAttributes = {
@@ -698,7 +698,7 @@ export function decideUpdateValueTypesAtLoad({
             sources,
         );
 
-        // A number and a math are one type (D44 decision 3): `newValue` is
+        // A number and a math are one type (LISTS-2.5): `newValue` is
         // a number only when every target is one.
         const types = new Set(found.map(({ type }) => type));
         if (types.has("math") && types.has("number")) {

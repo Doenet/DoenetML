@@ -603,7 +603,7 @@ describe("TextList tag tests @group3", async () => {
                 name: "tl2",
                 texts: ["4", "1", "2", "3", "5", "1", "2", "3"],
                 pName: "p2",
-                // the hidden child is not drawn, but keeps its place (D29)
+                // the hidden child is not drawn, but keeps its place (LISTS-1.5)
                 // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "4, 1, 2, 3",
             });
@@ -687,7 +687,7 @@ describe("TextList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
         ).eq("banana");
-        // A list's text is not a property of its own (D59): `$tl.text` names
+        // A list's text is not a property of its own (LISTS-2.3): `$tl.text` names
         // nothing.
         expect(
             stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,

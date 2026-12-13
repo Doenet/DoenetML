@@ -28,12 +28,12 @@ import {
 export default class RepeatForSequence extends CompositeComponent {
     static componentType = "repeatForSequence";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     // Its replacements are a list, whatever its `asList`, which says only
     // how they are shown: in a `<math>` its iterations are separate entries
-    // (D82, LISTS-1.1).
+    // (LISTS-2.9, LISTS-1.1).
     static replacementsAreAList = true;
 
     static componentDocs = {
@@ -284,7 +284,7 @@ export default class RepeatForSequence extends CompositeComponent {
             },
         };
 
-        // The number of items, its iterations (LISTS-2.3, D41 decision 2).
+        // The number of items, its iterations (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numIterates",
             count: (numIterates) => numIterates ?? 0,

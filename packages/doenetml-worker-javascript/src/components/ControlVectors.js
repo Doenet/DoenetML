@@ -4,7 +4,7 @@ export default class ControlVectors extends VectorListComponent {
     static componentType = "controlVectors";
 
     // The control vectors of one point of a `<curve>`, not a collection
-    // D41 names: its `direction` and `pointNumber` stay properties
+    // LISTS-1.3 names: its `direction` and `pointNumber` stay properties
     // (`bindValueTo="$cv.direction"`).
     static attributesAreProperties = true;
 

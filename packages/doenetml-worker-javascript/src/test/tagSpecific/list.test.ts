@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * `<list>`, the one tag for a list (D46 part 1): its entry type is decided at
+ * `<list>`, the one tag for a list (LISTS-1.8): its entry type is decided at
  * load, and it is made the typed list of that type, so each behavior of the
  * typed lists is checked written as `<list>`.
  */
@@ -315,7 +315,7 @@ describe("list tag tests @group3", async () => {
 
     // An invalid attribute value is an error here (#3072 asks about the others). The list still decides
     // its type from what it holds. (An object tag, as `line`, is a type,
-    // D83: `listTypeNames.test.ts`.)
+    // LISTS-2.8: `listTypeNames.test.ts`.)
     it("a type in another case is applied with a warning, one naming no type is an error and ignored", async () => {
         const { component, textOf, diagnostics } = await load(`
     <list name="l1" type="Text">a b</list>
@@ -613,7 +613,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("q")).eq("rest");
     });
 
-    // A math is one value everywhere (D81 item 1, #2709 item 1): a `<math>`
+    // A math is one value everywhere (LISTS-1.7, #2709 item 1): a `<math>`
     // written with commas outside a list is the error too. A list's own text
     // is split at its commas.
     it("a math written with commas outside a list is an error too; a list's own text is not", async () => {
@@ -675,13 +675,13 @@ describe("list tag tests @group3", async () => {
             core,
         });
         // a plain `<mathInput>` takes one value, so a list typed in it is
-        // refused (D81 item 3): the input is blank
+        // refused (LISTS-1.7): the input is blank
         expect(await textOf("n")).eq("3");
         expect(await textOf("p3")).eq("＿");
         expect(await textOf("p")).eq("1, 2, 3, ＿");
     });
 
-    // D46 part 1 item 12: every `<list>` takes `asList`. Its default is set
+    // LISTS-1.8: every `<list>` takes `asList`. Its default is set
     // by kind: commas between inline items, none for content. Written
     // `false`, a list of values shows its entries one after another, as a
     // `<group>` does; the typed tags take it too.
@@ -713,7 +713,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p9")).eq("12, 34");
     });
 
-    // D81: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
+    // LISTS-1.7: `$$f($l)` of a real list (a `<list>` or a typed list) gives its
     // items as the arguments, as `<evaluate input="$l">` reads them. A math
     // holding a list (computed: a written one is `doenet-e0098`) is one
     // argument (a math is one value).
@@ -756,8 +756,8 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("g4")).eq("9");
     });
 
-    // D81 for a property: one holding several values (`$P.xs`) is a list
-    // (D46 part 1 item 3), so its items are the arguments, wherever it is
+    // LISTS-1.7 for a property: one holding several values (`$P.xs`) is a list
+    // (LISTS-1.8), so its items are the arguments, wherever it is
     // among them. A property of one value (`$P.x`, `$P.xs[1]`) is one.
     it("a property holding a list given to a function call gives its items as the arguments", async () => {
         const { textOf, diagnostics } = await load(`
@@ -791,7 +791,7 @@ describe("list tag tests @group3", async () => {
         expect(await textOf("p9")).eq("＿");
     });
 
-    // D81 for what else is many things (LISTS-1.3): a sequence, a collect, a
+    // LISTS-1.7 for what else is many things (LISTS-1.3): a sequence, a collect, a
     // sort, a shuffle, a repeat and a chooser of several are lists, so their
     // items are the arguments. A group is a wrapper (LISTS-2.4), one argument.
     it(

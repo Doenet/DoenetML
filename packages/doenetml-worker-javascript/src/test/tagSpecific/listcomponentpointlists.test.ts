@@ -133,12 +133,12 @@ describe("Point and vector lists as list components @group4", async () => {
                 ]),
             ).eqls({
                 ppl: "(1, 2), (3, 4), (5, 6)",
-                // in brackets, a list is its items (D82)
+                // in brackets, a list is its items (LISTS-2.9)
                 mpl: "((1, 2), (3, 4), (5, 6))",
                 ppl2: "(1, 2), (3, 4), (5, 6), (7, 8)",
                 pentry: "(3, 4) 3 6",
-                // `$pl.x` was each entry's x (D41); a property after a list is
-                // its own (D59), so it names nothing (`doenet-w0200`)
+                // `$pl.x` was each entry's x (LISTS-1.3); a property after a list is
+                // its own (LISTS-2.3), so it names nothing (`doenet-w0200`)
                 pprops: "＿; 1, 2, 3, 4, 5, 6; 3; 4",
                 pcoords: "(1, 2)",
                 pmax: "(1, 2), (3, 4)",
@@ -681,8 +681,7 @@ describe("Point and vector lists as list components @group4", async () => {
         },
     );
 
-    // A point keeps its own dimension beside points of another (D53 item
-    // 1), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
+    // A point keeps its own dimension beside points of another (LISTS-2.2), as it does in a `<repeat>` or `<sort>` of them; a coordinate it
     // does not have is 0 only in the list's `points`, which a polygon reads.
     it("points keep their own dimensions; the list's is the largest", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -802,7 +801,7 @@ describe("Point and vector lists as list components @group4", async () => {
             const rendererState = (core as any).core.rendererInstructionBuilder
                 .rendererState;
             // The hidden entry is drawn neither by the list nor by a reference
-            // to it, which keeps an entry's own `hide` (D29).
+            // to it, which keeps an entry's own `hide` (LISTS-1.5).
             for (const graph of ["g", "g2"]) {
                 const drawn = await drawnIn(core, resolvePathToNodeIdx, graph);
                 expect(drawn.map((child: any) => child.coords)).eqls([
@@ -1644,8 +1643,7 @@ describe("Point and vector lists as list components @group4", async () => {
 
         // a coordinate of the head keeps the tail; one of the tail keeps the
         // displacement; the magnitude scales the displacement. A
-        // two-dimensional entry beside one in three keeps its own two (D53
-        // item 1): its tail and head have two coordinates
+        // two-dimensional entry beside one in three keeps its own two (LISTS-2.2): its tail and head have two coordinates
         expect(await write("headX1", "9")).eqls({
             first: "(0, 0) (9, 4)",
             second: "(1, 1) (4, 5); (1, 1) (4, 5)",
@@ -1772,7 +1770,7 @@ describe("Point and vector lists as list components @group4", async () => {
                 // An index into the coordinates of an entry selects an entry of
                 // that math, as `$P.coords[1]` does (D80; it named nothing,
                 // #2413). After the list (`$pl.coords[1]`) it names nothing: a
-                // property after a list is its own (D59).
+                // property after a list is its own (LISTS-2.3).
                 coords: "3; ＿",
             });
 

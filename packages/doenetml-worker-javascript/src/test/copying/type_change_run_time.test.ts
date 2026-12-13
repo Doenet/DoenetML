@@ -710,7 +710,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><integer extend="$cc"/></p>
 `);
         // An `<integer>` is a `<number>`, so both hold numbers only.
-        // Integer, number and math are one type (D44 decision 3, #2781
+        // Integer, number and math are one type (LISTS-2.5, #2781
         // decision 2), so an `<integer>` is made from either, as from one
         // `<number>`: rounded.
         expect(await d.texts(["p1", "p2", "p3"])).eqls({
@@ -1101,7 +1101,7 @@ describe("A reference written as a tag of a composite is decided when the docume
 <p name="p3"><math extend="$t.go"/></p>
 `);
         // A `<math>` and a `<number>` of one name are one type, as
-        // collections of them are (D44 decision 3, #2781 decision 2)
+        // collections of them are (LISTS-2.5, #2781 decision 2)
         expect(d.newDiagnostics()).eqls([]);
         expect(d.errors()).eqls([]);
         expect(await d.texts(["p1", "p2", "p3"])).eqls({

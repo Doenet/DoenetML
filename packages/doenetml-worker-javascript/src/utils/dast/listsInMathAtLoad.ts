@@ -1,6 +1,6 @@
 /**
- * A math is one value; several values are a `<list>` (D81). So a list in a
- * `<math>` is a type mismatch (D47, D81 item 5), the blank with
+ * A math is one value; several values are a `<list>` (LISTS-1.7). So a list in a
+ * `<math>` is a type mismatch (D47, LISTS-1.7), the blank with
  * `doenet-w0203` (VALUES-1.2), unless it stands as an item of brackets or is given
  * to a function:
  *
@@ -10,13 +10,13 @@
  *   (TYPES-2.1), so this is decided from the tag, when the document loads;
  * - so is a list written in the math (`<math><sequence length="1"/> +
  *   1</math>`, a `<list>` inside a `<math>`);
- * - a list that is an item of brackets is its items written there (D82):
- *   `($l)`, `[$l]`, `{$l, 7}`, `⟨$l⟩` (D82, amended), also inside an
+ * - a list that is an item of brackets is its items written there (LISTS-2.9):
+ *   `($l)`, `[$l]`, `{$l, 7}`, `⟨$l⟩` (LISTS-2.9, amended), also inside an
  *   operator (`($l) + 1`); between
  *   the bracket (or a comma inside it) before it and the bracket (or a
  *   comma) after it, nothing but white space;
  * - a list given to a function (`$$f($l)`) spreads its items into the
- *   arguments (D81 item 5); that is an `<evaluate>`, not a child of the
+ *   arguments (LISTS-1.7); that is an `<evaluate>`, not a child of the
  *   math, so it is not judged here (`listArgumentsAtLoad.ts`).
  *
  * A list here is what the description of a collection calls one
@@ -61,7 +61,7 @@ const LIST_INPUT_TYPES = new Set([LIST_INPUT]);
 
 /**
  * A character that opens brackets, or closes them; angle brackets too
- * (D82, amended December 2026), written `⟨ ⟩` or `\langle \rangle`.
+ * (LISTS-2.9, amended December 2026), written `⟨ ⟩` or `\langle \rangle`.
  */
 const OPENING = new Set(["(", "[", "{", "⟨"]);
 const CLOSING = new Set([")", "]", "}", "⟩"]);
@@ -70,7 +70,7 @@ const CLOSING = new Set([")", "]", "}", "⟩"]);
  * Whether `content`, the children of a math or of an award as written, has
  * a comma outside every bracket (`1, 2`, `x=1, y=2`, `(1,2), 3`; not
  * `(1, 2)`, `[1, 2)` or `f(1, 2)`): what reads as several values, a list
- * (D81). A component counts as one piece; `latex` reads the text as LaTeX
+ * (LISTS-1.7). A component counts as one piece; `latex` reads the text as LaTeX
  * (`piecesOf`).
  */
 export function hasCommaOutsideBrackets(

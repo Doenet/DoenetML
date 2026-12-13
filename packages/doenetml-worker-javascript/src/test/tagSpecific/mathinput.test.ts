@@ -10473,7 +10473,7 @@ describe("MathInput tag tests @group2", async () => {
                 .tree,
         ).eq(12345);
         // a comma left in is a list, which a plain `<mathInput>` refuses
-        // (D81 item 3)
+        // (LISTS-1.7)
         expect(
             stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
                 .tree,
@@ -12363,7 +12363,7 @@ describe("MathInput tag tests @group2", async () => {
         await check_items(math, i);
 
         // a plain `<mathInput>` takes one value, so a list (`p,q`) is
-        // refused (D81 item 3), and the value stays
+        // refused (LISTS-1.7), and the value stays
         await updateMathInputValue({
             latex: "p,q",
             componentIdx: await resolvePathToNodeIdx("mi"),

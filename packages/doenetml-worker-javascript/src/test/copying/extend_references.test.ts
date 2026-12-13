@@ -4871,7 +4871,7 @@ describe("Extend and references tests @group2", async () => {
                     true,
                 );
 
-                // A property after the point list is the list's own (D59), so
+                // A property after the point list is the list's own (LISTS-2.3), so
                 // a point's property after it names nothing, a blank (it was
                 // each point's): `$pl.coords`, `$pl.x`, `$pl.y`, `$pl.xs[1]`, …
                 for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) {
@@ -4970,7 +4970,7 @@ describe("Extend and references tests @group2", async () => {
                         .stateValues.text,
                 ).eq(`＿`);
 
-                // A property after the points of `l` is the list's own (D59),
+                // A property after the points of `l` is the list's own (LISTS-2.3),
                 // so a point's property after it names nothing, as does what
                 // follows it: `$l.points.coords.latex`, `$l.points.x.latex`, …
                 for (const name of [
@@ -6068,10 +6068,10 @@ describe("Extend and references tests @group2", async () => {
         ).eqls([
             ["doenet-w0188", "$grp.ma"],
             // A property after a group of several names nothing, and the
-            // warning names a child that has it (D41 decision 3).
+            // warning names a child that has it (LISTS-2.4).
             ["doenet-w0193", "$grp.ma.x"],
         ]);
-        // `fixed` is a setting of the group itself (D41 decision 3, LISTS-2.3):
+        // `fixed` is a setting of the group itself (LISTS-2.4, LISTS-2.3):
         // was each child's, `falsetruefalsefalsefalse`.
         expect(
             stateVariables[await resolvePathToNodeIdx("p13")].stateValues.text,

@@ -14,7 +14,7 @@ pub enum Error {
     /// The source uses a tag (or `<division type>`) this core has no component for.
     #[error("unsupported tag <{0}>")]
     UnsupportedTag(String),
-    /// A typed list's tag, which `<list>` replaced (D46 part 1, item 6).
+    /// A typed list's tag, which `<list>` replaced (LISTS-1.8).
     #[error("<{tag}> is no longer a tag: write {written}")]
     RetiredListTag {
         /// The tag as written.
@@ -189,13 +189,13 @@ pub enum Error {
     #[error("unsupported: {0}")]
     Unsupported(String),
     /// A `<math>` written in a list with a comma outside brackets
-    /// (`doenet-e0098`): a math is one value (D81).
+    /// (`doenet-e0098`): a math is one value (LISTS-1.7).
     #[error(
         "A `<math>` is one value, and each `<math>` in a `<list>` is one entry, so it can't hold several values separated by commas. Write the items in the `<list>` itself, as `<list>{0}</list>`."
     )]
     MathListInList(String),
     /// A comma outside brackets in a type's one math value, its content or
-    /// an attribute (`doenet-e0098`, D81): the message says what to write
+    /// an attribute (`doenet-e0098`, LISTS-1.7): the message says what to write
     /// instead (`one_value::comma_message`).
     #[error("{0}")]
     MathCommas(String),

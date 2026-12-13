@@ -3169,7 +3169,7 @@ export default class Vector extends GraphicalComponent {
                     // entry of a `<vectorList>`, `$vl[1]`) is written the
                     // value as given, which the value's source judges: an
                     // entry of a vector list shows the list's dimension, but
-                    // its source keeps its own (D53 item 1), as a 2D
+                    // its source keeps its own (LISTS-2.2), as a 2D
                     // `<vector>` beside a 3D one does.
                     if (
                         (await stateValues.displacementShadow) !== null &&

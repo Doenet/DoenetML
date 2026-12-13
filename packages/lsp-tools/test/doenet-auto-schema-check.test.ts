@@ -750,7 +750,7 @@ describe("AutoCompleter", () => {
         expect(diagnostic.data).toEqual({
             args: { type: "banana", allowed, suggestion: "none" },
         });
-        // `integer` suggests `number`, a content tag `content` (D83)
+        // `integer` suggests `number`, a content tag `content` (LISTS-2.8)
         expect(await violations(`<list type="integer">1</list>`)).toEqual([
             [
                 "doenet-e0099",
