@@ -14,6 +14,7 @@
  * through the precompute pass on `AutoCompleter`.
  */
 import { describe, expect, it } from "vitest";
+import { principle } from "./principle";
 import { DoenetSourceObject } from "../src/doenet-source-object";
 import { AutoCompleter, RustResolverAdapter } from "../src";
 import type { ResolverCore } from "../src";
@@ -106,21 +107,25 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
     "per-instance <module> attribute validation (#1154)",
     () => {
         describe("validation: copy/extend resolves to a <module> with <moduleAttributes>", () => {
-            it("declared attribute names do not warn", async () => {
-                // Canonical docs example shape from
-                // packages/docs-nextra/content/reference/module.mdx:20-62.
-                const source = `<setup><module name="drawBalloon"><moduleAttributes><point name="center">(0,0)</point><number name="color">2</number><number name="radius">4</number></moduleAttributes></module></setup>
+            it(
+                "declared attribute names do not warn",
+                { tags: principle("EDITOR-2.2") },
+                async () => {
+                    // Canonical docs example shape from
+                    // packages/docs-nextra/content/reference/module.mdx:20-62.
+                    const source = `<setup><module name="drawBalloon"><moduleAttributes><point name="center">(0,0)</point><number name="color">2</number><number name="radius">4</number></moduleAttributes></module></setup>
 <module copy="$drawBalloon" center="(-5,0)" color="1" radius="3" />`;
-                expect(await moduleAttrDiagnostics(source, "center")).toEqual(
-                    [],
-                );
-                expect(await moduleAttrDiagnostics(source, "color")).toEqual(
-                    [],
-                );
-                expect(await moduleAttrDiagnostics(source, "radius")).toEqual(
-                    [],
-                );
-            });
+                    expect(
+                        await moduleAttrDiagnostics(source, "center"),
+                    ).toEqual([]);
+                    expect(
+                        await moduleAttrDiagnostics(source, "color"),
+                    ).toEqual([]);
+                    expect(
+                        await moduleAttrDiagnostics(source, "radius"),
+                    ).toEqual([]);
+                },
+            );
 
             it('issue #1375: <math> attribute declared in <moduleAttributes> does not warn (ans="57")', async () => {
                 // Exact DoenetML from the bug report.  VSCode was flagging
@@ -138,13 +143,17 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
                 expect(await moduleAttrDiagnostics(source, "ans")).toEqual([]);
             });
 
-            it("undeclared attribute still warns", async () => {
-                const source = `<setup><module name="m"><moduleAttributes><text name="declared">x</text></moduleAttributes></module></setup>
+            it(
+                "undeclared attribute still warns",
+                { tags: principle("EDITOR-2.2") },
+                async () => {
+                    const source = `<setup><module name="m"><moduleAttributes><text name="declared">x</text></moduleAttributes></module></setup>
 <module copy="$m" undeclared="x" />`;
-                expect(
-                    await moduleAttrDiagnostics(source, "undeclared"),
-                ).toHaveLength(1);
-            });
+                    expect(
+                        await moduleAttrDiagnostics(source, "undeclared"),
+                    ).toHaveLength(1);
+                },
+            );
 
             it("canonical <module> attributes (name, hide) still accepted", async () => {
                 const source = `<setup><module name="m"><moduleAttributes><text name="t">x</text></moduleAttributes></module></setup>
@@ -542,40 +551,46 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
         });
 
         describe("completion: attribute-name dropdown for <module copy=...>", () => {
-            it("offers declared names alongside canonical ones, with component-type-tagged descriptions", async () => {
-                // Cursor right after the space inside the open tag — the
-                // attribute-name completion branch fires here.
-                const source = `<setup><module name="m"><moduleAttributes><point name="center">(0,0)</point><number name="color">2</number></moduleAttributes></module></setup>
+            it(
+                "offers declared names alongside canonical ones, with component-type-tagged descriptions",
+                { tags: principle("EDITOR-2.1") },
+                async () => {
+                    // Cursor right after the space inside the open tag — the
+                    // attribute-name completion branch fires here.
+                    const source = `<setup><module name="m"><moduleAttributes><point name="center">(0,0)</point><number name="color">2</number></moduleAttributes></module></setup>
 <module copy="$m" `;
-                const { completer } = await buildCompleter(source);
-                const items = await completer.getCompletionItems(source.length);
-                const enumItems = items.filter(
-                    (i) => i.kind === CompletionItemKind.Enum,
-                );
-                const labels = enumItems.map((i) => i.label);
-                // Author-declared names.
-                expect(labels).toContain("center");
-                expect(labels).toContain("color");
-                // Canonical <module> attributes still present.
-                expect(labels).toContain("name");
-                expect(labels).toContain("hide");
-                // The synthesized descriptions surface the declared child's
-                // component type so the dropdown documentation shows
-                // `<point>` vs `<number>` (issue #1189). The LSP wraps
-                // descriptions in a MarkupContent payload at this layer.
-                const docFor = (label: string): string | undefined => {
-                    const item = enumItems.find((i) => i.label === label);
-                    const doc = item?.documentation;
-                    if (typeof doc === "string") return doc;
-                    return doc?.value;
-                };
-                expect(docFor("center")).toBe(
-                    "Author-declared module attribute (`<point>`)",
-                );
-                expect(docFor("color")).toBe(
-                    "Author-declared module attribute (`<number>`)",
-                );
-            });
+                    const { completer } = await buildCompleter(source);
+                    const items = await completer.getCompletionItems(
+                        source.length,
+                    );
+                    const enumItems = items.filter(
+                        (i) => i.kind === CompletionItemKind.Enum,
+                    );
+                    const labels = enumItems.map((i) => i.label);
+                    // Author-declared names.
+                    expect(labels).toContain("center");
+                    expect(labels).toContain("color");
+                    // Canonical <module> attributes still present.
+                    expect(labels).toContain("name");
+                    expect(labels).toContain("hide");
+                    // The synthesized descriptions surface the declared child's
+                    // component type so the dropdown documentation shows
+                    // `<point>` vs `<number>` (issue #1189). The LSP wraps
+                    // descriptions in a MarkupContent payload at this layer.
+                    const docFor = (label: string): string | undefined => {
+                        const item = enumItems.find((i) => i.label === label);
+                        const doc = item?.documentation;
+                        if (typeof doc === "string") return doc;
+                        return doc?.value;
+                    };
+                    expect(docFor("center")).toBe(
+                        "Author-declared module attribute (`<point>`)",
+                    );
+                    expect(docFor("color")).toBe(
+                        "Author-declared module attribute (`<number>`)",
+                    );
+                },
+            );
 
             it("without copy=, only canonical attributes are offered", async () => {
                 const source = `<setup><module name="m"><moduleAttributes><text name="item">x</text></moduleAttributes></module></setup>
@@ -589,45 +604,55 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
                 expect(labels).toContain("name");
             });
 
-            it("offers no declared names when the reference doesn't resolve", async () => {
-                const source = `<module copy="$missing" `;
-                const { completer } = await buildCompleter(source);
-                const items = await completer.getCompletionItems(source.length);
-                const labels = items
-                    .filter((i) => i.kind === CompletionItemKind.Enum)
-                    .map((i) => i.label);
-                // Canonical still there, no synthesized entries.
-                expect(labels).toContain("name");
-                // The descriptor we synthesize on declared entries would be
-                // absent — assert any label isn't a leftover from a stale
-                // augmentation by spot-checking a sentinel name we never
-                // declared anywhere.
-                expect(labels).not.toContain("balloonShape");
-            });
+            it(
+                "offers no declared names when the reference doesn't resolve",
+                { tags: principle("EDITOR-2.1") },
+                async () => {
+                    const source = `<module copy="$missing" `;
+                    const { completer } = await buildCompleter(source);
+                    const items = await completer.getCompletionItems(
+                        source.length,
+                    );
+                    const labels = items
+                        .filter((i) => i.kind === CompletionItemKind.Enum)
+                        .map((i) => i.label);
+                    // Canonical still there, no synthesized entries.
+                    expect(labels).toContain("name");
+                    // The descriptor we synthesize on declared entries would be
+                    // absent — assert any label isn't a leftover from a stale
+                    // augmentation by spot-checking a sentinel name we never
+                    // declared anywhere.
+                    expect(labels).not.toContain("balloonShape");
+                },
+            );
         });
 
         describe("context-help on declared attributes", () => {
-            it("returns an attribute help payload tagged with the declared component type", async () => {
-                // Reproduces the user-reported follow-up: the cursor is
-                // inside the `n` attribute on the copy site; the help
-                // panel previously returned NONE because `helpForAttribute`
-                // only consulted the canonical/alias schema entry.  The
-                // surfaced description now includes the declared child's
-                // component type (issue #1189).
-                const source = `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes></module>
+            it(
+                "returns an attribute help payload tagged with the declared component type",
+                { tags: principle("EDITOR-2.3") },
+                async () => {
+                    // Reproduces the user-reported follow-up: the cursor is
+                    // inside the `n` attribute on the copy site; the help
+                    // panel previously returned NONE because `helpForAttribute`
+                    // only consulted the canonical/alias schema entry.  The
+                    // surfaced description now includes the declared child's
+                    // component type (issue #1189).
+                    const source = `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes></module>
 <module copy="$m" n="3" />`;
-                const { completer } = await buildCompleter(source);
-                // Offset inside the `n` attribute name on the copy site.
-                const offset = source.indexOf('n="3"');
-                const help = await computeContextHelp(completer, offset);
-                expect(help.kind).toBe("attribute");
-                if (help.kind !== "attribute") return;
-                expect(help.elementName).toBe("module");
-                expect(help.attributeName.toLowerCase()).toBe("n");
-                expect(help.description).toBe(
-                    "Author-declared module attribute (`<number>`)",
-                );
-            });
+                    const { completer } = await buildCompleter(source);
+                    // Offset inside the `n` attribute name on the copy site.
+                    const offset = source.indexOf('n="3"');
+                    const help = await computeContextHelp(completer, offset);
+                    expect(help.kind).toBe("attribute");
+                    if (help.kind !== "attribute") return;
+                    expect(help.elementName).toBe("module");
+                    expect(help.attributeName.toLowerCase()).toBe("n");
+                    expect(help.description).toBe(
+                        "Author-declared module attribute (`<number>`)",
+                    );
+                },
+            );
 
             it("surfaces a different component type for a different declared child element", async () => {
                 // Sibling assertion to the `<number>` case above: the
@@ -647,21 +672,25 @@ async function moduleAttrDiagnostics(source: string, attrName: string) {
                 );
             });
 
-            it("surfaces the declared default value via the help payload's `defaultValue` field", async () => {
-                // The declaring `<point name="p">(3,4)</point>` makes `(3,4)`
-                // the runtime default when an instance omits `p=`.  Surface
-                // it on the synthesized SchemaAttribute's `defaultValue` so
-                // the panel's existing "Default:" row picks it up — no
-                // renderer changes needed (#1189 base-default extension).
-                const source = `<module name="m"><moduleAttributes><point name="p">(3,4)</point></moduleAttributes></module>
+            it(
+                "surfaces the declared default value via the help payload's `defaultValue` field",
+                { tags: principle("EDITOR-2.3") },
+                async () => {
+                    // The declaring `<point name="p">(3,4)</point>` makes `(3,4)`
+                    // the runtime default when an instance omits `p=`.  Surface
+                    // it on the synthesized SchemaAttribute's `defaultValue` so
+                    // the panel's existing "Default:" row picks it up — no
+                    // renderer changes needed (#1189 base-default extension).
+                    const source = `<module name="m"><moduleAttributes><point name="p">(3,4)</point></moduleAttributes></module>
 <module copy="$m" p="(1,1)" />`;
-                const { completer } = await buildCompleter(source);
-                const offset = source.indexOf('p="(1,1)"');
-                const help = await computeContextHelp(completer, offset);
-                expect(help.kind).toBe("attribute");
-                if (help.kind !== "attribute") return;
-                expect(help.defaultValue).toBe("(3,4)");
-            });
+                    const { completer } = await buildCompleter(source);
+                    const offset = source.indexOf('p="(1,1)"');
+                    const help = await computeContextHelp(completer, offset);
+                    expect(help.kind).toBe("attribute");
+                    if (help.kind !== "attribute") return;
+                    expect(help.defaultValue).toBe("(3,4)");
+                },
+            );
 
             it("omits the default-value field when the declaring element is empty", async () => {
                 // `<point name="p"/>` declares the attribute with no
