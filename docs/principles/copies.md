@@ -35,7 +35,7 @@ spot:
 **`copy` is only that** (D33): it carries no reader state and no random choices, and starts as
 written content does. `<mathInput copy="$mi"/>` starts at mi's prefill, whatever the reader typed.
 Its random components draw their own values, fixed for a given variant and kept through a
-reload; two copies of one source differ (D17). A copy of a choosing tag chooses again, and a copy
+reload; two copies of one source differ (#2467). A copy of a choosing tag chooses again, and a copy
 of a `<conditionalContent>` or `<repeat>` decides its own case or iterations.
 **`copyWithState` adds** the reader's current state (COPIES-1.2) and the source's random choices
 (COPIES-1.3).
@@ -46,7 +46,7 @@ then. After a reload it is made from the same source (#2443's held case and type
 B35, #2446). Only the state snapshot is `copyWithState`'s alone. Implementation: #2459.
 
 **Done by #2467** (closing #2459). A `copy` is reseeded from the variant's seed and its own
-`stateId` (D17), so two copies differ and each is stable through a reload. A `copy` of a repeat
+`stateId`, so two copies differ and each is stable through a reload. A `copy` of a repeat
 makes its iterations from the template, with its own choices. New diagnostics:
 - **`doenet-e0068`** (error at load): a `copyWithState` that writes an attribute deciding what a
   choosing tag chooses, by name, listed per class (`attributesDeterminingChoices`);

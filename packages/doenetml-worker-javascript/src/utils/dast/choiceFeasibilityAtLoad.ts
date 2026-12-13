@@ -7,7 +7,7 @@
  * `<selectPrimeNumbers>`), this pass finds what each parameter the choice
  * reads to decide whether it can select can be, from the DoenetML alone, and
  * checks the choice over every combination of them. It never tries variants,
- * so it does not depend on how variants are seeded (D17).
+ * so it does not depend on how variants are seeded (CHOICES-2.11).
  *
  * ## One function for the check and the selection
  *

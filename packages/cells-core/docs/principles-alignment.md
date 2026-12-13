@@ -244,9 +244,9 @@ expression, extends of a select or a conditionalContent).
 - **VALUES-1.3.** The cells core already reads a blank condition as false where it
   decides something (an award earns no credit), and a comparison with a blank is
   `false`, as VALUES-1.3 says.
-- **D17, the Tier 3 note in choices.md and INHERITANCE-1.6** stand as the earlier review wrote them: seeding
-  from (seed, stable key) is implemented, and `fixed` through a reference is checked in one place
-  (its known violation, #3204, is shared with the JavaScript core).
+- **CHOICES-2.11 and INHERITANCE-1.6.** #3216 kept the JavaScript core's unique variants (CHOICES-2.11),
+  so the cells core's seeding from (seed, stable key) is now a difference, under #3163. `fixed` through a
+  reference is checked in one place (its known violation, #3204, is shared with the JavaScript core).
 
 ## 6. Since D85: D86 to D91 and DIAGNOSTICS-1.2
 

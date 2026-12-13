@@ -422,13 +422,13 @@ document, leaves every selection of every variant as it was.
 |---|---|
 | `<selectFromSequence from="1" to="1000"/>` | shows `«a»`. Loaded again in the same variant as `<p>new</p><selectFromSequence from="1" to="1000"/>`: `new «a»`; as `<selectFromSequence from="1" to="1000"/><p>new</p>`: `«a» new` |
 
-**Exceptions.** Adding a random component: the Tier 3 note at the end, and #3216.
+**Exceptions.** Adding a random component can change every variant's selections (CHOICES-2.11).
 
 **Why.** An author fixes a typo or adds a hint without changing what each student was given.
 
-**Related.** CHOICES-1.6.
+**Related.** CHOICES-1.6, CHOICES-2.11.
 
-**Status.** Holds. Open: #3216 (whether adding a random component keeps the others' draws).
+**Status.** Holds.
 
 ### CHOICES-2.9: a `<variantControl>` that can't be honored is an error at its attribute, and the document still loads
 
@@ -473,21 +473,54 @@ page on unique variants (DIAGNOSTICS-2.1).
 |---|---|
 | `<variantControl variantNames="apple banana cherry"/><select><option selectForVariants="apple">a</option><option selectForVariants="banana">b</option><option selectForVariants="cherry">c</option></select>` | shows `«v»`, with no error, in every variant; an info at the `<select>` that variants may repeat |
 
-**Related.** CHOICES-1.6, CHOICES-2.9.
+**Related.** CHOICES-1.6, CHOICES-2.9, CHOICES-2.11.
 
 **Status.** Known violations: #2653 (variants named without `numVariants` are an error; a select
 whose options depend on another selection claims more variants than it has), #3222 (the info's
 wording and link).
 
+### CHOICES-2.11: unique variants are the combinations in a fixed shuffled order, and a section with its own `<variantControl>` is one digit of them
+
+**Rule.** With unique variants, the document's combinations are put in one fixed shuffled order,
+and variant n is the n-th of them. A combination is read as a number whose digits are the
+document's random components, each with as many values as it has variants. So each unique variant
+is equally likely. Adding content that isn't random changes no variant (CHOICES-1.7); adding a
+random component changes how many combinations there are, and can change every variant's
+selections.
+
+A section, or another sectioning component, decides its own variants only when it has a
+`<variantControl>` child. It is then one digit of its parent's number, with as many values as its
+own variants. What each of its own variants selects doesn't depend on anything outside it. Which
+of its variants a variant of the document gets can change when anything random outside it changes:
+a section isn't kept apart from the rest of the document.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<section><variantControl numVariants="1"/><p>\|<selectFromSequence from="1" to="1000"/>\|</p></section><selectFromSequence from="1" to="1000"/>` | shows `\|«a»\| «b»`; in variant 2, `\|«a»\| «c»`; in variant 3, `\|«a»\| «d»` |
+| `<section><variantControl numVariants="1"/><p>\|<selectFromSequence from="1" to="1000"/>\|</p></section>` | shows `\|«a»\|`. Loaded again in the same variant with `<selectFromSequence from="1" to="1000"/>` written before it: `«b» \|«a»\|` |
+
+**Exceptions.** None.
+
+**Why.** Each student is as likely to get any combination, and a teacher who names or numbers a
+section's variants can rely on what each of them is, wherever the section is used.
+
+**Related.** CHOICES-1.6, CHOICES-1.7, CHOICES-2.10.
+
+**Status.** Holds on the JavaScript core. Known violations: #3163 (the cells core ignores
+`<variantControl>` and reports one variant; it seeds each selection from the variant and the
+selection's stable key, which isn't this scheme).
+
 ---
 
 ## Tier 3
 
-- **With unique variants, adding any random component re-maps every variant.** The variant index
-  is spread as a mixed-radix number over all random descendants (`W/utils/variants.ts`, `W/` being
-  `packages/doenetml-worker-javascript/src/`): appending a `<selectFromSequence>` after two
-  existing selections changes both. The exact value tables in `uniqueVariants.test.ts` are Tier 3
-  however that is settled (#3216).
+- **Which combination each variant number gets** (CHOICES-2.11): the shuffle (Fisher–Yates with
+  seed `"0"`) and the order of the digits (`W/utils/variants.ts`, `W/` being
+  `packages/doenetml-worker-javascript/src/`), and so the exact value tables in
+  `uniqueVariants.test.ts`. The first `numVariants` variants are a random sample of the
+  combinations, not spread evenly over each component's values; spreading them evenly is a
+  potential enhancement (#3223).
 - **A requested or saved variant from another version of the DoenetML.** Its choices are taken as
   given, even if the current DoenetML would not choose them. That is only possible while the
   DoenetML is edited; doenet.org does not let assigned content change.

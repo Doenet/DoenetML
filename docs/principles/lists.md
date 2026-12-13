@@ -305,7 +305,7 @@ of a repeat holding the group and the list.
   **`e0077`**, which suggests a `<collect>` or the name to sort by (`<sort>$r.n</sort>`). The sort
   or shuffle shows one `_error`;
 - a `<shuffle>` moves a wrapper of several whole (`5 6, 1 2, 3 4`). This changes the variants of
-  documents that shuffle groups (accepted, D17);
+  documents that shuffle groups (accepted; CHOICES-2.11);
 - blanks are kept and placed last (`<sort>$nothing 3 1</sort>` is `1, 3, ＿`; VALUES-1.2);
 - text beside components is read as their type, where it reads as that type
   (`<sort><math>d</math> a <math>b</math></sort>` is `a, b, d`).

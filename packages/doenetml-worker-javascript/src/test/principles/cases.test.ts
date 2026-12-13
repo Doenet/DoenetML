@@ -68,7 +68,7 @@ type Step = (
     | { do: "submit"; name: string }
     | { do: "drag"; name: string; to: number[] | number[][] }
     | { do: "reload" }
-    | { do: "load"; doenetML?: string }
+    | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
 
 type ExpectedFailure = { ref: string; reason: string };
@@ -391,6 +391,8 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
         const bound = new Map<string, string>();
         // The DoenetML loaded now: the case's, or a `load` step's.
         let doenetML = c.doenetML;
+        // The variant loaded now: the case's, or a `load` step's.
+        let current = variant;
         let core: HeadlessCore;
         try {
             core = await made.create({
@@ -419,7 +421,7 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         await core.terminate();
                         core = await made.create({
                             doenetML,
-                            variantIndex: variant,
+                            variantIndex: current,
                             savedState,
                         });
                     } else if (step.do === "load") {
@@ -427,7 +429,7 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         doenetML = step.doenetML ?? c.doenetML;
                         core = await made.create({
                             doenetML,
-                            variantIndex: variant,
+                            variantIndex: (current = step.variant ?? current),
                         });
                     } else {
                         const { componentIdx: idx, componentType } =

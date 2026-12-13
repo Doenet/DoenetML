@@ -383,17 +383,7 @@ That needs checking.
 
 ## D17. Variant stability under edits
 
-**Open: #3216 (needs-discussion).** CHOICES-1.7 and choices.md's Tier 3 note state what holds today.
-
-**Today.** With unique variants, which is the default, inserting any random component re-maps
-every variant (a Tier 3 note in `choices.md`).
-
-**Recommendation.** Seed each random component from (variant index, its stable name path), and
-make exact unique enumeration best-effort. That keeps CHOICES-1.6 and CHOICES-1.7, and makes adding a
-question to a problem set safe.
-
-The exact tables in `T/variants/uniqueVariants.test.ts` become Tier 3. Keep the property tests:
-"same index, same draws" and "N variants are distinct when N ≤ the number of combinations".
+**Folded into CHOICES-2.11 (unique variants are the combinations in a fixed shuffled order; adding a random component can change every variant; a section with its own `<variantControl>` is one digit, not kept apart), decided in #3216. Left: #3223 (spreading the first `numVariants` variants evenly).** The reasoning is in the issues and PRs that decided and did it.
 
 ## D18. Saved state across edits, and withheld content
 
@@ -1281,8 +1271,8 @@ Let the form decide, never the attributes. The fresh form is `copy`, and the dup
   (D4; a value's or object's content is replaced, D78.2), and names inside are private, reached through its name (NAMES-1.4).
 - It carries no reader state and no random choices. It starts as written content does.
 - Its random components draw their own values, fixed for a given variant and kept through a
-  reload, as any written content's are. Two uses differ, and each is stable. Under D17 each is
-  seeded from its own position.
+  reload, as any written content's are. Two uses differ, and each is stable: each is seeded from
+  the variant and its own `stateId` (#2467).
 - References keep meaning what they meant in the source, as for a copy (D1): a referent inside
   the pasted part becomes its counterpart, and one outside is kept.
 - `<module copy="$m" k="4"/>`, with `m` in `<setup>`, is the documented module pattern. Each use
@@ -1385,7 +1375,8 @@ work is not affected. The spec is item 1 of #2457, which tracks every 0.8 migrat
     to settle.
 - **D32.** Its error message already names `copy` as the way to make a new repeat or select, which
   is now exactly the fresh form.
-- **D17** is the mechanism for the fresh form's randomness.
+- **#2467** (seeding a copy from the variant and its own `stateId`) is the mechanism for the fresh
+  form's randomness.
 - **D18** no longer has to say which carried state "still fits" a changed copy.
 - **D2** gains the rule that what is written on a copy takes precedence over carried state,
   including the reader's change to that same attribute.

@@ -1122,6 +1122,48 @@
                     "reason": "no info that some variants may repeat"
                 }
             }
+        },
+        {
+            "principle": "CHOICES-2.11",
+            "name": "a section with its own one variant makes the same selection in every document variant",
+            "doenetML": "<section><variantControl numVariants=\"1\"/><p>|<selectFromSequence from=\"1\" to=\"1000\"/>|</p></section><selectFromSequence from=\"1\" to=\"1000\"/>",
+            "expect": {
+                "shows": "|«a»| «b»"
+            },
+            "steps": [
+                {
+                    "do": "load",
+                    "variant": 2,
+                    "expect": {
+                        "shows": "|«a»| «c»"
+                    }
+                },
+                {
+                    "do": "load",
+                    "variant": 3,
+                    "expect": {
+                        "shows": "|«a»| «d»"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "CHOICES-2.11",
+            "name": "adding a random component outside a section with its own variants keeps the section's selection",
+            "doenetML": "<section><variantControl numVariants=\"1\"/><p>|<selectFromSequence from=\"1\" to=\"1000\"/>|</p></section>",
+            "variants": [1, 2, 3],
+            "expect": {
+                "shows": "|«a»|"
+            },
+            "steps": [
+                {
+                    "do": "load",
+                    "doenetML": "<selectFromSequence from=\"1\" to=\"1000\"/><section><variantControl numVariants=\"1\"/><p>|<selectFromSequence from=\"1\" to=\"1000\"/>|</p></section>",
+                    "expect": {
+                        "shows": "«b» |«a»|"
+                    }
+                }
+            ]
         }
     ]
 }
