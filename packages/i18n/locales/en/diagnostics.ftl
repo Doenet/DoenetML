@@ -1275,7 +1275,7 @@ action-target-not-one-value = { $container ->
 latex-not-read-as-math = The LaTeX of this `<{ $component }>`, `{ $latex }`, can't be read as math, so the math made from it is a blank.
 
 # The content of a `<point>` or `<vector>` ($componentType) that its
-# attributes override entirely, so it isn't used (VALUES-2.6, D67). A point takes
+# attributes override entirely, so it isn't used (VALUES-2.6). A point takes
 # each coordinate from `x`, `y` or `z` first, then from `coords` or `xs`, then
 # from its content; a vector takes the same order, with `displacement` for
 # `coords`. $reason is `coords` when `coords` is written, `displacement` when
@@ -1366,7 +1366,7 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # - `mathInputBoundToBoolean`, `booleanInputBoundToNumber`,
 #   `booleanInputBoundToText`: an input bound with `bindValueTo`, or with a
 #   reference written inside it, to a value of another type. The form
-#   suggested is the input holding the reference (D65 decision 6).
+#   suggested is the input holding the reference (INTERACTION-1.1).
 # - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
 #   true or false is wanted; a comparison such as `= true` decides a boolean
 #   from a text (VALUES-1.4).
@@ -1516,7 +1516,7 @@ boolean-number-mix = { $reason ->
     }
 
 # Inside a `<number convertBoolean>` (also an `<award>`'s or `<choice>`'s
-# `credit`), every boolean counts as 1 or 0 (D67 decision 1), so a boolean
+# `credit`), every boolean counts as 1 or 0 (VALUES-1.4), so a boolean
 # compared with a number is compared as 1 or 0. That works, but is hard to
 # read, so the message suggests a plain form that means the same. $reason is
 # `boolean` for a boolean compared with a number that tests it is true
@@ -1541,7 +1541,7 @@ counted-boolean-compared-with-number = { $reason ->
 # the number and is not warned of. $source is the text, as written (`$t`), and
 # $operator the ordering written. When $isSectionNumber is `true`, $source is
 # a section's `sectionNumber` (a text, such as `2.1`), and $sectionOf the
-# section (`$s`), whose `ownNumber` is its position as a number (D56).
+# section (`$s`), whose `ownNumber` is its position as a number (PROPERTIES-1.4).
 # `sectionNumber` and `ownNumber` are DoenetML, so they stay in English.
 text-ordered-against-number = { $isSectionNumber ->
         [true] `{ $source }` is a text, so ordering it against a number with `{ $operator }` is never true. To compare the section's own position as a number, write `{ $sectionOf }.ownNumber`.
@@ -1914,7 +1914,7 @@ type-change-unrelated =
 
 # $hasPrefill is "true" when the input has a `prefill` attribute. The form
 # suggested to edit the value is the input holding the reference, which shows
-# and writes to it as `bindValueTo` does (D65 decision 6); a `<choiceInput>`,
+# and writes to it as `bindValueTo` does (INTERACTION-1.1); a `<choiceInput>`,
 # whose children are its choices, is bound with `bindValueTo`. $mix is
 # `none`, or, when the input's value would be a type mix with the source's
 # (VALUES-1.4: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
@@ -3348,7 +3348,7 @@ update-value-list-not-set = This `<updateValue>` can't set `{ $reference }`: { $
 # $contentType is the content's tag, $type the type it gives (`math`, `text`
 # or `boolean`), $input the input's tag and $inputType the type the input
 # gives. $isReference is `true` when the content is a reference, named by the
-# value it gives (D67 decision 4), and $reference is then the reference as
+# value it gives (ANSWERS-1.3), and $reference is then the reference as
 # written (`$ti`). All are DoenetML, which stays in English.
 award-content-type-mix =
     { $isReference ->
@@ -3396,7 +3396,7 @@ award-content-for-answer-input =
     }
 
 # An `<answer>`'s `<label>` labels its one input when the input is written out
-# and has no label of its own (D66 decision 2). Otherwise it labels no input:
+# and has no label of its own (ANSWERS-1.7). Otherwise it labels no input:
 # with more than one input ($numInputs) it is shown only beside the answer's
 # own check-work button, which a section-wide check-work button replaces;
 # with one input ($input, its tag) that has a `<label>` of its own, it is not

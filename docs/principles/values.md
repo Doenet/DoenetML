@@ -365,6 +365,94 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 
 ---
 
+## What a value tag reads from what is written
+
+### VALUES-1.6: the operator words and tests in a `<boolean>` are keywords, in any case
+
+**Rule.** In a `<boolean>`, the operator words (`and`, `or`, `not`, …) and the tests
+`isblank()`, `isnumber()` and `isinteger()` are keywords, as `true` and `false` are (VALUES-1.4):
+they are read in any case. `true AND true` is
+`true`, and `isBlank($x)`, spelled as the tag `<isBlank>` is, is `isblank($x)`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><boolean>true AND true</boolean> <boolean>true Or false</boolean> <boolean>NOT false</boolean></p>` | shows `true true true` |
+| `<mathInput name="x"/><p><boolean>isBlank($x)</boolean></p>` | shows `[] true` |
+| `<p><boolean>isNumber(3)</boolean> <boolean>IsInteger(3)</boolean></p>` | shows `true true` |
+
+**Exceptions.** A name (a tag, an attribute, a property, a component's `name`) is matched exactly:
+NAMES-1.1.
+
+**Why.** Authors write these words as English; a keyword that worked only in lower case would fail
+silently, since `AND` would be read as a product of symbols.
+
+**Related.** VALUES-1.4, NAMES-1.1, ATTRIBUTES-1.1.
+
+**Status.** Known violations: #1326 (an operator word or a test written in another case is read
+as a product of symbols: `true AND true` is `false`, silently, and `isBlank($x)` is `false`, with
+a warning that misreads it).
+
+### VALUES-2.8: a `<number>` reads text as a `<math>` does
+
+**Rule.** A `<number>` reads what is written in it, and a text it reads, as a `<math>` reads it,
+and takes the numeric value: `1/2` is 0.5 and `pi` is π. There are no other number spellings:
+`0x10` and `0b101` aren't numbers, and `1E3` is a number only with `parseScientificNotation`, as
+in a `<math>`. A value that isn't a number is `NaN` (VALUES-1.1).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><number>1/2</number> <number>pi</number></p>` | shows `0.5 3.14` |
+| `<p><number>0x10</number> <number>0b101</number> <number>1E3</number></p>` | shows `NaN NaN NaN` |
+| `<p><number parseScientificNotation>1E3</number></p>` | shows `1000` |
+
+**Why.** One type, one reading: what a `<number>` holds is the number the same text would be in a
+`<math>`.
+
+**Related.** VALUES-1.1, TYPES-1.1, ATTRIBUTES-1.1.
+
+**Status.** Known violations: #1849 (`<number>` reads JavaScript number literals, so `0x10` is 16
+and `1E3` is 1000, and takes no `parseScientificNotation`).
+
+### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
+
+**Rule.** `<isNumber>` and the test `isnumber()` say whether the expression, as written, is a
+number; neither simplifies it first. `x - x` is not a number; `2 + 3` is.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<isNumber name="a">x-x</isNumber><isNumber name="b">2+3</isNumber><p>$a.value $b.value</p>` | shows `false true` |
+| `<p><boolean>isnumber(x-x)</boolean> <boolean>isnumber(2+3)</boolean></p>` | shows `false true` |
+
+**Why.** The tag and the test are two spellings of one question, so they must agree.
+
+**Related.** VALUES-1.6, VALUES-2.5.
+
+**Status.** Known violations: #1797 (`isnumber()` simplifies first, so `isnumber(x-x)` is `true`).
+
+### VALUES-2.10: a text's value is trimmed, and its runs of spaces are one space
+
+**Rule.** The value of a `<text>` is what it shows: the spaces at its start and end are dropped,
+and each run of spaces and line breaks inside it is one space. Its properties, a comparison and a
+reference all read that value.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<text name="t">  a   b  </text><p>$t.numCharacters</p>` | shows `a b 3` |
+| `<text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>` | shows `a b a b true` |
+
+**Why.** A reader sees `a b`; a value that kept the spaces the layout of the DoenetML put there
+would compare and count differently from what is seen.
+
+**Related.** VALUES-2.4, VALUES-1.1.
+
+**Status.** Known violations: #21 (a text keeps every space written: `$t.numCharacters` is 9).
+
+---
+
 ## Tier 3
 
 - **Whether a text operator keeps its input's known notation** (a `<substitute type="text">` of a

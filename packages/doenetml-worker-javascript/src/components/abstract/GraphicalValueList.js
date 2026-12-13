@@ -589,7 +589,7 @@ export default class GraphicalValueList extends AuthoredValueList {
                 const instructions = [];
                 const written = {};
                 // the first coordinate of the first entry lands last, and
-                // wins when two reach one value (D65 decision 2)
+                // wins when two reach one value (INTERACTION-2.4)
                 for (const arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues[coordinatesArrayName],
                 )) {

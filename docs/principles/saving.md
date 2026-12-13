@@ -144,7 +144,8 @@ entered: the reader would see a value that nothing in the document has.
 answer's submission) is the same on every load of the same document with the same saved state. It
 comes from the component's name path, or for a component with none (an unnamed answer, one a copy
 or repeat makes), from the same place a saved value is keyed by (SAVING-2.3), never from the order
-in which the core made components.
+in which the core made components. Every event also says what kind of object it is about (an
+answer, a section, the document), so a host can record answers apart from the rest.
 
 **Examples.**
 | Written | Result |
@@ -157,8 +158,8 @@ split a student's submissions between two answers.
 **Related.** SAVING-2.3.
 
 **Status.** Known violations: #3195 (a section's or document's `submitted` event, and the events of
-other components, name their object only by its index; the viewer's DOM ids of unnamed components
-are index-based).
+other components, name their object only by its index, and the field naming its kind isn't
+added; the viewer's DOM ids of unnamed components are index-based).
 
 ---
 

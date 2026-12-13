@@ -415,7 +415,7 @@ describe("Fixed and fixLocation of references @group4", () => {
     );
 
     /**
-     * A write to `fixed` through each form of reference (D65 decision 1,
+     * A write to `fixed` through each form of reference (ATTRIBUTES-2.4,
      * #2235): a reference to a component with no `fixed` of its own passes
      * it to its source, a `copy` keeps its own, and one through a property or
      * a list entry is refused. Each row binds an input to `target`, sets it
@@ -600,7 +600,7 @@ describe("Fixed and fixLocation of references @group4", () => {
     );
 
     // A property is a value, not the component, so a write to `fixLocation`
-    // through one is refused, as one to `fixed` is (D65 decision 1, #2750
+    // through one is refused, as one to `fixed` is (ATTRIBUTES-2.4, #2750
     // item 2). A reference to the component passes it to its source.
     it(
         "a write to fixLocation goes to the source of a component reference, and is refused through a property or a list entry",
@@ -1280,7 +1280,7 @@ describe("Fixed and fixLocation of references @group4", () => {
     // stopped the document: "Cannot read properties of undefined (reading
     // 'length')". It reads the entry's `fixed`, as a value reference to it
     // does, and a write to it is refused, as one through the entry is
-    // (D65 decision 1).
+    // (ATTRIBUTES-2.4).
     it("a component made from one entry's fixed or fixLocation reads it, and a write to it is refused", async () => {
         for (const list of [
             `<mathList name="ml"><math fixed="$f">1</math><math>2</math></mathList>`,

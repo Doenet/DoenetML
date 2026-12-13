@@ -32,7 +32,7 @@
  * - **A text ordered against a number** (`doenet-w0204`): `<`, `>`, `<=` or
  *   `>=` between them is never true (`$s.sectionNumber > 2`). Nothing is
  *   converted, and `=` is unchanged. For a `sectionNumber`, the warning
- *   suggests `ownNumber` (D56).
+ *   suggests `ownNumber` (PROPERTIES-1.4).
  *
  * A mix is found also inside logic that is compared (`$bi = not ($b =
  * 1)`). In logic written as a tag or in an attribute, each child the mix
@@ -1086,7 +1086,7 @@ export function checkBooleanNumberMixAtLoad({
      *
      * With `counted`, it is the content of a `<number convertBoolean>` (also
      * an `<award>`'s or `<choice>`'s `credit`), where every boolean counts as
-     * 1 or 0 (D67 decision 1): nothing there is a mix, but a boolean compared
+     * 1 or 0 (VALUES-1.4): nothing there is a mix, but a boolean compared
      * with a number (`$b = 1`, `$n = true`), which works, is hard to read, and
      * is warned of (`doenet-w0208`), wherever it is in the expression.
      */
@@ -1669,7 +1669,7 @@ export function checkBooleanNumberMixAtLoad({
      * Inside content of an `<answer>` reported as of another type than its
      * input (`doenet-w0205`, `answerTypesAtLoad.ts`), whose advice ("write it
      * as a boolean") resolves a mix too: a mix there is blanked, but not
-     * reported again (D67 decision 3, DIAGNOSTICS-2.3).
+     * reported again (ANSWERS-1.3, DIAGNOSTICS-2.3).
      */
     let quiet = 0;
 
@@ -1759,7 +1759,7 @@ export function checkBooleanNumberMixAtLoad({
             } else {
                 const isNumber = inherits(checkedType!, "number");
                 if (isNumber && mayConvertBoolean(component)) {
-                    // every boolean in it counts as 1 or 0 (D67 decision 1)
+                    // every boolean in it counts as 1 or 0 (VALUES-1.4)
                     checkLogic(component, fallback, false, inAttribute, true);
                 }
                 // Only a component that takes one of the two types, and not

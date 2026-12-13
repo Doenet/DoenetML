@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * Leftovers of the deforming drag and the shapes that keep their shape
  * (Doenet/DoenetML#2800): the first write wins across a drag's separate
- * update instructions (D65 decision 2), a `<rectangle>` keeps its shape when
+ * update instructions (INTERACTION-2.4), a `<rectangle>` keeps its shape when
  * it is `rigid` or has `preserveSimilarity`, a drag that changes how many
  * vertices a `rigid` polygon has doesn't throw, a shape of one vertex is
  * moved by its vertex, a disagreement through a math that reads a point is

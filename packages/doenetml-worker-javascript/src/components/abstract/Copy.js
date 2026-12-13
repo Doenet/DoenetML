@@ -10656,7 +10656,7 @@ export function onlyCopiedErrors({ writtenType, how, source }) {
 /**
  * Seed the random choices of what a `copy` (`component`) makes of its
  * source, as written content's are, in place of its source's choices (COPIES-1.1,
- * D17). What it makes draws from random number generators of the copy's
+ * CHOICES-1.7). What it makes draws from random number generators of the copy's
  * own (its `sharedParameters`, with which its replacements are made),
  * seeded from the copy's seed (`freshCopySeed`): made from the variant's
  * seed and where the copy is (its `stateId`), so two copies of one source
@@ -12163,7 +12163,7 @@ function replaceContentOfCopy(
     }
     // The source's attributes that give what the content gives (a point's
     // `x`, `y`, `z`, `xs` and `coords`), which come before the content
-    // (VALUES-2.6, D67), are the source's content too; those written on the copy
+    // (VALUES-2.6), are the source's content too; those written on the copy
     // are not.
     if (writtenAttributeNames) {
         const componentClass =

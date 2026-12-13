@@ -802,7 +802,7 @@ describe(
 );
 
 /**
- * The leftovers of #2648 (#2657): D67 decisions 2–5, an `<award copy>` from
+ * The leftovers of #2648 (#2657): ANSWERS-1.3, an `<award copy>` from
  * outside the answer, false `w0206`/`w0207`, wording, and the warnings
  * through composites and an `<answer copy>`.
  */

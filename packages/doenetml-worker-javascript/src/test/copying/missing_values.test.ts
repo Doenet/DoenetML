@@ -3049,10 +3049,10 @@ describe("Missing values, round 4 (#2596) @group2", () => {
                 `<vector displacement="(3,4)">$noMath[$two]</vector>`,
                 `<vector displacement="(3,4)"><point>(5,6)</point></vector>`,
                 `<point coords="(3,4)"> <a/> 5</point>`,
-                // a vector takes the point's order (D67)
+                // a vector takes the point's order (VALUES-2.6)
                 `<vector x="3" y="4">(5,6)</vector>`,
                 `<vector x="3">(5)</vector>`,
-                // a written `xs` gives the whole value (D67)
+                // a written `xs` gives the whole value (VALUES-2.6)
                 `<point xs="3 4">(5,6)</point>`,
                 `<point xs="3 4">$noMath[$two]</point>`,
                 `<point xs="3 4"><point>(5,6)</point></point>`,
@@ -3158,7 +3158,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
             });
             // A vector's content is its displacement, which `head` and `tail`
             // don't override, so `H`'s is used, and missing. `x` and `y` come
-            // first, as for a point, so `G`'s isn't (D67).
+            // first, as for a point, so `G`'s isn't (VALUES-2.6).
             expect(
                 await missingAndShown(core, resolvePathToNodeIdx, [
                     "A",
@@ -3566,7 +3566,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     }
 
     it(
-        "gives a vector's x, y and z before its displacement, xs and content, coordinate by coordinate, as a point's (D67)",
+        "gives a vector's x, y and z before its displacement, xs and content, coordinate by coordinate, as a point's (VALUES-2.6)",
         { tags: ["internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3626,7 +3626,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     );
 
     it(
-        "gives a written xs before the content, as coords and displacement (D67)",
+        "gives a written xs before the content, as coords and displacement (VALUES-2.6)",
         { tags: ["internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3666,7 +3666,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
     it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (COPIES-1.10)", async () => {
         // A copy's written content replaces its source's (COPIES-1.10),
         // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
-        // which come before the content (VALUES-2.6, D67), with it. Those written
+        // which come before the content (VALUES-2.6), with it. Those written
         // on the copy still come first.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -3701,7 +3701,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         // The source's `xs`, `coords` or `displacement` that its sugar made
         // of its content is dropped with that content, but the same
         // attribute written on the copy is the copy's own, and comes before
-        // the copy's content (VALUES-2.6, D67), with a warning.
+        // the copy's content (VALUES-2.6), with a warning.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <graph>

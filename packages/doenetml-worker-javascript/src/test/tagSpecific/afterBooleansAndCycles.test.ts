@@ -290,7 +290,7 @@ describe("A number made from a boolean @group4", async () => {
 /**
  * `elementof` and `notelementof` (and `∈`, `∉`) are relations, so a
  * `<number convertBoolean>` counts what they give as 1 or 0, as it does a
- * comparison (D67 decision 1). `in` is not one: it is `i` times `n`.
+ * comparison (VALUES-1.4). `in` is not one: it is `i` times `n`.
  */
 describe("Membership counted as a number @group4", async () => {
     it(

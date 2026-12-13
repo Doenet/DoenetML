@@ -255,8 +255,8 @@ including components added later:
    `hide`, `disabled` and `styleNumber` too. That makes INHERITANCE-1.6 and INHERITANCE-2.4 explicit.
 
 Each sweep starts out failing for many components. That is intended: each failure is a fixture to
-write, an exemption with a reason, or an inconsistency to record in
-[decisions.md](decisions.md). The fixture-coverage lint test is what makes "a new component is
+write, an exemption with a reason, or an inconsistency to record as a
+known violation of its principle, with an issue. The fixture-coverage lint test is what makes "a new component is
 tested against the principles" enforceable.
 
 ### 2.4 A black-box test API
@@ -326,8 +326,8 @@ converted to the cells core:
 
 ## 3. Keeping the principles true as DoenetML grows
 
-- **Design docs.** Each principle has an id, a statement, a tier, examples, exceptions, tests and
-  open decisions in this directory. Change the docs in the same PR that changes the behavior.
+- **Design docs.** Each principle has an id, a statement, a tier, examples, exceptions and cases
+  in this directory, and its open questions in issues. Change the docs in the same PR that changes the behavior.
 - **Author docs.** Put the Tier 1 statements, without ids, in the author pages
   (`packages/docs-nextra/content/concepts/`). Today `references.mdx` calls `$p` "the same point"
   and has no section on `extend` versus `copy`, attribute overrides, appended children, or the
@@ -350,8 +350,8 @@ converted to the cells core:
      exemption?
   3. Do new tests read only public properties through the black-box API, or carry the
      `internal` tag?
-  4. Is a new special case recorded as an exception on its principle, or as an inconsistency in
-     `decisions.md`?
+  4. Is a new special case recorded as an exception on its principle, or as a known violation with an
+     issue?
 - **`AGENTS.md`.** Under "Testing", say where the principles layer is and how to run
   `--tags-filter tier1`. In the steps for adding a component, add: "add a fixture in
   `principles/generated/fixtures.ts`, or an exemption with a reason".
@@ -371,8 +371,9 @@ converted to the cells core:
 
 ## 4. Suggested order of work
 
-1. Fix B1 and B2 in [decisions.md](decisions.md). They break a Tier 1 guarantee today.
-2. Settle D2; INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (COPIES-1.1 and LISTS-1.5 are done: #2367, #2368. COPIES-1.6 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
+1. Fix #3204 (a linked reference with `fixed="false"` lets a write reach its fixed source). It
+   breaks a Tier 1 guarantee today.
+2. Do #3243 (a `copyWithState` carries every change the reader made); INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (COPIES-1.1 and LISTS-1.5 are done: #2367, #2368. COPIES-1.6 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
    doenet.org; its fix is #2365. These decide what the Tier 1 author model says.
 3. Add `registry.ts`, the tags and the `principle()` helper. Tag the principle-stating files.
    Change the parity scripts to report by principle.

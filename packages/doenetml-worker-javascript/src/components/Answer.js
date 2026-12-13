@@ -1420,7 +1420,7 @@ export default class Answer extends InlineComponent {
                     }
                     // A `type` that names no type is reported at load, at
                     // the attribute (`doenet-w0078`, `answerTypesAtLoad.ts`;
-                    // D67 decision 5).
+                    // ANSWERS-1.3).
                     type = "math";
                 }
             } else if (

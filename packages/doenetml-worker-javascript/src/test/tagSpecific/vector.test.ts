@@ -4058,7 +4058,7 @@ describe("Vector Tag Tests @group4", function () {
     });
 
     // A written `xs` is the whole value, as `displacement` is, so it comes
-    // before the content (D67), with a warning that the content isn't used.
+    // before the content (VALUES-2.6), with a warning that the content isn't used.
     it("xs overrides a point inside vector", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -4160,7 +4160,7 @@ describe("Vector Tag Tests @group4", function () {
     });
 
     // `x`, `y` and `z` come before `displacement`, `xs` and the content,
-    // coordinate by coordinate, as a point's do (VALUES-2.6, D67). A point or
+    // coordinate by coordinate, as a point's do (VALUES-2.6). A point or
     // vector inside, whose number of coordinates isn't known at load, gives
     // no warning.
     it("x and y override a point inside vector", async () => {

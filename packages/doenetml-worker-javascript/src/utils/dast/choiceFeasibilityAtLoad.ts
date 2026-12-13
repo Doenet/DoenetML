@@ -1819,7 +1819,7 @@ export function checkChoiceFeasibilityAtLoad({
             // a choice extending another, marked with its error
             // (`extendErrorsAtLoad.ts`), becomes an `_error`: a choice that
             // reads it is that error, already reported, as a choice reading
-            // a choice in error is (D3, D15), not an error of its own
+            // a choice in error is (DIAGNOSTICS-2.4), not an error of its own
             extendErrorOf.set(target, extendErrors[0]);
             throw new Skip(target);
         }

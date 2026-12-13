@@ -457,7 +457,7 @@ export function returnLabelStateVariableDefinitions({
                 };
                 // An input written as the one input of an `<answer>` with a
                 // `<label>`, and no label of its own, is labeled by the
-                // answer's, as one the answer adds is (D66 decision 2,
+                // answer's, as one the answer adds is (ANSWERS-1.7,
                 // `answerTypesAtLoad.ts`).
                 dependencies.labelFromAnswer = {
                     dependencyType: "doenetAttribute",

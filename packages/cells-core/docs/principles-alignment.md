@@ -2,15 +2,14 @@
 
 A review of the cells core (`packages/cells-core`, branch `cells`)
 against `docs/principles/` on Doenet/DoenetML's branch
-`claude/wizardly-cray-9tas6j`: at `7deb68b` (D1 to D85) for §2 to §4, and
-at `1bd0d9662` (D1 to D91) for §6, which reviews what changed since. The principles
+`claude/wizardly-cray-9tas6j`: at `7deb68b` for §2 to §4, and
+at `1bd0d9662` for §6, which reviews what changed since. The principles
 distill DoenetML's behavior into tiered rules: Tier 1 are author
 guarantees a new core must hold before it ships, Tier 2 consistency
 invariants it should hold, Tier 3 incidental behavior it may drop.
 
-This replaces the review against the principles at `cf6c3df` (D1 to D67;
-see this file's history). Since then the principles decided D68 to D85
-and LISTS-1.8. They also rewrote VALUES-1.2, LISTS-1.3 to LISTS-2.5, REFERENCES-1.3, REFERENCES-2.2,
+This replaces the review against the principles at `cf6c3df` (see this
+file's history). Since then the principles decided more rules, LISTS-1.8 among them. They also rewrote VALUES-1.2, LISTS-1.3 to LISTS-2.5, REFERENCES-1.3, REFERENCES-2.2,
 REFERENCES-1.9, ACTIONS-1.3, INTERACTION-1.1 and DIAGNOSTICS-2.1 around those decisions. Three directions
 matter for this core:
 
@@ -43,8 +42,11 @@ and `$g`), `<list>` settled at load as a typed list, and a math as one
 entry (the list plan, steps 1 and 2; LISTS-1.8, LISTS-1.7). The type rows of
 §2 were probed again and are fixed (§2).
 
-§6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAGNOSTICS-1.2,
-and the amendments to D65 (item 10), DIAGNOSTICS-2.8 (item 5) and ANSWERS-1.6. It was probed
+§6 adds the principles from `7deb68b` to `1bd0d9662`: one blank (VALUES-1.2, VALUES-1.3,
+VALUES-2.4, VALUES-2.5, ANSWERS-1.9), a section's completion (ANSWERS-1.5), style 0
+(INHERITANCE-1.5), set answers (ANSWERS-1.6), point and vector lists (LISTS-2.10), the editor
+(EDITOR-2.1 to EDITOR-2.6), DIAGNOSTICS-1.2, and the amendments to PROPERTIES-2.1 and
+DIAGNOSTICS-2.8 (item 5). It was probed
 at `ade3cc06`. VALUES-1.3 (logic over a blank is two-valued) reverses the rule this review was
 probed against, so §2's row 12 and §3's VALUES-1.3 row now conform; §6 says which other rows it changes.
 
@@ -76,7 +78,7 @@ principles, and the ADRs are amended (§6.2).
 ## 2. Silent wrong answers
 
 Ordered by how badly an author is misled. Each is **[probe]**. "New"
-means wrong under the principles at D67 too.
+means wrong under the principles at `cf6c3df` too.
 
 **Rows 1 to 5 are fixed** by ADR 0064's migration, most of it merged
 after `a3aec1b`, and its 2026-12-02 step, which reached a value list's
@@ -144,7 +146,7 @@ answer. "Departs" means a different answer.
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | LISTS-1.1 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
 | LISTS-1.6 | **Departs**: `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4` and `<numberList>3 / 4</numberList>` is `3, NaN, 4`, with no warning. The JavaScript core has the same known violation |
-| INHERITANCE-2.4, D65 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
+| INHERITANCE-2.4 | N/A: `hide` is refused on `<number>` and `<mathInput>` (INHERITANCE-1.5) |
 
 The rows of the earlier review not named here or in §2 were not probed
 again. They stand as written there: NAMES-1.1, NAMES-1.5, NAMES-2.1, DIAGNOSTICS-2.3,
@@ -201,7 +203,7 @@ Each is located, so none misleads: `<list>` (LISTS-1.8), lists in
 brackets and in functions (LISTS-2.9, LISTS-1.7), a list target set as a whole
 (ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (CHOICES-1.8), `$cc` and `$g` bare
 (VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (REFERENCES-2.2),
-`<angle extend="$t"/>` (REFERENCES-2.2), `hide` (INHERITANCE-2.4, D65), and everything §4.2 of
+`<angle extend="$t"/>` (REFERENCES-2.2), `hide` (INHERITANCE-2.4), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
 expression, extends of a select or a conditionalContent).
 
@@ -248,7 +250,7 @@ expression, extends of a select or a conditionalContent).
   so the cells core's seeding from (seed, stable key) is now a difference, under #3163. `fixed` through a
   reference is checked in one place (its known violation, #3204, is shared with the JavaScript core).
 
-## 6. Since D85: D86 to D91 and DIAGNOSTICS-1.2
+## 6. Since `7deb68b`: one blank, styles, set answers, point and vector lists, the editor, and DIAGNOSTICS-1.2
 
 Probed at `ade3cc06` against the principles at `1bd0d9662`, the same way
 (**[probe]** throughout). VALUES-1.3 is the decision with most reach here: `＿`
@@ -319,7 +321,7 @@ vector loads.
 
 **Left:** `<list type="vector">` (`cells-unsupported`): the core has no
 vector list, so LISTS-2.10's vector lists from points wait on one; and `$v.xs`,
-`$P.xs` (D65 item 10): a combined prop is a tuple, so a list-valued one
+`$P.xs` (PROPERTIES-2.1): a combined prop is a tuple, so a list-valued one
 needs new plumbing. `valueOnBlank` on a `<text>` or `<math>` makes its
 value computed, so a request no longer writes through it (VALUES-2.5 keeps
 writes unchanged); a `<number>`'s writes through. A blank written into a
@@ -370,7 +372,7 @@ No decision needed:
    keeps the tag, with a box after it; an error in unrendered content gets
    a box at the nearest rendered place.
 8. **Coverage, left:** `<list type="vector">` (LISTS-2.10), `xs` as a property of a
-   vector and a point (D65 item 10).
+   vector and a point (PROPERTIES-2.1).
 
 **Done.** ~~Decisions first: DIAGNOSTICS-2.2 and DIAGNOSTICS-2.7 make an unparsable math a warning and a
 reference naming nothing an error, both against ADR 0046 and ADR 0013;

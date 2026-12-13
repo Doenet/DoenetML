@@ -1816,7 +1816,7 @@ async function invertMath({
     let instructions = [];
 
     // Two children reading one value, as `($x, $x+1)` does, each write it:
-    // the first child's write lands last and wins (D65 decision 2).
+    // the first child's write lands last and wins (INTERACTION-2.4).
     // `childValues` is absent when the math has no math children.
     for (const childInd of arrayKeysInFirstWriteOrder(
         inverse.childValues ?? {},

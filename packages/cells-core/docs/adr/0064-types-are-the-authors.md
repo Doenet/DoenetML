@@ -235,8 +235,8 @@ its own, one per principle code, so the switch is a rename
    `references_2_2_d47_d68_a_list_entry_*`, `d47_d68_hide_*`).
    2026-12-02, §3's text parse for a number: a `<number>`, an
    `<integer>`, a number list's entry and `<number extend>` of a text or a
-   `<textInput>` read it as the number it writes, as math reads text (D66
-   decision 6: `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
+   `<textInput>` read it as the number it writes, as math reads text (VALUES-2.8:
+   `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
    is no number as the missing value (REFERENCES-2.2), in the tick
    (`SymKind::TextAsNumber`, `Engine::number_of_text`), so a text that
    changes is read again. Still refused: a text inside math text

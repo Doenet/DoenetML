@@ -433,7 +433,7 @@ export default class Circle extends Curve {
 
                 let instructions = [];
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.throughPoints,
                 )) {
@@ -2884,7 +2884,7 @@ export default class Circle extends Curve {
 
         // The center's write, if it has one, goes last (below): it is the
         // circle's first point, so it wins when it and a point the circle
-        // passes through reach one value (D65 decision 2).
+        // passes through reach one value (INTERACTION-2.4).
         let centerInstruction = null;
         if (numThroughPoints <= 1 || numericalPrescribedCenter.length > 0) {
             centerInstruction = {

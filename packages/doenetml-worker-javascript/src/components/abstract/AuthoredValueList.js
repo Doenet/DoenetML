@@ -562,7 +562,7 @@ export default class AuthoredValueList extends ValueListComponent {
                     sourceDependency:
                         extendedListContextDependency(attributeName),
                     // a write to `fixed` or `fixLocation` through a property
-                    // (`$P.xs`) is refused (D65 decision 1)
+                    // (`$P.xs`) is refused (ATTRIBUTES-2.4)
                     sourceIsPropertyOf: (component, stateValues) =>
                         extendedListContextDependency(attributeName)(
                             component,
@@ -1861,8 +1861,8 @@ export default class AuthoredValueList extends ValueListComponent {
 
                 // The first entry's write lands last: the core keeps the
                 // write that lands last, so when two entries reach one value
-                // (`<mathList>$x $x</mathList>`), the first wins (D65
-                // decision 2), as for a `<math>` or a point.
+                // (`<mathList>$x $x</mathList>`), the first wins
+                // (INTERACTION-2.4), as for a `<math>` or a point.
                 for (const arrayKey of arrayKeysInFirstWriteOrder(desired)) {
                     const source = entryStructure[arrayKey];
                     if (!source) {
@@ -3665,7 +3665,7 @@ function entrySourceStateDefinitions({
         // also where it is made a component (`<booleanInput>$ml[1].fixed
         // </booleanInput>`, `<boolean extend="$ml[1].fixed"/>`), which
         // stopped the document without a type here. No write goes through:
-        // one to a list entry's `fixed` is refused (D65 decision 1).
+        // one to a list entry's `fixed` is refused (ATTRIBUTES-2.4).
         ...contextArrays.map(([, arrayName]) => ({
             variableName: arrayName,
             isArray: true,

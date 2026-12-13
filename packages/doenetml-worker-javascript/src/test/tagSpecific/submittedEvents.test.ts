@@ -735,7 +735,7 @@ describe("Submitted event response types @group1", async () => {
  * An answer's `submitted` event names it by `rootName`, which a host such as
  * doenet.org records each submission under. An answer with no name path is
  * named by its `stateId`, which is the same on every load of the document
- * with the same saved state, where its index is not (SAVING-2.5, D65 decision 3,
+ * with the same saved state, where its index is not (SAVING-2.5,
  * #2365).
  */
 describe("The rootName of a submitted answer across a reload @group1", async () => {

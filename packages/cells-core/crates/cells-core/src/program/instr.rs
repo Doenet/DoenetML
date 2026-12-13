@@ -349,7 +349,7 @@ pub enum SymKind {
     /// and makes none.
     TextNumber,
     /// The number the text of input 0 (a string id) is, read as math reads
-    /// text (D66 decision 6: `1/2` is 0.5, `pi` is π, no JavaScript
+    /// text (VALUES-2.8: `1/2` is 0.5, `pi` is π, no JavaScript
     /// literals such as `1e3` or `Infinity`), else the missing value: a
     /// `<number>` of a text, a number list's text entry (REFERENCES-2.2, ADR 0064
     /// §3; REFERENCES-2.2: a text that is no number is missing). Reads the strings and
