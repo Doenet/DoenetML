@@ -707,8 +707,7 @@ describe("NumberList tag tests @group4", async () => {
                 numbers: [4, 1, 2, 3, 5, 1, 2, 3],
                 pName: "p2",
                 // the hidden child is not drawn, but keeps its place (D29)
-                // a reference to the hidden list is hidden with it (D9,
-                // D66 decision 1); the `extend` with `hide="false"` is shown
+                // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "4, 1, 2, 3",
             });
 

@@ -23,7 +23,7 @@ vi.mock("hyperformula");
  * 4. a reference to the entry (`$l[k]`), or to the whole list (`$l`), keeps
  *    the entry hidden; an entry referenced on its own and made hidden only
  *    by the list's own `hide` is shown (INHERITANCE-2.4), while a reference to the
- *    whole of a hidden list is hidden with it (D9, D66 decision 1).
+ *    whole of a hidden list is hidden with it (INHERITANCE-2.4).
  */
 describe("A hidden entry of a list @group4", async () => {
     /**
@@ -496,8 +496,7 @@ describe("What a parent ignoring its own hiding counts of a list @group4", async
     const contents = [
         { content: `<textList hide>q</textList> r`, text: " r" },
         { content: `<group hide><text>q</text></group> r`, text: " r" },
-        // a reference to a hidden list or group is hidden with it (D9, D66
-        // decision 1)
+        // a reference to a hidden list or group is hidden with it (INHERITANCE-2.4)
         { content: `$tl r`, text: " r" },
         { content: `$g r`, text: " r" },
         // an entry referenced on its own is shown when only the list is

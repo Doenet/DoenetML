@@ -1046,7 +1046,7 @@ impl ComponentType {
         self.prop_defs().get(pi).is_some_and(|d| d.read_by_action)
     }
 
-    /// Whether it is a graphical object (D87): one drawn only in a graph,
+    /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.
     pub fn is_graphical(self) -> bool {

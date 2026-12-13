@@ -5922,29 +5922,33 @@ Enter any letter:
         },
     );
 
-    it("disable after correct", { tags: ["internal"] }, async () => {
-        const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
+    it(
+        "disable after correct",
+        { tags: [...principle("INHERITANCE-1.10"), "internal"] },
+        async () => {
+            const doenetML = `<answer name="answer1" disableAfterCorrect>x</answer>`;
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 1, submissionPrevented: true },
-                { latex: "x", credit: 1, submissionPrevented: true },
-                { latex: "y", credit: 1, submissionPrevented: true },
-            ],
-        });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                    { latex: "x", credit: 1, submissionPrevented: true },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                ],
+            });
 
-        await test_math_answer({
-            doenetML,
-            answers: [
-                { latex: "y", credit: 0 },
-                { latex: "x", credit: 1 },
-                { latex: "y", credit: 1, submissionPrevented: true },
-                { latex: "x", credit: 1, submissionPrevented: true },
-            ],
-        });
-    });
+            await test_math_answer({
+                doenetML,
+                answers: [
+                    { latex: "y", credit: 0 },
+                    { latex: "x", credit: 1 },
+                    { latex: "y", credit: 1, submissionPrevented: true },
+                    { latex: "x", credit: 1, submissionPrevented: true },
+                ],
+            });
+        },
+    );
 
     it("award based on choice text", async () => {
         const doenetML = `

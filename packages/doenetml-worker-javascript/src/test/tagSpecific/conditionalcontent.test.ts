@@ -1274,8 +1274,8 @@ describe("Conditional content tag tests @group2", async () => {
     `,
         });
 
-        // a reference to a hidden conditionalContent is hidden with it (D9,
-        // D66 decision 1, #246)
+        // a reference to a hidden conditionalContent is hidden with it (INHERITANCE-2.4,
+        // #246)
         async function check_items(item: string, hidden: string[]) {
             const stateVariables = await core.returnAllStateVariables(
                 false,

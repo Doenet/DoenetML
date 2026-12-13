@@ -2563,214 +2563,221 @@ describe("MathInput tag tests @group2", async () => {
         ).eqls(["+", 1, ["*", 2, "x", "z"]]);
     });
 
-    it("values revert if bind to fixed value", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "values revert if bind to fixed value",
+        { tags: principle("INHERITANCE-1.1") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <p>Original math: <math fixed>x</math></p>
     <p>MathInput based on math: <mathInput bindValueTo="$_math1" name="mi1" /></p>
     <p>Copied mathInput: <mathInput extend="$mi1" name="mi2" /></p>
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            cleanLatex(
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi2")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-        expect(
-            cleanLatex(
+                    .value.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
-                .value.tree,
-        ).eq("x");
-
-        // type new values
-        await updateMathInputImmediateValue({
-            latex: "y",
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            cleanLatex(
+                    .value.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("y");
-        expect(
-            cleanLatex(
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("y");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                .immediateValue.tree,
-        ).eq("y");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                .immediateValue.tree,
-        ).eq("y");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
-                .value.tree,
-        ).eq("x");
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
+                    .value.tree,
+            ).eq("x");
 
-        // value revert when update value (e.g., press enter)
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // type new values
+            await updateMathInputImmediateValue({
+                latex: "y",
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("y");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi2")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("y");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-        expect(
-            cleanLatex(
+                    .value.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
-                .value.tree,
-        ).eq("x");
-
-        // type new values in copy
-        await updateMathInputImmediateValue({
-            latex: "z",
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-
-        expect(
-            cleanLatex(
+                    .value.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("z");
-        expect(
-            cleanLatex(
+                    .immediateValue.tree,
+            ).eq("y");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("z");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                .immediateValue.tree,
-        ).eq("z");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                .immediateValue.tree,
-        ).eq("z");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
-                .value.tree,
-        ).eq("x");
+                    .immediateValue.tree,
+            ).eq("y");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
+                    .value.tree,
+            ).eq("x");
 
-        // values revert when update value (e.g., blur)
-        await updateMathInputValueToImmediateValue({
-            componentIdx: await resolvePathToNodeIdx("mi2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
+            // value revert when update value (e.g., press enter)
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi1"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            cleanLatex(
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi2")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-        expect(
-            cleanLatex(
+                    .value.tree,
+            ).eq("x");
+            expect(
                 stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                    .rawRendererValue,
-            ),
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues.value
-                .tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
-                .immediateValue.tree,
-        ).eq("x");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
-                .value.tree,
-        ).eq("x");
-    });
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
+                    .value.tree,
+            ).eq("x");
+
+            // type new values in copy
+            await updateMathInputImmediateValue({
+                latex: "z",
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("z");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi2")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                    .immediateValue.tree,
+            ).eq("z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
+                    .immediateValue.tree,
+            ).eq("z");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
+                    .value.tree,
+            ).eq("x");
+
+            // values revert when update value (e.g., blur)
+            await updateMathInputValueToImmediateValue({
+                componentIdx: await resolvePathToNodeIdx("mi2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi1")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+            expect(
+                cleanLatex(
+                    stateVariables[await resolvePathToNodeIdx("mi2")]
+                        .stateValues.rawRendererValue,
+                ),
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
+                    .value.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi1")].stateValues
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("mi2")].stateValues
+                    .immediateValue.tree,
+            ).eq("x");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("_math1")].stateValues
+                    .value.tree,
+            ).eq("x");
+        },
+    );
 
     it("mathInput based on value of mathInput", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -6181,7 +6181,13 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "fix location versus fixed",
-        { tags: principle("INTERACTION-1.5") },
+        {
+            tags: principle(
+                "INTERACTION-1.5",
+                "INHERITANCE-1.1",
+                "INHERITANCE-1.2",
+            ),
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

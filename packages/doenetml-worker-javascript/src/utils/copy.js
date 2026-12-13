@@ -1250,7 +1250,7 @@ function wrapAsWrittenType({
         ...wrapper.doenetAttributes,
         missingWhenContentMissing: true,
     };
-    // Fixed when what it is made from is (D7, `utils/contextAttribute.js`):
+    // Fixed when what it is made from is (INHERITANCE-1.6, `utils/contextAttribute.js`):
     // the wrapper is a linked reference to the source as much as the
     // component it wraps is. A list it is made from (a one-pick
     // `<selectFromSequence>`) is fixed as its entries are (`entriesFixed`),
