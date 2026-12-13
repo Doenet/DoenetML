@@ -1181,7 +1181,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
     );
 
     it("a sort or shuffle of a type built on a value type keeps the type", async () => {
-        // An interval is an object (D46), so its sort names what to compare.
+        // An interval is an object (LISTS-2.5), so its sort names what to compare.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <interval name="i">(4,5)</interval>
@@ -1232,7 +1232,7 @@ describe("Collect, sort and shuffle of values @group4", async () => {
         await expectTexts(core, resolvePathToNodeIdx, {
             p1: "2, 9, 10, 100",
             // maths with a numerical value first, by it, then the others
-            // by their text (D46 part 1 item 8)
+            // by their text (LISTS-2.5)
             p2: "2, 10, a, b",
             p3: "2, (1, 2), x",
             p4: "false, true, true",

@@ -608,7 +608,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             "one",
             "p",
         ],
-        // named as the `<list>` that holds them (D46 part 1 item 3)
+        // named as the `<list>` that holds them (LISTS-1.8)
         ["a property of several values", P, "$P.xs", "collection", "list"],
         [
             "the vertices of a polygon",
@@ -1115,7 +1115,7 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
     );
 });
 
-describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part 1 item 3) @group4", () => {
+describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, LISTS-1.8) @group4", () => {
     const P = `<point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/>`;
 
     it(

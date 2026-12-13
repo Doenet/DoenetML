@@ -203,7 +203,7 @@ must be written where it is shown, so it is `e0100` whenever any tag around it, 
 same error under a `<tally>` or a `<math>`, since nothing under them is shown. Under a tag that
 *does* show its items, a wrapper of several is content and is shown, so an input in it is
 valid: `<shuffle><group><mathInput/> text</group> …</shuffle>` shuffles the parts, inputs and
-all; so does a `<list>` of content (D46 part 1 item 12). Only the input written directly as an
+all; so does a `<list>` of content (LISTS-1.8). Only the input written directly as an
 item, or as a wrapper's one component, is an error there, since it would stand for a value.
 A `<callAction>`'s children are what its action adds, neither shown nor read in place, and
 may be any tag. **A `copy` pastes an input** (decided December 2026, on review of #2716; COPIES-1.1):

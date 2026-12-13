@@ -358,7 +358,7 @@ describe("list type diagnostics @group3", async () => {
             expect(await typeOf(name), name).eq("_error");
         }
         // an empty `<list>` written in a list of atoms takes its kind, an
-        // empty collection (D46 part 1 item 16's amendment, #2735)
+        // empty collection (LISTS-1.8, #2735)
         expect(await typeOf("l5")).eq("list");
         expect(diagnostics.warnings).eqls([]);
     });

@@ -185,10 +185,3 @@ edit elsewhere in the document, but the viewer restores saved state only when th
 one it was saved with, so today every edit discards saved state. Carrying state across edits that
 are safe for every student (cells-core ADR 0017) is a product decision not yet made; until then,
 tests that state survives an edit check the core, not a principle.
-
-**An action's target names one component.** Not a saving rule, kept here until ACTIONS states it:
-`target` written as one reference to a `<group>` of several components, a `<repeat>` or a
-`<repeatForSequence>` is a warning at load, naming the target and what to write instead (`$g.a`,
-`$r[1].x`; today `w0195`). A target that is a wrapper of one component (`$g` of a group holding one
-input, `$r[1]` of an iteration holding one `<number>`, a pick, a shown case) reaches it, at any
-depth.

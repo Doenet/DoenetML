@@ -35,7 +35,7 @@ export type ListTypeNamed =
     | { kind: "value"; type: string }
     /** an object tag, admitting that tag and the tags built on it */
     | { kind: "object"; tag: string }
-    /** `content`, which is one type (D46 part 2) */
+    /** `content`, which is one type (LISTS-2.5) */
     | { kind: "content" }
     /**
      * no type of list (`doenet-e0099`), with the type to write instead, if
@@ -47,7 +47,7 @@ export type ListTypeNamed =
  * What `type`, written on a `<list>` (matched exactly, TYPES-2.5), names (LISTS-2.8):
  * 1. a value type: `math`, `number`, `text` or `boolean`; `integer` is no
  *    type of list, suggesting `number`;
- * 2. an object tag (D46 part 2: neither a value nor content, nor a
+ * 2. an object tag (LISTS-2.5: neither a value nor content, nor a
  *    composite, a list or an input), as `point`, `atom` or `polygon`;
  * 3. `content`; a content tag (`p`, `section`) is no type of list,
  *    suggesting `content`;
@@ -99,7 +99,7 @@ export function listTypeNamed(
 
 /**
  * The count properties of the typed lists that `<list>` doesn't have: it has
- * only `numItems` (D46 part 1 item 10). The typed tags keep them.
+ * only `numItems` (LISTS-1.8). The typed tags keep them.
  */
 export const COUNT_PROPERTIES_NOT_ON_LIST: readonly string[] = Object.freeze([
     "numComponents",

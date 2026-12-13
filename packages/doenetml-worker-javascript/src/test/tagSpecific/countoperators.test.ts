@@ -298,7 +298,7 @@ describe("Counting operator tag tests @group4", async () => {
         });
 
         it("bare string children are maths, and words with type text", async () => {
-            // Text is maths with no `type` (D46 part 1 item 8), so numbers
+            // Text is maths with no `type` (TYPES-2.6), so numbers
             // count by value; words need `type="text"`, as in a `<list>`.
             // Both of these used to warn and count nothing.
             let { core, resolvePathToNodeIdx } = await createTestCore({

@@ -11904,7 +11904,7 @@ function markAsShadowingNothing(components) {
  * `<text>`, an input, an `<m>`, D71 decision 7) or an object
  * (`<point>`, `<line>`, `<function>`) is what it holds, and what makes its
  * value is one thing it uses only one of, as a written attribute replaces
- * the source's. A container (content, D46: `<section>`, `<p>`, `<graph>`),
+ * the source's. A container (content, LISTS-2.5: `<section>`, `<p>`, `<graph>`),
  * a composite, and the tags that make their content keep their children
  * added after the source's (REFERENCES-1.6). So are a tag's whose children are a set
  * of like things it holds (`static holdsItems = true`: `<answer>`,
@@ -11912,7 +11912,7 @@ function markAsShadowingNothing(components) {
  * `<constraintUnion>`, `<annotations>`, `<styleDefinitions>`,
  * `<feedbackDefinitions>`, and the lists, `<list>` and every typed list,
  * D71 item 8), which are many things, as a container's children are. The
- * flag doesn't change the tag's kind (D46), and what an `extend` of one
+ * flag doesn't change the tag's kind (LISTS-2.5), and what an `extend` of one
  * takes stays as D71 says.
  */
 export function copyChildrenReplaceContent(

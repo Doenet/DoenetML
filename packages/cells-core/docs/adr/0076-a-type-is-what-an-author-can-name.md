@@ -12,7 +12,7 @@ sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
 `claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, ACTIONS-1.3, ANSWERS-1.3, VALUES-1.4, D68 and
+(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D47, ACTIONS-1.3, ANSWERS-1.3, VALUES-1.4, D68 and
 DIAGNOSTICS-2.7.
 
 ## Context
@@ -62,7 +62,7 @@ the cell to decide what the value is.
 
 ### 2. The types
 
-- **A tag.** Every component type is a type, named by its tag. D46's
+- **A tag.** Every component type is a type, named by its tag. LISTS-2.5's
   three kinds are declared on it: a **value** (`math`, `number`,
   `integer`, `text`, `boolean`), an **object** (`point`, `line`,
   `function`, `answer`, an input) or **content** (`p`, `section`, `m`,
@@ -282,7 +282,7 @@ be carried back to them:
   0043), not of a tag.
 - **Number and math as two types with a conversion.** Rejected: a list
   of numbers and maths needs a second "same kind" relation beside the
-  table, which D46 already had to state.
+  table, which LISTS-2.5 already had to state.
 - **Entry count in the type** (`Math[2]`). Rejected: every rule gains a
   known-length and an unknown-length case, and what it would catch is
   DIAGNOSTICS-2.7's error, which a refinement gives.

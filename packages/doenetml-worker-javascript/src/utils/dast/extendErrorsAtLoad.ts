@@ -453,7 +453,7 @@ export function checkExtendErrorsAtLoad({
      * the tag `writtenType`, when that tag makes a value or an object (D71,
      * REFERENCES-1.9): a value or an object is what it holds, so an extend of it,
      * which is the same component again, can't be given more. A container
-     * (content, D46: `<section>`, `<p>`, `<graph>`, …) presents what it
+     * (content, LISTS-2.5: `<section>`, `<p>`, `<graph>`, …) presents what it
      * holds, and may (`isContent`); so may a `<group>` or a `<module>`, and
      * the other composites have errors of their own (`doenet-e0057`). An
      * `<m>`, `<me>` or `<men>`, whose children make one expression, counts

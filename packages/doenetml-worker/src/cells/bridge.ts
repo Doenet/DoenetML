@@ -659,7 +659,7 @@ export class CellsBridge {
     }
 
     /** The children of `k` in the order it shows them: a `<sort>` or
-     * `<shuffle>` of components (D46 part 2, `inOrderOfComponents`) in
+     * `<shuffle>` of components (LISTS-2.5, `inOrderOfComponents`) in
      * its `componentOrder`, the cells after its entries, one per child;
      * any other in the table's order. */
     _inOrder(

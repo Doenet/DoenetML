@@ -10,7 +10,7 @@ invariants it should hold, Tier 3 incidental behavior it may drop.
 
 This replaces the review against the principles at `cf6c3df` (D1 to D67;
 see this file's history). Since then the principles decided D68 to D85
-and D46 part 1. They also rewrote VALUES-1.2, LISTS-1.3 to LISTS-2.5, REFERENCES-1.3, REFERENCES-2.2,
+and LISTS-1.8. They also rewrote VALUES-1.2, LISTS-1.3 to LISTS-2.5, REFERENCES-1.3, REFERENCES-2.2,
 REFERENCES-1.9, ACTIONS-1.3, INTERACTION-1.1 and DIAGNOSTICS-2.1 around those decisions. Three directions
 matter for this core:
 
@@ -24,7 +24,7 @@ matter for this core:
   component becomes only what it stands in as (D69). (A comparison with a
   missing operand was made missing too, a rule since reversed: VALUES-1.3.)
 - **Lists.** One `<list>` with a `type` decided at load replaces the typed
-  lists (D46 part 1). A math is one value, and several values are a list
+  lists (LISTS-1.8). A math is one value, and several values are a list
   (LISTS-1.7). Lists have brackets (LISTS-2.9) and a record of responses (ANSWERS-1.2), and a
   list is set as a whole (ACTIONS-1.4). An index into a list reads one entry
   (NAMES-1.7), and an index after a property selects entries (NAMES-1.3).
@@ -40,7 +40,7 @@ change rows below and were not probed again: `copy` and `copyWithState`
 (ADR 0056, so NAMES-1.4 and COPIES-1.1 to COPIES-1.3 hold where they were N/A), a
 bare reference to a container as a copy of it (ADR 0093, REFERENCES-1.2 for `$p`
 and `$g`), `<list>` settled at load as a typed list, and a math as one
-entry (the list plan, steps 1 and 2; D46 part 1, LISTS-1.7). The type rows of
+entry (the list plan, steps 1 and 2; LISTS-1.8, LISTS-1.7). The type rows of
 §2 were probed again and are fixed (§2).
 
 §6 adds the principles from `7deb68b` to `1bd0d9662`: D86 to D91, DIAGNOSTICS-1.2,
@@ -70,7 +70,7 @@ now decides each such read while planning, from what the referent is
 
 Three ADRs differed from a decided principle (§4): ADR 0046 against DIAGNOSTICS-2.7
 and VALUES-1.3, ADR 0021's boxing against DIAGNOSTICS-2.8, and the typed lists with
-`mergeMathLists` against D46 part 1 and LISTS-1.7. The first two now follow the
+`mergeMathLists` against LISTS-1.8 and LISTS-1.7. The first two now follow the
 principles, and the ADRs are amended (§6.2).
 
 ## 2. Silent wrong answers
@@ -138,7 +138,7 @@ answer. "Departs" means a different answer.
 | NAMES-1.3 | **Holds** for `$P.coords[1]`, `$v.displacement[1]` and `$v.head[2]`. `$P.xs` names nothing (`cells-unknown-prop`), and `$n.value[1]` is `cells-path-too-deep` (NAMES-1.3: `w0100`) |
 | LISTS-1.7 | **Departs** (§2.9). `<math>$l + 1</math>` is refused as `cells-bad-math` (LISTS-1.7 wants a blank with `w0203`), with a message that doesn't say it is a list. `<point>1, 2</point>` is refused (holds). `<evaluate input="$l">` is refused (arity) and `$$f($l)` is silent (§2.6) |
 | LISTS-2.9 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
-| D46 part 1 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
+| LISTS-1.8 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where LISTS-1.7 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems`. An empty `<numberList>` inside a `<textList>` is no `e0076` |
 | ANSWERS-1.2 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
 | ACTIONS-1.4 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. INTERACTION-1.6 is N/A, since a `<mathInput>` bound to a point is refused |
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
@@ -197,7 +197,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 ### 4.2 Coverage, refused today
 
-Each is located, so none misleads: `<list>` (D46 part 1), lists in
+Each is located, so none misleads: `<list>` (LISTS-1.8), lists in
 brackets and in functions (LISTS-2.9, LISTS-1.7), a list target set as a whole
 (ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (CHOICES-1.8), `$cc` and `$g` bare
 (VALUES-1.2, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
@@ -220,9 +220,9 @@ expression, extends of a select or a conditionalContent).
   split: an attribute the tag doesn't have (`e0004`) is dropped and
   reported, and one the tag has but this core doesn't read yet keeps
   boxing.
-- **The typed lists against D46 part 1 and LISTS-1.7.** ADR 0041 already
+- **The typed lists against LISTS-1.8 and LISTS-1.7.** ADR 0041 already
   decides each list's entry kind at load, so `<list type>` can map onto
-  it. `mergeMathLists` goes (D46.9), and a math holding a list becomes
+  it. `mergeMathLists` goes (LISTS-1.7), and a math holding a list becomes
   LISTS-1.7's error. Amend ADR 0041 with LISTS-1.6's commas (decision 9) at the
   same time.
 - **Carried:** rounding an index (NAMES-1.3 against ADR 0041 §3), credit
@@ -339,8 +339,8 @@ matches blanks between responses and values, not against a written `＿`.
   reference or as a child, at its displacement (`$V` with tail `(1,1)`
   and head `(3,4)` is `(2, 3)`), and `<point>$V</point>` too. LISTS-2.10: a
   `<list>` without `type` of points and vectors is `e0076`.
-- D46 part 1: the typed tags are `e0002`, "no longer a tag: write
-  `<list type=…>`" (§3's D46 row). `<updateValue target="$l">` of a whole
+- LISTS-1.8: the typed tags are `e0002`, "no longer a tag: write
+  `<list type=…>`" (§3's LISTS-1.8 row). `<updateValue target="$l">` of a whole
   list loads (§3's ACTIONS-1.4 row; what it sets was not probed).
 
 Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title

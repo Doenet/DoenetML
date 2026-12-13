@@ -133,7 +133,7 @@ export default class Pretzel extends BlockScoredComponent {
     }
 
     static componentType = "pretzel";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

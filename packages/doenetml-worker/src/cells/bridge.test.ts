@@ -2765,7 +2765,7 @@ describe("images and videos", () => {
     });
 });
 
-describe("a sort or shuffle of components (D46 part 2)", () => {
+describe("a sort or shuffle of components (LISTS-2.5)", () => {
     it("draws its components in its order", async () => {
         const bridge = await load(`<graph name="g"><sort sortByProp="slope">
 <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
@@ -2781,7 +2781,7 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
     });
 });
 
-describe("a sort of a list of components given by reference (D46 part 2)", () => {
+describe("a sort of a list of components given by reference (LISTS-2.5)", () => {
     it("draws the list's items in its order", async () => {
         const bridge =
             await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>
