@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { setRepeatListsEnabled } from "../../utils/dast/repeatLists";
 import { updateMathInputValue } from "../utils/actions";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -56,7 +57,7 @@ describe("A drag that writes one value twice @group3", async () => {
     for (const doenetML of documents) {
         it(
             `the first coordinate's write wins: ${doenetML}`,
-            { tags: ["internal"] },
+            { tags: [...principle("INTERACTION-2.4"), "internal"] },
             async () => {
                 for (const asList of [true, false]) {
                     for (const transient of [true, false]) {
@@ -89,61 +90,72 @@ describe("A drag that writes one value twice @group3", async () => {
         );
     }
 
-    it("a square's size follows its first coordinate while a corner is dragged and on release (#1510)", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a square's size follows its first coordinate while a corner is dragged and on release (#1510)",
+        { tags: principle("INTERACTION-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="l">3</number>
     <graph><rectangle name="r" width="$l" height="$l" /></graph>
     `,
-        });
-        const rIdx = await resolvePathToNodeIdx("r");
-        const lIdx = await resolvePathToNodeIdx("l");
-        const sizes: number[] = [];
-        // the upper-right corner, dragged roughly across, then released
-        for (const [x, y, transient] of [
-            [6, 4, true],
-            [8, 4, true],
-            [5, 4, true],
-            [5, 4, false],
-        ] as const) {
-            await core.requestAction({
-                componentIdx: rIdx,
-                actionName: "movePolygon",
-                args: { pointCoords: { 2: [x, y] }, transient },
             });
-            sizes.push(
-                (await core.returnAllStateVariables(false, true))[lIdx]
-                    .stateValues.value,
+            const rIdx = await resolvePathToNodeIdx("r");
+            const lIdx = await resolvePathToNodeIdx("l");
+            const sizes: number[] = [];
+            // the upper-right corner, dragged roughly across, then released
+            for (const [x, y, transient] of [
+                [6, 4, true],
+                [8, 4, true],
+                [5, 4, true],
+                [5, 4, false],
+            ] as const) {
+                await core.requestAction({
+                    componentIdx: rIdx,
+                    actionName: "movePolygon",
+                    args: { pointCoords: { 2: [x, y] }, transient },
+                });
+                sizes.push(
+                    (await core.returnAllStateVariables(false, true))[lIdx]
+                        .stateValues.value,
+                );
+            }
+            // not 4, 8, 4 during the drag and 5 on release
+            expect(sizes).eqls([6, 8, 5, 5]);
+
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
             );
-        }
-        // not 4, 8, 4 during the drag and 5 on release
-        expect(sizes).eqls([6, 8, 5, 5]);
+            expect(stateVariables[rIdx].stateValues.width).eq(5);
+            expect(stateVariables[rIdx].stateValues.height).eq(5);
+        },
+    );
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(stateVariables[rIdx].stateValues.width).eq(5);
-        expect(stateVariables[rIdx].stateValues.height).eq(5);
-    });
-
-    it("a square's size follows its first coordinate when only the height changed", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a square's size follows its first coordinate when only the height changed",
+        { tags: principle("INTERACTION-2.4") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <number name="l">5</number>
     <graph><rectangle name="r" width="$l" height="$l" /></graph>
     `,
-        });
-        // the corner starts at (5,5); a drag straight up changes only the
-        // height, but the width's write, of 5, still wins
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("r"),
-            actionName: "movePolygon",
-            args: { pointCoords: { 2: [5, 7] } },
-        });
-        expect(
-            (await core.returnAllStateVariables(false, true))[
-                await resolvePathToNodeIdx("l")
-            ].stateValues.value,
-        ).eq(5);
-    });
+            });
+            // the corner starts at (5,5); a drag straight up changes only the
+            // height, but the width's write, of 5, still wins
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("r"),
+                actionName: "movePolygon",
+                args: { pointCoords: { 2: [5, 7] } },
+            });
+            expect(
+                (await core.returnAllStateVariables(false, true))[
+                    await resolvePathToNodeIdx("l")
+                ].stateValues.value,
+            ).eq(5);
+        },
+    );
     // Every component whose inverse writes coordinates to one value orders
     // its writes the same way, so the first coordinate's write (of the first
     // point) wins (#2750 item 1). `x` starts at 1 and the first point
@@ -404,30 +416,37 @@ describe("A drag that writes one value twice @group3", async () => {
         },
     ];
 
-    it("the first write wins through a math whose children read one value", async () => {
-        // not a drag: a math input bound to the math, given (3, 10)
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<math name="x">1</math><math name="m">($x, $x+1)</math><mathInput name="mi" bindValueTo="$m"/>`,
-        });
-        await updateMathInputValue({
-            latex: "(3,10)",
-            componentIdx: await resolvePathToNodeIdx("mi"),
-            core,
-        });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("x")].stateValues.value
-                .tree,
-        ).eq(3);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m")].stateValues.value
-                .tree,
-        ).eqls(["tuple", 3, ["+", 3, 1]]);
-    });
+    it(
+        "the first write wins through a math whose children read one value",
+        { tags: principle("INTERACTION-2.4") },
+        async () => {
+            // not a drag: a math input bound to the math, given (3, 10)
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<math name="x">1</math><math name="m">($x, $x+1)</math><mathInput name="mi" bindValueTo="$m"/>`,
+            });
+            await updateMathInputValue({
+                latex: "(3,10)",
+                componentIdx: await resolvePathToNodeIdx("mi"),
+                core,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("x")].stateValues
+                    .value.tree,
+            ).eq(3);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m")].stateValues
+                    .value.tree,
+            ).eqls(["tuple", 3, ["+", 3, 1]]);
+        },
+    );
 
     it(
         "the first write wins through a list whose entries read one value (#2781)",
-        { tags: ["internal"] },
+        { tags: [...principle("INTERACTION-2.4"), "internal"] },
         async () => {
             // not a drag: the list given (3, 7) in one update
             for (const [tag, value, entries] of [
@@ -470,29 +489,33 @@ describe("A drag that writes one value twice @group3", async () => {
     );
 
     for (const { name, component, actionName, args, x } of components) {
-        it(`the first coordinate's write wins: ${name}`, async () => {
-            for (const xType of ["number", "math"]) {
-                for (const transient of [true, false]) {
-                    const { core, resolvePathToNodeIdx } = await createTestCore(
-                        {
-                            doenetML: `<${xType} name="x">1</${xType}><graph>${component}</graph>`,
-                        },
-                    );
-                    await core.requestAction({
-                        componentIdx: await resolvePathToNodeIdx("c"),
-                        actionName,
-                        args: { ...args, transient },
-                    });
-                    const stateValues = (
-                        await core.returnAllStateVariables(false, true)
-                    )[await resolvePathToNodeIdx("x")].stateValues;
-                    const value = stateValues.value?.tree ?? stateValues.value;
-                    expect(value, `${xType}, transient ${transient}`).closeTo(
-                        x,
-                        1e-12,
-                    );
+        it(
+            `the first coordinate's write wins: ${name}`,
+            { tags: principle("INTERACTION-2.4") },
+            async () => {
+                for (const xType of ["number", "math"]) {
+                    for (const transient of [true, false]) {
+                        const { core, resolvePathToNodeIdx } =
+                            await createTestCore({
+                                doenetML: `<${xType} name="x">1</${xType}><graph>${component}</graph>`,
+                            });
+                        await core.requestAction({
+                            componentIdx: await resolvePathToNodeIdx("c"),
+                            actionName,
+                            args: { ...args, transient },
+                        });
+                        const stateValues = (
+                            await core.returnAllStateVariables(false, true)
+                        )[await resolvePathToNodeIdx("x")].stateValues;
+                        const value =
+                            stateValues.value?.tree ?? stateValues.value;
+                        expect(
+                            value,
+                            `${xType}, transient ${transient}`,
+                        ).closeTo(x, 1e-12);
+                    }
                 }
-            }
-        });
+            },
+        );
     }
 });

@@ -854,7 +854,7 @@ describe("A list's extend given children is its source's entries, shared, then i
     );
 
     it(
-        "set as a whole, its count is fixed (D85 item 3); with no children it is the source (D85 item 7)",
+        "set as a whole, its count is fixed (ACTIONS-1.4); with no children it is the source (ACTIONS-1.4)",
         { tags: ["internal"] },
         async () => {
             const d = await load(`
@@ -995,7 +995,7 @@ describe("A list made from any collection may add entries (D71 item 8) @group4",
             for (const name of ["e5", "e6", "e7"]) {
                 expect(await entries(name), name).eqls([1, 2, 7]);
             }
-            // a sequence's entry takes no edit: it snaps back (D85)
+            // a sequence's entry takes no edit: it snaps back (ACTIONS-1.4)
             await d.setMath("mi", "7");
             expect(await d.stateValue("e1", "numbers")).eqls([1, 2, 3]);
             expect(await d.stateValue("s", "numbers")).eqls([1, 2]);

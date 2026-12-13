@@ -586,7 +586,7 @@ export default class VectorList extends GraphicalValueList {
                         key,
                     );
                     // A tail keeps the entry's own dimension (D53 item 1,
-                    // D85 item 6): another snaps back whole, rather than
+                    // INTERACTION-1.6): another snaps back whole, rather than
                     // being cut to the `<vector>` it comes from (#2775).
                     // vector arithmetic (`$T+(1,1)`) is the coordinates
                     // it evaluates to, as for a `<vector>`'s tail (#2775)
@@ -1085,7 +1085,7 @@ function entryTail(
             ? me.fromAst(0)
             : coordinatesValue(written);
     // a tail written before a whole-list write changed the entry's
-    // dimension (D85 item 2) is given the entry's
+    // dimension (ACTIONS-1.4) is given the entry's
     const numDimensions = entryNumDimensions?.[ind];
     return Number.isFinite(numDimensions)
         ? withNumDimensions(tail, numDimensions)
@@ -1095,7 +1095,7 @@ function entryTail(
 /**
  * `value`, a math of coordinates, with its first coordinates the numbers
  * `numbers` and the rest as they are: its own number of them, so that a drag
- * in a graph keeps an entry of one dimension (D53 item 1, D85 item 6).
+ * in a graph keeps an entry of one dimension (D53 item 1, INTERACTION-1.6).
  */
 function withCoordinates(value, numbers) {
     return vectorOf(

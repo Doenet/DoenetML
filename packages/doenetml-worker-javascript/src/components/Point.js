@@ -1137,7 +1137,7 @@ export default class Point extends GraphicalComponent {
                 // back: the coordinates past them are the point's own, as the
                 // definition reads them (`<point z="7">$Q</point>` of a `Q`
                 // with one coordinate), so a drag never asks `Q` for another
-                // dimension (D85 item 6)
+                // dimension (INTERACTION-1.6)
                 let numSourceCoords;
                 // `coords` that isn't coordinates (an array, `[5,6]`) gives
                 // a blank coordinate, which takes no write (INTERACTION-1.1, #2778)
@@ -1469,8 +1469,8 @@ export default class Point extends GraphicalComponent {
                     desiredStateVariableValues.coords,
                 );
 
-                // An edit can't change the point's dimension (INTERACTION-1.1, D85
-                // item 6): more or fewer coordinates snap back, rather than
+                // An edit can't change the point's dimension (INTERACTION-1.6):
+                // more or fewer coordinates snap back, rather than
                 // keeping the first ones. The forward direction still does
                 // (`<point coords="$m"/>` follows `m`).
                 if (

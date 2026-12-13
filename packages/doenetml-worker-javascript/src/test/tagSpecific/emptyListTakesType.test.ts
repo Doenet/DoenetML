@@ -11,7 +11,7 @@ vi.mock("hyperformula");
 /**
  * A `<list>` with no `type` and nothing written in it, written directly as
  * an item of a `<list>` or typed list, takes that list's type (D46 part 1
- * item 16's amendment, #2735), so that D85's idiom of appending to a list
+ * item 16's amendment, #2735), so that ACTIONS-1.4's idiom of appending to a list
  * of references works: through other such lists, math when every list in
  * the chain is so, never through a reference (TYPES-2.1), and not in other
  * surroundings.
@@ -65,8 +65,8 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
         expect(await reloaded.textOf("p")).eq("x, y");
     });
 
-    // D85 item 3's idiom: an `<updateValue>` appends to `$l2`, a list of
-    // texts by this rule (D85 item 1, #2689).
+    // ACTIONS-1.4's idiom: an `<updateValue>` appends to `$l2`, a list of
+    // texts by this rule (ACTIONS-1.4, #2689).
     it("an <updateValue> appends to the empty <list>, live and after a reload (#2689)", async () => {
         const doenetML = `
     <text name="a">x</text><text name="b">y</text>

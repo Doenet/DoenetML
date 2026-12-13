@@ -39,7 +39,7 @@ spec! {
         expect { "l.numComponents" = 3 }
     }
 
-    // D85: a list target is set as a whole, each entry through its own
+    // ACTIONS-1.4: a list target is set as a whole, each entry through its own
     // inverse when the counts agree (to what an entry reads, too), none
     // when they don't; one entry is one target. A list of its own pieces
     // so set is a list over its value, any count (item 2).
@@ -62,7 +62,7 @@ spec! {
         expect { "l.numbers" = [4, 9, 6] }
     }
 
-    // D85 items 2 and 3: one whose entries come from elsewhere keeps its
+    // ACTIONS-1.4: one whose entries come from elsewhere keeps its
     // count.
     case "a list of its own pieces set as a whole takes any count" {
         doenet r#"<list name="l" type="number">1 2 3</list>
@@ -87,7 +87,7 @@ spec! {
         expect { "ov.numItems" = 2, "ov.expr" = "c, d" }
     }
 
-    // D85 item 8: written with more pieces, it shows `maxNumber` of them.
+    // ACTIONS-1.4: written with more pieces, it shows `maxNumber` of them.
     case "a whole write past maxNumber snaps back" {
         doenet r#"<list name="l" type="number" maxNumber="3">1 2 3 4</list>
                   <updateValue name="two" target="$l" newValue="5 6"/>

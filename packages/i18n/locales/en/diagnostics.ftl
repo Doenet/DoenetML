@@ -3282,7 +3282,7 @@ update-value-type-disagrees-with-target = This `<updateValue>` has `type="{ $typ
 # DoenetML, which stays in English.
 update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{ $reference }`, may be a `<{ $firstTag }>` or a `<{ $secondTag }>`, but `newValue` is one value, read as one type, so this `<updateValue>` changes nothing. Give what the `target` names one type in every case or option.
 
-# An `<updateValue>` whose `target` is a list sets the list as a whole (D85,
+# An `<updateValue>` whose `target` is a list sets the list as a whole (ACTIONS-1.4,
 # #2689), and the list can't take the value, so nothing changes. $reference
 # is the `target` as written (with its `$`). $reason is `count` when the
 # list's entries come from elsewhere, so their number is fixed at $count
@@ -3300,13 +3300,13 @@ update-value-targets-of-several-types = The `target` of this `<updateValue>`, `{
 # when the target is a point, a vector or another graphical object (or one
 # of its points) of $numDimensions dimensions, and the new value has
 # $numEntries coordinates: an edit doesn't change an object's dimension
-# (INTERACTION-1.1, D85 item 6, #2734). It is `dimensionsAdded` in its place when
+# (INTERACTION-1.6, #2734). It is `dimensionsAdded` in its place when
 # the new value adds tuples of different dimensions (`$P+(1,1,1)`), which
 # have no sum, so it counts as one coordinate (#2809). It is `entryDimension` when the target is a
 # list of points or vectors whose entries come from elsewhere, and entry
 # $entry, of $numDimensions dimensions, would be given $numEntries
 # coordinates: each entry is written through its source, which keeps its
-# dimension (D85 items 3 and 6, #2775). When several entries would, $entry
+# dimension (ACTIONS-1.4, INTERACTION-1.6, #2775). When several entries would, $entry
 # is the first whose dimension and the new value's the DoenetML decides
 # (then a warning), or else the first (then an info, DIAGNOSTICS-2.2). All but the
 # numbers are DoenetML,

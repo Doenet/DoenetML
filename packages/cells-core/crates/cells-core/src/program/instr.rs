@@ -301,8 +301,8 @@ pub enum SymKind {
     /// list's items, else 1; 0 for the missing value.
     ListCount,
     /// The value input 0 holds, read as a list's, its first `max` items
-    /// where it has more: a list with `maxNumber` over a value (D85 item
-    /// 8). Its inverse writes a value of at most `max` entries to input 0,
+    /// where it has more: a list with `maxNumber` over a value (ACTIONS-1.4).
+    /// Its inverse writes a value of at most `max` entries to input 0,
     /// and drops one of more, so the edit snaps back.
     ListAtMost {
         /// How many items it keeps; `u32::MAX` for no limit.
@@ -419,7 +419,7 @@ pub enum SymKind {
     },
     /// The list of its `n` inputs, as [`SymKind::Tuple`] is the tuple of
     /// them: a `<mathInput list>` bound to a `<list>`, over its entries'
-    /// cells (D85 item 5). Its inverse writes each entry a desired list of
+    /// cells (INTERACTION-1.7). Its inverse writes each entry a desired list of
     /// `n` entries changes; one of another count is dropped.
     ListOf {
         /// How many inputs.

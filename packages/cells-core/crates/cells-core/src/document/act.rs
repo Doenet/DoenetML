@@ -243,7 +243,7 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (D85 item 3, `doenet-w0223`).
+        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`).
         if warns && !out.dropped.is_empty() {
             out.warnings.push(crate::Diagnostic::warning(
                 "doenet-w0223",

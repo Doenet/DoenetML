@@ -41,6 +41,6 @@ pub struct TickOutcome {
     /// tick, folded into this outcome.
     pub follow_ups: u32,
     /// What the tick tells an author about the source as it ran: an
-    /// action whose write its target can't take (`doenet-w0223`, D85).
+    /// action whose write its target can't take (`doenet-w0223`, ACTIONS-1.4).
     pub warnings: Vec<crate::Diagnostic>,
 }

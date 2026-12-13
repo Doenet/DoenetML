@@ -2835,7 +2835,7 @@ export class EssentialValueWriter {
  * Whether writing the math expression `value` over `numKeys` keys of the
  * location array `arrayStateVarObj` (a point's or vector's coordinates, one
  * vertex of a polygon, one point of a line) would give the object another
- * dimension. An edit can't (INTERACTION-1.1, D85 item 6): it snaps back, rather than
+ * dimension. An edit can't (INTERACTION-1.6): it snaps back, rather than
  * keeping the first coordinates or leaving the last ones as they were.
  */
 function changesDimension(arrayStateVarObj: any, value: any, numKeys: number) {

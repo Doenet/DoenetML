@@ -344,7 +344,7 @@ describe("Warning levels by the source of the condition: sampling, collect, targ
             // coordinates is read through one entry (`$ml2[1].xs[5]`): a
             // property after a list is the list's own (D59). An empty list
             // (`$ml`, line 8) is a target, the list itself, set as a whole
-            // (D85), so it is not reported.
+            // (ACTIONS-1.4), so it is not reported.
             const { diagnostics, refresh } = await setup(`
 <conditionalContent name="cc">
   <case condition="false"><math>1</math></case>

@@ -18,7 +18,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', and `saving.json` SAVING'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', and `interaction.json` INTERACTION'.
 
 ## A case
 
@@ -63,13 +63,14 @@ to it.
 | `setBoolean` | `name`, `value` (`true`, `false`) | checks or unchecks the boolean input `name` |
 | `click` | `name` | clicks the button `name` (an `<updateValue>`, `<callAction>` or `<triggerSet>`), or the point `name` |
 | `submit` | `name` | clicks the check-work button of the answer `name` |
+| `drag` | `name`, `to` | drags the object `name` and lets go: a point to `to`, `[x, y]`; a vector by its head to `to`; a circle by its center to `to`; a whole line or segment until its two points are `to`, `[[x1, y1], [x2, y2]]`; a whole polygon until its vertices are `to`, every one |
 | `reload` | | the document is saved, and loaded again from what was saved |
 
 A name is resolved from the document's root, as `$name` would be (`resolvePath`). Each step is
 the action a core's own renderer sends for it (`dispatchAction`): for `typeMath`, the JavaScript
 core's `updateRawValue` with the LaTeX and then `updateValue`, the cells core's `updateValue`
 with the text; for `typeText`, `updateImmediateValue` with the text and then `updateValue` on both; for `editText`, `updateImmediateValue` with the text alone on both; for `setBoolean`, `updateBoolean` on both; for `click`, the button's own action on both
-(`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on both. `reload` is `serializeState`, then a
+(`updateValue`, `callAction`, `triggerActions`), or a point's `pointClicked`; for `submit`, `submitAnswer` on both; for `drag`, a point's `movePoint` (the cells core's `move`) with `x` and `y`, and on both `moveVector` with `headcoords`, `moveCircle` with `center`, `moveLine` or `moveLineSegment` with `point1coords` and `point2coords`, `movePolygon` with `pointCoords`, as a renderer sends at the end of a drag. `reload` is `serializeState`, then a
 new core created with that as its `savedState`.
 
 ### Checks

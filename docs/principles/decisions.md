@@ -531,25 +531,7 @@ removes child indexing everywhere, not only for choices (#2424, and with no depr
 
 ## D15. Make inversion uniform, and say when it fails
 
-**Partly folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does: a boolean one only as a `<boolean>` does). Left to implement: #3178 (a binding that can never write is a warning).** The rest is left for its family's fold.
-
-**Problems found** (**[probe]** for each):
-- The projection operators behave differently from each other (INTERACTION-2.3).
-- One request that writes one source twice keeps the *first* value for a dragged point
-  `($a,$a)` but the *last* for a typed math `($a,$a)`.
-- Text and boolean barely invert: `<text>Hello $t</text>` and `not $b` snap back.
-- `<number>` accepts "x" as NaN, while `<integer>` refuses 2.6.
-- Failed inverses, including writes dropped by a boolean expression attribute, are silent.
-
-**Recommendations:**
-1. Every idempotent operator projects, then writes the projected value (ADR 0003).
-2. When one request writes one source twice, the later write wins (ADR 0006). Today no test pins
-   either choice.
-3. State "math and number invert through `+ − × ÷` by constants; text and boolean invert only
-   through identity". Optionally add `not` and constant affixes later.
-4. `<number>` refuses a non-numeric request.
-5. Add a load-time info diagnostic, "this `bindValueTo` target cannot be changed", wherever a
-   binding is statically one-way.
+**Folded into ATTRIBUTES-2.3 (an attribute written as an expression takes a change as a value of its type does), INTERACTION-1.1 (a binding that can never write is a warning), INTERACTION-1.3 and INTERACTION-2.2 (what runs backward: a boolean that reduces to `$b` or `not $b`, a text only as one value), INTERACTION-1.1 (a `<number>` refuses an entry that isn't a number, or a blank), INTERACTION-2.4 (one change writing one value twice: the first write wins) and INTERACTION-2.3 (a value that snaps writes the value it shows). Left: #3178, #3202, #3208, #3211, #3220.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D16. Is credit a record of the submission, or derived?
 
@@ -3214,15 +3196,13 @@ collection whose items all match its entry type. Implementation: PR 50 of #2509,
 
 ## D65. The decisions waiting in #2509's table (decided, November 2026)
 
-**Partly folded into ATTRIBUTES-2.4 (decision 1), PROPERTIES-2.1 (decision 10) and SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195).** The rest is left for its family's fold.
+**Partly folded into ATTRIBUTES-2.4 (decision 1, and #2750 item 2: `fixLocation` through a property is refused), PROPERTIES-2.1 (decision 10), SAVING-2.5 (decision 3, with #2750 item 8: every event names its object by `rootName`, else its `stateId`; left: #3195), INTERACTION-2.4 (decision 2, with #2750 item 1: the first write wins per component), INTERACTION-1.4 (#2781 item 5: a drag whose writes disagree deforms the object, `rigid` keeps it whole; left: #2832) and INTERACTION-1.1 (decision 6: an input bound by a reference child).** The rest is left for its family's fold.
 
 Each follows the recommendation in #2509, except where noted.
 
 1. Folded into ATTRIBUTES-2.4: a change to a reference's `fixed` lands on its source, unless the
    reference writes its own; a `copy` has its own; through a property or a list entry it is refused.
-2. **A drag writing one value twice: the first write wins** (#2257), during the drag and on
-   release alike. #1510 (a rectangle with `width="$l" height="$l"` flashing as its corner is
-   dragged) is the same question.
+2. Folded into INTERACTION-2.4: a drag writing one value twice, the first write wins.
 3. **An event's identity across a reload** (#2365, D30): a component with no root name is reported
    by its `stateId`.
 
@@ -3262,13 +3242,8 @@ Each follows the recommendation in #2509, except where noted.
 4. **Copy replacement ids derived from the sources' `stateId`s** (#2485 item 3): left to the new
    core.
 5. **D34 is accepted** (#2408): a text's `isLatex` decides how it is read as math.
-6. **The converter (#2457) writes an input bound to a value as a reference child**, not
-   `bindValueTo` (changed from the recommendation). `<mathInput>$m</mathInput>` shows `$m` and
-   writes to it exactly as `bindValueTo="$m"` does (INTERACTION-1.1; checked for `<mathInput>`,
-   `<textInput>` and `<booleanInput>`, a property included), and authors find the child clearer.
-   `bindValueTo` stays for a `<choiceInput>`, whose children are its choices. The same goes for
-   messages that suggest a form, such as REFERENCES-2.2's input-from-a-value error: "To edit `$m1`,
-   write `<mathInput>$m1</mathInput>`". D32 extends are still rewritten to `copy`.
+6. Folded into INTERACTION-1.1: an input bound to a value is written with a reference child, by the
+   converter and in messages; `bindValueTo` stays for a `<choiceInput>`.
 7. **What a `<select>` returns** (#2156) is answered by the rules decided since it was opened,
    so nothing is left to decide:
    - options need not agree; a reference that needs a type is checked where it is used: a name
@@ -3293,7 +3268,7 @@ Still open: D46 part 1 (since decided: one `<list>`), #2581 item 4
 
 ## D66. Decisions from the sweep of older issues (decided, November 2026)
 
-**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14) and ANSWERS' Tier 3 note (decision 15). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
+**Partly folded into PLACEMENT-1.3 (decision 18), ANSWERS-1.7 (decision 2), ANSWERS-1.5 (decision 14), ANSWERS' Tier 3 note (decision 15) and INTERACTION-2.4 (decision 13). Left: #2013, #2580, #2754.** The rest is left for its family's fold.
 
 The sweep checked 121 older open issues against the principles on `main`. These were decided,
 each following the recommendation except where noted:
@@ -3330,7 +3305,7 @@ each following the recommendation except where noted:
     allows any parameter, the options included, to read another selection
     (`<selectFromSequence to="$a">` is the same kind). Unique variants are extended to count
     such selections, using CHOICES-2.5's enumeration (#2653); until then they are not claimed.
-13. **#1510 is #2257**: the first write wins (D65 decision 2).
+13. Folded into INTERACTION-2.4: #1510 is #2257, the first write wins.
 14. Folded into ANSWERS-1.5: a page with nothing to score has full credit.
 15. Folded into ANSWERS' Tier 3 note: one `submitLabel`, its default depending on `showCorrectness`.
 16. **Sections are numbered among themselves; titled blocks** (`<aside>`, `<definition>`,
@@ -3952,92 +3927,7 @@ is `e0076`); an empty `type="content"` list is content.
 
 ## D85. A list is set as a whole, by an action or a bound input (decided, December 2026; #2689)
 
-**Partly folded into ACTIONS-1.4 (decisions 1, 2, 7 and 8 for an action, decision 3 for an action's target, and decision 4's one entry as one target) and ACTIONS-1.5 (the list actions of #2690 follow decision 3). Left: #3178.** The rest (a bound input, an object's dimension, decisions 5, 6 and 9) is left for its family's fold.
-
-1. **A list target is the list, set as a whole** (#2689 item 1). `<updateValue target="$l">`
-   reads `newValue` as a list of the entry type (ACTIONS-1.3), split and flattened as the list's own
-   content is: `newValue="1 3"` gives two entries, `newValue="$l 4"` appends 4.
-2. **Its count can change when its entries are its own** (#2689 item 2): literal pieces
-   (`<mathList>5 6</mathList>`), or none. The list keeps what was written into it, through a
-   reload (SAVING).
-3. **When entries come from elsewhere** (`<list>$a $b</list>`, `$P.xs`, a mix such as
-   `<list>1 $a</list>`, or components written in it, `<mathList><math>1</math><math>2</math></mathList>`,
-   since a write changes values, never adds or removes a written component), a value with the same count writes each entry through
-   its own inverse; another count can't be applied (#2689 item 3, decided). An `<updateValue>`
-   reports it with a warning naming the references; a bound input snaps back (INTERACTION-1.1). **To append
-   to such a list,** give it a list of its own as an entry and add to that:
-   `<list name="l">$a $b <list name="l2"/></list>`, with the action's target `$l2`. This holds for
-   #2690's `append`/`prepend` too. A `<sequence>`, `<collect>`, `<sort>`, `<shuffle>` or `fixed`
-   list takes no write: a sort or shuffle is computed from its sources, like an operator, and an
-   edited entry would move elsewhere (INTERACTION-1.3).
-4. **One entry is one target** (#2689 item 4): `target="$l[2]"` sets entry 2, and `$pl[2].x` a
-   property of it. Writing a property of every entry (`$pl.xs`, the D41 reading) isn't kept;
-   that would need a slice (D59).
-5. **A bound `<mathInput list>` is the same write** (INTERACTION-1.1, ACTIONS-1.2): typing into
-   `<mathInput list>$l</mathInput>` does what `<updateValue target="$l">` does with what was
-   typed, so items 2–3 decide whether its count can change (#2733).
-6. **An object's dimension is not changed from the inverse direction** (decided December 2026,
-   option (b)): an edit giving a point, vector or other graphical object another dimension
-   snaps back. A list's count is how much it holds; an object's dimension is the space it lives
-   in. The forward direction still changes it. An edit applies or snaps back, never half: today
-   a point keeps the first coordinates and drops the rest (#2734). **Done by #2770** (closing
-   #2734), for a bound input, `<updateValue>` (`w0223`'s `[dimension]` variant), whole writes to
-   `head`/`tail`/`displacement` and one point of a line or polygon; a `<matrixInput>` bound to a
-   vector can't resize it. An item of a `<pointList>` or `<collect>` keeps its own dimension (D53
-   item 1; no longer padded with `0`; **a `<vectorList>`'s entries too**, decided December 2026 on
-   review of #2791: each vector entry, its head, tail and displacement, what a reference gets and
-   what is drawn has the entry's own dimension, as a point list's). `<point z="7">$Q</point>` of a 1D `Q`: the middle
-   coordinate is the point's own, as for `<point z="7">(3)</point>`, and a drag writes `Q` only
-   its own coordinate. Leftovers #2775. **The level of a dimension refusal follows where the dimensions come
-   from** (decided December 2026, on review of #2791; DIAGNOSTICS-2.2): a warning when both the object's
-   dimension and the new value's are decided by the DoenetML (written coordinates, a referenced
-   point's dimension, a written `x`/`y`/`z`; a literal `newValue`), since that write can never
-   apply (DIAGNOSTICS-2.1): `target="$Pc"` of `<point name="Pc" coords="$P"/>`, `<point extend="$P"/>`,
-   `<vector displacement="$V"/>` are warnings, whether or not the point's value can change. An
-   info when either depends on a value (`coords="$mi"`, a `newValue` that can change). In a
-   refused whole-list write, a warning if any offending entry's refusal is decided by the
-   DoenetML, the message naming that entry; an info only when every offending entry's depends on a
-   value. A value a reader can write only through a point (`coords="$m"` of a written `<math>`, a
-   written `<number>` in `x` in a graph) counts as one that can change, so an info (decided
-   December 2026, #2809 item 10): telling it apart needs the core to record which writes reach a
-   component (the cells core). **A whole-list write to a list of its own pieces may change
-   its entries' dimension** (decided December 2026, #2775 item 1): its entries are values written
-   in the list, replaced as text is (item 2), not objects edited in place, so
-   `<updateValue target="$pl" newValue="(1,2,3) (4,5,6)"/>` on `<pointList>(1,2) (3,4)</pointList>`
-   makes two 3D points. An edit to one entry keeps its dimension (this item); a list whose entries
-   come from elsewhere writes each through its source, which keeps its own. **Done by #2791**
-   (closing #2775), for the six forms alike (`<pointList>`, `<vectorList>`, `<list type>` of
-   each, a `<list>` of `<point>` or `<vector>` children); a refused whole write names the entry
-   (`w0223`'s `entryDimension` variant). Vector arithmetic in a write is counted by what it
-   evaluates to: `$P+(1,1)` is two coordinates, not one sum. Leftovers #2809. **Done by #2820**
-   (closing #2809): a list of maths or vectors as `newValue` of a point or vector list, a whole
-   write through `extend`, a bare one-coordinate entry, and `$vl[1].displacement` of another
-   dimension (refused, `w0223`); a list as `newValue` of a point is a warning; tuples of
-   different dimensions added are refused saying so (`w0223`'s `dimensionsAdded` variant).
-7. **A list whose whole content is one list passes the write to it whole** (decided December
-   2026, on review of #2733): `<mathList>$mi</mathList>` of a `<mathInput list>`, `<list>$ml</list>`,
-   and `<list extend="$ml"/>` are that list shown again (LISTS-2.5 flattens it; an extend is the same
-   list, REFERENCES-1.4), so the new value goes to it, and its own rule decides the count: a list input or
-   a list of its own pieces takes any count, a `<sequence>` snaps back. With anything beside it,
-   item 3 applies. **Also through a wrapper of one or a one-shown-thing** (decided December
-   2026): `<list>$cc</list>` of a `<conditionalContent>` showing one list, a one-pick `<select>`,
-   a shown case or a `<group>` holding one list stands for that list (D72, LISTS-2.4), so the write
-   goes to the list shown now. When what is shown isn't one list, item 3 applies to it, or the
-   write snaps back. The type was fixed at load (D74 amendment), so only where the write lands
-   follows the case.
-8. **Past `maxNumber`, an edit snaps back** (decided December 2026, on review of #2733): typing
-   four items into a list with `maxNumber="3"` keeps the old value, rather than keeping the first
-   three or storing one the list doesn't show (item 6's "never half").
-9. **A `<mathInput list>` bound to one math sees a list of one entry** (decided December 2026,
-   #2747 item 7): a math is one value (D81) and one entry (D46.9), so the input shows it, an
-   entry of one item is written into it, and another count snaps back (item 3). No diagnostic.
-
-Implementation: **#2755** (PR 73, closing #2689) for `<updateValue>`: `newValue` built at load as a
-list of the target's entry type; a write it can't apply is the new `doenet-w0223`, on click,
-naming why (entries from elsewhere and how to append, a `<sequence>`/`fixed` list, `maxNumber`, an
-entry that is fixed), an info when a value decides it (DIAGNOSTICS-2.2); an index past the last entry is
-`w0043` as an info. **#2733** did items 2, 3, 5, 7 and 8 for a bound `<mathInput list>`;
-#2734 for item 6.
+**Folded into ACTIONS-1.4 (decisions 1 to 4, 7 and 8 for an action), ACTIONS-1.5 (the list actions follow decision 3), INTERACTION-1.7 (decisions 2, 3, 5, 7, 8 and 9 for a bound input) and INTERACTION-1.6 (decision 6, an object's dimension, and its level when refused). Left: #3178.** The reasoning is in the issues and PRs that decided and did it.
 
 ## D86. A cascade step's own `aggregateScores`, and a section's title color (decided, December 2026; #2757)
 

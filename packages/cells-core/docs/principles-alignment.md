@@ -26,7 +26,7 @@ matter for this core:
 - **Lists.** One `<list>` with a `type` decided at load replaces the typed
   lists (D46 part 1). A math is one value, and several values are a list
   (D81). Lists have brackets (D82) and a record of responses (ANSWERS-1.2), and a
-  list is set as a whole (D85). An index into a list reads one entry
+  list is set as a whole (ACTIONS-1.4). An index into a list reads one entry
   (D79), and an index after a property selects entries (D80).
 
 Method: the rule documents' changes since `cf6c3df` were read against the
@@ -140,7 +140,7 @@ answer. "Departs" means a different answer.
 | D82 | **Partial**: a list of one holds (`($l)` is `5`, `{$l}` is `{5}`); a list of 0 or several in brackets is refused (`cells-bad-math`), and so is `(<sequence/>)` |
 | D46 part 1 | **Since done** (§6.4): `<list>` replaces the typed tags, which are `e0002`. At `a3aec1b`: `<list>` is `e0002`. `mergeMathLists` is supported, where D46.9 removes it. A `<math>(1,2)</math>` entry of a `<mathList>` is refused, with the message "cannot parse math '`<math>`'". The typed lists have `numComponents` and no `numItems` (item 10). An empty `<numberList>` inside a `<textList>` is no `e0076` (item 16) |
 | ANSWERS-1.2 | **Since loads** (§6.4): the record is reached by name. At `a3aec1b`: N/A, `$a.submittedResponse` names nothing, and `$a.submittedResponses.mi` is "too deep" |
-| D85 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. D85.6 is N/A, since a `<mathInput>` bound to a point is refused |
+| ACTIONS-1.4 | **Since loads** (§6.4), not probed further. At `a3aec1b`: refused, `<updateValue target="$l">` is `cells-arity-mismatch`; an entry target `$l[2]` loads. INTERACTION-1.6 is N/A, since a `<mathInput>` bound to a point is refused |
 | REFERENCES-1.3 | **Partial** (§2.13). Holds in a `<setup>`: `$mi` is the value |
 | LISTS-1.1 | **Holds** in `<m>`: `<m>$l</m>` is `1, 2, 3`, and `<m>$l + 1</m>` is `1, 2, 3 + 1` |
 | LISTS-1.6 | **Departs**: `<mathList>3 / 4</mathList>` is `3, ＿/＿, 4` and `<numberList>3 / 4</numberList>` is `3, NaN, 4`, with no warning. The JavaScript core has the same known violation |
@@ -199,7 +199,7 @@ Sizes are estimates: S is under about 50 lines, M a few files.
 
 Each is located, so none misleads: `<list>` (D46 part 1), lists in
 brackets and in functions (D82, D81.5), a list target set as a whole
-(D85), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
+(ACTIONS-1.4), the response record (ANSWERS-1.2), `$cc[k]` (D72), `$cc` and `$g` bare
 (D73, REFERENCES-1.2), `<math extend="$line"/>` and `<number extend="$t"/>` (D69),
 `<angle extend="$t"/>` (D78.3), `hide` (D9, D65), and everything §4.2 of
 the earlier review listed (`copy`, `disabled`, `newValue` as an
@@ -341,7 +341,7 @@ matches blanks between responses and values, not against a written `＿`.
   `<list>` without `type` of points and vectors is `e0076`.
 - D46 part 1: the typed tags are `e0002`, "no longer a tag: write
   `<list type=…>`" (§3's D46 row). `<updateValue target="$l">` of a whole
-  list loads (§3's D85 row; what it sets was not probed).
+  list loads (§3's ACTIONS-1.4 row; what it sets was not probed).
 
 Not probed: ANSWERS-1.5 (a section's `colorCorrectness="false"` on its title
 color is the renderer's), and D91's EDIT family, which governs the editor.

@@ -100,7 +100,7 @@ fn a_typed_lists_tag_names_the_list_to_write() {
 }
 
 /// A press that would set a list whose entries come from elsewhere to
-/// another count (D85 item 3), or one with `maxNumber` past it (item 8),
+/// another count, or one with `maxNumber` past it (ACTIONS-1.4),
 /// changes nothing and warns `doenet-w0223`, a tick's warning rather than
 /// a diagnostic. What the lists hold is in `over_value.spec.rs`.
 #[test]
@@ -125,8 +125,8 @@ fn a_whole_write_of_another_count_warns() {
 }
 
 /// A `<mathInput list>` is a list of maths a `<list>` takes the items of
-/// (D81 item 3), and bound to a list writes it as a whole (D85 items 5,
-/// 7, 8), or bound to one math sees a list of one (item 9). Typing a list
+/// (D81 item 3), and bound to a list writes it as a whole, or bound to one
+/// math sees a list of one (INTERACTION-1.7, ACTIONS-1.4). Typing a list
 /// is parsed for the input, which a spec's request is not, so it stays
 /// here.
 #[test]

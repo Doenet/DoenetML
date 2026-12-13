@@ -3972,57 +3972,66 @@ describe("Math tag tests @group3", async () => {
         ).eq("(x,y)");
     });
 
-    it("change one vector component in inverse direction does not affect other", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change one vector component in inverse direction does not affect other",
+        { tags: principle("INTERACTION-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
           <number name="n">1</number>
           <graph>
             <point name="P" coords="(2$n+1,1)" />
             <point extend="$P" name="Q" x="2$n-1" />
           </graph>
           `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([1, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([3, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([1, 1]);
 
-        // move dependent point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("Q"),
-            x: -2,
-            y: 3,
-            core,
-        });
+            // move dependent point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("Q"),
+                x: -2,
+                y: 3,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(-0.5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([0, 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([-2, 3]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(-0.5);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([0, 3]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([-2, 3]);
+        },
+    );
 
     it("change one vector component in inverse direction does not affect other, original in math", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({

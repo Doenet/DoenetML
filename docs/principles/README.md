@@ -74,8 +74,8 @@ Every principle has the same parts, in this order. The ids and families are in p
 in. [diagnostics.md](diagnostics.md) was the first in this form, [types.md](types.md) the
 second, [attributes.md](attributes.md) the third, [properties.md](properties.md) the fourth,
 [placement.md](placement.md) the fifth, [repeats.md](repeats.md) the sixth,
-[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth and
-[saving.md](saving.md) the ninth:
+[actions.md](actions.md) the seventh, [answers.md](answers.md) the eighth,
+[saving.md](saving.md) the ninth and [interaction.md](interaction.md) the tenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -275,7 +275,8 @@ implementation term, and authors do not need it ([decisions.md](decisions.md), D
 **Interaction**
 
 16. An input shows the value it is bound to. Typing into it changes that value if a formula
-    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back. (INTERACTION-1.1 to INTERACTION-1.3)
+    can be run backward (`2$n+1`, `($a,$b)`). Otherwise it snaps back, and a binding that can
+    never write is a warning. (INTERACTION-1.1 to INTERACTION-1.3)
 17. A reader's work survives a reload, and survives content being hidden and shown again.
     (SAVING-2.1, SAVING-1.1)
 
