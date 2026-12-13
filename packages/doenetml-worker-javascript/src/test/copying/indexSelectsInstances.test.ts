@@ -23,7 +23,7 @@ vi.mock("hyperformula");
  *   number (`doenet-w0100`) or a `<p>` (`doenet-w0180`) names nothing. A
  *   reference as that one component passes the index to what it names.
  * - An index after one that holds several components, or none, names nothing
- *   (NAMES-1.3 revised, #2517): a blank (D37), with a warning that says how many it
+ *   (NAMES-1.3 revised, #2517): a blank (VALUES-1.2), with a warning that says how many it
  *   holds and how to name the child (`doenet-w0188`).
  * - A `<conditionalContent>` and a one-pick select are not collections
  *   (CHOICES-1.8): an index after one reaches into what it shows, as after a group
@@ -1168,7 +1168,7 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 
     it("shows a blank for an index after a setup", async () => {
         // A `<setup>` shows nothing, but an index after it names nothing,
-        // which is a blank (D37)
+        // which is a blank (VALUES-1.2)
         const { text, warnings } = await shownAndReported(
             `<setup name="st"><number>1</number><number>2</number></setup><p name="p">[$st[2]] [$st]</p>`,
         );

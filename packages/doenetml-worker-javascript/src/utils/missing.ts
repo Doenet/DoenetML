@@ -1,7 +1,7 @@
 import { contentGivesACoordinate, holdsOneTuple } from "./coordinateContent";
 
 /**
- * Missing values and missing components (D37, VALUES-1.2).
+ * Missing values and missing components (VALUES-1.2).
  *
  * A reference to one thing (a name, an index, a property, an iteration or a
  * pick) gives that thing or a missing value, and a tag whose source is
@@ -35,7 +35,7 @@ const NON_CONTENT_CHILD_TYPES = ["label", "description", "shortDescription"];
  * `<number>$nothing</number>`, `<function><math extend="$nothing"/></function>`
  * and `<circle>$nothing</circle>` hold only missing content, while
  * `<number>$nothing + 1</number>` holds an expression in which the blank
- * takes part (D37).
+ * takes part (VALUES-2.3).
  */
 export function contentMissingDefinition() {
     return {
@@ -437,7 +437,7 @@ export function missingWhenContentMissingDefinitions({
  * `<number extend="$P.z"/>` of a point in the plane, `<text
  * extend="$ci.selectedValue"/>` before a choice. It is linked to the entry,
  * so it holds the entry's value once it has one, and is missing while it has
- * none (D37, #2487). A linked copy of it, which shadows it rather than the
+ * none (VALUES-1.2, #2487). A linked copy of it, which shadows it rather than the
  * entry, is missing while it is.
  */
 export function missingWhileEntryEmptyDefinition() {
@@ -480,7 +480,7 @@ export function missingWhileEntryEmptyDefinition() {
  * a component that can be missing for a while
  * (`doenetAttributes.missingWhileSourceMissing`, `BaseComponent.canBecomeMissing`):
  * `<number extend="$n.value"/>` of `<number name="n">$l[$i]</number>` is
- * missing while `n` is, as a property of a missing component is (D37). Given
+ * missing while `n` is, as a property of a missing component is (REFERENCES-1.1). Given
  * `propVariable`, the property, which holds `null` for no value, it is also
  * missing while the property holds `null` (VALUES-2.3, #2544): `<math
  * extend="$im.aspectRatio"/>` made while the image had an aspect ratio, once
@@ -609,7 +609,7 @@ export function namesNothingWhileSourceDoesDefinition(
  * missing for a while (`doenetAttributes.missingWhileAdaptedMissing`,
  * `ChildMatcher`): the `<math>` a `<math>` reads of `<number
  * name="n">$l[$i]</number>` is missing while `n` is, as the adapter of a
- * missing component is missing (D37). With `variableName` `namesNothing`,
+ * missing component is missing (VALUES-1.2). With `variableName` `namesNothing`,
  * the definition of whether it names nothing, or a blank entry of a list,
  * while what it adapts does (`contentNamesNothingDefinition`, #2544).
  */

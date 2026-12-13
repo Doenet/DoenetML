@@ -5025,7 +5025,7 @@ export default class Function extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this
-     * function doesn't stand in as (D69, `valuePropertyFor`).
+     * function doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`).
      */
     static valueProperties = { text: "formula" };
 

@@ -341,7 +341,7 @@ export default class BaseComponent {
     /**
      * The renderer this component is drawn by: its class's, or, for a
      * missing component (`isMissing`), the blank renderer, which shows `＿`
-     * inline, is not drawn in a graph, and draws none of its children (D37,
+     * inline, is not drawn in a graph, and draws none of its children (REFERENCES-1.1,
      * VALUES-1.2).
      */
     get rendererType() {
@@ -461,7 +461,7 @@ export default class BaseComponent {
     static missingWhenContentNamesNothing = false;
 
     /**
-     * Whether this component is missing (D37): a tag whose source is
+     * Whether this component is missing (REFERENCES-1.1): a tag whose source is
      * missing (`<math extend="$nothing"/>`, `<p extend="$r[$i]">` while the
      * index names nothing, `<point extend="$m"/>` while `m` is not a tuple),
      * which a copy makes with `doenetAttributes.missing` (`Copy.js`,
@@ -482,7 +482,7 @@ export default class BaseComponent {
     get allPotentialRendererTypes() {
         // `_error` is seeded here rather than contributed by a component: the
         // viewer needs the error renderer available for any document at all.
-        // So is the blank renderer, which draws whatever is missing (D37).
+        // So is the blank renderer, which draws whatever is missing (REFERENCES-1.1).
         const rendererTypes = new Set(["_error", BLANK_RENDERER_TYPE]);
         this.addPotentialRendererTypes(rendererTypes, new Set());
         return [...rendererTypes];
@@ -2223,7 +2223,7 @@ export default class BaseComponent {
                 this.doenetAttributes.missingWhileListEntryMissing)
         ) {
             // An unlinked copy follows neither the entry nor the source, so
-            // it is missing if this is now, and for good (D37).
+            // it is missing if this is now, and for good (VALUES-1.2).
             delete serializedComponent.doenetAttributes.missingWhileEntryEmpty;
             delete serializedComponent.doenetAttributes
                 .missingWhileSourceMissing;

@@ -178,7 +178,7 @@ impl SourceReader<'_> {
             // pass refuses one in math lowered to numbers, which would read
             // its string id (`check_leaves`).
             // A boolean read as a number is a type mix, unless a
-            // condition or `convertBoolean` reads it (D47).
+            // condition or `convertBoolean` reads it (VALUES-1.4).
             let p = if !ar.booleans_in_math
                 && self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean)
             {
@@ -709,7 +709,7 @@ impl SourceReader<'_> {
     }
 }
 
-/// The warning for boolean `$display` read as a number (D47).
+/// The warning for boolean `$display` read as a number (VALUES-1.4).
 pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
     let w = written(display);
     let ask = if display.starts_with('<') {
@@ -721,7 +721,7 @@ pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
 }
 
 /// The warning for `$display`, a value of another type, read as true or
-/// false (D47, D68), suggesting the comparison meant.
+/// false (VALUES-1.4), suggesting the comparison meant.
 pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> String {
     let w = written(display);
     let (what, test) = match kind {

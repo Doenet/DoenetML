@@ -91,8 +91,7 @@ export default class AuthoredValueList extends ValueListComponent {
 
     static componentType = "_authoredValueList";
     // Its entries are a set of like things it holds, so a `copy` given
-    // children adds them after its source's, as a container's does (D71
-    // item 8, D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // children adds them after its source's, as a container's does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     // Documented as properties of an authored list (`mathList.mdx`), so they

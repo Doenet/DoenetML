@@ -404,15 +404,22 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
             continue;
         }
         try {
-            failures.push(
-                ...(await check(
-                    core,
-                    doenetML,
-                    c.expect,
-                    `after the load${v}`,
-                    bound,
-                )),
-            );
+            // A core that throws while it is read is a failure of the case,
+            // as a step that throws is.
+            try {
+                failures.push(
+                    ...(await check(
+                        core,
+                        doenetML,
+                        c.expect,
+                        `after the load${v}`,
+                        bound,
+                    )),
+                );
+            } catch (e) {
+                failures.push(`after the load${v}: ${e}`);
+                continue;
+            }
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 try {

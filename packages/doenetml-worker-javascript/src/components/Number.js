@@ -102,7 +102,7 @@ const MISSING_OPERAND = Symbol("missing operand");
 
 /**
  * The value of a `<number convertBoolean>` whose content is an expression:
- * every boolean in it counts as `1` or `0` (D47 decision 3, D67 decision 1,
+ * every boolean in it counts as `1` or `0` (VALUES-1.4, D67 decision 1,
  * #2656), a boolean child (`$b + 1` is `2` when `b` is true) as well as logic
  * (`($n > 2) + 1`, `$b and not $c`). Anything else is read as a `<number>`
  * reads it. Logic over a blank is two-valued, as in a `<boolean>` (VALUES-1.3): a

@@ -382,7 +382,7 @@ impl Expander {
                 // reference in it that names nothing, or more than one thing,
                 // keeps the reference's code, and the worker reports it at
                 // the warning level the same reference written bare is, with
-                // the tag missing in its place (D37, `convertNormalizedDast.ts`):
+                // the tag missing in its place (VALUES-1.2, `convertNormalizedDast.ts`):
                 // a code names the situation, and the severity is the call
                 // site's (`@doenet/i18n` diagnostics). An attribute that holds
                 // no reference stays an error.

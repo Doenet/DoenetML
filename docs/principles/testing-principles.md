@@ -240,7 +240,7 @@ including components added later:
    public property equals what it was before. ADR 0016 and 0017 already propose declaring
    interactive props per component. Putting that flag in the schema makes this sweep exact.
 5. **Every component: diagnostics depend only on the source** (if ADR 0013 is adopted).
-6. **Every single-use child (REFERENCES-1.7, D25).** For each component with a `<label>`, `<title>`,
+6. **Every single-use child (REFERENCES-1.7).** For each component with a `<label>`, `<title>`,
    `<caption>` or `<shortDescription>` child group:
    - writing two of them uses the last;
    - adding one inside an `extend` or `copy` replaces the source's.
@@ -312,7 +312,7 @@ both cores through the `HeadlessCore` interface (§2.4), one Vitest test per cas
 with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
-(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth. CI runs them in a job of its own, "Principle cases (both cores)".
+(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth, REFERENCES the seventeenth. CI runs them in a job of its own, "Principle cases (both cores)".
 
 The same rules apply when a family's examples become cases, and again when the existing tests are
 converted to the cells core:

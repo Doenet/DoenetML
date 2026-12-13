@@ -542,7 +542,7 @@ describe("An index that names nothing @group4", async () => {
             // index; one in its reference (`$l[$nothing]`) does. The index is
             // past the iterations of a repeat: after a `<group>`, it would name
             // nothing by a warning of its own (NAMES-1.3). A `copy`, as an extend of a
-            // value can't be given children (D71).
+            // value can't be given children (REFERENCES-1.9).
             const { warnings, errors, infos } = await shownAndReported(
                 `<mathInput name="i" prefill="5"/><repeat name="pg" for="a b" valueName="v"><text>$v</text></repeat><p name="p"><text copy="$pg[$i]">$nothing</text><math extend="$l[$nothing]"/></p>`,
             );

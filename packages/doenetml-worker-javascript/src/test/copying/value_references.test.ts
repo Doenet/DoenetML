@@ -1542,7 +1542,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             );
 
             // the sequence shrinks below the second item: `n2` is made with
-            // nothing to extend, so it is missing, a blank (D37), and the
+            // nothing to extend, so it is missing, a blank (VALUES-1.2), and the
             // reference follows it
             await updateMathInputValue({
                 latex: "1",
@@ -2168,7 +2168,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             // `false`, `＿`). As with the copy it replaced at document
             // level, a comparison takes it as a blank math, so that no two
             // missing values are equal. A math or boolean operator takes it
-            // as a blank (D37).
+            // as a blank (VALUES-2.3).
 
             /** The `value` of each named component. */
             async function values(
@@ -2278,7 +2278,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                         choiceEq: false,
                         choiceNe: true,
                         // a number and a boolean hold the empty value of their
-                        // type, and a text reads a missing value as a blank (D37)
+                        // type, and a text reads a missing value as a blank (VALUES-1.2)
                         num: NaN,
                         txt: "＿",
                         bool: false,
@@ -2480,7 +2480,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 ];
                 // A missing number among numbers makes the operator, which
                 // computes a number, missing (VALUES-2.3, #2460). Among maths, the
-                // missing operand is a blank, as it is in a `<math>` (D37),
+                // missing operand is a blank, as it is in a `<math>` (VALUES-2.3),
                 // so the operator is symbolic, holding the blank. `<count>`
                 // counts it.
                 const missing = await values(core, resolvePathToNodeIdx, names);
@@ -2548,7 +2548,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     return { displayDigits, text };
                 }
                 // `n` is the only operand that is there, and gives the sum its
-                // settings; the missing math is a blank (D37). (A missing
+                // settings; the missing math is a blank (VALUES-2.3). (A missing
                 // number would make the sum missing, VALUES-2.3.)
                 expect(await shown()).eqls({
                     displayDigits: 6,
@@ -2859,7 +2859,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // either. No global extremum is found for a function of two
                 // variables, such as `k`, even an infimum. Their entries hold
                 // no value, so the references are missing: unequal, and a
-                // missing number makes a sum of numbers missing (D37, VALUES-2.3).
+                // missing number makes a sum of numbers missing (VALUES-1.2, VALUES-2.3).
                 // (The copy made a component holding `NaN` for them.)
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -3335,7 +3335,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
 
             it("a run-time reference to a missing component is one empty response", async () => {
                 // `$r[1].m.value` is a reference a copy makes at run time
-                // (`fixedReferent`); its referent `m` is missing (D37: an
+                // (`fixedReferent`); its referent `m` is missing (VALUES-1.2: an
                 // index past the end, from a value, DIAGNOSTICS-2.7), so it
                 // is recorded as a missing boolean, `false`, as `<boolean/>`
                 // is (TYPES-2.2). What it names is known only as the
@@ -3364,7 +3364,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 "a missing tag is one blank response, whether it is a considerAsResponses's child, in an award or the answer's input",
                 { tags: [...principle("ANSWERS-1.2"), "changed"] },
                 async () => {
-                    // A missing tag (D37; here an index past the end, from a
+                    // A missing tag (REFERENCES-1.1; here an index past the end, from a
                     // value, which may name something later, DIAGNOSTICS-2.7;
                     // `$nothing` is an error at load) holds `<T/>`'s value (`false` for a
                     // `<boolean>`), and is recorded as a missing value of its

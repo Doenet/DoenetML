@@ -389,7 +389,7 @@ export type AttributeDefinition<T> = {
      * read to decide the document's variants before anything in it is made):
      * a reference written in it is ignored, with `doenet-e0085` at the
      * attribute, and the rest of what is written is kept. An attribute that
-     * holds nothing else is left out, as if not written (D47 decision 1).
+     * holds nothing else is left out, as if not written (CHOICES-2.9).
      */
     readBeforeReferences?: boolean;
     /**

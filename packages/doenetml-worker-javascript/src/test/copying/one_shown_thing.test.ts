@@ -669,7 +669,7 @@ describe("A collection's type in the every-branch rule is a collection of T (CHO
         expect(await d.text("p2")).eq("3");
         expect(await d.text("p3")).eq("3, 3");
         expect(await d.text("m")).eq("3");
-        // a tag that makes its own content is made from one written tag (D78.1)
+        // a tag that makes its own content is made from one written tag (REFERENCES-2.2)
         expect(d.codes()).eqls(["doenet-e0071"]);
         await d.setBoolean("b", true);
         expect(await d.text("p1")).eq("1, 2");

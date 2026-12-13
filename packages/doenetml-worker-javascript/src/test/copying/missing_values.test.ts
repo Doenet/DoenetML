@@ -35,7 +35,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D37: a missing value is a blank, and a tag whose source is missing is
+ * REFERENCES-1.1: a missing value is a blank, and a tag whose source is missing is
  * missing (Doenet/DoenetML#2456).
  *
  * - A reference to one thing (a name, an index, a property, an iteration or
@@ -72,7 +72,7 @@ function rendererTypesOf(core: any, componentIdx: number) {
         .map((child: any) => child.rendererType);
 }
 
-describe("Missing values and missing tags (D37) @group2", () => {
+describe("Missing values and missing tags (REFERENCES-1.1) @group2", () => {
     // A source that names nothing whatever the document does is the error,
     // in place of the tag (DIAGNOSTICS-2.7); a source that names nothing now makes the
     // tag missing (below).
@@ -795,7 +795,7 @@ describe("Missing content and missing values (VALUES-2.3) @group2", () => {
             ],
         },
         async () => {
-            // The blank takes part in a math expression (D37). A number computed
+            // The blank takes part in a math expression (VALUES-2.3). A number computed
             // from it is missing (`n1`, VALUES-2.3, #2460). A comparison with it is
             // false (`b1`, `b2`), and so is a boolean operator of it alone
             // (`a1`): a boolean is never blank (VALUES-1.3).
@@ -2949,7 +2949,7 @@ describe("Missing values, round 4 (#2596) @group2", () => {
     `,
             });
             // A blank in one coordinate takes part in that coordinate's math
-            // (D37), written as content or as `coords` or `displacement`.
+            // (VALUES-2.3), written as content or as `coords` or `displacement`.
             expect(
                 await missingAndShown(core, resolvePathToNodeIdx, [
                     "A",
@@ -3663,8 +3663,8 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         },
     );
 
-    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (D78)", async () => {
-        // A copy's written content replaces its source's (D78 decision 2),
+    it("replaces the attributes a copy's source gives its coordinates with, with content written on the copy (COPIES-1.10)", async () => {
+        // A copy's written content replaces its source's (COPIES-1.10),
         // and the source's `x`, `y`, `z`, `xs`, `coords` or `displacement`,
         // which come before the content (VALUES-2.6, D67), with it. Those written
         // on the copy still come first.
@@ -3727,7 +3727,7 @@ describe("After #2650: a vector's order, a written xs, latex (#2655) @group2", (
         ).eqls([7, 8, 9, 10]);
     });
 
-    it("replaces the value of a copy of a property with content written on the copy (D78)", async () => {
+    it("replaces the value of a copy of a property with content written on the copy (COPIES-1.10)", async () => {
         // A point or vector made from a property's value holds it in its
         // `xs` or `displacement`, which the written content replaces, as it
         // replaces a whole source's. Those written on the copy still come

@@ -213,7 +213,7 @@ function withoutSugarGroup(children: (SerializedComponent | string)[]) {
 
 /**
  * The tags of the inputs that are not built on `_input`: an input is a thing
- * an author interacts with, shown where it is written (D46, amended).
+ * an author interacts with, shown where it is written (REFERENCES-1.11).
  */
 const INPUTS_NOT_ON_INPUT = new Set([
     "slider",
@@ -395,7 +395,7 @@ const SHOWS_ITEMS = new Set(["list", "sort", "shuffle"]);
 
 /**
  * An input written as a child of a tag that does not show its children is
- * an error at load (`doenet-e0100`, D46 amended): an input is shown where it
+ * an error at load (`doenet-e0100`, REFERENCES-1.11): an input is shown where it
  * is written, not a value, and there it can't be shown; a reference to it
  * (`$s`) is its value (REFERENCES-1.3). A tag shows its children when its class
  * renders them (`renderChildren`): a `<p>`, a `<div>`, a section, an
@@ -889,7 +889,7 @@ export function inputsWrittenWhereNotShownAtLoad({
      * The source the `copy` `copy` pastes: one of the copy's own tag, or,
      * for a `<group>`, a `<conditionalContent>` or `<select>`. A copy
      * of another tag is made from the source's value (`<number
-     * copy="$mi"/>`, D26, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
+     * copy="$mi"/>`, COPIES-2.2, REFERENCES-2.2; `<math copy="$g"/>` of a group of one,
      * LISTS-2.4), not its DoenetML pasted, so it pastes no input.
      */
     function pastedSourceOf(copy: SerializedComponent) {
@@ -900,7 +900,7 @@ export function inputsWrittenWhereNotShownAtLoad({
         const copyType = tagOf(copy)?.type;
         const sourceType = tagOf(source)?.type;
         // A `<group>` made from a `<conditionalContent>` or a `<select>`
-        // holds what it shows (D77: a group is made from a composite), so
+        // holds what it shows (REFERENCES-2.2: a group is made from a composite), so
         // pastes what any case or option holds.
         return copyType !== undefined &&
             (copyType === sourceType ||

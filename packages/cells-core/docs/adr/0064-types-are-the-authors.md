@@ -3,8 +3,8 @@
 Status: proposed 2026-11-24. Aligns the core with the DoenetML principles
 on types (Doenet/DoenetML `docs/principles/`, branch
 `claude/wizardly-cray-9tas6j` at `e88b27e`): TYPES-1.1 and TYPES-2.1 to TYPES-2.5,
-REFERENCES-2.2 (D26, D36, D64, D69), VALUES-1.1, the type mixes of D47, VALUES-1.4 and
-D68, values with entries (NAMES-1.3; LISTS-1.3) and DIAGNOSTICS-2.3.
+REFERENCES-2.2, VALUES-1.1, the type mixes of VALUES-1.4 and
+VALUES-1.4, values with entries (NAMES-1.3; LISTS-1.3) and DIAGNOSTICS-2.3.
 Builds on ADR 0032 (plans are typed ports), ADR 0043 (an operator is
 numeric or symbolic by its operands' types), ADR 0046 (missing is a value
 of its own) and ADR 0041 (every list is a sequence).
@@ -15,11 +15,11 @@ The principles separate two things this core runs together:
 
 - **The author's type**: what a component *is*, decided from the DoenetML
   before anyone reads the document (TYPES-1.1). A tag you write makes that tag
-  (D36): `<math>` is always a math, whatever it holds. A conversion
+  (REFERENCES-1.1): `<math>` is always a math, whatever it holds. A conversion
   between types happens only where the principles allow it (REFERENCES-2.2's
   table), and a value of one type where another is wanted is either
   converted (VALUES-1.1) or a *type mix*: a blank in its place and a warning at
-  load (D47, D68, VALUES-1.4).
+  load (VALUES-1.4).
 - **The core's representation**: which cells hold the value and whether
   each is a number, a string id or an engine handle (`PortType`,
   ADR 0032).
@@ -35,14 +35,14 @@ Here the representation decides the type. Probes of the core at `6a6c5a5`
 | `<math>$P</math>`, `<text>$P</text>`, `$m + (1,1)` | the tuple | "a reference inside math must name one cell" |
 | `<boolean>$P = (1,2)</boolean>` | compares the coordinates | the document failed to load |
 | `<number>$t</number>` of the text `hi` | `NaN` (VALUES-1.1) | `5`: the string id read as a number |
-| `<math>$b+1</math>`, `<number>$b</number>` | blank, `w0203` (D47) | `2`, `1` |
-| `<boolean>$n</boolean>`, `<boolean>$t</boolean>` | blank, `w0203` (D47, D68) | `false`, silently |
+| `<math>$b+1</math>`, `<number>$b</number>` | blank, `w0203` (VALUES-1.4) | `2`, `1` |
+| `<boolean>$n</boolean>`, `<boolean>$t</boolean>` | blank, `w0203` (VALUES-1.4) | `false`, silently |
 | `<boolean>$b = 1</boolean>` | type mix, `w0203` | `true` |
 | `$t > $n`, `$t = $n` | `w0204` / compares | refused |
 | `<number convertBoolean>$b</number>` | `1` | refused: nothing reads `convertBoolean` |
 | `<text extend="$n"/>`, `<number extend="$t"/>` | allowed (REFERENCES-2.2) | refused |
 | `<point extend="$v"/>`, `<math extend="$P"/>`, `<point extend="$m"/>` | allowed (REFERENCES-2.2) | refused |
-| `<number extend="$a"/>` of an angle, `<math extend="$l"/>` of a line | allowed (D69) | refused |
+| `<number extend="$a"/>` of an angle, `<math extend="$l"/>` of a line | allowed (REFERENCES-2.2) | refused |
 | `<mathInput extend="$m"/>` | `e0062`, an input is not its value | allowed |
 | `$v[1]`, `$mi[1]`, `$mv[1]` of `⟨8,9⟩`, `$m.value[2]` | an entry (NAMES-1.3) | "cannot be indexed" |
 | `$ms[1]` of a scalar | `w0100`, "has no entries" | `cells-not-indexable` |
@@ -87,7 +87,7 @@ From that one shape:
   coordinates, and `<text>$P</text>` shows `(1, 2)`.
 - **A type change** between them (§3) maps entries to entries.
 
-### 3. One conversion table (REFERENCES-2.2, D69)
+### 3. One conversion table (REFERENCES-2.2)
 
 `ComponentType::conversion(from, to)` is the one table, declared by the
 types and read by outlining (an extend, a copy), the type pass and the
@@ -102,10 +102,10 @@ bridge. Its answers:
 | point, vector, coords ↔ each other | entries to entries |
 | math → point, vector, coords | entries 1 and 2; missing with info `doenet-i0053` while the math is not a pair |
 | point, vector, coords → math | a math holding the tuple of its entries |
-| an input → its value type and what that converts to | the value's conversion (REFERENCES-1.3, D69 decision 3) |
-| angle → math, number, text | its measure (D69 decision 3); an angle from a math, number or text |
-| a type with an adapter → the adapter's type | the adapter's prop (`<math extend="$l"/>` is the line's equation), and nothing further (D69) |
-| boolean ↔ number, math; text → boolean | **`doenet-e0065`**, suggesting `<number convertBoolean>`, `$n != 0`, `$t = true` (D47, D68) |
+| an input → its value type and what that converts to | the value's conversion (REFERENCES-1.3, REFERENCES-2.2) |
+| angle → math, number, text | its measure (REFERENCES-2.2); an angle from a math, number or text |
+| a type with an adapter → the adapter's type | the adapter's prop (`<math extend="$l"/>` is the line's equation), and nothing further (REFERENCES-2.2) |
+| boolean ↔ number, math; text → boolean | **`doenet-e0065`**, suggesting `<number convertBoolean>`, `$n != 0`, `$t = true` (REFERENCES-2.2) |
 | a value type → an input | **`doenet-e0062`**: "write `bindValueTo` to edit it, `prefill` to start from it" |
 | a container with a `text` → another tag | **`doenet-e0063`**: "use `$p.text`" |
 | any other pair | **`doenet-e0065`** |
@@ -237,7 +237,7 @@ its own, one per principle code, so the switch is a rename
    `<integer>`, a number list's entry and `<number extend>` of a text or a
    `<textInput>` read it as the number it writes, as math reads text (D66
    decision 6: `1/2` is 0.5, `pi` is π, `1e3` no literal), and a text that
-   is no number as the missing value (D69), in the tick
+   is no number as the missing value (REFERENCES-2.2), in the tick
    (`SymKind::TextAsNumber`, `Engine::number_of_text`), so a text that
    changes is read again. Still refused: a text inside math text
    (`<number>$t + 1</number>`) and a math made from a text, which need a
@@ -271,10 +271,10 @@ its own, one per principle code, so the switch is a rename
    a boolean, the value shown (a boolean as the word), planned as a
    `<text>` with the value written in it; points, vectors and maths, entry
    to entry; an input as its value; an angle as its measure, and made
-   from a math, a number or a text (D69 decision 3), planned as an
+   from a math, a number or a text (REFERENCES-2.2), planned as an
    `<angle>` with the value written in it; a line as its equation, the
    prop `equation` (`SymKind::LineEquation`, `0 = a x + b y + c` as the
-   current core writes it), and nothing further (D69 decision 1), the
+   current core writes it), and nothing further (REFERENCES-2.2), the
    refusal naming `$line.equation`. §5's codes are the principles':
    `doenet-e0065` (an unrelated pair), `e0062` (an input from a value),
    `e0063` (a container), `w0203` (a boolean or number mix in content),

@@ -107,7 +107,7 @@ export function collectionWritten(
  * when it is not one. Unlike a name after it (`collectionAt` in
  * `namesAfterCollectionsAtLoad.ts`), a `<group>` is not looked through: a
  * `<group>` is a group, whatever it holds, so a tag made from it is made
- * from a group (D64). A tag written with `copy` or `extend` is the tag
+ * from a group (REFERENCES-2.2). A tag written with `copy` or `extend` is the tag
  * written, and a bare reference stands for what it names.
  */
 export function collectionTagAsWritten(

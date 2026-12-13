@@ -2783,9 +2783,12 @@ describe("Math tag tests @group3", async () => {
         },
     );
 
-    it("copy and overwrite simplify", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite simplify",
+        { tags: principle("REFERENCES-2.4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><math name="m1">x+x</math></p>
   <p><math extend="$m1" simplify name="m2" /></p>
   <p><math extend="$m2" simplify="none" name="m3" /></p>
@@ -2798,51 +2801,55 @@ describe("Math tag tests @group3", async () => {
   <p><math extend="$m4.value" simplify="none" name="m5a" /></p>
   <p><math extend="$m5a.value" simplify name="m6a" /></p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m4")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m5")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m6")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m5a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m6a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m4")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m5")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m6")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m5a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m6a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+        },
+    );
 
     it("split symbols", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -13837,7 +13844,7 @@ describe("Math tag tests @group3", async () => {
         ).eq(5);
     });
 
-    // A boolean is not a number or a math (D47 decision 3, #2582, revising
+    // A boolean is not a number or a math (VALUES-1.4, #2582, revising
     // #2572): everything that takes a math but not a boolean reads one as a
     // blank, with a warning at load that suggests `<number convertBoolean>`,
     // the one place a boolean is 1 or 0. More in

@@ -16,7 +16,7 @@ vi.mock("hyperformula");
  * and 3):
  *
  * - a list in a `<math>` outside brackets and function arguments is a type
- *   mismatch (D47, LISTS-1.7), the blank with `doenet-w0203`, decided at
+ *   mismatch (VALUES-1.4, LISTS-1.7), the blank with `doenet-w0203`, decided at
  *   load from the tag, for every count (TYPES-2.1, LISTS-1.3); in brackets it is
  *   its items (LISTS-2.9), also inside an operation, and `$$f($l)` takes them as
  *   arguments;

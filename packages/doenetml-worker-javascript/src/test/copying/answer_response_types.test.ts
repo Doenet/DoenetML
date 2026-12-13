@@ -459,7 +459,7 @@ describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
         "a response that may be missing has its entry's type, decided at load, and is recorded as a missing value of it",
         { tags: [...principle("VALUES-1.2", "TYPES-2.2"), "internal"] },
         async () => {
-            // TYPES-2.2 (VALUES-1.2, D37: a missing T is still a T): a text is
+            // TYPES-2.2 (VALUES-1.2: a missing T is still a T): a text is
             // the blank `＿`, a math a blank math, a number `NaN`, and a boolean,
             // which has no blank, `false`, as `<boolean/>` is. An index past the
             // end of a list, from a value, names nothing now and may name
@@ -553,7 +553,7 @@ describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
         "an extend of an answer can't change what it grades, and a copy that writes responses of its own has its own types",
         { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
-            // An extend shares its source's responses and credit (REFERENCES-1.9, D32), so
+            // An extend shares its source's responses and credit (REFERENCES-1.9), so
             // writing an input, an award or a grading attribute in one is an
             // error; a label and appearance attributes are not. A copy is an
             // answer of its own (COPIES-1.1), typed by what it copies and what is
@@ -813,7 +813,7 @@ describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
         { tags: principle("REFERENCES-1.9") },
         async () => {
             // `<answer extend="$cc"/>` of a `<conditionalContent>` holding an
-            // `<answer>` in every case extends it (REFERENCES-1.9, D32), so what it would
+            // `<answer>` in every case extends it (REFERENCES-1.9), so what it would
             // change of it is an error at load, as for an extend of the answer
             // itself; the same for a `<select>`, and for a `<choiceInput>`'s
             // errors. (Through a `<group>` these were already found.)

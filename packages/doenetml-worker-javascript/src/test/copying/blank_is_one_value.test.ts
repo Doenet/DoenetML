@@ -452,7 +452,7 @@ describe("A blank is one value, and logic over it is two-valued (VALUES-1.3) @gr
     );
 
     it(
-        "a literal number where logic is wanted is a blank in its place (VALUES-1.2, REFERENCES-2.2, D47, VALUES-1.3)",
+        "a literal number where logic is wanted is a blank in its place (VALUES-1.2, REFERENCES-2.2, VALUES-1.4, VALUES-1.3)",
         {
             tags: [...principle("VALUES-1.4", "REFERENCES-2.2"), "changed"],
         },

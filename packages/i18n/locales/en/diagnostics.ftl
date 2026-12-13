@@ -1343,7 +1343,7 @@ attribute-name-case = { $kind ->
 attribute-written-twice = The attribute `{ $attribute }` is written more than once on this `<{ $componentType }>`. The first is used, and this one is ignored.
 
 # A boolean where a number or a math is wanted, or a number or a math where a
-# boolean is wanted (D47 decisions 3 and 4): DoenetML keeps them apart, so the
+# boolean is wanted (VALUES-1.4): DoenetML keeps them apart, so the
 # value is a blank in its place. $source is what was written: a reference
 # (`$b`, when $form is `reference`), a tag (`<isInteger>`, when $form is
 # `tag`), a reference to a list (`$bl`, when $form is `list`), a literal
@@ -1369,10 +1369,10 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 #   suggested is the input holding the reference (D65 decision 6).
 # - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
 #   true or false is wanted; a comparison such as `= true` decides a boolean
-#   from a text (D68).
+#   from a text (VALUES-1.4).
 # - `standsInAs`: a component that stands in as a value only through what it
 #   is read as (a `<line>` as a `<math>`, its equation) in a value tag that
-#   doesn't take that (`<number>$line</number>`, D69). $sourceType is its
+#   doesn't take that (`<number>$line</number>`, REFERENCES-2.2). $sourceType is its
 #   tag, $componentType the value tag's, $standsInAs the tags it is read as
 #   (with $standsInAsCount their number), and $property a property of it
 #   that gives what is meant (`slope`), or `none`. $form `shown` is for a
@@ -1674,7 +1674,7 @@ list-math-tuples-in-graph = This `<list>` in a `<graph>` is a list of maths, so 
 # such tag (in a `<list>`, `<sort>` or `<shuffle>`, only an input written
 # as an item, or as the one component of a wrapper there, LISTS-2.4). An input
 # is a thing shown where it is written, not a value; a reference to it (`$x`)
-# is its value (REFERENCES-1.3, D46). The message suggests writing the input outside
+# is its value (REFERENCES-1.3, REFERENCES-1.11). The message suggests writing the input outside
 # the tag with a name and putting the reference in it. When $copied is
 # `yes`, the input isn't written there but pasted by a `copy` ($copyTag, the
 # tag of the copy as written, such as `group` for `<group copy="$g"/>`;
@@ -1773,11 +1773,11 @@ extend-attribute-changes-content = A `<{ $componentType }>` makes its content fr
 # of a select, the cases of a conditionalContent, the problems of a pretzel,
 # more items of a `<sequence>`, `<sort>`, `<shuffle>` or `<collect>` (`items`:
 # a `<list>` holding the reference and $written, the children as written, or
-# `…`, is suggested, D71 item 8), or else the inputs the tag makes its content
+# `…`, is suggested, REFERENCES-1.9), or else the inputs the tag makes its content
 # from. `value` and `object` are for
 # children written inside an extend of a value (`<math>`, `<text>`, an input,
 # an `<m>`) or an object (`<point>`, `<line>`, `<function>`), which is
-# what it holds, so an extend of it can't be given more (D71). For a value,
+# what it holds, so an extend of it can't be given more (REFERENCES-1.9). For a value,
 # the message suggests a new tag holding the reference and the children, which
 # gives the value meant; for an object, or an input (also a `<slider>`, a
 # `<codeEditor>`, a `<subsetOfRealsInput>` or an `<orbitalDiagramInput>`),
@@ -1824,12 +1824,12 @@ extend-choice-input-shuffle-order = An `extend` of a `<choiceInput>` shares its 
 # An `extend` of an `<answer>` shares its responses, credit and attempts
 # with its source ($source, the reference as written), so it can't change an
 # attribute that decides them ($attribute, its name as the `<answer>` declares
-# it, whatever case it is written in) (REFERENCES-1.9, D32).
+# it, whatever case it is written in) (REFERENCES-1.9).
 extend-answer-grading-attribute = An `extend` of an `<answer>` shares its responses and credit with `{ $source }`, which grades them, so it can't change `{ $attribute }`. To grade with a different `{ $attribute }`, use `copy`.
 
 # Inputs, awards or responses written inside an `extend` of an `<answer>`,
 # which shares its responses and credit with its source ($source, the
-# reference as written) (REFERENCES-1.9, D32). A label or description may be written.
+# reference as written) (REFERENCES-1.9). A label or description may be written.
 extend-answer-children = What is written inside an `extend` of an `<answer>` would be new inputs, awards or responses, but an extend shares its responses and credit with `{ $source }`. To make an answer that grades more, use `copy`. An extend may be given a `<label>`.
 
 extend-module-attribute = A `<module>` makes its content from its attributes. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To make the module with a different `{ $attribute }`, use `copy`.
@@ -1847,17 +1847,17 @@ extend-award-or-choice = `<{ $componentType }>` records the submissions of the `
 
 ## A reference written as a different tag
 
-# An `extend` or `copy` written as a different tag than what it is of (D26):
+# An `extend` or `copy` written as a different tag than what it is of (REFERENCES-2.2):
 # `<math extend="$t"/>` asks for a math made from `$t`. That is allowed only
 # between related types, such as math, number, text and boolean, or point,
 # vector and coords. $mix says which form the message suggests:
 # `booleanAsNumber` for a boolean made a number or a math, `numberAsBoolean`
-# for a number or a math made a boolean (D47 decisions 3 and 4), and
+# for a number or a math made a boolean (VALUES-1.4), and
 # `textAsBoolean` for a text, or what stands in as one (a `<label>`, a
-# `<textInput>`), made a boolean (D68): `<number convertBoolean>` is the one
+# `<textInput>`), made a boolean (VALUES-1.4): `<number convertBoolean>` is the one
 # place a boolean is read as 1 or 0, and a comparison decides a boolean from a
 # number or a text. `standsInAs` is for a component made into a type it
-# doesn't stand in as (D69): $standsInAs lists the tags it does stand in as
+# doesn't stand in as (REFERENCES-2.2): $standsInAs lists the tags it does stand in as
 # (`<math>`, or several, such as `<math>`, `<text>`, with $standsInAsCount
 # their number), and $property is a property of it that gives what is meant
 # (`slope` of a `<line>` for a `<number>`), or `none` where it has none, and
@@ -1873,7 +1873,7 @@ extend-award-or-choice = `<{ $componentType }>` records the submissions of the `
 # `<variantControl>` shows nothing, so writing the reference by itself is no
 # advice for one; it is told why instead. $groupFrom is set for a `<group>`
 # made from what a group can't be made from: `collection` for a collection
-# (D64), a list, a `<repeat>`, a `<collect>`, a `<select>` of several and so
+# (REFERENCES-2.2), a list, a `<repeat>`, a `<collect>`, a `<select>` of several and so
 # on, which is many things and keeps its kind; `one` for one component that
 # isn't a composite, such as a `<math>`, an input, a `<point>` or a `<p>`,
 # which keeps its kind too; `onePick` for a chooser or sampler that picks
@@ -1917,7 +1917,7 @@ type-change-unrelated =
 # and writes to it as `bindValueTo` does (D65 decision 6); a `<choiceInput>`,
 # whose children are its choices, is bound with `bindValueTo`. $mix is
 # `none`, or, when the input's value would be a type mix with the source's
-# (D47, D68: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
+# (VALUES-1.4: a `<booleanInput>` of a number or a text, a `<mathInput>` of a
 # boolean), that mix, as for `type-change-unrelated`; the input that edits
 # the source, $fittingInput, is named instead.
 type-change-input-from-value =
@@ -1939,7 +1939,7 @@ type-change-input-from-value =
 
 type-change-from-container = A `<{ $componentType }>` can't be made from `{ $source }`, a `<{ $sourceType }>` holding other content. To use its text, write `{ $source }.text`.
 
-# A tag written with `extend` or `copy` always makes one component (D36), so
+# A tag written with `extend` or `copy` always makes one component (REFERENCES-2.2), so
 # it can be made from a composite only when the DoenetML guarantees that the
 # composite always holds exactly one component. $reason says why it may not:
 # `numToSelect` for a `<select>` or another selector
@@ -2055,7 +2055,7 @@ type-change-composite-not-one =
 # `<conditionalContent>` or a `<select>` that picks one, or reaches through
 # one or through the picks of a `<select>` (`$cc`, `$cc.r`, `$s[2].r`), so
 # that it can name a different written tag, or none, as what is shown
-# changes (D78.1);
+# changes (REFERENCES-2.2);
 # $branch is then `case` or `option`, and the message suggests a `<list>` made
 # from `$source`, which reads what is shown (CHOICES-1.5). The tags and
 # `$source` are DoenetML and stay in English.
@@ -2122,7 +2122,7 @@ type-change-property-not-one-value = { $holds ->
 # $value is the value of `$source` now. $valueCheck says what it would have
 # to be: a tuple, such as (1, 2), for a point, vector or coords; a measure
 # (`measure`), not a tuple, vector, list, matrix, interval or set, for an
-# angle made from a math or a text (D78 decision 3), or (`measureFromText`)
+# angle made from a math or a text (REFERENCES-2.2), or (`measureFromText`)
 # for an angle made from a text that can't be read as math at all, such as
 # LaTeX (`\frac{\pi}{2}`) in a text without `isLatex`, an attribute of the
 # `<text>` that stays in English; or a number, for a
@@ -3408,7 +3408,7 @@ answer-label-not-on-input =
     }
 
 # A bare reference to a `<choice>` (`$c1`) in a `<choiceInput>` is whether the
-# choice was submitted, a boolean (REFERENCES-1.3, D21), not the choice, which can only
+# choice was submitted, a boolean (REFERENCES-1.3), not the choice, which can only
 # be copied (ANSWERS-2.2). $reference is the reference as written. Tags and attribute
 # names stay in English.
 choice-reference-in-choice-input = `{ $reference }` is whether that `<choice>` was submitted, not the choice, so it adds no choice to this `<choiceInput>`. To include the choice, write `<choice copy="{ $reference }"/>`.

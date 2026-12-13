@@ -90,7 +90,7 @@ pub enum Error {
         hint: String,
     },
     /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
-    /// D26; the principles' `doenet-e0062`).
+    /// REFERENCES-2.2; the principles' `doenet-e0062`).
     #[error(
         "a <{component_type}> cannot be made from a <{referent_type}> (extend=\"${referent}\"): an input is not the value it holds. To edit ${referent}, write <{component_type} bindValueTo=\"${referent}\"/>; to start from its value, write <{component_type} prefill=\"${referent}\"/>"
     )]

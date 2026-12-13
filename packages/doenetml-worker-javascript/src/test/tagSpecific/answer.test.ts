@@ -4750,7 +4750,7 @@ Enter any letter:
 
     // `credit` on an award or a choice takes a boolean, as in 0.7: true is
     // full credit and false none. It is made as a `<number convertBoolean>`,
-    // the author asking for 1 or 0, so it is no type mix (D47 decision 3,
+    // the author asking for 1 or 0, so it is no type mix (VALUES-1.4,
     // #2582).
     it("credit takes a boolean, a boolean expression, true, or a booleanInput", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({

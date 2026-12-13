@@ -181,7 +181,7 @@ impl<'a> Planning<'a> {
     /// one `=` or `!=` with a lone text reference or literal text on each
     /// side, planned as `Eq` on string ids; or such comparisons and others
     /// joined by `and`, `or`, `not` and parentheses (`$mi = x and $ti =
-    /// hi`, D68 decision 3), split on the text as written so a literal text
+    /// hi`, VALUES-1.4), split on the text as written so a literal text
     /// keeps its spelling. `None` when no text value is involved; any other
     /// use of one is refused.
     fn plan_text_condition(
@@ -364,7 +364,7 @@ impl<'a> Planning<'a> {
                 .strip_prefix('\u{0}')
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok());
-            // A text alone is not true or false (D68): a type mix.
+            // A text alone is not true or false (VALUES-1.4): a type mix.
             if let Some(k) = lone {
                 let display = d.macro_display(refs[k]);
                 let message = not_a_boolean(&display, ValueKind::Text);
@@ -733,7 +733,7 @@ impl<'t> CondParser<'t> {
 
     /// Where and why operand `a` is not true or false, when it is surely
     /// a value of another type: a reference to a number, a math or a text
-    /// alone, or a literal number (D47 decision 4, D68).
+    /// alone, or a literal number (VALUES-1.4).
     fn not_boolean(&self, a: &Operand) -> Option<(NodeId, String)> {
         match &self.toks[a.span.clone()] {
             [Token::Cell(p)] => {
@@ -757,7 +757,7 @@ impl<'t> CondParser<'t> {
     }
 
     /// The node of a boolean reference read as a number inside a larger
-    /// operand (`$b + 1`), a type mix (D47).
+    /// operand (`$b + 1`), a type mix (VALUES-1.4).
     fn boolean_in_arithmetic(&self, a: &Operand) -> Option<NodeId> {
         let toks = &self.toks[a.span.clone()];
         if toks.len() < 2 {
@@ -945,7 +945,7 @@ impl<'t> CondParser<'t> {
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }
             // A lone operand holds only when it is a boolean: a number, a
-            // math or a text is a type mix (D47 decision 4, D68).
+            // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
                 return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
             }
@@ -961,7 +961,7 @@ impl<'t> CondParser<'t> {
         };
         self.pos += width;
         let b = self.operand(cp)?;
-        // A boolean compared with a number, `$b = 1`, is a type mix (D47).
+        // A boolean compared with a number, `$b = 1`, is a type mix (VALUES-1.4).
         if let Some(m) = self
             .boolean_in_arithmetic(&a)
             .or_else(|| self.boolean_in_arithmetic(&b))

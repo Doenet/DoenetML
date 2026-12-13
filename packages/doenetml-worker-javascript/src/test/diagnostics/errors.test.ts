@@ -781,7 +781,7 @@ describe(
         );
 
         it(
-            "an extend that would change its content (D32): one error",
+            "an extend that would change its content (REFERENCES-1.9): one error",
             { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>
@@ -803,7 +803,7 @@ describe(
         );
 
         it(
-            "a type change that is an error (D26): one error",
+            "a type change that is an error (REFERENCES-2.2): one error",
             { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<section name="sec"><p>hi</p></section>

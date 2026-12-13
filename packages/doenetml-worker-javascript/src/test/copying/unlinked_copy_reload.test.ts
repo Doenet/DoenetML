@@ -267,7 +267,7 @@ describe("An unlinked copy through a reload @group4", () => {
             // On load the copy is made again from `cc`, inactive then, and
             // takes the held snapshot. It is a `<group>`, which may hold
             // nothing: `<math copyWithState="$cc.a"/>` is an error, as `a` is absent
-            // while the case is not (D36, #2450).
+            // while the case is not (REFERENCES-2.2, #2450).
             const doenetML = `
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc" condition="$b">
@@ -476,7 +476,7 @@ describe("An unlinked copy through a reload @group4", () => {
             // Whether the copy is made from the math it copies, or is
             // `<point/>`, is decided from the value of the math, or of the math
             // a `<conditionalContent>` holds, when it is made. A reload makes it
-            // as it was, not from what is decided then (#2441, D36).
+            // as it was, not from what is decided then (#2441, REFERENCES-2.2).
             const doenetML = `
     <math name="m">x</math>
     <mathInput name="mi" bindValueTo="$m" />
@@ -555,7 +555,7 @@ describe("An unlinked copy through a reload @group4", () => {
         "of a mathInput, written as a point, keeps what it was made from",
         { tags: principle("COPIES-1.2") },
         async () => {
-            // The point is made from mi's value (D26), and keeps the value it
+            // The point is made from mi's value (REFERENCES-2.2), and keeps the value it
             // had, though mi's is not a tuple when it loads again
             const doenetML = `
     <mathInput name="mi" prefill="x" />
@@ -1147,7 +1147,7 @@ describe("A copy of a name in a case through a reload @group4", () => {
     for (const form of ["copy", "copyWithState"]) {
         it(`${form}: a conditionalContent made from one named in a case is an error, also after a reload`, async () => {
             // A tag that makes its own content is made only from a
-            // reference that always names the same written tag (D78.1):
+            // reference that always names the same written tag (REFERENCES-2.2):
             // `$outer.inner` names the `inner` of whichever case of `outer`
             // is shown. Keeping the case a copy was made from through a
             // reload is tested above with `<text copy="$outer.t">`.
@@ -1186,7 +1186,7 @@ describe("A copy of a name in a case through a reload @group4", () => {
  * had.
  *
  * No construction reaches that any more (Doenet/DoenetML#2676 item 8): a
- * `<group>` made from a collection is an error (D64), a `<collect>` copied
+ * `<group>` made from a collection is an error (REFERENCES-2.2), a `<collect>` copied
  * keeps its kind, whose inputs are the collected ones, and a copy that is
  * made again from what a case shows, or from a group, an iteration or a pick
  * holding a case, gives each component a `stateId` that names the case it
@@ -1210,7 +1210,7 @@ describe("A saved value restored to a component of another type @group4", () => 
         // again on load from what the collect held then, so a textInput got
         // the `stateId` of the mathInput the reader typed into, and the
         // saved value was dropped. A `<group>` made from a collection is now
-        // an error (D64, #2649), and a `<collect>` copied keeps its kind,
+        // an error (REFERENCES-2.2, #2649), and a `<collect>` copied keeps its kind,
         // whose inputs are the collected ones, with their own `stateId`s.
         it(
             `a ${form} of a collect as a group is an error, and as a collect keeps its values with what it collects`,

@@ -78,7 +78,8 @@ second, [attributes.md](attributes.md) the third, [properties.md](properties.md)
 [saving.md](saving.md) the ninth, [interaction.md](interaction.md) the tenth,
 [inheritance.md](inheritance.md) the eleventh, [values.md](values.md) the twelfth,
 [choices.md](choices.md) the thirteenth, [lists.md](lists.md) the fourteenth,
-[copies.md](copies.md) the fifteenth and [names.md](names.md) the sixteenth:
+[copies.md](copies.md) the fifteenth, [names.md](names.md) the sixteenth and
+[references.md](references.md) the seventeenth:
 
 ```markdown
 ### PLACEMENT-1.1: content a tag produces appears where the tag is written
@@ -172,7 +173,7 @@ A keyword in an attribute's value, such as `"full"` or `"true"`, can be written 
    second input box tied to the first. A few other components also read as a value when
    referenced bare: an `<answer>` gives its submitted responses, an `<award>` whether it was
    awarded, and a `<choice>` whether it was submitted. These come from each class's
-   `variableForImplicitProp` (REFERENCES-1.3; [decisions.md](decisions.md), D21).
+   `variableForImplicitProp` (REFERENCES-1.3).
 4. On an `extend`:
    - an attribute you write replaces x's;
    - an attribute you don't write comes from x;

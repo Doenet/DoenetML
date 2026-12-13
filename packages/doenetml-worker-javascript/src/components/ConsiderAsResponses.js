@@ -4,7 +4,7 @@ export default class ConsiderAsResponses extends BaseComponent {
     static componentType = "considerAsResponses";
     // Its children are a set of like things it holds (the responses it holds), so a
     // `copy` given children adds them after its source's, as a container's
-    // does (D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
     static rendererType = undefined;
 
@@ -32,7 +32,7 @@ export default class ConsiderAsResponses extends BaseComponent {
                 children: {
                     dependencyType: "child",
                     childGroups: ["anything"],
-                    // a missing component (D37) is one response
+                    // a missing component (VALUES-1.2) is one response
                     variableNames: ["numValues", "valueMissing"],
                     variablesOptional: true,
                 },
@@ -65,7 +65,7 @@ export default class ConsiderAsResponses extends BaseComponent {
                         // holding a list of them (ANSWERS-1.2)
                         "items",
                         "selectMultiple",
-                        // a missing component (D37), recorded as missing of
+                        // a missing component (VALUES-1.2), recorded as missing of
                         // its type (TYPES-2.2)
                         "valueMissing",
                         // a subset of the reals, recorded as its subset

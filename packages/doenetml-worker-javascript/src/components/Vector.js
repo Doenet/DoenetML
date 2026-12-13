@@ -223,7 +223,7 @@ export default class Vector extends GraphicalComponent {
 
     // The attributes that give what its content gives, before it (VALUES-2.6,
     // D67): on a copy, children written replace them with the source's
-    // content (`addChildrenFromComposite`, D78 decision 2), unless they are
+    // content (`addChildrenFromComposite`, COPIES-1.10), unless they are
     // written on the copy too.
     static attributesGivingContent = ["x", "y", "z", "xs", "displacement"];
 

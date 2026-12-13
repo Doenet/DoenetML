@@ -120,7 +120,7 @@ impl Engine {
     /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
     /// stored nowhere, so a tick may read a text this way as often as it
     /// changes. The missing value for text that is no real number (an
-    /// infinity is one), blank text included (D69: a number from a text that is no number is
+    /// infinity is one), blank text included (REFERENCES-2.2: a number from a text that is no number is
     /// missing).
     pub fn number_of_text(&mut self, text: &str) -> f64 {
         let text = text.trim();
@@ -210,7 +210,7 @@ impl Engine {
     }
 
     /// A line's equation from its two points `[x1, y1, x2, y2]`, in the
-    /// variables `vx` and `vy` (D69): `0 = a vx + b vy + c`, `a = y1 - y2`,
+    /// variables `vx` and `vy` (REFERENCES-2.2): `0 = a vx + b vy + c`, `a = y1 - y2`,
     /// `b = x2 - x1`, `c = x1 y2 - y1 x2`, a term of coefficient 0 left
     /// out, as the current core writes it; the blank expression where the
     /// points are not two finite and distinct ones.

@@ -392,7 +392,7 @@ describe("Reader state in the cases of a conditionalContent @group2", async () =
         // told apart by case. The copy is a `<group>` of the whole
         // `<conditionalContent>`, which may hold nothing: a
         // `<mathInput copyWithState="$cc.a"/>` is an error, as `a` is absent while no
-        // case is true (D36, #2450).
+        // case is true (REFERENCES-2.2, #2450).
         const h = await setup(`
     <booleanInput name="b" prefill="true" />
     <conditionalContent name="cc">

@@ -56,7 +56,7 @@ export type ReferentDescription = {
      * Whether the variable holds `null` for having no value (`nullIsMissing`,
      * as `maxNumber` of a `<collect>` with no limit, or an `<award>`'s
      * `feedbackText` with none), so that a reference reading `null` from it
-     * is missing (D37, VALUES-2.3). Every variable but one that opts out
+     * is missing (VALUES-1.2, VALUES-2.3). Every variable but one that opts out
      * (`nullMeansMissing`).
      */
     nullIsMissing?: boolean;

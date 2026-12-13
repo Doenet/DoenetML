@@ -299,7 +299,7 @@ export function referenceSlotDefinitions({
                 target === undefined ||
                 target === null ||
                 dependencyValues.targetInactive ||
-                // a property of a missing component is missing (D37), and
+                // a property of a missing component is missing (VALUES-1.2), and
                 // holds the empty value of the presented type: `＿` in
                 // `<math>$n + 1</math>` of a missing `n`, not `NaN`
                 dependencyValues.targetMissing
@@ -455,7 +455,7 @@ export function targetDependencies(fixedReferent, referentInfo) {
 
 /**
  * `dependencies` with `targetMissing`, whether the referent `referentInfo`
- * names is a missing component (`BaseComponent.isMissing`, D37), when there
+ * names is a missing component (`BaseComponent.isMissing`, REFERENCES-1.1), when there
  * is a referent.
  */
 export function withTargetMissing(dependencies, referentInfo) {
@@ -559,7 +559,7 @@ export function emptyValueOfType(componentType, componentInfoObjects) {
 
 /**
  * The value an `<answer>` records for a response of `componentType` that is
- * missing (TYPES-2.2, VALUES-1.2, D37: a missing T is still a T): a blank,
+ * missing (TYPES-2.2, VALUES-1.2: a missing T is still a T): a blank,
  * which never equals anything. A text is the blank `＿`, as a missing value
  * reads as text (`MISSING_TEXT`); any other type is the empty value of its
  * type (`emptyValueOfType`: `＿` for a math, `NaN` for a number). A boolean
@@ -619,7 +619,7 @@ export function missingResponseValue(componentType, componentInfoObjects) {
  * answer records such a reference as a blank math. Nothing else asks, and
  * there the reference holds the empty value of the presented type.
  *
- * A reference to a missing component (`BaseComponent.isMissing`, D37) is
+ * A reference to a missing component (`BaseComponent.isMissing`, REFERENCES-1.1) is
  * missing too, whatever variable it reads: `$m.value` of a missing `m`.
  *
  * A reference a copy made at run time (`fixedReferent`) has its own
@@ -635,7 +635,7 @@ export function valueMissingDefinition(names = DEFAULT_NAMES) {
         stateVariablesDeterminingDependencies: [names.referentInfo],
         returnDependencies({ stateValues }) {
             const referentInfo = stateValues[names.referentInfo];
-            // A property of a missing component is missing (D37).
+            // A property of a missing component is missing (VALUES-1.2).
             const dependencies = withTargetMissing(
                 targetDependencies(undefined, referentInfo),
                 referentInfo,

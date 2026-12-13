@@ -96,7 +96,7 @@ impl Typing {
     }
 }
 
-/// How a type presents one prop of itself when a value is wanted (D69).
+/// How a type presents one prop of itself when a value is wanted (REFERENCES-2.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StandsIn {
     /// It *is* its value (an input, an `<angle>`): it stands in as `ty`,
@@ -363,13 +363,13 @@ impl ComponentType {
         const fn object_is(is_a: &'static [ComponentType]) -> TypeDecl {
             Named(Typing::of(Object).is_a(is_a))
         }
-        /// An input, which *is* its value (D69).
+        /// An input, which *is* its value (REFERENCES-2.2).
         const fn input(prop: &'static str, ty: ComponentType) -> TypeDecl {
             Named(Typing::of(Object).stands_in(StandsIn::IsItsValue { prop, ty }))
         }
         // REFERENCES-2.2's pairs, each declared by the type converted from.
         // An angle is made from a math, a number or a text, its measure
-        // (D69 decision 3), and writes back to a math.
+        // (REFERENCES-2.2), and writes back to a math.
         const MATH: &[Converts] = &[
             both(Number),
             one_way(Text),
@@ -385,7 +385,7 @@ impl ComponentType {
             // The five value types (LISTS-2.5), and REFERENCES-2.2's pairs among them: math,
             // number and text among each other, text from a boolean. A
             // boolean and a number, and a text and a boolean, are not a
-            // pair (D47, D68).
+            // pair (VALUES-1.4).
             Math => Named(Typing::of(Value).converts_to(MATH)),
             // A number is a math (ADR 0076, Departures 1).
             Number => Named(Typing::of(Value).is_a(&[Math]).converts_to(SHOWN)),
@@ -408,7 +408,7 @@ impl ComponentType {
                 value(&[Boolean])
             }
 
-            // Inputs, each its value (REFERENCES-1.3, D69); an input is not made from
+            // Inputs, each its value (REFERENCES-1.3, REFERENCES-2.2); an input is not made from
             // a value (`doenet-e0062`), so none declares a conversion.
             NumberInput | Slider => input("value", Number),
             BooleanInput => input("value", Boolean),
@@ -417,7 +417,7 @@ impl ComponentType {
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),
             MathInput | FractionInput | MatrixInput => input("value", Math),
-            // An angle is its measure (D69 decision 3).
+            // An angle is its measure (REFERENCES-2.2).
             Angle => input("radians", Math),
 
             // Points and vectors, among each other and with a math
@@ -432,7 +432,7 @@ impl ComponentType {
             Derivative | ClampFunction | WrapFunctionPeriodic | PiecewiseFunction => {
                 object_is(&[Function])
             }
-            // A line has its equation to show (D69): made into a math it is
+            // A line has its equation to show (REFERENCES-2.2): made into a math it is
             // its equation, and nothing further.
             Line => Named(Typing::of(Object).stands_in(StandsIn::Shows {
                 prop: "equation",
@@ -484,7 +484,7 @@ impl ComponentType {
             // Settled as a typed list before anything reads its type.
             UntypedList => ByElement,
 
-            // A label has its text to show (D69).
+            // A label has its text to show (REFERENCES-2.2).
             Label => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "value",
                 ty: Text,
@@ -648,13 +648,13 @@ impl Conversion {
         let prop = match (from, to) {
             (C::Math, C::Number) => return x_type.default_prop(),
             // The text, which the number reads as the number it writes
-            // (`SymKind::TextAsNumber`; REFERENCES-2.2, D69).
+            // (`SymKind::TextAsNumber`; REFERENCES-2.2).
             (C::Text, C::Number | C::Math) => return x_type.default_prop(),
             // A value shown as a text, as a `<text>` shows one written in it
             // (REFERENCES-2.2; a boolean as the word): the value, which the text's
             // content reads.
             (C::Math | C::Number | C::Boolean, C::Text) => return x_type.default_prop(),
-            // An angle of that measure (D69 decision 3): the value, which
+            // An angle of that measure (REFERENCES-2.2): the value, which
             // the angle reads as its `radians`.
             (C::Math | C::Number | C::Text, C::Angle) => return x_type.default_prop(),
             (C::Point, C::Vector | C::Math) => "coords",
@@ -706,13 +706,13 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
             .map_or(ExtendAs::NotBuilt, ExtendAs::Prop),
         Fit::StandsIn { .. } => ExtendAs::NotBuilt,
         Fit::Mismatch => {
-            // An input whose value `from` would be (REFERENCES-2.2, D26).
+            // An input whose value `from` would be (REFERENCES-2.2).
             let value = to.typing().and_then(|t| match t.stands_in {
                 Some(StandsIn::IsItsValue { ty, .. }) => Some(ty),
                 _ => None,
             });
             // (An angle stands in as its measure too, but is no input: from
-            // anything but a value it is a mismatch, D69 decision 3.)
+            // anything but a value it is a mismatch, REFERENCES-2.2.)
             if to.response().is_some()
                 && value.is_some_and(|v| fit(have, AuthorType::Tag(v)) != Fit::Mismatch)
             {
@@ -723,8 +723,8 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     }
 }
 
-/// The form that works where a `from` is wanted as a `to` (DIAGNOSTICS-2.3, D47,
-/// D68), with `$x` the reference written.
+/// The form that works where a `from` is wanted as a `to` (DIAGNOSTICS-2.3, VALUES-1.4,
+/// VALUES-1.4), with `$x` the reference written.
 fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<String> {
     use ComponentType as C;
     let kind = from.typing().map(|t| t.kind);
@@ -741,7 +741,7 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
             "To count it as 1 or 0, write <number convertBoolean>${x}</number>"
         ));
     }
-    // A component made into what it shows, and nothing further (D69): the
+    // A component made into what it shows, and nothing further (REFERENCES-2.2): the
     // prop that says what is meant (`<text>$line.equation</text>`).
     if let Some(StandsIn::Shows { prop, ty }) = from.typing().and_then(|t| t.stands_in) {
         return Some(format!(

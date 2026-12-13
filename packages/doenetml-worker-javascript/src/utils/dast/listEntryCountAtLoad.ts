@@ -244,7 +244,7 @@ export function listEntryCountAtLoad(
     // What is written in an extend or copy of a list beside the reference
     // to it that it holds (`forList`, as `<mathList copy="$ml">3</mathList>`)
     // is put together with that list's entries, and its `maxNumber`, as the
-    // document runs (now after them; D78.2 decides it replaces them), so
+    // document runs (now after them; COPIES-1.10 decides it replaces them), so
     // only an extend or copy with nothing written in it is counted here
     // (its reference, `referencedListCount`).
     const children = (list.children ?? []).filter(

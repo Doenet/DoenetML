@@ -312,7 +312,7 @@
             "expectedFailures": {
                 "js": {
                     "ref": "#3241",
-                    "reason": "`$M.x` is the whole matrix, with no error, and `$M[1]` is nothing"
+                    "reason": "`$M.x` is the whole matrix, with no error"
                 },
                 "cells": {
                     "ref": "#3241",

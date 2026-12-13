@@ -462,7 +462,7 @@ describe("coded diagnostics reach the record @group4", () => {
         // `<conditionalContent>` showing no case: an index after a `<group>`
         // is `doenet-w0188` instead (NAMES-1.3). The reference is bare: written as
         // a tag, `<text extend="$c[1]"/>`, it is `<text/>` with an info
-        // instead (`doenet-i0054`, D36).
+        // instead (`doenet-i0054`, REFERENCES-2.2).
         const { core } = await createTestCore({
             doenetML: `
 <conditionalContent name="c" condition="false"><p>a</p></conditionalContent>

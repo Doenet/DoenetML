@@ -181,7 +181,7 @@ describe("External References Tests @group1", async () => {
             // A reference that names nothing whatever the document does makes
             // the tag the error at load, in its place (DIAGNOSTICS-2.7): `$p1`. One the
             // worker follows through the copy of external content (`$s.p2`)
-            // makes the tag missing, with a warning, as before (D37).
+            // makes the tag missing, with a warning, as before (VALUES-1.2).
             const doenetMLs = {
                 abc: `<section name="s1" copy="doenet:def"><p name="p1">Hello</p></section>`,
                 def: `<section name="s2" copy="doenet:ghi"><p name="p2">Bye</p></section>`,

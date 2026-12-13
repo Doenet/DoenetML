@@ -1353,7 +1353,7 @@ export function checkNamesAfterCollectionsAtLoad({
                 sourceDoc: component.sourceDoc,
             }),
         });
-        // a blank, as a reference that names nothing is (D37, `Copy.js`)
+        // a blank, as a reference that names nothing is (VALUES-1.2, `Copy.js`)
         const extending: any = component.extending;
         const key = Object.keys(extending)[0];
         component.extending = {

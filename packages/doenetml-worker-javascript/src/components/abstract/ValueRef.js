@@ -201,7 +201,7 @@ export default class ValueRef extends BaseComponent {
         if (!this.isDrawn) {
             return undefined;
         }
-        // While it has nothing to read, it is drawn as a blank (D37), as
+        // While it has nothing to read, it is drawn as a blank (VALUES-1.2), as
         // `RendererInstructionBuilder.updateDrawnMissing` records.
         if (this.drawnMissing) {
             return BLANK_RENDERER_TYPE;
@@ -363,7 +363,7 @@ export default class ValueRef extends BaseComponent {
         // reads the value of a graphical component in place of a copy of it
         // (`hiddenWithReferent`: `$P` in a `<label>`, `valueInPlaceOfCopy`
         // in `Copy.js`). One that has nothing to read (`valueMissing`) is
-        // not hidden but drawn as a blank (D37); `hidden` reads it so that a
+        // not hidden but drawn as a blank (VALUES-1.2); `hidden` reads it so that a
         // change to it updates the children its parent renders
         // (`markStale`), which then draws it as a blank or as its type
         // (`RendererInstructionBuilder`).
@@ -1081,7 +1081,7 @@ function responseMadeByDefinition() {
  * operands of an operator such as `<sum>` or `<and>`) or an empty text (in a
  * `<text>`), so that the number of responses does not depend on where the
  * answer is or whether an entry is there. A reference a copy made at run
- * time is missing only when its referent is a missing component (D37,
+ * time is missing only when its referent is a missing component (VALUES-1.2,
  * `fixedReferentMissingDefinition`): the copy makes no reference for an
  * entry that is not there.
  *
@@ -1268,7 +1268,7 @@ function wholeReferentResponse(referent) {
 
 /**
  * The definition of `valueMissing` of a reference a copy made at run time
- * (`fixedReferent`): whether its referent is a missing component (D37,
+ * (`fixedReferent`): whether its referent is a missing component (REFERENCES-1.1,
  * `BaseComponent.isMissing`), as `$r[1].n.value` of an iteration whose `n`
  * is missing, or, of an entry of a list, whether the entry is a blank entry
  * (VALUES-2.3). Its other ways of having nothing to read are the copy's, which

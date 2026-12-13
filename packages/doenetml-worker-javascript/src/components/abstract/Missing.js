@@ -3,7 +3,7 @@ import me from "math-expressions";
 import { BLANK_RENDERER_TYPE, MISSING_TEXT } from "../../utils/missing";
 
 /**
- * What is missing where there is no type to be missing as (D37): a bare
+ * What is missing where there is no type to be missing as (VALUES-1.2): a bare
  * reference with no referent (`$nothing`), which is a blank with the same
  * warning as `<T extend="$nothing"/>` (REFERENCES-1.2), and a `<group>` whose source
  * is missing, which holds this in place of what it would hold. It is drawn
@@ -42,7 +42,7 @@ export default class Missing extends InlineComponent {
         };
 
         // What an operator reads of it among its operands (a `<sum>` or an
-        // `<and>`, which take it as a blank, D37): the blank math that
+        // `<and>`, which take it as a blank, REFERENCES-1.1): the blank math that
         // `<math extend="$nothing"/>` holds. It can't be changed
         // (`canBeModified`), so an operator writes to its other operands.
         // (`<math extend="$nothing"/>` itself takes a written value and

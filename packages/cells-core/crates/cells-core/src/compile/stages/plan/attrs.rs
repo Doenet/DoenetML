@@ -346,7 +346,7 @@ impl<'a> Planning<'a> {
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
             // A text is the number it writes, as math reads it, else
-            // missing (REFERENCES-2.2, D69; ADR 0064 §3).
+            // missing (REFERENCES-2.2; ADR 0064 §3).
             Some(ValueKind::Text) if shows_number || declared_number => {
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
@@ -419,7 +419,7 @@ impl<'a> Planning<'a> {
         v: &ValueChildren,
     ) -> Result<Source> {
         // A `<number>` reads a boolean only where the author asks for 1 or
-        // 0 (`convertBoolean`, D47); elsewhere a boolean is a type mix.
+        // 0 (`convertBoolean`, VALUES-1.4); elsewhere a boolean is a type mix.
         let el = self.rd.own_row(t, e);
         let shows_number = matches!(
             el.component_type.text_kind(),

@@ -1405,7 +1405,7 @@ ${repeat}
     });
 
     it("copyWithState of a module: a choice attribute written on an extend of a choosing tag is an error, which the copy keeps", async () => {
-        // An extend can't change what its source chooses (D32), so its
+        // An extend can't change what its source chooses (REFERENCES-1.9), so its
         // `numToSelect` is an error, and nothing is chosen again.
         const doc = await loaded(`
 <p name="ps"><select name="s">${[...Array(10).keys()]
@@ -1621,8 +1621,7 @@ ${repeat}
                 "pi",
                 3,
             ]);
-            // the child is the sum's content, in place of the source's (D78
-            // decision 2): it was added to it, `6`
+            // the child is the sum's content, in place of the source's (COPIES-1.10): it was added to it, `6`
             expect((await component("sc")).stateValues.value.tree).eq(3);
             expect((await component("sic")).stateValues.sortedIndices).eqls([
                 2, 3, 1,

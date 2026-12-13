@@ -789,7 +789,7 @@ export default class MathComponent extends InlineComponent {
             set: convertValueToMathExpression,
             hasEssential: true,
             defaultValue: me.fromAst("\uff3f"), // long underscore
-            // A missing child holding `NaN` takes part as a blank (D37, VALUES-2.3,
+            // A missing child holding `NaN` takes part as a blank (VALUES-2.3,
             // #2516): `<math><number>$nothing</number></math>` and
             // `<math><math extend="$n"/></math>` of a missing `n` are `＿`,
             // not the `NaN` the missing number holds. One holding a value
@@ -836,7 +836,7 @@ export default class MathComponent extends InlineComponent {
         };
 
         // Whether its content is only missing children (`<math>$nothing</math>`).
-        // It is not missing then, since a blank takes part in a math (D37),
+        // It is not missing then, since a blank takes part in a math (VALUES-2.3),
         // but a component made from it is: a `<function>` or a `<number>`
         // whose children a sugar wrapped in a math (VALUES-2.3).
         stateVariableDefinitions.contentMissing = contentMissingDefinition();
