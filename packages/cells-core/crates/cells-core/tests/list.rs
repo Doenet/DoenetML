@@ -1,4 +1,4 @@
-//! `<list>`, the one tag for a list of values (D46 part 1, the list plan,
+//! `<list>`, the one tag for a list of values (LISTS-1.8, the list plan,
 //! step 1): the typed list it settles as at load, from a literal `type`,
 //! else from its items, else math; what a typed list's retired tag says
 //! to write; the warning a whole write of another count gives; and a
@@ -58,7 +58,7 @@ fn its_type_is_written_else_its_items_else_math() {
         ty(r#"<list name="l">$a z</list><list name="a" type="text">x y</list>"#),
         ComponentType::TextList
     );
-    // A list of tuples is a math list (D46 part 1, item 11).
+    // A list of tuples is a math list (LISTS-2.8).
     assert_eq!(
         ty(r#"<list name="l">(1,2)</list>"#),
         ComponentType::MathList
@@ -79,7 +79,7 @@ fn a_type_is_a_tag_name() {
     );
 }
 
-/// The typed lists' tags are gone (D46 part 1, item 6): each is
+/// The typed lists' tags are gone (LISTS-1.8): each is
 /// `doenet-e0002`, naming the `<list>` to write instead.
 #[test]
 fn a_typed_lists_tag_names_the_list_to_write() {
@@ -125,7 +125,7 @@ fn a_whole_write_of_another_count_warns() {
 }
 
 /// A `<mathInput list>` is a list of maths a `<list>` takes the items of
-/// (D81 item 3), and bound to a list writes it as a whole, or bound to one
+/// (LISTS-1.7), and bound to a list writes it as a whole, or bound to one
 /// math sees a list of one (INTERACTION-1.7, ACTIONS-1.4). Typing a list
 /// is parsed for the input, which a spec's request is not, so it stays
 /// here.
@@ -154,7 +154,7 @@ fn a_list_input_writes_a_list_as_a_whole() {
     assert_eq!(text(&doc, "p"), "1, 2, 3");
 }
 
-/// A `<shuffle>` of components (D46 part 2), written in it or given by
+/// A `<shuffle>` of components (LISTS-2.5), written in it or given by
 /// reference as a list of them (LISTS-2.5), shows each once, in the order it
 /// drew at load. A sort of components is in `sort.spec.rs`.
 #[test]

@@ -116,7 +116,9 @@ the `for`, shown in place of the iterations.
 | `<group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math>2</math><text>b</text></group><repeat for="$g1 $g2" valueName="d"><p>$d.P</p></repeat>` | an error at `$d.P` (today `e0093`): a box in each iteration |
 
 **Exceptions.** Graphical objects of different tags (a point and a line) are not one type: write a
-repeat for each. A property set on each item without a repeat: LISTS-2.3.
+repeat for each. A property after a collection is the collection's own, not each item's, so
+every item's property is read with a repeat over it or by index (`$r[2].P`); a slice for every
+item (`$r[:].P`) is not available: LISTS-2.3.
 
 **Related.** LISTS-2.5, LISTS-1.6, TYPES-1.1, REFERENCES-2.2, CHOICES-1.5.
 

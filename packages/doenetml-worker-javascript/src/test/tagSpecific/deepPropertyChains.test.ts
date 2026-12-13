@@ -12,7 +12,7 @@ vi.mock("hyperformula");
  * Deep property chains (PROPERTIES-1.3; Doenet/DoenetML#2810):
  * each step after a property is a property of the value so far, so
  * `$Q.x.latex` is `.latex` of the math `$Q.x` gives, as `$m.latex` is
- * (NAMES-1.3). A list's own properties still come first (D59), and a step that
+ * (NAMES-1.3). A list's own properties still come first (LISTS-2.3), and a step that
  * names nothing gets what a single property gets (DIAGNOSTICS-2.7).
  */
 describe("Deep property chains @group4", async () => {
@@ -166,7 +166,7 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a list's own properties come first: a property after a property's list names nothing (D59, LISTS-2.3)",
+        "a list's own properties come first: a property after a property's list names nothing (LISTS-2.3)",
         { tags: principle("LISTS-2.3") },
         async () => {
             const diagnostics = await check([
@@ -183,7 +183,7 @@ describe("Deep property chains @group4", async () => {
     );
 
     it(
-        "a property after a property's list that the load cannot see is not a chain, and is still reported (D59, LISTS-2.3, DIAGNOSTICS-2.1)",
+        "a property after a property's list that the load cannot see is not a chain, and is still reported (LISTS-2.3, DIAGNOSTICS-2.1)",
         { tags: principle("LISTS-2.3", "DIAGNOSTICS-2.1") },
         async () => {
             const { text, diagnostics } = await load(`

@@ -5500,7 +5500,7 @@ describe("Polyline tag tests @group1", async () => {
     });
 
     // regression test for issue #235; the input takes a list of vertices,
-    // so it is a `<mathInput list>` (D81 item 3), whose value `$vertexInput`
+    // so it is a `<mathInput list>` (LISTS-1.7), whose value `$vertexInput`
     // is the list of its items
     it(
         "polyline with vertices from mathList/mathInput",

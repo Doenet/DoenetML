@@ -71,7 +71,7 @@ export type SchemaAttribute = {
     /**
      * `true` when `autocompleteValues` are suggestions rather than the
      * permitted set. Accompanied by an absent `values`, except on an
-     * attribute naming a `<list>`'s type (D83), whose `values` are every type
+     * attribute naming a `<list>`'s type (LISTS-2.8), whose `values` are every type
      * a list may be, too many to offer (`valueSuggestions`). Author-facing
      * surfaces read it to stay honest about the list: the help panel labels it
      * "Suggested values", and autocomplete keeps the free-text "wrap in
@@ -88,7 +88,7 @@ export type SchemaAttribute = {
      */
     isList?: boolean;
     /**
-     * On an attribute naming a `<list>`'s type (D83): the type to write for a
+     * On an attribute naming a `<list>`'s type (LISTS-2.8): the type to write for a
      * value that names none but means one (`integer` → `number`, a content
      * tag such as `p` → `content`).
      */

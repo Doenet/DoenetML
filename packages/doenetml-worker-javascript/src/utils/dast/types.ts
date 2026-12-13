@@ -550,7 +550,7 @@ export type AttributeDefinition<T> = {
      */
     suggestedValues?: ValidValueEntry[];
     /**
-     * Whether the attribute names the type of a `<list>` (D83): a value
+     * Whether the attribute names the type of a `<list>` (LISTS-2.8): a value
      * type, an object tag or `content` (`listTypeNamed` in
      * `utils/listTypes.ts`), decided at load. The schema gives every one of
      * them as its `values` (too many to offer: `suggestedValues` are

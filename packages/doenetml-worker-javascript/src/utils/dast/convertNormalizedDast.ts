@@ -1187,7 +1187,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A `<list>`'s entry type is decided from the DoenetML (D46 part 1), and
+    // A `<list>`'s entry type is decided from the DoenetML (LISTS-1.8), and
     // it is made the typed list of that type, before anything reads it: the
     // sugar, which splits its text by its type, and the checks after it,
     // which see the typed list. First, so an answer's type reads it typed.
@@ -1212,7 +1212,7 @@ export async function normalizedDastToSerializedComponents(
     );
 
     // A property holding a list given to a function call (`$$f($P.xs)`)
-    // gives its items as the arguments (D81). After the `<list>`s are
+    // gives its items as the arguments (LISTS-1.7). After the `<list>`s are
     // typed, which the types of properties read.
     // A list whose items a function doesn't take is a type mix there (D47).
     diagnostics.push(
@@ -1255,7 +1255,7 @@ export async function normalizedDastToSerializedComponents(
         }),
     );
 
-    // A math is one value (D81), so a `<math>` or a math attribute written
+    // A math is one value (LISTS-1.7), so a `<math>` or a math attribute written
     // with a comma outside brackets anywhere is an error too, as is one in
     // a `<number>`, or in a `<point>`, `<vector>` or `<interval>` or their
     // `coords`. After the answers' types are decided (a `<math>` is one
@@ -1397,7 +1397,7 @@ export async function normalizedDastToSerializedComponents(
     // forms and value references, so that what a reference written as a tag
     // is of is read as the author wrote it (D36, `typeChangeAtLoad.ts`).
     // First among them: a name or a property after a collection is the
-    // collection's own, so anything else after one names nothing (D59,
+    // collection's own, so anything else after one names nothing (LISTS-2.3,
     // `doenet-w0200`, `namesAfterCollectionsAtLoad.ts`), with the
     // every-branch rule for a collection reached through branches.
     const {
@@ -1559,7 +1559,7 @@ export async function normalizedDastToSerializedComponents(
     });
 
     // A `<sort>` or `<shuffle>` takes items of one type, decided from what
-    // is written (LISTS-2.5, D41 decision 4): one that does not is an error,
+    // is written (LISTS-2.5): one that does not is an error,
     // marked on it, and reported below, wherever it is (DIAGNOSTICS-1.1). After
     // sugar, which splits its text into the items it reads, and before the
     // list forms, which leave one in error a composite, and the cycles, as
@@ -1648,9 +1648,9 @@ export async function normalizedDastToSerializedComponents(
     diagnostics.push(...booleanNumberMix.diagnostics);
     nComponents = booleanNumberMix.nComponents;
 
-    // A math is one value (D81), so a list in a `<math>` outside brackets
+    // A math is one value (LISTS-1.7), so a list in a `<math>` outside brackets
     // (`<math>$l + 1</math>`, a bare `<math>$l</math>`) is a type mismatch:
-    // a warning at load and a blank in its place (D47, D81 item 5). After
+    // a warning at load and a blank in its place (D47, LISTS-1.7). After
     // the boolean check, which leaves a list of booleans its blank, and
     // before the list forms and value references, while each reference is
     // still a `_copy`.
@@ -3575,7 +3575,7 @@ function referenceNamingTheChild(
  * when where to put it is not known from the positions in the DoenetML.
  * After a `<select>` that picks several, only the indexed form reaches here
  * (`$s[1].P.x`): with no index, a name or a property after it names nothing
- * (`doenet-w0200`, D59).
+ * (`doenet-w0200`, LISTS-2.3).
  */
 function referenceNamingTheItem(
     ref: any,

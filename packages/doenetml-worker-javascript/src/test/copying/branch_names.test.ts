@@ -18,7 +18,7 @@ vi.mock("hyperformula");
  * load, shown in the reference's place, bare or as a tag (`doenet-e0093`,
  * CHOICES-1.5). A mix of types is an error, bare or as a tag, with one code
  * (`doenet-e0094`, REFERENCES-1.1, D36, CHOICES-1.5; #2781 decision 1). Integer, number and
- * math are one type (D44; #2781 decision 2).
+ * math are one type (LISTS-2.5; #2781 decision 2).
  */
 async function setUp(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -419,8 +419,7 @@ describe(
         });
 
         it("a list of numbers in one case and of maths in another is one type, as the case changes", async () => {
-            // Integer, number and math are one type (D44 decision 3, D83 item
-            // 1), so the two collections match (CHOICES-1.5's "a collection of T",
+            // Integer, number and math are one type (LISTS-2.5, LISTS-2.8), so the two collections match (CHOICES-1.5's "a collection of T",
             // #2731 item 14), bare or as a tag; the list is of maths, the widest.
             // A `<number>` and a `<math>` of one name stay two types.
             const { text, toggle, diagnostics } = await setUp(`
@@ -1077,7 +1076,7 @@ describe(
 
         it("a name that is a number in one case and a math in another is one type, the widest (#2781 decision 2)", async () => {
             // Integer, number and math are one type, read as the widest present
-            // (D44 decision 3), for a lone value as for a collection of them:
+            // (LISTS-2.5), for a lone value as for a collection of them:
             // bare, on a tag, and its property, following the case shown
             for (const [caseX, elseX] of [
                 [`<number name="x">2.5</number>`, `<math name="x">y</math>`],
@@ -1117,8 +1116,8 @@ describe(
             ]);
         });
 
-        it("a name that is an integer in one case and a number in another is one type, its property too (D44)", async () => {
-            // Integer, number and math are one type (D44 decision 3, #2781
+        it("a name that is an integer in one case and a number in another is one type, its property too (LISTS-2.5)", async () => {
+            // Integer, number and math are one type (LISTS-2.5, #2781
             // decision 2): `x` and its `value` work bare and on any of those
             // tags, and follow the case shown.
             const doenetML = (reference: string, named = "") => `${named}

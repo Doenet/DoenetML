@@ -821,7 +821,7 @@ export class RustResolverAdapter {
      * `<repeatForSequence>`, a `<select>` that picks several, and a
      * `<collect>` (a name it holds more than once), none written with `copy`
      * or `extend`. A name after one of these is the collection's own, so
-     * names nothing (D59); a name after one of its items (`$r[1].x`) is the
+     * names nothing (LISTS-2.3); a name after one of its items (`$r[1].x`) is the
      * item's.
      */
     _namesPerItem(element: DastElement): boolean {
@@ -842,7 +842,7 @@ export class RustResolverAdapter {
      * as written: the name is resolved from a component written inside the
      * collection, and kept only if it is one written inside it. The callers
      * require an index before it: with none (`$rep.x`), a name after a
-     * collection names nothing (D59), and only the collection's own
+     * collection names nothing (LISTS-2.3), and only the collection's own
      * properties are offered after `$rep.`.
      */
     async _resolvePath(args: {

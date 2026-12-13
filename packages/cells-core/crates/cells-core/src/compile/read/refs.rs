@@ -1086,8 +1086,8 @@ impl<'a> SourceReader<'a> {
                     });
                     continue;
                 }
-                // `$s[k]` of a `<sort>` or `<shuffle>` of components (D46
-                // part 2): the component it shows `k`-th, its child at the
+                // `$s[k]` of a `<sort>` or `<shuffle>` of components
+                // (LISTS-2.5): the component it shows `k`-th, its child at the
                 // position its `componentOrder` holds there.
                 if prop.is_none()
                     && let Some(order) = self.orders_components(cur_t, e)
@@ -1151,7 +1151,7 @@ impl<'a> SourceReader<'a> {
                     ));
                     continue;
                 }
-                // `$l[2]` of a list of components (D46 part 2): its item
+                // `$l[2]` of a list of components (LISTS-2.5): its item
                 // at that place, a list of components in it flattened
                 // (LISTS-2.5); a literal index only.
                 if prop.is_none() && ek.plays(Role::ItemList) {

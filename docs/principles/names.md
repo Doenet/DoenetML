@@ -239,7 +239,7 @@ Evidence: `T/copying/indexSelectsInstances.test.ts`, `T/copying/index_into_value
   `w0100`, as `$P.coords[1]` is. **Revised by D80:** an index after any property selects the
   entries of its value, so `$P.coords[1]` is `3` and `$pl[2].coords[1]` of a `<pointList>` an
   entry (done by #2844, closing #2702). `$l.coords[1]` after a list names the list's own
-  property instead (D59, `w0200`);
+  property instead (LISTS-2.3, `w0200`);
 - an index never reaches the `<setup>` a repeat adds;
 - an index into a scalar entry of a `<mathList>` is missing with `w0100`, and refuses a write;
 - an index past the content of an iteration that holds something other than one list or repeat
@@ -272,7 +272,7 @@ Limits:
   `$Q.x.latex`, and after an entry of a list, `$pl[2].coords.latex`). **Decided (D19, December
   2026): they are a guarantee.** Each step after a property is a property of the value so far
   (PROPERTIES-1.1); a step that names nothing gets a single property's warning (`w0104`, naming the
-  whole reference). A list's own properties come first (D59): `$l.points.x` is still `w0200`.
+  whole reference). A list's own properties come first (LISTS-2.3): `$l.points.x` is still `w0200`.
   Was `＿` with info `i0018` for anything past a coordinate after a property, and `＿` with
   `w0180` after an entry of a list. **Done by #2834** (closing #2810): the `XXX: restore` assertions
   in `T/copying/extend_references.test.ts` are back, and

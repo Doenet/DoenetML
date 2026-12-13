@@ -336,7 +336,7 @@ export default class UpdateValue extends InlineComponent {
             }) {
                 let dependencies = {
                     // a target after a collection, which names nothing,
-                    // reported at load (`doenet-w0200`, D59)
+                    // reported at load (`doenet-w0200`, LISTS-2.3)
                     targetNamesNothingAtLoad: {
                         dependencyType: "doenetAttribute",
                         attributeName: "targetNamesNothingAtLoad",
@@ -745,7 +745,7 @@ export default class UpdateValue extends InlineComponent {
                 // built at load as a list of its entry type
                 // (`updateValueTypesAtLoad.ts`), and is its entries. An
                 // entry of a list of points or vectors is its coordinates
-                // (`coordinatesValue`), its dimension its own (D53 item 1).
+                // (`coordinatesValue`), its dimension its own (LISTS-2.2).
                 const { values, entryNumDimensions } =
                     dependencyValues.newValueAttr.stateValues;
                 const newValue = dependencyValues.newValueIsList
@@ -983,7 +983,7 @@ export default class UpdateValue extends InlineComponent {
      * (INTERACTION-1.6), so the write applies or snaps back whole, never half. A
      * list of its own pieces isn't judged here: its entries are replaced as
      * text is, so their dimension can change (ACTIONS-1.4). An entry of a
-     * point or vector list keeps its own dimension (D53 item 1).
+     * point or vector list keeps its own dimension (LISTS-2.2).
      *
      * Its level follows where the dimensions come from (DIAGNOSTICS-2.2): a warning
      * when the DoenetML decides both an offending entry's and the new
@@ -1091,8 +1091,7 @@ export default class UpdateValue extends InlineComponent {
      * coordinates when it is a location (`isLocation`) that holds as many
      * coordinates as the object has dimensions: the object's own (`$P`,
      * `$V.tail`), or one of its points (`$poly.vertices[2]`,
-     * `$l.points[1]`, `$pl[2]`, `$vl[2]`, whose dimension is its own, D53
-     * item 1); one coordinate (`$P.x`) is not. It is a
+     * `$l.points[1]`, `$pl[2]`, `$vl[2]`, whose dimension is its own, LISTS-2.2); one coordinate (`$P.x`) is not. It is a
      * warning when the DoenetML decides both dimensions, the target's and
      * `newValue`'s, and an info when either depends on a value that can
      * change (`dimensionDecided`, DIAGNOSTICS-2.2).
@@ -1117,7 +1116,7 @@ export default class UpdateValue extends InlineComponent {
             currentCount = numCoordinatesOf(current);
         }
         // an entry of a list of points or vectors has its own dimension
-        // (D53 item 1), and so do its properties that are locations: the
+        // (LISTS-2.2), and so do its properties that are locations: the
         // tail and head of an entry of a vector list (`$vl[1].tail`,
         // `$vl[1].head`), and the entry under another name
         // (`$vl[1].displacement`, `$pl[1].coords`)

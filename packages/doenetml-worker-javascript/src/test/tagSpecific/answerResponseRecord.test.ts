@@ -304,7 +304,7 @@ describe(
                 expect(await textOf(core, resolvePathToNodeIdx, "p3")).eq(
                     "3, 4",
                 );
-                // a `<list type="math">` (D81 item 3)
+                // a `<list type="math">` (LISTS-1.7)
                 const p1 =
                     stateVariables[await resolvePathToNodeIdx("p1")]
                         .activeChildren;

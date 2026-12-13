@@ -1,5 +1,5 @@
 /**
- * Wrappers (D41): a `<group>`, and the group a repeat, a select or a
+ * Wrappers (LISTS-2.4): a `<group>`, and the group a repeat, a select or a
  * `<conditionalContent>` makes for an iteration, a pick or the case shown.
  */
 
@@ -35,9 +35,9 @@ export function componentsOfWrapper(wrapper: any): any[] {
 /**
  * Whether `component` is a wrapper holding several components: a `<group>`,
  * as written or as made for an iteration of a repeat, a pick of a select or
- * the case a `<conditionalContent>` shows (D41), or a reference to a group
+ * the case a `<conditionalContent>` shows (LISTS-2.4), or a reference to a group
  * that stands for it. Such a wrapper is only a
- * container: a property after it names nothing (D41 decision 3, LISTS-2.4).
+ * container: a property after it names nothing (LISTS-2.4).
  * With one component it stands for it.
  */
 export function isWrapperOfSeveral(component: any): boolean {
@@ -72,7 +72,7 @@ function isBareReferenceToGroup(component: any): boolean {
  * The settings every component has that a composite keeps private
  * (`CompositeComponent.js`), so that a property after a composite passes
  * into what it holds. A wrapper holding several is only a container, and a
- * property is not passed into it (D41 decision 3), so these are its own
+ * property is not passed into it (LISTS-2.4), so these are its own
  * (`$g.fixed` is the group's, as `$g.hide` is; LISTS-2.3).
  */
 const OWN_SETTINGS_OF_WRAPPERS = ["hidden", "disabled", "fixed", "fixLocation"];

@@ -486,7 +486,7 @@ fn references_2_2_d47_d68_a_list_entry_of_another_type() {
     assert_eq!(warned(&doc, "doenet-w0203"), 6);
 }
 
-/// D81 item 1: a math is one value, so a comma outside brackets in what a
+/// LISTS-1.7: a math is one value, so a comma outside brackets in what a
 /// type reads as one math (a `<math>`, a `<number>`, a point's content or
 /// `coords`, a `<mathInput>`'s `prefill`) is `doenet-e0098` at load, saying
 /// what to write instead; that element is boxed and the rest renders.
@@ -544,7 +544,7 @@ fn d81_a_comma_in_a_math_is_an_error() {
         "(1, 2) [1, 2) {1, 2} f(1, 2) ⟨1, 2⟩ ∫ x dx 1, 2 a, b"
     );
     // A text of several values read as math is the blank, and so is
-    // typing several into a plain math input: it is refused (D81 item 3).
+    // typing several into a plain math input: it is refused (LISTS-1.7).
     assert_eq!(text(&doc, "tm"), "＿ + 1");
     let mut doc = doc;
     assert!(doc.parse_math("1, 2").is_err());
@@ -641,7 +641,7 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
 }
 
 /// LISTS-2.5: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
-/// load, a number and a math one (D44): a mix is `doenet-e0076`. Bare
+/// load, a number and a math one (LISTS-2.5): a mix is `doenet-e0076`. Bare
 /// text beside components is read as their type; with `type` written, the
 /// pieces have that type and count.
 #[test]

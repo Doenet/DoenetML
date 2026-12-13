@@ -772,7 +772,7 @@ describe("An index into an entry of a list @group4", async () => {
                 ["$r[2][1]", "2"],
                 ["$r[2][2]", "20"],
                 // (`$l.value[2]`, an index into the list's value, names
-                // nothing since D59: a list's value is not its own; below)
+                // nothing since LISTS-2.3: a list's value is not its own; below)
                 // further indices index on in the entry's value, as in a
                 // `<math>` (#2438), also after `.value`
                 ["$tl2[1].value[2][1]", "3"],
@@ -869,7 +869,7 @@ describe("An index into an entry of a list @group4", async () => {
         expect(await textOf("plm")).eq("[[1, 0], [5, 6]], 5");
 
         // and through an index into an entry's value, as through `$tl[2][1]`
-        // (was `$tl.value[2][1]`, which names nothing since D59)
+        // (was `$tl.value[2][1]`, which names nothing since LISTS-2.3)
         await updateMathInputValue({
             latex: "8",
             componentIdx: await resolvePathToNodeIdx("wvalue"),
@@ -955,9 +955,9 @@ describe("An index into an entry of a list @group4", async () => {
         },
     );
 
-    it("an index into a property after the list names nothing, as the property does (D59)", async () => {
+    it("an index into a property after the list names nothing, as the property does (LISTS-2.3)", async () => {
         // `$pl.coords[1]` was `w0100`, an index into each entry's coords,
-        // and `$pl.xs[1]` the first of each entry's xs (D41). A property
+        // and `$pl.xs[1]` the first of each entry's xs (LISTS-1.3). A property
         // after a list is the list's own, so neither names anything.
         // So is the list's value (`$l.value[2]` was `$l[2]`): a list's value
         // is not a property of its own.

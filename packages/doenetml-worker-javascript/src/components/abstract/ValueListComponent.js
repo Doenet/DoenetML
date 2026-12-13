@@ -75,7 +75,7 @@ import {
 export default class ValueListComponent extends BaseComponent {
     static componentType = "_valueList";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
     // The list is drawn as its entries, each by the renderer of its type
     // (`RendererInstructionBuilder`), so it has no renderer of its own; this
@@ -446,7 +446,7 @@ export default class ValueListComponent extends BaseComponent {
         // #246): a copy of the list shadows its `hide` with
         // its other attributes. Hiding from the list's container does not
         // carry, and an entry referenced on its own (`$l[1]`) follows its
-        // source's `hide`, not the list's (D29 rule 4).
+        // source's `hide`, not the list's (LISTS-1.5 rule 4).
         Object.assign(
             stateVariableDefinitions,
             returnSelectedStyleStateVariableDefinition(),
@@ -522,7 +522,7 @@ export default class ValueListComponent extends BaseComponent {
         };
 
         // The number of entries, which an index selects among: a property
-        // of every collection (LISTS-2.3, D41 decision 2).
+        // of every collection (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "numEntries",
             count: (numEntries) => numEntries ?? 0,
@@ -1592,7 +1592,7 @@ const MATH_ENTRY_DERIVED_PROPERTIES = {
         compute: entryVector,
     },
     // its items, as a list (`$l[2].list`), as `$m.list` gives a `<math>`'s
-    // items (D59, #2684); one item of it (`$l[2].list[2]`) is
+    // items (LISTS-2.3, #2684); one item of it (`$l[2].list[2]`) is
     // `listItem2` (`derivedEntryProperty`)
     list: {
         from: "value",

@@ -480,8 +480,7 @@ export function decideAnswerTypesAtLoad({
     }
 
     /**
-     * Whether `c`, the one component of an award's content, is a list (D81
-     * items 2 and 4, Doenet/DoenetML#2710), by what is written (TYPES-2.1,
+     * Whether `c`, the one component of an award's content, is a list (LISTS-1.7, ANSWERS-1.8, Doenet/DoenetML#2710), by what is written (TYPES-2.1,
      * LISTS-1.3): a collection written as a tag (a `<list>` or typed list, a
      * `<sequence>`, a `<collect>`, a chooser of several, …), or a reference
      * to one, to a property of several values (`$P.xs`) or to a `<mathInput
@@ -1025,7 +1024,7 @@ export function decideAnswerTypesAtLoad({
             }
         }
 
-        // D81 item 4 (Doenet/DoenetML#2710): an answer whose content is a
+        // ANSWERS-1.8 (Doenet/DoenetML#2710): an answer whose content is a
         // list of maths compares a list, decided here from what is written
         // (TYPES-2.1), whatever the list's count. The input its sugar adds is a
         // `<mathInput list>` (the answer's type follows it, ANSWERS-1.3), and each
@@ -1073,7 +1072,7 @@ export function decideAnswerTypesAtLoad({
                 inherits(comparedWith.tag, "mathInput")
             ) {
                 // A list compared with an input that takes one value, which
-                // refuses a list entered (D81 item 3). A list of another
+                // refuses a list entered (LISTS-1.7). A list of another
                 // type (`<textList>`, a `<collect componentType="text">`)
                 // can never earn credit there (`doenet-w0205` says so for a
                 // typed one), so `list` would not help.

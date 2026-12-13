@@ -2645,7 +2645,7 @@ describe("a cascade (ADR 0062)", () => {
     });
 });
 
-describe("a list over a math value (ADR 0063, D81)", () => {
+describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
     it("draws a list input's items as entries, and a list prop an entry per entry", async () => {
         const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
 <p><list>$mi</list></p>
@@ -2662,7 +2662,7 @@ describe("a list over a math value (ADR 0063, D81)", () => {
             );
         };
         // A `<mathInput list>`'s value is a list, whose items a list takes
-        // (D81 item 3), rebuilt as their count changes.
+        // (LISTS-1.7), rebuilt as their count changes.
         expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
         expect(byName(root, "point")).toHaveLength(2);
         const [mi] = byName(root, "mathInput");
@@ -2765,7 +2765,7 @@ describe("images and videos", () => {
     });
 });
 
-describe("a sort or shuffle of components (D46 part 2)", () => {
+describe("a sort or shuffle of components (LISTS-2.5)", () => {
     it("draws its components in its order", async () => {
         const bridge = await load(`<graph name="g"><sort sortByProp="slope">
 <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
@@ -2781,7 +2781,7 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
     });
 });
 
-describe("a sort of a list of components given by reference (D46 part 2)", () => {
+describe("a sort of a list of components given by reference (LISTS-2.5)", () => {
     it("draws the list's items in its order", async () => {
         const bridge =
             await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>

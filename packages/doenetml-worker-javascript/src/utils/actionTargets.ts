@@ -5,7 +5,7 @@
  * - a wrapper holding one component stands for it, at any depth: `$g` of a
  *   `<group>` holding one input, `$r[1]` of an iteration holding one
  *   `<number>`, `$s` of a `<select>` picking one option holding one math;
- * - a name or a property after a collection names nothing (D59): it is
+ * - a name or a property after a collection names nothing (LISTS-2.3): it is
  *   reported when the document loads (`doenet-w0200`,
  *   `namesAfterCollectionsAtLoad.ts`), which leaves the action no target;
  *   `target="$r[1].mi"` names one item's;

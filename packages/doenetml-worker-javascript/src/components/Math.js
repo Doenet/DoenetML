@@ -68,7 +68,7 @@ export default class MathComponent extends InlineComponent {
         });
     }
     static componentType = "math";
-    // A value, of its value's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // A value, of its value's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {
@@ -474,7 +474,7 @@ export default class MathComponent extends InlineComponent {
         // entry of the list, or one blank child marked `emptyList` for a
         // list with none), not from their values (D79). A list of
         // coordinates (`coordinateChildren` in `AuthoredValueList`) takes
-        // the items of such a coordinate as coordinates (D82): `($l, 7)` is
+        // the items of such a coordinate as coordinates (LISTS-2.9): `($l, 7)` is
         // the point `(1, 2, 7)` for `l` of `1 2`. `null` for any other math.
         // (Only for a class with the children it reads: not, for instance,
         // a `<matrix>`.)
@@ -796,7 +796,7 @@ export default class MathComponent extends InlineComponent {
             // keeps it: an input bound to nothing holds what was typed.
             //
             // A list with no entries, which stands here as one blank child
-            // (`emptyList`), gives no items (D82): its value is the empty
+            // (`emptyList`), gives no items (LISTS-2.9): its value is the empty
             // list, which `mathValueFromCodes` takes out of the brackets
             // around it, so `{$l}` is `{}` and `($l, 7)` is `7`.
             definition(args) {
@@ -1532,7 +1532,7 @@ function writtenContentDiagnostics(dependencyValues) {
  * An info at each list with no items that is all a pair of round, square or
  * angle brackets holds, alone or with other empty lists: `($l)`, `[$l]`,
  * `⟨$l⟩`, `($l, $m)`. A list in brackets is its items written there, and
- * there is no empty tuple, array or vector, so they are a blank (D82,
+ * there is no empty tuple, array or vector, so they are a blank (LISTS-2.9,
  * #2711). Brackets around one value only group it, as the parser reads
  * them, so `(($l), 7)` is `($l, 7)`, which is `7`, and has no info, while
  * `(($l))` is `($l)`. Braces make a set, which is empty (`{$l}`); in LaTeX

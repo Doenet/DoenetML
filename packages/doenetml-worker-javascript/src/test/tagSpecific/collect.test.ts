@@ -3128,7 +3128,7 @@ describe("Collect tag tests @group4", async () => {
             stateVariables[await resolvePathToNodeIdx("p2")].stateValues.text,
         ).contain("Hidden by default: public");
         // A collect's `hide` hides the collect; its `hide="false"` does not
-        // show an entry whose source is hidden (D29). A reference that sets
+        // show an entry whose source is hidden (LISTS-1.5). A reference that sets
         // `hide` itself does (INHERITANCE-1.5).
         expect(
             stateVariables[await resolvePathToNodeIdx("p3")].stateValues.text,

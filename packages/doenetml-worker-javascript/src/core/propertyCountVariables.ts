@@ -1,7 +1,7 @@
 /**
  * The count of the items of a property that holds several values, made on
  * demand when a reference reads it (`$P.xs.numItems`,
- * `$poly.vertices.numItems`). Such a property is a list (D46 part 1 item 3,
+ * `$poly.vertices.numItems`). Such a property is a list (LISTS-1.8,
  * LISTS-2.3), whose own property `numItems` counts its items, as a `<list
  * extend="$P.xs"/>` counts them.
  */

@@ -287,7 +287,7 @@ export default class BaseComponent {
 
     /**
      * Whether the attributes of this component are properties an author
-     * reads (`$P.draggable`). A collection's are not (D41 decision 2,
+     * reads (`$P.draggable`). A collection's are not (LISTS-2.3,
      * LISTS-2.3): a property after a collection applies to each item, so an
      * attribute of the collection must not shadow the items' properties
      * (`$c.maxNumber` of a `<collect>`). The settings every component has
@@ -1427,7 +1427,7 @@ export default class BaseComponent {
             }
         }
 
-        // A collection's attributes are not properties (D41 decision 2).
+        // A collection's attributes are not properties (LISTS-2.3).
         stateVariablesAsProperties(this, stateVariableDefinitions);
 
         return stateVariableDefinitions;

@@ -318,8 +318,7 @@ describe("An index that names nothing @group4", async () => {
             }
 
             // A list with no limit has the property `maxNumber`. (A
-            // `<collect>`'s `maxNumber` is an attribute, not a property, D41
-            // decision 2.)
+            // `<collect>`'s `maxNumber` is an attribute, not a property, LISTS-2.3.)
             const { warnings, errors, infos } = await shownAndReported(
                 `<mathList name="c">1 2</mathList><p name="p">[$c.maxNumber]</p>`,
             );
