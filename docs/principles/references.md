@@ -20,7 +20,7 @@ Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
 | `<T copy="$x" …/>` | x's DoenetML written again here: no reader state, its own random choices | its own, starting as written | keep the meaning they have in x (COPIES-1.6) |
 | `<T copyWithState="$x" …/>` | x's DoenetML pasted here, with the reader's current state and x's random choices | its own, starting from x's | keep the meaning they have in x (COPIES-1.6) |
 
-`copy` and `copyWithState` are D33's two forms. Through 0.7, `copy` meant what `copyWithState`
+`copy` and `copyWithState` are the two forms of COPIES-1.1 and COPIES-1.2. Through 0.7, `copy` meant what `copyWithState`
 means now. Below, "a copy" means either form unless a principle names one.
 
 Everything below refines this table.
@@ -213,7 +213,7 @@ tag that doesn't show its children, the copy is `e0100` (at any depth of the sou
 `<list>`, `<sort>` or `<shuffle>`, when the source is the input alone or a wrapper of one); for
 the value, write a reference. In a tag that shows its children, the copy shows its own input,
 unlinked: `copy` from the written prefill, `copyWithState` from the source's state when made
-(D33). A copy of another tag than its source's is made from the source's value (D26, REFERENCES-2.2) and
+(COPIES-1.1, COPIES-1.2). A copy of another tag than its source's is made from the source's value (D26, REFERENCES-2.2) and
 is no error.
 
 **Fixed by #2773** (closing #2731): an input in a `<textInput>` is `e0100`; a copy through an iteration (`copy="$r[1].g"`) is read; an input made from an `<answer>` is `e0065`; a copy of an inline choice input pasting an input in a choice is `e0100`; `e0057` no longer beside `e0100`. **Known violations:** **fixed by #2716:** a written input was read as its value, or dropped, in
@@ -733,7 +733,7 @@ the document renders.
 - **Through a composite** (done by #2642): an extend of a `<conditionalContent>` holding the
   tag in every case, or of a one-pick `<select>` holding it (`<answer extend="$cc" weight="2"/>`,
   a `<choiceInput>`'s `e0058`/`e0059`), gets the same errors, as one through a `<group>` did.
-  `<answer copyWithState="$a">` with an `<award>` added is allowed (D52 decision 3): it is its own
+  `<answer copyWithState="$a">` with an `<award>` added is allowed (COPIES-1.2): it is its own
   answer starting from a snapshot (COPIES-1.2), as `copy` makes one; pinned by a test (#2642).
 
 Evidence: `T/copying/extend_cannot_change_content.test.ts` (91 tests, #2409): bare, named and
@@ -852,7 +852,7 @@ Each group's paragraph shows (**[probe]** on main at `a53fbb9`, after #2400):
 | `A.g.p` | n is 1 | the original; its `$n` is A's `n` |
 | `B.gB.p` | n is 1 | `gB` extends `g`, so its `$n` still means A's `n`, though B has its own `n` |
 | `C.gC.p` | n is 1 | an extend of an extend: still A's `n` |
-| `D.gD.p` | n is 1 | `gD` copies `gC`, which stands for `g` (COPIES-2.1). Its `$n` keeps A's `n` (D1). Before #2397 it found D's `n` (4), and between #2397 and #2400 C's (3), where the extend `gC` is written (B14) |
+| `D.gD.p` | n is 1 | `gD` copies `gC`, which stands for `g` (COPIES-2.1). Its `$n` keeps A's `n` (COPIES-1.6). Before #2397 it found D's `n` (4), and between #2397 and #2400 C's (3), where the extend `gC` is written (B14) |
 | `E.gE.p` | n is 1 | a copy of a copy keeps what `$n` meant in `gD`. Before #2397, 5 |
 | `F.gF.p` | n is 1 | the same. Before #2397 it was empty: from F, which has no `n`, the `n`s in A to E and G were equally near |
 | `G.gG.p` | n is 1 | `gG` extends the copy `gE`, so it keeps what `$n` means in `gE`. Before #2397, 5 |

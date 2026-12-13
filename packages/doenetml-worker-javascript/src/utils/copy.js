@@ -240,7 +240,7 @@ export function postProcessCopy({
      * state from its unlinked source (`unlinkedCopySource`): a `<repeat>`
      * of one makes its iterations as written, with its own random choices,
      * where one of a `copyWithState` takes those of its source's
-     * iterations (`copyStateFromUnlinkedSource`, D33).
+     * iterations (`copyStateFromUnlinkedSource`, COPIES-1.2).
      */
     function markWithoutReaderState(component) {
         if (withoutReaderState) {

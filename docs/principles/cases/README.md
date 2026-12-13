@@ -18,7 +18,7 @@ that fails unlisted, **and on a listed case that passes**, so the lists stay tru
 to it.
 
 `diagnostics.json` is the first file, for DIAGNOSTICS; `types.json` is TYPES',
-`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', and `lists.json` LISTS'.
+`attributes.json` ATTRIBUTES', `properties.json` PROPERTIES', `placement.json` PLACEMENT', `repeats.json` REPEATS', `actions.json` ACTIONS', `answers.json` ANSWERS', `saving.json` SAVING', `interaction.json` INTERACTION', `inheritance.json` INHERITANCE', `values.json` VALUES', `choices.json` CHOICES', `lists.json` LISTS', and `copies.json` COPIES'.
 
 ## A case
 

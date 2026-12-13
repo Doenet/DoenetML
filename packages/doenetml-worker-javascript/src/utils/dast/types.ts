@@ -152,7 +152,7 @@ type ComponentAttribute = {
     /**
      * What was written, where a `copyWithState` of a module holds the value
      * its source chose with in place of it (`keepChoicesReachedByModuleAttributes`
-     * in `Copy.js`); a `copy` of it is given this instead (D33).
+     * in `Copy.js`); a `copy` of it is given this instead (COPIES-1.1).
      */
     authoredComponent?: SerializedComponent;
     ignoreFixed?: boolean;
@@ -240,7 +240,7 @@ export type UnresolvedAttribute = {
      * What was written, where a `copyWithState` of a module holds the value
      * its source chose with in place of it, on a choosing tag written with
      * `copy` or `extend` (`keepChoicesReachedByModuleAttributes` in
-     * `Copy.js`); a `copy` of it is given this instead (D33).
+     * `Copy.js`); a `copy` of it is given this instead (COPIES-1.1).
      */
     authoredChildren?: (UnflattenedComponent | string)[];
     position?: Position;
@@ -312,7 +312,7 @@ export type ExpressionAttribute = {
     writes?: Record<string, any>;
     /**
      * Of a copy with reader state (`copyWithState`), the writes its source
-     * was made with, which a `copy` of it takes in place of `writes` (D33).
+     * was made with, which a `copy` of it takes in place of `writes` (COPIES-1.1).
      */
     authoredWrites?: Record<string, any>;
     /** Where the author wrote it, for diagnostics about the attribute. */

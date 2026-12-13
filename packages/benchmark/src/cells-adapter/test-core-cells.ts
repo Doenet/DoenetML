@@ -3295,7 +3295,7 @@ function stripPositions(o: any): any {
 
 /**
  * `dast` with every `copy` attribute read as `copyWithState`. This
- * repository's JavaScript core predates the principles' D33: its `copy`
+ * repository's JavaScript core predates COPIES-1.1: its `copy`
  * is what they call `copyWithState`, and its tests are written with that
  * meaning (ADR 0056, "Parity"). Until it takes Doenet/DoenetML#2467, the
  * cells core is asked the same question.

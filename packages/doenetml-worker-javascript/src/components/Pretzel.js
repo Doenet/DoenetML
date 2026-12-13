@@ -147,7 +147,7 @@ export default class Pretzel extends BlockScoredComponent {
 
     // Writing `mode` on a `copyWithState`, or adding problems to it, is an
     // error, as it would change the order chosen, which a `copyWithState`
-    // keeps (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // keeps (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["mode"];
     static choiceChildTypes = ["problem"];
 

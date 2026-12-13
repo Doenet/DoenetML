@@ -414,7 +414,7 @@ fn can_expand_an_extend_attribute_to_a_node_ref() {
 }
 
 /// `copyWithState` is matched as `copy` is, and is marked apart from it, so
-/// the worker can carry the source's state and random choices (D33).
+/// the worker can carry the source's state and random choices (COPIES-1.2).
 #[test]
 fn can_expand_a_copy_with_state_attribute_to_a_node_ref() {
     for attribute in ["copyWithState", "copywithstate"] {

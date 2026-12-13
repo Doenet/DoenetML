@@ -66,7 +66,7 @@ export default class ConsiderAsResponses extends BaseComponent {
                         "items",
                         "selectMultiple",
                         // a missing component (D37), recorded as missing of
-                        // its type (D52 decision 1)
+                        // its type (TYPES-2.2)
                         "valueMissing",
                         // a subset of the reals, recorded as its subset
                         "subsetValue",

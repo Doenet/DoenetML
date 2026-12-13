@@ -131,7 +131,7 @@ export default class BaseComponent {
         }
         // What it was made with, before a reader's change or a value drawn
         // at random was kept, which a `copy` of it starts from
-        // (`withoutReaderState` in `serialize`, D33). One made with state
+        // (`withoutReaderState` in `serialize`, COPIES-1.1). One made with state
         // carried from another component (a `copyWithState`, an `extend`, a
         // snapshot applied on a reload) is given the initial state of what
         // it was made from (`serialize`), so a `copy` of it starts as that
@@ -1839,7 +1839,7 @@ export default class BaseComponent {
 
                 // The text as authored, for a component made from this
                 // serialization with the text as the reader rewrote it, so a
-                // `copy` of that one takes the text as authored (D33)
+                // `copy` of that one takes the text as authored (COPIES-1.1)
                 if (
                     !parameters.withoutReaderState &&
                     this.authoredPrimitiveChildren
@@ -1967,7 +1967,7 @@ export default class BaseComponent {
                     // What was written on a `_copy` in place of a value a
                     // `copyWithState` kept (`authoredChildren`, as
                     // `authoredComponent` of an attribute component, in
-                    // `Copy.js`), which a `copy` writes again (D33)
+                    // `Copy.js`), which a `copy` writes again (COPIES-1.1)
                     const serializedAttribute =
                         serializedComponent.attributes[attrName];
                     if (
@@ -2006,7 +2006,7 @@ export default class BaseComponent {
         // A `copy` (`withoutReaderState`) starts as written content does,
         // from the essential state its source was made with
         // (`initialEssentialState`), not what the reader did since or what
-        // was drawn at random (D33).
+        // was drawn at random (COPIES-1.1).
         const essentialState = parameters.withoutReaderState
             ? this.initialEssentialState
             : this.essentialState;
@@ -2029,7 +2029,7 @@ export default class BaseComponent {
         // What this component was made with, which a component made from
         // this serialization with the state carried keeps as its own
         // (`initialEssentialState` in the constructor), so a `copy` of that
-        // one starts as this one was written (D33)
+        // one starts as this one was written (COPIES-1.1)
         if (!parameters.withoutReaderState) {
             serializedComponent.initialEssentialState = deepClone(
                 this.initialEssentialState ?? {},
@@ -2045,7 +2045,7 @@ export default class BaseComponent {
         // A `copy` (`withoutReaderState`) holds it only for a reference to
         // a property or a list entry, which has no DoenetML of its own
         // (COPIES-1.5); of a reference to a component, it is that component's
-        // DoenetML written again, which starts as that was written (D33).
+        // DoenetML written again, which starts as that was written (COPIES-1.1).
         const definedByAttribute =
             this.constructor.attributesDefiningPrimaryValue?.some(
                 (name) => serializedComponent.attributes?.[name],
@@ -2143,7 +2143,7 @@ export default class BaseComponent {
         // a component made from this with the state carried is defined
         // with, not a reader's change to it: it keeps it as what it was
         // made with (`initialEssentialState`), which a `copy` of it starts
-        // from (D33)
+        // from (COPIES-1.1)
         if (
             !parameters.withoutReaderState &&
             shadowsValue &&
@@ -2777,7 +2777,7 @@ async function serializeShadowedAttributes({
             if (attribute.type === "literal") {
                 // a literal written on `comp`, with what a reader wrote over
                 // it, as an attribute component is copied with its state,
-                // except for a `copy`, which carries no reader state (D33)
+                // except for a `copy`, which carries no reader state (COPIES-1.1)
                 serializedComponent.attributes[attrName] =
                     copyOfLiteralAttribute(
                         attribute,
@@ -2891,7 +2891,7 @@ function shadowAround(component, from) {
  * Serialize the attribute component `attribute`. A value a `copyWithState`
  * kept in place of what was written (`authoredComponent` in `Copy.js`) a
  * `copy` (`withoutReaderState`) writes again, so computes the value from it
- * (D33); otherwise it is serialized as it is, keeping what was written with
+ * (COPIES-1.1); otherwise it is serialized as it is, keeping what was written with
  * it, for a `copy` of what is made from it. `idxMap`, for an attribute taken
  * from what the component shadows, renumbers what that refers to.
  */

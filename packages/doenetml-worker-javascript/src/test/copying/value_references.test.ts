@@ -2997,7 +2997,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // Before a choice is made, and while the index is blank or
                 // past the end of the list, a reference reads an entry that
                 // is not there. It is recorded as a missing value of its
-                // type (D52 decision 1), a number's `NaN` here, and no two of
+                // type (TYPES-2.2), a number's `NaN` here, and no two of
                 // them are equal. Once an entry is there, it is recorded and
                 // compared by its value.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3075,7 +3075,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // recorded: `$n` inside a `<math>` or a `<floor>` presents
                 // as a math, and is recorded as the number. A `selectedIndex`
                 // is a number, also before there is one, when it is a missing
-                // number, `NaN` (D52 decision 1).
+                // number, `NaN` (TYPES-2.2).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
     <mathInput name="mi" />
@@ -3171,7 +3171,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a function's missing global minimum is an empty response", async () => {
                 // Neither function has a global minimum, so each reference
                 // has nothing to read: a missing number, `NaN`, unequal to
-                // the other (#2153 makes them missing, D52 decision 1; the
+                // the other (#2153 makes them missing, TYPES-2.2; the
                 // copy made a `NaN` number for each, and the answer gave
                 // credit).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3204,7 +3204,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     // `feedbackText`) and `maxNumber` of a `<collect>` with no
                     // limit, so it is missing and recorded as a missing value of
                     // its type, as a missing reference is (D40, #2416, #2460,
-                    // D52 decision 1).
+                    // TYPES-2.2).
                     const { core, resolvePathToNodeIdx } = await createTestCore(
                         {
                             doenetML: `
@@ -3264,7 +3264,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // `<award>` or in an operator such as `<sum>` or `<and>`, and
                 // an empty text in a `<text>`, at the top of the document
                 // too. A reference is one missing value of the entry's type
-                // in each (D52 decision 1): a number's `NaN`, a boolean's
+                // in each (TYPES-2.2): a number's `NaN`, a boolean's
                 // `false` (a boolean has no blank) and a text's `＿`.
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `
@@ -3309,7 +3309,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                 // (`fixedReferent`); its referent `m` is missing (D37: an
                 // index past the end, from a value, DIAGNOSTICS-2.7), so it
                 // is recorded as a missing boolean, `false`, as `<boolean/>`
-                // is (D52 decision 1). What it names is known only as the
+                // is (TYPES-2.2). What it names is known only as the
                 // document runs, so the answer's types aren't decided
                 // (TYPES-2.3).
                 const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3339,7 +3339,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
                     // value, which may name something later, DIAGNOSTICS-2.7;
                     // `$nothing` is an error at load) holds `<T/>`'s value (`false` for a
                     // `<boolean>`), and is recorded as a missing value of its
-                    // type (D52 decision 1), as a value reference with nothing to
+                    // type (TYPES-2.2), as a value reference with nothing to
                     // read is: `false` for a boolean, which has no blank, a blank
                     // math for a `<mathInput>`.
                     const { core, resolvePathToNodeIdx } = await createTestCore(
@@ -3397,7 +3397,7 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a missing entry among a considerAsResponses's children is one empty response", async () => {
                 // A `<considerAsResponses>` child that is a reference is
                 // recorded from its referent too: a missing value of its type
-                // when there is nothing to read (D52 decision 1), a number's
+                // when there is nothing to read (TYPES-2.2), a number's
                 // `NaN` here, at the top of the document and inside a
                 // `<group>` alike. (The reference used to record what it
                 // presents, a `NaN` number; the copy before it made nothing,
@@ -3502,8 +3502,8 @@ describe.skipIf(process.env.DOENET_TEST_CORE === "rust")(
             it("a missing entry of a number or math list is one empty response wherever the answer is", async () => {
                 // At the top of the document, and inside a repeat iteration,
                 // a group, or a copy, a reference to a missing entry is one
-                // response, a missing value of the entry's type (D52
-                // decision 1). The copy it replaced made nothing
+                // response, a missing value of the entry's type
+                // (TYPES-2.2). The copy it replaced made nothing
                 // inside those, and the answer counted no response there. (A
                 // reference into a `<pointList>`, a `<split>`, a `<sequence>`,
                 // a `<collect>` or a list in a copied `<module>` is still a

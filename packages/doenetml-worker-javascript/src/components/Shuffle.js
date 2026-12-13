@@ -79,7 +79,7 @@ export default class Shuffle extends CompositeComponent {
     // Adding a child (any component, `returnChildGroups`) to a
     // `copyWithState` of it is an error, as it would change the order
     // chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static choiceChildTypes = ["_base"];
     // Text added is also an error, as its pieces become children to shuffle
     // (`returnBreakStringsIntoTypeSugarInstruction`), as are those of its

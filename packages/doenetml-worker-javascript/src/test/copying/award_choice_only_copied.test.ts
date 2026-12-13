@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * last submission of the answer or choice input holding it (ANSWERS-1.1), so an
  * `extend` (sharing that record) and a `copyWithState` (starting from
  * another's) are an error at load (`doenet-e0078`), shown in place of the
- * award or choice. A `copy` writes it again here (D33, COPIES-1.1).
+ * award or choice. A `copy` writes it again here (COPIES-1.1).
  */
 describe("An award or a choice can only be copied (ANSWERS-2.2) @group4", () => {
     async function load(doenetML: string) {

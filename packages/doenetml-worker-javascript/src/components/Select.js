@@ -154,11 +154,11 @@ export default class Select extends CompositeComponent {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["numToSelect", "withReplacement"];
     // Adding an `<option>` to a `copyWithState` of it is an error, as it
     // would change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static choiceChildTypes = ["option"];
 
     static includeBlankStringChildren = true;

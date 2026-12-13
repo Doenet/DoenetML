@@ -356,7 +356,7 @@ impl<'a> Planning<'a> {
                     .find(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name())));
                 let own = (on.children && has_children) || own_attr.is_some();
                 // A copy with state keeps the draw: what would draw again
-                // is an error (D33).
+                // is an error (COPIES-1.3).
                 if seed && own {
                     let referent = self.ar.ref_display(self.rd.dast, extend.expect("a copy"));
                     return Err(match own_attr {

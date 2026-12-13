@@ -3021,7 +3021,7 @@ chart-histogram-categories-ignored =
 chart-histogram-bar-width-ignored =
     A histogram's bars are adjacent, with no gap between them, so `barWidth` was not used. Give `bins` fewer cut points to draw wider bars.
 
-## copy and copyWithState (D33)
+## copy and copyWithState (COPIES-1.1 to COPIES-1.3)
 
 # `copyWithState` keeps the random choices of what it copies, so an attribute
 # written on it that decides what a choosing tag chooses, $attribute, such as

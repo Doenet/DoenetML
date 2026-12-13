@@ -858,7 +858,7 @@ describe("inputs written where they are not shown @group4", async () => {
         "a copy or copyWithState of a group holding an input, where it is shown, is a new input: copy from the prefill, copyWithState from the source's state then; neither tied to the source",
         { tags: principle("COPIES-1.1", "COPIES-1.2") },
         async () => {
-            // COPIES-1.1, D33: both paste a new, unlinked input; `copyWithState`
+            // COPIES-1.1, COPIES-1.2: both paste a new, unlinked input; `copyWithState`
             // carries the reader's state at the time it is made
             const doenetML = `
 <group name="g"><mathInput name="mi" prefill="7"/></group>

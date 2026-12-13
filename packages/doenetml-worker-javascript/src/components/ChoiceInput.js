@@ -47,11 +47,11 @@ export default class Choiceinput extends Input {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = ["shuffleOrder"];
     // Adding a `<choice>` to a `copyWithState` of one that shuffles its
     // choices is an error, as it would change the order chosen
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33). Another
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3). Another
     // child, as a `<label>`, is allowed.
     static choiceChildTypes = ["choice"];
     static choiceChildrenOnlyWhenShuffled = true;
