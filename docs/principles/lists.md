@@ -195,9 +195,8 @@ in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
   `numItems` (its entries, iterations or picks), the settings every component has (`hide`,
   `fixed`, `disabled`), and the ones that describe it as a whole: `<tally>`'s `categories`, a
   sampler's distribution (`type`, `from`, `to`, `mean`, `variance`, …, and the computed ones such
-  as the expected mean), and `<sampleMultivariateRandomNumber>`'s `means` and `variances`. An
-  attribute as written is not echoed as one: a list's `maxNumber` and `unordered` are not its
-  properties. A list's `text`, `latex` and `value` are not its own either: write
+  as the expected mean), `<sampleMultivariateRandomNumber>`'s `means` and `variances`, and a
+  list's `maxNumber` and `unordered`. A list's `text`, `latex` and `value` are not its own: write
   `<text>$l</text>`, `$l`, or `$l[2].text`.
 - **Name:** a name after a collection is an error, suggesting an index: `$r.P` → `$r[1].P`. A
   name written inside a `<list>`, `<sort>` or `<shuffle>` is that component (`$l.P`), found as any
@@ -216,7 +215,8 @@ name or property after a collection free for the collection's own.
 | `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and a box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
 | `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and a box; an error at `$l.text` |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>` | shows `true` |
-| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2` and a box; an error at `$l.maxNumber` |
+| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2 2` |
+| `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>` | shows `1, 2 1, 2 true true` |
 | `<tally name="t">1 3 1</tally><p>$t.categories</p>` | shows `2, 1 1, 3` |
 | `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>` | shows `(1, 2), (3, 4) 1` |
 
@@ -227,8 +227,7 @@ reaches what it shows: CHOICES-1.8.
 
 **Status.** Known violations: #2674 (an error here is a warning, or has no box), #2652 (`$g.P[1]`
 through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
-(`<collect fixed|disabled|hide>` gives them to what it collects), #3242 (a list's `maxNumber` and
-`unordered` are properties, with no error).
+(`<collect fixed|disabled|hide>` gives them to what it collects).
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
 
