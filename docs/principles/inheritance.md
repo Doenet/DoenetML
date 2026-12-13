@@ -21,7 +21,7 @@ and display settings say how something is shown.
 | Attribute | Written on the component | From its container | Through a reference |
 |---|---|---|---|
 | `fixed`, `fixLocation` | decides, `false` included (INHERITANCE-1.5); on a reference, can only add (INHERITANCE-1.6) | yes | the source's, its container's included (INHERITANCE-1.6) |
-| `disabled` | decides, `false` included | yes | open: #3205 |
+| `disabled` | decides, `false` included; only on what takes input or acts, and containers (INHERITANCE-1.4) | yes | open: #3205 |
 | `hide` | can only add: `false` can't unhide inside a hidden container | yes | the source's own `hide` (INHERITANCE-2.4) |
 | `styleNumber` | decides | the nearest enclosing setting | the source's own (INHERITANCE-2.4) |
 | display settings | decide | never (INHERITANCE-1.8) | yes, through a property too |
@@ -146,6 +146,17 @@ input bound to it, an action, a drag of something it is defined from.
 on; a disabled answer takes no submission. A disabled input's value can still change from
 elsewhere, and it shows that value.
 
+`disabled` is an attribute only of what a reader works with, and of what holds it:
+- inputs; buttons and actions (`<updateValue>`, `<callAction>`, `<triggerSet>`, …); answers;
+- the other interactive widgets: `<ref>` links, `<solution>` toggles, the paginator, the
+  spreadsheet, and Parsons, matching and card-sort widgets;
+- containers (`<document>`, `<problem>`, `<section>`, `<group>`, …), which pass it to what is
+  inside them (INHERITANCE-1.5).
+
+On any other tag, a graphical object included, it is an attribute the tag doesn't have: an error
+at the attribute (DIAGNOSTICS-2.8). `fixed`, `fixLocation` and `draggable` are what hold a
+graphical object still.
+
 **Examples.**
 | Written | Result |
 |---|---|
@@ -154,14 +165,17 @@ elsewhere, and it shows that value.
 | `<booleanInput name="bi" disabled/>` | shows `[false]`. Check `bi`: the same |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="$n+1" disabled/>` | shows `1`. Click `uv`: the same |
 | `<answer name="a" disabled><mathInput name="mi"/><award><when>$mi = x</when></award></answer><p>$a.creditAchieved</p>` | shows `[answer] 0`. Type `x` in `mi`, submit `a`: the same |
+| `<graph><point name="P" disabled>(1,2)</point></graph>` | shows `[graph] ⟦e0004⟧`; an error at `disabled` |
 
 **Exceptions.** Where `disabled` comes from: INHERITANCE-1.5. An answer that stops taking
-submissions: INHERITANCE-1.10. What an input shows while disabled: SAVING-2.4.
+submissions: INHERITANCE-1.10. What an input shows while disabled: SAVING-2.4. Holding a
+graphical object still: INHERITANCE-1.1, INHERITANCE-1.2, INHERITANCE-1.3.
 
-**Related.** INHERITANCE-1.5, INHERITANCE-1.10, ACTIONS-1.1.
+**Related.** INHERITANCE-1.5, INHERITANCE-1.10, ACTIONS-1.1, DIAGNOSTICS-2.8.
 
-**Status.** Open: #3205 (whether a reference to a disabled input is disabled, what `disabled` does
-on a component that takes no input, and whether a `fixed` input looks disabled).
+**Status.** Known violations: #3212 (every tag takes `disabled`, with no diagnostic, and a
+graphical object ignores it). Open: #3205 (whether a reference to a disabled input is disabled, and
+whether a `fixed` input is drawn disabled).
 
 ---
 

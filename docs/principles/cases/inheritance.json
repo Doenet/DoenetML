@@ -406,6 +406,31 @@
             }
         },
         {
+            "principle": ["INHERITANCE-1.4", "DIAGNOSTICS-2.8"],
+            "name": "disabled on a graphical object is an attribute it doesn't have",
+            "doenetML": "<graph><point name=\"P\" disabled>(1,2)</point></graph>",
+            "expect": {
+                "shows": "[graph] ⟦e0004⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "disabled",
+                        "code": "doenet-e0004"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3212",
+                    "reason": "a point takes disabled: no error, and no box"
+                },
+                "cells": {
+                    "ref": "#3212",
+                    "reason": "an error, but at the whole tag, as cells marks an unsupported attribute (ADR 0021, #3075)"
+                }
+            }
+        },
+        {
             "principle": "INHERITANCE-1.5",
             "name": "a fixed graph fixes its points; a point opts out",
             "doenetML": "<graph fixed><point name=\"P\">(1,2)</point><point name=\"Q\" fixed=\"false\">(3,4)</point></graph><p>$P $Q</p>",
