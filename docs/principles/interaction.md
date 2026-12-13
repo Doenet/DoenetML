@@ -33,6 +33,10 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
 - **An edit applies or snaps back, never half.** An entry the value can take only in part (another
   dimension, INTERACTION-1.6; another count, INTERACTION-1.7) snaps back whole, with no diagnostic:
   the reader's entry decided it, not the DoenetML.
+- **A value refuses an entry it can't hold.** A `<number>` refuses an entry that isn't a number,
+  as an `<integer>` refuses one that isn't an integer: the input snaps back, and nothing changes. A
+  blank entry is refused too: a bound input writes a number or nothing. There is no diagnostic: the
+  reader's entry decided it.
 - A blank coordinate (an array given as a point's coordinates) takes no write: a drag leaves it, and
   what it comes from, as it was.
 
@@ -45,6 +49,7 @@ reader enters, starting from its `prefill`; a bound input's `prefill` isn't used
 | `<boolean name="b">false</boolean><booleanInput name="bi">$b</booleanInput>` | shows `false [false]`. Check `bi`: `true [true]` |
 | `<number name="n">3</number><number name="k">4</number><mathInput name="mi" bindValueTo="$k">$n</mathInput>` | shows `3 4 [3]`. Type `5` in `mi`: `5 4 [5]` |
 | `<number name="n">3</number><mathInput name="mi" prefill="7">$n</mathInput>` | shows `3 [3]` |
+| `<number name="n">3</number><mathInput name="mi">$n</mathInput>` | type `x` in `mi`: `3 [3]`. Clear `mi` and enter the blank: `3 [3]` |
 | `<mathInput name="mi" prefill="2"/><p>$mi</p>` | shows `[2] 2`. Type `5` in `mi`: `[5] 5`. A reload: the same |
 | `<math name="m" fixed>1</math><mathInput name="mi">$m</mathInput>` | shows `1 [1]`, a warning at the `<mathInput>` quoting `$m`. Type `5` in `mi`: `1 [1]` |
 | `<math name="m" fixed>1</math><mathInput name="mi" disabled>$m</mathInput>` | shows `1 [1]`, no diagnostic |
@@ -61,8 +66,8 @@ likely a mistake; one that only shows a value says so with `disabled`.
 **Related.** INTERACTION-1.2, INTERACTION-1.6, INTERACTION-1.7, ATTRIBUTES-2.3, ACTIONS-1.2,
 REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3.
 
-**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given).
-Open: #3202 (whether a `<number>` refuses an entry that isn't a number).
+**Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
+#3202 (a `<number>` takes an entry that isn't a number, or a blank, as `NaN`).
 
 ### INTERACTION-1.7: an input bound to a list sets the list as a whole
 
@@ -182,8 +187,15 @@ INTERACTION-2.3.
 
 **Rule.** A formula that isn't one changeable value through `+ − × ÷` by constants (`$n^2`,
 `$a+$b`) takes no change: the input snaps back, or the drag leaves the coordinate as it was. A
-`<text>` or `<boolean>` runs backward only when it is one value as written: `<text>Hello $t</text>`
-and `not $b` take no change. A binding to one of these is a warning (INTERACTION-1.1).
+binding to one of these is a warning (INTERACTION-1.1).
+- **A `<boolean>` runs backward when, with its constants filled in, it reduces to `$b` or `not $b`**
+  for one changeable value `$b`. That is `not $b`; `xor`, `iff`, `=` and `!=` with a constant; and
+  `and`, `or` and `implies` only with a constant that leaves `$b` or `not $b` (`$b and true`,
+  `$b or false`, `true implies $b`, `$b implies false`). The same holds for the tags (`<not>`,
+  `<xor>`, …). Two changeable values (`$a xor $b`), or a comparison of numbers (`$x > 3`), never run
+  backward.
+- **A `<text>` runs backward only when it is one value as written:** `<text>Hello $t</text>` takes
+  no change.
 
 **Examples.**
 | Written | Result |
@@ -191,16 +203,20 @@ and `not $b` take no change. A binding to one of these is a warning (INTERACTION
 | `<number name="n">3</number><number name="m">$n^2</number><mathInput name="mi">$m</mathInput>` | shows `3 9 [9]`, a warning at the `<mathInput>` quoting `$m`. Type `16` in `mi`: `3 9 [9]` |
 | `<number name="a">1</number><number name="b">2</number><number name="m">$a+$b</number><mathInput name="mi">$m</mathInput>` | shows `1 2 3 [3]`, a warning at the `<mathInput>`. Type `10` in `mi`: `1 2 3 [3]` |
 | `<text name="t">world</text><text name="h">Hello $t</text><textInput name="ti">$h</textInput>` | a warning at the `<textInput>`. Type `Hi` in `ti`: `world Hello world [Hello world]` |
-| `<boolean name="b">false</boolean><boolean name="nb">not $b</boolean><booleanInput name="bi">$nb</booleanInput>` | a warning at the `<booleanInput>`. Uncheck `bi`: `false true [true]` |
+| `<boolean name="b">false</boolean><boolean name="nb">not $b</boolean><booleanInput name="bi">$nb</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
+| `<boolean name="b">false</boolean><boolean name="x">$b xor true</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false true [true]`, no diagnostic. Uncheck `bi`: `true false [false]` |
+| `<boolean name="a">false</boolean><boolean name="b">false</boolean><boolean name="x">$a xor $b</boolean><booleanInput name="bi">$x</booleanInput>` | shows `false false false [false]`, a warning at the `<booleanInput>` quoting `$x`. Check `bi`: `false false false [false]` |
 
 **Exceptions.** A tuple writes the coordinates that run backward: INTERACTION-1.3.
 
-**Why.** A change that could land in more than one way (`$a+$b`), or in none, would guess; snapping
-back shows the reader the value didn't change.
+**Why.** A change that could land in more than one way (`$a+$b`, `$a xor $b`), or in none, would
+guess; snapping back shows the reader the value didn't change. A boolean that reduces to `$b` or
+`not $b` is one value through a step that can be undone exactly, as `$n+1` is.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, ATTRIBUTES-2.3.
 
-**Status.** Known violations: #3178 (no warning at the binding).
+**Status.** Known violations: #3178 (no warning at the binding), #3208 (a boolean that reduces to
+`$b` or `not $b` doesn't run backward).
 
 ### INTERACTION-2.4: when one change writes one value twice, the first write wins
 

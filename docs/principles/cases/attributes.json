@@ -335,16 +335,44 @@
             ]
         },
         {
-            "principle": "ATTRIBUTES-2.3",
-            "name": "a hide written as a boolean expression takes no change, and its binding is a warning",
-            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$b or false\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
+            "principle": ["ATTRIBUTES-2.3", "INTERACTION-2.2"],
+            "name": "a hide written as not a reference runs backward",
+            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"not $b\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
             "expect": {
-                "shows": "false a [false]",
+                "shows": "false [true]"
+            },
+            "steps": [
+                {
+                    "do": "setBoolean",
+                    "name": "bi",
+                    "value": false,
+                    "expect": {
+                        "shows": "true a [false]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3208",
+                    "reason": "not in an attribute doesn't run backward: the input snaps back"
+                },
+                "cells": {
+                    "ref": "#3208",
+                    "reason": "not in an attribute doesn't run backward: an info at the input, and it snaps back"
+                }
+            }
+        },
+        {
+            "principle": "ATTRIBUTES-2.3",
+            "name": "a hide written as a boolean expression of two references takes no change, and its binding is a warning",
+            "doenetML": "<boolean name=\"a\">false</boolean><boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$a or $b\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
+            "expect": {
+                "shows": "false false a [false]",
                 "diagnostics": [
                     {
                         "level": "warning",
                         "marks": "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
-                        "quotes": ["$p.hide", "$b or false"]
+                        "quotes": ["$p.hide", "$a or $b"]
                     }
                 ]
             },
@@ -354,12 +382,12 @@
                     "name": "bi",
                     "value": true,
                     "expect": {
-                        "shows": "false a [false]",
+                        "shows": "false false a [false]",
                         "diagnostics": [
                             {
                                 "level": "warning",
                                 "marks": "<booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/>",
-                                "quotes": ["$p.hide", "$b or false"]
+                                "quotes": ["$p.hide", "$a or $b"]
                             }
                         ]
                     }
@@ -379,9 +407,9 @@
         {
             "principle": "ATTRIBUTES-2.3",
             "name": "a disabled input bound to a hide written as a boolean expression is no warning",
-            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$b or false\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\" disabled/>",
+            "doenetML": "<boolean name=\"a\">false</boolean><boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$a or $b\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\" disabled/>",
             "expect": {
-                "shows": "false a [false]",
+                "shows": "false false a [false]",
                 "diagnostics": []
             },
             "expectedFailures": {
@@ -394,9 +422,9 @@
         {
             "principle": "ATTRIBUTES-2.3",
             "name": "an input that inherits disabled, bound to a hide written as a boolean expression, is no warning",
-            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$b or false\">a</p><p disabled><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/></p>",
+            "doenetML": "<boolean name=\"a\">false</boolean><boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$a or $b\">a</p><p disabled><booleanInput name=\"bi\" bindValueTo=\"$p.hide\"/></p>",
             "expect": {
-                "shows": "false a [false]",
+                "shows": "false false a [false]",
                 "diagnostics": []
             },
             "expectedFailures": {
@@ -409,9 +437,9 @@
         {
             "principle": "ATTRIBUTES-2.3",
             "name": "a fixed input bound to a hide written as a boolean expression is no warning",
-            "doenetML": "<boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$b or false\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\" fixed/>",
+            "doenetML": "<boolean name=\"a\">false</boolean><boolean name=\"b\">false</boolean><p name=\"p\" hide=\"$a or $b\">a</p><booleanInput name=\"bi\" bindValueTo=\"$p.hide\" fixed/>",
             "expect": {
-                "shows": "false a [false]",
+                "shows": "false false a [false]",
                 "diagnostics": []
             }
         },
