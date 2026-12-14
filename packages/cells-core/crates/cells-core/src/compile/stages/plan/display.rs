@@ -386,7 +386,7 @@ fn constant_math(text: &str) -> Option<f64> {
     let mut toks = Vec::new();
     ir::expr::tokenize(text, &mut toks).ok()?;
     let mut arena: Arena<RefId> = Arena::default();
-    let id = Parser::parse(&toks, &mut arena).ok()?;
+    let id = crate::compile::ir::lower::parse(&toks, &mut arena).ok()?;
     constant_expr(&arena, id)
 }
 
@@ -563,7 +563,7 @@ impl Planning<'_> {
                     }
                 }
             }
-            let id = match Parser::parse(&toks, &mut self.ar.arena) {
+            let id = match crate::compile::ir::lower::parse(&toks, &mut self.ar.arena) {
                 Ok(id) => id,
                 Err(_) => return Ok(Some(none(self))),
             };
