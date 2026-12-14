@@ -7,8 +7,9 @@ Part of the [DoenetML principles](README.md). `LISTS-1.n` are Tier 1, author gua
 `LISTS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/lists.json](cases/lists.json), run on the JavaScript core and the
-cells core, except LISTS-2.6's (Coverage gaps). A result reads "shows" for what the rendered document shows, "a box" for an error box,
-and `＿` for a blank; an input shows its value in brackets, `[x]`, and a graph shows as `[graph]`.
+cells core, except LISTS-2.6's (Coverage gaps). A result reads "shows" for what the rendered
+document shows, and `＿` for a blank; an input shows its value in brackets, `[x]`, and a graph shows
+as `[graph]`.
 A math shows its LaTeX (`\{1, 2\}`). "Type `x` in `mi`" is a reader entering `x` in the input
 `mi`. A diagnostic is given by its level and the text it marks; its code and words are today's
 (DIAGNOSTICS' Tier 3 note). The cases compare text without its commas and spaces, so where a
@@ -163,11 +164,11 @@ a `<matrix>` behave the same.
 |---|---|
 | `<point name="P">(1,2)</point><p>$P[2] $P.x</p>` | shows `(1, 2) 2 1` |
 | `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>` | shows `(1, 2), (3, 4) 3 2` |
-| `<list name="l" type="point">(1,2)</list><p>$l.x</p>` | shows `(1, 2)` and a box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`) |
+| `<list name="l" type="point">(1,2)</list><p>$l.x</p>` | shows `(1, 2)` and an error box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`) |
 | `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>` | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`) |
-| `<math name="m">x+1</math><p>$m.x</p>` | shows `x + 1` and a box; an error at `$m.x` |
-| `<math name="v">(1,2)</math><p>$v.z</p>` | shows `(1, 2)` and a box; an error at `$v.z` |
-| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>` | shows the matrix, a box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
+| `<math name="m">x+1</math><p>$m.x</p>` | shows `x + 1` and an error box; an error at `$m.x` |
+| `<math name="v">(1,2)</math><p>$v.z</p>` | shows `(1, 2)` and an error box; an error at `$v.z` |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>` | shows the matrix, an error box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
 | `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
@@ -182,7 +183,7 @@ everywhere.
 **Related.** LISTS-2.3, LISTS-2.4, CHOICES-1.8, NAMES-1.3, DIAGNOSTICS-2.7.
 
 **Status.** Known violations: #2674 (a name or property after a collection is a warning, or an
-error with no box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
+error with no error box), #3241 (`.x` of a scalar or a matrix is the whole value, or a matrix's first row,
 with no error; `.z` past the last coordinate is a silent blank; `$M[1]` of a `<matrix>` is nothing
 in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
 
@@ -215,9 +216,9 @@ name or property after a collection free for the collection's own.
 | Written | Result |
 |---|---|
 | `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2` |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and a box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
-| `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and a box; an error at `$l.text` |
-| `<list name="l">1 2 3</list><p>$l.numComponents</p>` | shows `1, 2, 3` and a box; an error at `$l.numComponents`, suggesting `$l.numItems` |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and an error box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
+| `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and an error box; an error at `$l.text` |
+| `<list name="l">1 2 3</list><p>$l.numComponents</p>` | shows `1, 2, 3` and an error box; an error at `$l.numComponents`, suggesting `$l.numItems` |
 | `<list name="l" hide>1 2</list><p>$l.hide</p>` | shows `true` |
 | `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2 2` |
 | `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>` | shows `1, 2 1, 2 true true` |
@@ -229,7 +230,7 @@ reaches what it shows: CHOICES-1.8.
 
 **Related.** LISTS-1.3, LISTS-2.4, NAMES-1.3, NAMES-1.4, DIAGNOSTICS-2.7.
 
-**Status.** Known violations: #2674 (an error here is a warning, or has no box: `$l.numComponents`
+**Status.** Known violations: #2674 (an error here is a warning, or has no error box: `$l.numComponents`
 is a blank), #2652 (`$g.P[1]`
 through a group holding a list, and `$r[2].g.P` from outside a repeat, are silent blanks), #2569
 (`<collect fixed|disabled|hide>` gives them to what it collects).
@@ -256,7 +257,7 @@ blank while that branch is shown.
 | Written | Result |
 |---|---|
 | `<group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>` | shows `(1, 2) 1 2` |
-| `<group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>` | shows `(1, 2) (3, 4)` and a box; an error at `$g.x` (today `w0193`, suggesting a name) |
+| `<group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>` | shows `(1, 2) (3, 4)` and an error box; an error at `$g.x` (today `w0193`, suggesting a name) |
 | `<group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group><p>$g.P.x</p>` | shows `(1, 2) (3, 4) 1` |
 | `<group name="g"/><p>\|$g\|</p>` | shows `\|\|` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>a</text></else></conditionalContent><p>\|$cc.x\|</p>` | shows `[false] a \|＿\|`, with a warning at `$cc.x`. Check `b`: `[true] (1, 2) \|1\|` |
@@ -280,7 +281,7 @@ repeat's `for`, REPEATS-2.1) are found the same way:
   `<shuffle>`.
 
 They have one type, decided at load from what is written. Items of more than one type are an
-error at load, at the tag, and it shows a box. The types are:
+error at load, at the tag, and it shows an error box. The types are:
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
   input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
   present (a math, if any item is one); so they are wherever one type is asked for: a list, a
@@ -309,14 +310,14 @@ This holds for every tag that reads its children rather than showing them (REFER
 |---|---|
 | `<sort><number>3</number><math>2.5</math><integer>1</integer></sort>` | shows `1, 2.5, 3` |
 | `<sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>` | shows `2, 10, a, b` |
-| `<sort><number>3</number><text>a</text></sort><p>c</p>` | shows a box, then `c`; an error at the `<sort>` (today `e0076`) |
+| `<sort><number>3</number><text>a</text></sort><p>c</p>` | shows an error box, then `c`; an error at the `<sort>` (today `e0076`) |
 | `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>` | shows `5, 1 3 1, 3, 5` |
 | `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant |
-| `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>` | shows a box; an error at the `<sort>` (today `e0077`) |
-| `<sort><p>b</p><p>a</p></sort>` | shows a box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
+| `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>` | shows an error box; an error at the `<sort>` (today `e0077`) |
+| `<sort><p>b</p><p>a</p></sort>` | shows an error box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
 | `<sort sortByProp="text"><p>b</p><p>a</p></sort>` | shows `a b` |
-| `<sort>$nothing 3 1</sort>` | shows `1, 3, ＿` and a box; an error at `$nothing` |
-| `<list><mathInput/></list>` | shows a box; an error at `<mathInput/>` (today `e0100`) |
+| `<sort>$nothing 3 1</sort>` | shows `1, 3, ＿` and an error box; an error at `$nothing` |
+| `<list><mathInput/></list>` | shows an error box; an error at `<mathInput/>` (today `e0100`) |
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>` | shows `[2] 2, 1` |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
@@ -411,9 +412,9 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
 **Examples.**
 | Written | Result |
 |---|---|
-| `<math>1, 2</math><p>c</p>` | shows a box, then `c`; an error at the `<math>` (today `e0098`) |
-| `<number>1,000</number>` | shows a box; an error at the `<number>` |
-| `<point>1, 2</point>` | shows a box; an error at the `<point>` |
+| `<math>1, 2</math><p>c</p>` | shows an error box, then `c`; an error at the `<math>` (today `e0098`) |
+| `<number>1,000</number>` | shows an error box; an error at the `<number>` |
+| `<point>1, 2</point>` | shows an error box; an error at the `<point>` |
 | `<list name="l">1 2 3</list><math>$l + 1</math>` | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`) |
 | `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>` | shows `1, 2 3` |
 | `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g` |
@@ -461,7 +462,7 @@ reads its items, and a list written in a list is joined into it.
 | `<list name="l">1, 2, 3</list><p>$l[2]</p>` | shows `1, 2, 3 2` |
 | `<list type="number">1/4 1</list>` | shows `0.25, 1` |
 | `<list><point>(1,2)</point> (3,4)</list>` | shows `(1, 2), (3, 4)` |
-| `<list name="e"/><list>$e <text>hi</text></list>` | shows a box; an error at the second `<list>` (today `e0076`) |
+| `<list name="e"/><list>$e <text>hi</text></list>` | shows an error box; an error at the second `<list>` (today `e0076`) |
 | `<list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>` | shows `a b` |
 | `<list type="content"><p>a</p><p>b</p></list>` | shows `a b` |
 | `<list><li>a</li></list>` | shows nothing, with a warning at `<li>a</li>` |
@@ -498,13 +499,13 @@ holds. `type` in another letter case is applied, with a warning at it.
 |---|---|
 | `<list type="math"><number>1</number><integer>2</integer></list>` | shows `1, 2` |
 | `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>` | shows `1` |
-| `<list type="integer">1 2</list><p>c</p>` | shows `1, 2`, a box, then `c`; an error at `type="integer"` (today `e0099`) |
-| `<list type="p"><p>a</p></list>` | shows `a` and a box; an error at `type="p"` |
+| `<list type="integer">1 2</list><p>c</p>` | shows `1, 2`, an error box, then `c`; an error at `type="integer"` (today `e0099`) |
+| `<list type="p"><p>a</p></list>` | shows `a` and an error box; an error at `type="p"` |
 | `<list type="Text">a b</list>` | shows `a, b`, with a warning at `type="Text"` |
 
 **Related.** LISTS-1.8, LISTS-2.5, TYPES-2.5, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825 (a tag with an attribute in error shows no box).
+**Status.** Known violations: #2825 (a tag with an attribute in error shows no error box).
 
 ### LISTS-2.9: a list in brackets is its items written there
 
@@ -545,7 +546,7 @@ A vector's head is `$v.head`.
 |---|---|
 | `<vector name="v" tail="(1,1)" head="(3,4)"/><list type="point">$v</list>` | shows `(2, 3) (2, 3)` |
 | `<point name="P">(3,4)</point><list type="vector">$P</list>` | shows `(3, 4) (3, 4)` |
-| `<list><point>(1,2)</point><vector>(3,4)</vector></list>` | shows a box; an error at the `<list>` (today `e0076`) |
+| `<list><point>(1,2)</point><vector>(3,4)</vector></list>` | shows an error box; an error at the `<list>` (today `e0076`) |
 
 **Related.** LISTS-2.5, LISTS-2.8, REFERENCES-2.2.
 
@@ -555,7 +556,7 @@ A vector's head is `$v.head`.
 
 **Rule.** A list written directly in a list is joined into it (`<list>$a 3</list>`), and a
 `<group>` of several is one item. The forms that would make a list of lists are an error at load,
-at the item, shown as a box, as an item of a `<list>`, a `<sort>` or a `<shuffle>`, written or by
+at the item, shown as an error box, as an item of a `<list>`, a `<sort>` or a `<shuffle>`, written or by
 reference:
 - a `<group>` holding one list or other collection (`<group>$l</group>`, `<group>$r</group>`, a
   selection of several);
@@ -570,8 +571,8 @@ Two-dimensional data is a repeat, or groups of several named components (`$l[2].
 | Written | Result |
 |---|---|
 | `<list name="a">1 2</list><list>$a 3</list>` | shows `1, 2 1, 2, 3` |
-| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two boxes, then `c`; an error at each `<group>` |
-| `<list><group>a, b, c</group></list>` | shows a box; an error at the `<group>` |
+| `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two error boxes, then `c`; an error at each `<group>` |
+| `<list><group>a, b, c</group></list>` | shows an error box; an error at the `<group>` |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.

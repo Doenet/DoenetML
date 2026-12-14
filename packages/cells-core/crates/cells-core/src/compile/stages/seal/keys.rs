@@ -208,9 +208,17 @@ impl Seal<'_> {
         );
         // A hidden port holding a given leaf is saved by what gave it; a
         // public one by the prop's name.
+        #[allow(
+            clippy::iter_over_hash_type,
+            reason = "each inserts its own ports' keys"
+        )]
         for (&(t, e), given) in self.given {
             let id = elem_keys[t.index()][e.index()];
             let n_public = keys.n_public[id.index()];
+            #[allow(
+                clippy::iter_over_hash_type,
+                reason = "each inserts its own port's key"
+            )]
             for (g, &port) in given {
                 if port.index() as u32 >= n_public {
                     keys.hidden

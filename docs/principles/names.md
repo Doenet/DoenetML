@@ -8,7 +8,7 @@ Part of the [DoenetML principles](README.md). `NAMES-1.n` are Tier 1, author gua
 
 Every example is a case in [cases/names.json](cases/names.json), run on the JavaScript core and the
 cells core, except NAMES-1.6's (Coverage gaps). A result reads "shows" for what the rendered
-document shows, "a box" for an error box, and `＿` for a blank; an input shows its value in
+document shows, and `＿` for a blank; an input shows its value in
 brackets, `[x]`, and a graph shows as `[graph]`. "Type `x` in `mi`" is a reader entering `x` in
 the input `mi`. `«a»` is a value drawn at random, the same wherever `«a»` appears. A diagnostic is
 given by its level and the text it marks; its code and words are today's (DIAGNOSTICS' Tier 3
@@ -37,8 +37,8 @@ and says it will be an error. A tag and a property have no such fallback.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p><MATH/> a</p>` | an error at `<MATH/>` (`e0002`, "did you mean `<math>`?"): shows a box, then `a` |
-| `<math name="m">x</math><MATH extend="$m"/><p>a</p>` | an error at `<MATH extend="$m"/>`: shows `x`, a box, then `a` |
+| `<p><MATH/> a</p>` | an error at `<MATH/>` (`e0002`, "did you mean `<math>`?"): shows an error box, then `a` |
+| `<math name="m">x</math><MATH extend="$m"/><p>a</p>` | an error at `<MATH extend="$m"/>`: shows `x`, an error box, then `a` |
 | `<point name="P">(1,2)</point><p>$P.X</p>` | an error at `$P.X` (`e0106`, "did you mean `$P.x`?") |
 | `<math name="Mm">x</math><p>$mm $Mm</p>` | an error at `$mm` (`e0104`) |
 | `<math SIMPLIFY="full">x+x</math>` | shows `2x`, with a warning at `SIMPLIFY="full"` (`w0197`) |
@@ -99,11 +99,11 @@ outward. If that scope holds two, the reference is ambiguous: an error at the re
 **Examples.**
 | Written | Result |
 |---|---|
-| `<div><number name="n">10</number><p>$n</p></div><div><number name="n">20</number></div><p>$n</p>` | shows `10 10 20`, then a box; an error at the last `$n` (`e0105`) |
+| `<div><number name="n">10</number><p>$n</p></div><div><number name="n">20</number></div><p>$n</p>` | shows `10 10 20`, then an error box; an error at the last `$n` (`e0105`) |
 | `<p name="x">a $x.hidden</p><p name="x">b</p>` | shows `a false b` |
 | `<group name="y"><math name="y">1</math><math>2</math></group><p>$y</p>` | shows `1 2 1 2` |
-| `<repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>` | shows `1 2 2`, then a box; an error at `$x` |
-| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a» «b» «a»`, then a box; an error at `$x` |
+| `<repeat name="r" for="1 2" valueName="v"><math name="x">$v</math></repeat><p>$r[2].x</p><p>$x</p>` | shows `1 2 2`, then an error box; an error at `$x` |
+| `<select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">2</math></option></select><p>$s[1].x</p><p>$x</p>` | shows `«a» «b» «a»`, then an error box; an error at `$x` |
 
 **Exceptions.**
 - Names in a `<conditionalContent>`'s cases, or in the options of a selection that picks one, are
@@ -251,7 +251,7 @@ makes it ambiguous.
 | `<p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r"><number>2$v</number></repeat></p>` | an error at `$v` in the copy |
 | `<p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat></p><p><repeat copy="$r" valueName="v"><number>2$v</number></repeat></p>` | shows `1, 2 1, 2, 2, 4` |
 | `<module name="g" xmin="$xmin"><moduleAttributes><number name="xmin">1</number></moduleAttributes><p>$xmin</p></module><p>a</p>` | shows `1 a`; an error at `$xmin` in the attribute |
-| `<p>$$f(<math name="m">x</math>)</p><p>$m</p>` | shows a box, then `x`; an error at the function reference |
+| `<p>$$f(<math name="m">x</math>)</p><p>$m</p>` | shows an error box, then `x`; an error at the function reference |
 
 **Exceptions.** References inside the copied content keep their meaning in the copy:
 COPIES-1.4, COPIES-1.6, REFERENCES-1.8. Content from another document: NAMES-1.6.

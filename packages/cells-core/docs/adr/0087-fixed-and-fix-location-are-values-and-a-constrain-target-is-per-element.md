@@ -25,7 +25,7 @@ was refused for every curve.
 1. **Every type ends its table with two 0/1 props, `fixed` and
    `fixLocation`** (`HOLD_PROPS`, `PropFrom::Hold`), which the
    `component!` macro appends; no planner writes them (`Props`,
-   `Planned` and `into_vec` leave them absent). The refused box (`_error`)
+   `Planned` and `into_vec` leave them absent). The error box of a refused element (`_error`)
    has none (`flags: [bare]`).
 2. **The compile plans each, after the planner, for every element**
    (`plan_hold`, `compile/stages/plan/fix.rs`), in this order:
