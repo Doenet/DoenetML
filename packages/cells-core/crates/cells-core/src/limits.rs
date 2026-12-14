@@ -3,6 +3,17 @@
 //! [`MAX_VEC_IN`], so each cap that feeds one is asserted at compile time
 //! to fit.
 
+/// The deepest DAST the binary loader reads: the levels from the root to
+/// the deepest node, an attribute's value and a reference's index each a
+/// level below their owner. The compile's walks of the source recurse as
+/// it is deep, so a deeper tree is refused as malformed (a
+/// [`WireFormat`](crate::Error::WireFormat) error) rather than read until
+/// the stack runs out. A document this deep loads on a 1 MB stack,
+/// wasm32's, even in a debug build (`tests/wire.rs`). The JSON loader stops
+/// nesting before it (serde_json's limit of 128 levels of JSON, two to an
+/// element).
+pub const MAX_DAST_DEPTH: usize = 100;
+
 /// The most inputs one vector operator reads.
 pub const MAX_VEC_IN: usize = 64;
 
