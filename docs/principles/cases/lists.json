@@ -1605,6 +1605,14 @@
         },
         {
             "principle": "LISTS-2.8",
+            "name": "a matrix in a list of texts is read as `<text>` reads it",
+            "doenetML": "<list type=\"text\"><matrix><row>3</row></matrix> x</list>",
+            "expect": {
+                "shows": "[[3]], x"
+            }
+        },
+        {
+            "principle": "LISTS-2.8",
             "name": "a list-valued property after an index is its entries",
             "doenetML": "<list name=\"g\"><math>(1,2)</math><math>(3,4)</math></list><list type=\"number\">$g[1].list $g[2].list</list>",
             "expect": {

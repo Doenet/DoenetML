@@ -1389,7 +1389,10 @@ export function decideListTypesAtLoad({
      *   written in it is read only if the tag takes it (`takes`).
      * - Anything else is not read: in a list, `doenet-e0076`. A list of
      *   points, vectors or intervals reads no `<line>` and no `<label>`
-     *   (`<point>$k</point>` makes no point of a line's equation).
+     *   (`<point>$k</point>` makes no point of the line, only one of a
+     *   coordinate, the line's equation).
+     * A tag built on a value, a point, a vector or an interval (a `<matrix>`
+     * is a math) is read as that type is, not here.
      */
     function tagReads(written: string, tag: string, writtenHere: boolean) {
         const isValueType = LIST_VALUE_TYPES.includes(written);
@@ -1623,9 +1626,10 @@ export function decideListTypesAtLoad({
                         !readAsEntry.includes(key) &&
                         !(
                             item.kind === "one" &&
-                            // a tag built on the type's (a `<matrix>` is
-                            // a math), or one the typed list takes
-                            ([writtenKey, ...otherChildTypes].some((type) =>
+                            // a tag built on a type read as an entry (a
+                            // `<matrix>` is a math), or one the typed list
+                            // takes
+                            ([...readAsEntry, ...otherChildTypes].some((type) =>
                                 inherits(item.tag, type),
                             ) ||
                                 tagReads(written!, item.tag, writtenHere))
