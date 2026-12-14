@@ -494,14 +494,15 @@ describe("Booleans and numbers kept apart @group2", () => {
         ]);
     });
 
-    it("a list of points or vectors in a boolean suggests an entry", async () => {
+    it("a list of points or vectors in a boolean suggests a comparison", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <list name="pl"><point>(1,2)</point><point>(3,4)</point></list>
     <list name="vl"><vector>(1,2)</vector></list>
     <boolean name="b1">$pl</boolean>
     <boolean name="b2">$vl</boolean>
-    <boolean name="b3">$pl[1] = (1,2)</boolean>
+    <list name="pl2"><point>(1,2)</point><point>(3,4)</point></list>
+    <boolean name="b3">$pl = $pl2</boolean>
     `,
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
@@ -514,11 +515,11 @@ describe("Booleans and numbers kept apart @group2", () => {
         expect(diagnosticsOf(core, ["doenet-w0203"])).eqls([
             [
                 4,
-                "`$pl` holds points, not values that are true or false, so it is a blank here. To test one, write a comparison such as `$pl[1] = (0, 0)`.",
+                "`$pl` holds points, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.",
             ],
             [
                 5,
-                "`$vl` holds vectors, not values that are true or false, so it is a blank here. To test one, write a comparison such as `$vl[1] = (0, 0)`.",
+                "`$vl` holds vectors, not values that are true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.",
             ],
         ]);
     });
