@@ -65,9 +65,9 @@ export function applySugar({
      * For the replacement of a copy with children written on it
      * (`addChildrenFromComposite` in `Copy.js`), the attributes written on
      * the copy, which its attributes from its source are not: those children
-     * replace the source's content (D78 decision 2), and a source's `xs` or
+     * replace the source's content (COPIES-1.10), and a source's `xs` or
      * `coords` with it, so only an attribute written on the copy overrides
-     * them (D49, D67). Only for the components in `serializedComponents`,
+     * them (VALUES-2.6). Only for the components in `serializedComponents`,
      * not what they hold.
      */
     writtenAttributeNames?: string[];
@@ -149,7 +149,7 @@ export function applySugar({
                         componentAttributes,
                         // every attribute written, primitive or not: a
                         // `<point>` whose `coords` is written uses none of
-                        // its content (D49)
+                        // its content (VALUES-2.6)
                         writtenAttributeNames:
                             writtenAttributeNames ??
                             Object.keys(component.attributes ?? {}),
@@ -297,7 +297,7 @@ export function applySugar({
                             };
                             // What the sugar made of the children (a
                             // point's `coords`), which children written on a
-                            // copy of it replace (D78 decision 2, `Copy.js`).
+                            // copy of it replace (COPIES-1.10, `Copy.js`).
                             // Not on an attribute component, which is not
                             // copied with children of its own.
                             if (!isAttributeComponent) {

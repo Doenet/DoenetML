@@ -22,7 +22,7 @@ vi.mock("hyperformula");
  * the index gives, and a reference in the arguments of a function reference
  * that names nothing is resolved, and reported when it fails, at the same time
  * (#2434). The arguments are made as if written in a `<setup>` where the
- * function reference is, so a name in them names what is made (D40, #2489).
+ * function reference is, so a name in them names what is made (NAMES-1.5, #2489).
  */
 async function shownAndReported(doenetML: string) {
     const { core, resolvePathToNodeIdx } = await createTestCore({
@@ -221,7 +221,7 @@ describe("A function reference that names nothing @group4", async () => {
             },
             {
                 // an index never selects the child of a group holding two
-                // (D27)
+                // (NAMES-1.3)
                 doenetML: `<group name="f"><function>x^2</function><function>x^3</function></group><p name="p">[$$f[1](2)]</p>`,
                 text: "[＿]",
                 code: "doenet-w0188",
@@ -316,7 +316,7 @@ describe("A function reference that names nothing @group4", async () => {
                 },
                 {
                     // the arguments are made as if in a `<setup>` where the
-                    // function reference is (D40, #2489), so a name in them names
+                    // function reference is (NAMES-1.5, #2489), so a name in them names
                     // what is made
                     doenetML: `<p name="p">[$$f(<math name="m">2</math>)] [$m] [<math extend="$m"/>]</p>`,
                     text: "[] [2] [2]",

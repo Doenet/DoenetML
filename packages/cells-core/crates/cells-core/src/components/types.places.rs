@@ -23,7 +23,7 @@ pub enum Place {
     /// `<answer>`), as that element types them.
     Owner,
     /// The one type the inputs written in the element share, through the
-    /// composites they are written in (D55, D84 item 8).
+    /// composites they are written in (ANSWERS-1.3, ANSWERS-1.2).
     Inputs,
 }
 
@@ -39,7 +39,7 @@ pub enum Want {
     /// setting (`simplify`, `numVertices="5"`, `type="text"`), never a
     /// reference (TYPES-2.1).
     Literal(ComponentType),
-    /// The type another place of the element wants (D54): an
+    /// The type another place of the element wants (ACTIONS-1.3): an
     /// `<updateValue>`'s `newValue` its `target`'s.
     SameAs(Place),
     /// A component, not a value: what an action acts on, what presses an
@@ -58,7 +58,7 @@ use ComponentType as C;
 /// The places whose want neither a prop nor an attribute's parse form
 /// says.
 pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
-    // A value of the type of what it writes (D54).
+    // A value of the type of what it writes (ACTIONS-1.3).
     (
         C::UpdateValue,
         Place::Attr("newValue"),
@@ -66,7 +66,7 @@ pub const OVERRIDES: &[(ComponentType, Place, Want)] = &[
     ),
     (C::UpdateValue, Place::Attr("target"), Want::Component(&[])),
     // An answer compares what its inputs are, and an award holds a value
-    // of what its answer compares (D55); a literal `type` names it
+    // of what its answer compares (ANSWERS-1.3); a literal `type` names it
     // instead (TYPES-2.5).
     (C::Answer, Place::Children, Want::SameAs(Place::Inputs)),
     (C::Award, Place::Children, Want::SameAs(Place::Owner)),

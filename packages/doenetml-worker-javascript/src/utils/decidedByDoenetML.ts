@@ -67,8 +67,8 @@ export function changeContext(core: {
 /**
  * A {@link ChangeContext} that asks of a point's, a vector's or another
  * graphical object's dimension, not its value, whether it can change, with
- * nothing found yet. No edit changes such an object's dimension (INTERACTION-1.1,
- * D85 item 6), so a reader who drags or writes to one (`ctx.writable`, an
+ * nothing found yet. No edit changes such an object's dimension (INTERACTION-1.6),
+ * so a reader who drags or writes to one (`ctx.writable`, an
  * action) changes its value but not its dimension: what it is made from
  * decides that (its coordinates, what it extends). `<point coords="$P"/>`,
  * `<point extend="$P"/>` and `<vector displacement="$V"/>` with `P` and `V`
@@ -91,7 +91,7 @@ export function dimensionChangeContext(ctx: ChangeContext): ChangeContext {
 /**
  * Whether the live `component` is a graphical object with a dimension (a
  * point, a vector, a polygon, a circle), or a function, whose number of
- * inputs is its dimension, which no edit changes (INTERACTION-1.1): asked by
+ * inputs is its dimension, which no edit changes (INTERACTION-1.6): asked by
  * {@link dimensionChangeContext}.
  */
 function keepsItsDimension(component: any, componentInfoObjects: any): boolean {

@@ -13,7 +13,7 @@ pub trait ComponentProps {
     fn get_local_prop_index_from_name(&self, name: &str) -> Option<LocalPropIdx>;
 
     /// Get the prop index from this component of the prop named `name`,
-    /// matched exactly, as every name is (D51): `X` is not `x`.
+    /// matched exactly, as every name is (NAMES-1.1): `X` is not `x`.
     fn get_public_local_prop_index_from_name(&self, name: &str) -> Option<LocalPropIdx>;
 
     /// Return a vector of the indices of this component's props

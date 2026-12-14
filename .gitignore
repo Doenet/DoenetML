@@ -106,6 +106,7 @@ tmp/
 
 # Cells core and viewer: generated outputs
 packages/cells-core/pkg/
+packages/cells-core/pkg-test/
 # scripts/golden-diff.sh output
 packages/cells-core/results/
 packages/cells-core/fixtures/*

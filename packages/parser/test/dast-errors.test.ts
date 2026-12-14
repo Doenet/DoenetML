@@ -211,7 +211,7 @@ describe("DAST", async () => {
     });
 });
 
-describe("An attribute written twice (D62)", () => {
+describe("An attribute written twice (DIAGNOSTICS-2.8)", () => {
     it("keeps the first, with a warning at each written after it", () => {
         const source = `<math simplify="full" simplify="none">x</math>`;
         const dast = lezerToDast(source);

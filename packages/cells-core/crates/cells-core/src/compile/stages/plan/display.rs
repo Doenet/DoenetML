@@ -89,7 +89,7 @@ impl Planning<'_> {
             };
             let source = match self.rd.attr_text(a) {
                 Some(text) => Source::constant(literal_setting(def.name, &text)),
-                // `hide` as a condition (`hide="not $s"`, D88): its
+                // `hide` as a condition (`hide="not $s"`, VALUES-1.3): its
                 // ports after the plan's.
                 None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
@@ -119,9 +119,9 @@ impl Planning<'_> {
 
     /// `source`, a setting that is true or false (`hide`), where it is one
     /// reference to a value of another type: the missing value, with a
-    /// type-mix warning where it is written (D47 decision 4, D68), as a
+    /// type-mix warning where it is written (VALUES-1.4), as a
     /// declared boolean attribute's is (`hide="$n"`, `hide="$t"`). The
-    /// missing value hides nothing (D70).
+    /// missing value hides nothing (VALUES-1.3).
     fn fit_boolean(&mut self, t: TemplateId, source: Source) -> Source {
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
@@ -386,7 +386,7 @@ fn constant_math(text: &str) -> Option<f64> {
     let mut toks = Vec::new();
     ir::expr::tokenize(text, &mut toks).ok()?;
     let mut arena: Arena<RefId> = Arena::default();
-    let id = Parser::parse(&toks, &mut arena).ok()?;
+    let id = crate::compile::ir::lower::parse(&toks, &mut arena).ok()?;
     constant_expr(&arena, id)
 }
 
@@ -563,7 +563,7 @@ impl Planning<'_> {
                     }
                 }
             }
-            let id = match Parser::parse(&toks, &mut self.ar.arena) {
+            let id = match crate::compile::ir::lower::parse(&toks, &mut self.ar.arena) {
                 Ok(id) => id,
                 Err(_) => return Ok(Some(none(self))),
             };

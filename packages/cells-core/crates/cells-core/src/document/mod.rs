@@ -75,6 +75,10 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// The host's `readOnly` flag: every tick is refused.
+    read_only: bool,
+    /// The host's `autoSubmit` flag (`set_auto_submit`).
+    auto_submit: bool,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -161,6 +165,9 @@ pub struct Loaded {
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    /// Each DAST node's tag (or text), by node: the tag an element was
+    /// written with, which a type with several tags does not keep.
+    pub(crate) written: Arc<Vec<StrId>>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -268,6 +275,11 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            written: Arc::new(
+                NodeId::below(compiled.dast.len())
+                    .map(|n| compiled.dast.str_id(n))
+                    .collect(),
+            ),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -285,13 +297,15 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            read_only: false,
+            auto_submit: false,
         }
     }
 
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is
-    /// one value (D81 item 3; a `<mathInput list>` takes a list).
+    /// one value (LISTS-1.7; a `<mathInput list>` takes a list).
     pub fn parse_math(&mut self, text: &str) -> std::result::Result<f64, String> {
         if crate::components::one_value::comma_outside_brackets(text) {
             return Err(format!(
@@ -303,8 +317,7 @@ impl Document {
     }
 
     /// Parse math text typed into math input `input`: a list where the
-    /// input is a `<mathInput list>`, whose value is a list of maths (D81
-    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    /// input is a `<mathInput list>`, whose value is a list of maths (LISTS-1.7), else one value, as [`parse_math`](Self::parse_math).
     pub fn parse_math_for(
         &mut self,
         input: CompIdx,
@@ -365,16 +378,31 @@ impl Document {
         .intern(text)
     }
 
+    /// What a reader of math cell `cell` finds. A cell past the table,
+    /// NaN, or a value that names no expression in the engine (a cell of
+    /// another kind read as math) holds none: every reader below goes
+    /// through it, so a caller's index or a number cell read as math is
+    /// an empty answer, never a panic.
+    fn math_at(&self, cell: CellIdx) -> MathAt {
+        let Some(&h) = self.cells.get(cell.index()) else {
+            return MathAt::Nothing;
+        };
+        if crate::program::is_missing(h) {
+            MathAt::Missing
+        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+            MathAt::Expr(Handle::from_value(h))
+        } else {
+            MathAt::Nothing
+        }
+    }
+
     /// The expression a math cell holds, as text; empty when blank, `＿` when
     /// missing.
     pub fn math_text(&self, cell: CellIdx) -> String {
-        let h = self.cells[cell.index()];
-        if crate::program::is_missing(h) {
-            crate::document::table::BLANK.into()
-        } else if h.is_nan() {
-            String::new()
-        } else {
-            self.math.engine.text(Handle::from_value(h))
+        match self.math_at(cell) {
+            MathAt::Missing => crate::document::table::BLANK.into(),
+            MathAt::Nothing => String::new(),
+            MathAt::Expr(h) => self.math.engine.text(h),
         }
     }
 
@@ -383,21 +411,17 @@ impl Document {
     /// what text cannot tell apart (an open interval from a tuple); empty
     /// for a NaN handle.
     pub fn math_ast(&self, cell: CellIdx) -> String {
-        let h = self.cells[cell.index()];
-        if h.is_nan() {
-            String::new()
-        } else {
-            self.math.engine.ast_json(Handle::from_value(h))
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.ast_json(h),
+            _ => String::new(),
         }
     }
 
     /// LaTeX of the expression a math cell holds, empty for a NaN handle.
     pub fn math_latex(&self, cell: CellIdx) -> String {
-        let h = self.cells[cell.index()];
-        if h.is_nan() {
-            String::new()
-        } else {
-            self.math.engine.latex(Handle::from_value(h))
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.latex(h),
+            _ => String::new(),
         }
     }
 
@@ -406,13 +430,9 @@ impl Document {
     /// current core writes a math's `latex`; empty for a NaN handle. A
     /// number is [`Display::number_latex`](crate::sym::Display::number_latex)'s.
     pub fn display_latex(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let h = self.cells[cell.index()];
-        if h.is_nan() {
-            String::new()
-        } else {
-            self.math
-                .engine
-                .display_latex(Handle::from_value(h), display)
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.display_latex(h, display),
+            _ => String::new(),
         }
     }
 
@@ -420,15 +440,10 @@ impl Document {
     /// `display` asks, as the current core writes a math's `text`; the
     /// blank for a missing value, empty for a NaN handle.
     pub fn display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let h = self.cells[cell.index()];
-        if crate::program::is_missing(h) {
-            crate::document::table::BLANK.into()
-        } else if h.is_nan() {
-            String::new()
-        } else {
-            self.math
-                .engine
-                .display_text(Handle::from_value(h), display)
+        match self.math_at(cell) {
+            MathAt::Missing => crate::document::table::BLANK.into(),
+            MathAt::Nothing => String::new(),
+            MathAt::Expr(h) => self.math.engine.display_text(h, display),
         }
     }
 
@@ -436,13 +451,9 @@ impl Document {
     /// JavaScript math tree in JSON: a math's `valueForDisplay`. Empty for
     /// a NaN handle.
     pub fn display_ast(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let h = self.cells[cell.index()];
-        if h.is_nan() {
-            String::new()
-        } else {
-            self.math
-                .engine
-                .display_ast_json(Handle::from_value(h), display)
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.display_ast_json(h, display),
+            _ => String::new(),
         }
     }
 
@@ -462,13 +473,14 @@ impl Document {
 
     /// Whether `cell` can hold `value`: any number for a number cell, NaN
     /// or a string id in the table for a text cell, NaN or a handle in the
-    /// engine for a math cell.
+    /// engine for a math cell; nothing for a cell the document has not.
     pub(super) fn can_hold(&self, cell: CellIdx, value: f64) -> bool {
         let index_below = |n: usize| value >= 0.0 && value.fract() == 0.0 && value < n as f64;
-        match self.value_types[cell.index()] {
-            ValueType::Number => true,
-            ValueType::Text => value.is_nan() || index_below(self.strings.len()),
-            ValueType::Math => value.is_nan() || index_below(self.math.engine.len()),
+        match self.value_types.get(cell.index()) {
+            None => false,
+            Some(ValueType::Number) => true,
+            Some(ValueType::Text) => value.is_nan() || index_below(self.strings.len()),
+            Some(ValueType::Math) => value.is_nan() || index_below(self.math.engine.len()),
         }
     }
 
@@ -503,4 +515,14 @@ impl MemoryEstimate {
     pub fn total(&self) -> usize {
         self.cells + self.program + self.components + self.strings + self.structure + self.attrs
     }
+}
+
+/// What a math cell holds, as [`Document::math_at`] reads it.
+enum MathAt {
+    /// An expression in the engine.
+    Expr(Handle),
+    /// The missing value.
+    Missing,
+    /// No expression: NaN, a value of another kind, or no such cell.
+    Nothing,
 }

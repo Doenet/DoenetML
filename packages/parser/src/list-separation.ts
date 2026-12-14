@@ -13,7 +13,7 @@
  *   doesn't choose commas.
  * - **Brackets.** `(`, `[`, `{` and `⟨` open and `)`, `]`, `}` and `⟩`
  *   close, any closer closing any opener (one depth count, so `(1, 2]` is
- *   one group; D53 item 2, D82).
+ *   one group; LISTS-1.6, LISTS-2.9).
  *   No separator inside brackets separates entries. If the brackets of the
  *   text don't balance, they are ignored for the whole list, and the caller
  *   reports it (`unmatchedBrackets`).

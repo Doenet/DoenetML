@@ -2492,8 +2492,8 @@ describe("Circle tag tests @group3", async () => {
 
         // move circle
         // The center and the through point read each other, so their writes
-        // disagree: the center's, the circle's first point, wins (D65
-        // decision 2) and the circle deforms, with no follow-up moving the
+        // disagree: the center's, the circle's first point, wins
+        // (INTERACTION-2.4) and the circle deforms, with no follow-up moving the
         // through point by how far the center missed (INTERACTION-1.4, #2781
         // decision 5). The through point is then twice as high as the
         // center.

@@ -312,7 +312,7 @@ export function functionEvaluator({ symbolically, functionValues }) {
               numericalfs: functionValues.numericalfs,
           });
     // A numeric function at a blank input computes a number, which can't
-    // hold the blank, so the value is missing (D40, #2596), as `<evaluate>`
+    // hold the blank, so the value is missing (VALUES-2.3, #2596), as `<evaluate>`
     // gives; a symbolic one holds the blank (`f(＿)`, `1 + ＿`). So is a
     // `NaN` a blank input causes.
     return (inputs) => {
@@ -636,7 +636,7 @@ export function invertRepeatTemplate({
 /**
  * Add the `writes` and `texts` of `result` to those of `into`, skipping a
  * code or text written already: when one write reaches a value twice, as a
- * point at `($x, $x)` does, the first write wins (D65 decision 2), as it does
+ * point at `($x, $x)` does, the first write wins (INTERACTION-2.4), as it does
  * for a point that is not in a list.
  */
 function addFirstWrites(into, result) {

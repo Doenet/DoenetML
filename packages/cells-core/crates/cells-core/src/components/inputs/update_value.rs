@@ -61,7 +61,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
-    // A list target is set as a whole (D85): through its entries, or,
+    // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
     let over_value = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
@@ -149,7 +149,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A list target's `newValue`, read as a list (D85 item 1): another
+/// A list target's `newValue`, read as a list (ACTIONS-1.4): another
 /// list's entries, or its text split as a list's is (`1 3`, `x + 1, y`),
 /// as one tuple.
 fn list_new_value(

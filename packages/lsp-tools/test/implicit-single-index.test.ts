@@ -143,7 +143,7 @@ async function referenceLabels(source: string): Promise<string[]> {
             });
         });
 
-        describe("autocomplete leaves out numItems after a one-shown-thing (D72)", () => {
+        describe("autocomplete leaves out numItems after a one-shown-thing (CHOICES-1.8)", () => {
             /** The property labels offered at the end of `source`. */
             async function propertyLabels(source: string) {
                 return (await completionItemsAtEnd(source))
