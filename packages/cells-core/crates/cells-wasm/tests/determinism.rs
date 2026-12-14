@@ -1,11 +1,16 @@
-//! The core computes the same bits on wasm32 as natively (#3044). Native
-//! tests use the platform's libm for `sin`, `exp`, `powf` and the rest, and
-//! wasm32 uses Rust's own, so a test run natively could pass on values a
-//! browser never computes. This test runs on both: natively in the
-//! ordinary suite, and on wasm32 under `wasm-bindgen-test-runner` in the
-//! Cells core workflow. Each checks the same values, as bits, against its
-//! committed snapshot (`tests/determinism.<target>.snapshot`), and the two
-//! snapshots show where the targets differ.
+//! The core computes the same bits on wasm32 as natively (#3044): one
+//! answer everywhere. The standard library's `sin`, `exp`, `powf` and the
+//! rest call the platform's libm natively and Rust's own on wasm32, which
+//! differ in the last bit, so the core calls the `libm` crate through
+//! `cells_core::fmath` on every target (`clippy.toml` disallows the
+//! standard library's). This test runs on both: natively in the ordinary
+//! suite, and on wasm32 under `wasm-bindgen-test-runner` in the Cells core
+//! workflow. Each checks the same values, as bits, against the one
+//! committed snapshot (`tests/determinism.snapshot`).
+//!
+//! The symbolic engine (math-expressions) still evaluates with the
+//! standard library's functions. The `symbolic` document is what it
+//! computes; a value there that differs between the targets fails here.
 //!
 //! The documents are built in Rust (the wasm32 run cannot reach the
 //! parser) and chosen to amplify a difference in the last bit: every
@@ -17,9 +22,9 @@
 //! browser, on wasm32; a test that only runs natively checks a different
 //! libm. The wasm32 run takes a few seconds after its build.
 //!
-//! After a change that means to change these values, regenerate the native
-//! snapshot with `CELLS_UPDATE_SNAPSHOT=1`, and the wasm32 one from what the
-//! failing wasm32 run prints ("All it computed").
+//! After a change that means to change these values, regenerate the
+//! snapshot natively with `CELLS_UPDATE_SNAPSHOT=1`; the wasm32 run then
+//! checks it.
 
 use cells_core::testing::dast::{Element, Node, build, el, mac};
 use cells_core::{Document, LoadOptions, ValueType};
@@ -172,14 +177,8 @@ fn computed() -> String {
     out
 }
 
-/// What each target computes. Native and wasm32 differ in the last bit of
-/// some transcendental values (the platform's libm against Rust's): the
-/// snapshots pin both, so a change to either is seen, and the wasm32 one
-/// is what a browser computes.
-#[cfg(not(target_arch = "wasm32"))]
-const SNAPSHOT: &str = include_str!("determinism.native.snapshot");
-#[cfg(target_arch = "wasm32")]
-const SNAPSHOT: &str = include_str!("determinism.wasm32.snapshot");
+/// What every target computes.
+const SNAPSHOT: &str = include_str!("determinism.snapshot");
 
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
