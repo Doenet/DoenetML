@@ -61,36 +61,45 @@ document is unchanged and `rebuild_error` says why.
 ## An element cannot be built
 
 Errors are a build product, not a failure (ADR 0013). An element that
-fails to plan is *boxed* where it fails (ADR 0027): it is built as an
-`_error` element with no children or props, what is under it is never
-built, and planning goes on. A box is a row of boxing's own table
-([`Tables::boxes`](crate::compile::ir::Tables::boxes), ADR 0031), so what outlining and planning made of the
-element stays as they made it; the build reads the box's row
-([`Template::row`](crate::compile::ir::Template::row)). Planning goes on, so one compile finds every planning
-error; a dependency on another element is in the tree, in the plan, or,
-for a read of a referent's settled type, in the read list (an extend's
-of its referent, a container copy's of what it clones, a clone's of its
-original), and what is under a box is boxed with it and linking boxes
-its readers to a fixpoint (ADR 0050), so a box's readers never stand on
-what it was. An error sealing or the
-check raises records the innermost element it concerns, which is boxed
-from the start of a new compile, and the check runs again until every
-element builds; the elements sealing's type checks fail on are boxed
-together. A box keeps its name (ADR 0027): a reference to it
-resolves and reads as undefined, with no diagnostic of its own, and an
-extend of it is boxed in turn (`cells-boxed-referent`). A dependency cycle
-boxes the component it names. Only an error with no element to box, a
-cycle through no component the author wrote, fails the load.
+fails to plan is *replaced by an error box* where it fails (ADR 0027): it
+is built as an `_error` element with no children or props, what is under
+it is never built, and planning goes on. The code calls this *boxing*.
+The error box is a row of its own table
+([`Tables::boxes`](crate::compile::ir::Tables::boxes), ADR 0031), so what
+outlining and planning made of the element stays as they made it; the
+build reads the error box's row
+([`Template::row`](crate::compile::ir::Template::row)). Because planning
+goes on, one compile finds every planning error.
+
+A dependency on another element is in the tree, in the plan, or, for a
+read of a referent's settled type, in the read list (an extend's read of
+its referent, a container copy's read of what it clones, a clone's read
+of its original). Everything under an error box is replaced with it, and
+linking replaces the readers of an error box too, repeating until nothing
+changes (ADR 0050). So whatever reads an error box never relies on what
+the element was before it failed.
+
+An error that sealing or the check raises records the innermost element
+it concerns. That element is replaced by an error box from the start of a
+new compile, and the check runs again until every element builds. The
+elements that sealing's type checks fail on are replaced together. An
+error box keeps the element's name (ADR 0027): a reference to it resolves
+and reads as undefined, with no diagnostic of its own, and an extend of
+it is replaced by an error box in turn (`cells-boxed-referent`). A
+dependency cycle replaces the component it names with an error box. Only
+an error with no element to replace, such as a cycle through no component
+the author wrote, fails the load.
 
 [`Document::diagnostics`](crate::Document::diagnostics) lists, in node order, the lint findings plus the
 errors and warnings of the elements that built.
 
-An element is also boxed for an attribute nothing read while the document
-was planned (ADR 0021): the core ignores no attribute silently.
+An element is also replaced by an error box for an attribute nothing read
+while the document was planned (ADR 0021): the core ignores no attribute
+silently.
 [`Dast::attr`](crate::dast::Dast::attr) records every lookup, and a build makes none; once planning
-is done, every element outside the boxes with an attribute never looked
+is done, every element outside the error boxes with an attribute never looked
 up, and not one a renderer reads ([`PRESENTATION_ATTRS`](crate::components::PRESENTATION_ATTRS), a type's
-`presentation`), is boxed in place when linking (`compile/stages/link/unread.rs`, ADR
+`presentation`), is replaced by an error box in place when linking (`compile/stages/link/unread.rs`, ADR
 0030), all of them at once, like any failure: what its planning reported
 under it is dropped, and a reference into it reads undefined.
 
@@ -98,8 +107,8 @@ Every error depends on the source alone (ADR 0014), and the template
 graph stands for every count and every pick, so the check finds every error at
 load. Later builds never find a new one: a build's error type
 ([`build::BuildError`](crate::build::BuildError)) has no variant for an author's mistake, and a build
-that hits one anyway fails with [`BuildError::Unchecked`](crate::build::BuildError::Unchecked) instead of boxing
-mid-session.
+that hits one anyway fails with [`BuildError::Unchecked`](crate::build::BuildError::Unchecked) instead of
+replacing an element with an error box mid-session.
 
 ## The language server asks for diagnostics
 
