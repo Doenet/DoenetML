@@ -284,7 +284,7 @@ after step 2, and from 0.96 to 1.05 after step 4; the 1.05, `poly` at
      `a_line_that_inlines_a_boxed_math_is_boxed_with_it`.
 3. **The rule in the code's own words.** Done. The module docs of
    `stages/link/mod.rs`, `ir/boxes.rs` and `stages/plan/rows.rs` carry
-   decision 2's table, and `docs/guide/compile.md` ("Boxing") says which
+   decision 2's table, and `docs/guide/compile.md` ("Error boxes") says which
    row a new relation is.
 4. **Sealing's failures, measured and taken.** Done. Every golden
    document and fixture (63) compiles once. A 1,000-element document
