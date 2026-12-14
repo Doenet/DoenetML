@@ -453,8 +453,6 @@ export class CellsBridge {
         return this._idByComponent.get(c) ?? -1;
     }
 
-    /** The document's credit and each answer's, in document order: their
-     * `creditAchieved` props. */
     /**
      * Every component and the value of each of its props, for a developer
      * (#2948): a number as itself, text as its string, math as its LaTeX,
@@ -504,19 +502,50 @@ export class CellsBridge {
         return out;
     }
 
-    credits(): { score: number; answerCredits: number[] } {
-        this.table.sync();
-        const credit = (c: number) => {
-            const cells = this.core.prop_cells(c, "creditAchieved");
-            return cells.length > 0 ? this.table.value(cells[0]) : 0;
-        };
-        const answerCredits: number[] = [];
-        for (let c = 0; c < this.table.length; c++) {
-            if (this.table.componentType(c) === "answer") {
-                answerCredits.push(credit(c));
+    /**
+     * The document's answers, in document order: a depth-first walk of the
+     * tree from the root. The table's order is not the document's: what a
+     * `<repeat>`, a `<select>` or a `<conditionalContent>` makes is added to
+     * the table after the elements written in the source. An answer the
+     * walk does not reach comes last, in the table's order.
+     */
+    answers(): number[] {
+        const t = this.table;
+        t.sync();
+        const out: number[] = [];
+        const seen = new Set<number>();
+        const stack = [t.root()];
+        while (stack.length > 0) {
+            const c = stack.pop()!;
+            if (seen.has(c)) continue;
+            seen.add(c);
+            if (t.componentType(c) === "answer") out.push(c);
+            const children = t.children(c);
+            for (let i = children.length - 1; i >= 0; i--) {
+                const child = children[i];
+                if ("component" in child) stack.push(child.component);
             }
         }
-        return { score: credit(this.table.root()), answerCredits };
+        for (let c = 0; c < t.length; c++) {
+            if (!seen.has(c) && t.componentType(c) === "answer") out.push(c);
+        }
+        return out;
+    }
+
+    /** Component `c`'s `creditAchieved` prop, 0 when it has none. */
+    credit(c: number): number {
+        this.table.sync();
+        const cells = this.core.prop_cells(c, "creditAchieved");
+        return cells.length > 0 ? this.table.value(cells[0]) : 0;
+    }
+
+    /** The document's credit and each answer's, in document order
+     * (`answers`): their `creditAchieved` props. */
+    credits(): { score: number; answerCredits: number[] } {
+        return {
+            score: this.credit(this.table.root()),
+            answerCredits: this.answers().map((c) => this.credit(c)),
+        };
     }
 
     /** Submit every answer, one tick each. */
@@ -563,7 +592,7 @@ export class CellsBridge {
         } else {
             this.table.sync();
             this._before = before;
-            // The elements a failure's box goes in or leaves.
+            // The elements a failure's error box goes in or leaves.
             const affected = new Set<number>(shownAt);
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
@@ -584,14 +613,14 @@ export class CellsBridge {
     }
 
     /** The last tick's failed rebuild, as a diagnostic, and the component
-     * its box follows: the input whose change was refused. Null when the
+     * its error box follows: the input whose change was refused. Null when the
      * last tick's rebuild did not fail. */
     rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
 
     /**
      * Record the tick's failed rebuild, `d` (null when its rebuild did not
      * fail), and return the elements whose children change: those holding
-     * the box it adds and the box it takes away.
+     * the error box it adds and the one it takes away.
      */
     _setRebuildFailure(d: Diagnostic | null): number[] {
         const owners: number[] = [];
@@ -878,7 +907,7 @@ export class CellsBridge {
         this._pushRebuildFailure(child.component, out);
     }
 
-    /** The box of the last tick's failed rebuild, after the input whose
+    /** The error box of the last tick's failed rebuild, after the input whose
      * change it refused: a warning when the change asked for more than the
      * core builds, an error otherwise (#3042). */
     _pushRebuildFailure(at: number, out: FlatDastElementContent[]) {

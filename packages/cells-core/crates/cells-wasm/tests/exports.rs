@@ -95,6 +95,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.answer_submitted_list(idx);
         let _ = core.answer_recorded_inputs(idx);
         let _ = core.component_tag(idx);
+        let _ = core.written_tag(idx);
         let _ = core.prop_cells(idx, "value");
         let _ = core.prop_cells(idx, "points");
         let _ = core.prop_cells(idx, "nope");
@@ -181,6 +182,7 @@ fn the_exports_without_an_index_answer() {
     let mut core = core();
     let _ = core.variant_json();
     let _ = core.generated_variant_json();
+    let _ = (core.all_possible_variants_json(), core.refused_words_json());
     let _ = Core::release_id();
     let _ = core.n_samples();
     let _ = core.save_state();

@@ -27,6 +27,7 @@ import {
 } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { cellsDiagnosticRecords } from "./diagnostics";
+import { answerNumbers } from "./events";
 import type { DiagnosticRecord } from "@doenet/utils";
 import { cellsWords, type CellsWords } from "./words";
 
@@ -82,7 +83,8 @@ export class CellsSession {
     _tickets = 0;
     /** The instance the loaded core belongs to (`cellsCoreGeneration`). */
     _generation = -1;
-    /** What `initialize` asked of every load: the variant and the state. */
+    /** What `initialize` asked of every load: the variant, the state and
+     * the core's host flags (`maxNumAttempts`, `autoSubmit`). */
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
@@ -126,6 +128,16 @@ export class CellsSession {
         this.free();
         this._dast = dast;
         this._source = source;
+        this._answerNumbers = undefined;
+    }
+
+    _answerNumbers: Map<number, number> | undefined = undefined;
+
+    /** The `answerNumber` of each written `<answer>`, by DAST node
+     * (`answerNumbers`); none before a source is set. */
+    answerNumbers(): Map<number, number> {
+        if (!this._dast) return new Map();
+        return (this._answerNumbers ??= answerNumbers(this._dast));
     }
 
     /** Load the document and return its flat DAST; `variantIndex`
@@ -337,15 +349,6 @@ export class CellsSession {
         return this._recovering(() => bridge.credits());
     }
 
-    /**
-     * What a host is told of the loaded document's variants (ADR 0085):
-     * every variant it may be, whether or not it loaded as one; what its
-     * variant components picked, as the current core's
-     * `generatedVariantInfo` (`null` at a seed, or where the core does not
-     * report a component's picks yet); and how many of each type of
-     * component the document holds at its top level
-     * (`baseComponentCounts`).
-     */
     /** The options the document last loaded with, for a second load of
      * it (`allStateVariables`). */
     _loadedWith: CellsLoadOptions = {};
@@ -379,6 +382,18 @@ export class CellsSession {
         });
     }
 
+    /**
+     * What a host is told of the loaded document's variants (ADR 0085):
+     * every variant it may be, whether or not it loaded as one; what its
+     * variant components picked, as the current core's
+     * `generatedVariantInfo` (`null` at a seed, or where the core does not
+     * report a component's picks yet); and how many of each type of
+     * component the document holds at its top level
+     * (`baseComponentCounts`), by the cells core's types: a `<problem>` or
+     * a `<part>` counts as a `section`, a `<feedback>` as a
+     * `conditionalContent` and a copy as what it copies, where the
+     * JavaScript worker counts `problem`, `part`, `feedback` and `_ref`.
+     */
     variantInfo(): CellsVariantInfo | null {
         const bridge = this.bridge;
         if (!bridge) return null;

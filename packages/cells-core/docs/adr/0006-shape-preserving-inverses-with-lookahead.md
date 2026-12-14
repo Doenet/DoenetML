@@ -1,5 +1,7 @@
 # Shapes keep their shape through point groups on requests, not through instructions
 
+Status: accepted. Written before ADRs carried a status line.
+
 A whole-shape drag is a *point group*: the renderer asks for several points
 at once (`Document::request_points`), and an inverse that moves several
 points (a circle's center or radius) produces one too. Before the request

@@ -1,6 +1,6 @@
 # Compute only what leaves the core: outputs, decided once per load
 
-Status: proposed 2026-10-28. Every migration step is done; see Migration.
+Status: accepted 2026-12-11. Proposed 2026-10-28; every migration step is done; see Migration.
 
 An **output** is a cell whose value leaves the core: a prop a renderer
 draws, or a score a grader reads. The compile finds, once per load and per

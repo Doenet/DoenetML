@@ -137,6 +137,16 @@ describe("the words of the document's language", () => {
         expect(words.core["section-name.problem"]).toBeUndefined();
         expect(words.core["section-name.section"]).toBe("Sekcio");
     });
+
+    it("call a subsection, at every depth, a section, as the core does", () => {
+        const data: LocaleData = {
+            locale: "eo",
+            resources: { eo: "section-name =\n    .section = Sekcio\n" },
+        };
+        const { bridge } = cellsWords(dast(SECTIONS), data);
+        expect(bridge.subsection).toBe("Sekcio");
+        expect(bridge.subsubsection).toBe("Sekcio");
+    });
 });
 
 describe("the cells worker's size", () => {

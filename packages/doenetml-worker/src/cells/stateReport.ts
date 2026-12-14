@@ -30,7 +30,9 @@ export type CellsStateReport = {
  * What the worker reports, as the JavaScript core reports to the viewer's
  * `reportScoreAndStateCallback`: the state, and the credit that goes with
  * it. Credit changes only when a student submits (#3009), so a report after
- * other ticks carries the credit of the last submission.
+ * other ticks carries the credit of the last submission. (In the cells
+ * core, an answer whose award reads no input has its credit before any
+ * submission.)
  */
 export type CellsScoreAndState = {
     state: CellsStateReport;
@@ -43,7 +45,9 @@ export type CellsScoreAndState = {
 /**
  * The key a document's local state is kept under (`allowLocalState`): the
  * JavaScript core's key, `activityId|docId|attemptNumber|cid`, with the
- * core kind in front, so neither core finds the other's.
+ * core kind in front instead of the `cid`, so neither core finds the
+ * other's. Without the `cid`, a state follows a safe edit of the source
+ * (ADR 0017).
  */
 export function localStateKey(attempt: CellsAttempt): string {
     return `cells|${attempt.activityId}|${attempt.docId}|${attempt.attemptNumber}`;
@@ -95,7 +99,8 @@ export type StateRefusal =
 /**
  * The state to restore from a host's `initialState`, or why it is refused.
  * A refused state is never applied: the document loads fresh, and the
- * viewer tells the reader their saved work is from another version.
+ * worker's `stateRestore()` says why, for a viewer to tell the reader (the
+ * prototype tells nothing yet).
  */
 export function readInitialState(
     initialState: unknown,

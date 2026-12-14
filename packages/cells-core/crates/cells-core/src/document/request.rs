@@ -85,7 +85,9 @@ impl Document {
     /// `autoSubmit` flag does: after a tick that changes an answer's
     /// response to other than what it last submitted, the answer is
     /// submitted, in the same tick. The current core waits a second for
-    /// more changes first; a grade is the same.
+    /// more changes and then submits once; here each such tick submits, so
+    /// a point dragged over several ticks counts several submissions, and
+    /// under a `maxNumAttempts` can use them up before it stops.
     pub fn set_auto_submit(&mut self, auto_submit: bool) {
         self.auto_submit = auto_submit;
     }

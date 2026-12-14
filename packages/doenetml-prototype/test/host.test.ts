@@ -22,6 +22,7 @@ import { store } from "../src/state/store";
 import { coreThunks, workerCache } from "../src/state/redux-slices/core/thunks";
 import { _coreReducerActions } from "../src/state/redux-slices/core";
 import { defaultFlags } from "../src/DoenetML";
+import { dastActions } from "../src/state/redux-slices/dast";
 
 const HOST: HostSettings = {
     activityId: "act",
@@ -215,5 +216,80 @@ describe("the prototype's host API", () => {
 
         expect(setIsInErrorState).toHaveBeenCalledWith(true);
         expect(initializedCallback).not.toHaveBeenCalled();
+    });
+
+    /** A worker whose `setSource` and `returnDast` fail while `fail` says. */
+    function failingWorker(fail: { setSource: boolean; returnDast: boolean }) {
+        const worker = {
+            setSource: vi.fn(async () => {
+                if (fail.setSource) throw Error("no source");
+            }),
+            initialize: vi.fn(async () => {}),
+            setStateReporter: vi.fn(),
+            setEventSender: vi.fn(),
+            setSolutionViewRequester: vi.fn(),
+            returnDast: vi.fn(async () => {
+                if (fail.returnDast) throw Error("no load");
+                return {
+                    type: "root",
+                    children: [],
+                    elements: [],
+                    warnings: [],
+                    errors: [],
+                };
+            }),
+            generatedVariant: vi.fn(async () => null),
+            documentStructure: vi.fn(async () => null),
+            setCoreType: vi.fn(),
+        };
+        workerCache.push({ worker: worker as any, coreType: "cells" });
+        store.dispatch(
+            _coreReducerActions._setWorkerCacheKey(workerCache.length - 1),
+        );
+        store.dispatch(_coreReducerActions._setInErrorState(false));
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        vi.spyOn(console, "error").mockImplementation(() => {});
+    }
+
+    function load(attemptNumber: number) {
+        return store.dispatch(
+            dastActions.setSourceAndStartWorker({
+                source: "<p>a</p>",
+                flags: defaultFlags,
+                coreType: "cells",
+                attempt: { attemptNumber },
+            }),
+        );
+    }
+
+    it("tells the host the error is over when the document reloads", async () => {
+        const fail = { setSource: false, returnDast: true };
+        failingWorker(fail);
+        const setIsInErrorState = vi.fn();
+        setHost({ ...HOST, setIsInErrorState });
+
+        await load(1);
+        expect(setIsInErrorState.mock.calls).toEqual([[true]]);
+        expect(store.getState().core.inErrorState).toBe(true);
+
+        // Another attempt, which loads, as `DoenetViewer` does.
+        fail.returnDast = false;
+        await load(2);
+        expect(setIsInErrorState.mock.calls).toEqual([[true], [false]]);
+        expect(store.getState().core.inErrorState).toBe(false);
+
+        // A reload with no error before it tells the host nothing.
+        await load(3);
+        expect(setIsInErrorState.mock.calls).toEqual([[true], [false]]);
+    });
+
+    it("tells the host when the worker cannot take the source", async () => {
+        failingWorker({ setSource: true, returnDast: false });
+        const setIsInErrorState = vi.fn();
+        setHost({ ...HOST, setIsInErrorState });
+
+        await load(1);
+        expect(setIsInErrorState.mock.calls).toEqual([[true]]);
+        expect(store.getState().core.inErrorState).toBe(true);
     });
 });
