@@ -16,6 +16,14 @@
 //! `"m"` (an expression as text), and a value is restored only into a cell
 //! of its kind.
 
+#![warn(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::unreachable,
+    clippy::indexing_slicing
+)]
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -37,6 +45,10 @@ impl Document {
     /// The essential values a student touched, as JSON,
     /// whether or not they equal their defaults; view state with the
     /// default it had.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "the cells read are the document's own: copies' seeds and sources, and the essential cells, which follow the constants"
+    )]
     pub fn save_state(&self) -> String {
         let st = &self.structure;
         // A made copy's snapshot where it differs from its source, and
@@ -94,8 +106,10 @@ impl Document {
         }
         let doc = format!("{:016x}", self.loaded.version);
         let mut saved = json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out });
-        if !made.is_empty() {
-            saved["made"] = Value::Array(made);
+        if !made.is_empty()
+            && let Some(obj) = saved.as_object_mut()
+        {
+            obj.insert("made".into(), Value::Array(made));
         }
         saved.to_string()
     }
@@ -104,6 +118,10 @@ impl Document {
     /// rebuilding if a count changed. Entries whose scope is not live wait
     /// for the build that stamps it, so an iteration that comes back finds
     /// them.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "every cell written is a live essential cell, found by key in the document's own structure (`by_element`); the saved JSON is read only through `get`"
+    )]
     pub fn restore_state(&mut self, state: &str) -> crate::Result<()> {
         let saved: Value = serde_json::from_str(state)?;
         // Nothing is read from state another format or release wrote.
