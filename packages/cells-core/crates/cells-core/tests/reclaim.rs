@@ -121,8 +121,17 @@ fn a_value_handed_out_stays_through_the_next_tick() {
     // A tick on something else, and a reclaim after it.
     set(&mut doc, "k", "value", 2.5);
     doc.reclaim_for_test();
-    set(&mut doc, "mi", "value", h);
-    set(&mut doc, "ti", "value", again);
+    // Both requested in the next tick, as a renderer would.
+    doc.request(&[
+        cells_core::Request {
+            cell: doc.cell("mi", "value").unwrap(),
+            value: h,
+        },
+        cells_core::Request {
+            cell: doc.cell("ti", "value").unwrap(),
+            value: again,
+        },
+    ]);
     doc.reclaim_for_test();
     assert_eq!(math(&doc, "mi"), "x + 7");
     assert_eq!(text(&doc, "ti"), "again");
