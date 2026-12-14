@@ -26,6 +26,7 @@ import {
 } from "./loadCellsCore";
 import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { cellsDiagnosticRecords } from "./diagnostics";
+import type { DiagnosticRecord } from "@doenet/utils";
 import { cellsWords, type CellsWords } from "./words";
 
 /** Renderer actions that say where something is, not how far it moved: a
@@ -178,11 +179,7 @@ export class CellsSession {
             bridge.words = words.bridge;
             return {
                 ...bridge.flatDast(),
-                diagnostics: cellsDiagnosticRecords(
-                    bridge.diagnostics,
-                    dast,
-                    this._source,
-                ),
+                diagnostics: this._records(bridge),
             };
         });
     }
@@ -306,6 +303,27 @@ export class CellsSession {
         const bridge = this.bridge;
         if (!bridge) return undefined;
         return this._recovering(() => bridge.core.save_state());
+    }
+
+    /**
+     * The document's diagnostics as a viewer's records (ADR 0013): the
+     * load's, which depend on the source alone, and the last tick's failed
+     * rebuild, at the input whose change it refused, until the next tick
+     * (#3042).
+     */
+    diagnostics(): DiagnosticRecord[] {
+        const bridge = this.bridge;
+        if (!bridge) return [];
+        return this._records(bridge);
+    }
+
+    _records(bridge: CellsBridge): DiagnosticRecord[] {
+        const failure = bridge.rebuildFailure?.diagnostic;
+        return cellsDiagnosticRecords(
+            failure ? [...bridge.diagnostics, failure] : bridge.diagnostics,
+            this._dast,
+            this._source,
+        );
     }
 
     /** The document's credit and each answer's (`CellsBridge.credits`). */

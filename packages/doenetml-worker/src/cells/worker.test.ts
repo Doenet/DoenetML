@@ -941,3 +941,60 @@ describe("a solution that needs the host's permission", () => {
         vi.restoreAllMocks();
     });
 });
+
+describe("a failed rebuild, shown where the change was made", () => {
+    const SOURCE = `<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>`;
+
+    it("warns at the input whose change asked past the size budget, and clears on the next good tick", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        const root = await worker.returnDast();
+        const input = (root.elements as any[]).find(
+            (e) => e?.name === "numberInput",
+        );
+        const set = (value: number) =>
+            worker.dispatchAction({
+                component: "numberInput",
+                actionName: "updateValue",
+                componentIdx: input.data.id,
+                args: { value },
+            });
+
+        const refused = await set(3000);
+        const boxes = Object.values(refused.payload).filter(
+            (u: any) => u.newFlatDastElement?.type === "error",
+        ) as any[];
+        expect(boxes).toHaveLength(1);
+        const box = boxes[0].newFlatDastElement;
+        expect(box.error_type).toBe("warning");
+        expect(box.message).toMatch(/^A change was refused/);
+        // Right after the input, in the element that holds it.
+        const owner = Object.values(refused.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        const ids = owner.newChildren.map((c: any) => c.id);
+        expect(ids[ids.indexOf(input.data.id) + 1]).toBe(box.data.id);
+        // And among the worker's diagnostics, at the input.
+        const diagnostics = await worker.diagnostics();
+        const failure = diagnostics.find((d) => d.code === "cells-too-large");
+        expect(failure).toMatchObject({ type: "warning" });
+        expect(failure!.position!.start.line).toBe(1);
+
+        // The next good tick takes the box away.
+        const accepted = await set(3);
+        const after = Object.values(accepted.payload).find(
+            (u: any) => u.newChildren,
+        ) as any;
+        expect(after.newChildren.map((c: any) => c.id)).not.toContain(
+            box.data.id,
+        );
+        expect(
+            (await worker.diagnostics()).some(
+                (d) => d.code === "cells-too-large",
+            ),
+        ).toBe(false);
+    });
+});

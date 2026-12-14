@@ -210,6 +210,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     /**
+     * The document's diagnostics, as the flat DAST of the load carries
+     * them, with the last tick's failed rebuild, if any, at the input whose
+     * change it refused (#3042).
+     */
+    diagnostics() {
+        return this._run(() => this._cells.diagnostics());
+    }
+
+    /**
      * The document's structure, as the viewer hands it to a host's
      * `documentStructureCallback`: every variant it may be, and how many
      * of each type of component it holds at its top level. `null` before
