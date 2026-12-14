@@ -1,5 +1,5 @@
 //! `<annotation>`: a node of a graph's annotations for screen readers, its
-//! definition and its planner (ADR 0114).
+//! definition and its planner (ADR 0119).
 
 use crate::compile::api::*;
 use crate::components::define::*;

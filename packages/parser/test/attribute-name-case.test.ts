@@ -3,7 +3,7 @@ import { attributeNameCaseCorrections } from "../src/attribute-name-case";
 
 /**
  * The rule the parser and the core share for an attribute written in
- * another case (D51): given the component's spelling, for one release, with
+ * another case (NAMES-1.1): given the component's spelling, for one release, with
  * `doenet-w0197`.
  */
 describe("attributeNameCaseCorrections", () => {

@@ -405,7 +405,7 @@ mod tests {
         for t in [0.0, 1.0, 5.0, 10.0] {
             let v = cache.value(k, system, t);
             assert!(
-                (v - f64::exp(t)).abs() <= 1e-6 * f64::exp(t).max(1.0),
+                (v - crate::fmath::exp(t)).abs() <= 1e-6 * crate::fmath::exp(t).max(1.0),
                 "{t}: {v}"
             );
         }
@@ -414,7 +414,10 @@ mod tests {
         let m = exp_marker(10.0, 1e-6, 2000.0);
         let (k, system) = of(&m).unwrap();
         let v = cache.value(k, system, 20.0);
-        assert!((v - f64::exp(20.0)).abs() <= 1e-6 * f64::exp(20.0), "{v}");
+        assert!(
+            (v - crate::fmath::exp(20.0)).abs() <= 1e-6 * crate::fmath::exp(20.0),
+            "{v}"
+        );
         assert!(cache.value(k, system, -1.0).is_nan());
     }
 }

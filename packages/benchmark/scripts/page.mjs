@@ -37,5 +37,6 @@ export function header(m) {
         `Machine **${m.machine}** (${h.cpu}, ${h.cores} cores, ${mb(h.memory_bytes)}, ${h.os}, Node ${h.node}); commit \`${m.commit}\`${m.dirty ? " with uncommitted changes" : ""}; ${m.date}.`,
         "",
         `Builds: ${builds || "none recorded"}.`,
+        ...(m.notes ? ["", `Notes: ${m.notes}`] : []),
     ].join("\n");
 }

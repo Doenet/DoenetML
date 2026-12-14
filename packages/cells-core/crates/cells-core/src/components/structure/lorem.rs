@@ -1,5 +1,5 @@
 //! `<lorem>`: placeholder text, its definition, its planner and its item
-//! (ADR 0114).
+//! (ADR 0119).
 
 use crate::compile::api::*;
 use crate::components::define::*;

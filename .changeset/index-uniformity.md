@@ -6,7 +6,7 @@
 "doenet-vscode-extension": patch
 ---
 
-An index is applied the same way everywhere (D27). Some documents now show something different, as listed.
+An index is applied the same way everywhere (NAMES-1.3). Some documents now show something different, as listed.
 
 - **An extend or copy of an iteration indexes as the iteration**: with `<group name="g" extend="$r[1]"/>` of a `<repeat>` whose iterations each hold one `<repeat>`, `$g[2]` is `$r[1][2]`, iteration 2 of the inner repeat, where it named nothing.
 - **An index past a value's dimensions names nothing, with the warning `doenet-w0100`**, where the extra index was dropped: `$P[1][1]` of a `<point>`, `$v[1][1]` of a `<vector>`, `$M[1][2][3]` of a `<matrix>` or `<matrixInput>`, `$P.xs[1][1]`. The same holds for an index past the dimensions of any array property, such as `$poly.vertices[1][2][1]`, `$f.maxima[1][2][1]` or `$ss.cells[1][1][1]`. An index into a property of every entry of a list that isn't an array also names nothing with `doenet-w0100`, as `$P.coords[1]` does. Before, `$l.coords[1]` ignored the index and showed every entry. `$l.value[2]` of a list is now `$l[2]`, entry 2, as `$m.value[2]` is `$m[2]`, where it also showed every entry, and `$pl.value[2].x` of a `<pointList>` is `$pl[2].x`, where it showed `＿`.

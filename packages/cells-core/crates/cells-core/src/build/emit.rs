@@ -28,7 +28,7 @@ impl Emit<'_> {
             live: live_slot,
         } = defined;
         // What this build's own walks find, whatever the record says: what
-        // the record is checked against (`tests/live.rs`, `every_count.rs`).
+        // the record is checked against (`tests/live.rs`, `load_check_is_sound.rs`).
         #[cfg(feature = "testing")]
         let walked_slot = slot_cells.live_slots(&self.x);
         #[cfg(feature = "testing")]
@@ -71,6 +71,7 @@ impl Emit<'_> {
         // missing-referent cell. An operator's constants are marked once,
         // so the test is constant time per slot, not a scan of them all.
         let mut op_const = vec![false; self.x.sources.len()];
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
         for k in self.x.consts.values() {
             op_const[k.index()] = true;
         }

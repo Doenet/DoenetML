@@ -1,20 +1,31 @@
 /**
- * A move that a newer one of the same kind superseded while it waited is
- * answered with no updates; any other action runs (ADR 0020).
+ * `CellsSession`: a move that a newer one of the same kind superseded while
+ * it waited is answered with no updates, and any other action runs (ADR
+ * 0020); recovery from a trap in the core, for the session and for those
+ * sharing its instance; and the debug dump.
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
-import { initCellsCore } from "./loadCellsCore";
+import { initCellsCore, takeCellsPanicMessage } from "./loadCellsCore";
+import { DOCUMENT_BUILD_ERROR_NAME } from "../documentBuildError";
 import { CellsSession } from "./session";
+
+/** Panic in the core, in a method that holds it mutably borrowed, as a bug
+ * in a tick would: `Core.panic_for_test`, which only the test build has
+ * (test-trap, ADR 0114, proposed in #3117), so the shipped binding's types lack it. */
+function trap(core: object, message: string) {
+    (core as { panic_for_test(message: string): void }).panic_for_test(message);
+}
 
 beforeAll(async () => {
     await initCellsCore(
         fs.readFileSync(
             path.resolve(
                 __dirname,
-                "../../../cells-core/pkg/cells_wasm_bg.wasm",
+                // The test build, with `Core.panic_for_test` (test-trap).
+                "../../../cells-core/pkg-test/cells_wasm_bg.wasm",
             ),
         ),
     );
@@ -79,5 +90,212 @@ describe("superseded moves", () => {
         const once = session.claim(check);
         session.claim(check);
         expect(once()).toBe(true);
+    });
+});
+
+describe("recovery from a trap", () => {
+    it("reports the panic, then loads another document in the same worker", async () => {
+        const { session } = await open(`<p>first</p>`);
+        const core = session.bridge!.core;
+        let thrown: any;
+        try {
+            session._recovering(() => trap(core, "boom in a tick"));
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toContain("boom in a tick");
+        expect(thrown.message).toContain("panic.rs");
+        // The poisoned core is dropped, not freed.
+        expect(session.bridge).toBeUndefined();
+        // Its objects belong to the old instance.
+        expect(() => core.root()).toThrow(/stale/);
+
+        // The worker goes on: the next document loads in a new instance,
+        // and its panic message slot starts empty.
+        const { session: next, id } = await open(
+            `<booleanInput name="b"/><boolean copy="$b"/>`,
+        );
+        const updates = next.dispatch(
+            {
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: id("booleanInput"),
+                args: { boolean: true },
+            },
+            () => true,
+        );
+        expect(Object.keys(updates.payload).length).toBeGreaterThan(0);
+        expect(takeCellsPanicMessage()).toBeUndefined();
+    });
+
+    it("rethrows an error that is not a trap as it is, keeping the core", async () => {
+        const { session } = await open(`<p>kept</p>`);
+        const err = new Error("not a trap");
+        expect(() =>
+            session._recovering(() => {
+                throw err;
+            }),
+        ).toThrow(err);
+        expect(err.name).toBe("Error");
+        expect(session.bridge).toBeDefined();
+    });
+
+    it("reports a trap just after a load, and loads again", async () => {
+        // The trap comes after `load` resolves, in the outer `_recovering`;
+        // nothing in a load can be made to trap on purpose.
+        const session = new CellsSession();
+        session.setSource(normalizeDocumentDast(lezerToDast(`<p/>`)));
+        await expect(
+            session._recovering(async () => {
+                await session.load();
+                trap(session.bridge!.core, "boom at load");
+            }),
+        ).rejects.toMatchObject({
+            name: DOCUMENT_BUILD_ERROR_NAME,
+            message: expect.stringContaining("boom at load"),
+        });
+        // The same session loads again, on the new instance.
+        const root = await session.load();
+        expect(root.type).toBe("root");
+    });
+
+    it("recovers from a trap that recorded no panic message", async () => {
+        // A trap that is not a panic (an abort, an allocation failure) runs
+        // no hook, so it is told apart by its type alone.
+        const { session } = await open(`<p>no message</p>`);
+        let thrown: any;
+        try {
+            session._recovering(() => {
+                throw new WebAssembly.RuntimeError("unreachable");
+            });
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toBe("unreachable");
+        expect(session.bridge).toBeUndefined();
+        // Until the next load, a call is refused, not sent to the new
+        // instance with the old one's indices.
+        expect(() =>
+            session.resolvePath([{ name: "p", index: [] }] as any),
+        ).toThrow(/before returning dast/);
+        expect(session.submitAllAnswers()).toBeUndefined();
+        const root = await session.load();
+        expect(root.type).toBe("root");
+    });
+});
+
+describe("cores sharing one instance", () => {
+    it("ends a sibling's document when another's trap resets the instance", async () => {
+        const { session: sibling, id } = await open(
+            `<booleanInput name="b"/><boolean copy="$b"/>`,
+        );
+        const { session } = await open(`<p>traps</p>`);
+        const core = session.bridge!.core;
+        expect(() => session._recovering(() => trap(core, "boom"))).toThrow(
+            /boom/,
+        );
+
+        // The sibling's core belonged to the dropped instance: its next call
+        // says so, and its core is dropped without reaching the new one.
+        const siblingCore = sibling.bridge!.core;
+        const free = vi.spyOn(siblingCore, "free");
+        let thrown: any;
+        try {
+            sibling.dispatch(
+                {
+                    component: "booleanInput",
+                    actionName: "updateBoolean",
+                    componentIdx: id("booleanInput"),
+                    args: { boolean: true },
+                },
+                () => true,
+            );
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toMatch(/restarted/);
+        expect(sibling.bridge).toBeUndefined();
+        sibling.free();
+        expect(free).not.toHaveBeenCalled();
+
+        // It loads again, on the new instance.
+        const root = await sibling.load();
+        expect(root.type).toBe("root");
+    });
+});
+
+describe("the debug dump (#2948)", () => {
+    const byName = (dump: Record<number, any>, name: string) =>
+        Object.values(dump).find((c: any) => c.componentName === name) as any;
+
+    it("lists every component with its props' values", async () => {
+        const { session } = await open(
+            `<number name="n">2+3</number><text name="t">hi</text><math name="m">x+1</math><booleanInput name="b"/>`,
+        );
+        const dump = await session.allStateVariables();
+        const n = byName(dump, "n");
+        expect(n).toMatchObject({ componentType: "number" });
+        expect(n.componentIdx).toBe(
+            Number(Object.keys(dump).find((k) => dump[+k] === n)),
+        );
+        expect(n.stateValues.value).toBe(5);
+        expect(byName(dump, "t").stateValues.value).toBe("hi");
+        // A math's value is a number, NaN when symbolic; its expression
+        // is its `expr`.
+        expect(byName(dump, "m").stateValues.expr).toBe("x + 1");
+        expect(byName(dump, "b").stateValues.value).toBe(0);
+        const root = Object.values(dump).find(
+            (c: any) => c.componentType === "document",
+        ) as any;
+        expect(root.activeChildren).toContain(n.componentIdx);
+    });
+
+    it("lists a list prop's values under list", async () => {
+        const { session } = await open(
+            `<graph><polygon name="q" vertices="(0,0) (1,0) (0,1)"/></graph>`,
+        );
+        const dump = await session.allStateVariables();
+        expect(byName(dump, "q").stateValues.list).toHaveLength(6);
+    });
+
+    it("computes every prop unpruned, at the state the document is in, and leaves it as it was", async () => {
+        const { session, id } = await open(
+            `<booleanInput name="b"/><number name="n">2+3</number>`,
+        );
+        session.dispatch(
+            {
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: id("booleanInput"),
+                args: { boolean: true },
+            },
+            () => true,
+        );
+        const pruned = await session.allStateVariables();
+        const unpruned = await session.allStateVariables(true);
+        // A pruned prop holds no value (NaN); the unpruned load computes it.
+        const doc = (dump: Record<number, any>) =>
+            Object.values(dump).find(
+                (c: any) => c.componentType === "document",
+            ) as any;
+        expect(doc(pruned).stateValues.percentCreditAchieved).toBeNaN();
+        expect(doc(unpruned).stateValues.percentCreditAchieved).toBe(100);
+        // Every value the loaded document computes, the unpruned one has.
+        for (const [k, c] of Object.entries(pruned) as [string, any][]) {
+            for (const [name, v] of Object.entries(c.stateValues)) {
+                if (v === null || Number.isNaN(v)) continue;
+                expect(unpruned[+k].stateValues[name], `${k}.${name}`).toEqual(
+                    v,
+                );
+            }
+        }
+        expect(byName(unpruned, "b").stateValues.value).toBe(1);
+        // The loaded document still answers.
+        expect(
+            (await session.allStateVariables())[id("booleanInput")],
+        ).toBeDefined();
     });
 });

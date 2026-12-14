@@ -49,7 +49,7 @@ use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
 use crate::sym::Tree;
 use ir::boxes::{Boxes, Visible};
-use ir::expr::{Arena, Expr, ExprId, LeafShape, Parser, Token};
+use ir::expr::{Arena, Expr, ExprId, LeafShape, Token};
 use ir::names::*;
 use ir::record::{ChildValue, ValueChildren};
 use ir::*;
@@ -110,6 +110,21 @@ pub(crate) struct CompileOutput {
     pub(crate) compiled: Arc<Compiled>,
 }
 
+/// What a host sets at load that the planners read, its cap on
+/// submissions and the document's words: the compile's one input beside
+/// the source (ADR 0015, amended). The diagnostics and the version
+/// comparison, which are about the source, plan without it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct HostSettings {
+    /// The host's `maxNumAttempts`, normalized (`LoadOptions`): each answer
+    /// and each section-wide check work allows at most this many
+    /// submissions; None for no cap.
+    pub(crate) max_num_attempts: Option<f64>,
+    /// The words the host rendered in the document's language
+    /// (`LoadOptions::words`, #2945); empty for English.
+    pub(crate) words: std::sync::Arc<crate::Words>,
+}
+
 /// Compile `dast`: plan it, check it (`check`), and box
 /// every element that fails until every element builds. The compile holds
 /// the source's diagnostics. A cycle boxes the component it names; only
@@ -125,7 +140,10 @@ pub(crate) fn compile(
     prune: bool,
     fold: bool,
     share: bool,
+    host: HostSettings,
 ) -> Result<CompileOutput> {
+    // What every stage reads of a reference, its first part, exists.
+    dast.check_references()?;
     let mut list = {
         let _s = crate::trace::span("lint");
         stages::lint::lint(&dast)
@@ -134,7 +152,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
-    let (plans, warnings) = plan_and_check(&dast, &mut list, share, |dast, plans| {
+    let (plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
         let _s = crate::trace::span("check");
@@ -174,13 +192,22 @@ pub(crate) fn compile(
 /// Every diagnostic of the document, from the DAST alone: the same list a
 /// load reports, at any seed, count or state.
 pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
+    if let Err(error) = dast.check_references() {
+        return vec![Diagnostic::error(None, &error)];
+    }
     let mut list = stages::lint::lint(dast);
     list.extend(crate::style::settle(dast).1);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
-    if let Ok((_, warnings)) = plan_and_check(dast, &mut list, true, |dast, plans| {
-        stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
-    }) {
+    if let Ok((_, warnings)) = plan_and_check(
+        dast,
+        &mut list,
+        true,
+        HostSettings::default(),
+        |dast, plans| {
+            stages::check::check(CompiledRef { dast, plans }, true).map(|found| found.warnings)
+        },
+    ) {
         list.extend(warnings);
     }
     crate::diagnostics::sort(&mut list);
@@ -194,15 +221,22 @@ pub(crate) fn signature_renamed(
     dast: &Dast,
     rename: &dyn Fn(&str) -> String,
 ) -> Result<crate::compile::compare::signature::Signature> {
-    let (_, signature) = plan_and_check(dast, &mut Vec::new(), true, |dast, plans| {
-        let compiled = CompiledRef { dast, plans };
-        let mut g = graph::template_graph_with_parents(compiled)?;
-        graph::check_cycles(&g, compiled)?;
-        let defined = graph::define(&mut g, compiled)?;
-        let mut constants = graph::Constants::new(&g, &defined, compiled);
-        let picks = graph::check_choices(&g, &mut constants, compiled)?;
-        Ok(graph::sign(&g, &defined, compiled, &picks, rename))
-    })?;
+    dast.check_references()?;
+    let (_, signature) = plan_and_check(
+        dast,
+        &mut Vec::new(),
+        true,
+        HostSettings::default(),
+        |dast, plans| {
+            let compiled = CompiledRef { dast, plans };
+            let mut g = graph::template_graph_with_parents(compiled)?;
+            graph::check_cycles(&g, compiled)?;
+            let defined = graph::define(&mut g, compiled)?;
+            let mut constants = graph::Constants::new(&g, &defined, compiled);
+            let picks = graph::check_choices(&g, &mut constants, compiled)?;
+            Ok(graph::sign(&g, &defined, compiled, &picks, rename))
+        },
+    )?;
     Ok(signature)
 }
 
@@ -232,6 +266,7 @@ fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
+    host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::new();
@@ -253,7 +288,7 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share);
+            let planned = Compiler::compile(dast, &boxed, share, host.clone());
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -329,6 +364,7 @@ impl Compiler {
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
         share: bool,
+        host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
@@ -338,6 +374,12 @@ impl Compiler {
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
         let variants = variants::analyze(dast, &settled);
+        // A select's `selectForVariants` that does not fit its section's
+        // variants fails at the select, as the current core's does.
+        let failures = variants.select_for_variants_failures(dast, &settled);
+        if !failures.is_empty() {
+            return Err(failures);
+        }
         // The names are final: a reference's path is walked once from here.
         ar.freeze_walks();
         // The places that take another place's type, in dependency order
@@ -364,6 +406,7 @@ impl Compiler {
             ar,
             boxes,
             work,
+            host,
         );
         boxes.restart_if_needed().map_err(one)?;
         boxes.enter(Stage::Link);

@@ -8,6 +8,7 @@ use math_expressions as me;
 use me::{Expr, MathConst};
 
 use crate::compile::ir::expr::{Func, named_constant};
+use crate::limits::MAX_MATH_NESTING;
 
 // --- Reading: `^` (requests 2 and 3). ---
 
@@ -21,22 +22,33 @@ use crate::compile::ir::expr::{Func, named_constant};
 /// rewrite can delimit for sure (a number, one letter, a cell leaf
 /// `cellN<i>`, `pi`, `infinity`, or a bracketed group); anything else, a
 /// function call in an exponent among them, is left to the engine.
+///
+/// The rewrite recurses once per exponent of a chain and per bracket in
+/// an exponent; past [`MAX_MATH_NESTING`] it leaves the rest as it is.
 pub(crate) fn regroup_powers(text: &str) -> String {
     let s: Vec<char> = text.chars().collect();
-    rewrite(&s)
+    rewrite(&s, 0)
 }
 
-fn rewrite(s: &[char]) -> String {
+fn rewrite(s: &[char], depth: usize) -> String {
     let mut out = String::with_capacity(s.len() + 8);
     let mut i = 0;
     while i < s.len() {
         if s[i] == '^'
-            && let Some((exp, end, regrouped)) = exponent(s, i + 1)
-            && regrouped
+            && let Some((exp, end, regrouped)) = exponent(s, i + 1, depth + 1)
         {
-            out.push_str("^(");
-            out.push_str(&exp);
-            out.push(')');
+            if regrouped {
+                out.push_str("^(");
+                out.push_str(&exp);
+                out.push(')');
+            } else {
+                // As written, but a bracket's inside rewritten: read again
+                // character by character, each bracket would be rewritten
+                // once more per bracket around it.
+                out.push('^');
+                out.extend(&s[i + 1..skip_spaces(s, i + 1)]);
+                out.push_str(&exp);
+            }
             i = end;
             continue;
         }
@@ -47,19 +59,23 @@ fn rewrite(s: &[char]) -> String {
 }
 
 /// The exponent starting at `i`, rewritten, where it ends, and whether it
-/// needed regrouping (a sign or a chain).
-fn exponent(s: &[char], i: usize) -> Option<(String, usize, bool)> {
+/// needed regrouping (a sign or a chain); `None`, left as it is, past
+/// [`MAX_MATH_NESTING`].
+fn exponent(s: &[char], i: usize, depth: usize) -> Option<(String, usize, bool)> {
+    if depth > MAX_MATH_NESTING {
+        return None;
+    }
     let i = skip_spaces(s, i);
     match s.get(i) {
         Some(&sign @ ('-' | '+')) => {
-            let (rest, end, _) = exponent(s, i + 1)?;
+            let (rest, end, _) = exponent(s, i + 1, depth + 1)?;
             Some((format!("({sign}{rest})"), end, true))
         }
         _ => {
-            let (a, end) = atom(s, i)?;
+            let (a, end) = atom(s, i, depth)?;
             let k = skip_spaces(s, end);
             if s.get(k) == Some(&'^') {
-                let (rest, end, _) = exponent(s, k + 1)?;
+                let (rest, end, _) = exponent(s, k + 1, depth + 1)?;
                 Some((format!("{a}^({rest})"), end, true))
             } else {
                 Some((a, end, false))
@@ -70,17 +86,17 @@ fn exponent(s: &[char], i: usize) -> Option<(String, usize, bool)> {
 
 /// An operand the rewrite can delimit, rewritten inside, and where it
 /// ends.
-fn atom(s: &[char], i: usize) -> Option<(String, usize)> {
+fn atom(s: &[char], i: usize, depth: usize) -> Option<(String, usize)> {
     let c = *s.get(i)?;
     if matches!(c, '(' | '[' | '{') {
-        let mut depth = 0usize;
+        let mut open = 0usize;
         for (j, &d) in s.iter().enumerate().skip(i) {
             match d {
-                '(' | '[' | '{' => depth += 1,
+                '(' | '[' | '{' => open += 1,
                 ')' | ']' | '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        let inner = rewrite(&s[i + 1..j]);
+                    open -= 1;
+                    if open == 0 {
+                        let inner = rewrite(&s[i + 1..j], depth);
                         return Some((format!("{c}{inner}{d}"), j + 1));
                     }
                 }
@@ -121,6 +137,60 @@ fn skip_spaces(s: &[char], mut i: usize) -> usize {
         i += 1;
     }
     i
+}
+
+// --- Reading: a long chain overflows the stack (request 4). ---
+
+/// The most terms `text` chains at one bracket level, between commas:
+/// counted lexically, a number, a letter (the engine reads `xy` as `x·y`),
+/// a cell leaf (`cellN<i>`) or a bracketed group each one term, whatever
+/// joins them. The engine builds a sum, a product or a juxtaposition as a
+/// chain of binary nodes and recurses through it, past about 2,000 terms
+/// overflowing a 1 MB stack; the compile refuses text over
+/// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH) terms before the
+/// engine reads it (ADR 0115). The count is an upper bound: `sin(x)` is
+/// four terms.
+pub(crate) fn longest_chain(text: &str) -> usize {
+    let s: Vec<char> = text.chars().collect();
+    // The terms of the segment open at each bracket level.
+    let mut open = vec![0usize];
+    let mut longest = 0;
+    let mut i = 0;
+    while i < s.len() {
+        let c = s[i];
+        let nested = open.len() > 1;
+        let level = open.last_mut().expect("the outermost level");
+        if c.is_ascii_digit() || c == '.' {
+            *level += 1;
+            while s.get(i).is_some_and(|c| c.is_ascii_digit() || *c == '.') {
+                i += 1;
+            }
+            continue;
+        }
+        if s[i..].starts_with(&['c', 'e', 'l', 'l']) && matches!(s.get(i + 4), Some('N' | 'M')) {
+            *level += 1;
+            i += 5;
+            while s.get(i).is_some_and(char::is_ascii_digit) {
+                i += 1;
+            }
+            continue;
+        }
+        match c {
+            '(' | '[' | '{' | '\u{27e8}' => open.push(0),
+            ')' | ']' | '}' | '\u{27e9}' if nested => {
+                longest = longest.max(open.pop().expect("an open level"));
+                *open.last_mut().expect("the outermost level") += 1;
+            }
+            ',' => {
+                longest = longest.max(*level);
+                *level = 0;
+            }
+            c if c.is_alphabetic() => *level += 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    open.into_iter().fold(longest, usize::max)
 }
 
 // --- Evaluating: no value at an infinity or a pole (request 1). ---

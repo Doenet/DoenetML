@@ -6,94 +6,242 @@ here, with its own examples; [references.md](references.md) states the `extend` 
 Part of the [DoenetML principles](README.md). `COPIES-1.n` are Tier 1, author guarantees;
 `COPIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
-Paths: `T/` is `packages/doenetml-worker-javascript/src/test/` and `W/` is
-`packages/doenetml-worker-javascript/src/`.
+Every example is a case in [cases/copies.json](cases/copies.json), run on the JavaScript core and
+the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank; an
+input shows its value in brackets, `[x]`, and a graph shows as
+`[graph]`. "Type `x` in `mi`" is a reader entering `x` in the input `mi`; "check `b`" checks the
+boolean input `b`. `«a»` is a value drawn at random, the same wherever `«a»` appears. A diagnostic
+is given by its level and the text it marks; its code and words are today's (DIAGNOSTICS' Tier 3
+note).
+
+For the author, one sentence each:
+- `extend`: the same component, with your changes (REFERENCES-1.9);
+- `copy`: written again here;
+- `copyWithState`: a duplicate, with the reader's work and the random choices.
 
 ---
 
-### COPIES-1.1: a copy behaves as the source's DoenetML pasted in place, unlinked from it
-`<T copy="$x" …/>` and `<T copyWithState="$x" …/>` behave as if x's DoenetML were pasted at that
-spot:
-- attributes written on the copy override x's, as in REFERENCES-1.5;
-- children written inside it are appended, as in REFERENCES-1.6, except that on a value or an object the
-  children that make its value replace the source's (D78.2): `<number copy="$n">5</number>` is
-  `5`. A `<label>` or description replaces only the source's (REFERENCES-1.7). **Done by #2705**
-  (closing #2677). **Left** (#2707): a child the copy doesn't take (`<point/>` on a `<number>`
-  copy, a `<label>` on a `<text>` copy) still replaces, or joins, the content with no warning;
-  **a tag whose children are a set of like things it holds adds children on a copy**, as a
-  container does (decided December 2026, #2707 item 1): `<styleDefinitions>`,
-  `<feedbackDefinitions>`, `<annotations>`, `<considerAsResponses>`, `<constraintUnion>`, and
-  `<answer>`, `<choiceInput>`, `<triggerSet>`, and **the lists** (`<list>`, the typed lists;
-  decided December 4: `<list copy="$l">3 4</list>` is `l`'s entries as written, then `3 4`),
-  marked by a class flag (`holdsItems`) in place of
-  today's hand-written exceptions. A set of definitions or actions is many things, as a
-  container's children are, so adding the written ones is the same rule. The flag doesn't change
-  the tag's D46 kind; what an `extend` takes stays as D71 says;
-- the link to x itself is cut, so later changes to x do not reach the copy, and the copy's
-  changes do not reach x.
+## The two copies
 
-**`copy` is only that** (D33): it carries no reader state and no random choices, and starts as
-written content does. `<mathInput copy="$mi"/>` starts at mi's prefill, whatever the reader typed.
-Its random components draw their own values, fixed for a given variant and kept through a
-reload; two copies of one source differ (D17). A copy of a choosing tag chooses again, and a copy
-of a `<conditionalContent>` or `<repeat>` decides its own case or iterations.
-**`copyWithState` adds** the reader's current state (COPIES-1.2) and the source's random choices
-(COPIES-1.3).
+### COPIES-1.1: a `copy` is its source's DoenetML written again here, unlinked from it
 
-**Both keep what they were made from through a reload** (SAVING-2.1). A `copy` carries no state, but
-its shape depends on what it was made from: `copy="$cc.p"` pastes the `p` of the case active
-then. After a reload it is made from the same source (#2443's held case and type-change decision;
-B35, #2446). Only the state snapshot is `copyWithState`'s alone. Implementation: #2459.
+**Rule.** `<T copy="$x" …/>` behaves as if x's DoenetML were written again at that spot, with what
+is written on the copy applied (COPIES-1.9 to COPIES-1.11). It carries none of the reader's state
+and none of x's random choices: it starts as written content does. Its random components draw
+their own values, fixed for a given variant and kept through a reload, so two copies of one source
+differ. A copy of a choosing tag chooses again, by what is written on it, and a copy of a
+`<conditionalContent>` or a repeat decides its own case or iterations.
 
-**Done by #2467** (closing #2459). A `copy` is reseeded from the variant's seed and its own
-`stateId` (D17), so two copies differ and each is stable through a reload. A `copy` of a repeat
-makes its iterations from the template, with its own choices. New diagnostics:
-- **`doenet-e0068`** (error at load): a `copyWithState` that writes an attribute deciding what a
-  choosing tag chooses, by name, listed per class (`attributesDeterminingChoices`);
-- **`doenet-e0069`** (error at load): a `copyWithState` that adds options: an `<option>` to a
-  select, anything to a shuffle, a `<problem>` to a pretzel, a `<choice>` to a choiceInput whose
-  source shuffles (decided: only when shuffled);
-- **`doenet-w0186`**: a `copyWithState` whose written attribute reaches a nested choice at run
-  time; the carried choices win;
-- **`doenet-w0185`**: `copyWithState` of a URI, which behaves as `copy`.
+Once made, a copy is on its own: a later change to x doesn't reach it, and a change to the copy
+doesn't reach x. References inside it stay live (COPIES-1.4, COPIES-1.6). A copy keeps what it was
+made from through a reload: `copy="$cc.p"` is made from the case shown when it was made, also after
+a reload (SAVING-2.1).
 
-The `v07-to-v08` converter, still to come, renames existing `copy` to `copyWithState`, except
-copies of a URI, copies of a module, and copies that change what is chosen (#2457).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p name="p">a <math>x+1</math></p><p copy="$p"/>` | shows `a x + 1 a x + 1` |
+| `<text name="t">a</text><textInput name="ti" bindValueTo="$t"/><text copy="$t"/>` | shows `a [a] a`. Type `b` in `ti`: `b [b] a` |
+| `<mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copy="$mi"/></conditionalContent>` | shows `[1] [false]`. Type `5` in `mi`, then check `b`: `[5] [true] [1]` |
+| `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copy="$s"/></p>` | shows `«a» «b»`, two draws of their own; the same after a reload |
+| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence name="c" copy="$s" numToSelect="4"/></p><p><sum>$c</sum></p>` | shows `«a» «b» 10`: the copy picks all four |
 
-**Known violations:**
-- **fixed by #2571** (closing #2531): an `<answer>` decides its input for an `<award copy>` from
-  the children the copy will hold, as for the award written out (`copiedAwards.ts`). **Left**
-  (#2580): a copy whose source isn't known at load (`$r[1].aw`), and an `<award copy>` written in
-  an `<answer copy>`, still get the added `<mathInput>`; `<Award copy>` (another case) isn't seen
-  as an award by the sugar, which wraps it again;
-- fixed by #2549 (closing #2477): a `copyWithState` carries a sampler's draws through a reload, and a
-  module attribute reaching a nested choice through any list of values keeps the carried choices,
-  with `w0186`. **Fixed by #2597** (closing #2553): a sampler or selection whose parameters come
-  from a composite written after it draws once, and its copy carries those draws; a one-entry
-  math list whose entry's text holds a space (`2x`) is held, with `w0186`. **Fixed by #2611:** a
-  one-entry `<textList>` whose entry holds a space is held (written with comma splitting). A
-  `copyWithState` of an input with an edit not entered starts with the edit entered (D50);
-- #2476 was not a defect: `condition` on a `<conditionalContent>` with an `<else>` is ignored with a
-  warning, and the blank came from a name declared twice. #2481 made `<conditionalContent copy>`
-  a new `<conditionalContent>` that decides its own case, also through a reload.
+**Exceptions.**
+- The reader's state and the random choices: `copyWithState`, COPIES-1.2 and COPIES-1.3.
+- A copy of a property or a list entry, which has no DoenetML: COPIES-1.5.
+- What a copy takes from where its source sits (nothing): INHERITANCE-1.7. The label it shows:
+  INHERITANCE-1.9.
+- An `<award>` or a `<choice>` can only be copied: ANSWERS-2.2.
 
-Evidence:
-- `T/copying/unlinked copy.test.ts:285` "copy no link, base test";
-- `T/copying/context_attributes.test.ts:441` "an unlinked copy is its source pasted: it keeps the
-  source's attributes, not where the source sits";
-- `T/copying/list_extend_attributes.test.ts` (#2231);
-- PRs #559, #2240, #2259.
+**Why.** A module defined in a `<setup>` and used several times, or a question repeated with new
+numbers, is meant as if the DoenetML were written again by hand, and two `<select>`s written by
+hand choose independently.
 
-Code: `W/components/abstract/Copy.js:1564-1576` (`copyAll`, `copyPrimaryEssentialIfShadow`,
-`copyEssentialStateIfShadow`, `copyVariants`) and `BaseComponent.serialize`
-(`W/components/abstract/BaseComponent.js:1453-1840`).
+**Related.** COPIES-1.2, COPIES-1.3, COPIES-1.9, COPIES-1.10, PLACEMENT-1.3, REFERENCES-1.9,
+SAVING-2.1, INHERITANCE-1.7.
 
-What the copy does *not* take from x:
-- **x's surroundings.** A point fixed only by its graph is not fixed when copied elsewhere
-  (`context_attributes.test.ts:525`, `:563`).
-- **`labelIsName`.** It is deliberately not pasted (`Copy.js:1566`), an exception noted in D19.
+**Status.** Known violations: #2580 (an `<award copy>` whose source isn't known at load, or written
+in an `<answer copy>`, still gets the input an answer adds).
+
+### COPIES-1.2: a `copyWithState` starts from the source's current reader state, and keeps that snapshot
+
+**Rule.** `<T copyWithState="$x" …/>` is a `copy` that also carries x's state as it is when the
+copy is made: everything the reader changed on x (what they typed, dragged or chose, and the
+attributes they changed, such as `fixed` or `hide`, or a value written in an iteration), and x's
+random choices (COPIES-1.3). A `copyWithState` made after the reader worked on x starts where x
+is then; one made at load starts as x was written, and stays there when x changes. Through a
+reload it keeps the snapshot it was made with, and what decided its shape (the case of a
+`<conditionalContent>` it was made from, the type it was made as); so does one removed and made
+again in a session. Inputs in it still take the reader's changes, and references in it stay live
+(COPIES-1.4).
+
+An attribute written on a `copyWithState` decides over the carried state, including the reader's
+change to that same attribute (COPIES-1.9). A `copyWithState` of an `<answer>` may add children of
+its own (an `<award>`, an input): it is an answer of its own, whose credit is its source's until the
+reader submits it. A document loaded from a URI has no reader state, so `copyWithState="doenet:…"`
+behaves as `copy`, with a warning at the attribute that says to write `copy`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="mi" prefill="1"/><booleanInput name="b"/><conditionalContent condition="$b"><mathInput copyWithState="$mi"/></conditionalContent>` | shows `[1] [false]`. Type `5` in `mi`, then check `b`: `[5] [true] [5]`; the same after a reload |
+| `<mathInput name="mi" prefill="1"/><mathInput copyWithState="$mi"/>` | shows `[1] [1]`. Type `5` in `mi`: `[5] [1]` |
+| `<graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q</p></conditionalContent>` | shows `[graph] [false]`. Drag `P` to (7, 8), then check `b`: `[graph] [true] (7, 8) (7, 8)` |
+| `<graph><point name="P">(1,2)</point></graph><booleanInput name="b"/><conditionalContent condition="$b"><point name="Q" copyWithState="$P" x="3"/><p>$Q</p></conditionalContent>` | Drag `P` to (7, 8), then check `b`: `[graph] [true] (3, 8) (3, 8)` |
+| `<p name="p">hi</p><booleanInput name="h" bindValueTo="$p.hide"/><booleanInput name="b"/><conditionalContent condition="$b"><p copyWithState="$p" hide="false"/></conditionalContent>` | Check `h`, then `b`: `[true] [true] hi` |
+| `<graph><point name="P">(1,2)</point></graph><booleanInput name="f" bindValueTo="$P.fixed"/><booleanInput name="b"/><conditionalContent condition="$b"><point copyWithState="$P" name="Q"/><p>$Q.fixed</p></conditionalContent>` | Check `f`, then `b`: `[graph] [true] [true] (1, 2) true`; the same after a reload |
+
+**Exceptions.** Choices: COPIES-1.3. An input with an edit not entered: SAVING-2.4.
+
+**Why.** This is how an author freezes a reader's work, as a review section that repeats a problem
+with the reader's answers.
+
+**Related.** COPIES-1.1, COPIES-1.3, COPIES-1.9, SAVING-2.1, SAVING-2.4, INHERITANCE-1.7.
+
+**Status.** Known violations: #2485 (a source made by a composite inside a case, `$cc.r[2].p`, is
+made after a reload from what the reference names then), #3243 (the reader's `fixed`, and a value
+written as text in a repeat iteration such as `xMin`, aren't carried).
+
+### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
+
+**Rule.** The random choices of a `<select>`, `<selectFromSequence>`, `<shuffle>`, sampler or
+`<pretzel>` are part of the state a `copyWithState` carries, at any depth in the copied content: it
+shows the same values as its source, through a reload too. A child written inside it is new
+content: it draws its own value, fixed for a given variant.
+
+A `copyWithState` always keeps its source's choices, so anything written on it that would change
+one is an error at load that says to use `copy`:
+- an attribute that decides what a choosing tag chooses (`numToSelect`, `withReplacement`, a range,
+  `exclude`, a sampler's `numSamples` or distribution), checked by name, so `numToSelect="2"` and
+  `"3"` are alike, written or computed;
+- an added option: an `<option>` in a select, anything in a shuffle, a `<problem>` in a pretzel, a
+  `<choice>` in a `<choiceInput>` whose source shuffles.
+
+What is written reaching a nested choice only as the document runs (`<module copyWithState="$m"
+k="4"/>`, with `k` setting a nested `numToSelect`) is a warning at the copy, and the carried choices
+win: `k` itself takes the written value.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copyWithState="$s"/></p>` | shows `«a» «a»`; the same after a reload |
+| `<group name="g"><div><p><selectFromSequence from="1" to="1000"/></p></div></group><group copyWithState="$g"/>` | shows `«a» «a»`, in every variant |
+| `<group name="g"><p><selectFromSequence from="1" to="1000"/></p></group><group copyWithState="$g"><p><selectFromSequence from="1" to="1000"/></p></group>` | shows `«a» «a» «b»`; the same after a reload |
+| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a» «b»`, then an error box |
+| the same with `numToSelect="2"` on the copy | the same error |
+| `<p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>` | an error at the copy (`e0069`): shows `«a»`, then an error box |
+| `<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="100" numToSelect="$k"/></p></module><module copyWithState="$m" k="4"/>` | shows `«a» «b» «a» «b»`, with a warning at the copy (`w0186`) and an info at the inner `<selectFromSequence>` (`i0023`: no unique variants for a computed `numToSelect`) |
+
+**Exceptions.** A `copy` chooses again: COPIES-1.1. A selection is never made again in the
+document it is in: CHOICES-1.1.
+
+**Why.** The reader's work only makes sense against the numbers they saw. An attribute that changes
+a choice can't be honored and kept at once, and checking it by name keeps the result from depending
+on a value.
+
+**Related.** COPIES-1.1, COPIES-1.2, CHOICES-1.1, CHOICES-2.7, PLACEMENT-1.3, DIAGNOSTICS-2.1.
+
+**Status.** Holds.
+
+## References in a copy
+
+### COPIES-1.4: references inside a copy to the copied part name the copy's counterpart
+
+**Rule.** A reference in copied content whose referent is inside the copied part names the copy's
+counterpart, however it is spelled: `$mi`, and `$P.h` inside a copy of `P`, alike. It stays live,
+so the copy's parts follow each other as the source's do.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<group name="g"><mathInput name="mi" prefill="1"/><p>$mi</p></group><group copy="$g" name="gc"/>` | shows `[1] 1 [1] 1`. Type `7` in `gc.mi`: `[1] 1 [7] 7` |
+| `<p name="P"><mathInput name="h" prefill="1"/> $P.h</p><p copy="$P" name="c"/>` | shows `[1] 1 [1] 1`. Type `7` in `c.h`: `[1] 1 [7] 7` |
+
+**Exceptions.** A referent outside the copied part: COPIES-1.6. A reference written in an attribute
+on the copy tag itself resolves where the copy is written: NAMES-1.5.
+
+**Related.** COPIES-1.6, COPIES-1.13, REFERENCES-1.8, NAMES-1.4.
+
+**Status.** Holds.
+
+### COPIES-1.6: references to outside the copied part keep their referents
+
+**Rule.** A reference in copied content whose referent is outside the copied part keeps that
+referent and stays live. It is not looked up again where the copy is written, so a nearer name there
+doesn't capture it, and two names there don't make it ambiguous. An `extend` does the same
+(REFERENCES-1.8). The same holds for a copy of an `extend`, of part of one, and of repeat content
+showing `$v`.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<mathInput name="n" prefill="1"/><p name="p">$n</p><p copy="$p"/>` | shows `[1] 1 1`. Type `2` in `n`: `[2] 2 2` |
+| `<section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="T"><number name="n">2</number><group copy="$A.g"/></section>` | shows `1 1 2 1` |
+| `<section name="A"><number name="n">1</number><group name="g"><p>$n</p></group></section><section name="U"><group copy="$A.g"/></section><section><number name="n">2</number></section>` | shows `1 1 1 2` |
+
+**Exceptions.** To start from a value and then change on its own: COPIES-1.7.
+
+**Why.** An author copies a problem to reuse it, not to have it read again by whatever is near
+where it lands: a copy is the source's DoenetML with its names still meaning what they meant there.
+
+**Related.** COPIES-1.4, COPIES-1.7, REFERENCES-1.8, NAMES-1.5.
+
+**Status.** Holds.
+
+### COPIES-1.7: to start from another component's current value, use `initialValue` or copy its value
+
+**Rule.** A copy pastes a definition, and references in it stay live (COPIES-1.6), so a copy is
+independent of the component it copied but not of what that component refers to. This matters most
+for a module attribute that sets an initial value: one supplied as `x0="$initial"` is
+`<number name="x0">$initial</number>`, so `copy="$x0"` pastes a live `$initial`. A drag then writes
+to the caller's `initial`, or, where the pasted definition can't take the change (`$a+$b`), the drag
+is refused. To start a value tag from another value, use `initialValue`:
+`<number name="x" initialValue="$x0"/>` starts at x0's value when the page loads, and then changes
+on its own. It is read once, kept through a reload even if x0 has changed since, and never written
+back to. `copy="$x0.value"` does the same for any component, a graphical one included, since a value
+has no definition to paste (COPIES-1.5).
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<number name="initial">3</number><module name="m"><moduleAttributes><number name="x0">5</number></moduleAttributes><number name="x" copy="$x0"/><graph><point name="P">($x, 0)</point></graph></module><module name="m2" copy="$m" x0="$initial"/>` | shows `3 5 [graph] 3 [graph]`. Drag `m2.P` to (9, 0): `9 5 [graph] 9 [graph]` |
+| the same with `copy="$x0.value"` | Drag `m2.P` to (9, 0): `3 5 [graph] 9 [graph]` |
+| the same with `<number name="x" initialValue="$x0"/>` | Drag `m2.P` to (9, 0): `3 5 [graph] 9 [graph]` |
+| `<number name="x0">3</number><number initialValue="$x0">5</number>` | an error at the second `<number>`: content and `initialValue` both give its value |
+
+**Exceptions.** `initialValue` is only on the value tags `<number>`, `<integer>`, `<math>`, `<text>`
+and `<boolean>`, not on graphical objects; there, copy the value (`copy="$P.value"`, or a property
+such as `.x`). With content, `copy` or `extend`, which give the value too, `initialValue` is an error.
+
+**Why.** A module tested with a literal or its default works either way, and fails or reaches
+outside itself once a caller passes a reference; `initialValue` and copying the value avoid both,
+and `initialValue` says what the author means, whatever `x0` is written as.
+
+**Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.3.
+
+**Status.** Known violations: #3244 (`initialValue` is not implemented).
+
+## What a copy makes
+
+### COPIES-1.5: a copy of a property or a list entry holds its value
+
+**Rule.** `copy="$P.x"` and `copy="$l[2]"` have no DoenetML to paste, so the copy holds the value
+as it was when the copy was made, for `copy` and `copyWithState` alike. It keeps the display
+settings the value showed, and attributes written on the copy still apply.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<graph><point name="P">(1,2)</point></graph><p><math copy="$P.x"/></p>` | shows `[graph] 1` |
+| `<list name="l" type="number" displayDigits="2">3.14159 2.71828</list><p><number copy="$l[2]"/></p>` | shows `3.1 2.7 2.7` |
+| `<number name="n">3.14159</number><p><number copy="$n.value" displayDigits="2"/></p>` | shows `3.14 3.1` |
+
+**Related.** COPIES-1.7, COPIES-2.1, PROPERTIES-1.1, LISTS-1.4.
+
+**Status.** Holds.
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
+
 **Rule.** `<T copy="$x"/>` and `<T copyWithState="$x"/>` make a T, whatever x holds, as an
 `extend` does (REFERENCES-1.1). Where a T can't be made from x, it is an error at load
 (COPIES-2.2).
@@ -101,101 +249,160 @@ What the copy does *not* take from x:
 **Examples.**
 | Written | Result |
 |---|---|
-| `<math name="m">x+1</math><math copy="$m"/>` | a math, `x + 1` |
-| `<p name="p">hi</p><p copyWithState="$p"/>` | a paragraph, "hi" |
+| `<math name="m">x+1</math><math copy="$m"/>` | shows `x + 1 x + 1` |
+| `<p name="p">hi</p><p copyWithState="$p"/>` | shows `hi hi` |
 
 **Related.** REFERENCES-1.1, COPIES-1.1, COPIES-2.2.
 
-**Status.** See REFERENCES-1.1.
+**Status.** Holds.
 
-### COPIES-1.9: an attribute written on a copy replaces the source's; the rest are as written in the source
-**Rule.** An attribute written on a copy replaces the source's. Every other attribute is as
-written on the source, since the copy is the source's DoenetML pasted (COPIES-1.1).
+### COPIES-1.9: an attribute written on a copy replaces the source's; the rest are as written on the source
 
-**Examples.**
-| Written | Result |
-|---|---|
-| `<math name="m" displayDigits="3">1.23456</math><math copy="$m" displayDigits="5"/>` | the copy shows `1.2346` |
-| `<point name="P" styleNumber="2">(1,2)</point><point copy="$P" x="5"/>` | `(5, 2)`, with style 2 |
-
-**Related.** REFERENCES-1.5, COPIES-1.1, INHERITANCE-1.7.
-
-**Status.** See COPIES-1.1.
-
-### COPIES-1.10: children written inside a copy come after the source's; on a value, those that make its value replace the source's
-**Rule.** Children written inside a copy come after the source's. On a value or an object, the
-children that make its value replace the source's instead. A tag whose children are a set of
-like things it holds (a list, an `<answer>`, a `<choiceInput>`, `<styleDefinitions>`, …) adds
-the written children, as a container does.
+**Rule.** An attribute written on a copy replaces the source's. Every other attribute is as written
+on the source, with references in it keeping their referents (COPIES-1.6); nothing comes from
+where the source sits (INHERITANCE-1.7).
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p name="p">a</p><p copy="$p">b</p>` | "ab" |
-| `<number name="n">3</number><number copy="$n">5</number>` | `5` |
-| `<numberList name="l">1 2</numberList><numberList copy="$l">3 4</numberList>` | `1, 2, 3, 4` |
+| `<math name="m" displayDigits="3">1.23456</math><math copy="$m" displayDigits="5"/>` | shows `1.23 1.2346` |
+| `<point name="P" styleNumber="2">(1,2)</point><point name="Q" copy="$P" x="5"/><p>$Q.styleNumber</p>` | shows `(1, 2) (5, 2) 2` |
 
-**Related.** REFERENCES-1.6, COPIES-1.11, COPIES-1.1.
+**Exceptions.** Two spellings of one attribute: COPIES-2.3.
 
-**Status.** See COPIES-1.1 (a child the copy doesn't take still replaces or joins its content
-with no warning, #2707).
+**Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-### COPIES-1.11: of a child a tag uses only one of, the last written wins
-**Rule.** Of a child a tag uses only one of (a `<label>`, a description), the one written on the
-copy replaces the source's.
+**Status.** Holds.
 
-**Examples.**
-| Written | Result |
-|---|---|
-| `<point name="P"><label>A</label>(1,2)</point><point copy="$P"><label>B</label></point>` | the copy's label is B |
+### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
 
-**Related.** REFERENCES-1.7, COPIES-1.10.
-
-**Status.** See COPIES-1.1.
-
-### COPIES-1.12: what a copy may change that an extend can't: a `<module>`'s attributes, an `<answer>`'s content
-**Rule.** A copy is written again, so it may change what an `extend` can't
-(REFERENCES-1.9): a `<module>`'s declared attributes, the content an `<answer>` holds, and the
-attributes that decide a repeat's or a case's content.
+**Rule.** Children written inside a copy of a container come after the source's. A tag whose
+children are a set of like things it holds (a `<list>`, an `<answer>`, a `<choiceInput>`, a
+`<triggerSet>`, `<styleDefinitions>`, `<feedbackDefinitions>`, `<annotations>`,
+`<considerAsResponses>`, `<constraintUnion>`) adds the written children in the same way. On a value
+or an object, the children that make its value (a number's or a math's expression, a point's
+coordinates) are one thing it uses only one of: those written on the copy replace the source's. A
+child the tag doesn't take (`<point>` in a `<number>`, a `<label>` in a `<text>`) is a warning and
+is ignored. Children written inside a copy of a `<repeat>` or `<repeatForSequence>` are added to
+every iteration, as if written at the end of its template.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<module copy="$m" item="banana"/>` of a module declaring `item` | the module with `item` banana |
-| `<module extend="$m" item="banana"/>` | `doenet-e0060` (REFERENCES-1.9) |
+| `<p name="p">a</p><p copy="$p">b</p>` | shows `a ab` |
+| `<number name="n">3</number><number copy="$n">5</number>` | shows `3 5` |
+| `<point name="P">(1,2)</point><point copy="$P">(3,4)</point>` | shows `(1, 2) (3, 4)` |
+| `<list name="l">1 2</list><list copy="$l">3 4</list>` | shows `1, 2 1, 2, 3, 4` |
+| `<number name="n">2</number><number copy="$n"><point>(1,2)</point></number>` | shows `2 2`, with a warning at the copy (`w0107`) |
+| `<p><repeatForSequence name="r" from="1" to="2" valueName="v"><number>$v</number></repeatForSequence></p><p><repeatForSequence copy="$r"><text>x</text></repeatForSequence></p>` | shows `1, 2 1x, 2x` |
 
-**Related.** REFERENCES-1.9, PLACEMENT-1.3, COPIES-1.1.
+**Exceptions.** A `<label>` or description: COPIES-1.11.
 
-**Status.** See COPIES-1.1 and PLACEMENT-1.3.
+**Why.** A container's children are many things, and adding to them is what an author means; a
+value is one thing, and the written content is the new value. A copy of a repeat rebuilds the
+repeat from its DoenetML, so children written inside it extend the template; added once after the
+whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`. That a repeat is
+rebuilt, not shared, is also why `<repeatForSequence extend="$r"/>` is forbidden.
+
+**Related.** REFERENCES-1.6, REFERENCES-1.7, COPIES-1.11, COPIES-1.1, LISTS-1.8.
+
+**Status.** Known violations: #2804 (a name inside the content the copy replaced,
+`$P2.h`, is a blank with no message).
+
+### COPIES-1.11: a `<label>` or description written on a copy replaces only the source's
+
+**Rule.** A `<label>`, `<shortDescription>` or `<description>` written on a copy replaces the
+source's, and leaves the content; one not written comes from the source.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<point name="P"><label>A</label>(1,2)</point><point name="c" copy="$P"><label>B</label></point><p>$P.label $c.label</p>` | shows `(1, 2) (1, 2) A B` |
+
+**Related.** REFERENCES-1.7, COPIES-1.10, INHERITANCE-1.9.
+
+**Status.** Holds.
+
+### COPIES-1.12: a copy may change what an extend can't: a `<module>`'s attributes, a repeat's or a case's content
+
+**Rule.** A copy is written again, so it may change what an `extend` can't (REFERENCES-1.9): a
+`<module>`'s declared attributes, and the attributes that decide a repeat's iterations (`for`,
+`from`, `to`, `valueName`, `indexName`) or a `<conditionalContent>`'s case (`condition`). A
+`condition` written on a copy is the condition of the one case a `condition` makes; on a copy of a
+`<conditionalContent>` written with several `<case>`s it is ignored, with a warning, as it is when
+written on such a tag (the conditions are its cases').
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module copy="$m" item="banana"/>` | shows `I like apple. I like banana.` |
+| `<p><repeatForSequence name="r" from="1" to="2" valueName="v">$v</repeatForSequence></p><p><repeatForSequence copy="$r" to="3"/></p>` | shows `1, 2 1, 2, 3` |
+| `<conditionalContent name="cc" condition="true"><p>shown</p></conditionalContent><conditionalContent copy="$cc" condition="false"/>` | shows `shown` |
+| `<module extend="$m" item="banana"/>` | an error at load (REFERENCES-1.9) |
+
+**Exceptions.** On a `copyWithState`, an attribute that decides a random choice is an error:
+COPIES-1.3.
+
+**Related.** REFERENCES-1.9, PLACEMENT-1.3, COPIES-1.1, COPIES-1.3, NAMES-1.5.
+
+**Status.** Holds.
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
+
 **Rule.** What a copy holds is reached through the copy's own name, and is the copy's, not the
 source's. A copy with no name adds no names to the document.
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<p name="p"><text name="t">hi</text></p><p name="c" copy="$p"/>` | `$c.t` is the copy's `t` |
+| `<p name="p"><textInput name="t" prefill="hi"/></p><p name="c" copy="$p"/><p>$c.t</p>` | shows `[hi] [hi] hi`. Type `yo` in `c.t`: `[hi] [yo] yo` |
 
 **Related.** REFERENCES-1.10, NAMES-1.4, COPIES-1.4.
 
-**Status.** See COPIES-1.1.
+**Status.** Holds.
 
-### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
-**Rule.** A copy may make a tag other than its source's only between related types, by the same
-table as an `extend` (REFERENCES-2.2). Any other pair is an error at load.
+## Consistency
+
+### COPIES-2.1: a copy of a reference pastes what the reference points to
+
+**Rule.** `copy="$r"`, where `r` is `<T extend="$m" …/>`, pastes m's DoenetML with r's written
+attributes on top: `r` has no DoenetML of its own beyond its attributes. The copy then behaves as
+that DoenetML written out would: it follows and writes what m's definition refers to, whichever
+tag it is, and the attributes on the copy reach its content as they would on m. A copy of an
+`extend` of a property holds the value (COPIES-1.5).
 
 **Examples.**
 | Written | Result |
 |---|---|
-| `<number name="n">3</number><text copy="$n"/>` | the text "3" |
-| `<text name="t">hi</text><point copy="$t"/>` | an error at load |
+| `<number name="a">1</number><graph><point name="P">($a, 0)</point><point name="r" extend="$P"/><point name="c" copy="$r"/></graph><p>$c</p>` | shows `1 [graph] (1, 0)`. Drag `c` to (3, 0): `3 [graph] (3, 0)` |
+| `<math name="m">1.23456</math><math name="r" extend="$m" displayDigits="2"/><math copy="$r"/>` | shows `1.23 1.2 1.2` |
+| `<mathInput name="a" prefill="2"/><line name="l" equation="y=$a x"/><line name="r" extend="$l"/><line copy="$r" name="c"/><p>$c.equation</p>` | shows `[2] y = 2 x`. Type `3` in `a`: `[3] y = 3 x` |
+| `<graph name="g"><point name="B">(3,4)</point></graph><graph extend="$g" name="g2"/><graph copy="$g2" name="g3" styleNumber="4"/><p>$g3.B.styleNumber</p>` | shows `[graph] [graph] [graph] 4` |
 
-**Related.** REFERENCES-2.2, COPIES-1.8, TYPES-1.1.
+**Related.** COPIES-1.1, COPIES-1.5, REFERENCES-1.9, INHERITANCE-1.5.
 
-**Status.** See REFERENCES-2.2.
+**Status.** Holds.
+
+### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
+
+**Rule.** A copy or a `copyWithState` may make a tag other than its source's only between related
+types, by the same table as an `extend` (REFERENCES-2.2); only the conversion differs: a fresh
+start for `copy`, a snapshot for `copyWithState`. What a composite that stands for one component
+holds is its content, so `<text copy="$cc"/>` of a case holding a text is related. Any other pair is
+an error at load that names the mismatch.
+
+**Examples.**
+| Written | Result |
+|---|---|
+| `<number name="n">3</number><text copy="$n"/>` | shows `3 3` |
+| `<text name="t">hi</text><point copy="$t"/>` | an error at the copy (`e0065`): shows `hi`, then an error box |
+
+**Related.** REFERENCES-2.2, COPIES-1.8, COPIES-2.4, TYPES-1.1.
+
+**Status.** Holds.
 
 ### COPIES-2.3: writing either spelling of an attribute that has two replaces both of the source's
+
 **Rule.** When an attribute has an alternative spelling (`displayDigits`/`displayDecimals`,
 `variable`/`variables`, `derivVariable(s)`), writing either one on a copy replaces both of the
 source's.
@@ -203,248 +410,68 @@ source's.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<math name="m" displayDecimals="1">1.23456</math><math copy="$m" displayDigits="3"/>` | the copy shows `1.23`, by `displayDigits` alone |
+| `<math name="m" displayDecimals="1">1.23456</math><math copy="$m" displayDigits="3"/>` | shows `1.2 1.23`, the copy by `displayDigits` alone |
 
 **Related.** REFERENCES-2.5, COPIES-1.9.
 
-**Status.** See REFERENCES-2.5.
+**Status.** Holds.
 
-### COPIES-1.2: `copyWithState` starts from the source's current reader state, and keeps that snapshot
-A `copyWithState` made after the reader has interacted with x starts where x is now, not from
-x's prefill. (Below, "copy" in this principle means `copyWithState`; examples written with `copy`
-show behavior through 0.7, D33.)
-- **[probe]** `mi` was typed to 5 and `P` dragged to (7,8). A `<conditionalContent>` then
-  revealed `<mathInput copy="$mi"/>` and `<point copy="$P"/>`. They show 5 and (7,8).
-- A copy made at load stays at the prefill after `mi` changes.
-- Through a reload, the copy keeps the snapshot it was made with (#2234). Since #2443 that
-  includes what decided its shape: the type-change decision of a copy written as another tag,
-  and the case of a `<conditionalContent>` it was made from. A copy deleted and made again
-  within a session keeps them too.
-- Since #2481 a copy of a component named inside a case keeps that case through a reload (B35),
-  and a saved value is restored only to a component of its own type (B36). **Known
-  violations:** a source a composite in the case makes (`$cc.r[2].p`) is made from what the
-  reference names now (#2485 item 1); `$e.p` through an extend of a `<conditionalContent>` is
-  held since #2549.
+### COPIES-2.4: a tag that makes its own content is copied only from one written tag of its kind
 
-This is how authors freeze a reader's work, and it is why `copyWithState` is "pasted DoenetML
-*plus the current state*", not pure paste. `copy` is pure paste (COPIES-1.1).
+**Rule.** A tag that makes its own content (a repeat, a selection or sampler, `<shuffle>`, `<sort>`,
+`<sortIndices>`, `<collect>`, `<sequence>`, `<conditionalContent>`, `<intersection>`,
+`<substitute>`, `<split>`, `<pretzel>`, …) is made by `copy` or `copyWithState` only from a
+reference that always names the same written tag of that kind: `$r`, `$sec.r`, `$outer[k].inner`.
+A source of another tag, or a reference that can name different written tags as the case or pick
+changes (`$cc.r`, `$s.r`, a name written in one branch only), is an error at load at the copy. Showing
+it (`$cc.r`) or a new tag holding it (`<sort>$cc.r</sort>`) stays allowed. An `extend` follows the
+same rule (REFERENCES-1.9).
 
-A document loaded from a URI has no reader state, so `copyWithState="doenet:…"` carries nothing
-more than `copy`: it behaves as `copy`, with a warning that says to write `copy` (D33).
+**Examples.**
+| Written | Result |
+|---|---|
+| `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>` | shows `1, 2 1, 2` |
+| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>` | an error at the copy (`e0071`): shows `1, 2`, then an error box |
 
-Evidence:
-- `T/copying/unlinked copy.test.ts:2112-2312` "create snapshot of group/repeat with
-  conditionalContent/callAction";
-- `T/copying/unlinked_copy_reload.test.ts:20-514`.
+**Why.** Through a branch, the tag made would be a different written repeat or select in each case,
+presented as one.
 
-Which state is carried is inconsistent. A reader's write to a literal `hide` is carried; one to
-`fixed` is not. See D2.
+**Related.** COPIES-2.2, REFERENCES-1.9, CHOICES-1.5.
 
-Cost: the reload half is expensive in the current core.
-- Every unlinked copy is remade at save time and compared (`W/utils/copySnapshot.js`,
-  `snapshotStillMade`).
-- That runs inside `ProcessQueue.runExclusive`.
-- It uses positional `stateId`s with type checks.
+**Status.** Known violations: #2686 (missed through a copy of a section, or an index into what a
+case shows, `$cc[1].r`).
 
-A core that records the copy's own state when it is made gets the same author-visible result
-for free. Keep the behavior and drop the mechanism.
+---
 
-### COPIES-1.3: `copyWithState` keeps the source's random choices, however deep; a child added to it draws its own
-Random choices are part of the state `copyWithState` carries (COPIES-1.2), so a `copyWithState` of anything holding a
-`<select>`, `<selectFromSequence>`, `<shuffle>` or sampler shows the same values as its source.
-That holds at any depth inside the copied content. A child written inside the copy is new
-content: it draws its own value, which is fixed for a given variant, and never repeats one of
-the source's.
+## Tier 3
 
-Evidence:
-- `T/copying/group_copy_variants.test.ts` (#2344), over variants 1–5:
-  - a `<group copy>` keeps random values nested in divs and inner groups, including in a hidden
-    group, a `<shuffle>` and a `<select>` with unique variants;
-  - a random child added to a `<group copy>` gets its own value, the same for a given variant,
-    and keeps it through a reload. A copy of that copy keeps it too;
-  - an unlinked copy of a repeat keeps the random values in its template, and they are kept when
-    the page is loaded again with the variant it generated;
-- `T/tagSpecific/select.test.ts:432` (copies do not resample);
-- `selectfromsequence.test.ts:567`;
-- `shuffle.test.ts:47`.
+- **How a copy is made in the JavaScript core.** `copy` serializes its source without reader state
+  (`withoutReaderState` in `BaseComponent.serialize`) and reseeds it from the variant's seed and
+  its own `stateId`; `copyWithState` serializes the state (`copyAll`,
+  `copyPrimaryEssentialIfShadow`, `copyEssentialStateIfShadow`, `copyVariants` in
+  `components/abstract/Copy.js`). Each serialized component gets its `generatedVariantInfo` as its
+  desired variant. A copy of an extend walks back to the source's attributes
+  (`serializeShadowedAttributes`); references are remapped by referent (`remapRefResolutions`,
+  `createNewComponentIndices` with `keepReferents`, `utils/componentIndices.ts`).
+- **The reload half of COPIES-1.2 is costly in this core.** Every `copyWithState` is made again at
+  save time and compared (`utils/copySnapshot.js`, `snapshotStillMade`), inside
+  `ProcessQueue.runExclusive`, by positional `stateId`s with type checks. A core that records the
+  copy's own state when it is made gets the same result for free; the cells core seeds a
+  `copyWithState` when it is first shown (ADR 0056).
+- **The checks behind COPIES-1.3**: the attributes that decide a choice are listed per class
+  (`attributesDeterminingChoices`), and the run-time warning comes from `heldChoiceAttribute.js`.
+  Today's codes: `e0068` (an attribute), `e0069` (an option), `w0186` (a nested choice reached at
+  run time), `w0185` (`copyWithState` of a URI).
+- **Migration.** The `v07-to-v08` converter (#2457) renames 0.7's `copy` to `copyWithState`, except
+  a copy of a URI, a copy of a module, and a copy that changes what is chosen, which stay `copy`.
+  Through 0.7, `copy` meant what `copyWithState` means now.
+- **Whether several fresh uses of one module should ever share draws** is not decided; if authors
+  ask, they would ask for it explicitly (a seed attribute).
+- **A copy of a source that would copy itself** (`<section copy="$S"/>` of a section holding `$S`)
+  is a cycle: `e0005` at both, and the rest renders (DIAGNOSTICS-2.5).
 
-Code: `copyVariants` in `W/components/abstract/Copy.js`. It gives each serialized component its
-`generatedVariantInfo` as its desired variant.
+## Coverage gaps
 
-**Fixed: #2342, by #2344.** A `<group copy>` used to break this rule in two ways:
-- it drew a new value for a random component nested in a `<div>` and an inner group, because
-  the group was serialized before its inner content had been expanded;
-- a random child added to it repeated the source's first draw (`429 966` became `429 966 429`).
-
-#2344 keeps the variant of each child of an unexpanded group, and gives a group copy with added
-random children a seed of its own. **[probe]** on main, for variants 1–3: the nested value matches
-its source, and an added child draws its own (`323 109` becomes `323 109 722`).
-
-**Decided (D33): a copy that changes what is chosen (#2389, defect B11).** COPIES-1.3 says a copy keeps its
-source's random choices, and D4 says the attributes written on a copy override. They conflict
-when the copy changes what is chosen, as `<select copy="$x" numToSelect="4"/>` of a two-pick
-select does. The copy cannot keep two picks and make four. Today (**[probe]**):
-- `<select>` makes the whole document fail to load;
-- `<selectFromSequence>` shows nothing, with error `doenet-e0037`;
-- `<sampleRandomNumbers copy numSamples="4">` makes four new samples.
-
-Decided in D33:
-- **`copy` chooses again**: `<select copy="$x" numToSelect="4"/>` is a new select with four picks.
-- **`copyWithState` always keeps its source's choices.** Writing on it an attribute that decides
-  what is chosen (`numToSelect`, `withReplacement`, a range, `exclude`, a sampler's `numSamples`
-  or distribution), or adding options, is an error that says to use `copy`. The check goes by
-  attribute name, so `numToSelect="2"` and `"3"` behave the same. A change that reaches nested
-  content, known only at run time (`<module copyWithState="$m" k="4"/>` where `k` sets a nested
-  `numToSelect`), gives a warning, and the carried choices win (DIAGNOSTICS-2.1).
-
-That replaces an earlier proposal that a copy changing what is chosen chooses again, which made
-the result depend on the value written.
-
-### COPIES-1.4: references inside a copy stay live; those into the source now point into the copy
-```xml
-<group name="g"><mathInput name="mi" prefill="1"/><p name="p">$mi</p></group>
-<group copy="$g" name="gc"/>
-```
-Typing 7 into `gc.mi` changes `gc.p` to 7 and leaves `g.p` at 1 (**[probe]**). A reference to
-something outside the copied part, such as `$n`, keeps following it.
-
-Evidence:
-- `T/copying/unlinked copy.test.ts`:
-  - `:1056` "internal copy to source alias is linked";
-  - `:981`;
-  - `:1118` "copy no link containing external copies use absolute source" (#559).
-- `T/copying/value_references.test.ts:843`.
-
-Code: `remapRefResolutions` (`W/utils/componentIndices.ts:413-503`).
-
-A reference into the source that goes **through the source's own name** keeps pointing at the
-original. In a copy of `<p name="P"><math name="h"/>$P.h</p>`, `$P.h` still names P's `h`, because
-`P` is not the copy's name. Only references by inner names, such as `$h`, move to the copy. Since
-#2367 the same holds for lists: `$l.h` written inside `<mathList name="l">` refers to the original
-`l` in a copy.
-
-**Changed by #2397 (D1).** The rule goes by referent, not spelling: `$P.h` and `$l.h` name
-something inside the copied part, so they now name the copy's counterpart. So does
-`$P.sectionNumber` written inside a copied section `P`.
-
-### COPIES-2.1: a copy of a reference pastes what the reference points to
-`copy="$r"`, where `r` is `<T extend="$m" …/>`, pastes m's DoenetML with r's own attributes on
-top. This is the "exception" from the recent PRs (#2259). It is principled: `r` has no
-DoenetML of its own beyond its attributes.
-
-Evidence:
-- `T/copying/copy_of_extend.test.ts` (whole file): a point at `($a, 0)` copied through an
-  extend follows `a` and writes `a`;
-- `T/copying/unlinked copy.test.ts:2406` "a copy of a reference is what the reference is linked
-  to, pasted", and `:1864-2000`;
-- `T/copying/list_extend_attributes.test.ts:184`, `:226`;
-- `T/copying/unlinked copy.test.ts:2477` (repeat).
-
-How it is implemented:
-- `copy="$r"` resolves to r's replacement, a shadow that has no attributes of its own.
-- `serializeShadowedAttributes` walks back to `m` to paste them
-  (`W/components/abstract/BaseComponent.js:2286`). That part is principled.
-- The shadow's main value is then frozen (`copyPrimaryEssentialIfShadow`) unless one of these
-  holds:
-  - (a) the class lists the attribute that defines its value, in `attributesDefiningPrimaryValue`.
-    Only `xs` on point and vector are listed (`Point.js:58`, `Vector.js:55`);
-  - (b) the shadow serializes children. **[probe]**: a copy of an extend of
-    `<math>$n+1</math>` follows `n`.
-- So whether a copy of an extend stays live depends on where its class keeps its definition.
-  Other classes that moved their definition into expression attributes (#2258, #2263: line
-  `equation`, curve `parMin`/`parMax`) are untested.
-
-D5 proposes doing the paste generically. One known violation remains: attributes written on a
-copy of an extend do not reach the copy's descendants. See the TODO with a commented-out
-assertion at `T/copying/unlinked copy.test.ts:1967-2002` (`g3.B` `styleNumber`).
-
-### COPIES-1.5: a copy of a property or a list entry holds a value
-`copy="$P.x"` has no DoenetML to paste, so it holds the value it had when the copy was made. This
-holds for both forms: for `copy` the value is its only content. It
-also keeps the display settings it showed. Attributes written on the copy still apply.
-
-Evidence:
-- `T/copying/unlinked copy.test.ts:1689` "copy no-link of a copy prop", and `:1757`;
-- `T/copying/attribute_values.test.ts:187`, `:227`, `:608`;
-- `T/copying/context_attributes.test.ts:525`.
-
-Code: `replacementFromProp`, `W/components/abstract/Copy.js:1457-1545`.
-
-A copy of an *authored value list* used to freeze its entries too, though the list has DoenetML
-to paste. Since #2367 it is pasted like any other component (D3).
-
-### COPIES-1.6: references to names outside the copied part keep their referents
-A reference in copied content whose referent is outside the copied part keeps that referent. It
-is not looked up again where the copy is written. An `extend` already does this (REFERENCES-1.8), so the
-two agree. Author statement: a copy is the source's DoenetML pasted here, with its names still
-meaning what they meant in the source.
-
-**Before #2397** the copy was pasted DoenetML, so a `$n` inside it that pointed to something
-*outside* the copied part was resolved again from the copy's new location. A nearer `n` there
-captured it. Two equally near `n`s made it ambiguous. An `extend` at the same spot keeps the source's `n`
-(REFERENCES-1.8).
-
-The example, with what it showed before #2397:
-```xml
-<section name="A"><number name="n">1</number><group name="g"><p name="p">$n</p></group></section>
-<section name="T"><number name="n">2</number>
-  <group copy="$A.g" name="gc"/>     <!-- gc.p = 2: captured by T.n -->
-  <group extend="$A.g" name="ge"/>   <!-- ge.p = 1 -->
-</section>
-<section name="U"><group copy="$A.g" name="gu"/></section>   <!-- gu.p empty: "Multiple referents" -->
-```
-
-Now `gc.p` and `gu.p` show 1, with no warning, and `copy="$r[2].p"` of repeat content showing
-`$i` shows the iteration's value (B4).
-
-Evidence: `T/copying/copy_keeps_referents.test.ts` (#2397): capture, ambiguity, chains at depths
-1–3, references through the copied root's own name, repeat content, an attribute of a copied
-reference, attributes a copy of a list entry or property takes from its source, and a reload.
-
-#2400 (closing #2398, B14) extends this to a copy of an `extend`, and to a copy of part of one:
-an outside referent is kept as a referent, not looked up again by name.
-
-### COPIES-1.7: to start from another component's current value, copy its value, not the component
-A copy is independent of the component it copied, but **not of what that component refers
-to**. It pastes the component's definition, and references in that definition stay live
-(COPIES-1.4). An author who wants "a new component that starts at x's value and then changes on
-its own" must copy the value: `copy="$x.value"`. A value has no definition to paste (COPIES-1.5).
-
-This comes up most with module attributes that set an initial value:
-
-```xml
-<module name="m">
-  <moduleAttributes><number name="x0">5</number></moduleAttributes>
-  <number name="x" copy="$x0"/>          <!-- intended: starts at x0, then changes on its own -->
-  <graph><point name="P">($x, 0)</point></graph>
-</module>
-<module copy="$m" x0="$initial"/>
-```
-
-A module attribute supplied as `x0="$initial"` behaves like `<number name="x0">$initial</number>`.
-So `copy="$x0"` pastes a live `$initial` into `x`. **[probe]** Dragging `P` gives:
-
-| `initial` is | `x` defined by | Result of the drag |
-|---|---|---|
-| `<number>3</number>` | `copy="$x0"` | P moves, **and the caller's `initial` becomes 9** |
-| `<number><number>1</number>+<number>2</number></number>` | `copy="$x0"` | P does not move: the pasted `1+2` has two changeable parts and cannot be inverted |
-| `<number>$a+$b</number>` | `copy="$x0"` | P does not move, for the same reason |
-| `<number>$a+1</number>` | `copy="$x0"` | P moves, **and the caller's `a` becomes 8** |
-| any of these | `copy="$x0.value"` | P moves; `initial` and `a` are untouched |
-| omitted (the default `5`), or a literal `x0="3"` | `copy="$x0"` | P moves; nothing outside changes |
-
-So the same module works when tested with a literal, and fails or reaches outside itself once
-a caller passes a reference. Copying the value avoids every one of these failures.
-
-How to say it to authors:
-
-> `copy` copies a definition. To start a new value from where something is now, copy its
-> value: `copy="$x.value"`. (`copyWithState="$x"` also starts from where x is now, but it
-> copies the definition too, so its references stay live.)
-
-This belongs on the `<module>` and `<moduleAttributes>` reference pages, next to the existing
-advice to use `copy` so that each instance is independent. No test pins any row of the table
-above. D28 asks whether the model can make the natural spelling work.
-
-The nesting of copies and extends, and the Tier 3 tests and critical tests of copies, are in
-[references.md](references.md).
+- `copyWithState="doenet:…"` (COPIES-1.2) is not a case: the runner loads no URI.
+- The `<answer copyWithState>` with children of its own (COPIES-1.2) is pinned by
+  `answer_response_types.test.ts`, not a case.

@@ -496,7 +496,7 @@ export default class Angle extends GraphicalComponent {
                         } else {
                             // Nothing gives the measure and one line does
                             // not determine it, so it is blank, not a right
-                            // angle (D40, #2324).
+                            // angle (VALUES-2.3, #2324).
                             points["2,0"] = me.fromAst("\uff3f");
                             points["2,1"] = me.fromAst("\uff3f");
                             return { setValue: { points } };
@@ -671,7 +671,7 @@ export default class Angle extends GraphicalComponent {
                     } else {
                         // Nothing gives the measure and fewer than three
                         // points do not determine it, so it is blank, not a
-                        // right angle (D40, #2324): `<angle/>`, `<angle
+                        // right angle (VALUES-2.3, #2324): `<angle/>`, `<angle
                         // through="$A"/>`, `<angle through="$A $B"/>`.
                         points["2,0"] = me.fromAst("\uff3f");
                         points["2,1"] = me.fromAst("\uff3f");
@@ -830,7 +830,7 @@ export default class Angle extends GraphicalComponent {
             },
             // An edit reaches what gives the measure: the `radians` or
             // `degrees` written, or the value the angle is made from (an
-            // angle made from a math is that math, D69.3, INTERACTION-1.1). One
+            // angle made from a math is that math, REFERENCES-2.2, INTERACTION-1.1). One
             // measured from three points or two lines is not changed.
             inverseDefinition({
                 desiredStateVariableValues,

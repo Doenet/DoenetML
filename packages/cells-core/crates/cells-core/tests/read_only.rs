@@ -1,0 +1,64 @@
+//! The host's `readOnly` flag (`Document::set_read_only`): a read-only
+//! document refuses every request and action and changes nothing, as the
+//! current core refuses every update; made writable again, it takes them.
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+use common::set;
+
+#[test]
+fn a_read_only_document_refuses_requests() {
+    let mut doc = load(r#"<booleanInput name="bi"/><boolean name="b">$bi</boolean>"#).unwrap();
+    doc.set_read_only(true);
+    assert!(doc.read_only());
+    let t = set(&mut doc, "bi", "value", 1.0);
+    assert!(t.changed.is_empty());
+    assert_eq!(t.dropped.len(), 1);
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "false");
+
+    doc.set_read_only(false);
+    let t = set(&mut doc, "bi", "value", 1.0);
+    assert!(t.dropped.is_empty());
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "true");
+}
+
+#[test]
+fn a_read_only_document_refuses_a_submission_and_a_drag() {
+    let mut doc = load(
+        r#"<graph><point name="p">(1,2)</point></graph>
+        <booleanInput name="bi"/>
+        <answer name="a"><award><when>$bi</when></award></answer>"#,
+    )
+    .unwrap();
+    set(&mut doc, "bi", "value", 1.0);
+    doc.set_read_only(true);
+    let a = doc.resolve_path("a").unwrap();
+    let credit = doc.cell("a", "creditAchieved").unwrap();
+    let t = doc.submit(a);
+    assert!(t.changed.is_empty());
+    assert_eq!(doc.cells[credit.index()], 0.0);
+
+    let x = doc.cell("p", "x").unwrap();
+    let before = doc.cells[x.index()];
+    let t = set(&mut doc, "p", "x", 5.0);
+    assert!(t.changed.is_empty());
+    assert_eq!(doc.cells[x.index()], before);
+}
+
+/// An `<updateValue>` pressed in a read-only document changes nothing, and
+/// does not blame its target for it (`doenet-w0223`).
+#[test]
+fn a_read_only_document_refuses_an_action_without_a_warning() {
+    let mut doc = load(
+        r#"<number name="n">1</number>
+        <updateValue name="u" target="$n" newValue="$n+1"/>"#,
+    )
+    .unwrap();
+    doc.set_read_only(true);
+    let u = doc.resolve_path("u").unwrap();
+    let t = doc.act(u, "updateValue", &[]);
+    assert_eq!(t.dropped.len(), 1);
+    assert!(t.warnings.is_empty(), "{:?}", t.warnings);
+    assert_eq!(doc.value("n", "value"), Some(1.0));
+}

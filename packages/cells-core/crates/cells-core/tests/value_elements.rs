@@ -38,7 +38,7 @@ fn an_element_inside_math_is_its_value() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A boolean in math is a type mix, as `$b` is (D47 items 4 and 5).
+/// A boolean in math is a type mix, as `$b` is (VALUES-1.4).
 #[test]
 fn a_boolean_inside_math_is_a_type_mix_as_a_reference_is() {
     let doc = load(r#"<math name="m"><boolean>true</boolean>+1</math>"#).unwrap();
@@ -157,7 +157,7 @@ fn an_inputs_element_child_binds_it() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A written input is never its value (D46 part 2 item 1): one inside
+/// A written input is never its value (REFERENCES-1.11): one inside
 /// math or a `<number>` stays refused, where its reference is its value.
 #[test]
 fn a_written_input_is_not_its_value() {

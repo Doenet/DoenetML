@@ -1,5 +1,5 @@
 //! The DoenetML of an element's children, written back from the source
-//! (`<displayDoenetML>`, ADR 0114): what the current core slices from the
+//! (`<displayDoenetML>`, ADR 0119): what the current core slices from the
 //! source as written, made here from the normalized DAST, which keeps no
 //! positions.
 

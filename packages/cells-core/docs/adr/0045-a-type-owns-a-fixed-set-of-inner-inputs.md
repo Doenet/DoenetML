@@ -134,7 +134,7 @@ by its entry (ADR 0017).
 3. Done (2026-11-24): `<matrixInput>`, a sized grid, with ADR 0041 step
    4 (`components/inputs/matrix_input.rs`, its spec, `tests/matrix_input.rs`,
    a `matrix-inputs` and a `bound-matrix-inputs` document in
-   `tests/every_count.rs`). The grid is a repeat over its rows whose item
+   `tests/load_check_is_sound.rs`). The grid is a repeat over its rows whose item
    is a row, a repeat over its columns whose item is a box (ADR 0040,
    `item:`): outlining makes an item's own body when the item is a
    repeat-like type with an item (`add_item_body`), the item's planning
@@ -187,4 +187,4 @@ by its entry (ADR 0017).
    (and any input's element child that is a value) binds it, as a
    reference child does, where step 5 left it refused (PLACEMENT-1.1): the box
    typed into writes through it. A written input is still never a value
-   (D46 part 2 item 1).
+   (REFERENCES-1.11).

@@ -143,7 +143,7 @@ pub(crate) fn operands_up_to(
         .into_iter()
         .map(|piece| {
             let wire = match piece {
-                // A boolean is no number (D47, ADR 0076 §4): a type mix,
+                // A boolean is no number (VALUES-1.4, ADR 0076 §4): a type mix,
                 // the missing value in its place.
                 ListEntry::Ref(p)
                     if !matches!(kind, PieceKind::Boolean)

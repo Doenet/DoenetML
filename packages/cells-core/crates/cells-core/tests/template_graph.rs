@@ -4,7 +4,7 @@
 //! template graph was held to the abstract build it replaced, on these and
 //! every other document, and agreed: the refuse warnings, the prefill rule
 //! and the elements that cannot be built. What the graph reads of every
-//! build is `tests/every_count.rs`'s.
+//! build is `tests/load_check_is_sound.rs`'s.
 
 use cells_core::testing::par_map;
 use cells_core::testing::test_utils::dast_json;
@@ -171,7 +171,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
     ),
     (
         // A line is made into what it stands in as, its equation, and
-        // nothing further (D69): a text of it is refused.
+        // nothing further (REFERENCES-2.2): a text of it is refused.
         "extend-line-as-text",
         r#"<line name="l" through="(0,0) (1,1)"/><text name="t" extend="$l"/>"#,
         &[

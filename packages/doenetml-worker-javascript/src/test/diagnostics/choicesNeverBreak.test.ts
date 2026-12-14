@@ -202,7 +202,7 @@ describe("A requested variant's choices are taken as given @group4", async () =>
 
 /**
  * A selection that some variant's values keep from being made is an error at
- * load, in every variant, naming the value (D39, CHOICES-2.5): the DoenetML can't
+ * load, in every variant, naming the value (CHOICES-2.5): the DoenetML can't
  * show that every choice can be made. When the DoenetML alone decides it, it
  * is the select's own error, in every variant. A failure a value decides
  * that the load-time check doesn't cover (a variant name with no option
@@ -685,7 +685,7 @@ describe("Errors the DoenetML decides, beside ones a value decides @group4", asy
  */
 describe("What a selection is made from is fixed with it @group4", async () => {
     // A numToSelect or a range can't change once the document loads: one
-    // from an input is an error at load (D39, CHOICES-2.1). A value that changes
+    // from an input is an error at load (CHOICES-2.1). A value that changes
     // after a selection is made, a repeat's value in an iteration that was
     // removed and made again, is in `selectionParameters.test.ts`.
     it(
@@ -850,7 +850,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
         "a selection whose weights come from an input is an error at load",
         { tags: ["internal"] },
         async () => {
-            // an option's weight can't come from an input (D39, CHOICES-2.1)
+            // an option's weight can't come from an input (CHOICES-2.1)
             const doenetML = `<mathInput name="w" prefill="1"/><select name="s"><option selectWeight="$w">a</option><option selectWeight="1-$w">b</option></select>`;
             const { errors } = await load({ doenetML });
             expect(errors).eqls(["doenet-e0070"]);
@@ -893,7 +893,7 @@ describe("Requested choices come before a fresh selection @group4", async () => 
 });
 
 /**
- * A reference decides a selection as what it names does (D39 CHOICES-2.1, DIAGNOSTICS-1.1,
+ * A reference decides a selection as what it names does (CHOICES-2.1, DIAGNOSTICS-1.1,
  * DIAGNOSTICS-1.1): a reference to a component that cannot change, such as a
  * `<number>` written as a literal, is decided by the DoenetML, so a
  * selection it makes impossible is an error when the document loads, in

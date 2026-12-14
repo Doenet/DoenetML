@@ -1240,7 +1240,7 @@ describe("DAST", async () => {
             });
 
             it("leaves a brace block as text, as `$a[1]{z}` does", () => {
-                // A reference takes no brace block (D66 decision 3), so the
+                // A reference takes no brace block (#2725), so the
                 // tail must not claim one either, on a reference or a function
                 // reference, nor stop claiming the path parts written before it.
                 const macro = lezerToDast(`$a[<n/>]{z}`)
@@ -1420,7 +1420,7 @@ describe("DAST", async () => {
             });
 
             it("brackets after a brace block, which is text", () => {
-                // A reference takes no brace block (D66 decision 3), so in
+                // A reference takes no brace block (#2725), so in
                 // `$x{z}[<n/>]` the text `{z}` stands between the reference
                 // and the brackets. They are not after the reference at all:
                 // nothing is claimed and nothing is reported, and the braces

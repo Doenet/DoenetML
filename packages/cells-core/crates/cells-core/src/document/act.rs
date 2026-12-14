@@ -212,7 +212,7 @@ impl ActionView<'_> {
     }
 
     /// The responses below the component that are not its children: an
-    /// answer's in the iterations of a `<repeat>` in it (D84 item 8), in
+    /// answer's in the iterations of a `<repeat>` in it (ANSWERS-1.2), in
     /// order.
     pub fn responses_below(&self) -> Vec<CompIdx> {
         let mut out = Vec::new();
@@ -316,8 +316,9 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (D85 item 3, `doenet-w0223`).
-        if warns && !out.dropped.is_empty() {
+        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
+        // document drops every write, which is no fault of the target.
+        if warns && !self.read_only && !out.dropped.is_empty() {
             out.warnings.push(crate::Diagnostic::warning(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
@@ -333,6 +334,102 @@ impl Document {
     /// its own in document order, then theirs, at most `MAX_FOLLOW_UPS`.
     /// Their outcomes fold into the first's.
     pub(super) fn tick_and_follow(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
+        // Every request, submit, press and action comes through here.
+        if self.read_only {
+            return TickOutcome {
+                dropped: requests.to_vec(),
+                ..TickOutcome::default()
+            };
+        }
+        let mut out = self.tick_and_follow_ups(requests, groups, checked, fired);
+        if self.auto_submit {
+            self.submit_changed(&mut out);
+        }
+        out
+    }
+
+    /// Under `autoSubmit`, submit each answer whose response the tick
+    /// changed to other than what it last submitted, in document order,
+    /// folding each submission into `out`. A submission changes what an
+    /// answer submitted, not its response, so it submits nothing more,
+    /// unless a follow-up of it (an `<updateValue triggerWhen>`) changes a
+    /// response: that answer is submitted then, within the submission, and
+    /// not again here. After a rebuild, whose cells are new, nothing is
+    /// submitted. A submission's follow-up may change a response again
+    /// (`<updateValue triggerWhen="$a.justSubmitted">` changing what `a`
+    /// reads), so the submissions nested in one of the tick's own, at any
+    /// depth, are at most `MAX_FOLLOW_UPS`, as one act's follow-ups are;
+    /// past that an answer stays unsubmitted. The tick's own submissions,
+    /// one per answer it changed, are not counted.
+    fn submit_changed(&mut self, out: &mut TickOutcome) {
+        if out.rebuilt || out.changed.is_empty() {
+            return;
+        }
+        let outer = self.auto_submitted.is_none();
+        self.submit_changed_within(out, outer);
+        if outer {
+            self.auto_submitted = None;
+        }
+    }
+
+    /// `submit_changed`: for the tick's own submissions (`outer`), each
+    /// starts a count of those nested in it; a nested one adds to it.
+    fn submit_changed_within(&mut self, out: &mut TickOutcome, outer: bool) {
+        let changed: HashSet<_> = out.changed.iter().copied().collect();
+        let unsubmitted = |doc: &Self, a: CompIdx| {
+            doc.answer_responses(a).iter().any(|&(live, submitted)| {
+                changed.contains(&live)
+                    && doc.cells[live.index()].to_bits() != doc.cells[submitted.index()].to_bits()
+            })
+        };
+        let answers: Vec<CompIdx> = (0..self.n_components())
+            .map(|i| CompIdx::new(i as u32))
+            .filter(|&a| self.action(a, "submitAnswer").is_some())
+            .filter(|&a| unsubmitted(self, a))
+            .collect();
+        for a in answers {
+            // An earlier submission's follow-ups may have submitted it.
+            if !unsubmitted(self, a) {
+                continue;
+            }
+            if outer {
+                self.auto_submitted = Some(0);
+            } else {
+                let n = self.auto_submitted.unwrap_or(0);
+                if n == MAX_FOLLOW_UPS {
+                    return;
+                }
+                self.auto_submitted = Some(n + 1);
+            }
+            let submitted = self.act(a, "submitAnswer", &[]);
+            out.changed.extend(submitted.changed);
+            out.dropped.extend(submitted.dropped);
+            out.warnings.extend(submitted.warnings);
+            out.follow_ups += submitted.follow_ups;
+            // A submission whose rebuild failed says so, as its own tick
+            // would (#3042).
+            if submitted.rebuild_failure.is_some() {
+                out.rebuild_error = submitted.rebuild_error.clone();
+                out.rebuild_failure = submitted.rebuild_failure.clone();
+            }
+            if submitted.rebuilt {
+                out.rebuilt = true;
+                out.changed.clear();
+                out.rebuild_passes = submitted.rebuild_passes;
+                out.rebuild_error = submitted.rebuild_error;
+                return;
+            }
+        }
+    }
+
+    /// One tick, and its follow-ups (below).
+    fn tick_and_follow_ups(
         &mut self,
         requests: &[Request],
         groups: &[Vec<PointRequest>],
@@ -375,6 +472,46 @@ impl Document {
         out
     }
 
+    /// The input that owns `cell`: the component holding it, or the
+    /// nearest of its ancestors that is an input (a matrix input's box is
+    /// its matrix input's), which a renderer shows a message at.
+    fn input_owning(&self, cell: crate::CellIdx) -> Option<CompIdx> {
+        use crate::components::Needs;
+        let owner =
+            CompIdx::below(self.n_components()).find(|&c| self.comp_cells(c).contains(&cell))?;
+        let mut c = Some(owner);
+        while let Some(k) = c {
+            if matches!(self.component_type(k).def().needs, Some(Needs::Label)) {
+                return Some(k);
+            }
+            c = self.parent(k);
+        }
+        Some(owner)
+    }
+
+    /// A rebuild that failed with `error` as a diagnostic at the input of
+    /// the first of `refused`, the requests it dropped (#3042): a warning
+    /// when the change asked for more than the core builds (the document
+    /// goes on as it was), else an error, which is a core bug.
+    pub(crate) fn rebuild_failure(
+        &self,
+        error: &crate::Error,
+        refused: &[Request],
+    ) -> crate::Diagnostic {
+        let input = refused.iter().find_map(|r| self.input_owning(r.cell));
+        let node = input
+            .map(|c| self.components.dast_node[c.index()])
+            .filter(|n| !n.is_none());
+        let message = format!("A change was refused, and the document was left as it was: {error}");
+        match error {
+            crate::Error::TooLarge(_) => crate::Diagnostic::warning(error.code(), node, message),
+            _ => crate::Diagnostic {
+                message,
+                ..crate::Diagnostic::error(node, error)
+            },
+        }
+    }
+
     /// The inputs `requests` change, each as having acted (ADR 0094, a
     /// student's change of an input is the input's action): the component
     /// owning a requested cell whose value the request changes, or the
@@ -387,7 +524,10 @@ impl Document {
         }
         let mut out = Vec::new();
         for r in requests {
-            let have = self.cells[r.cell.index()];
+            // A cell the document has not is refused by the tick.
+            let Some(&have) = self.cells.get(r.cell.index()) else {
+                continue;
+            };
             if have.to_bits() == r.value.to_bits() || (have.is_nan() && r.value.is_nan()) {
                 continue;
             }
@@ -539,6 +679,7 @@ fn fold(out: &mut TickOutcome, tick: TickOutcome) {
     out.rebuild_passes += tick.rebuild_passes;
     if tick.rebuild_error.is_some() {
         out.rebuild_error = tick.rebuild_error;
+        out.rebuild_failure = tick.rebuild_failure;
     }
     if out.rebuilt || tick.rebuilt {
         out.rebuilt = true;

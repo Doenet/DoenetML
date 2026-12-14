@@ -93,7 +93,7 @@ impl Parsing<'_> {
                     .parse_math(self.ar, t, name_scope, component_type, &mt)
             });
             // The author's math that doesn't parse is a warning, and the
-            // math is the blank (D88 items 1 and 4).
+            // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
             let math = match math {
                 Err(error @ Error::BadMath { .. }) if node != NodeId::NONE => {
                     self.ar.warn(node, error.code(), &error.to_string());

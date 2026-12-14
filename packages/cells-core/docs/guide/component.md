@@ -159,7 +159,7 @@ methods. Rules for planners:
   referent's default prop ([`extend_as`](crate::components::types::extend_as)).
 - A type the core makes or recognizes without a tag says which part it
   plays (`roles: [Root]` on `<document>`, `roles: [ImplicitInput]` on
-  `<mathInput>`, ADR 0038): the root, a refused element's box, an
+  `<mathInput>`, ADR 0038): the root, the error box of a refused element, an
   iteration's index, value and item, a list's point, a case, an answer's
   response and implicit input, a `$ref` child's number or text, an award,
   a when, a choice input's option, and what a function's iterates
@@ -260,8 +260,8 @@ methods. Rules for planners:
   past a tuple's end) is `NO_VALUE` or `Wire::absent()`. `Wire::constant`
   refuses NaN, and a test (`components/mod.rs`) finds any `f64::NAN` a
   component writes.
-- An attribute the planner never looks up is refused: the check boxes any
-  element carrying an attribute nothing read while the document was
+- An attribute the planner never looks up is refused: linking replaces
+  with an error box any element carrying an attribute nothing read while the document was
   planned (`compile/stages/link/unread.rs`, ADR 0021), so an author's attribute never
   does nothing silently. Reading an attribute (`ctx.attr`, `d.attr`) is
   what accepts it; an attribute a renderer reads from the literal

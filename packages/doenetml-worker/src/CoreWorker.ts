@@ -24,6 +24,7 @@ import type {
     NodeList,
 } from "@doenet/doenetml-worker-rust";
 import type { DastRoot } from "@doenet/parser";
+import type { DiagnosticRecord } from "@doenet/utils";
 import type { LocaleData } from "@doenet/i18n";
 import {
     CancelAnimationFrame,
@@ -34,21 +35,32 @@ import {
     RequestSolutionView,
     SendEvent,
     UpdateRenderersCallback,
-} from "@doenet/doenetml-worker-javascript";
-
-import { flatDastFromJS } from "./flatDastFromJS";
-import type { UpdateInstruction } from "./flatDastFromJS";
-import {
+    flatDastFromJS,
     collectInstructionMaps,
     flatDastUpdateFromJS,
     seedInstructionMaps,
     type FlatDastElementUpdateFromJS,
-} from "./flatDastUpdateFromJS";
+    type UpdateInstruction,
+} from "@doenet/doenetml-worker-javascript";
+// The flat DAST's `data.props` (a module augmentation). A re-export, not a
+// bare `import`, so that the declaration files keep it and a package that
+// reads this one's types sees `props` too.
+export type * from "./elementDataProps";
 import { resolvePathImmediatelyToNodeIdx } from "@doenet/debug-hooks";
 import { translateJsCoreActionName } from "./jsCoreActionNames";
 // The WASM is not inlined into this bundle: it is located and fetched at run
 // time. See the loading ladder documented in `./wasmLoading.ts`.
 import { resolveWasmInput } from "./wasmLoading";
+import { DOCUMENT_BUILD_ERROR_NAME } from "./documentBuildError";
+import type {
+    CoreAction,
+    CoreInitializeOptions,
+    CoreType,
+    DocumentStructure,
+    DoenetCoreWorker,
+    GeneratedVariant,
+    ScoreAndStateReport,
+} from "./coreWorkerInterface";
 
 /**
  * The correct type of `FlatDastRoot`. **This should be used instead of
@@ -56,6 +68,10 @@ import { resolveWasmInput } from "./wasmLoading";
  */
 export interface FlatDastRootWithErrors extends Omit<FlatDastRoot, "elements"> {
     elements: (DastError | FlatDastElement)[];
+    /** The document's diagnostics, each with its code, the values that
+     * fill its message in, and its position, for a viewer to render in
+     * `uiLocale`. The cells core sends them; the others do not yet. */
+    diagnostics?: DiagnosticRecord[];
 }
 
 /**
@@ -118,23 +134,7 @@ const RELEASED_INITIALIZATION_DATA_MESSAGE =
     "previous initialization completed. Call setSource again before " +
     "re-initializing.";
 
-/**
- * The `name` given to an error that came from building this document, as
- * opposed to the worker being unwell.
- *
- * The distinction decides whether a retry can possibly help. A worker that died
- * mid-handshake is worth another attempt; a document that cannot be built fails
- * the same way every time, so retrying spends the reader's one retry -- and the
- * handshake's attempts before it -- on something that cannot succeed, then
- * advises a reload that cannot either (#1920).
- *
- * Carried in `name` rather than in a property because that is what survives the
- * worker boundary: Comlink serializes a thrown `Error` as its `message`, `name`
- * and `stack`, and rebuilds it with `Object.assign`, so an extra own property is
- * dropped. (The main-thread-only flag in `coreWorkerBoot`'s `isHandshakeTimeout`
- * does not have this problem, which is why it can use a property.)
- */
-export const DOCUMENT_BUILD_ERROR_NAME = "DoenetDocumentBuildError";
+export { DOCUMENT_BUILD_ERROR_NAME };
 
 /**
  * Read and clear the panic message the Rust hook recorded, if any.
@@ -192,7 +192,7 @@ function throwAsDocumentBuildError(
     throw error;
 }
 
-export class CoreWorker {
+export class CoreWorker implements DoenetCoreWorker {
     doenetCore?: PublicDoenetMLCore;
     javascriptCore?: PublicDoenetMLCoreJavascript;
     wasm_initialized = false;
@@ -215,6 +215,28 @@ export class CoreWorker {
     _initializationDataReleased = false;
     flags_set = false;
     core_type: "rust" | "javascript" = "rust";
+    /**
+     * The attempt `initialize` named, for the JavaScript core's flat-DAST
+     * path (`returnFlatDastFromJS`), which otherwise builds activity `"a"`,
+     * attempt 1, variant 1.
+     */
+    _attempt: Omit<CoreInitializeOptions, "flags" | "localeData"> = {};
+
+    /**
+     * The host's callbacks for the JavaScript core's flat-DAST path
+     * (`setStateReporter`, `setEventSender`, `setSolutionViewRequester`).
+     * The viewer of the 0.7 packages hands its own to
+     * `generateJavascriptDast` instead.
+     */
+    _reporter: ((report: ScoreAndStateReport) => unknown) | undefined;
+    _sendEvent: ((event: unknown) => unknown) | undefined;
+    _requestSolutionView:
+        ((componentIdx: number) => Promise<{ allowView: boolean }>) | undefined;
+    /** What the flat-DAST load of the JavaScript core reported of the
+     * document's variants and structure. */
+    _flatJsLoaded:
+        | { generatedVariant: GeneratedVariant; structure: DocumentStructure }
+        | undefined;
 
     /**
      * Buffer of update batches pushed by the JS core's persistent
@@ -311,8 +333,27 @@ export class CoreWorker {
         }
     }
 
-    setCoreType(core_type: "rust" | "javascript") {
+    setCoreType(core_type: CoreType) {
+        if (core_type === "cells") {
+            throw Error(
+                "The cells core runs in its own worker (cells-worker.js)",
+            );
+        }
         this.core_type = core_type;
+    }
+
+    /**
+     * Set the flags and, when given, the locale, and keep the attempt
+     * (activity, document, attempt number, requested variant) for the
+     * JavaScript core's flat-DAST load. The calls a viewer made before,
+     * `setFlags` and `setLocaleData`, still work on their own.
+     */
+    async initialize({ flags, localeData, ...attempt }: CoreInitializeOptions) {
+        await this.setFlags({ flags });
+        if (localeData) {
+            await this.setLocaleData({ localeData });
+        }
+        this._attempt = attempt;
     }
 
     async setSource(args: { source: string; dast: DastRoot }) {
@@ -674,7 +715,7 @@ export class CoreWorker {
      * variants.
      */
     async returnDast({
-        variantIndex = 1,
+        variantIndex = this._attempt.requestedVariantIndex ?? 1,
     }: { variantIndex?: number } = {}): Promise<FlatDastRootWithErrors> {
         const isProcessingPromise = this.isProcessingPromise;
         let { promise, resolve } = promiseWithResolver();
@@ -781,11 +822,12 @@ export class CoreWorker {
             doenetCore.release_saved_resolver();
         }
 
-        await this.javascriptCore.initializeWorker({
-            activityId: "a",
-            docId: "a",
+        this._flatJsLoaded = undefined;
+        const initialized = await this.javascriptCore.initializeWorker({
+            activityId: this._attempt.activityId ?? "a",
+            docId: this._attempt.docId ?? "a",
             requestedVariantIndex: variantIndex,
-            attemptNumber: 1,
+            attemptNumber: this._attempt.attemptNumber ?? 1,
             normalizedRoot,
             addNodesToResolver,
             replaceIndexResolutionsInResolver,
@@ -832,15 +874,31 @@ export class CoreWorker {
             }
         };
 
-        // No-op stubs for callbacks that aren't needed in non-interactive contexts
-        // (e.g. pretext export). The core requires these to be functions.
-        const reportScoreAndStateCallback = (_args: any) => {};
+        // The host's callbacks where it set them, else no-op stubs (a
+        // non-interactive context, e.g. pretext export): the core requires
+        // these to be functions. A report the core marks `pending` mirrors
+        // what it is still holding back, which a host does not save.
+        const reportScoreAndStateCallback = (args: any) => {
+            if (args?.pending) return;
+            // A `Comlink.proxy` answers with a promise, not awaited here.
+            Promise.resolve(
+                this._reporter?.({ score: args.score, state: args.state }),
+            ).catch((err) =>
+                console.error("the host's state reporter failed", err),
+            );
+        };
         const requestAnimationFrame = (_args: any) => {};
         const cancelAnimationFrame = (_args: any) => {};
         const copyToClipboard = (_args: any) => {};
-        const sendEvent = (_args: any) => {};
-        const requestSolutionView = (_args: any) =>
-            Promise.resolve({ allowView: true });
+        const sendEvent = (event: any) => {
+            Promise.resolve(this._sendEvent?.(event)).catch((err) =>
+                console.error("the host's event sender failed", err),
+            );
+        };
+        const requestSolutionView = (componentIdx: number) =>
+            this._requestSolutionView
+                ? this._requestSolutionView(componentIdx)
+                : Promise.resolve({ allowView: true });
 
         const coreResult = await this.javascriptCore.createCoreGenerateDast(
             args,
@@ -865,6 +923,28 @@ export class CoreWorker {
         }
 
         const documentToRender = coreResult.coreInfo.documentToRender;
+
+        const { activityId, docId } = this._attempt;
+        this._flatJsLoaded = {
+            generatedVariant: {
+                // Plain JSON: a math value in it crosses as its serialized
+                // form, which `serializedComponentsReviver` revives.
+                variantInfo: JSON.parse(
+                    coreResult.coreInfo.generatedVariantString,
+                ),
+                allPossibleVariants: coreResult.coreInfo.allPossibleVariants,
+                activityId,
+                docId,
+            },
+            structure: {
+                activityId,
+                docId,
+                args: {
+                    allPossibleVariants: initialized?.allPossibleVariants,
+                    baseComponentCounts: initialized?.baseComponentCounts,
+                },
+            },
+        };
 
         // Retain the maps that `flatDastUpdateFromJS` needs (element-type lookup
         // for fixups and the `ref` referent lookup), seeded with the document
@@ -1080,7 +1160,25 @@ export class CoreWorker {
         }
     }
 
-    async dispatchAction(action: Action): Promise<ActionResponse> {
+    /**
+     * Carry out a renderer action and return the element updates it caused.
+     * The JavaScript core's go through `dispatchActionJavascriptFlat`, which
+     * collects the updates that core pushes and converts them to flat DAST.
+     */
+    async dispatchAction(action: CoreAction): Promise<ActionResponse> {
+        if (this.core_type === "javascript") {
+            const updates = await this.dispatchActionJavascriptFlat({
+                actionName: action.actionName,
+                componentIdx: action.componentIdx,
+                args: action.args ?? {},
+            });
+            const payload: ActionResponse["payload"] = {};
+            for (const [idx, update] of Object.entries(updates)) {
+                payload[Number(idx)] = { type: "elementUpdate", ...update };
+            }
+            return { payload };
+        }
+
         const isProcessingPromise = this.isProcessingPromise;
         let { promise, resolve } = promiseWithResolver();
         this.isProcessingPromise = promise;
@@ -1094,8 +1192,11 @@ export class CoreWorker {
         // TODO: handle case if dispatchAction is called before returnDast
 
         try {
-            let flat_dast_element_updates =
-                this.doenetCore.dispatch_action(action);
+            // The Rust core's binding types its actions as the few it
+            // carries out; it reports any other as an error.
+            let flat_dast_element_updates = this.doenetCore.dispatch_action(
+                action as Action,
+            );
             return flat_dast_element_updates;
         } catch (err) {
             console.error(err);
@@ -1202,6 +1303,35 @@ export class CoreWorker {
         } else {
             return {};
         }
+    }
+
+    setStateReporter(
+        reporter: ((report: ScoreAndStateReport) => unknown) | null,
+    ) {
+        this._reporter = reporter ?? undefined;
+    }
+
+    setEventSender(send: ((event: unknown) => unknown) | null) {
+        this._sendEvent = send ?? undefined;
+    }
+
+    setSolutionViewRequester(
+        request:
+            ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
+    ) {
+        this._requestSolutionView = request ?? undefined;
+    }
+
+    /** The JavaScript core's, after a flat-DAST load; the Rust core
+     * reports none. */
+    async generatedVariant(): Promise<GeneratedVariant | null> {
+        return this._flatJsLoaded?.generatedVariant ?? null;
+    }
+
+    /** The JavaScript core's, after a flat-DAST load; the Rust core
+     * reports none. */
+    async documentStructure(): Promise<DocumentStructure | null> {
+        return this._flatJsLoaded?.structure ?? null;
     }
 
     // Turn on or off recording of the visibility of document components,

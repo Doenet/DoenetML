@@ -140,7 +140,7 @@ impl SourceReader<'_> {
             .collect()
     }
 
-    /// The items of list of components `e` of template `t` (D46 part 2), in
+    /// The items of list of components `e` of template `t` (LISTS-2.5), in
     /// order: its element and `$ref` children, a list of components among
     /// them flattened into its own (LISTS-2.5).
     pub(in crate::compile) fn list_items(&self, t: TemplateId, e: ElemId) -> Vec<Child> {
@@ -162,7 +162,7 @@ impl SourceReader<'_> {
     }
 
     /// Whether element `e` of template `t` orders components (a `<sort>`
-    /// or `<shuffle>` of them, D46 part 2): its children are elements
+    /// or `<shuffle>` of them, LISTS-2.5): its children are elements
     /// alone, each an object or content, and its type names a
     /// `componentOrder`, which it returns.
     pub(in crate::compile) fn orders_components(
@@ -198,7 +198,7 @@ impl SourceReader<'_> {
     }
 
     /// The type of the items of list of components `e` of template `t`,
-    /// one type for all (D46 part 2): its first element item's.
+    /// one type for all (LISTS-2.5): its first element item's.
     pub(in crate::compile) fn item_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
         self.list_items(t, e).iter().find_map(|c| match c {
             Child::Elem(x) => Some(self.outlined(t).elems[x.index()].component_type),

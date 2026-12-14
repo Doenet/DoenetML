@@ -78,8 +78,8 @@ describe("Samplers and sequences as list components @group4", async () => {
                 pn: "2, 3, 4, 5",
                 pm: "x, x + y, x + 2 y",
                 pl: "b, c, d",
-                // in brackets, a list is its items (D82); outside them a type
-                // mismatch (D81 item 5)
+                // in brackets, a list is its items (LISTS-2.9); outside them a type
+                // mismatch (LISTS-1.7)
                 mathN: "(2, 3, 4, 5)",
                 mathM: "＿ + 1",
                 textL: "b, c, d",

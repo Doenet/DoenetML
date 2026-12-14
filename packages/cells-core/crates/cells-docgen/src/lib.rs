@@ -3,6 +3,10 @@
 //! generator writes plain DoenetML (no prototype-only tags), so the same
 //! documents can be fed to the current core.
 
+// Generated coordinates are rounded to hundredths, so the last bit of
+// `cos` and `sin` never reaches a document.
+#![allow(clippy::disallowed_methods)]
+
 use std::fmt::Write;
 
 /// N free points in one graph. Cells: 2N + 4. No derived cells.
@@ -582,8 +586,8 @@ pub fn from_spec(spec: &str) -> Option<String> {
     })
 }
 
-/// The fixture set: one to three sizes per shape. The smallest size of
-/// each shape is also a golden document.
+/// The fixture set: one to three sizes per shape, for the benchmark.
+/// `tests/load_check_is_sound.rs` checks a small document of each shape.
 pub const DEFAULT_SWEEP: &[&str] = &[
     "points-100",
     "points-1000",

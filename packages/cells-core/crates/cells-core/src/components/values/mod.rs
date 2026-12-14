@@ -40,7 +40,7 @@ pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
 // markup-text group
-/// `<displayDoenetML>`: DoenetML shown as text (ADR 0114).
+/// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
 pub(crate) mod display_doenetml;
 // structure-pages group
 pub(crate) mod feedback_definition;
@@ -115,7 +115,7 @@ macro_rules! value_list {
                 }
                 alternate_names {
                     numValues: numComponents,
-                    // A `<list>`'s count (D46 part 1, item 10).
+                    // A `<list>`'s count (LISTS-1.8).
                     numItems: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
@@ -153,7 +153,7 @@ value_list! {
 value_list! {
     /// `<mathList>`: its entries are expressions, `maths` (`math1`, ...),
     /// each piece of text one a write may change. A `<tupleList>` is one
-    /// (D46 part 1, item 11).
+    /// (LISTS-2.8).
     math_list: "mathList" | "tupleList", maths, math of Math,
     over_value: OverValueMathList,
 }
@@ -289,8 +289,8 @@ fn entry_wire(
 /// Reference `p`, an entry of a value list whose entries are `kind`, when
 /// it names a value of another type (REFERENCES-2.2, ADR 0064 §3): shown as a text
 /// in a text list; a type mix, the missing value with a warning, where a
-/// boolean meets a number or a math (D47) or a number, a math, a text or
-/// a point meets a boolean (D47, D68); in a number list, a text the
+/// boolean meets a number or a math (VALUES-1.4) or a number, a math, a text or
+/// a point meets a boolean (VALUES-1.4); in a number list, a text the
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
@@ -310,7 +310,7 @@ fn fit_entry(
             Some(ctx.type_mix(Some(p), &message))
         }
         // A text is the number it writes, as math reads it, else missing
-        // (REFERENCES-2.2, D69; ADR 0064 §3).
+        // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
             let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
@@ -394,9 +394,9 @@ pub mod number {
         }
         attributes {
             // Read where its children are planned: a boolean in them is 1
-            // or 0, the one place one is (D47).
+            // or 0, the one place one is (VALUES-1.4).
             convertBoolean: On,
-            // Its value when it would be `＿` (D88 item 7).
+            // Its value when it would be `＿` (VALUES-2.5).
             valueOnBlank: Scalar,
         }
         // A click or a focus: what waits on it acts (ADR 0092).

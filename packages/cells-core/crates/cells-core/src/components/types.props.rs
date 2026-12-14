@@ -19,7 +19,7 @@ pub enum PropType {
     /// Any number of entries of this type.
     ListOf(ComponentType),
     /// Given by the element's written attributes and children: a `<sort>`'s
-    /// values by its items, an answer's response by its input (D55).
+    /// values by its items, an answer's response by its input (ANSWERS-1.3).
     ByElement,
     /// A number the core reads, where an author would name something else
     /// (a curve's kind, which the current core reads as a text; a section's
@@ -416,7 +416,7 @@ impl ComponentType {
                 ("hideFutureSections", Is(Boolean)),
             ],
             Label => &[("value", Is(Text))],
-            // markup-text group (ADR 0114).
+            // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
                 ("sonify", Is(Boolean)),
@@ -663,7 +663,7 @@ impl ComponentType {
 
             // Answers and actions.
             Answer => &[
-                // What the answer's input decides (D55).
+                // What the answer's input decides (ANSWERS-1.3).
                 ("response", ByElement),
                 ("correct", ByElement),
                 ("submitted", ByElement),
@@ -696,7 +696,7 @@ impl ComponentType {
                 ("numFeedbacks", Is(Integer)),
             ],
             UpdateValue => &[
-                // The reference it writes, and a value of its type (D54).
+                // The reference it writes, and a value of its type (ACTIONS-1.3).
                 ("target", Code),
                 ("newValue", ByElement),
                 ("targetExpr", Code),
@@ -717,7 +717,7 @@ impl ComponentType {
             BestFitLine => &[("points", ListOf(Point))],
             Line | EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
-                // Its equation (D69).
+                // Its equation (REFERENCES-2.2).
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
@@ -912,7 +912,7 @@ impl ComponentType {
                 ("equationNumber", Is(Integer)),
                 ("equationTag", Is(Text)),
             ],
-            // How many items it holds (D46 part 2).
+            // How many items it holds (LISTS-2.5).
             ItemList => &[("numItems", Is(Integer))],
             // What it counts into, of its `type` (ADR 0078).
             Tally => &[("categories", ByElement)],
@@ -1130,7 +1130,7 @@ impl ComponentType {
 
 impl PropType {
     /// Whether a value of this type is a number (an integer is one): what
-    /// reads a text as the number it writes (REFERENCES-2.2, D69; ADR 0064 §3).
+    /// reads a text as the number it writes (REFERENCES-2.2; ADR 0064 §3).
     pub(crate) fn is_number(self) -> bool {
         matches!(self, Is(t) if super::is_a(t, C::Number))
     }

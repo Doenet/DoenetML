@@ -21,7 +21,7 @@ component! {
         ..anchor
     }
     attributes {
-        // Its value when it would be `＿` or empty (D88 items 7, 10).
+        // Its value when it would be `＿` or empty (VALUES-2.5, VALUES-2.4).
         valueOnBlank: Text,
     }
     // A click or a focus: what waits on it acts (ADR 0092).
@@ -44,7 +44,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let on_blank = Attrs::of(ctx.record()).valueOnBlank;
     let (mut wiring, value) = plan_value(ctx)?;
     let value = match on_blank {
-        // `valueOnBlank` (D88 items 7 and 10): its text when the value
+        // `valueOnBlank` (VALUES-2.5, VALUES-2.4): its text when the value
         // would be `＿` or empty.
         Some(text) => {
             let id = ctx.intern(&text);
@@ -141,7 +141,7 @@ fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Sour
 
 /// Reference `p`, read as `kind`, shown as a text through a hidden port of
 /// `wiring` (REFERENCES-2.2, ADR 0064 §3): a number as shown, a boolean as `true`
-/// or `false` (D68), a math as its expression prints, a point's or a
+/// or `false` (VALUES-1.4), a math as its expression prints, a point's or a
 /// vector's coordinates as the tuple they are, `(1, 2)` (ADR 0064 §2).
 /// `None` for a text, which is itself, and for what has no text.
 pub(crate) fn shown(

@@ -11,8 +11,8 @@ stages), ADR 0032 (plans are typed ports), ADR 0041 (every list is a
 sequence), ADR 0043 (an operator is numeric or symbolic by its operands'
 types) and ADR 0046 (missing is a value of its own). Read against the
 DoenetML principles on Doenet/DoenetML's branch
-`claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5 (D45), REFERENCES-2.2
-(D26, D36, D64, D69), CHOICES-1.5, LISTS-2.5, D46, D47, D54, D55, D58, D68 and
+`claude/wizardly-cray-9tas6j`: TYPES-1.1 and TYPES-2.1 to TYPES-2.5, REFERENCES-2.2
+(REFERENCES-2.2), CHOICES-1.5, LISTS-2.5, VALUES-1.4, ACTIONS-1.3, ANSWERS-1.3 and
 DIAGNOSTICS-2.7.
 
 ## Context
@@ -62,7 +62,7 @@ the cell to decide what the value is.
 
 ### 2. The types
 
-- **A tag.** Every component type is a type, named by its tag. D46's
+- **A tag.** Every component type is a type, named by its tag. LISTS-2.5's
   three kinds are declared on it: a **value** (`math`, `number`,
   `integer`, `text`, `boolean`), an **object** (`point`, `line`,
   `function`, `answer`, an input) or **content** (`p`, `section`, `m`,
@@ -78,9 +78,9 @@ Three things are not types:
 
 - **Written text.** `1 2 3` has no type until the place it sits in reads
   it (§4): numbers in a `<numberList>`, maths in a `<repeat for>`,
-  numbers or texts by detection in a `<sort>` (D45 decision 7).
+  numbers or texts by detection in a `<sort>` (TYPES-2.6).
 - **Missing** (ADR 0046). Every type has the missing value. A reference
-  that names nothing is a missing math (D52).
+  that names nothing is a missing math (TYPES-2.2).
 - **How many entries a math has**, whether it is a number now, whether a
   student can write it. These are refinements.
 
@@ -99,7 +99,7 @@ three relations, declared by the types.
 T is a list of U when T is a U, so `<number>`s and `<math>`s in one list
 are a list of maths.
 
-**stands in as** has two forms (D69):
+**stands in as** has two forms (REFERENCES-2.2):
 
 - A type that **is its value** (an input, an `<angle>`) stands in as its
   value's type and may then convert as that type does:
@@ -115,7 +115,7 @@ A composite the DoenetML guarantees holds one component stands in as it
 other, and text from a boolean; point, vector and coords among each
 other; math from a point, vector or coords, and each of those from a
 math; a list from the matching scalar. A boolean and a number, and a
-text and a boolean, are not a pair (D47, D68).
+text and a boolean, are not a pair (VALUES-1.4).
 
 **The longest chain** from a type to a wanted type is one *stands in
 as*, then one *converts to*, each optional, with *is a* free at either
@@ -131,8 +131,8 @@ it wants, in one of four forms:
 
 - **a type**: a point's `x` wants a number, `hide` a boolean;
 - **the same as another place**: an `<updateValue>`'s `newValue` wants
-  its target's type (D54), an award's content its answer's, which the
-  answer's input decides (D55);
+  its target's type (ACTIONS-1.3), an award's content its answer's, which the
+  answer's input decides (ANSWERS-1.3);
 - **one type across its items**: a `<sort>`, `<shuffle>` or `<tally>`
   wants every item to be one type (LISTS-2.5), by *is a*;
 - **named by a literal attribute**: `type="text"` (TYPES-2.5).
@@ -145,7 +145,7 @@ What a mismatch does is the place's kind, not the pair's:
   nothing can be put there (REFERENCES-2.2, `doenet-e0065`, `e0062`, `e0063`).
 - **A value arriving where another type is wanted** (`<boolean>$n</boolean>`,
   `hide="$n"`, `<math>$b+1</math>`) is the missing value in its place,
-  with a warning: the place is still made (D47, DIAGNOSTICS-2.7,
+  with a warning: the place is still made (VALUES-1.4, DIAGNOSTICS-2.7,
   `doenet-w0203`, `w0204`).
 
 ### 5. A composite's type
@@ -187,13 +187,13 @@ A component definition (`component!`) declares, as data:
   as* and in which form, and what it *converts to*, each conversion with
   its direction;
 - each prop's type, or a function of the element's written attributes
-  and children that gives it (D45 decision 2: a slider's `value` by its
+  and children that gives it (TYPES-2.1: a slider's `value` by its
   `type`, a choice input's `selectedValues` by its choices);
 - for each attribute and each child position, the type it wants (§4).
 
 These declarations are the one table. The typing stage reads it,
 `components::types::export` gives it as data, and the schema and the
-language server read that (D45 decision 2). `EntryKind`, `TextKind`, `PropDef::text`,
+language server read that (TYPES-2.1). `EntryKind`, `TextKind`, `PropDef::text`,
 `ResponseKind`, `reads_as`, `extends_as`, `extend_reads` and
 `input_from_value` are restated in it and removed.
 
@@ -282,7 +282,7 @@ be carried back to them:
   0043), not of a tag.
 - **Number and math as two types with a conversion.** Rejected: a list
   of numbers and maths needs a second "same kind" relation beside the
-  table, which D46 already had to state.
+  table, which LISTS-2.5 already had to state.
 - **Entry count in the type** (`Math[2]`). Rejected: every rule gains a
   known-length and an unknown-length case, and what it would catch is
   DIAGNOSTICS-2.7's error, which a refinement gives.
@@ -329,7 +329,7 @@ The three questions this section held were decided by the user
   is done, from every place whose want is `Want::SameAs`. Two places
   exist for the graph alone: `Place::Owner` (an award's answer) and
   `Place::Inputs` (the one type the inputs written in an element share,
-  through composites, D84 item 8). An answer's content is the same as
+  through composites, ANSWERS-1.2). An answer's content is the same as
   its inputs and an award's the same as its owner's; a literal `type`
   ends a chain (TYPES-2.5), and an attribute that wants a component has its
   referent's type (an `<updateValue>`'s `target`). One pass follows each
@@ -340,7 +340,7 @@ The three questions this section held were decided by the user
   award), naming the chain and the types; the planner's default stands
   in its place. An award decided by a `<when>` takes no type from its
   answer, and an answer with no content of its own is no such place
-  (2026-12-09, D55: what a `<when>` reads is not part of the type), so
+  (2026-12-09, ANSWERS-1.3: what a `<when>` reads is not part of the type), so
   an answer's inputs may be of several types where its whens read them
   (types.md's `$mi = x and $ti = hi`). A place with nothing to take a type from (an answer with
   no input written, which makes its own) is no such chain, and keeps its
@@ -370,7 +370,7 @@ Each step leaves the tests passing.
    without one does not compile; they move into the definitions when the
    flags go (step 5). Tests (`types.test.rs`) hold them to `reads_as`,
    `EntryKind`, `ResponseKind`, `TextKind` and each type's default prop.
-   What the tests found: an `<angle>` is its measure (D69), where today
+   What the tests found: an `<angle>` is its measure (REFERENCES-2.2), where today
    nothing reads it as one; a `<clampNumber>` declares no text; a line
    has no `equation` prop, so it declares no stand-in yet.
    Each prop's type (2026-11-25, `types.props.rs`): every single-cell,
@@ -471,7 +471,7 @@ Each step leaves the tests passing.
    one, a choice's branches joined, an interface name over every
    branch), lists and tuples (`AuthorType`, `fit`); an extend of a group
    of one is of its component. An answer's type follows its input
-   (2026-11-30, D55): with no `type`, an answer whose inputs are all of
+   (2026-11-30, ANSWERS-1.3): with no `type`, an answer whose inputs are all of
    one kind compares that kind (`answer_inputs_kind`), so a
    `<textInput>`'s answer is a text answer, where it was refused. An
    extend of a reactive choice whose cases each hold one component of
@@ -487,7 +487,7 @@ Each step leaves the tests passing.
    (2026-12-08): a `$ti` there naming the answer's `<textInput>` is the
    answer's submitted text (`Settled::text_reads`), so its credit changes
    on submit alone; the condition is a text condition, as the
-   principles' D68 decision 3 has a `<when>` compare a text: `=` or `!=`,
+   principles' VALUES-1.4 has a `<when>` compare a text: `=` or `!=`,
    joined by `and`, `or`, `not` and parentheses, split on the text as
    written so a literal keeps its spelling, the other clauses planned as
    any condition (2026-12-09). A `<textInput>` beside other inputs in an

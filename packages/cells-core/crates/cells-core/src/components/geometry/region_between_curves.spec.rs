@@ -19,7 +19,7 @@ spec! {
                  "s.boundaryValues" = (0, 1),
                  // Its functions sampled from the lesser end on, for a
                  // renderer to shade between.
-                 "r.samples1" = (-3.0f64).sin(), "r.samples2" = (-3.0f64).cos() }
+                 "r.samples1" = crate::fmath::sin(-3.0), "r.samples2" = crate::fmath::cos(-3.0) }
     }
 
     case "a point constrained to it" {

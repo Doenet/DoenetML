@@ -62,8 +62,10 @@ struct Planning<'a> {
     clones: Clones,
     /// What each answer response planned reads of its input, by template
     /// and element: whether it is blank decides whether anything was
-    /// entered (D88 item 2).
+    /// entered (ANSWERS-1.9).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
+    /// What the host set at load that planning reads.
+    host: crate::compile::HostSettings,
 }
 
 /// Plan every element and every `$ref` child outlining found (`work`),
@@ -77,6 +79,7 @@ pub(in crate::compile) fn plan<'a>(
     ar: Arenas,
     boxes: Boxes<'a>,
     work: Outline,
+    host: crate::compile::HostSettings,
 ) -> (Vec<Tables>, Arenas, Boxes<'a>, Planned) {
     let Outline {
         to_plan,
@@ -87,6 +90,7 @@ pub(in crate::compile) fn plan<'a>(
     } = work;
     let mut planning = Planning::new(rd, parsed, tables, ar, boxes, reads);
     planning.clones = clones;
+    planning.host = host;
     crate::trace::span("plan all").run(|| planning.plan_all(to_plan, macros));
     // A coordinate read of a math holding its entries reads them (the math
     // entries plan, step 2).
@@ -139,6 +143,7 @@ impl<'a> Planning<'a> {
             },
             clones: Clones::default(),
             response_kinds: Vec::new(),
+            host: Default::default(),
         }
     }
 
@@ -246,6 +251,16 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether `node` is the document's root element: the `<document>`
+    /// the parser wraps the source in.
+    fn is_root_node(&self, node: NodeId) -> bool {
+        let d = self.rd.dast;
+        d.children(crate::dast::Dast::ROOT)
+            .iter()
+            .find(|&&n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == "document")
+            == Some(&node)
+    }
+
     /// Plans element `e`, and what holds it beside its plans, or the error
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -260,6 +275,16 @@ impl<'a> Planning<'a> {
 
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
+        // A document has one root, the `<document>` around everything;
+        // another inside it would be a root with a parent, which nothing
+        // after planning can stand for.
+        let node = self.rd.own_row(t, e).node;
+        if component_type.plays(Role::Root) && !node.is_none() && !self.is_root_node(node) {
+            return Err(Error::Banned(format!(
+                "<{}> inside another element: a document has one, around everything",
+                component_type.tag()
+            )));
+        }
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
         if component_type.def().machinery == Some(Machinery::OverIterations) {

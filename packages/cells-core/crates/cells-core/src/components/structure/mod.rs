@@ -26,7 +26,7 @@ pub(crate) mod sample_multivariate_random_number;
 pub(crate) mod repeat_for_typed_sequence;
 
 // markup-text group
-/// `<lorem>`: placeholder text (ADR 0114).
+/// `<lorem>`: placeholder text (ADR 0119).
 pub(crate) mod lorem;
 
 /// The spec of `repeat_for_sequence`, an inline module below, so its spec

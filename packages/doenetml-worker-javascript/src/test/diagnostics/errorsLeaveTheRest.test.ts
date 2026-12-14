@@ -272,7 +272,7 @@ describe(
 );
 
 /**
- * D79, #2716, #2717 (#2738 item 8): a name after an index (`$r[1].aw`)
+ * NAMES-1.7, #2716, #2717 (#2738 item 8): a name after an index (`$r[1].aw`)
  * names the tag in that iteration, so the tag it names is a definition,
  * used where it is referenced, not a misplaced tag.
  */

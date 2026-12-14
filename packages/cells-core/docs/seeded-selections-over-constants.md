@@ -418,7 +418,7 @@ first.
 The JavaScript core's `determineNumberOfUniqueVariants` gives up on any
 non-literal `numToSelect`, `exclude` or sequence bound; the principles
 alignment already records that unique-variant enumeration is best-effort
-here (D17). The evaluator of question 3 makes it exact when every pick's
+here (CHOICES-2.10). The evaluator of question 3 makes it exact when every pick's
 domain is a document constant and enumerable by finite expansion when a
 pick depends on other picks; nothing here needs it, but nothing closes it.
 
@@ -436,7 +436,7 @@ pick depends on other picks; nothing here needs it, but nothing closes it.
 | `build/signature.rs` | `Domain::OptionsBy(hash)`; a draw leaf hashed by stable key |
 | `diagnostics` | codes for a non-constant parameter (with the input that reaches it), an unstable reference, a domain that may be empty |
 | ADR 0009 (the ban), ADR 0014 (where the draw check lives), ADR 0028 (the pick's row; the deferred pool evaluation), `GLOSSARY.md` (*Load-time choice*, *Constant*), `ARCHITECTURE.md` ("A document loads") | text |
-| `tests/every_count.rs`, `tests/diagnostics.rs`, `tests/constants.rs` | a document with reference-parameterized selects at every seed and count; the diagnostics equal at every seed for a domain that is empty at some draw; no pick changes after the golden request script (already implied by `a_full_recompute_changes_no_constant`) |
+| `tests/load_check_is_sound.rs`, `tests/diagnostics.rs`, `tests/constants.rs` | a document with reference-parameterized selects at every seed and count; the diagnostics equal at every seed for a domain that is empty at some draw; no pick changes after the golden request script (already implied by `a_full_recompute_changes_no_constant`) |
 
 ## A staging that keeps each step honest
 

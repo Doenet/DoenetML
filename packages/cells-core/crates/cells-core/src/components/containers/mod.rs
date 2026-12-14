@@ -385,7 +385,7 @@ mod legend_spec;
 
 // markup-text group
 
-/// `<annotation>`: a node of a graph's annotations (ADR 0114).
+/// `<annotation>`: a node of a graph's annotations (ADR 0119).
 pub(crate) mod annotation;
 
 containers! {
@@ -398,7 +398,7 @@ containers! {
     };
 
     /// `<annotations>`: a graph's annotations for screen readers, each an
-    /// `<annotation>`; nothing is drawn (ADR 0114).
+    /// `<annotation>`; nothing is drawn (ADR 0119).
     annotations: ["annotations"] {
         renders: Never,
     };

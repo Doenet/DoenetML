@@ -1,5 +1,5 @@
 //! `<displayDoenetML>`: DoenetML shown as text, its definition and its
-//! planner (ADR 0114).
+//! planner (ADR 0119).
 
 use crate::compile::api::*;
 use crate::components::define::*;

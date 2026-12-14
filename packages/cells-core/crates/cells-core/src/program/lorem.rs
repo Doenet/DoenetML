@@ -1,4 +1,4 @@
-//! Placeholder text (`<lorem>`, ADR 0114): a word, a sentence or a
+//! Placeholder text (`<lorem>`, ADR 0119): a word, a sentence or a
 //! paragraph of lorem ipsum, made as the current core's `lorem-ipsum`
 //! package makes them, from its 62 words.
 //!

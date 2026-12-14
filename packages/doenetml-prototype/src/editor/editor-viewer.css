@@ -21,6 +21,9 @@
         .editor-panel-footer {
             @apply flex items-center bg-slate-300 border-t border-slate-500 gap-2 p-2;
         }
+        .editor-diagnostics {
+            @apply max-h-40 overflow-auto border-t border-slate-500 bg-slate-50 p-2 text-sm;
+        }
     }
 
     .icon-button {

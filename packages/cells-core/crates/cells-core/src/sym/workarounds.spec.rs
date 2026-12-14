@@ -2,6 +2,7 @@
 //! rather than the lowering (which shares `Func` with `evaluate_f64`).
 
 use super::*;
+use crate::fmath;
 use crate::sym::Engine;
 
 /// `text`'s value, parsed and evaluated by the engine with its
@@ -24,7 +25,7 @@ fn a_signed_exponent_is_grouped() {
     assert_eq!(regroup_powers("2^-1"), "2^((-1))");
     assert_eq!(value("2^-1"), 0.5);
     assert_eq!(value("2^ - 2 + 1"), 1.25);
-    assert!((value_at("e^-x^2", 2.0) - (-4f64).exp()).abs() < 1e-15);
+    assert!((value_at("e^-x^2", 2.0) - fmath::exp(-4f64)).abs() < 1e-15);
     assert_eq!(value("2^(-1)"), 0.5);
 }
 
@@ -62,4 +63,40 @@ fn infinities_and_poles_have_values() {
     assert!(value("log(y)").is_nan());
     assert!(value("log(-1)").is_nan());
     assert!(value("0^0").is_nan());
+}
+
+// The rewrite recurses once per exponent of a chain and per bracket in an
+// exponent: past the depth math is read at it leaves the rest as written,
+// on a 1 MB stack, wasm32's.
+#[test]
+fn a_chain_of_powers_too_deep_is_left_as_written() {
+    std::thread::Builder::new()
+        .stack_size(1 << 20)
+        .spawn(|| {
+            for text in [
+                vec!["2"; 100_000].join("^"),
+                format!("{}2{}", "2^(".repeat(100_000), ")".repeat(100_000)),
+                format!("2^{}1", "-".repeat(100_000)),
+            ] {
+                let out = regroup_powers(&text);
+                assert!(out.len() >= text.len());
+            }
+            // Within the depth, a chain is regrouped as before.
+            assert_eq!(regroup_powers("2^3^2"), "2^(3^(2))");
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+// A bracket in an exponent is rewritten once, not once more per bracket
+// around it: 2^(2^(...)) sixty deep took time doubling with each.
+#[test]
+fn nested_exponents_are_rewritten_in_linear_time() {
+    let text = format!("{}x{}", "2^(".repeat(60), ")".repeat(60));
+    let start = std::time::Instant::now();
+    assert_eq!(regroup_powers(&text), text);
+    assert!(start.elapsed().as_secs() < 5);
+    assert_eq!(regroup_powers("2^(3^-1)"), "2^(3^((-1)))");
+    assert_eq!(regroup_powers("2^ (x)"), "2^ (x)");
 }

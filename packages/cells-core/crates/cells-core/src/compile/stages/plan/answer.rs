@@ -73,7 +73,7 @@ impl<'a> Planning<'a> {
                 // The boolean a boolean answer compares with (ADR 0077).
                 ty if boolean_answer && ty.plays(Role::BooleanValue) => {}
                 // Content, or a group, holding inputs: its inputs the
-                // answer's (D84 item 8).
+                // answer's (ANSWERS-1.2).
                 // Content written as a value (ADR 0113).
                 _ if self.rd.is_answer_value_child(t, k) => {}
                 other => match self.rd.inputs_inside(t, k) {
@@ -133,7 +133,7 @@ impl<'a> Planning<'a> {
         // How its math is read (ADR 0098), refused here when not a literal.
         self.rd.answer_math_read(el)?;
         // A `<textInput>` beside other inputs is read only by `<when>`s,
-        // which compare its submitted text (D68 decision 3): an award with
+        // which compare its submitted text (VALUES-1.4): an award with
         // content compares the answer's math response.
         let whens_only = !awards.is_empty()
             && awards.iter().all(|&a| {
@@ -292,7 +292,7 @@ impl<'a> Planning<'a> {
             reads.push(self.plan_award(t, e, el, form, &mut responses)?);
         }
         // The inputs written in it its awards read none of, a response
-        // each too, after those (D84 item 8).
+        // each too, after those (ANSWERS-1.2).
         let read = responses.len();
         self.plan_written_responses(t, e, &mut responses);
         self.plan_iteration_responses(t, e);
@@ -393,6 +393,12 @@ impl<'a> Planning<'a> {
             )?),
             None => None,
         };
+        // Under the host's cap (#2498).
+        let max = crate::components::containers::check_work::capped_max(
+            wiring,
+            max,
+            self.host.max_num_attempts,
+        );
         // Whether it was ever submitted.
         let ever = wiring.hidden(Source::op(
             OpSpec::Lt,
@@ -472,11 +478,11 @@ impl<'a> Planning<'a> {
             }
             Kind::Other => Source::own(ports.responseHasBeenSubmitted),
         };
-        // An answer with nothing entered earns no credit (D88 item 2):
+        // An answer with nothing entered earns no credit (ANSWERS-1.9):
         // every response it reads wholly blank, or never submitted. Its
         // awards still hold or not, so their feedback shows.
         let responded_port = wiring.hidden(responded);
-        // With `matchBlanks`, nothing entered may match (D88 item 2): no
+        // With `matchBlanks`, nothing entered may match (ANSWERS-1.9): no
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
@@ -491,7 +497,7 @@ impl<'a> Planning<'a> {
                     .find(|&&(tr, er, _)| tr == t && er == r)
                     .map(|&(_, _, k)| k);
                 let one = match kind {
-                    // A text: entered when not empty (D88 item 10).
+                    // A text: entered when not empty (VALUES-2.4).
                     Some(ResponseKind::Text(_)) => {
                         let sub = wiring.hidden(Source::alias(Arg::Elem(
                             r,
@@ -850,7 +856,7 @@ impl<'a> Planning<'a> {
                     credit,
                     weight,
                     // Nothing chosen submits an empty list, its first
-                    // entry missing: nothing entered (D88 item 2).
+                    // entry missing: nothing entered (ANSWERS-1.9).
                     kind: Kind::Choice,
                     entered_by: Vec::new(),
                     own: true,
@@ -1626,7 +1632,7 @@ impl<'a> Planning<'a> {
 
     /// Each response outlining made in answer `e` of template `t` that is
     /// not planned yet (one for an input written in it that its awards
-    /// read none of, D84 item 8): its input's live value, and the copy a
+    /// read none of, ANSWERS-1.2): its input's live value, and the copy a
     /// submit takes.
     fn plan_written_responses(
         &mut self,
@@ -1656,7 +1662,7 @@ impl<'a> Planning<'a> {
     }
 
     /// The responses answer `e` of template `t` owns in the iterations of
-    /// a `<repeat>` in it, one per input of its body (D84 item 8): each
+    /// a `<repeat>` in it, one per input of its body (ANSWERS-1.2): each
     /// that iteration's input's live value, and the copy a submit takes.
     fn plan_iteration_responses(&mut self, t: TemplateId, e: ElemId) {
         let mine: Vec<(TemplateId, ElemId, ElemId)> =
@@ -1735,7 +1741,7 @@ impl<'a> Planning<'a> {
                 Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![submitted_port]),
             )
         } else if matches!(response, ResponseKind::Text(_)) {
-            // A `<textInput>`'s submitted text (D68 decision 3).
+            // A `<textInput>`'s submitted text (VALUES-1.4).
             (
                 Source::Leaf(Leaf::GivenText(None)),
                 Source::own(submitted_port),
@@ -2058,7 +2064,7 @@ struct Formed {
     /// What its submitted response is, for whether it is blank.
     kind: Kind,
     /// The responses whose submitted values decide whether anything was
-    /// entered (D88 item 2), when its awards' `<when>`s read them; with
+    /// entered (ANSWERS-1.9), when its awards' `<when>`s read them; with
     /// `own`, its own submitted response too. Neither: no guard (its
     /// `<when>`s read no input, or read values it records, never blank).
     entered_by: Vec<ElemId>,

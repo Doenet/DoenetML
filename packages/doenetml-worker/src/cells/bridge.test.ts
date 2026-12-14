@@ -4,7 +4,7 @@
  * and that every cell a contract reads is an output (`CellsBridge.strict`,
  * on under vitest).
  */
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
@@ -392,7 +392,7 @@ describe("missing values", () => {
         const root = bridge.flatDast();
         const props = (name: string) =>
             byName(root, name).map((e) => (e.data as any).props);
-        // VALUES-1.2, D40: missing is the blank; NaN stays for 0/0 (ADR 0046).
+        // VALUES-1.2, VALUES-2.3: missing is the blank; NaN stays for 0/0 (ADR 0046).
         // The last list's entries are drawn one by one (ADR 0041).
         expect(props("number").map((p) => p.text)).toEqual([
             "＿",
@@ -403,7 +403,7 @@ describe("missing values", () => {
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
         // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (D37, D40).
+        // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toEqual(["＿", false]);
         // A lowered math (ADR 0005) shows the blank in its expression.
         expect(props("math").map((p) => p.latex)).toEqual([
@@ -765,6 +765,29 @@ describe("renderer actions", () => {
                 componentIdx: text.data.id,
             }),
         ).toThrow(/no renderer action text.explode/);
+    });
+
+    it("warns on an action for no element (a rebuild removed it), and throws on one only when asked to be strict", async () => {
+        const bridge = await load(`<text>a</text>`);
+        bridge.flatDast();
+        const action = {
+            component: "text",
+            actionName: "updateValue",
+            componentIdx: 99999,
+        };
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            expect(CellsBridge.strict).toBe(true);
+            expect(bridge.dispatch(action)).toEqual({ payload: {} });
+            expect(warn).toHaveBeenCalledWith(
+                expect.stringMatching(/no element 99999/),
+            );
+        } finally {
+            warn.mockRestore();
+        }
+        expect(() => bridge.dispatch(action, { strict: true })).toThrow(
+            /no element 99999/,
+        );
     });
 
     it("shows a case's children when it becomes active", async () => {
@@ -2622,7 +2645,7 @@ describe("a cascade (ADR 0062)", () => {
     });
 });
 
-describe("a list over a math value (ADR 0063, D81)", () => {
+describe("a list over a math value (ADR 0063, LISTS-1.7)", () => {
     it("draws a list input's items as entries, and a list prop an entry per entry", async () => {
         const bridge = await load(`<mathInput name="mi" list prefill="1, x, 3"/>
 <p><list>$mi</list></p>
@@ -2639,7 +2662,7 @@ describe("a list over a math value (ADR 0063, D81)", () => {
             );
         };
         // A `<mathInput list>`'s value is a list, whose items a list takes
-        // (D81 item 3), rebuilt as their count changes.
+        // (LISTS-1.7), rebuilt as their count changes.
         expect(drawn()).toEqual([["1", "x", "3"], ["1 + x + 3"]]);
         expect(byName(root, "point")).toHaveLength(2);
         const [mi] = byName(root, "mathInput");
@@ -2742,7 +2765,7 @@ describe("images and videos", () => {
     });
 });
 
-describe("a sort or shuffle of components (D46 part 2)", () => {
+describe("a sort or shuffle of components (LISTS-2.5)", () => {
     it("draws its components in its order", async () => {
         const bridge = await load(`<graph name="g"><sort sortByProp="slope">
 <line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/>
@@ -2758,7 +2781,7 @@ describe("a sort or shuffle of components (D46 part 2)", () => {
     });
 });
 
-describe("a sort of a list of components given by reference (D46 part 2)", () => {
+describe("a sort of a list of components given by reference (LISTS-2.5)", () => {
     it("draws the list's items in its order", async () => {
         const bridge =
             await load(`<graph name="g"><list name="l"><line name="steep" through="(0,0) (1,3)"/><line name="flat" through="(0,0) (1,1)"/></list>
