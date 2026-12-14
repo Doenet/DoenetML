@@ -312,6 +312,33 @@ describe("score reports", () => {
         expect(expected).toBeCloseTo(2 / 3);
         expect(submitted.score).toBeCloseTo(expected);
     });
+
+    it("lists the answers' credits, and numbers their events, in document order", async () => {
+        // What the repeat makes comes after the written answer in the
+        // core's table, and before it in the document.
+        const worker = await start(`<repeatForSequence length="2">
+    <answer><award><when>false</when></award></answer>
+</repeatForSequence>
+<answer name="last"><award><when>true</when></award></answer>`);
+        const reports: CellsScoreAndState[] = [];
+        const events: CellsEvent[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.submitAllAnswers();
+        expect(reports[reports.length - 1].answerCredits).toEqual([0, 0, 1]);
+        const last = events
+            .map((e) => ({
+                object: JSON.parse(e.object),
+                result: JSON.parse(e.result),
+            }))
+            .find((e) => e.object.rootName === "last");
+        expect(last).toMatchObject({
+            object: { answerNumber: 3 },
+            result: { creditAchieved: 1 },
+        });
+    });
 });
 
 describe("the host's readOnly flag", () => {

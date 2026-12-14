@@ -445,8 +445,6 @@ export class CellsBridge {
         return this._idByComponent.get(c) ?? -1;
     }
 
-    /** The document's credit and each answer's, in document order: their
-     * `creditAchieved` props. */
     /**
      * Every component and the value of each of its props, for a developer
      * (#2948): a number as itself, text as its string, math as its LaTeX,
@@ -496,19 +494,48 @@ export class CellsBridge {
         return out;
     }
 
+    /**
+     * The document's answers, in document order: a depth-first walk of the
+     * tree from the root. The table's order is not the document's: what a
+     * `<repeat>`, a `<select>` or a `<conditionalContent>` makes is added to
+     * the table after the elements written in the source. An answer the
+     * walk does not reach comes last, in the table's order.
+     */
+    answers(): number[] {
+        const t = this.table;
+        t.sync();
+        const out: number[] = [];
+        const seen = new Set<number>();
+        const stack = [t.root()];
+        while (stack.length > 0) {
+            const c = stack.pop()!;
+            if (seen.has(c)) continue;
+            seen.add(c);
+            if (t.componentType(c) === "answer") out.push(c);
+            const children = t.children(c);
+            for (let i = children.length - 1; i >= 0; i--) {
+                const child = children[i];
+                if ("component" in child) stack.push(child.component);
+            }
+        }
+        for (let c = 0; c < t.length; c++) {
+            if (!seen.has(c) && t.componentType(c) === "answer") out.push(c);
+        }
+        return out;
+    }
+
+    /** The document's credit and each answer's, in document order
+     * (`answers`): their `creditAchieved` props. */
     credits(): { score: number; answerCredits: number[] } {
         this.table.sync();
         const credit = (c: number) => {
             const cells = this.core.prop_cells(c, "creditAchieved");
             return cells.length > 0 ? this.table.value(cells[0]) : 0;
         };
-        const answerCredits: number[] = [];
-        for (let c = 0; c < this.table.length; c++) {
-            if (this.table.componentType(c) === "answer") {
-                answerCredits.push(credit(c));
-            }
-        }
-        return { score: credit(this.table.root()), answerCredits };
+        return {
+            score: credit(this.table.root()),
+            answerCredits: this.answers().map(credit),
+        };
     }
 
     /** Submit every answer, one tick each. */

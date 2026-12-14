@@ -98,11 +98,10 @@ export function submittedEvents(
     before: Map<number, number>,
 ): EventBody[] {
     const after = submissionCounts(bridge);
-    const answers = [...after.keys()].sort((a, b) => a - b);
     const out: EventBody[] = [];
-    for (const [i, c] of answers.entries()) {
-        const n = after.get(c)!;
-        if (n <= (before.get(c) ?? 0)) continue;
+    for (const [i, c] of bridge.answers().entries()) {
+        const n = after.get(c);
+        if (n === undefined || n <= (before.get(c) ?? 0)) continue;
         out.push(submittedEvent(bridge, c, i + 1, n));
     }
     return out;
