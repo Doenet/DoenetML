@@ -1103,14 +1103,13 @@ describe("a failed rebuild, shown where the change was made", () => {
         ).toBe(false);
     });
 
-    // The tick after a failure takes its box away before it re-reads the
-    // table. If that tick rebuilt, the table still views the arrays the
-    // core freed, and their memory may hold anything, a parent cycle
-    // included: once, after a refused rebuild, the next one grew the wasm
-    // memory and the walk up from the box's component spun forever. The
-    // box's element is found while the failure is recorded, and a walk up
-    // ends.
-    it("takes the box away when the table it was found in has gone stale", async () => {
+    // The tick after a failure takes its error box away before it re-reads the
+    // table. If that tick rebuilt, the table still views the arrays the core
+    // freed, and their memory may hold anything, a parent cycle included:
+    // once, after a refused rebuild, the next one grew the wasm memory and the
+    // walk up from the error box's component spun forever. The error box's
+    // element is found while the failure is recorded, and a walk up ends.
+    it("takes the error box away when the table it was found in has gone stale", async () => {
         const worker = await start(SOURCE);
         await worker.initialize({ flags: FLAGS });
         const root = await worker.returnDast();
@@ -1125,14 +1124,14 @@ describe("a failed rebuild, shown where the change was made", () => {
                 args: { value },
             });
         const refused = await set(3000);
-        const box = (
+        const errorBox = (
             Object.values(refused.payload).find(
                 (u: any) => u.newFlatDastElement?.type === "error",
             ) as any
         ).newFlatDastElement;
 
-        // While the next tick takes the box away, the stale table's parents
-        // lead to a component no element stands for, which is its own
+        // While the next tick takes the error box away, the stale table's
+        // parents lead to a component no element stands for, which is its own
         // parent.
         const bridge = (worker as any)._cells.bridge;
         const { table } = bridge;
@@ -1153,7 +1152,7 @@ describe("a failed rebuild, shown where the change was made", () => {
             (u: any) => u.newChildren,
         ) as any;
         expect(after.newChildren.map((c: any) => c.id)).not.toContain(
-            box.data.id,
+            errorBox.data.id,
         );
     });
 });

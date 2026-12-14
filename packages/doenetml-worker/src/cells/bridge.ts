@@ -610,7 +610,7 @@ export class CellsBridge {
     rebuildFailure: {
         diagnostic: Diagnostic;
         at: number;
-        /** The element whose children show the box, found while `at`
+        /** The element whose children show the error box, found while `at`
          * named a component of the current table. */
         owner: number | null;
     } | null = null;
@@ -622,10 +622,10 @@ export class CellsBridge {
      */
     _setRebuildFailure(d: Diagnostic | null): number[] {
         const owners: number[] = [];
-        // The box's element as it was found, not walked for again: if this
-        // tick rebuilt, every component is renumbered and the table, until
-        // it is reloaded below, views the arrays the core freed, which may
-        // hold anything, a parent cycle included.
+        // The error box's element as it was found, not walked for again: if
+        // this tick rebuilt, every component is renumbered and the table,
+        // until it is reloaded below, views the arrays the core freed, which
+        // may hold anything, a parent cycle included.
         if (this.rebuildFailure?.owner != null) {
             owners.push(this.rebuildFailure.owner);
         }
