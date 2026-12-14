@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { principle } from "../principles/principle";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     movePoint,
     submitAnswer,
@@ -165,6 +168,7 @@ async function setup(doenetML: string) {
 
     return {
         core: async () => core,
+        doenetML,
         texts,
         typeOf,
         move,
@@ -690,7 +694,7 @@ describe("A reference written as a tag of a composite is decided when the docume
                 type: "error",
                 line: 14,
                 message:
-                    "A `<mathList>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<mathList>$mixed</mathList>`.",
+                    "A `<list>` can be made from `$mixed` only when what it holds is all of one type, and it holds `<math>`, `<text>`. To read them all as one list, write `<list>$mixed</list>`.",
             },
         ]);
         expect(await d.texts(["p6"])).eqls({ p6: "1, t" });
@@ -1303,7 +1307,13 @@ describe("What still changes at run time, without changing what the component is
             const { warnings, infos } = getDiagnosticsByType(
                 (await d.core()) as any,
             );
-            expect([...warnings, ...infos].map((x: any) => x.code)).eqls([]);
+            // the deprecation of each typed list tag written is checked apart
+            expect(
+                besideTypedListTagDeprecations(
+                    [...warnings, ...infos],
+                    d.doenetML,
+                ).map((x: any) => x.code),
+            ).eqls([]);
         },
     );
 

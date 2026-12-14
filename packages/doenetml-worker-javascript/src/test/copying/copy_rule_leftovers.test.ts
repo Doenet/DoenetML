@@ -472,10 +472,11 @@ describe(
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c2" copy="$pl"><vector>(3,4)</vector></pointList>
 `);
-                // as `<list type="vector"><point/></list>` written alone, the point
-                // is read as a `<vector>` (LISTS-2.8), so the copy adds it after
-                // its source's entries
-                expect(d.diagnostics()).eqls([]);
+                // as `<vectorList><point/></vectorList>` written alone, the point is
+                // an invalid child, so the copy keeps its source's entries
+                expect(d.diagnostics()).eqls([
+                    "doenet-w0107: Invalid children for `<vectorList>`: Found invalid children: `<point>`",
+                ]);
                 expect(
                     (await d.stateValue("c", "vectors")).map((v: any) =>
                         v.map((x: any) => x.tree),
@@ -483,7 +484,6 @@ describe(
                 ).eqls([
                     [1, 2],
                     [5, 6],
-                    [3, 4],
                 ]);
                 // a `<pointList>` takes a `<vector>` (as its displacement), as alone
                 expect(
@@ -554,7 +554,6 @@ describe(
 <mathList name="c3" copy="$ml">$other</mathList>
 <pointList name="pl">(1,2)</pointList>
 <pointList name="c4" copy="$pl"><sequence from="3" length="1"/></pointList>
-<pointList name="w4">$pl <sequence from="3" length="1"/></pointList>
 `);
                 expect(await d.stateValue("c", "numbers")).eqls([
                     1, 2, 3, 4, 7,
@@ -565,18 +564,14 @@ describe(
                 expect(
                     (await d.stateValue("c3", "maths")).map((m: any) => m.tree),
                 ).eqls([1, 2, 8, 9]);
-                // a list of points reads a sequence as `<point>` does, a blank
-                // with its warning (LISTS-2.8), after its source's entries, as
-                // the list holding a reference to the source does
-                const points = async (name: string) =>
-                    (await d.stateValue(name, "pointCoords")).map(
-                        (v: any) => v.tree,
-                    );
-                expect(await points("c4")).eqls([["vector", 1, 2], "＿"]);
-                expect(await points("c4")).eqls(await points("w4"));
+                // a `<pointList>` takes no number: it is left out
+                expect(
+                    (await d.stateValue("c4", "points")).map((v: any) =>
+                        v.map((x: any) => x.tree),
+                    ),
+                ).eqls([[1, 2]]);
                 expect(d.diagnostics()).eqls([
-                    "doenet-w0203: This `<sequence>` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.",
-                    "doenet-w0203: This `<sequence>` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write it in brackets.",
+                    "doenet-w0107: Invalid children for `<pointList>`: Found invalid children: `<sequence>`",
                 ]);
             },
         );

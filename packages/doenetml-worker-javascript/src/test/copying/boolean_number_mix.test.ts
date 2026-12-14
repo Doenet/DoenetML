@@ -194,9 +194,7 @@ describe("Booleans and numbers kept apart @group2", () => {
             }
             expect((await sv("t1")).hidden).eq(false);
             expect((await sv("t2")).hidden).eq(false);
-            // a `<booleanList>` is a `<list type="boolean">`, which reads `$n`
-            // as `<boolean>$n</boolean>` does (LISTS-2.8): `false`
-            expect((await sv("pbl")).text).eq("false, true");
+            expect((await sv("pbl")).text).eq("＿, true");
             expect((await sv("a")).value).eq(false);
             // a comparison decides a boolean from a number
             expect((await sv("c1")).value).eq(true);
