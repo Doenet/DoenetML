@@ -6,8 +6,8 @@ Part of the [DoenetML principles](README.md). `PROPERTIES-1.n` are Tier 1, autho
 `PROPERTIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/properties.json](cases/properties.json), run on the JavaScript
-core and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, `[…]` for an input's value and `＿` for a blank. A diagnostic is given by its level and
+core and the cells core. A result reads "shows" for what the rendered document shows, `[…]` for an
+input's value and `＿` for a blank. A diagnostic is given by its level and
 the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 ---
@@ -87,7 +87,7 @@ that names nothing is.
 | `<vector name="v" head="(3,4)" tail="(1,1)"/><p>$v.head.xs</p>` | shows `(2, 3) 3, 4` |
 | `<point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/><p>$Q.x.latex</p>` | shows `(2 x, 2) [2 x] 2 x`; typing `3y` into `mi` shows `(3 y, 2) [3 y] 3 y` |
 | `<graph><line name="l" through="(1,2) (3,4)"/></graph><mathInput name="mi" bindValueTo="$l.points[1].xs[1]"/><p>$l.points[1].coords</p>` | shows `[graph] [1] (1, 2)`; typing `3` into `mi` shows `[graph] [3] (3, 2)` |
-| `<point name="Q">(1,2)</point><p>$Q.x.bogus</p>` | error at `$Q.x.bogus`: shows `(1, 2)`, then a box |
+| `<point name="Q">(1,2)</point><p>$Q.x.bogus</p>` | error at `$Q.x.bogus`: shows `(1, 2)`, then an error box |
 
 **Exceptions.**
 - After a list, a name is the list's own, so `$l.points.x` names nothing: LISTS-2.3.
