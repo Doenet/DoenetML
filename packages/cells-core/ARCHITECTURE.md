@@ -130,6 +130,29 @@ Code that more than one stage uses is either in `read/` (the readers:
 | share | `stages/share.rs` | Merges equal computations into one cell |
 | check | `stages/check.rs` | Finds every error over the template graph, and each port's attributes |
 
+The driver (`compile::compile`) lints once and then makes attempts. An
+attempt runs outline through share (`Compiler::compile`), and then the
+check. Up to linking, an element that fails is replaced by an error box in
+place, within the attempt, because nothing has been made from its plan
+yet. When a later stage or the check fails on an element, the driver
+records that element's node and starts a new attempt from outlining, with
+that node replaced by an error box (`plan_and_check`, ADR 0050, decision
+4). A failure that names no node ends the compile with an error.
+
+```mermaid
+flowchart LR
+    dast[Dast] --> lint
+    lint --> outline
+    subgraph attempt["one attempt: Compiler::compile"]
+        outline --> parse --> plan --> link --> seal --> share
+    end
+    share --> check
+    check -->|passes| compiled[Compiled]
+    attempt -->|"a stage after link<br/>fails on an element"| retry["replace that element<br/>with an error box"]
+    check -->|"fails on an element"| retry
+    retry -->|"next attempt"| outline
+```
+
 **Lint** (`stages/lint.rs`) makes one walk over the DAST for the rules
 that need nothing else, such as the accessibility rules. It looks up
 attributes with `Dast::attr_peek`, which does not record the attribute
@@ -287,6 +310,34 @@ A build turns the compile into cells and instructions for one particular
 structure: a particular iteration count for every repeat, and a
 particular draw for every select. It has three steps.
 
+A template is compiled once, and stamped once per scope. For example, a
+document with a repeat `r` has two templates. A build at an iteration
+count of 3 stamps the document's template into scope 0, and the repeat's
+body into one scope per iteration. A point `p` in the body becomes three
+components, `$r[1].p`, `$r[2].p` and `$r[3].p`, each with its own slots:
+
+```mermaid
+flowchart LR
+    subgraph compiled["Compile: once per load"]
+        T0["template: the document<br/>(contains repeat r)"]
+        T1["template: r's body<br/>(contains point p)"]
+        T0 -.->|"r's body"| T1
+    end
+    subgraph built["Build: at count 3"]
+        S0["scope 0: the document"]
+        S1["scope of r[1]: p"]
+        S2["scope of r[2]: p"]
+        S3["scope of r[3]: p"]
+        S0 --> S1
+        S0 --> S2
+        S0 --> S3
+    end
+    T0 -->|"stamped once"| S0
+    T1 -->|"stamped per iteration"| S1
+    T1 --> S2
+    T1 --> S3
+```
+
 **Expand** (`build/expand/`) stamps each template into components once
 per *scope* (the document, and each iteration of each repeat), and
 resolves references to slots. Its working state is its `Builder`. What it
@@ -368,6 +419,27 @@ Emit also makes the constants (ADR 0028):
 
 #### What a build reads
 
+A load compiles once and then builds until the structure settles
+(`settle` in `document/load.rs`). After each build, the document computes
+every derived cell. If some repeat's `count` cell then disagrees with the
+iteration count that build used, the next pass builds again at the new
+counts, carrying this pass's essential values. The structural depth that
+the check found bounds the number of passes; a structure that has not
+settled by then is a bug in the core (`Error::Unchecked`). A rebuild runs
+the same loop, starting from the counts that the count cells hold when
+the tick changes them.
+
+```mermaid
+flowchart TD
+    compile["compile once"] --> build
+    build["build at the current counts:<br/>expand → define → emit"] --> schedule["schedule_built"]
+    schedule --> compute["compute every derived cell"]
+    compute --> settled{"does every repeat's count cell<br/>hold the count this build used?"}
+    settled -->|yes| doc["Document"]
+    settled -->|"no: read the new counts"| build
+    settled -->|"no, and no passes left"| err["Error::Unchecked"]
+```
+
 A build learns the document's structure from the counts it was asked to
 build (`Counts`) and from the session's seed. These decide how many
 iterations each repeat has, and so which iteration or item an index
@@ -430,6 +502,58 @@ The `Document` is the API that the wasm binding and the tests use.
 A tick handles a request: it snaps, inverts, writes essential cells,
 recomputes what is downstream, and reports a `TickOutcome`. See [A user
 drags a point](docs/guide/what_happens_when.md#a-user-drags-a-point).
+
+```mermaid
+flowchart TD
+    req["Request or PointRequest"] --> accept{"interactive, not refused,<br/>a value the cell can hold?"}
+    accept -->|no| dropped["dropped"]
+    accept -->|yes| snap["snap: sticky groups"]
+    snap --> invert["invert down to essential cells"]
+    invert -->|"undefined, or reaches only constants"| dropped
+    invert --> write["write the essential cells<br/>and mark them touched"]
+    write --> recompute["recompute: Full or DirtyClosure"]
+    recompute --> settled{"structure settled?"}
+    settled -->|yes| outcome["TickOutcome"]
+    settled -->|"no: a count changed"| rebuild["Document::rebuild"]
+    rebuild -->|succeeds| outcome
+    rebuild -->|"fails: undo the writes,<br/>drop every request"| outcome
+```
+
+A request on a cell that is not interactive, on a cell whose request the
+refuse analysis rejects, with an infinite value the cell does not accept,
+or with a value the cell cannot hold is dropped before inversion
+(`Document::tick`, `document/request.rs`). After the tick, any follow-up
+ticks run: a button pressed by the document, such as a `triggerWhen`
+(`Document::tick_and_follow`, ADR 0042).
+
+### The worker and the bridge
+
+The core runs in a web worker of its own (`cells-worker.js`, ADR 0020).
+The prototype's renderer talks to the worker through Comlink. The bridge
+(`packages/doenetml-worker/src/cells/`) translates between the renderer's
+vocabulary and the core's: it turns the component table into the flat
+DAST that the renderer draws, turns each renderer action into requests or
+an action, and turns the cells a tick changed into updates for the
+elements that read them. After a rebuild, it recomputes every element.
+
+```mermaid
+sequenceDiagram
+    participant R as Renderer (main thread)
+    participant W as Worker (worker.ts, session.ts)
+    participant B as CellsBridge (bridge.ts, actions.ts)
+    participant C as Core (cells-wasm)
+    R->>W: setSource(dast), then returnDast()
+    W->>B: loadCellsDocument(dast)
+    B->>C: new Core(DAST as JSON, seed)
+    C-->>B: component table, cells, diagnostics, error boxes
+    B-->>R: the flat DAST of every element
+    R->>W: dispatchAction(renderer action)
+    Note over W: dropped if a newer move<br/>of the same kind arrived
+    W->>B: dispatch(action)
+    B->>C: request, request_points, submit or trigger
+    C-->>B: the changed cells, and whether it rebuilt
+    B-->>R: updates for the elements that read a changed cell
+```
 
 ## The main types
 
