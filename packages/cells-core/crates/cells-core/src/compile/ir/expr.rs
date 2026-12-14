@@ -2,6 +2,12 @@
 //! plan ids (slots, once a build stamps it). It decides whether a math is
 //! numeric and lowers it to operators, and gives geometry its linear
 //! coefficients. It is not used at tick time.
+//!
+//! The text is parsed by the symbolic engine and lowered into the arena
+//! ([`super::lower`], ADR 0115). The tokenizer here only splits text where
+//! the compile needs its structure before a parse (a point list's items,
+//! an equation's sides, a condition's operands) and finds where its
+//! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
 use crate::sym::{Shape, Tree};
@@ -42,10 +48,11 @@ pub(crate) enum Expr<L> {
     /// entries, constant math text only the engine reads (a relation, `4 <
     /// x <= 5`; `Reader::parse_math_text`).
     Shape(Vec<ExprId>),
-    /// Math text only the symbolic engine reads (ADR 0083): text the
-    /// compile's parser does not (`\frac{x}{z}` read as LaTeX, `x^()`,
-    /// a relation `4 < x <= 5`), over these reference leaves. Always
-    /// symbolic; the engine reads the text.
+    /// Math text only the symbolic engine reads (ADR 0083, ADR 0115): what
+    /// the arena has no node for (a relation `4 < x <= 5`, logic, a call
+    /// to a function the lowering does not know) or the compile does not
+    /// lower (`\frac{x}{z}` read as LaTeX, `x^()`), over these reference
+    /// leaves and free symbols. Always symbolic; the engine reads the text.
     Written(Vec<ExprId>),
 }
 
@@ -288,7 +295,7 @@ impl Func {
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
             Func::Sqrt => x.sqrt(),
-            Func::Cbrt => x.cbrt(),
+            Func::Cbrt => crate::fmath::cbrt(x),
             Func::Abs => x.abs(),
             Func::Sign => {
                 if x > 0.0 {
@@ -300,30 +307,30 @@ impl Func {
                 }
             }
             Func::Ceil => x.ceil(),
-            Func::Exp => x.exp(),
-            Func::Ln => x.ln(),
-            Func::Log10 => x.log10(),
-            Func::Sin => x.sin(),
-            Func::Cos => x.cos(),
-            Func::Tan => x.tan(),
-            Func::Sec => 1.0 / x.cos(),
-            Func::Csc => 1.0 / x.sin(),
-            Func::Cot => 1.0 / x.tan(),
-            Func::Asin => x.asin(),
-            Func::Acos => x.acos(),
-            Func::Atan => x.atan(),
-            Func::Asec => (1.0 / x).acos(),
-            Func::Acsc => (1.0 / x).asin(),
-            Func::Acot => (1.0 / x).atan(),
-            Func::Sinh => x.sinh(),
-            Func::Cosh => x.cosh(),
-            Func::Tanh => x.tanh(),
-            Func::Sech => 1.0 / x.cosh(),
-            Func::Csch => 1.0 / x.sinh(),
-            Func::Coth => 1.0 / x.tanh(),
-            Func::Asinh => x.asinh(),
-            Func::Acosh => x.acosh(),
-            Func::Atanh => x.atanh(),
+            Func::Exp => crate::fmath::exp(x),
+            Func::Ln => crate::fmath::ln(x),
+            Func::Log10 => crate::fmath::log10(x),
+            Func::Sin => crate::fmath::sin(x),
+            Func::Cos => crate::fmath::cos(x),
+            Func::Tan => crate::fmath::tan(x),
+            Func::Sec => 1.0 / crate::fmath::cos(x),
+            Func::Csc => 1.0 / crate::fmath::sin(x),
+            Func::Cot => 1.0 / crate::fmath::tan(x),
+            Func::Asin => crate::fmath::asin(x),
+            Func::Acos => crate::fmath::acos(x),
+            Func::Atan => crate::fmath::atan(x),
+            Func::Asec => crate::fmath::acos(1.0 / x),
+            Func::Acsc => crate::fmath::asin(1.0 / x),
+            Func::Acot => crate::fmath::atan(1.0 / x),
+            Func::Sinh => crate::fmath::sinh(x),
+            Func::Cosh => crate::fmath::cosh(x),
+            Func::Tanh => crate::fmath::tanh(x),
+            Func::Sech => 1.0 / crate::fmath::cosh(x),
+            Func::Csch => 1.0 / crate::fmath::sinh(x),
+            Func::Coth => 1.0 / crate::fmath::tanh(x),
+            Func::Asinh => crate::fmath::asinh(x),
+            Func::Acosh => crate::fmath::acosh(x),
+            Func::Atanh => crate::fmath::atanh(x),
         }
     }
 }
@@ -628,6 +635,9 @@ pub(crate) fn number_as_math(text: &str) -> Option<f64> {
 /// Tokenize one run of text. Identifiers are maximal letter runs (`pi` is a
 /// constant, `x`, `ab` are symbols); numbers are decimal literals.
 pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
+    if let Some(word) = crate::sym::engine::reserved_leaf(text) {
+        return Err(crate::sym::engine::reserved_leaf_reason(word));
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
     while i < chars.len() {
@@ -675,7 +685,7 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
                 '=' => Token::Eq,
                 '[' | '{' | '⟨' => Token::Open(c),
                 '\u{221e}' => Token::Ident("infinity".into()),
-                // Set relations, read only by conditions (D89).
+                // Set relations, read only by conditions (ANSWERS-1.6).
                 '∈' => Token::Ident("elementof".into()),
                 '∉' => Token::Ident("notelementof".into()),
                 '∋' => Token::Ident("containselement".into()),
@@ -693,193 +703,55 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
     Ok(())
 }
 
-/// Recursive-descent parser over tokens: `+ - * / ^`, unary minus,
-/// parentheses, juxtaposition as multiplication (`3x`, `2(x+1)`), and calls
-/// to the functions in [`Func`] (a function name not followed by `(` is a
-/// symbol).
-pub(crate) struct Parser<'a> {
-    toks: &'a [Token],
-    pos: usize,
-    arena: &'a mut Arena<RefId>,
+/// Math tokens spelled as text the engine parses: a cell leaf by its leaf
+/// name, `pi` by name, a call's parenthesis glued to its name and an
+/// operator's characters to each other.
+pub(crate) fn spelled(toks: &[Token]) -> String {
+    let mut text = String::new();
+    for (k, tok) in toks.iter().enumerate() {
+        let before = k.checked_sub(1).map(|j| &toks[j]);
+        // A call's parenthesis, and an operator of two characters (`**`,
+        // `<=`), stay glued.
+        let glued = matches!(
+            (before, tok),
+            (Some(Token::Ident(_)), Token::LParen) | (Some(Token::Op(_)), Token::Op(_))
+        );
+        if k > 0 && !glued {
+            text.push(' ');
+        }
+        match tok {
+            Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
+            Token::Num(v) => text.push_str(&format!("{v}")),
+            Token::Ident(name) => text.push_str(name),
+            Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
+            Token::Op(c) => text.push(*c),
+            Token::LParen => text.push('('),
+            Token::RParen => text.push(')'),
+            Token::Comma => text.push(','),
+            Token::Eq => text.push('='),
+            Token::Open(c) | Token::Close(c) => text.push(*c),
+            // Only a `<math>`'s own text holds one (ADR 0083), which is
+            // never spelled from its tokens.
+            Token::Opaque(_) => text.push('\u{ff3f}'),
+        }
+    }
+    text
 }
 
-impl<'a> Parser<'a> {
-    pub(crate) fn parse(toks: &'a [Token], arena: &'a mut Arena<RefId>) -> Result<ExprId, String> {
-        // No text at all (`<math/>`, an `<answer>` with only an input): the
-        // blank expression, a symbol the engine spells `＿`.
-        if toks.is_empty() {
-            return Ok(arena.push(Expr::Sym("\u{ff3f}".into())));
-        }
-        if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
-            return Err(reason.clone());
-        }
-        let mut p = Parser {
-            toks,
-            pos: 0,
-            arena,
-        };
-        let id = p.entries()?;
-        if p.pos != p.toks.len() {
-            return Err(format!("unexpected token {:?}", p.toks[p.pos]));
-        }
-        Ok(id)
-    }
+/// Why math text longer than the core walks is refused: a sum, a product
+/// or a juxtaposition of more than `limit` terms at one level (ADR 0115).
+/// An author's error no other reading of the text recovers from.
+pub(crate) fn too_deep(limit: usize) -> String {
+    format!(
+        "it chains more than {limit} terms (of one sum or product) or nests them \
+         deeper than math is read; split it into smaller maths"
+    )
+}
 
-    fn peek(&self) -> Option<&Token> {
-        self.toks.get(self.pos)
-    }
-
-    /// Expressions separated by commas: one alone, or a value with
-    /// entries.
-    fn entries(&mut self) -> Result<ExprId, String> {
-        let first = self.expr()?;
-        if self.peek() != Some(&Token::Comma) {
-            return Ok(first);
-        }
-        let mut xs = vec![first];
-        while self.peek() == Some(&Token::Comma) {
-            self.pos += 1;
-            xs.push(self.expr()?);
-        }
-        Ok(self.arena.push(Expr::Shape(xs)))
-    }
-
-    fn expr(&mut self) -> Result<ExprId, String> {
-        let mut lhs = self.term()?;
-        while let Some(Token::Op(c @ ('+' | '-'))) = self.peek() {
-            let c = *c;
-            self.pos += 1;
-            let rhs = self.term()?;
-            lhs = self.arena.push(if c == '+' {
-                Expr::Add(lhs, rhs)
-            } else {
-                Expr::Sub(lhs, rhs)
-            });
-        }
-        Ok(lhs)
-    }
-
-    fn term(&mut self) -> Result<ExprId, String> {
-        let mut lhs = self.unary()?;
-        loop {
-            match self.peek() {
-                Some(Token::Op(c @ ('*' | '/'))) => {
-                    let c = *c;
-                    self.pos += 1;
-                    let rhs = self.unary()?;
-                    lhs = self.arena.push(if c == '*' {
-                        Expr::Mul(lhs, rhs)
-                    } else {
-                        Expr::Div(lhs, rhs)
-                    });
-                }
-                // Juxtaposition: a factor directly followed by another.
-                Some(
-                    Token::Num(_)
-                    | Token::Ident(_)
-                    | Token::Cell(_)
-                    | Token::LParen
-                    | Token::Open(_),
-                ) => {
-                    let rhs = self.power()?;
-                    lhs = self.arena.push(Expr::Mul(lhs, rhs));
-                }
-                _ => return Ok(lhs),
-            }
-        }
-    }
-
-    fn unary(&mut self) -> Result<ExprId, String> {
-        if let Some(Token::Op('-')) = self.peek() {
-            self.pos += 1;
-            let e = self.unary()?;
-            return Ok(self.arena.push(Expr::Neg(e)));
-        }
-        if let Some(Token::Op('+')) = self.peek() {
-            self.pos += 1;
-            return self.unary();
-        }
-        self.power()
-    }
-
-    fn power(&mut self) -> Result<ExprId, String> {
-        let base = self.atom()?;
-        if let Some(Token::Op('^')) = self.peek() {
-            self.pos += 1;
-            let exp = self.unary()?;
-            return Ok(self.arena.push(Expr::Pow(base, exp)));
-        }
-        Ok(base)
-    }
-
-    fn atom(&mut self) -> Result<ExprId, String> {
-        let t = self
-            .peek()
-            .cloned()
-            .ok_or_else(|| "unexpected end of expression".to_string())?;
-        self.pos += 1;
-        Ok(match t {
-            Token::Num(v) => self.arena.push(Expr::Num(v)),
-            Token::Ident(s) => match Func::named(&s) {
-                Some(f) if self.peek() == Some(&Token::LParen) => {
-                    self.pos += 1;
-                    self.call(f, &s)?
-                }
-                _ => self.arena.push(Expr::Sym(s)),
-            },
-            Token::Cell(c) => self.arena.push(Expr::Cell(c)),
-            // `(e)` is `e`; any other bracket pair, or entries separated by
-            // commas, is a value with entries, which the engine reads.
-            open @ (Token::LParen | Token::Open(_)) => {
-                let e = self.entries()?;
-                let close = match self.peek() {
-                    Some(t) if t.closes() => t.clone(),
-                    _ => return Err("missing ')'".into()),
-                };
-                self.pos += 1;
-                let shaped = matches!(self.arena.get(e), Expr::Shape(_));
-                if (open == Token::LParen && close == Token::RParen) || shaped {
-                    e
-                } else {
-                    self.arena.push(Expr::Shape(vec![e]))
-                }
-            }
-            other => return Err(format!("unexpected token {other:?}")),
-        })
-    }
-
-    /// A call's arguments, after its `(`.
-    fn call(&mut self, f: Func, name: &str) -> Result<ExprId, String> {
-        let mut args = vec![self.expr()?];
-        loop {
-            match self.peek() {
-                Some(Token::Comma) => {
-                    self.pos += 1;
-                    args.push(self.expr()?);
-                }
-                Some(Token::RParen) => {
-                    self.pos += 1;
-                    break;
-                }
-                _ => return Err(format!("missing ')' after {name}(")),
-            }
-        }
-        if !f.takes(args.len()) {
-            return Err(format!("{name} does not take {} arguments", args.len()));
-        }
-        if f == Func::Clamp {
-            let bound = |e: ExprId| match self.arena.get(e) {
-                Expr::Num(v) if !v.is_nan() => Some(*v),
-                _ => None,
-            };
-            match (bound(args[1]), bound(args[2])) {
-                (Some(lo), Some(hi)) if lo <= hi => {}
-                (Some(_), Some(_)) => return Err("clamp's lower bound is above its upper".into()),
-                _ => return Err("clamp's bounds must be numbers".into()),
-            }
-        }
-        Ok(self.arena.push(Expr::Call(f, args)))
-    }
+/// Whether `reason` refuses text for its depth: [`too_deep`]'s, or the
+/// engine's for nesting past its limit (ADR 0115).
+pub(crate) fn is_too_deep(reason: &str) -> bool {
+    reason == too_deep(crate::limits::MAX_MATH_DEPTH) || reason.contains("too deeply nested")
 }
 
 /// Split tokens at every `sep` that sits outside brackets.

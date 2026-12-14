@@ -103,7 +103,7 @@ export default class Chart extends BlockComponent {
     }
 
     static componentType = "chart";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
 
     static componentDocs = {

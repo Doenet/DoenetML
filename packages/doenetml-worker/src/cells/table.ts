@@ -106,7 +106,10 @@ export class CellsTable {
      * read, in JavaScript alone; that the core moved its arrays is checked
      * by `sync`. */
     get cols(): Columns {
-        if (this._cols.cells.buffer !== this.memory.buffer) {
+        // A grown memory detaches the old buffer, whose length is then 0:
+        // cheaper to ask than `memory.buffer`, which a drag of 10,000
+        // elements asked a million times a tick (#2931).
+        if (this._cols.cells.buffer.byteLength === 0) {
             this._cols = this._view();
         }
         return this._cols;
@@ -133,7 +136,12 @@ export class CellsTable {
      * are stable, so the decoded strings stay. */
     reload() {
         this._cols = this._view();
+        this.settingsChains.clear();
     }
+
+    /** Each component's display-settings chain (`settingsChain` in
+     * `contracts.ts`), which only a rebuild changes. */
+    settingsChains = new Map<number, number[]>();
 
     get length(): number {
         return this.cols.componentType.length;
@@ -165,6 +173,12 @@ export class CellsTable {
         return r === NONE ? null : r;
     }
 
+    /** The name `c` was given (`name="…"`), or null. */
+    name(c: number): string | null {
+        const n = this.cols.name[c];
+        return n === NONE ? null : this.string(n);
+    }
+
     node(c: number): number {
         return this.cols.node[c];
     }
@@ -189,6 +203,11 @@ export class CellsTable {
         const { componentType, propBase, propCells } = this.cols;
         const i = this._propIndex[componentType[c]].get(name);
         return i === undefined ? undefined : propCells[propBase[c] + i];
+    }
+
+    /** The names of the props of `c`'s type, in its table's order. */
+    propNames(c: number): string[] {
+        return [...this._propIndex[this.cols.componentType[c]].keys()];
     }
 
     /** The cells of `c`'s list prop (a polygon's vertices, ADR 0016): two

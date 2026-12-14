@@ -4,6 +4,7 @@
 //! structural count (ADR 0091): a change rebuilds it, keeping the size
 //! given.
 
+use crate::fmath;
 use crate::spec;
 use std::f64::consts::PI;
 
@@ -46,12 +47,12 @@ spec! {
 
     case "a pentagon of a given side about a center" {
         doenet r#"<graph><regularPolygon name="p" numSides="5" sideLength="2" center="(4,2)"/></graph>"#;
-        expect { "p[1].coords" = (4.0 + 1.0 / (PI / 5.0).sin(), 2), "p.sideLength" = 2 }
+        expect { "p[1].coords" = (4.0 + 1.0 / fmath::sin(PI / 5.0), 2), "p.sideLength" = 2 }
     }
 
     case "a hexagon of a given inradius" {
         doenet r#"<graph><regularPolygon name="p" numVertices="6" inRadius="3" center="(-2,5)"/></graph>"#;
-        expect { "p[1].coords" = (-2.0 + 3.0 / (PI / 6.0).cos(), 5), "p.inradius" = 3 }
+        expect { "p[1].coords" = (-2.0 + 3.0 / fmath::cos(PI / 6.0), 5), "p.inradius" = 3 }
     }
 
     case "a center and a vertex; the sizes are not used" {
@@ -154,6 +155,6 @@ spec! {
         request { "g3.q[1].coords" = (2, 0) }
         expect { "p[2].coords" = (0, 2), "q.circumradius" = 2 }
         request { "n.value" = 5 }
-        expect { "g3.q.numVertices" = 5, "q[5].coords" = (2.0 * (0.4 * PI).cos(), -2.0 * (0.4 * PI).sin()) }
+        expect { "g3.q.numVertices" = 5, "q[5].coords" = (2.0 * fmath::cos(0.4 * PI), -2.0 * fmath::sin(0.4 * PI)) }
     }
 }

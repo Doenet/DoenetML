@@ -324,7 +324,15 @@ impl<'a> Planning<'a> {
         // draw (ADR 0056).
         let seed = copy == CopyKind::CopyWithState;
         if let Some(r) = referent.filter(|_| copy != CopyKind::Copy) {
-            for (&id, &port) in wiring.given() {
+            // In port order, not the map's: the shares are planned in the
+            // order pushed.
+            let mut given: Vec<(GivenId, Port)> = wiring
+                .given()
+                .iter()
+                .map(|(&id, &port)| (id, port))
+                .collect();
+            given.sort_by_key(|&(_, port)| port);
+            for (id, port) in given {
                 let own = match id {
                     GivenId::Attr(a, _) => {
                         own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name()))
@@ -356,7 +364,7 @@ impl<'a> Planning<'a> {
                     .find(|a| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(a.name())));
                 let own = (on.children && has_children) || own_attr.is_some();
                 // A copy with state keeps the draw: what would draw again
-                // is an error (D33).
+                // is an error (COPIES-1.3).
                 if seed && own {
                     let referent = self.ar.ref_display(self.rd.dast, extend.expect("a copy"));
                     return Err(match own_attr {
@@ -777,7 +785,7 @@ mod tests {
     fn a_flag_is_the_elements_else_its_referents_else_the_default() {
         let mut doc = load(document([
             // A flag bound to a boolean (one bound to a number is a type
-            // mix, D47).
+            // mix, VALUES-1.4).
             el("booleanInput").name("v").attr("prefill", "true"),
             el("testShape").name("plain"),
             el("testShape").name("s").flag("hide"),

@@ -69,6 +69,14 @@ impl SourceReader<'_> {
         for (i, &n) in nodes.iter().enumerate() {
             match d.kind(n) {
                 NodeKind::Text => {
+                    // A word spelled as a reference's leaf is refused even
+                    // in text only the engine reads (`Token::Opaque`).
+                    if let Some(word) = crate::sym::engine::reserved_leaf(d.str(n)) {
+                        return Err(Error::BadMath {
+                            text: spell_math(d, &nodes[..=i]),
+                            reason: crate::sym::engine::reserved_leaf_reason(word),
+                        });
+                    }
                     let mut run = Vec::new();
                     match expr::tokenize(d.str(n), &mut run) {
                         Ok(()) => toks.append(&mut run),
@@ -178,7 +186,7 @@ impl SourceReader<'_> {
             // pass refuses one in math lowered to numbers, which would read
             // its string id (`check_leaves`).
             // A boolean read as a number is a type mix, unless a
-            // condition or `convertBoolean` reads it (D47).
+            // condition or `convertBoolean` reads it (VALUES-1.4).
             let p = if !ar.booleans_in_math
                 && self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean)
             {
@@ -498,6 +506,13 @@ impl SourceReader<'_> {
             opts: opts.clone().map(Box::new),
         };
         let parsed = self.parse_tokens(ar, &toks, mt.src());
+        // Text too deep to parse is not handed to the engine, whose walks
+        // recurse as deep.
+        if let Err(Error::BadMath { reason, .. }) = &parsed
+            && expr::is_too_deep(reason)
+        {
+            return parsed;
+        }
         let id = match parsed {
             // Text read with options other than the default is the
             // engine's to read, but for a number as written (ADR 0083).
@@ -702,14 +717,21 @@ impl SourceReader<'_> {
         src: MathSrc<'_>,
     ) -> Result<ExprId> {
         let _s = crate::trace::tally("parse");
-        Parser::parse(toks, &mut ar.arena).map_err(|reason| Error::BadMath {
-            text: src.text(self.dast),
-            reason,
+        crate::compile::ir::lower::parse(toks, &mut ar.arena).map_err(|reason| {
+            let mut text = src.text(self.dast);
+            // Text too deep to read is long: its start says which it is.
+            if expr::is_too_deep(&reason)
+                && let Some((cut, _)) = text.char_indices().nth(40)
+            {
+                text.truncate(cut);
+                text.push('…');
+            }
+            Error::BadMath { text, reason }
         })
     }
 }
 
-/// The warning for boolean `$display` read as a number (D47).
+/// The warning for boolean `$display` read as a number (VALUES-1.4).
 pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
     let w = written(display);
     let ask = if display.starts_with('<') {
@@ -721,7 +743,7 @@ pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
 }
 
 /// The warning for `$display`, a value of another type, read as true or
-/// false (D47, D68), suggesting the comparison meant.
+/// false (VALUES-1.4), suggesting the comparison meant.
 pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> String {
     let w = written(display);
     let (what, test) = match kind {
@@ -739,35 +761,6 @@ fn written(display: &str) -> String {
     } else {
         format!("${display}")
     }
-}
-
-/// Math tokens spelled as text the engine parses: a cell leaf by its leaf
-/// name, `pi` by name, a call's parenthesis glued to its name.
-pub(in crate::compile) fn spelled(toks: &[Token]) -> String {
-    let mut text = String::new();
-    for (k, tok) in toks.iter().enumerate() {
-        let glued = matches!(tok, Token::LParen)
-            && matches!(k.checked_sub(1).map(|j| &toks[j]), Some(Token::Ident(_)));
-        if k > 0 && !glued {
-            text.push(' ');
-        }
-        match tok {
-            Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
-            Token::Num(v) => text.push_str(&format!("{v}")),
-            Token::Ident(name) => text.push_str(name),
-            Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
-            Token::Op(c) => text.push(*c),
-            Token::LParen => text.push('('),
-            Token::RParen => text.push(')'),
-            Token::Comma => text.push(','),
-            Token::Eq => text.push('='),
-            Token::Open(c) | Token::Close(c) => text.push(*c),
-            // Only a `<math>`'s own text holds one (ADR 0083), which is
-            // never spelled from its tokens.
-            Token::Opaque(_) => text.push('\u{ff3f}'),
-        }
-    }
-    text
 }
 
 /// The names math text binds ([`Arenas::formula_binds`]).

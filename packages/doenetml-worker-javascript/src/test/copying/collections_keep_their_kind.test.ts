@@ -9,10 +9,9 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A tag made from a collection keeps the collection's kind (LISTS-1.3, D64),
- * a tag that makes its own content is made only from its own kind (D48
- * decision 2), and what an index into a `<conditionalContent>` or an
- * iteration holds is type-checked at load (REFERENCES-2.2, D36). Each is decided when
+ * A tag made from a collection keeps the collection's kind (LISTS-1.3, REFERENCES-2.2),
+ * a tag that makes its own content is made only from its own kind (COPIES-2.4), and what an index into a `<conditionalContent>` or an
+ * iteration holds is type-checked at load (REFERENCES-2.2). Each is decided when
  * the document loads, so it is the same live and after a reload (DIAGNOSTICS-2.6,
  * DIAGNOSTICS-1.1).
  */
@@ -83,7 +82,7 @@ async function load(doenetML: string) {
 
 const repeat = `<repeat name="r" for="1 2" valueName="v"><math>$v</math></repeat>`;
 
-describe("A <group> made from a collection is an error at load (D64, #2649) @group4", () => {
+describe("A <group> made from a collection is an error at load (REFERENCES-2.2, #2649) @group4", () => {
     const collections: [string, string, string][] = [
         ["a repeat", repeat, "repeat"],
         [
@@ -454,7 +453,7 @@ describe("A <group> made from one component that isn't a composite is an error a
 
     // Left as they were: another composite, a property, and a reference
     // that names nothing or an error, each reported by its own message if at
-    // all. (An item of a `<collect>` is one component, `e0065`, D77 item 2.)
+    // all. (An item of a `<collect>` is one component, `e0065`, REFERENCES-2.2.)
     const unchanged: [string, string, string[]][] = [
         [
             "a module",
@@ -490,7 +489,7 @@ describe("A <group> made from one component that isn't a composite is an error a
     }
 
     it(
-        "a group made from a group with children written inside is unchanged (D71)",
+        "a group made from a group with children written inside is unchanged (REFERENCES-1.9)",
         { tags: ["internal"] },
         async () => {
             const d = await load(
@@ -573,7 +572,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             "math",
         ],
         // an index into a `<collect>`, `<sort>` or `<shuffle>` picks one
-        // component (D77 item 2)
+        // component (REFERENCES-2.2)
         [
             "an entry of a collect",
             `<group name="h" hide><math>3</math><math>1</math></group><collect name="c" componentType="math" from="$h"/>`,
@@ -609,7 +608,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
             "one",
             "p",
         ],
-        // named as the `<list>` that holds them (D46 part 1 item 3)
+        // named as the `<list>` that holds them (LISTS-1.8)
         ["a property of several values", P, "$P.xs", "collection", "list"],
         [
             "the vertices of a polygon",
@@ -730,7 +729,7 @@ describe("A <group> made from a property or an entry of a list is an error at lo
     );
 });
 
-describe("A tag that makes its own content is made only from its own kind (D48 decision 2, #2594) @group4", () => {
+describe("A tag that makes its own content is made only from its own kind (COPIES-2.4, #2594) @group4", () => {
     const ownContent: [string, string, string, string][] = [
         [
             "a repeat from a number",
@@ -883,10 +882,10 @@ describe("A tag that makes its own content is made only from its own kind (D48 d
     }
 });
 
-describe("An index into what a conditionalContent shows is type-checked at load (REFERENCES-2.2, D72, D74) @group4", () => {
+describe("An index into what a conditionalContent shows is type-checked at load (REFERENCES-2.2, CHOICES-1.8, CHOICES-1.5) @group4", () => {
     // An index after a `<conditionalContent>` reaches into what its shown case
-    // holds, as after a `<group>` of one (D72), typed at load from what the
-    // cases hold (D74).
+    // holds, as after a `<group>` of one (CHOICES-1.8), typed at load from what the
+    // cases hold (CHOICES-1.5).
     const cc = (a: string, b: string) =>
         `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
 
@@ -1030,7 +1029,7 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             'doenet-e0064: A `<math>` can be made from a `<mathList>` only when it holds one component, and `$r[1]` holds 2. To use one of them, write `$r[1][1]`. To keep them all, write `<list extend="$r[1]"/>`.',
         ]);
         expect(await r.text("f")).eq("2");
-        // an index after `$cc` reaches into the list its case holds (D72)
+        // an index after `$cc` reaches into the list its case holds (CHOICES-1.8)
         const c = await load(
             `<conditionalContent name="cc"><case condition="true"><mathList name="l">1 2</mathList></case></conditionalContent><math name="e" extend="$cc"/><math name="f" extend="$cc[1]"/>`,
         );
@@ -1077,8 +1076,8 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
             expect(s.diagnostics()).eqls([
                 "doenet-e0064: A `<math>` can be made from `$s` only when it always holds one component, and an option of the `<select>` holds 3. To read what it holds as one value, write `<math>$s</math>`.",
             ]);
-            // An index after the select reaches into its pick (D72): a
-            // `<mathList>` in one option and a `<math>` in another (D74).
+            // An index after the select reaches into its pick (CHOICES-1.8): a
+            // `<mathList>` in one option and a `<math>` in another (CHOICES-1.5).
             const si = await load(
                 `${list}<select name="s"><option>$x</option><option><math>5</math></option></select><math name="e" extend="$s[1]"/>`,
             );
@@ -1116,7 +1115,7 @@ describe("A scalar tag made from an iteration holding a list is decided at load 
     );
 });
 
-describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, D46 part 1 item 3) @group4", () => {
+describe("A property of several values is a list (LISTS-1.3, LISTS-2.3, LISTS-1.8) @group4", () => {
     const P = `<point name="P">(1,2,3)</point><point name="Q">(5)</point><polygon name="poly" vertices="(0,0) (1,0)"/>`;
 
     it(

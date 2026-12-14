@@ -7,12 +7,13 @@ it), ADR 0059 (a copy shares its referent's draw), ADR 0017 (saved state),
 ADR 0012 (the prefill rule) and ADR 0042 (a button pressed by the document
 is a follow-up tick). Implements the
 principles' `copy` and `copyWithState` (`docs/principles/copies.md`:
-COPIES-1.1 to COPIES-1.3, and `decisions.md` D1, D2, D33, on Doenet/DoenetML
+COPIES-1.1 to COPIES-1.3, and the question of which state a copy carries,
+since settled in COPIES-1.2 (#3243), on Doenet/DoenetML
 `claude/wizardly-cray-9tas6j` at `09aef56`).
 
 ## Context
 
-The principles define two unlinked copies (D33, Tier 1):
+The principles define two unlinked copies (COPIES-1.1 to COPIES-1.3, Tier 1):
 
 - **`<T copy="$x"/>`** is x's DoenetML written again here. It carries no
   reader state, and its random components draw their own values, fixed for
@@ -23,10 +24,10 @@ The principles define two unlinked copies (D33, Tier 1):
   that snapshot through a reload, even when x changes after.
 
 Both cut the link to x in both directions. Attributes written on the copy
-override x's, and children written inside it are appended (COPIES-1.1, D4). A
+override x's, and children written inside it are appended (COPIES-1.1, COPIES-1.10). A
 reference whose referent is inside the copied part names the copy's
 counterpart; one whose referent is outside keeps it and stays live (COPIES-1.4,
-COPIES-1.6, D1). Names inside are private, reached through the copy's name
+COPIES-1.6). Names inside are private, reached through the copy's name
 (NAMES-1.4). A copy of a prop or a list entry holds the value it had when made
 (COPIES-1.5). A copy of an extend pastes what the extend points to, under the
 extend's own attributes (COPIES-2.1).
@@ -71,7 +72,7 @@ when it is made".
 `copy="$x"` is planned as `extend="$x"` with changes of its own always, never
 the bare-copy alias, and with no `Share` pushed. Its given leaves start at
 their given values. With no `Share`, its draws (ADR 0059) are its own, keyed
-by its own stable key (D33). Nothing new is needed at build or tick time.
+by its own stable key (COPIES-1.1). Nothing new is needed at build or tick time.
 
 ### 2. A container copy's clones are planned from their records
 
@@ -101,7 +102,7 @@ copied part and draws its own.
 
 Where ADR 0059 gives an extend that writes what its draw depends on
 (`DrawOn`) a draw of its own, a `copyWithState` is refused instead: an
-attribute that decides a draw, or an added option, is an error (D33,
+attribute that decides a draw, or an added option, is an error (COPIES-1.3,
 `doenet-e0068`, `doenet-e0069`). `DrawOn` is the list the check reads, in
 place of the current core's `attributesDeterminingChoices`. A `copyWithState` of a URI behaves as `copy`
 with `doenet-w0185`.
@@ -203,7 +204,7 @@ does, and is saved as any write is.
   the same answer, and costs one compare per seed.
 - **Paste the DAST before naming.** COPIES-1.1 read literally: clone the source's
   DoenetML at outlining and plan it as written there. Rejected: references
-  in the paste would resolve again where it lands, which D1 reverses, and
+  in the paste would resolve again where it lands, which COPIES-1.6 reverses, and
   ADR 0023 already plans inherited parts where the referent sits.
 
 ## Consequences
@@ -220,7 +221,7 @@ does, and is saved as any write is.
   this ADR calls an extend. Rename that entry *Extend*, and add *Copy* (an
   extend that shares nothing), *Copy with state* (one seeded where an extend
   shares) and *Made* (a copy with state that has taken its snapshot).
-- **Parity.** This repository's JavaScript core predates D33. Its `copy` is
+- **Parity.** This repository's JavaScript core predates COPIES-1.1. Its `copy` is
   what the principles call `copyWithState`, and its tests are written with
   that meaning. Until the JavaScript core takes #2467, the parity adapter
   (`test-core-cells.ts`) reads `copy` as `copyWithState`, or the parity
@@ -233,7 +234,7 @@ does, and is saved as any write is.
 ## Migration
 
 1. `copy`, decisions 1 and 2. Container clones planned from records with
-   rebased references. Specs: COPIES-1.1, COPIES-1.4, COPIES-2.1, COPIES-1.6, NAMES-1.4 and D33's
+   rebased references. Specs: COPIES-1.1, COPIES-1.4, COPIES-2.1, COPIES-1.6, NAMES-1.4 and COPIES-1.1's
    own draws (`unlinked copy.test.ts:285`, `:981`, `:1056`, `:1118`,
    `copy_keeps_referents.test.ts`).
 2. `copyWithState` at load, decision 3: seeds in place of shares, choices

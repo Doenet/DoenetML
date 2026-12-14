@@ -10,14 +10,14 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * A collection's own properties (LISTS-2.3, D41 decision 2): `numItems`, the
+ * A collection's own properties (LISTS-2.3): `numItems`, the
  * number of items an index selects among, on every collection however it is
  * built, and the settings every component has. They win over the items'
  * properties of the same name. Nothing else is the collection's own: the
  * aliases a `<collect>`, `<sort>` or `<shuffle>` built as a list inherited
  * from the list it is built on name nothing, as after the composite (LISTS-2.2,
  * #2271). Any other property after a collection names nothing, with a
- * warning suggesting an index (D59, `doenet-w0200`).
+ * warning suggesting an index (LISTS-2.3, `doenet-w0200`).
  *
  * Each document is loaded with `<collect>`, `<sort>`, `<shuffle>` and
  * `<repeat>` built as lists where they can be, and as composites, and what
@@ -221,7 +221,7 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "a conditionalContent or a one-pick chooser has no numItems (D72)",
+        "a conditionalContent or a one-pick chooser has no numItems (CHOICES-1.8)",
         { tags: principle("LISTS-2.2") },
         async () => {
             // It shows one thing, and is not a collection: `numItems` names
@@ -364,7 +364,7 @@ describe("A collection's own properties @group4", () => {
             });
             // Before: the items' `numItems` (a blank, `doenet-w0104`) and each
             // item's `fixed`, except where the collection was built as a list.
-            // A `<conditionalContent>` is not a collection (D72): `gcc` holds
+            // A `<conditionalContent>` is not a collection (CHOICES-1.8): `gcc` holds
             // the point it shows, which has no `numItems`.
             const expected = {
                 p1: "2",
@@ -374,7 +374,7 @@ describe("A collection's own properties @group4", () => {
                 p5: "3",
                 p6: "false",
                 // Any other property or name is the collection's: names nothing
-                // (D59; it was each item's under D41).
+                // (LISTS-2.3; it was each item's under LISTS-1.3).
                 p7: "＿",
                 p8: "＿",
             };
@@ -453,8 +453,8 @@ describe("A collection's own properties @group4", () => {
             ]);
             expect(lists.texts).toEqual(composites.texts);
             expect(lists.texts.p10).toEqual("2 1 2 3 2");
-            // any other property after the collection names nothing (D59; it
-            // was each item's under D41)
+            // any other property after the collection names nothing (LISTS-2.3; it
+            // was each item's under LISTS-1.3)
             expect(lists.texts.p11).toEqual("＿");
             expect(lists.texts.p12).toEqual("＿");
             for (const name of names.slice(0, 9)) {
@@ -532,7 +532,7 @@ describe("A collection's own properties @group4", () => {
                 p2: "false false false false false false",
                 p3: "false false false false false",
                 // an item's own, by index (a `<conditionalContent>` has no
-                // items: `$cc[1]` is the point's first coordinate, D72)
+                // items: `$cc[1]` is the point's first coordinate, CHOICES-1.8)
                 p4: "true true true true",
             };
             expect(lists.texts).toEqual(expected);
@@ -543,7 +543,7 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "a collection's own properties in another case name nothing, built either way (D51)",
+        "a collection's own properties in another case name nothing, built either way (NAMES-1.1)",
         { tags: principle("LISTS-2.2") },
         async () => {
             // As any property in another case (`$P.X`): names are matched
@@ -601,7 +601,7 @@ describe("A collection's own properties @group4", () => {
     );
 
     it(
-        "an attribute of a collection is not a property of its own, so names nothing (D41 decision 2, D59)",
+        "an attribute of a collection is not a property of its own, so names nothing (LISTS-2.3)",
         { tags: principle("LISTS-2.3", "LISTS-2.2") },
         async () => {
             // Before: each of these was the collection's attribute (`$c.maxNumber`
@@ -632,7 +632,7 @@ describe("A collection's own properties @group4", () => {
                 p1: "[＿][＿][＿][＿]",
                 p2: "[＿][＿][＿][＿]",
                 p3: "[＿][＿][＿][＿][＿][＿][＿]",
-                // `$c.x` names nothing (D59; it was each item's under D41)
+                // `$c.x` names nothing (LISTS-2.3; it was each item's under LISTS-1.3)
                 p4: "[2][2][2][false][false][＿][2]",
             });
             expect(composites.texts).toEqual(lists.texts);
@@ -643,7 +643,7 @@ describe("A collection's own properties @group4", () => {
                 lists.diagnostics.filter((d) => d.startsWith("error")),
             ).toEqual([]);
             // Each names nothing, being no property of the collection's own, with
-            // the warning that suggests an index (`doenet-w0200`, D59; under D41
+            // the warning that suggests an index (`doenet-w0200`, LISTS-2.3; under LISTS-2.3
             // it was read of each item, `doenet-w0104`).
             expect(
                 lists.diagnostics.filter((d) => d.includes("w0200")),
@@ -672,7 +672,7 @@ describe("A collection's own properties @group4", () => {
             });
             expect(lists.texts).toEqual({ p1: "[＿][＿][2]" });
             expect(composites.texts).toEqual(lists.texts);
-            // names nothing, as no property of the list's own (D59)
+            // names nothing, as no property of the list's own (LISTS-2.3)
             expect(lists.diagnostics).toEqual([
                 "warning doenet-w0200 line 3",
                 "warning doenet-w0200 line 3",
@@ -686,7 +686,7 @@ describe("A collection's own properties @group4", () => {
         async () => {
             // An authored list's `maxNumber` and `unordered`,
             // a `<tally>`'s `categories` (those that turned up), and the
-            // distribution a sampler draws from (the expected `mean`). D41 leaves
+            // distribution a sampler draws from (the expected `mean`). LISTS-1.3 leaves
             // the older properties of authored lists open.
             const { lists, composites } = await bothBuilds({
                 doenetML: `

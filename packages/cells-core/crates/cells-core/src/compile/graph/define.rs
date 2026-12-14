@@ -130,6 +130,7 @@ pub(crate) fn define(
         }
     }
     let mut held_always = vec![false; n];
+    #[allow(clippy::iter_over_hash_type, reason = "each sets its own cell's entry")]
     for (&cell, fs) in &flags {
         held_always[cell.index()] = fs.iter().any(|f| {
             // A math handle's value is the engine's, and not zero.
@@ -280,6 +281,7 @@ impl Defined {
         // A copy's seeded value is a snapshot, state whether or not a
         // student can write it: a rebuild carries it, never seeding it
         // again (ADR 0056).
+        #[allow(clippy::iter_over_hash_type, reason = "each sets its own flag")]
         for &n in &g.copied_seeds {
             writable[n.index()] = true;
         }
