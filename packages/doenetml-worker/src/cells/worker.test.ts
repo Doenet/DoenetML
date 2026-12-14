@@ -201,6 +201,17 @@ describe("state reports", () => {
         expect(reports[0].onSubmission).toBe(false);
     });
 
+    it("reports a pending change when terminated", async () => {
+        const { worker, root, reports } = await loaded();
+        // A hosted core's `terminate` leaves the worker open: node has no
+        // `close`.
+        worker._isHostedCore = true;
+        await check(worker, root, true);
+        expect(reports).toHaveLength(0);
+        await worker.terminate();
+        expect(reports).toHaveLength(1);
+    });
+
     it("says there is no state before a load", async () => {
         const worker = await start(SOURCE);
         expect(await worker.flushState()).toBe(false);
@@ -311,6 +322,45 @@ describe("score reports", () => {
         await core.terminate();
         expect(expected).toBeCloseTo(2 / 3);
         expect(submitted.score).toBeCloseTo(expected);
+    });
+
+    it("lists the answers' credits in document order, and numbers their events as the JavaScript core does", async () => {
+        // What the repeat makes comes after the written answer in the
+        // core's table, and before it in the document. The JavaScript core
+        // numbers the answers written in the source (`numberAnswers`): the
+        // repeat's share its number, and the case not taken keeps one.
+        const worker = await start(`<repeatForSequence length="2">
+    <answer><award><when>false</when></award></answer>
+</repeatForSequence>
+<conditionalContent condition="false">
+    <answer name="hidden"><award><when>true</when></award></answer>
+</conditionalContent>
+<answer name="copy" extend="$last"/>
+<answer name="last"><award><when>true</when></award></answer>`);
+        const reports: CellsScoreAndState[] = [];
+        const events: CellsEvent[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        worker.setEventSender((e) => events.push(e));
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        await worker.submitAllAnswers();
+        const { answerCredits } = reports[reports.length - 1];
+        expect(answerCredits.slice(0, 2)).toEqual([0, 0]);
+        const submitted = events.map((e) => ({
+            object: JSON.parse(e.object),
+            result: JSON.parse(e.result),
+        }));
+        const numbers = submitted.map((e) => [
+            e.object.rootName,
+            e.object.answerNumber,
+            e.result.creditAchieved,
+        ]);
+        expect(numbers.slice(0, 2)).toEqual([
+            [null, 1, 0],
+            [null, 1, 0],
+        ]);
+        // An `<answer extend>` is a copy, which takes no number.
+        expect(numbers).toContainEqual(["last", 3, 1]);
     });
 });
 
@@ -604,6 +654,23 @@ describe("saved state, local and the host's", () => {
         expect(props("boolean").value).toBe(false);
     });
 
+    it("restores the host's state when the local one cannot be restored", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const report = host.reports[0].state;
+        kept.set("cells|act|doc|1", { ...report, state: "not a state" });
+
+        const { worker, props } = await open({ allowLocalState: true }, report);
+        expect(await worker.stateRestore()).toBe("restored");
+        expect(props("boolean").value).toBe(true);
+
+        // With no host state to fall back on, it loads fresh, unannounced.
+        const fresh = await open({ allowLocalState: true });
+        expect(await fresh.worker.stateRestore()).toBe("none");
+        expect(fresh.props("boolean").value).toBe(false);
+    });
+
     it("writes a report the JavaScript viewer refuses as another version's", async () => {
         const host = await open({});
         await check(host.worker, host.root, true);
@@ -705,6 +772,19 @@ describe("diagnostics through the worker", () => {
         expect(diagnostics.indexOf(reference!)).toBeLessThan(
             diagnostics.indexOf(a11y!),
         );
+    });
+
+    it("lists an element's diagnostic before its contents', as written", async () => {
+        // The core numbers an element after its contents, so it lists the
+        // graph's finding after the reference inside it.
+        const source = `<graph name="g"><point>($nope, 1)</point></graph>`;
+        const worker = await start(source);
+        await worker.initialize({ flags: FLAGS });
+        const diagnostics = (await worker.returnDast()).diagnostics!;
+        expect(diagnostics.map((d) => d.code)).toEqual([
+            "doenet-a0001",
+            "doenet-w0104",
+        ]);
     });
 });
 
@@ -873,6 +953,21 @@ describe("events for a host", () => {
         ]);
     });
 
+    it("records no drag for a move a newer one superseded", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph>`,
+        );
+        const move = (x: number) =>
+            worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x, y: 4 },
+            });
+        await Promise.all([move(3), move(5)]);
+        expect(parsed().map((e) => e.result)).toEqual([{ x: 5, y: 4 }]);
+    });
+
     it("records nothing under allowSaveEvents false, nor what a read-only document refused", async () => {
         for (const flags of [{ allowSaveEvents: false }, { readOnly: true }]) {
             const { worker, events, id } = await recording(
@@ -891,12 +986,13 @@ describe("events for a host", () => {
 });
 
 describe("a solution that needs the host's permission", () => {
-    async function withSolution(allow: boolean | null) {
+    async function withSolution(allow: boolean | null | "fails") {
         const worker = await start(`<solution><p>solution-text</p></solution>`);
         const asked: number[] = [];
         if (allow !== null) {
             worker.setSolutionViewRequester(async (componentIdx) => {
                 asked.push(componentIdx);
+                if (allow === "fails") throw Error("no host");
                 return { allowView: allow };
             });
         }
@@ -938,6 +1034,15 @@ describe("a solution that needs the host's permission", () => {
         vi.spyOn(console, "warn").mockImplementation(() => {});
         const unasked = await withSolution(null);
         expect(unasked.response).toEqual({ payload: {} });
+        vi.restoreAllMocks();
+    });
+
+    it("stays closed when asking the host fails", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const failed = await withSolution("fails");
+        expect(failed.asked).toEqual([failed.id]);
+        expect(failed.response).toEqual({ payload: {} });
+        expect(failed.events).toHaveLength(0);
         vi.restoreAllMocks();
     });
 });
@@ -983,7 +1088,7 @@ describe("a failed rebuild, shown where the change was made", () => {
         expect(failure).toMatchObject({ type: "warning" });
         expect(failure!.position!.start.line).toBe(1);
 
-        // The next good tick takes the box away.
+        // The next good tick takes the error box away.
         const accepted = await set(3);
         const after = Object.values(accepted.payload).find(
             (u: any) => u.newChildren,

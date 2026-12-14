@@ -58,8 +58,8 @@ pub fn take_last_panic_message() -> Option<String> {
 impl Core {
     /// Panic with `message`, in a method that holds this core mutably
     /// borrowed, as a bug in a tick would: for the worker's test of its
-    /// recovery from a trap. Only in the test build (`test-trap`, ADR 0114:
-    /// no shipped export panics on purpose).
+    /// recovery from a trap. Only in the test build (`test-trap`: no shipped
+    /// export panics on purpose, ADR 0114, proposed in #3117).
     pub fn panic_for_test(&mut self, message: &str) {
         panic!("{message}");
     }

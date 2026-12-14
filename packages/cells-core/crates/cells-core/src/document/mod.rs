@@ -79,6 +79,11 @@ pub struct Document {
     read_only: bool,
     /// The host's `autoSubmit` flag (`set_auto_submit`).
     auto_submit: bool,
+    /// While a tick's answers are submitted automatically, how many
+    /// submissions are nested in the current one of them: a submission's
+    /// follow-ups may change a response, whose submission is nested in it,
+    /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
+    auto_submitted: Option<u32>,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -299,6 +304,7 @@ impl Document {
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,
+            auto_submitted: None,
         }
     }
 

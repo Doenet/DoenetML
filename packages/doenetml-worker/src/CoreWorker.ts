@@ -880,13 +880,20 @@ export class CoreWorker implements DoenetCoreWorker {
         // what it is still holding back, which a host does not save.
         const reportScoreAndStateCallback = (args: any) => {
             if (args?.pending) return;
-            this._reporter?.({ score: args.score, state: args.state });
+            // A `Comlink.proxy` answers with a promise, not awaited here.
+            Promise.resolve(
+                this._reporter?.({ score: args.score, state: args.state }),
+            ).catch((err) =>
+                console.error("the host's state reporter failed", err),
+            );
         };
         const requestAnimationFrame = (_args: any) => {};
         const cancelAnimationFrame = (_args: any) => {};
         const copyToClipboard = (_args: any) => {};
         const sendEvent = (event: any) => {
-            this._sendEvent?.(event);
+            Promise.resolve(this._sendEvent?.(event)).catch((err) =>
+                console.error("the host's event sender failed", err),
+            );
         };
         const requestSolutionView = (componentIdx: number) =>
             this._requestSolutionView
@@ -1298,8 +1305,6 @@ export class CoreWorker implements DoenetCoreWorker {
         }
     }
 
-    // Turn on or off recording of the visibility of document components,
-    // depending if the document itself is visible
     setStateReporter(
         reporter: ((report: ScoreAndStateReport) => unknown) | null,
     ) {
@@ -1329,6 +1334,8 @@ export class CoreWorker implements DoenetCoreWorker {
         return this._flatJsLoaded?.structure ?? null;
     }
 
+    // Turn on or off recording of the visibility of document components,
+    // depending if the document itself is visible
     handleVisibilityChange(documentIsVisible: boolean) {
         if (this.javascriptCore) {
             this.javascriptCore.handleVisibilityChange(documentIsVisible);
