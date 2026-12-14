@@ -166,7 +166,7 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
         expectRoundTrip(errors);
     });
 
-    it("an attribute name in another case (D51)", () => {
+    it("an attribute name in another case (NAMES-1.1)", () => {
         const errors = [
             ...normalizedErrors(`<graph xmin="-3" />`),
             ...normalizedErrors(`<text Name="t">hi</text>`),
@@ -175,7 +175,7 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
         expectRoundTrip(errors);
     });
 
-    it("an attribute written twice in the same case (D62)", () => {
+    it("an attribute written twice in the same case (DIAGNOSTICS-2.8)", () => {
         const errors = parseErrors(
             `<math simplify="full" simplify="none" simplify="expand">x</math>`,
         );
@@ -327,7 +327,7 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
         expectRoundTrip(errors);
 
         // A `{…}` block is no longer one of the reasons: it is not part of a
-        // reference (D66 decision 3), so `$x{z}` is `$x` and the text `{z}`,
+        // reference (#2725), so `$x{z}` is `$x` and the text `{z}`,
         // and the brackets after it do not follow the reference at all. The
         // braces and the brackets show on the page, so nothing is reported.
         expect(

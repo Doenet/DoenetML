@@ -4,7 +4,7 @@ import BaseComponent from "./abstract/BaseComponent";
 import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
 
 /**
- * `<list>`: the one tag for a list (D46 part 1). Its entry type is decided
+ * `<list>`: the one tag for a list (LISTS-1.8). Its entry type is decided
  * when the document loads (`utils/dast/listTypesAtLoad.ts`): from a literal
  * `type`, else from the components in it, else math for text alone.
  *
@@ -15,7 +15,7 @@ import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
  *
  * A `<list>` of components with no typed list (D-B of PR 69): objects such as
  * `<atom>`s or `<line>`s, or content such as `<p>`s and `<group>`s kept
- * whole as records (D46 part 2), stays a `<list>`, and is this class: a
+ * whole as records (LISTS-2.5), stays a `<list>`, and is this class: a
  * collection (LISTS-1.3's many things) built as a composite, as a `<shuffle>`
  * is, that keeps its items in the order written. So, as for a `<shuffle>`:
  * an index picks an item (`$l[2]`), `numItems` counts them, a name or a
@@ -23,7 +23,7 @@ import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
  * it is flattened into its items, a `<group>` of several is one item, and a
  * `<sort>` or `<shuffle>` of it flattens it (LISTS-2.5). It shows its items with
  * commas between them when they are objects, and one after another when
- * they are content (D46 part 1 item 12; the load sets `asList` false for
+ * they are content (LISTS-1.8; the load sets `asList` false for
  * content).
  *
  * The attributes are what the schema shows for `<list>`: every attribute
@@ -34,8 +34,7 @@ import { COUNT_PROPERTIES_NOT_ON_LIST } from "../utils/listTypes";
 export default class List extends Shuffle {
     static componentType = "list";
     // Its items are a set of like things it holds, so a `copy` given
-    // children adds them after its source's, as a container's does (D71
-    // item 8, D78 decision 2, `copyChildrenReplaceContent` in `Copy.js`).
+    // children adds them after its source's, as a container's does (COPIES-1.10, `copyChildrenReplaceContent` in `Copy.js`).
     static holdsItems = true;
 
     static componentDocs = {
@@ -78,10 +77,10 @@ export default class List extends Shuffle {
 
         attributes.type = {
             createPrimitiveOfType: "string",
-            // a tag name, matched exactly (D63.4); one in another case is
+            // a tag name, matched exactly (TYPES-2.5); one in another case is
             // given the tag's spelling, with a warning, for now
             valueNamesComponentType: true,
-            // a value type, an object tag or `content` (D83, `listTypeNamed`
+            // a value type, an object tag or `content` (LISTS-2.8, `listTypeNamed`
             // in `utils/listTypes.ts`), decided at load: the schema's values
             // are every one of them, and these are offered
             namesListType: true,
@@ -115,8 +114,8 @@ export default class List extends Shuffle {
             ],
         };
 
-        // every `<list>` takes `asList`, its default set by kind (D46 part 1
-        // item 12): the load sets it false for content
+        // every `<list>` takes `asList`, its default set by kind (LISTS-1.8):
+        // the load sets it false for content
         attributes.asList = {
             ...attributes.asList,
             description:

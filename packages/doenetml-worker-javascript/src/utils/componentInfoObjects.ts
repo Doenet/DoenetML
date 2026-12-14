@@ -13,11 +13,11 @@ export type ComponentInfoObjects = {
     /** A mapping from a lower-cased version of `componentType` to the actual `componentType`
      * of each component available in DoenetML. For a component type an author
      * writes as an attribute's *value* (`<collect componentType="Point">`),
-     * which is read without case. A tag is matched exactly (D51): use
+     * which is read without case. A tag is matched exactly (NAMES-1.1): use
      * `componentTypeAsWritten`. */
     componentTypeLowerCaseMapping: Record<string, string>;
     /** `written` if it is a component type, matched exactly as a tag is
-     * (NAMES-1.1, D51), else `undefined`. */
+     * (NAMES-1.1), else `undefined`. */
     componentTypeAsWritten: (written: string) => string | undefined;
     /** A function that returns `true` if `inheritedComponentType` is inherited from `baseComponentType` */
     isInheritedComponentType: ({

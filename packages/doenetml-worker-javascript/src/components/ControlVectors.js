@@ -4,13 +4,13 @@ export default class ControlVectors extends VectorListComponent {
     static componentType = "controlVectors";
 
     // The control vectors of one point of a `<curve>`, not a collection
-    // D41 names: its `direction` and `pointNumber` stay properties
+    // LISTS-1.3 names: its `direction` and `pointNumber` stay properties
     // (`bindValueTo="$cv.direction"`).
     static attributesAreProperties = true;
 
     // Not a collection (LISTS-1.3), though built on `<vectorList>`'s code
     // (LISTS-2.2): a `copy` given vectors replaces its source's, as an
-    // object's (D78 decision 2), rather than adding to them.
+    // object's (COPIES-1.10), rather than adding to them.
     static holdsItems = false;
 
     static componentDocs = {

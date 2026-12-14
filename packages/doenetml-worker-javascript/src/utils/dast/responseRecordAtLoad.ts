@@ -1,5 +1,5 @@
 /**
- * An `<answer>`'s responses are a record, reached by name (D84;
+ * An `<answer>`'s responses are a record, reached by name (ANSWERS-1.2;
  * Doenet/DoenetML#2721). Checked and resolved when the document loads, from
  * what is written:
  *
@@ -391,7 +391,7 @@ export function responseRecordAtLoad({
 
         if ((first.index ?? []).length > 0) {
             // An index right after the record, a group of several reached by
-            // name (D46 part 2, DIAGNOSTICS-2.7): an error at load.
+            // name (LISTS-2.5, DIAGNOSTICS-2.7): an error at load.
             const place = literalIndex(first.index[0]);
             const field =
                 place === undefined
@@ -605,7 +605,7 @@ export function responseRecordAtLoad({
                 unresolved[0].index.length === 1
             ) {
                 // an entry of a response holding a list (`ci[2]` of a
-                // `<choiceInput selectMultiple>`, D84 item 1)
+                // `<choiceInput selectMultiple>`, ANSWERS-1.2)
                 entry = Number(unresolved[0].index[0].value[0]);
             } else {
                 // a property after the source (`mi.value`): not a response's

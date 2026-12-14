@@ -21,7 +21,7 @@ the same number the table shows.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">72 91 65 88 79 91 84</numberList>
+<list type="number" name="scores">72 91 65 88 79 91 84</list>
 
 <p>Scores: $scores</p>
 
@@ -65,7 +65,7 @@ reference to it is missing, so it reads as a blank, `＿`.
 
 ```doenet-editor-horiz
 <setup>
-  <numberList name="pop">30 45 12 60</numberList>
+  <list type="number" name="pop">30 45 12 60</list>
   <cumulativeSum name="cum">$pop</cumulativeSum>
   <number name="total"><sum>$pop</sum></number>
 </setup>
@@ -102,7 +102,7 @@ both the counts and the table.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">72 91 65 88 79 91 84</numberList>
+<list type="number" name="scores">72 91 65 88 79 91 84</list>
 
 <summaryStatistics statisticsToDisplay="count mean stdev">$scores</summaryStatistics>
 
@@ -126,7 +126,7 @@ they are asked for in, so two documents showing the same set read the same way.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">72 91 65 88 79 91 84</numberList>
+<list type="number" name="scores">72 91 65 88 79 91 84</list>
 
 <summaryStatistics name="rounded" statisticsToDisplay="count mean" displayDigits="3">
   $scores
@@ -156,7 +156,7 @@ them `1230`.
 
 
 ```doenet-editor-horiz
-<numberList name="scores">72 91 65 88 79 91 84</numberList>
+<list type="number" name="scores">72 91 65 88 79 91 84</list>
 
 <summaryStatistics name="s" statisticsToDisplay="count mean range">$scores</summaryStatistics>
 

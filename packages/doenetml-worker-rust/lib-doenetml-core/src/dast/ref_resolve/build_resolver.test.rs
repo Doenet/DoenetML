@@ -746,7 +746,7 @@ fn a_select_a_copy_made_that_picks_one_is_a_branch_container() {
     // `<select name="s2" extend="$s"/>` of a select that picks one: the tag doesn't say how many
     // it picks, so the resolver can't tell, until the worker adds what the copy made and says the
     // select picks one (`parent_picks_one`). An index after it then passes to what it shows
-    // (D72).
+    // (CHOICES-1.8).
     let dast_root = dast_root_no_position(r#"<select name="s2" extend="$s" /><d name="h" />"#);
     let flat_root = FlatRoot::from_dast(&dast_root);
     let select_idx = find(&flat_root, "select").unwrap();

@@ -17,8 +17,13 @@
  * the same function for both cores) and the diagnostics (`getDiagnostics`,
  * each marked by its source position). A step is the action a core's
  * renderer sends (`DRIVERS`); a reload saves the state (`serializeState`)
- * and creates a new core from it. A case states only public behavior, so its
- * tests are not `internal`.
+ * and creates a new core from it; a load creates a new core with no saved
+ * state, from the case's DoenetML or the one the step gives. A case states
+ * only public behavior, so its tests are not `internal`.
+ *
+ * A `shows` may name a value the case doesn't fix, such as a random draw, as
+ * `«a»`: it stands for any text, the same text wherever `«a»` appears in the
+ * case's checks for one variant.
  *
  * `PRINCIPLE_CASES_REPORT=<path>` appends each case's result on each core,
  * with its failures, to that file.
@@ -27,16 +32,11 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type {
-    HeadlessAction,
-    HeadlessCore,
-    HeadlessCoreFactory,
-} from "@doenet/utils";
-import { createJavascriptHeadlessCoreFactory } from "../../headless";
-import { createCellsHeadlessCoreFactory } from "../../../../doenetml-worker/src/cells/headless";
+import type { HeadlessAction, HeadlessCore } from "@doenet/utils";
+import { headlessFactory, type CoreName } from "../utils/headless-cores";
 import { principle } from "./principle";
 import type { PrincipleId } from "./registry";
-import { canonicalShows, shows } from "./shows";
+import { shows, showsMatch } from "./shows";
 
 type Level = "error" | "warning" | "info";
 
@@ -56,13 +56,17 @@ type Expectation = {
 
 type Step = (
     | { do: "typeMath"; name: string; value: string }
+    | { do: "typeText"; name: string; value: string }
+    | { do: "editText"; name: string; value: string }
     | { do: "setBoolean"; name: string; value: boolean }
+    | { do: "click"; name: string }
+    | { do: "submit"; name: string }
+    | { do: "drag"; name: string; to: number[] | number[][] }
     | { do: "reload" }
+    | { do: "load"; doenetML?: string; variant?: number }
 ) & { expect: Expectation };
 
 type ExpectedFailure = { ref: string; reason: string };
-
-type CoreName = "js" | "cells";
 
 type Case = {
     principle: PrincipleId | PrincipleId[];
@@ -76,7 +80,6 @@ type Case = {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const casesDir = path.resolve(here, "../../../../../docs/principles/cases");
-const packages = path.resolve(here, "../../../..");
 
 const caseFiles = fs
     .readdirSync(casesDir)
@@ -85,29 +88,100 @@ const caseFiles = fs
 
 // ---- The cores ---------------------------------------------------------------
 
-/** Each core's factory, made once. */
-const FACTORIES: Record<CoreName, () => Promise<HeadlessCoreFactory>> = {
-    js: async () =>
-        createJavascriptHeadlessCoreFactory({
-            wasm: fs.readFileSync(
-                path.join(
-                    packages,
-                    "doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
-                ),
-            ),
-        }),
-    cells: () =>
-        createCellsHeadlessCoreFactory({
-            wasm: fs.readFileSync(
-                path.join(packages, "cells-core/pkg/cells_wasm_bg.wasm"),
-            ),
-        }),
-};
+/** The action a button sends when clicked, the same on both cores: an
+ * `<updateValue>`'s `updateValue`, a `<callAction>`'s `callAction`, a
+ * `<triggerSet>`'s `triggerActions`; a point's `pointClicked`. */
+function clickAction(componentType: string): string {
+    switch (componentType) {
+        case "updateValue":
+            return "updateValue";
+        case "callAction":
+            return "callAction";
+        case "triggerSet":
+            return "triggerActions";
+        case "point":
+            return "pointClicked";
+        default:
+            throw Error(`no click for a <${componentType}>`);
+    }
+}
 
-const factories = new Map<CoreName, Promise<HeadlessCoreFactory>>();
-function factory(core: CoreName) {
-    if (!factories.has(core)) factories.set(core, FACTORIES[core]());
-    return factories.get(core)!;
+/** What a text input's renderer sends on both cores: the text typed, then
+ * its commit (which the cells core, keeping no separate immediate value,
+ * takes as nothing). */
+function typeText(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateImmediateValue",
+            args: { text: value },
+        },
+        { componentIdx, actionName: "updateValue" },
+    ];
+}
+
+/** A text typed into a text input and not entered (no blur, no Enter), the
+ * same on both cores. */
+function editText(componentIdx: number, value: string): HeadlessAction[] {
+    return [
+        {
+            componentIdx,
+            actionName: "updateImmediateValue",
+            args: { text: value },
+        },
+    ];
+}
+
+/** A drag of a graphical object, released where it ends: the action each
+ * core's renderer sends at the end of the drag, the same on both cores but
+ * for a point's (`movePoint` in the JavaScript core, `move` in the cells
+ * core). `to` is where it ends: a point's coordinates, a vector's head, a
+ * circle's center, a line's or a segment's two points, or a polygon's
+ * vertices, every one. */
+function drag(
+    pointAction: string,
+): (
+    componentIdx: number,
+    componentType: string,
+    to: number[] | number[][],
+) => HeadlessAction[] {
+    return (componentIdx, componentType, to) => {
+        const [first, second] = to as number[][];
+        const args: Record<string, unknown> =
+            componentType === "point"
+                ? { x: to[0], y: to[1] }
+                : componentType === "vector"
+                  ? { headcoords: to }
+                  : componentType === "circle"
+                    ? { center: to }
+                    : componentType === "line" ||
+                        componentType === "lineSegment"
+                      ? { point1coords: first, point2coords: second }
+                      : componentType === "polygon"
+                        ? { pointCoords: { ...(to as number[][]) } }
+                        : {};
+        const actionName =
+            componentType === "point"
+                ? pointAction
+                : componentType === "line"
+                  ? "moveLine"
+                  : componentType === "lineSegment"
+                    ? "moveLineSegment"
+                    : componentType === "vector"
+                      ? "moveVector"
+                      : componentType === "circle"
+                        ? "moveCircle"
+                        : componentType === "polygon"
+                          ? "movePolygon"
+                          : undefined;
+        if (!actionName) throw Error(`no drag for a <${componentType}>`);
+        return [{ componentIdx, actionName, args }];
+    };
+}
+
+/** An answer's check-work button, the same on both cores. */
+function submitAnswer(componentIdx: number): HeadlessAction[] {
+    return [{ componentIdx, actionName: "submitAnswer", args: {} }];
 }
 
 /** What each core's renderer sends for a step: the actions of the inputs
@@ -117,7 +191,16 @@ const DRIVERS: Record<
     CoreName,
     {
         typeMath(componentIdx: number, value: string): HeadlessAction[];
+        typeText(componentIdx: number, value: string): HeadlessAction[];
+        editText(componentIdx: number, value: string): HeadlessAction[];
         setBoolean(componentIdx: number, value: boolean): HeadlessAction[];
+        click(componentIdx: number, componentType: string): HeadlessAction[];
+        submit(componentIdx: number): HeadlessAction[];
+        drag(
+            componentIdx: number,
+            componentType: string,
+            to: number[] | number[][],
+        ): HeadlessAction[];
     }
 > = {
     js: {
@@ -129,6 +212,8 @@ const DRIVERS: Record<
             },
             { componentIdx, actionName: "updateValue" },
         ],
+        typeText: typeText,
+        editText: editText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -136,11 +221,23 @@ const DRIVERS: Record<
                 args: { boolean: value },
             },
         ],
+        click: (componentIdx, componentType) => [
+            {
+                componentIdx,
+                actionName: clickAction(componentType),
+                // A point's click names the point clicked.
+                args: componentType === "point" ? { componentIdx } : {},
+            },
+        ],
+        submit: submitAnswer,
+        drag: drag("movePoint"),
     },
     cells: {
         typeMath: (componentIdx, value) => [
             { componentIdx, actionName: "updateValue", args: { text: value } },
         ],
+        typeText: typeText,
+        editText: editText,
         setBoolean: (componentIdx, value) => [
             {
                 componentIdx,
@@ -148,6 +245,16 @@ const DRIVERS: Record<
                 args: { boolean: value },
             },
         ],
+        click: (componentIdx, componentType) => [
+            {
+                componentIdx,
+                actionName: clickAction(componentType),
+                // A point's click names the point clicked.
+                args: componentType === "point" ? { componentIdx } : {},
+            },
+        ],
+        submit: submitAnswer,
+        drag: drag("move"),
     },
 };
 
@@ -191,11 +298,12 @@ async function check(
     doenetML: string,
     expectation: Expectation,
     when: string,
+    bound: Map<string, string>,
 ): Promise<string[]> {
     const failures: string[] = [];
     if (expectation.shows !== undefined) {
         const got = shows(await core.getFlatDast());
-        if (canonicalShows(expectation.shows) !== canonicalShows(got)) {
+        if (!showsMatch(expectation.shows, got, bound)) {
             failures.push(
                 `${when}: shows ${JSON.stringify(got)}, expected ${JSON.stringify(expectation.shows)}`,
             );
@@ -228,21 +336,30 @@ async function check(
 }
 
 /** The component a step names, from the document's root. */
-async function resolve(core: HeadlessCore, name: string): Promise<number> {
+async function resolve(
+    core: HeadlessCore,
+    name: string,
+): Promise<{ componentIdx: number; componentType: string }> {
     const resolved = await core.resolvePath(name);
     if (resolved.status !== "resolved") {
         throw Error(`"${name}" does not resolve: ${resolved.status}`);
     }
-    return resolved.component.componentIdx;
+    return resolved.component;
 }
 
 /** Every failure of `c` on `coreName`, in order; none when it passes. */
 async function run(c: Case, coreName: CoreName): Promise<string[]> {
-    const made = await factory(coreName);
+    const made = await headlessFactory(coreName);
     const driver = DRIVERS[coreName];
     const failures: string[] = [];
     for (const variant of c.variants ?? [undefined]) {
         const v = variant === undefined ? "" : ` (variant ${variant})`;
+        // The values each `«name»` stands for, in this variant.
+        const bound = new Map<string, string>();
+        // The DoenetML loaded now: the case's, or a `load` step's.
+        let doenetML = c.doenetML;
+        // The variant loaded now: the case's, or a `load` step's.
+        let current = variant;
         let core: HeadlessCore;
         try {
             core = await made.create({
@@ -254,14 +371,22 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
             continue;
         }
         try {
-            failures.push(
-                ...(await check(
-                    core,
-                    c.doenetML,
-                    c.expect,
-                    `after the load${v}`,
-                )),
-            );
+            // A core that throws while it is read is a failure of the case,
+            // as a step that throws is.
+            try {
+                failures.push(
+                    ...(await check(
+                        core,
+                        doenetML,
+                        c.expect,
+                        `after the load${v}`,
+                        bound,
+                    )),
+                );
+            } catch (e) {
+                failures.push(`after the load${v}: ${e}`);
+                continue;
+            }
             for (const [i, step] of (c.steps ?? []).entries()) {
                 const when = `after step ${i + 1} (${step.do})${v}`;
                 try {
@@ -269,16 +394,38 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                         const savedState = await core.serializeState();
                         await core.terminate();
                         core = await made.create({
-                            doenetML: c.doenetML,
-                            variantIndex: variant,
+                            doenetML,
+                            variantIndex: current,
                             savedState,
                         });
+                    } else if (step.do === "load") {
+                        await core.terminate();
+                        doenetML = step.doenetML ?? c.doenetML;
+                        core = await made.create({
+                            doenetML,
+                            variantIndex: (current = step.variant ?? current),
+                        });
                     } else {
-                        const idx = await resolve(core, step.name);
+                        const { componentIdx: idx, componentType } =
+                            await resolve(core, step.name);
                         const actions =
                             step.do === "typeMath"
                                 ? driver.typeMath(idx, step.value)
-                                : driver.setBoolean(idx, step.value);
+                                : step.do === "typeText"
+                                  ? driver.typeText(idx, step.value)
+                                  : step.do === "editText"
+                                    ? driver.editText(idx, step.value)
+                                    : step.do === "setBoolean"
+                                      ? driver.setBoolean(idx, step.value)
+                                      : step.do === "submit"
+                                        ? driver.submit(idx)
+                                        : step.do === "drag"
+                                          ? driver.drag(
+                                                idx,
+                                                componentType,
+                                                step.to,
+                                            )
+                                          : driver.click(idx, componentType);
                         for (const action of actions) {
                             await core.dispatchAction(action);
                         }
@@ -288,7 +435,7 @@ async function run(c: Case, coreName: CoreName): Promise<string[]> {
                     break;
                 }
                 failures.push(
-                    ...(await check(core, c.doenetML, step.expect, when)),
+                    ...(await check(core, doenetML, step.expect, when, bound)),
                 );
             }
         } finally {

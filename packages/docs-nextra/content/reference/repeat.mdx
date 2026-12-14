@@ -23,9 +23,9 @@ The behavior of the `<repeat>{:dn}` component is similar to a for loop in other 
 
 
 ```doenet-editor-horiz
-<numberList name="n">
+<list type="number" name="n">
   1 1 2 3 5 8 13
-</numberList>
+</list>
 
 <graph 
   size="small" 
@@ -88,9 +88,9 @@ For an alternative way to do this, see the [`<repeatForSequence>{:dn}`](repeatFo
 
 ```doenet-editor-horiz
 <setup>
-<textList name="plant">
+<list type="text" name="plant">
   tree flower cactus
-</textList>
+</list>
 </setup>
 
 <p>Say hello to a list of plants:
@@ -115,13 +115,13 @@ entries can be accessed using array notation.
 
 ```doenet-editor-horiz
 <p>Names: 
-  <textList name="names">Donald Kermit Elmo</textList>
+  <list type="text" name="names">Donald Kermit Elmo</list>
 </p>
 <p>Toys:
-  <textList name="toys">whistles yo-yos</textList>
+  <list type="text" name="toys">whistles yo-yos</list>
 </p> 
 <p>Number of toys:
-  <numberList name="numToys">7 2 5</numberList>
+  <list type="number" name="numToys">7 2 5</list>
 </p><hr/>
 
 <repeat name="nameR" for="$names" valueName="N">
@@ -150,7 +150,7 @@ Use nested `<repeat>{:dn}` components to iterate across all combinations of the 
 
 ```doenet-editor-horiz
 <p>Names: 
-  <textList name="names">Donald Kermit Elmo</textList>
+  <list type="text" name="names">Donald Kermit Elmo</list>
 </p>
 <p>Toys:
   <select 
@@ -295,7 +295,7 @@ of that type.
 
 
 ```doenet-editor-horiz
-<numberList name="values">1 2 3 4</numberList>
+<list type="number" name="values">1 2 3 4</list>
 <p><repeat name="r" for="$values" valueName="v"><math>$v^2</math></repeat></p>
 <p>Number of iterations: $r.numItems</p>
 ```
