@@ -64,6 +64,18 @@ export type ElementUpdate = FlatDastElementUpdate & {
  * bridge turning its changed cells into updates. */
 export type TickTiming = { core: number; bridge: number };
 
+/** One component in the debug dump (#2948), as the JavaScript core's
+ * `returnAllStateVariables` lists one: its props' values by name in
+ * `stateValues`, and its children, a component by its index and text as
+ * itself. */
+export type CellsComponentDump = {
+    componentIdx: number;
+    componentType: string;
+    componentName: string | null;
+    stateValues: Record<string, unknown>;
+    activeChildren: (number | string)[];
+};
+
 /** Where a load's time went in the worker, in ms. */
 export type LoadTiming = {
     /** The DAST encoded for the core. */
@@ -111,6 +123,30 @@ export type RendererAction = {
     args?: Record<string, any>;
 };
 
+/**
+ * The host's display flags (#2937), which the bridge applies by withholding
+ * what they hide from the renderers, not by marking it hidden: a hidden
+ * hint's, feedback's or solution's content is never sent, nor is the
+ * credit that `showCorrectness` false hides.
+ */
+export type DisplayFlags = {
+    showCorrectness: boolean;
+    showFeedback: boolean;
+    showHints: boolean;
+    /** `"none"` withholds every solution; `"displayed"` shows each open,
+     * and it cannot be closed; anything else (`"button"`) leaves a
+     * solution to its reader. */
+    solutionDisplayMode: string;
+};
+
+/** The flags that hide nothing: the JavaScript core's defaults. */
+export const SHOW_EVERYTHING: DisplayFlags = {
+    showCorrectness: true,
+    showFeedback: true,
+    showHints: true,
+    solutionDisplayMode: "button",
+};
+
 export class CellsBridge {
     /** Check every cell a contract reads against the core's outputs (ADR
      * 0019), every request against its interactive cells (ADR 0018), and
@@ -147,6 +183,104 @@ export class CellsBridge {
      * the latest ticks', read with `takeTimings`. */
     loadTiming: LoadTiming = { encode: NaN, core: NaN, bridge: 0 };
     _tickTimings: TickTiming[] = [];
+    /** Whether the latest action submitted an answer: its state is then
+     * reported at once, marked as a submission. */
+    lastActionSubmitted = false;
+    /** The host's `readOnly` flag: the core refuses every action, and the
+     * element acted on is sent back as it is, so a renderer that moved it
+     * ahead of the core puts it back (as the current core does). */
+    readOnly = false;
+
+    /** The host's display flags: set before the first `flatDast`. */
+    display: DisplayFlags = SHOW_EVERYTHING;
+
+    /** Whether the display flags withhold component `c` of `type`, with
+     * all it holds. A `<feedback>` is a `<conditionalContent>` written as
+     * one. */
+    _withholds(c: number, type: string): boolean {
+        switch (type) {
+            case "conditionalContent":
+                return (
+                    !this.display.showFeedback &&
+                    this.core.written_tag(c) === "feedback"
+                );
+            case "hint":
+                return !this.display.showHints;
+            case "solution":
+                return this.display.solutionDisplayMode === "none";
+            default:
+                return false;
+        }
+    }
+
+    /** Whether `owner`, which postpones rendering what it holds, is open,
+     * as its contract sends `open`: a solution's `open` (always, under
+     * `solutionDisplayMode` `"displayed"`), a division's when it is not
+     * collapsible or its `openState`. Any other is open. */
+    _revealed(reads: Reads, owner: number): boolean {
+        if (this.table.componentType(owner) === "solution") {
+            return (
+                this.display.solutionDisplayMode === "displayed" ||
+                reads.bool(owner, "open")
+            );
+        }
+        if (this.table.cell(owner, "openState") !== undefined) {
+            return (
+                !reads.bool(owner, "collapsible") ||
+                reads.bool(owner, "openState")
+            );
+        }
+        return true;
+    }
+
+    /** An element's props under the display flags: with `showCorrectness`
+     * false, no credit (an answer's, an input's or a check work's), and
+     * nothing just submitted to color; a solution open for good under
+     * `"displayed"`. */
+    _displayProps(type: string, props: Record<string, unknown>) {
+        if (!this.display.showCorrectness && "creditAchieved" in props) {
+            delete props.creditAchieved;
+            if ("justSubmitted" in props) props.justSubmitted = false;
+            props.showCorrectness = false;
+        }
+        if (
+            type === "solution" &&
+            this.display.solutionDisplayMode === "displayed"
+        ) {
+            props.open = true;
+            props.canBeClosed = false;
+        }
+    }
+
+    /** The host's `autoSubmit` flag, with which the core submits answers
+     * in the tick that changes their responses: such a tick counts as a
+     * submission (`lastActionSubmitted`). */
+    autoSubmit = false;
+
+    /** The bridge's words in the document's language, by tag
+     * (`CellsWords.bridge`): a division's label, a solution's toggle.
+     * Set before the first `flatDast`; empty in English. */
+    words: Readonly<Record<string, string>> = {};
+
+    /** Whether a tick that changed `changed` submitted an answer: whether
+     * an answer's `numSubmissions` is among them. */
+    _submittedIn(changed: Uint32Array): boolean {
+        if (changed.length === 0) return false;
+        const cells = new Set(changed);
+        for (let c = 0; c < this.table.length; c++) {
+            if (this.table.componentType(c) !== "answer") continue;
+            for (const cell of this.core.prop_cells(c, "numSubmissions")) {
+                if (cells.has(cell)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Make the document read only, or writable again. */
+    setReadOnly(readOnly: boolean) {
+        this.readOnly = readOnly;
+        this.core.set_read_only(readOnly);
+    }
     _flatDastTimed = false;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
@@ -241,6 +375,7 @@ export class CellsBridge {
         }
         let changed: Uint32Array;
         const start = performance.now();
+        this.lastActionSubmitted = effect.kind === "submit" && !this.readOnly;
         switch (effect.kind) {
             case "none":
                 return { payload: {} };
@@ -272,7 +407,19 @@ export class CellsBridge {
                 break;
         }
         const ticked = performance.now();
+        if (this.autoSubmit && !this.lastActionSubmitted) {
+            this.lastActionSubmitted = this._submittedIn(changed);
+        }
         const payload = this._afterTick(changed);
+        if (this.readOnly) {
+            const sent = this._sent.get(action.componentIdx);
+            if (sent && sent.type === "element") {
+                payload[action.componentIdx] ??= {
+                    type: "elementUpdate",
+                    changedState: { ...sent.data.props },
+                };
+            }
+        }
         this._tickTimings.push({
             core: ticked - start,
             bridge: performance.now() - ticked,
@@ -298,6 +445,72 @@ export class CellsBridge {
         return this._idByComponent.get(c) ?? -1;
     }
 
+    /** The document's credit and each answer's, in document order: their
+     * `creditAchieved` props. */
+    /**
+     * Every component and the value of each of its props, for a developer
+     * (#2948): a number as itself, text as its string, math as its LaTeX,
+     * a missing value as null, and a list prop (a polygon's vertices) as
+     * the values of its cells under `list`. A math's expression is its
+     * `expr`. A prop the load pruned, which nothing reads, holds no value
+     * (NaN, or null for text and math); a load with `prune` false
+     * (`CellsSession.allStateVariables`) computes them all.
+     */
+    stateVariables(): Record<number, CellsComponentDump> {
+        const t = this.table;
+        t.sync();
+        const value = (cell: number): unknown => {
+            if (t.isMissing(cell)) return null;
+            const v = t.value(cell);
+            switch (this.core.cell_holds(cell)) {
+                case "text":
+                    return Number.isNaN(v) ? null : t.string(v);
+                case "math":
+                    return Number.isNaN(v) ? null : this.core.expr_latex(cell);
+                default:
+                    return v;
+            }
+        };
+        const out: Record<number, CellsComponentDump> = {};
+        for (let c = 0; c < t.length; c++) {
+            const stateValues: Record<string, unknown> = {};
+            for (const name of t.propNames(c)) {
+                const cell = t.cell(c, name);
+                if (cell === undefined || cell === NONE) continue;
+                stateValues[name] = value(cell);
+            }
+            const list = t.listCells(c).filter((cell) => cell !== NONE);
+            if (list.length > 0) stateValues.list = list.map(value);
+            out[c] = {
+                componentIdx: c,
+                componentType: t.componentType(c),
+                componentName: t.name(c),
+                stateValues,
+                activeChildren: t
+                    .children(c)
+                    .map((child) =>
+                        "component" in child ? child.component : child.text,
+                    ),
+            };
+        }
+        return out;
+    }
+
+    credits(): { score: number; answerCredits: number[] } {
+        this.table.sync();
+        const credit = (c: number) => {
+            const cells = this.core.prop_cells(c, "creditAchieved");
+            return cells.length > 0 ? this.table.value(cells[0]) : 0;
+        };
+        const answerCredits: number[] = [];
+        for (let c = 0; c < this.table.length; c++) {
+            if (this.table.componentType(c) === "answer") {
+                answerCredits.push(credit(c));
+            }
+        }
+        return { score: credit(this.table.root()), answerCredits };
+    }
+
     /** Submit every answer, one tick each. */
     submitAllAnswers(): ActionResponse {
         const payload: Record<number, ElementUpdate> = {};
@@ -312,8 +525,13 @@ export class CellsBridge {
      * or after a rebuild every element, recomputed and compared with what
      * was sent. */
     _afterTick(changed: Uint32Array): Record<number, ElementUpdate> {
-        const error = this.core.last_rebuild_error();
-        if (error) console.error("the cells core's rebuild failed:", error);
+        // A failed rebuild (#3042): the document is as it was before the
+        // tick, and the failure is shown at the input that asked for it,
+        // until the next tick.
+        const failure = this.core.last_rebuild_diagnostic_json();
+        const shownAt = this._setRebuildFailure(
+            failure ? (JSON.parse(failure) as Diagnostic) : null,
+        );
         // The elements this tick recomputes, as they were sent before it.
         const before = new Map<number, Element | undefined>();
         const rebuilt = this.core.last_rebuilt();
@@ -337,7 +555,8 @@ export class CellsBridge {
         } else {
             this.table.sync();
             this._before = before;
-            const affected = new Set<number>();
+            // The elements a failure's box goes in or leaves.
+            const affected = new Set<number>(shownAt);
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
                     affected.add(id);
@@ -354,6 +573,55 @@ export class CellsBridge {
             this._before = null;
         }
         return this._diff(before, rebuilt);
+    }
+
+    /** The last tick's failed rebuild, as a diagnostic, and the component
+     * its box follows: the input whose change was refused. Null when the
+     * last tick's rebuild did not fail. */
+    rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
+
+    /**
+     * Record the tick's failed rebuild, `d` (null when its rebuild did not
+     * fail), and return the elements whose children change: those holding
+     * the box it adds and the box it takes away.
+     */
+    _setRebuildFailure(d: Diagnostic | null): number[] {
+        const owners: number[] = [];
+        if (this.rebuildFailure) {
+            const owner = this._ownerElement(this.rebuildFailure.at);
+            if (owner !== null) owners.push(owner);
+        }
+        this.rebuildFailure = null;
+        if (d && d.node !== undefined) {
+            let at: number | null = null;
+            for (let c = 0; c < this.table.length; c++) {
+                if (this.table.node(c) === d.node) {
+                    at = c;
+                    break;
+                }
+            }
+            if (at !== null) {
+                this.rebuildFailure = { diagnostic: d, at };
+                const owner = this._ownerElement(at);
+                if (owner !== null) owners.push(owner);
+            }
+        }
+        return owners;
+    }
+
+    /** The id of the element whose children show component `c`: its own
+     * element's parent's, through components that stand as their
+     * children. */
+    _ownerElement(c: number): number | null {
+        for (
+            let p = this.table.parent(c);
+            p !== null;
+            p = this.table.parent(p)
+        ) {
+            const id = this._idByComponent.get(p);
+            if (id !== undefined && this._sent.has(id)) return id;
+        }
+        return null;
     }
 
     /** What each element recomputed this tick was before it, kept while a
@@ -485,6 +753,7 @@ export class CellsBridge {
             this.table,
             (k) => this._idByComponent.get(k)!,
             CellsBridge.strict ? (cell) => this._checkOutput(cell) : null,
+            this.words,
         );
         let element: Element;
         if (type === "_error") {
@@ -508,6 +777,7 @@ export class CellsBridge {
         } else {
             const contract = CONTRACTS[type];
             const props = contract?.props?.(reads, c, inGraph) ?? {};
+            this._displayProps(type, props);
             // A value in a graph is drawn at its anchor, whatever its type.
             if (inGraph) Object.assign(props, anchorProps(reads, c));
             const children: FlatDastElementContent[] = [];
@@ -587,6 +857,7 @@ export class CellsBridge {
         const boxes = this._boxes.get(child.component);
         if (!boxes) {
             this._childBody(reads, child.component, out, owner);
+            this._pushRebuildFailure(child.component, out);
             return;
         }
         this._pushBoxes(child.component, "before", boxes.before, out);
@@ -596,6 +867,33 @@ export class CellsBridge {
             this._childBody(reads, child.component, out, owner);
         }
         this._pushBoxes(child.component, "after", boxes.after, out);
+        this._pushRebuildFailure(child.component, out);
+    }
+
+    /** The box of the last tick's failed rebuild, after the input whose
+     * change it refused: a warning when the change asked for more than the
+     * core builds, an error otherwise (#3042). */
+    _pushRebuildFailure(at: number, out: FlatDastElementContent[]) {
+        const failure = this.rebuildFailure;
+        if (!failure || failure.at !== at) return;
+        const d = failure.diagnostic;
+        const key = `rebuild:${d.code}:${d.node ?? ""}:${d.message}`;
+        let id = this._idByKey.get(key);
+        if (id === undefined) {
+            id = this._idByKey.size;
+            this._idByKey.set(key, id);
+        }
+        const element = {
+            type: "error",
+            message: d.message,
+            ...(d.kind === "warning" ? { error_type: "warning" } : {}),
+            data: { id },
+        } as Element;
+        if (this._before && !this._before.has(id)) {
+            this._before.set(id, this._sent.get(id));
+        }
+        this._sent.set(id, element);
+        out.push({ id, annotation: "original" });
     }
 
     /** An error element per diagnostic into `out`, by a key that keeps its
@@ -641,6 +939,17 @@ export class CellsBridge {
         if (OMITTED.has(type)) return;
         if (contract?.excludeChild?.(this.table, owner, k)) return;
         if (hiddenByHide(this.table, k, (cell) => reads.cell(cell))) return;
+        if (this._withholds(k, type)) return;
+        // What a solution (or a proof or an aside that postpones rendering)
+        // holds is not sent until it is open (PLACEMENT-1.5): the parser
+        // wraps it in a `_postponeRenderContainer`, which the core builds
+        // with the rest. Reading the owner's `open` makes a reveal
+        // recompute the owner, which then sends what it holds.
+        if (
+            type === "_postponeRenderContainer" &&
+            !this._revealed(reads, owner)
+        )
+            return;
         if (type === "case" && reads.num(k, "active") !== 1) return;
         // A step a cascade does not show, a message it does not choose.
         if (reads.revealed(k) === 2) return;
@@ -775,7 +1084,21 @@ export class CellsBridge {
     }
 
     _setDeps(id: number, deps: Set<number>) {
-        for (const cell of this._deps.get(id) ?? []) {
+        const old = this._deps.get(id);
+        // A tick that recomputes an element mostly finds it reading what it
+        // read before (#2931).
+        if (old && old.length === deps.size) {
+            let same = true;
+            let i = 0;
+            for (const cell of deps) {
+                if (old[i++] !== cell) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) return;
+        }
+        for (const cell of old ?? []) {
             this._readers.get(cell)?.delete(id);
         }
         const list = [...deps];

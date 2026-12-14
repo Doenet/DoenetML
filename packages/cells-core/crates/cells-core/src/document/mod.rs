@@ -75,6 +75,10 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// The host's `readOnly` flag: every tick is refused.
+    read_only: bool,
+    /// The host's `autoSubmit` flag (`set_auto_submit`).
+    auto_submit: bool,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -161,6 +165,9 @@ pub struct Loaded {
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    /// Each DAST node's tag (or text), by node: the tag an element was
+    /// written with, which a type with several tags does not keep.
+    pub(crate) written: Arc<Vec<StrId>>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -268,6 +275,11 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            written: Arc::new(
+                NodeId::below(compiled.dast.len())
+                    .map(|n| compiled.dast.str_id(n))
+                    .collect(),
+            ),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -285,6 +297,8 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            read_only: false,
+            auto_submit: false,
         }
     }
 

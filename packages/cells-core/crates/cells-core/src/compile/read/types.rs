@@ -264,6 +264,7 @@ mod tests {
             ar,
             boxes,
             work,
+            crate::compile::HostSettings::default(),
         );
         let rd = Reader::new(&dast, &settled);
         let mut out = Vec::new();

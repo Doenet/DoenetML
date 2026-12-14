@@ -7,7 +7,10 @@ use cells_core::dast::{NodeId, StrId};
 use cells_core::{CellIdx, CompIdx, Document, LoadOptions, PointRequest, Request};
 use wasm_bindgen::prelude::*;
 
+mod host;
+mod panic;
 mod positions;
+pub use panic::{install_panic_hooks, take_last_panic_message};
 
 /// Every diagnostic of a document, as a JSON array, from one build through
 /// the exhaustive view: every option of every select and every repeat body,
@@ -81,8 +84,12 @@ pub struct Core {
     timings: cells_core::LoadTimings,
     last_rebuilt: bool,
     last_rebuild_error: Option<String>,
+    /// The last tick's failed rebuild as a diagnostic, as JSON.
+    last_rebuild_diagnostic: Option<String>,
     /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
     last_warnings: String,
+    /// The ids of the load's `words` that were refused, as JSON.
+    refused_words: String,
 }
 
 #[wasm_bindgen]
@@ -94,22 +101,39 @@ impl Core {
     /// With `state`, `save_state`'s JSON, the document comes back where the
     /// session left it. With `variant`, a variant index as the current
     /// core's `requestedVariantIndex` takes it, the document loads as that
-    /// variant (ADR 0085), whose seed replaces `seed`.
+    /// variant (ADR 0085), whose seed replaces `seed`. `max_num_attempts`
+    /// and `auto_submit` are the host's flags (`LoadOptions`). `words` is
+    /// the words of the document's language as JSON, an object from
+    /// `@doenet/i18n` message id to the rendered message
+    /// (`cells_core::words`); without it the document shows English.
     #[wasm_bindgen(constructor)]
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         dast: Vec<u8>,
         seed: Option<f64>,
         prune: Option<bool>,
         state: Option<String>,
         variant: Option<f64>,
+        max_num_attempts: Option<f64>,
+        auto_submit: Option<bool>,
+        words: Option<String>,
     ) -> Result<Core, JsError> {
-        console_error_panic_hook::set_once();
+        let words = match words {
+            Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
+            None => cells_core::Words::default(),
+        };
+        let refused_words = serde_json::to_string(words.refused()).unwrap();
+        // Every field is given unless a feature adds one (`testing`).
+        #[allow(clippy::needless_update)]
         let (mut doc, timings) = Document::load_owned(
             dast,
             LoadOptions {
                 seed: seed.unwrap_or(0.0) as u64,
                 prune: prune.unwrap_or(true),
                 variant,
+                max_num_attempts,
+                auto_submit: auto_submit.unwrap_or(false),
+                words,
                 ..Default::default()
             },
         )
@@ -123,8 +147,17 @@ impl Core {
             timings,
             last_rebuilt: false,
             last_rebuild_error: None,
+            last_rebuild_diagnostic: None,
             last_warnings: "[]".into(),
+            refused_words,
         })
+    }
+
+    /// The ids of the load's `words` refused because a word held a
+    /// template's placeholder character where it would be misread, as a
+    /// JSON array; their English stays.
+    pub fn refused_words_json(&self) -> String {
+        self.refused_words.clone()
     }
 
     /// The variant the document was loaded as (ADR 0085), as JSON:
@@ -524,6 +557,9 @@ impl Core {
         let tick = tick(&mut self.doc);
         self.last_rebuilt = tick.rebuilt;
         self.last_rebuild_error = tick.rebuild_error;
+        self.last_rebuild_diagnostic = tick
+            .rebuild_failure
+            .map(|d| serde_json::to_string(&d).unwrap_or_default());
         self.last_warnings = serde_json::to_string(&tick.warnings).unwrap_or_else(|_| "[]".into());
         raw_cells(tick.changed)
     }
@@ -604,6 +640,16 @@ impl Core {
 
     pub fn last_rebuild_error(&self) -> Option<String> {
         self.last_rebuild_error.clone()
+    }
+
+    /// The last tick's failed rebuild as a diagnostic, in JSON as
+    /// `diagnostics_json` writes each (`kind`, `code`, `message`, `node`):
+    /// a warning at the input whose change was refused when it asked for
+    /// more than the core builds (`cells-too-large`), an error otherwise
+    /// (a core bug). `None` when the last tick's rebuild did not fail. The
+    /// document is as it was before the tick.
+    pub fn last_rebuild_diagnostic_json(&self) -> Option<String> {
+        self.last_rebuild_diagnostic.clone()
     }
 
     /// The last tick's warnings as the document ran, a JSON array of
