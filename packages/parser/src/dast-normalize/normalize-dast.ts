@@ -43,7 +43,7 @@ export function normalizeDocumentDast(
         .use(pluginChangeCdataToText)
         .use(pluginEnsureDocumentElement)
         .use(pluginConvertPretextAttributes)
-        // before anything else reads an attribute by its name (D51)
+        // before anything else reads an attribute by its name (NAMES-1.1)
         .use(pluginCorrectAttributeNameCase)
         .use(pluginEnforceValidNames)
         .use(pluginExpandAliasedElements)

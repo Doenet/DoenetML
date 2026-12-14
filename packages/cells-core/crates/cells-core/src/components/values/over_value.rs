@@ -52,7 +52,7 @@ macro_rules! over_value {
                 attributes {
                     extend: Ref,
                     // At most this many items: more are not shown, and a
-                    // write of more snaps back (D85 item 8).
+                    // write of more snaps back (ACTIONS-1.4).
                     maxNumber: Literal(f64::INFINITY),
                 }
                 children: List,
@@ -110,7 +110,7 @@ fn plan_over(
     value: Port,
     max: f64,
 ) -> Result<(Wire, Wire)> {
-    // The value read through `maxNumber` (D85 item 8): at most that many
+    // The value read through `maxNumber` (ACTIONS-1.4): at most that many
     // items shown, and a write of more dropped.
     let max = if max.is_finite() && max >= 0.0 {
         max.min(f64::from(u32::MAX - 1)) as u32
@@ -127,7 +127,7 @@ fn plan_over(
     let p = match (extend, children) {
         (Some(p), []) => p,
         (None, [ListPiece::Reference(p)]) => *p,
-        // A list of its own pieces, written as a whole (D85 item 2): the
+        // A list of its own pieces, written as a whole (ACTIONS-1.4): the
         // list of them, an essential math cell a write changes, any count.
         (None, pieces) if pieces.iter().all(|x| matches!(x, ListPiece::Text(_))) => {
             let text: Vec<&str> = pieces
@@ -170,7 +170,7 @@ fn plan_over(
 }
 
 /// Whether `ty` is a list over a math value, whose count follows it: one
-/// written as a whole reads its value as a list (D85).
+/// written as a whole reads its value as a list (ACTIONS-1.4).
 pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
     use crate::components::ComponentType as C;
     matches!(

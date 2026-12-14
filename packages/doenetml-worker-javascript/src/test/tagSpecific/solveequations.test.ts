@@ -425,7 +425,7 @@ describe("SolveEquations tag tests @group2", async () => {
         await check_solutions(core, resolvePathToNodeIdx, [2]);
     });
 
-    it("is one thing: an index after it names nothing, and the solutions are reached by name (D41)", async () => {
+    it("is one thing: an index after it names nothing, and the solutions are reached by name (LISTS-1.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <solveEquations name="s">x^2 = 1</solveEquations>

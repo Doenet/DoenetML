@@ -153,7 +153,7 @@ export function returnTargetAttribute(description) {
     return {
         createComponentOfType: "_componentListWithSelectableType",
         // Read as the operator's text pieces are: maths, unless its `type`
-        // says otherwise (D46 part 1 item 8), so `<indexOf target="b">a b
+        // says otherwise (TYPES-2.6), so `<indexOf target="b">a b
         // c</indexOf>` compares a math with maths. A `type` written on the
         // operator is copied down, so it still wins.
         attributesForCreatedComponent: { type: "math" },

@@ -112,7 +112,7 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) answer_responses: HashMap<(TemplateId, ElemId), Vec<(InputKey, ElemId)>>,
     /// By (body template, input), the `response` made for an input in a
     /// `<repeat>` inside an answer, one per iteration, in that template,
-    /// with the answer that owns it (D84 item 8).
+    /// with the answer that owns it (ANSWERS-1.2).
     pub(in crate::compile) iteration_responses:
         HashMap<(TemplateId, ElemId), (ElemId, (TemplateId, ElemId))>,
     /// By (template, answer), the inputs outside it that name it with

@@ -35,7 +35,7 @@ async function load(doenetML: string, requestedVariantIndex = 1) {
 
 /**
  * A random choice's parameters come from the DoenetML, the variant and the
- * choice's position, never from what a reader can change (D39, CHOICES-2.1): one
+ * choice's position, never from what a reader can change (CHOICES-2.1): one
  * that reaches what a reader can change is an error at load, at the
  * parameter, in every variant.
  */
@@ -629,7 +629,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
     );
 
     it(
-        "a property after a list reads no entry's anchor, so is not a parameter a reader changes (D59)",
+        "a property after a list reads no entry's anchor, so is not a parameter a reader changes (LISTS-2.3)",
         { tags: principle("CHOICES-2.1") },
         async () => {
             // `$ml.anchor` was every entry's anchor, one of them the anchor of
@@ -658,7 +658,7 @@ describe("A choice's parameter a reader can change is an error at load @group4",
             // the `_error` in the choice's place has no `value`, but its error
             // is reported already, at the parameter (DIAGNOSTICS-2.4, DIAGNOSTICS-2.5). (After a
             // select that picks several, only its own properties are read:
-            // `$s.value` names nothing whether or not it is in error, D59.)
+            // `$s.value` names nothing whether or not it is in error, LISTS-2.3.)
             for (const doenetML of [
                 `<mathInput name="n" prefill="2"/>
 <p name="p">A <select name="s" numToSelect="$n">u v w</select> B</p>

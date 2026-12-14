@@ -13,7 +13,7 @@ vi.mock("hyperformula");
 
 /**
  * A name or a property after a collection is the collection's own, never
- * each item's (D59, LISTS-1.3, LISTS-2.3; reverting D41 decision 1 for
+ * each item's (LISTS-2.3, LISTS-1.3; reverting LISTS-2.3 for
  * collections): `numItems`, `hide`, `fixed`, `disabled` and the properties
  * the tag declares. Anything else names nothing, with `doenet-w0200` at load
  * suggesting an index (`$r.P` → `$r[1].P`), decided by the tag as written,
@@ -107,7 +107,7 @@ async function both(
     return expected;
 }
 
-describe("A name or a property after a collection names nothing (D59)", () => {
+describe("A name or a property after a collection names nothing (LISTS-2.3)", () => {
     it("after a repeat, a select that picks several, a collect and a list, with a suggestion", async () => {
         const { texts, diagnostics } = await both(
             `<repeat name="rmix" for="1 2" valueName="v"><point name="P">($v,3)</point><text name="t">a</text></repeat>
@@ -120,7 +120,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7"],
             { withMessages: true },
         );
-        // Before (D41 decision 1): `(1, 3), (2, 3)`, `1, 2`, `a, a`, `1, 3`,
+        // Before (LISTS-2.3): `(1, 3), (2, 3)`, `1, 2`, `a, a`, `1, 3`,
         // `(5, 6), (7, 8)`, `1, 3`, and `$rmix.x` `w0193`.
         expect(texts).eqls({
             p1: "＿",
@@ -283,7 +283,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
         ]);
     });
 
-    it("but an own property in another case is left for its spelling (D51)", async () => {
+    it("but an own property in another case is left for its spelling (NAMES-1.1)", async () => {
         const { diagnostics } = await both(
             `<repeat name="r" for="1 2" valueName="v"><point>($v,3)</point></repeat><p name="p1">$r.numitems</p>`,
             ["p1"],
@@ -314,7 +314,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
 <p name="p1">$r.v</p><p name="p2">$r.i</p><p name="p3">$r[2].v</p><p name="p4">$r[1].i</p><p name="p5">$rs[2].v</p>`,
             ["p1", "p2", "p3", "p4", "p5"],
         );
-        // `$r.v` was `3, 5` (D41 decision 1).
+        // `$r.v` was `3, 5` (LISTS-2.3).
         expect(texts).eqls({ p1: "＿", p2: "＿", p3: "5", p4: "1", p5: "5" });
         expect(diagnostics).eqls([
             "warning doenet-w0200",
@@ -345,7 +345,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
 <p name="p6">$k.x</p><p name="p7">$k.numItems</p><p name="p8">$g[2].P.x</p><p name="p9">$g</p>`,
                 ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"],
             );
-            // `$g.x`, `$g.P.x`, `$h.x` and `$k.x` were each item's (D41).
+            // `$g.x`, `$g.P.x`, `$h.x` and `$k.x` were each item's (LISTS-1.3).
             expect(texts).eqls({
                 p1: "＿",
                 p2: "＿",
@@ -367,7 +367,7 @@ describe("A name or a property after a collection names nothing (D59)", () => {
     );
 });
 
-describe("A collection reached through a branch or an item (D59, review cycle 4)", () => {
+describe("A collection reached through a branch or an item (LISTS-2.3, review cycle 4)", () => {
     it("names nothing after it, with the suggestion, whichever way it is reached", async () => {
         const { texts, diagnostics } = await both(
             `<conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2" valueName="v"><point name="P">($v,1)</point></repeat></case></conditionalContent>
@@ -380,7 +380,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "i1", "i2", "i3", "i4"],
             { withMessages: true },
         );
-        // each was every item's on main (D41), and a blank with no warning
+        // each was every item's on main (LISTS-1.3), and a blank with no warning
         // before this was followed
         expect(texts).eqls({
             p1: "＿",
@@ -389,7 +389,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p4: "＿",
             p5: "＿",
             p6: "＿",
-            // an index after `dd` reaches into the list it shows (D72)
+            // an index after `dd` reaches into the list it shows (CHOICES-1.8)
             p7: "1",
             i1: "(2, 1)",
             i2: "(2, 3)",
@@ -425,7 +425,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "i1", "i2", "i3"],
             { withMessages: true },
         );
-        // each of p1–p7 was every item's on main (D41), and a blank with no
+        // each of p1–p7 was every item's on main (LISTS-1.3), and a blank with no
         // warning before this was followed
         expect(texts).eqls({
             p1: "＿",
@@ -436,14 +436,14 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
             p6: "＿",
             p7: "＿",
             // `w` is in one case of the inner conditionalContent only: an
-            // error at load, in the reference's place (D74)
+            // error at load, in the reference's place (CHOICES-1.5)
             p8: "",
             i1: "(2, 1)",
             i2: "(3, 1)",
             i3: "(2, 1)",
         });
         expect(diagnostics.map((d) => d.split(":")[0])).eqls([
-            // a name only some branches declare is left to `e0093` (D74)
+            // a name only some branches declare is left to `e0093` (CHOICES-1.5)
             "error doenet-e0093",
             ...Array(7).fill("warning doenet-w0200"),
         ]);
@@ -464,7 +464,7 @@ describe("A collection reached through a branch or an item (D59, review cycle 4)
 });
 
 describe(
-    "A collection followed by the every-branch rule (D59, CHOICES-1.5)",
+    "A collection followed by the every-branch rule (LISTS-2.3, CHOICES-1.5)",
     { tags: principle("CHOICES-1.5") },
     () => {
         it("through cases each holding a container holding a list, and a name of different tags in different cases", async () => {
@@ -480,9 +480,9 @@ describe(
             );
             // `$cc.x` and `$cc[1].x` were each entry's (`1, 3`), with no warning.
             // An index after `cc` now reaches through both conditionalContents
-            // into the list (D72), so `$cc[1].x` is its first entry's.
+            // into the list (CHOICES-1.8), so `$cc[1].x` is its first entry's.
             // `$d1.r.P` and `$d2.r.P` are errors at load, in the reference's
-            // place (D74).
+            // place (CHOICES-1.5).
             expect(texts).eqls({ p1: "＿", p2: "1", p3: "", p4: "", i1: "3" });
             // the suggestion reaches an entry through each container
             expect(
@@ -492,7 +492,7 @@ describe(
             ).eqls(["$cc[1].x"]);
             // A name a `<repeat>` in one case and a `<math>` in the other: the
             // every-branch rule decides it, whichever case comes first. A name
-            // after the repeat names nothing (D59), so neither branch has `P`:
+            // after the repeat names nothing (LISTS-2.3), so neither branch has `P`:
             // `r`'s type changes with the case, as for `$d1.r` (`e0094`, #2745
             // item 2). It was `e0093`, reading `P` in the repeat's template.
             expect(
@@ -519,7 +519,7 @@ describe(
             // is a select of several points (a collection, LISTS-1.3) in one case
             // and a one-pick select of a point, which stands for the point
             // (LISTS-1.3, LISTS-2.4), in the other: its type changes with the case
-            // shown, `doenet-e0094` (D74 item 1), as a select of several beside
+            // shown, `doenet-e0094` (CHOICES-1.5), as a select of several beside
             // a `<point>` is. It was `w0200`, as after the collection, from
             // comparing the two by their tag alone. `$cc.r.P` is `e0094` too:
             // `r` is a `<repeat>` in one case and a point in the other, as for
@@ -544,7 +544,7 @@ describe(
     },
 );
 
-describe("A tag made from a name or a property after a collection (D59)", () => {
+describe("A tag made from a name or a property after a collection (LISTS-2.3)", () => {
     it("is missing, with the warning", async () => {
         for (const source of [
             `<select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>`,
@@ -572,7 +572,7 @@ describe("A tag made from a name or a property after a collection (D59)", () => 
     });
 });
 
-describe("A list's text, LaTeX and value are its entries', not its own (D59)", () => {
+describe("A list's text, LaTeX and value are its entries', not its own (LISTS-2.3)", () => {
     it("name nothing after a list, as any entry property does", async () => {
         const { texts, diagnostics } = await both(
             `<mathList name="ml">x 2y</mathList><sequence name="s" to="3"/>
@@ -581,7 +581,7 @@ describe("A list's text, LaTeX and value are its entries', not its own (D59)", (
 <p name="p6"><text>$ml</text></p><p name="p7">$ml[2].text</p>`,
             ["p1", "p2", "p3", "p4", "p5", "p6", "p7"],
         );
-        // were each entry's, read together (D41)
+        // were each entry's, read together (LISTS-1.3)
         expect(texts).eqls({
             p1: "＿",
             p2: "＿",
@@ -596,7 +596,7 @@ describe("A list's text, LaTeX and value are its entries', not its own (D59)", (
 });
 
 describe(
-    "A one-shown-thing tag stands for what it shows (D59 rule 2, CHOICES-1.5)",
+    "A one-shown-thing tag stands for what it shows (LISTS-2.3 rule 2, CHOICES-1.5)",
     { tags: principle("CHOICES-1.5") },
     () => {
         it("a conditionalContent and a select that picks one", async () => {
@@ -608,7 +608,7 @@ describe(
 <p name="p">$A $B</p><p name="q">$s.P.x $s1.P.x $cc.P.x $cc.x $s.numItems</p>`,
                 ["p", "q"],
             );
-            // A one-pick select has no `numItems` (D72).
+            // A one-pick select has no `numItems` (CHOICES-1.8).
             expect(texts).eqls({ p: "1 5", q: "1 1 5 5 ＿" });
             expect(diagnostics).eqls(["warning doenet-w0104"]);
         });
@@ -716,7 +716,7 @@ describe("Names after collections, round 2 (#2638)", () => {
     it("two indices into an item holding a branch container that holds a list (item 1)", async () => {
         // Before: `$o3[1][1].x` read each point's `x`, `1, 3`, with no
         // warning. An index after an iteration holding a conditionalContent
-        // or a one-pick select passes into what it shows (D72), so these
+        // or a one-pick select passes into what it shows (CHOICES-1.8), so these
         // were `$o3[1][1].x`, `$o3[1][1][1].x`, … with an index for the case.
         const { texts, diagnostics } = await both(
             `<repeat name="o3" for="1 2" valueName="v"><conditionalContent><case condition="true"><pointList>(1,2) (3,4)</pointList></case><else><pointList>(5,6)</pointList></else></conditionalContent></repeat>
@@ -821,7 +821,7 @@ describe("Names after collections, round 2 (#2638)", () => {
                 "error doenet-e0005",
                 "error doenet-e0005",
                 "error doenet-e0065",
-                // a `<select>` made from a `<p>`: only from its own kind (D48)
+                // a `<select>` made from a `<p>`: only from its own kind (COPIES-2.4)
                 "error doenet-e0071",
             ]);
         },

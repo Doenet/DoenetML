@@ -87,6 +87,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-binding/**/*.ts",
+                "!lib-js-wasm-binding/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [
@@ -101,6 +102,7 @@
             "files": [
                 "lib-*/**/*.rs",
                 "lib-js-wasm-test/**/*.ts",
+                "!lib-js-wasm-test/pkg/**",
                 "**/*/Cargo.toml"
             ],
             "output": [

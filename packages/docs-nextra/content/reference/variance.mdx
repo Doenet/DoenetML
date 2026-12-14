@@ -46,16 +46,16 @@ The `<variance>{:dn}` component renders the variance of a list of numbers separa
 
 
 ```doenet-editor-horiz
-<numberList name="numList">
+<list type="number" name="numList">
   3 5 4 5 4 6
-</numberList>
+</list>
 
 <p><m>\mathbf{Var}(x) = <variance>$numList</variance></m></p>  
 ```
 
 
 
-The `<variance>{:dn}` component renders the variance of a named `<numberList>{:dn}`.
+The `<variance>{:dn}` component renders the variance of a named `<list>{:dn}` of numbers.
 
 
 
@@ -70,7 +70,7 @@ The `<variance>{:dn}` component renders the variance of a named `<numberList>{:d
 </mathInput></p>
 
 <p>You've entered:   
-  <numberList name="userList">$mi.list</numberList>
+  <list type="number" name="userList">$mi.list</list>
 </p>
 
 <p>The variance of your list of numbers is = 
@@ -80,7 +80,7 @@ The `<variance>{:dn}` component renders the variance of a named `<numberList>{:d
 
 
 Since there is no numberInput component, the `<mathInput>{:dn}` is used to store a user's numerical list. A
-math is one value, so its items, `$mi.list`, are given to a `<numberList>{:dn}`. The named `<numberList>{:dn}` is then referenced by 
+math is one value, so its items, `$mi.list`, are given to a `<list type="number">{:dn}`. The named list is then referenced by 
 the `<variance>{:dn}` component to compute the numerical variance.
 
 

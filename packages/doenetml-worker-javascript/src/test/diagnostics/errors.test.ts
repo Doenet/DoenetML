@@ -185,7 +185,7 @@ describe("Error Tests @group2", async () => {
         let diagnosticsByType = getDiagnosticsByType(core);
 
         expect(diagnosticsByType.errors.length).eq(7);
-        // an attribute written twice on a component (D62); not on `<apple>`
+        // an attribute written twice on a component (DIAGNOSTICS-2.8); not on `<apple>`
         // or `<banana>`, which are errors, so nothing of theirs is used
         expect(
             diagnosticsByType.warnings.map((w) => [
@@ -781,7 +781,7 @@ describe(
         );
 
         it(
-            "an extend that would change its content (D32): one error",
+            "an extend that would change its content (REFERENCES-1.9): one error",
             { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<repeat name="r" for="1 2" valueName="v"><p>$v</p></repeat>
@@ -803,7 +803,7 @@ describe(
         );
 
         it(
-            "a type change that is an error (D26): one error",
+            "a type change that is an error (REFERENCES-2.2): one error",
             { tags: principle("DIAGNOSTICS-2.4", "VALUES-1.2") },
             async () => {
                 const doenetML = `<section name="sec"><p>hi</p></section>

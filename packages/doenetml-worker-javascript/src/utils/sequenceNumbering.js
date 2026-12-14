@@ -6,7 +6,7 @@
  *
  * - **Divisions.** A numbered division — a `<section>`, `<example>`,
  *   `<problem>`, `<aside>`, … — is numbered among the numbered divisions beside
- *   it on one of two counters (D66 decision 16, as PreTeXt does). The
+ *   it on one of two counters (PROPERTIES-2.2, as PreTeXt does). The
  *   sections — `<section>` and its subsections, `<paragraphs>` and
  *   `<problems>` — are numbered among themselves. The titled blocks —
  *   `<aside>`, `<definition>`, `<example>`, `<problem>`, `<objectives>`, … —
