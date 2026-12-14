@@ -3,7 +3,7 @@
 //! point between two values, and knows what it computes: after a drag to
 //! `check.0`, the props in `check.1` must hold their values.
 
-use cells_core::testing::dast::{Element, Node, build, el, mac, text};
+use cells_core::testing::dast::{Element, Node, build, el, mac, part, text};
 use cells_core::{CellIdx, Document, LoadOptions, LoadTimings};
 
 pub struct Shape {
@@ -286,6 +286,36 @@ pub fn shape(name: &str, n: usize) -> Option<Shape> {
                 elements: v,
                 drag: "p.x",
                 check: (5.0, vec![("ev.value".into(), (5 + 1 + k) as f64)]),
+            }
+        }
+        // #3032's symbolic repeat: a repeat of n simplified math
+        // expressions, each fed by the dragged point, so a drag simplifies
+        // all n side by side (where `symbolic` chains them).
+        "symrepeat" => {
+            let body = el("math")
+                .name("m")
+                .flag("simplify")
+                .child(mac("p.x"))
+                .text(" x^2 + ")
+                .child(mac("i"))
+                .text(" x");
+            let last = Node::Macro(vec![part("r").index(n.to_string().as_str()), part("m")]);
+            Shape {
+                elements: vec![
+                    graph([point("p", "1")]),
+                    el("repeatForSequence")
+                        .name("r")
+                        .attr("length", n.to_string().as_str())
+                        .attr("indexName", "i")
+                        .child(body),
+                    el("evaluate")
+                        .name("e")
+                        .attr("function", last)
+                        .attr("input", "1"),
+                    el("number").name("ev").child(mac("e")),
+                ],
+                drag: "p.x",
+                check: (5.0, vec![("ev.value".into(), (5 + n) as f64)]),
             }
         }
         _ => {
