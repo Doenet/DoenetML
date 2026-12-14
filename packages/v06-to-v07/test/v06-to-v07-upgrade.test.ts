@@ -644,7 +644,7 @@ describe("v06 to v07 update", () => {
         expect(await updateSyntax(source)).toEqual(correctSource);
 
         // A `<select>` that picks one, and a `<conditionalContent>`, stand for
-        // what they show (D72): v0.6's `componentIndex="1"`, the pick or the
+        // what they show (CHOICES-1.8): v0.6's `componentIndex="1"`, the pick or the
         // case, is the reference to it, and any other index has no
         // counterpart.
         source = `<select name="s"><option><math>a</math><point>(1,2)</point></option></select><copy source="s" componentIndex="1" /><sequence name="q" length="3" /><copy source="q" componentIndex="2" />`;

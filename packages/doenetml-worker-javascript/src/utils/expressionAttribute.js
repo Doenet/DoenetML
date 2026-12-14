@@ -17,7 +17,7 @@
  * - `writes`: the text written to its nodes that an unlinked copy holds
  *   (`copyOfExpressionAttribute`);
  * - `authoredWrites`: of a copy with reader state, the writes its source was
- *   made with, which a `copy` of it takes (D33).
+ *   made with, which a `copy` of it takes (COPIES-1.1).
  *
  * The component holding it has, for it, the state variables
  * `expressionAttributeDefinitions` makes, under `__<name>_`: one slot per
@@ -360,7 +360,7 @@ function pointListDefinitions(attribute) {
     }
 
     // whether each point of the list is missing (`entriesMissing`), which
-    // makes a shape whose points they are missing (D40)
+    // makes a shape whose points they are missing (VALUES-2.3)
     definitions[`${prefix}entriesMissing`] = {
         stateVariablesDeterminingDependencies: [listName],
         returnDependencies({ stateValues }) {

@@ -134,14 +134,14 @@ export async function buildInputResponseEvent({
 /**
  * The key of the argument with which the core, not the reader, runs an
  * input's `updateValue` action to enter an edit not entered
- * (`Core.commitUnenteredEdits`, D50). Its value is `{ readOnly }`.
+ * (`Core.commitUnenteredEdits`, SAVING-2.4). Its value is `{ readOnly }`.
  * - The edit is entered even when the input is disabled, which a reader's
  *   action never is: a disabled input can't be focused, so it shows no edit
- *   not entered (D50 decision 2). The `answered` event a blur would record
+ *   not entered (SAVING-2.4). The `answered` event a blur would record
  *   is recorded.
  * - With `readOnly` (`flags.readOnly`), the edit is entered without an event
  *   and without saving, so the input shows its value and nothing is saved or
- *   reported (D50 decision 3).
+ *   reported (SAVING-2.4).
  *
  * A symbol, so that an action sent from a renderer, whose arguments are
  * copied without their symbol keys, can't carry it.

@@ -10,7 +10,7 @@ import type {
     HeadlessFlatDastElement,
     HeadlessFlatDastError,
 } from "@doenet/utils";
-import { canonicalShows, latexToText, shows } from "./shows";
+import { canonicalShows, latexToText, shows, showsMatch } from "./shows";
 
 type Node =
     | string
@@ -182,5 +182,22 @@ describe("shows", () => {
             canonicalShows("123[0]＿⟦⟧"),
         );
         expect(canonicalShows("a ⟦e0002⟧ b")).not.toBe(canonicalShows("a b"));
+    });
+});
+
+describe("showsMatch", () => {
+    it("stands «a» for any text, the same wherever it appears, and keeps it bound", () => {
+        const bound = new Map<string, string>();
+        expect(showsMatch("«a» |«a»|", "595 |595|", bound)).toBe(true);
+        expect(bound.get("a")).toBe("595");
+        expect(showsMatch("x «a»", "x 595", bound)).toBe(true);
+        expect(showsMatch("x «a»", "x 596", bound)).toBe(false);
+        expect(showsMatch("«b» |«b»|", "1 |2|", new Map())).toBe(false);
+        expect(showsMatch("\\frac{x}{2}", "\\frac{x}{2}", new Map())).toBe(
+            true,
+        );
+        expect(showsMatch("(«a», «b») |«b»|", "( 3, 4 )|4|", new Map())).toBe(
+            true,
+        );
     });
 });

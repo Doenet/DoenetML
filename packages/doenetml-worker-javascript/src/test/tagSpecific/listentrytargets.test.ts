@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
 import { getDiagnosticsByType } from "../utils/diagnostics";
+import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -67,7 +68,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "a click on an entry from an authored point updates the renderers once",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -100,7 +101,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "a click on an entry fires what names the entry, and what names the list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -183,7 +184,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "a click on an entry of a vector list, of a reference to the list, and of a fixed list",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -235,7 +236,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "an entry named by an index that changes",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -292,7 +293,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "an entry the list grows to, and indices that name no entry",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -355,7 +356,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "an entry named far past the end of the list does not slow it",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -397,9 +398,12 @@ describe("An entry of a list component as a target @group4", async () => {
         },
     );
 
-    it("an action on an entry a point list does not have fires nothing", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "an action on an entry a point list does not have fires nothing",
+        { tags: principle("LISTS-2.6") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">(1,2) (3,4)</pointList>
     </graph>
@@ -407,19 +411,20 @@ describe("An entry of a list component as a target @group4", async () => {
     <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$pl[5] $pl" />
     <callAction name="ca" target="$pl[5]" actionName="pointClicked" />
     `,
-        });
+            });
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("ca"),
-            actionName: "callAction",
-            args: {},
-        });
-        expect((await valuesOf(core, resolvePathToNodeIdx, ["n"])).n).eq(0);
-    });
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("ca"),
+                actionName: "callAction",
+                args: {},
+            });
+            expect((await valuesOf(core, resolvePathToNodeIdx, ["n"])).n).eq(0);
+        },
+    );
 
     it(
         "a click or focus on an entry of an interval list in a graph, and a callAction on one",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -482,7 +487,7 @@ describe("An entry of a list component as a target @group4", async () => {
 
     it(
         "a click or focus on an entry of a math, number or text list in a graph",
-        { tags: ["internal"] },
+        { tags: [...principle("LISTS-2.6"), "internal"] },
         async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -563,9 +568,12 @@ describe("An entry of a list component as a target @group4", async () => {
         },
     );
 
-    it("a legend's label for an entry", { tags: ["internal"] }, async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a legend's label for an entry",
+        { tags: [...principle("LISTS-2.6"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl"><point styleNumber="2">(1,2)</point> (3,4)</pointList>
       <legend name="legend">
@@ -581,53 +589,67 @@ describe("An entry of a list component as a target @group4", async () => {
       </legend>
     </graph>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const legendElements =
-            stateVariables[await resolvePathToNodeIdx("legend")].stateValues
-                .legendElements;
-        expect(legendElements.map((x: any) => x.label.value)).eqls([
-            "second",
-            "first",
-        ]);
-        const list = stateVariables[await resolvePathToNodeIdx("pl")];
-        expect(legendElements[0].markerColor).eq(
-            list.stateValues.selectedStyle.markerColor,
-        );
-        expect(legendElements[1].markerColor).eq(
-            list.stateValues.entrySelectedStyle[0].markerColor,
-        );
-        expect(legendElements[1].markerColor).not.eq(
-            legendElements[0].markerColor,
-        );
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const legendElements =
+                stateVariables[await resolvePathToNodeIdx("legend")].stateValues
+                    .legendElements;
+            expect(legendElements.map((x: any) => x.label.value)).eqls([
+                "second",
+                "first",
+            ]);
+            const list = stateVariables[await resolvePathToNodeIdx("pl")];
+            expect(legendElements[0].markerColor).eq(
+                list.stateValues.selectedStyle.markerColor,
+            );
+            expect(legendElements[1].markerColor).eq(
+                list.stateValues.entrySelectedStyle[0].markerColor,
+            );
+            expect(legendElements[1].markerColor).not.eq(
+                legendElements[0].markerColor,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("legend2")].stateValues
-                .legendElements,
-        ).eqls([]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("legend2")]
+                    .stateValues.legendElements,
+            ).eqls([]);
+        },
+    );
 
-    it("a ref to an entry", { tags: ["internal"] }, async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a ref to an entry",
+        { tags: [...principle("LISTS-2.6"), "internal"] },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">(1,2) (3,4)</pointList>
     </graph>
     <p><ref name="r" to="$pl[2]">second</ref></p>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const ref = stateVariables[await resolvePathToNodeIdx("r")];
-        expect(ref.stateValues.url).eq("#pl:2");
-        const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
-        expect(drawn[1].id).eq("pl:2");
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const ref = stateVariables[await resolvePathToNodeIdx("r")];
+            expect(ref.stateValues.url).eq("#pl:2");
+            const drawn = await drawnIn(core, resolvePathToNodeIdx, "g");
+            expect(drawn[1].id).eq("pl:2");
+        },
+    );
 
-    it("a callAction on an entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "a callAction on an entry",
+        { tags: principle("LISTS-2.6") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g">
       <pointList name="pl">(1,2) (3,4)</pointList>
     </graph>
@@ -644,58 +666,64 @@ describe("An entry of a list component as a target @group4", async () => {
     <callAction name="otherMove" target="$ml[2]" actionName="moveNumber" />
     <callAction name="copy" target="$pl[2]" actionName="copyDoenetMLToClipboard" />
     `,
-        });
+            });
 
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("ca"),
-            actionName: "callAction",
-            args: {},
-        });
-        expect((await valuesOf(core, resolvePathToNodeIdx, ["n"])).n).eq(1);
-
-        await core.requestAction({
-            componentIdx: await resolvePathToNodeIdx("bad"),
-            actionName: "callAction",
-            args: {},
-        });
-        const { warnings } = getDiagnosticsByType(core);
-        expect(
-            warnings.some(
-                (x) =>
-                    x.message.includes("noSuchAction") &&
-                    x.message.includes("$pl[2]"),
-            ),
-        ).eq(true);
-
-        // An action of another type of component, or of the list as a
-        // whole, is not the entry's: it does nothing and warns.
-        for (const name of ["otherType", "otherMove", "copy"]) {
             await core.requestAction({
-                componentIdx: await resolvePathToNodeIdx(name),
+                componentIdx: await resolvePathToNodeIdx("ca"),
                 actionName: "callAction",
                 args: {},
             });
-        }
-        expect((await valuesOf(core, resolvePathToNodeIdx, ["nm"])).nm).eq(0);
-        const warningsAfter = getDiagnosticsByType(core).warnings;
-        for (const [action, reference] of [
-            ["numberClicked", "$ml[2]"],
-            ["moveNumber", "$ml[2]"],
-            ["copyDoenetMLToClipboard", "$pl[2]"],
-        ]) {
+            expect((await valuesOf(core, resolvePathToNodeIdx, ["n"])).n).eq(1);
+
+            await core.requestAction({
+                componentIdx: await resolvePathToNodeIdx("bad"),
+                actionName: "callAction",
+                args: {},
+            });
+            const { warnings } = getDiagnosticsByType(core);
             expect(
-                warningsAfter.some(
+                warnings.some(
                     (x) =>
-                        x.message.includes(action) &&
-                        x.message.includes(reference),
+                        x.message.includes("noSuchAction") &&
+                        x.message.includes("$pl[2]"),
                 ),
             ).eq(true);
-        }
-    });
 
-    it("a PreFigure annotation of an entry", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+            // An action of another type of component, or of the list as a
+            // whole, is not the entry's: it does nothing and warns.
+            for (const name of ["otherType", "otherMove", "copy"]) {
+                await core.requestAction({
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    actionName: "callAction",
+                    args: {},
+                });
+            }
+            expect((await valuesOf(core, resolvePathToNodeIdx, ["nm"])).nm).eq(
+                0,
+            );
+            const warningsAfter = getDiagnosticsByType(core).warnings;
+            for (const [action, reference] of [
+                ["numberClicked", "$ml[2]"],
+                ["moveNumber", "$ml[2]"],
+                ["copyDoenetMLToClipboard", "$pl[2]"],
+            ]) {
+                expect(
+                    warningsAfter.some(
+                        (x) =>
+                            x.message.includes(action) &&
+                            x.message.includes(reference),
+                    ),
+                ).eq(true);
+            }
+        },
+    );
+
+    it(
+        "a PreFigure annotation of an entry",
+        { tags: principle("LISTS-2.6") },
+        async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph name="g" renderer="prefigure">
       <pointList name="pl">(1,2) (3,4)</pointList>
       <vectorList name="vl">(1,0) (0,1)</vectorList>
@@ -705,29 +733,33 @@ describe("An entry of a list component as a target @group4", async () => {
       </annotations>
     </graph>
     `,
-        });
+            });
 
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        const xml: string =
-            stateVariables[await resolvePathToNodeIdx("g")].stateValues
-                .prefigureXML;
-        const pointHandles = [...xml.matchAll(/<point at="([^"]+)"/g)].map(
-            (m) => m[1],
-        );
-        const vectorHandles = [...xml.matchAll(/<vector at="([^"]+)"/g)].map(
-            (m) => m[1],
-        );
-        expect(pointHandles.length).eq(2);
-        expect(vectorHandles.length).eq(2);
-        expect(xml).toContain(
-            `<annotation ref="${pointHandles[1]}" text="second point"></annotation>`,
-        );
-        expect(xml).toContain(
-            `<annotation ref="${vectorHandles[0]}" text="first vector"></annotation>`,
-        );
-        const { warnings } = getDiagnosticsByType(core);
-        expect(warnings.filter((x) => x.message.includes("<annotation>"))).eqls(
-            [],
-        );
-    });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            const xml: string =
+                stateVariables[await resolvePathToNodeIdx("g")].stateValues
+                    .prefigureXML;
+            const pointHandles = [...xml.matchAll(/<point at="([^"]+)"/g)].map(
+                (m) => m[1],
+            );
+            const vectorHandles = [
+                ...xml.matchAll(/<vector at="([^"]+)"/g),
+            ].map((m) => m[1]);
+            expect(pointHandles.length).eq(2);
+            expect(vectorHandles.length).eq(2);
+            expect(xml).toContain(
+                `<annotation ref="${pointHandles[1]}" text="second point"></annotation>`,
+            );
+            expect(xml).toContain(
+                `<annotation ref="${vectorHandles[0]}" text="first vector"></annotation>`,
+            );
+            const { warnings } = getDiagnosticsByType(core);
+            expect(
+                warnings.filter((x) => x.message.includes("<annotation>")),
+            ).eqls([]);
+        },
+    );
 });

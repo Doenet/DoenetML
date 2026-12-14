@@ -1,4 +1,4 @@
-//! `<isBlank>`: whether its children are wholly blank (D88).
+//! `<isBlank>`: whether its children are wholly blank (VALUES-2.5).
 
 use crate::spec;
 

@@ -1,5 +1,5 @@
 /**
- * Every random choice that can appear can be made as written (D39, CHOICES-2.5 to
+ * Every random choice that can appear can be made as written (CHOICES-2.5 to
  * CHOICES-2.7). If the DoenetML can't show that, the document has an error, the
  * same in every variant.
  *
@@ -7,7 +7,7 @@
  * `<selectPrimeNumbers>`), this pass finds what each parameter the choice
  * reads to decide whether it can select can be, from the DoenetML alone, and
  * checks the choice over every combination of them. It never tries variants,
- * so it does not depend on how variants are seeded (D17).
+ * so it does not depend on how variants are seeded (CHOICES-2.11).
  *
  * ## One function for the check and the selection
  *
@@ -422,7 +422,7 @@ function valueCaveatOf(
     const caveats = VALUE_ATTRIBUTES[componentType] ?? {};
     let found: Caveat | undefined;
     for (const name of Object.keys(component?.attributes ?? {})) {
-        // Matched exactly (NAMES-1.1, D51), as the attributes were given the
+        // Matched exactly (NAMES-1.1), as the attributes were given the
         // component's spelling before the document loads.
         const caveat = Object.hasOwn(caveats, name) ? caveats[name] : undefined;
         if (caveat === "unknown") {
@@ -1766,7 +1766,7 @@ export function checkChoiceFeasibilityAtLoad({
         if (!target) {
             if (node.doenetAttributes?.typeMixAtLoad && type !== "boolean") {
                 // A boolean where a number is wanted, a blank with
-                // `doenet-w0203` (D47 decision 3): it is no number, so not
+                // `doenet-w0203` (VALUES-1.4): it is no number, so not
                 // analysable (CHOICES-2.6). `<number convertBoolean>` is the one
                 // way to ask for `1` or `0`. A number where a boolean is
                 // wanted (`withReplacement="$n"`, decision 4) is a blank
@@ -1819,7 +1819,7 @@ export function checkChoiceFeasibilityAtLoad({
             // a choice extending another, marked with its error
             // (`extendErrorsAtLoad.ts`), becomes an `_error`: a choice that
             // reads it is that error, already reported, as a choice reading
-            // a choice in error is (D3, D15), not an error of its own
+            // a choice in error is (DIAGNOSTICS-2.4), not an error of its own
             extendErrorOf.set(target, extendErrors[0]);
             throw new Skip(target);
         }

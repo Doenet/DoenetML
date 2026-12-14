@@ -31,13 +31,19 @@ const OPAQUE = new Set(["graph", "answer"]);
 /** Elements that show a value: its text, from the props a renderer draws. */
 const VALUES = new Set([
     "math",
+    "matrix",
     "m",
     "me",
     "men",
     "md",
     "mdn",
     "number",
+    "integer",
+    "sum",
+    "mean",
+    "angle",
     "text",
+    "latex",
     "boolean",
     "vector",
     "point",
@@ -166,4 +172,36 @@ export function shows(flatDast: HeadlessFlatDast): string {
  * whatever code it names. */
 export function canonicalShows(s: string): string {
     return s.replace(/[\s,]+/g, "").replace(/⟦[^⟧]*⟧/g, "⟦⟧");
+}
+
+/** Whether `got` shows what `expected` states, each `«name»` in it standing
+ * for any text: the text bound to that name in `bound` if there is one, and
+ * otherwise the same text wherever it appears, which is then bound. */
+export function showsMatch(
+    expected: string,
+    got: string,
+    bound: Map<string, string>,
+): boolean {
+    const want = canonicalShows(expected);
+    const have = canonicalShows(got);
+    const parts = want.split(/«(\w+)»/);
+    if (parts.length === 1) return want === have;
+    function escape(t: string) {
+        return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+    const seen = new Set<string>();
+    let pattern = "";
+    for (const [i, part] of parts.entries()) {
+        if (i % 2 === 0) pattern += escape(part);
+        else if (bound.has(part)) pattern += escape(bound.get(part)!);
+        else if (seen.has(part)) pattern += `\\k<${part}>`;
+        else {
+            seen.add(part);
+            pattern += `(?<${part}>.+?)`;
+        }
+    }
+    const match = new RegExp(`^${pattern}$`, "u").exec(have);
+    if (!match) return false;
+    for (const name of seen) bound.set(name, match.groups![name]);
+    return true;
 }

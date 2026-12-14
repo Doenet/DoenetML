@@ -7,7 +7,7 @@
 "doenet-vscode-extension": patch
 ---
 
-Names are matched exactly in a few more places (D51, D62), and some cases that were silent or had an uncoded error now have a diagnostic:
+Names are matched exactly in a few more places (NAMES-1.1), and some cases that were silent or had an uncoded error now have a diagnostic:
 
 - **An attribute written twice in the same case** (`<math simplify="full" simplify="none">`) uses the first and ignores the others, each with the new warning `doenet-w0201` at the repeated attribute. Before, the last one was used, silently.
 - **A value that names a tag or a property is a name**, matched exactly. `<collect componentType="Point">` and `<sort sortByProp="X">` (of points) are applied as `point` and `x` for now, with `doenet-w0197`, the warning an attribute in another case gets, saying it will be an error in a later release. Before, `componentType` was matched without case, silently, and `sortByProp="X"` left the items unsorted, silently. A `componentType` that comes from a reference (`componentType="$t"`, with `t` the text `Point`) is matched exactly too, with no fallback: it collects nothing, with `doenet-w0073` suggesting the spelling, where before it collected the points, silently. Keywords in values (`simplify="FULL"`, `hide="True"`) stay case-insensitive.
