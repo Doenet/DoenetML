@@ -7,8 +7,8 @@ Part of the [DoenetML principles](README.md). `COPIES-1.n` are Tier 1, author gu
 `COPIES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/copies.json](cases/copies.json), run on the JavaScript core and
-the cells core. A result reads "shows" for what the rendered document shows, "a box" for an error
-box, and `＿` for a blank; an input shows its value in brackets, `[x]`, and a graph shows as
+the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank; an
+input shows its value in brackets, `[x]`, and a graph shows as
 `[graph]`. "Type `x` in `mi`" is a reader entering `x` in the input `mi`; "check `b`" checks the
 boolean input `b`. `«a»` is a value drawn at random, the same wherever `«a»` appears. A diagnostic
 is given by its level and the text it marks; its code and words are today's (DIAGNOSTICS' Tier 3
@@ -127,9 +127,9 @@ win: `k` itself takes the written value.
 | `<p><selectFromSequence name="s" from="1" to="1000"/></p><p><selectFromSequence copyWithState="$s"/></p>` | shows `«a» «a»`; the same after a reload |
 | `<group name="g"><div><p><selectFromSequence from="1" to="1000"/></p></div></group><group copyWithState="$g"/>` | shows `«a» «a»`, in every variant |
 | `<group name="g"><p><selectFromSequence from="1" to="1000"/></p></group><group copyWithState="$g"><p><selectFromSequence from="1" to="1000"/></p></group>` | shows `«a» «a» «b»`; the same after a reload |
-| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a» «b»`, then a box |
+| `<p><selectFromSequence name="s" from="1" to="4" numToSelect="2"/></p><p><selectFromSequence copyWithState="$s" numToSelect="4"/></p>` | an error at the copy (`e0068`): shows `«a» «b»`, then an error box |
 | the same with `numToSelect="2"` on the copy | the same error |
-| `<p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>` | an error at the copy (`e0069`): shows `«a»`, then a box |
+| `<p><select name="s"><option><text>a</text></option><option><text>b</text></option></select></p><p><select copyWithState="$s"><option><text>c</text></option></select></p>` | an error at the copy (`e0069`): shows `«a»`, then an error box |
 | `<module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="100" numToSelect="$k"/></p></module><module copyWithState="$m" k="4"/>` | shows `«a» «b» «a» «b»`, with a warning at the copy (`w0186`) and an info at the inner `<selectFromSequence>` (`i0023`: no unique variants for a computed `numToSelect`) |
 
 **Exceptions.** A `copy` chooses again: COPIES-1.1. A selection is never made again in the
@@ -395,7 +395,7 @@ an error at load that names the mismatch.
 | Written | Result |
 |---|---|
 | `<number name="n">3</number><text copy="$n"/>` | shows `3 3` |
-| `<text name="t">hi</text><point copy="$t"/>` | an error at the copy (`e0065`): shows `hi`, then a box |
+| `<text name="t">hi</text><point copy="$t"/>` | an error at the copy (`e0065`): shows `hi`, then an error box |
 
 **Related.** REFERENCES-2.2, COPIES-1.8, COPIES-2.4, TYPES-1.1.
 
@@ -431,7 +431,7 @@ same rule (REFERENCES-1.9).
 | Written | Result |
 |---|---|
 | `<p><repeat name="r" for="1 2" valueName="v">$v</repeat></p><p><repeat copy="$r"/></p>` | shows `1, 2 1, 2` |
-| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>` | an error at the copy (`e0071`): shows `1, 2`, then a box |
+| `<conditionalContent name="cc" condition="true"><repeat name="r" for="1 2" valueName="v">$v</repeat></conditionalContent><p><repeat copy="$cc.r"/></p>` | an error at the copy (`e0071`): shows `1, 2`, then an error box |
 
 **Why.** Through a branch, the tag made would be a different written repeat or select in each case,
 presented as one.

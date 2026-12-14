@@ -6,8 +6,8 @@ Part of the [DoenetML principles](README.md). `TYPES-1.n` are Tier 1, author gua
 `TYPES-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/types.json](cases/types.json), run on the JavaScript core and
-the cells core. A result reads "shows" for what the rendered document shows, "box" for an error
-box, and `＿` for a blank. A diagnostic is given by its level and the text it marks; its code is
+the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a blank. A
+diagnostic is given by its level and the text it marks; its code is
 today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 ---
@@ -24,7 +24,7 @@ variant, and a tag made from a value of a type it can't be made from is an error
 **Examples.**
 | Written | Result |
 |---|---|
-| `<select name="s" type="text">a b</select><point extend="$s"/>` | error at `<point extend="$s"/>` (a text can't make a point), in every variant: shows the text picked, then a box |
+| `<select name="s" type="text">a b</select><point extend="$s"/>` | error at `<point extend="$s"/>` (a text can't make a point), in every variant: shows the text picked, then an error box |
 | `<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hi</when></award></answer><point extend="$a.currentResponses.ti"/>` | error at `<point extend="$a.currentResponses.ti"/>` at load, before anything is typed: the response `ti` is a text |
 | `<choiceInput name="c"><choice><math>(1,2)</math></choice><choice>cat</choice></choiceInput><point extend="$c.selectedValue"/>` | error at `<point extend="$c.selectedValue"/>` at load, whichever choice is selected: one choice is a text, so the value is a text |
 
@@ -63,9 +63,9 @@ inside a choice follows CHOICES-1.5's every-branch rule. Never from a value.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<circle name="c" center="(1,2)"/><point extend="$c.center"/><text extend="$c.center"/>` | shows `(1, 2)`, then a box; error at `<text extend="$c.center"/>` (a point can't make a text) |
+| `<circle name="c" center="(1,2)"/><point extend="$c.center"/><text extend="$c.center"/>` | shows `(1, 2)`, then an error box; error at `<text extend="$c.center"/>` (a point can't make a text) |
 | `<choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>` | no error: the values are maths, so a point can be made. Nothing is selected, so the point is missing |
-| `<graph name="g"/><p>$g.grid</p>` | error at `$g.grid`: a box in the `<p>` |
+| `<graph name="g"/><p>$g.grid</p>` | error at `$g.grid`: an error box in the `<p>` |
 
 **Exceptions.**
 - Plain text, typed by where it is written: TYPES-2.6.
@@ -85,14 +85,14 @@ an input's type, or the tag of the component that is the response. `$a.currentRe
 type it has when it is there: a text `＿`, a math `＿`, a number `NaN`, a boolean `false`. A
 response from a `<conditionalContent>` has the type every case gives it, as CHOICES-1.5 types a
 name; a math in one case and a text in another is an error at the `<conditionalContent>`, with
-its box in place of it.
+its error box in place of it.
 
 **Examples.**
 | Written | Result |
 |---|---|
 | `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="hi"/><answer name="a"><award><when>$mi = x and $ti = hi</when></award></answer><p><math extend="$a.currentResponses.mi"/> <text extend="$a.currentResponses.ti"/></p>` | shows `[x] [hi] [answer] x hi`; no error |
 | `<list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p><boolean extend="$a.currentResponse"/></p>` | error at `<boolean extend="$a.currentResponse"/>`: the response is a missing text, and a text can't make a boolean |
-| `<booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>` | error at the `<conditionalContent>`: shows `[false]`, then a box in its place, then `= x` |
+| `<booleanInput name="b"/><answer name="a"><award><when><conditionalContent><case condition="$b"><math isResponse>x</math></case><else><text isResponse>a</text></else></conditionalContent> = x</when></award></answer>` | error at the `<conditionalContent>`: shows `[false]`, then an error box in its place, then `= x` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>x</math></case><else><math>y</math></else></conditionalContent><answer name="a"><considerAsResponses>$cc</considerAsResponses><award><when>$cc = x</when></award></answer><p><text extend="$a.currentResponse"/></p>` | shows `[false] y [answer] y`; no error: the response is a math in every case, and a text can be made from a math |
 
 **Exceptions.**
@@ -116,7 +116,7 @@ in an expression; the answer still grades, and its inputs can still be read.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<mathInput name="mi"/><textInput name="ti"/><answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v$mi</math></repeat><text isResponse>$ti</text></when></award></answer><p>$a.currentResponses</p>` | error at `$a.currentResponses`: shows `[] [] [answer]`, then a box in the `<p>` |
+| `<mathInput name="mi"/><textInput name="ti"/><answer name="a"><award><when><repeat for="1 2" valueName="v"><math isResponse>$v$mi</math></repeat><text isResponse>$ti</text></when></award></answer><p>$a.currentResponses</p>` | error at `$a.currentResponses`: shows `[] [] [answer]`, then an error box in the `<p>` |
 
 **Exceptions.**
 - A response whose type is decided, though only the run time orders it: TYPES-2.2 (it is to be
@@ -204,7 +204,7 @@ never such a mix.
 | `<sort type="text">banana apple</sort>` | shows `apple, banana` |
 | `<sort>007 3</sort>` | shows `3, 7` |
 | `<sort type="text">007 3</sort>` | shows `007, 3` |
-| `<tally><number>1</number><text>a</text></tally>` | error at the `<tally>`, a box in its place |
+| `<tally><number>1</number><text>a</text></tally>` | error at the `<tally>`, an error box in its place |
 | `<repeat for="1 x" valueName="v"><math>2$v</math></repeat>` | shows `2 1, 2 x`: both pieces are maths |
 
 **Exceptions.**
