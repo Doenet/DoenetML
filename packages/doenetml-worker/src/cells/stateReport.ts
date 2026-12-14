@@ -25,6 +25,20 @@ export type CellsStateReport = {
     onSubmission: boolean;
 };
 
+/**
+ * What the worker reports, as the JavaScript core reports to the viewer's
+ * `reportScoreAndStateCallback`: the state, and the credit that goes with
+ * it. Credit changes only when a student submits (#3009), so a report after
+ * other ticks carries the credit of the last submission.
+ */
+export type CellsScoreAndState = {
+    state: CellsStateReport;
+    /** The document's `creditAchieved`, from 0 to 1. */
+    score: number;
+    /** Each answer's `creditAchieved`, in document order. */
+    answerCredits: number[];
+};
+
 /** Who the reports are about (`initialize`'s attempt). */
 export type CellsAttempt = {
     activityId?: string;
