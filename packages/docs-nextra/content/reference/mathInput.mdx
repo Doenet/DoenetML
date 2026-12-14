@@ -371,7 +371,7 @@ A `<mathInput list>{:dn}` can be bound to a list, as `$l{:dn}` is above: it show
 and what the reader enters is written back to the list. When the list's items are its own, written
 out in it as `3 4{:dn}` is above (or none), the reader can enter any number of items, and the list
 keeps them. A list that is only another list, such as `<list>$ml</list>{:dn}`, an `extend{:dn}` of
-another list, `<list><mathList>1 2</mathList></list>{:dn}`, or `<mathList>$mi</mathList>{:dn}` of
+another list, `<list><list>1 2</list></list>{:dn}`, or `<list>$mi</list>{:dn}` of
 another `<mathInput list>{:dn}`, passes the entry
 to that list, which takes it as it would: any number of items for a list of its own items or a list
 input. So does a list that is only a [`<conditionalContent>{:dn}`](conditionalContent.mdx), a

@@ -364,7 +364,7 @@ describe("Evaluate tag tests @group2", async () => {
         });
 
         // initial state: no response yet, so the input is one blank entry
-        // (D40), which takes part in the expression (D37)
+        // (VALUES-2.3), which takes part in the expression (VALUES-2.3)
 
         let stateVariables = await core.returnAllStateVariables(false, true);
         expect(
@@ -2672,8 +2672,7 @@ describe("Evaluate tag tests @group2", async () => {
         ).eqls(["/", -3, 2]);
     });
 
-    // A tuple, written or entered, is one math, and so one argument (D81
-    // item 5): given alone to a function of two variables (forms 1, 5 and 7)
+    // A tuple, written or entered, is one math, and so one argument (LISTS-1.7): given alone to a function of two variables (forms 1, 5 and 7)
     // it is missing the second, and the result is a blank. A list, or two
     // maths, gives the two arguments.
     it(
@@ -2707,7 +2706,7 @@ describe("Evaluate tag tests @group2", async () => {
     <evaluate name="result2a" function="$f" input="$input2" />
   </p>
   <!-- a list given as the one argument gives its items as the
-  arguments, as <evaluate input> reads it (D81) -->
+  arguments, as <evaluate input> reads it (LISTS-1.7) -->
   <p>Evaluate 2b:  <m name="result2b">$$f($input2)</m></p>
 
   <p>Evaluate 3a: 
@@ -6055,7 +6054,7 @@ describe("Evaluate tag tests @group2", async () => {
                     .stateValues;
             }
 
-            // A tuple is one argument (D81 item 5), so `g` of it is the tuple.
+            // A tuple is one argument (LISTS-1.7), so `g` of it is the tuple.
             // `f2`'s value, a tuple plus one, has no number at any point. `f` has
             // two outputs, `x` and `1` (`$$f(2)` is `(2, 1)`), but the numeric
             // route of a function made from an `<evaluate>` of a vector-valued

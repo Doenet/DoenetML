@@ -55,7 +55,7 @@ spec! {
         expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
     }
 
-    case "a call nothing reads is a warning, and the math a blank (D88 item 4)" {
+    case "a call nothing reads is a warning, and the math a blank (DIAGNOSTICS-2.2)" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math>clamp($a, 0)</math>
                   <math>clamp($a, $a, 1)</math>
@@ -65,7 +65,7 @@ spec! {
         diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
     }
 
-    case "text that does not parse is a warning and a blank (D88 item 4); a missing operand is a blank" {
+    case "text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank" {
         doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
         diagnostics["cells-bad-math"]
         expect { "b.expr" = "3+", "k.value" = 1 }
@@ -412,7 +412,7 @@ spec! {
         expect { "m.expr" = "(5, 6)", "Q.coords" = (5, 6), "E.coords" = (5, 6), "V.y" = 6 }
     }
 
-    // D88 items 7 and 8: `valueOnBlank` is the math when it would be `＿`;
+    // VALUES-2.5: `valueOnBlank` is the math when it would be `＿`;
     // a math holding a blank part keeps it.
     case "valueOnBlank" {
         doenet r#"<mathInput name="mi"><label>m</label></mathInput>

@@ -73,7 +73,7 @@ component! {
         // What a full simplify may assume (`x > 0`, `x elementof R`; ADR
         // 0102): a relation, an `and` of them, or a list of either.
         assumptions: Math,
-        // Its value when it would be `＿` (D88 item 7).
+        // Its value when it would be `＿` (VALUES-2.5).
         valueOnBlank: Math,
     }
     // Parsed as the type outlining settled (`compile/stages/parse.rs`), not here.
@@ -129,7 +129,7 @@ pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemW
 }
 
 /// `wiring` with its expression that of `valueOnBlank` where it would be
-/// `＿` (D88 item 7): a math holding a blank part
+/// `＿` (VALUES-2.5): a math holding a blank part
 /// keeps it (item 8).
 fn on_blank(
     ctx: &mut PlanCtx<'_, '_>,

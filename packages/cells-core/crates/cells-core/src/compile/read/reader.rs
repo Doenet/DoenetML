@@ -65,7 +65,7 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) warnings: Vec<Diagnostic>,
     /// Whether a boolean may be read inside the math being planned: in a
     /// condition, where it is one, and in a `<number convertBoolean>`,
-    /// where the author asked for 1 or 0 (D47). Elsewhere it is a type mix
+    /// where the author asked for 1 or 0 (VALUES-1.4). Elsewhere it is a type mix
     /// (ADR 0064, decision 4).
     pub(in crate::compile) booleans_in_math: bool,
     /// The names the math text being planned binds (ADR 0088): a
@@ -268,7 +268,7 @@ impl Arenas {
             .clone()
     }
 
-    /// A type mix at `node` (D47, D68; ADR 0064, decision 4): warned where
+    /// A type mix at `node` (VALUES-1.4; ADR 0064, decision 4): warned where
     /// it is written, and planned as the missing value in its place.
     pub(in crate::compile) fn type_mix(&mut self, node: NodeId, message: &str) -> Source {
         self.warn(node, "doenet-w0203", message);

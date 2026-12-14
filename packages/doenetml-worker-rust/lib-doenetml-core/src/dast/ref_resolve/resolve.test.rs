@@ -595,7 +595,7 @@ fn elements_with_children_invisible_to_their_grandparents() {
 fn names_in_branches_resolve_through_their_container() {
     // The names in the cases and the `<else>` of a `<conditionalContent>` are visible outside it,
     // and the same name in two branches is not ambiguous: `$x` is resolved as `$cc.x`,
-    // left for the container to resolve with the active branch (D13, D22).
+    // left for the container to resolve with the active branch (CHOICES-1.5).
     let dast_root = dast_root_no_position(
         r#"
         <conditionalContent name="cc">
@@ -1013,7 +1013,7 @@ fn references_can_span_three_source_documents() {
 fn a_name_after_a_repeat_or_a_select_of_several_is_left_unresolved() {
     // `$r.P` is never the `P` the template declares (NAMES-1.4): the path stops at the
     // collection with the name left unresolved, and the worker reports that it names
-    // nothing, as a name after a collection is the collection's own (D59, LISTS-2.3). An index
+    // nothing, as a name after a collection is the collection's own (LISTS-2.3). An index
     // first (`$r[1].P`) is not affected.
     for (dast, tag) in [
         (

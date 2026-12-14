@@ -742,7 +742,7 @@ describe("Math tag tests @group3", async () => {
     it("create vectors and intervals", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             // a tuple of them: a math is one value, so they can't be
-            // written with commas alone (D81, `doenet-e0098`)
+            // written with commas alone (LISTS-1.7, `doenet-e0098`)
             doenetML: `
     <p>Default: <math name="m1">((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
     <p>Create vectors: <math name="m2" createVectors="true">((1,2,3),(4,5),[6,7],(8,9],[10,11))</math></p>
@@ -2783,9 +2783,12 @@ describe("Math tag tests @group3", async () => {
         },
     );
 
-    it("copy and overwrite simplify", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "copy and overwrite simplify",
+        { tags: principle("REFERENCES-2.4") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <p><math name="m1">x+x</math></p>
   <p><math extend="$m1" simplify name="m2" /></p>
   <p><math extend="$m2" simplify="none" name="m3" /></p>
@@ -2798,51 +2801,55 @@ describe("Math tag tests @group3", async () => {
   <p><math extend="$m4.value" simplify="none" name="m5a" /></p>
   <p><math extend="$m5a.value" simplify name="m6a" /></p>
   `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m1")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m2a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m3a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m4")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m5")].stateValues.value
-                .tree,
-        ).eqls(["+", "x", "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m6")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m5a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("m6a")].stateValues.value
-                .tree,
-        ).eqls(["*", 2, "x"]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m1")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m2a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m3a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m4")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m5")].stateValues
+                    .value.tree,
+            ).eqls(["+", "x", "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m6")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m5a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("m6a")].stateValues
+                    .value.tree,
+            ).eqls(["*", 2, "x"]);
+        },
+    );
 
     it("split symbols", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3207,8 +3214,8 @@ describe("Math tag tests @group3", async () => {
 
     it("merge lists with other containers", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
-            // a list in brackets is its items written there (D82); a
-            // `<math>` holding them would be `doenet-e0098` (D81)
+            // a list in brackets is its items written there (LISTS-2.9); a
+            // `<math>` holding them would be `doenet-e0098` (LISTS-1.7)
             doenetML: `
   <p><math name="set">{<mathList>a,b,c</mathList>}</math></p>
   <!--<p><math name="tuple">(<mathList>a,b,c</mathList>,)</math></p>-->
@@ -3436,7 +3443,7 @@ describe("Math tag tests @group3", async () => {
         await check_values(["s", "t", "u"], "vector");
 
         // change to 4D tuple (a plain `<mathInput>` takes one value, so a
-        // list, `v,w,x,y`, is refused, D81 item 3)
+        // list, `v,w,x,y`, is refused, LISTS-1.7)
         await updateMathInputValue({
             componentIdx: await resolvePathToNodeIdx("m"),
             latex: "(v,w,x,y)",
@@ -3636,11 +3643,11 @@ describe("Math tag tests @group3", async () => {
     });
 
     // A list in a math outside brackets is a type mismatch, a blank with
-    // `doenet-w0203`, whatever its `asList` (D81 item 5, PR F decisions of
+    // `doenet-w0203`, whatever its `asList` (LISTS-1.7, PR F decisions of
     // #2509): `asList="false"` shows the items without commas, but they are
     // still several values, not a product. In brackets, and as a function's
     // arguments, a list is its items as separate entries, whatever its
-    // `asList` (D82, LISTS-1.1).
+    // `asList` (LISTS-2.9, LISTS-1.1).
     async function listsInMath(doenetML: string) {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML,
@@ -3678,7 +3685,7 @@ describe("Math tag tests @group3", async () => {
             expect(await tree("nolist")).eq("＿");
             expect(await tree("tuple")).eqls(["tuple", 1, 2, 3, 4]);
             // in brackets, the items as separate entries whatever `asList`,
-            // which says only how a list is shown (D82, LISTS-1.1): a tuple
+            // which says only how a list is shown (LISTS-2.9, LISTS-1.1): a tuple
             expect(await tree("nolist2")).eqls(["tuple", 1, 2, 3, 4]);
             expect(await tree("doubleTuple")).eqls(["*", 2, "＿"]);
             expect(await tree("doubleNoList")).eqls(["*", 2, "＿"]);
@@ -3695,7 +3702,7 @@ describe("Math tag tests @group3", async () => {
                 ["apply", "sin", "x"],
             ]);
             expect(await tree("functionOfList")).eq(10);
-            // as a function's arguments too, whatever `asList` (D82, LISTS-1.1)
+            // as a function's arguments too, whatever `asList` (LISTS-2.9, LISTS-1.1)
             expect(await tree("functionNoList")).eq(10);
             expect(mismatches).eq(6);
         },
@@ -3730,7 +3737,7 @@ describe("Math tag tests @group3", async () => {
                 ["*", 4, "x"],
                 ["*", 9, "x"],
             ]);
-            // its iterations are separate entries whatever `asList` (D82,
+            // its iterations are separate entries whatever `asList` (LISTS-2.9,
             // LISTS-1.1)
             expect(await tree("nolist2")).eqls([
                 "tuple",
@@ -3972,57 +3979,66 @@ describe("Math tag tests @group3", async () => {
         ).eq("(x,y)");
     });
 
-    it("change one vector component in inverse direction does not affect other", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change one vector component in inverse direction does not affect other",
+        { tags: principle("INTERACTION-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
           <number name="n">1</number>
           <graph>
             <point name="P" coords="(2$n+1,1)" />
             <point extend="$P" name="Q" x="2$n-1" />
           </graph>
           `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(1);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([3, 1]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([1, 1]);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(1);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([3, 1]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([1, 1]);
 
-        // move dependent point
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("Q"),
-            x: -2,
-            y: 3,
-            core,
-        });
+            // move dependent point
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("Q"),
+                x: -2,
+                y: 3,
+                core,
+            });
 
-        stateVariables = await core.returnAllStateVariables(false, true);
+            stateVariables = await core.returnAllStateVariables(false, true);
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("n")].stateValues.value,
-        ).eq(-0.5);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("P")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([0, 3]);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("Q")].stateValues.xs.map(
-                (x: any) => x.tree,
-            ),
-        ).eqls([-2, 3]);
-    });
+            expect(
+                stateVariables[await resolvePathToNodeIdx("n")].stateValues
+                    .value,
+            ).eq(-0.5);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("P")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([0, 3]);
+            expect(
+                stateVariables[
+                    await resolvePathToNodeIdx("Q")
+                ].stateValues.xs.map((x: any) => x.tree),
+            ).eqls([-2, 3]);
+        },
+    );
 
     it("change one vector component in inverse direction does not affect other, original in math", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -6906,7 +6922,7 @@ describe("Math tag tests @group3", async () => {
           <math name="v3">(1,2)</math>
           <math name="v4">(1,2)'</math>
           <math name="v5">(1,2)^T</math>
-          <!-- 1,2 before D81, now doenet-e0098: a tuple, as v3 -->
+          <!-- 1,2 before LISTS-1.7, now doenet-e0098: a tuple, as v3 -->
           <math name="v6">(1,2)</math>
           <math name="v7" createVectors>(1,2)</math>
           <math name="v8" createVectors>(1,2)'</math>
@@ -12809,8 +12825,8 @@ describe("Math tag tests @group3", async () => {
             <math name="math2">$math.latex</math>
             <math name="l2">$l.latex</math>
             <math name="al2">$al.latex</math>
-            <!-- a list's LaTeX is not a property of its own (D59): read each entry's,
-                 in a tuple, as a math is one value (D81) -->
+            <!-- a list's LaTeX is not a property of its own (LISTS-2.3): read each entry's,
+                 in a tuple, as a math is one value (LISTS-1.7) -->
             <math name="ml2">($ml[1].latex, $ml[2].latex)</math>
           </p>
           `,
@@ -13086,7 +13102,7 @@ describe("Math tag tests @group3", async () => {
     it("numListItems and list", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
-    <!-- a written math is one value (D81), so a math whose value is a
+    <!-- a written math is one value (LISTS-1.7), so a math whose value is a
          list is computed: a set converted to a list -->
     <p><convertSetToList name="m">{2x, 3y, 4z}</convertSetToList>!</p>
 
@@ -13828,7 +13844,7 @@ describe("Math tag tests @group3", async () => {
         ).eq(5);
     });
 
-    // A boolean is not a number or a math (D47 decision 3, #2582, revising
+    // A boolean is not a number or a math (VALUES-1.4, #2582, revising
     // #2572): everything that takes a math but not a boolean reads one as a
     // blank, with a warning at load that suggests `<number convertBoolean>`,
     // the one place a boolean is 1 or 0. More in

@@ -59,7 +59,7 @@ describe("chart prefigure tests @group4", async () => {
             // `yMin`/`yMax` report what the chart was drawn with, and nothing
             // was: a number here would describe an axis that is not on screen.
             // A chart that *was* drawn always has both, so a blank (no
-            // value, `null`, is missing: D40) is unambiguous — it is this case
+            // value, `null`, is missing: VALUES-2.3) is unambiguous — it is this case
             // and no other.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `

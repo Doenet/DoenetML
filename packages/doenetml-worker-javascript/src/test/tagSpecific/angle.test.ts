@@ -590,7 +590,7 @@ describe("Angle tag tests @group4", async () => {
         await check_rightangle(core, resolvePathToNodeIdx);
     });
 
-    it("empty angle is blank, not a right angle (D40)", async () => {
+    it("empty angle is blank, not a right angle (VALUES-2.3)", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
 <graph name="g"><angle name="angle1" /></graph>
@@ -1811,9 +1811,9 @@ describe("Angle tag tests @group4", async () => {
             });
 
             // `rb` of `null`: `B`, `C` and `D` are missing, as `$pts[3]` names
-            // no point (D40), not an angle with a point at the origin
+            // no point (VALUES-2.3), not an angle with a point at the origin
             // `ra` of `NaN`: with fewer than three points and no measure, the
-            // angle is blank (D40)
+            // angle is blank (VALUES-2.3)
             async function check_items(ra: number, rb: number | null) {
                 const stateVariables = await core.returnAllStateVariables(
                     false,
