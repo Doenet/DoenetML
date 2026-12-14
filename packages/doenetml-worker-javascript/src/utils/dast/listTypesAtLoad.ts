@@ -1334,6 +1334,10 @@ export function decideListTypesAtLoad({
             const item = items[0];
             const key = reader.typeOf(item);
             if (
+                // a whole list, such as a list-valued property
+                // (`$g[1].list`), is its entries, not one entry
+                typeof allClasses[item.tag]?.listEntryComponentType ===
+                    "string" ||
                 key === undefined ||
                 key === writtenKey ||
                 inherits(item.tag, written) ||

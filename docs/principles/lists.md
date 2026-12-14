@@ -545,9 +545,10 @@ holds. `type` in another letter case is applied, with a warning at it.
 DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no box), #3254 (the
-JavaScript core leaves a vector out of a list of texts, as out of a `<text>`), #3163 (the cells
-core: a point from a math input or a text, an entry's `styleNumber`, a blank among booleans shown as
-`＿`).
+JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
+of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
+`styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
+in a list of values, a property after an index).
 
 ### LISTS-2.9: a list in brackets is its items written there
 

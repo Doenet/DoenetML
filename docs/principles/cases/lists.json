@@ -1479,6 +1479,57 @@
             }
         },
         {
+            "principle": "LISTS-2.8",
+            "name": "a label in a list of points is an error: `<point>` can't read it",
+            "doenetML": "<list type=\"point\"><label>hi</label> (1,2)</list><p>c</p>",
+            "expect": {
+                "shows": "⟦e0076⟧ c",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<list type=\"point\"><label>hi</label> (1,2)</list>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "LISTS-2.8",
+            "name": "a point written in a list of texts is its coordinates, as in a `<text>`",
+            "doenetML": "<list type=\"text\"><point>(1,2)</point> x</list>",
+            "expect": {
+                "shows": "(1, 2), x"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3254",
+                    "reason": "`<text><point>(1,2)</point></text>` leaves the point out (`w0107`), and the list's entry with it"
+                }
+            }
+        },
+        {
+            "principle": "LISTS-2.8",
+            "name": "a matrix in a list of maths is one entry",
+            "doenetML": "<list type=\"math\"><matrix><row>1 2</row></matrix> 3</list>",
+            "expect": {
+                "shows": "\\begin{bmatrix} 1 & 2 \\end{bmatrix}, 3"
+            }
+        },
+        {
+            "principle": "LISTS-2.8",
+            "name": "a list-valued property after an index is its entries",
+            "doenetML": "<list name=\"g\"><math>(1,2)</math><math>(3,4)</math></list><list type=\"number\">$g[1].list $g[2].list</list>",
+            "expect": {
+                "shows": "(1, 2), (3, 4) 1, 2, 3, 4"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after an index (`$g[1].list`): cells-path-too-deep"
+                }
+            }
+        },
+        {
             "principle": ["LISTS-2.8", "LISTS-2.5"],
             "name": "with no type, a math and a text are still an error",
             "doenetML": "<list><math>1</math><text>a</text></list>",
