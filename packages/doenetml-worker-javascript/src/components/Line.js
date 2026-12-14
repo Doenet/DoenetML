@@ -2133,7 +2133,7 @@ export default class Line extends GraphicalComponent {
 
     /**
      * The property a message suggests in place of a type change this line
-     * doesn't stand in as (D69, `valuePropertyFor` in `typeChange.js`).
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor` in `typeChange.js`).
      */
     static valueProperties = { number: "slope", text: "equation" };
 

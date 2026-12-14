@@ -14,7 +14,7 @@ type ListEntrySource = {
      * For a variable whose array holds an entry per entry of the list
      * (`entryFixed2`), the name of the entry for `index`, read in place of
      * the whole array, so that the component reads its own entry only and
-     * not every entry's source (D79, `listEntryVariablesByEntry`).
+     * not every entry's source (NAMES-1.7, `listEntryVariablesByEntry`).
      */
     entryVariables?: Record<string, string>;
 };

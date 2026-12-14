@@ -580,7 +580,7 @@ function isAuthored(diagnostic: DiagnosticRecord): boolean {
  * (`$n.nonexistent[1]`), an index into a value that is a scalar
  * (`doenet-w0100`, an info too when the value can change), or an index
  * below 1 ({@link EXPLAINS_AT_ANY_LEVEL}). The tag then reports what
- * the bare reference reports (D37). The info spans the whole tag, children
+ * the bare reference reports (VALUES-1.2). The info spans the whole tag, children
  * and all, so only a diagnostic at the whole tag (as `doenet-w0100` is) or in
  * the value of its `extend` or `copy` attribute (`referenceSpan`) explains
  * it, not one in another attribute (`displayDigits="$nothing"`) or in what

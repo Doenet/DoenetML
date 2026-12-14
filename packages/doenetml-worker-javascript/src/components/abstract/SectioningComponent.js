@@ -160,7 +160,7 @@ export class SectioningComponent extends BlockComponent {
     }
 
     static componentType = "_sectioningComponent";
-    // Content, one type with all content (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // Content, one type with all content (LISTS-2.5; `utils/componentKinds.ts`).
     static isContent = true;
     static renderChildren = true;
 
@@ -1844,7 +1844,7 @@ export class SectioningComponentNumberWithSiblings extends SectioningComponent {
                     setValue: {
                         enumeration,
                         sectionNumber: enumeration.join("."),
-                        // its own number, without its parent's (D56)
+                        // its own number, without its parent's (PROPERTIES-1.4)
                         ownNumber: enumeration[enumeration.length - 1],
                     },
                 };

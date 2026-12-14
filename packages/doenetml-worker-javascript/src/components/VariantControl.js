@@ -14,7 +14,7 @@ export default class VariantControl extends BaseComponent {
 
         // Variants are decided before anything in the document is made, so
         // before a reference can be read: a reference in any of these is
-        // ignored, with an error (D47 decision 1).
+        // ignored, with an error (CHOICES-2.9).
 
         attributes.numVariants = {
             createPrimitiveOfType: "integer",

@@ -36,9 +36,51 @@ pub(crate) const MAX_CASES: usize = MAX_VEC_IN - 1;
 /// longer list is averaged in chunks.
 pub(crate) const SCORE_CHUNK: usize = MAX_VEC_IN / 2;
 
+/// The most components one build makes, repeat iterations counted as
+/// components (an iteration of an empty body makes none). A build peaks
+/// at about 2 KB a component, so this keeps one under about 600 MB of
+/// wasm32's 4 GB. A build that would make more is refused with
+/// `cells-too-large`: at load when the counts are the source's
+/// constants, which the compile's check bounds and boxes the repeat for;
+/// else when a count a student asks for would pass it, which the rebuild
+/// refuses, leaving the document as it was.
+pub(crate) const MAX_COMPONENTS: usize = 250_000;
+
+/// The most slots one build makes, a bound on its cells (two props that
+/// share a cell are two slots): checked with [`MAX_COMPONENTS`].
+pub(crate) const MAX_CELLS: usize = 5_000_000;
+
+/// The longest string, in bytes, a running program makes (a join, a
+/// value's text): a longer one is cut at a character boundary. Each
+/// distinct string a tick makes stays in the document's table.
+pub(crate) const MAX_TEXT_LEN: usize = 1 << 20;
+
+/// The most bytes the document's string table holds, the source's
+/// strings and those the program made: past it a new string is the
+/// missing value. Far below `u32::MAX`, which its offsets are.
+pub(crate) const MAX_TEXT_TABLE: usize = 256 << 20;
+
 /// The most follow-up ticks one tick runs (ADR 0042): buttons pressed by a
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;
+
+/// The most levels of exponent `sym::workarounds::regroup_powers`
+/// rewrites, a signed exponent or a chain of powers each a level, before it
+/// leaves the rest to the engine: it recurses once a level. math-expressions
+/// bounds the nesting it parses itself (its `MAX_PARSE_DEPTH`, 11 brackets;
+/// ADR 0115).
+pub(crate) const MAX_MATH_NESTING: usize = 128;
+
+/// The longest chain of terms math text may hold, and the deepest tree it
+/// lowers to (ADR 0115): a sum or a product of many terms is a chain as deep
+/// as its terms, constants among them, which math-expressions' parser
+/// (`flatten`, a juxtaposition) and every walk of the parse arena recurse
+/// through. Longer text is refused with `cells-bad-math` before the engine
+/// reads it (`sym::workarounds::longest_chain`). A math holds up to
+/// [`MAX_REFERENCES`] references, so a sum of them must be read. On a 1 MB
+/// stack, wasm32's, a release build reads a chain of 1000 terms
+/// (`tests/math_depth.rs`).
+pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;

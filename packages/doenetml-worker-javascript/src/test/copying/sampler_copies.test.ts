@@ -10,7 +10,7 @@ vi.mock("hyperformula");
 /**
  * A sampler's draws are made once and never again (CHOICES-1.1): a
  * `copyWithState` carries them, as it carries a selection (COPIES-1.3), and both
- * keep them through a reload. A `copy` draws its own (D33) (#2477).
+ * keep them through a reload. A `copy` draws its own (COPIES-1.1) (#2477).
  */
 describe("Copies of a sampler @group4", () => {
     const samplers = [

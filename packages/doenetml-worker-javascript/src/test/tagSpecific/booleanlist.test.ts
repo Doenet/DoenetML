@@ -562,9 +562,8 @@ describe("BooleanList tag tests @group3", async () => {
                 name: "bl2",
                 booleans: [false, true, true, false, true, true, true, false],
                 pName: "p2",
-                // the hidden child is not drawn, but keeps its place (D29)
-                // a reference to the hidden list is hidden with it (D9,
-                // D66 decision 1); the `extend` with `hide="false"` is shown
+                // the hidden child is not drawn, but keeps its place (LISTS-1.5)
+                // a reference to the hidden list is hidden with it (INHERITANCE-2.4); the `extend` with `hide="false"` is shown
                 text: "false, true, true, false",
             });
 
@@ -582,7 +581,7 @@ describe("BooleanList tag tests @group3", async () => {
     it("booleanList does not force composite replacement, even in boolean", async () => {
         // A reference past the end of a list is a blank (`$nothing`, which
         // names nothing whatever the document does, is the error in its
-        // place, DIAGNOSTICS-2.7) entry (D40), which equals nothing, so the
+        // place, DIAGNOSTICS-2.7) entry (VALUES-2.3), which equals nothing, so the
         // lists differ; without it they are equal
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -626,7 +625,7 @@ describe("BooleanList tag tests @group3", async () => {
             stateVariables[await resolvePathToNodeIdx("pEntry")].stateValues
                 .text,
         ).eq("false");
-        // A list's text is not a property of its own (D59): `$bl.text` names
+        // A list's text is not a property of its own (LISTS-2.3): `$bl.text` names
         // nothing.
         expect(
             stateVariables[await resolvePathToNodeIdx("pOld")].stateValues.text,

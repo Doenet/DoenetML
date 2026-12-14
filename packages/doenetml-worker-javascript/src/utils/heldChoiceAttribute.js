@@ -3,7 +3,7 @@
  * (`attributesDeterminingChoices`), held at the value its source chose with
  * where a module attribute written on a `copyWithState` of a `<module>`
  * reaches it (`keepChoicesReachedByModuleAttributes` in
- * `components/abstract/Copy.js`, `doenet-w0186`, D33).
+ * `components/abstract/Copy.js`, `doenet-w0186`, COPIES-1.3).
  */
 import { deepClone } from "@doenet/utils";
 import { splitListText } from "@doenet/parser/list-separation";

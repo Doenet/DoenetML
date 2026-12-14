@@ -16,7 +16,7 @@
 // Runs before December 2026 also have `cells`, the cells core in its own
 // viewer, since removed.
 import { test, type Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { listEnv } from "../src/env.mjs";
 import { fixtureText, listFixtures, packageRoot } from "../src/fixtures.mjs";
@@ -242,9 +242,45 @@ async function actRounds(page: Page, steps: any[], rounds: number) {
     );
 }
 
+/**
+ * `BENCH_NPM_MIRROR=<dir>`: a page's requests to jsDelivr's npm CDN
+ * (`https://cdn.jsdelivr.net/npm/<package>@<version>/<file>`, MathJax and
+ * its font) are answered from `<dir>/<package>@<version>/<file>`, each
+ * package's npm tarball unpacked there, for a machine whose network does
+ * not reach the CDN; a file the mirror lacks fails as the CDN would. The
+ * run's notes should say so: the files are served without the network's
+ * latency.
+ */
+const NPM_MIRROR = process.env.BENCH_NPM_MIRROR;
+const CONTENT_TYPES: Record<string, string> = {
+    js: "text/javascript",
+    json: "application/json",
+    css: "text/css",
+    woff: "font/woff",
+    woff2: "font/woff2",
+};
+async function mirrorNpm(page: Page) {
+    if (!NPM_MIRROR) return;
+    await page.route("https://cdn.jsdelivr.net/npm/**", (route) => {
+        const path = new URL(route.request().url()).pathname.slice(
+            "/npm/".length,
+        );
+        const file = resolve(NPM_MIRROR, decodeURIComponent(path));
+        if (!file.startsWith(resolve(NPM_MIRROR)) || !existsSync(file))
+            return route.fulfill({ status: 404 });
+        return route.fulfill({
+            body: readFileSync(file),
+            contentType:
+                CONTENT_TYPES[file.split(".").pop() ?? ""] ??
+                "application/octet-stream",
+        });
+    });
+}
+
 for (const m of FIXTURES) {
     for (const core of CORES) {
         test(`${m.name} [${core}]`, async ({ page }) => {
+            await mirrorNpm(page);
             test.setTimeout(LOAD_MS + LOCATE_MS + 3 * STAGE_MS + 60_000);
             const record: any = { core, fixture: m.name, status: "ok" };
             let stage = "page";
