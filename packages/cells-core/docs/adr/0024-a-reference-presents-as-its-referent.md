@@ -53,7 +53,7 @@ and §3.6).
   contracts do.
 - `plan_container_copy` appends the element's own children after the
   clones; `label` and `titleChild` in the bridge take the last child
-  (REFERENCES-1.7, D25).
+  (REFERENCES-1.7).
 - Not covered: a `<label>` child's reference (`<label>$n</label>`) is
   compiled as any child's is, but a label with math is drawn as text.
 - *2026-11-25* (ADR 0075): a `<label>` is a type of its own, a container

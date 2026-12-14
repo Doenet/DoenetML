@@ -184,7 +184,7 @@ export async function addReplacementsToResolver({
         copiedContent: component.componentType === "_copy",
         // A `<select>` a copy or an extend made that picks one, as decided
         // at load (`markOnePickChoosers`, also without a `numToSelect` of
-        // its own), which the resolver can't tell from the tag (D72).
+        // its own), which the resolver can't tell from the tag (CHOICES-1.8).
         parentPicksOne:
             fragmentParent?.componentType === "select" &&
             fragmentParent.doenetAttributes?.onePick === true,
@@ -288,7 +288,7 @@ async function indexParentReferenceOf({
  * That reference is then the fragment parent, and the `<setup>` is among its
  * children, so the node at the index is not made its own child: a parent
  * cycle that hung the resolver's search from it when an index in the chain
- * changed (D19).
+ * changed (PROPERTIES-1.3).
  */
 function replacementActingAsFragmentParent(
     serializedReplacements: any[],

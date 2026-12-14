@@ -38,7 +38,7 @@ export default class Markers extends BaseComponent {
             },
             returnDependencies: () => ({
                 // decided from what is written when the document loaded
-                // (TYPES-1.1, D45, `propertyTypesAtLoad.ts`)
+                // (TYPES-1.1, `propertyTypesAtLoad.ts`)
                 propertyTypes: {
                     dependencyType: "doenetAttribute",
                     attributeName: "propertyTypes",
@@ -76,7 +76,7 @@ export default class Markers extends BaseComponent {
             description: "The list of marker values.",
             public: true,
             isArray: true,
-            // its type is decided when the document loads (TYPES-1.1, D45,
+            // its type is decided when the document loads (TYPES-1.1,
             // `propertyTypesAtLoad.ts`): a text when any marker is one,
             // else a number
             shadowingInstructions: {},

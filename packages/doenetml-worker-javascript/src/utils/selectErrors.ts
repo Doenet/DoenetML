@@ -48,7 +48,7 @@ export type SelectErrorState = {
 
 /**
  * The pair for a select that cannot select. A failure to select is always an
- * error (D39, CHOICES-2.5): what a select chooses from is either decided by the
+ * error (CHOICES-2.5): what a select chooses from is either decided by the
  * DoenetML, the same in every variant, or proven at load to allow a
  * selection over every value it can take (`choiceFeasibilityAtLoad.ts`), and
  * it never changes (CHOICES-2.1). So a select that fails after the document has

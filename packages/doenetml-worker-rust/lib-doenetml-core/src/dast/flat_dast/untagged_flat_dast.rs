@@ -249,7 +249,7 @@ pub struct FlatError {
     /// For a function reference (`$$f($a)`) that names nothing or more than
     /// one thing, the `<setup>` holding its arguments, as the one input. Not
     /// shown, but made, as if written in a `<setup>` at the reference's place
-    /// (D40): a component named in them is made, and that name names it, and a
+    /// (NAMES-1.5): a component named in them is made, and that name names it, and a
     /// reference in them is resolved, and reported when it fails, at the same
     /// time as the function reference (#2434, #2489).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -506,7 +506,7 @@ pub struct FlatFragment {
     /// worker decided when the document loaded: one written with `copy` or `extend` and no
     /// `numToSelect` of a select that picks one (REFERENCES-1.9, COPIES-1.1), which
     /// `branch_container_kind` can't see from the tag. The parent is then a branch container
-    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (D72).
+    /// (`BranchContainerKind::OnePickSelect`), as the select it copies is (CHOICES-1.8).
     #[serde(default)]
     #[cfg_attr(feature = "web", tsify(optional))]
     pub parent_picks_one: bool,

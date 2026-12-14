@@ -188,7 +188,7 @@ impl<'a, 'c> Signer<'a, 'c> {
                 let (aty, anp) = (ac.component_type, ac.n_public as usize);
                 let label = |s: &Self, p: &str| format!("{p}@{}", s.ancestor_label(a));
                 // A `hide` that is constantly false or missing (which hides
-                // nothing, D70) decides nothing, so a container that could
+                // nothing, VALUES-1.3) decides nothing, so a container that could
                 // hide but never does (a `<section>` wrapped around an
                 // input) leaves the derivation as it was.
                 if let Some(h) = aty.prop_index("hide") {

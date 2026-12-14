@@ -529,7 +529,7 @@ pub(in crate::build) fn in_range(len: usize, k: i64) -> Option<usize> {
 }
 
 impl Builder<'_> {
-    /// The items of list of components `c` (D46 part 2), in order: its
+    /// The items of list of components `c` (LISTS-2.5), in order: its
     /// children, a copied list of components among them its items in
     /// its place (LISTS-2.5).
     fn list_items_of(&self, c: CompIdx, out: &mut Vec<Resolved>) {

@@ -23,7 +23,7 @@ import { createTestCore } from "./test-core";
 /**
  * Three points whose y stacks them by rank, so moving one moves the others.
  * Each point's x is read by index (`$Ps[1].P.x`): a name after the repeat
- * itself names nothing (D59). The `<group>` keeps the repeat a composite whose points are components of
+ * itself names nothing (LISTS-2.3). The `<group>` keeps the repeat a composite whose points are components of
  * their own (`utils/dast/repeatLists.ts`), which these tests find by name.
  */
 const doenetML = `

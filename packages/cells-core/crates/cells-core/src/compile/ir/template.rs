@@ -189,7 +189,7 @@ pub(crate) struct ElemPlan {
     pub(crate) entry_elems: Vec<(u32, ElemId)>,
     /// Its children are its rows as they stand, none made: a `<sort>` or
     /// `<shuffle>` of components, which are its children, written or
-    /// copied (D46 part 2).
+    /// copied (LISTS-2.5).
     pub(crate) keeps_children: bool,
 }
 

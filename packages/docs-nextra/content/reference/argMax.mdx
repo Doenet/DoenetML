@@ -21,7 +21,7 @@ resolve to the first occurrence, and an empty list gives 0.
 
 
 ```doenet-editor-horiz
-<numberList name="nl">3 1 4 1 5 9 2 6</numberList>
+<list type="number" name="nl">3 1 4 1 5 9 2 6</list>
 
 <p>Values: $nl</p>
 <p>Largest value: <max>$nl</max></p>
@@ -37,8 +37,8 @@ resolve to the first occurrence, and an empty list gives 0.
 
 ```doenet-editor-horiz
 <setup>
-  <textList name="names">Ann Bob Cal Dee</textList>
-  <numberList name="scores">72 91 65 88</numberList>
+  <list type="text" name="names">Ann Bob Cal Dee</list>
+  <list type="number" name="scores">72 91 65 88</list>
 </setup>
 
 <argMax name="best">$scores</argMax>
@@ -80,7 +80,7 @@ The index updates as the values change.
 
 
 ```doenet-editor-horiz
-<textList name="fruit">pear apple fig banana</textList>
+<list type="text" name="fruit">pear apple fig banana</list>
 
 <argMax name="last">$fruit</argMax>
 

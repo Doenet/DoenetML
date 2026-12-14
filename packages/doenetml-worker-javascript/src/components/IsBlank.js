@@ -2,8 +2,7 @@ import BooleanComponent from "./Boolean";
 import { MISSING_TEXT, textIsBlank } from "../utils/missing";
 
 /**
- * `<isBlank>`: whether its one child is wholly blank, `＿` (D88 items 5 and
- * 8). It is true for a math that is `＿` (an input left blank, a response
+ * `<isBlank>`: whether its one child is wholly blank, `＿` (VALUES-2.5). It is true for a math that is `＿` (an input left blank, a response
  * not yet given, a math that doesn't parse), a number with no value because
  * it is computed from a blank, a text that is `＿` or empty, and a reference
  * that names nothing. It is false otherwise, a math or text holding a blank
@@ -135,7 +134,7 @@ export default class IsBlank extends BooleanComponent {
                     });
                 let value;
                 if (isType("boolean")) {
-                    // a boolean is never blank (D88)
+                    // a boolean is never blank (VALUES-1.3)
                     value = false;
                 } else if (child.stateValues.valueMissing) {
                     value = true;

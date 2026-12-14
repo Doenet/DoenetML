@@ -23,10 +23,13 @@ import {
     type HeadlessCoreFactory,
     type HeadlessCoreOptions,
     type HeadlessDocumentCredit,
+    type HeadlessFlatDast,
     type HeadlessSavedState,
     serializedComponentsReviver,
 } from "@doenet/utils";
 import { PublicDoenetMLCore } from "../CoreWorker";
+import { flatDastFromJS } from "../flatDast/flatDastFromJS";
+import type { UpdateInstruction } from "../flatDast/flatDastFromJS";
 import { removeFunctionsMathExpressionClass } from "../utils/math";
 import { resolvePathFromRoot, rootNameToPath } from "./resolvePath";
 
@@ -194,6 +197,18 @@ export async function createJavascriptHeadlessCore({
             updateRootNames(reportAll: boolean) {
                 return rustCore.update_root_names(reportAll);
             },
+            // As the worker does, so a load that stops on a circular
+            // dependency is rebuilt from the resolver as it was before
+            // (DIAGNOSTICS-2.5).
+            saveResolver() {
+                rustCore.save_resolver();
+            },
+            restoreResolver() {
+                return rustCore.restore_resolver();
+            },
+            releaseSavedResolver() {
+                rustCore.release_saved_resolver();
+            },
         });
         allPossibleVariants = initialized.allPossibleVariants;
 
@@ -310,6 +325,41 @@ export async function createJavascriptHeadlessCore({
         );
     }
 
+    /**
+     * The flat DAST a renderer would hold now, converted when asked, so a
+     * core that is never asked pays nothing for it. The worker
+     * (`@doenet/doenetml-worker`'s `CoreWorker`) converts the first batch of
+     * renderer instructions with `flatDastFromJS` and each later batch with
+     * `flatDastUpdateFromJS`, which the prototype applies on top. The core
+     * keeps every batch it has sent, merged, as its renderer state: each
+     * component's latest state values and children instructions. Converting
+     * that with `flatDastFromJS`, as one first batch, gives the tree the
+     * viewer holds, with one difference: an element made after load (a
+     * revealed solution's content, a `<conditionalContent>`'s when its
+     * condition turns true) has its `action_names` here, and the worker's
+     * update ships it without them.
+     * The values are copied (a math as its tree), as a viewer receives them,
+     * so the conversion's fixups never touch the core's own.
+     */
+    function flatDastNow() {
+        const rendererState: Record<string, any> = core.rendererState;
+        const batch: UpdateInstruction = {
+            instructionType: "updateRendererStates",
+            rendererStatesToUpdate: Object.entries(rendererState).map(
+                ([componentIdx, state]) => ({
+                    componentIdx: Number(componentIdx),
+                    stateValues: removeFunctionsMathExpressionClass(
+                        state.stateValues ?? {},
+                    ),
+                    ...(state.childrenInstructions
+                        ? { childrenInstructions: state.childrenInstructions }
+                        : {}),
+                }),
+            ),
+        };
+        return flatDastFromJS(core.documentRendererInstructions, [batch]);
+    }
+
     function toComponent(child: any): HeadlessComponent {
         return {
             componentIdx: child.componentIdx,
@@ -318,7 +368,7 @@ export async function createJavascriptHeadlessCore({
     }
 
     return {
-        capabilities: { loadState: false },
+        capabilities: { loadState: false, grading: true },
         variantIndex:
             typeof generatedVariant.index === "number"
                 ? generatedVariant.index
@@ -366,13 +416,27 @@ export async function createJavascriptHeadlessCore({
             const target = component(componentIdx);
             const values: Record<string, unknown> = {};
             for (const name of propertyNames) {
-                if (name in target.state) {
+                // A property is a state variable its class marks public; any
+                // other is the core's own, and is absent like an unknown name.
+                if (target.state[name]?.public === true) {
                     values[name] = removeFunctionsMathExpressionClass(
                         await target.stateValues[name],
                     );
                 }
             }
             return values;
+        },
+
+        async getFlatDast() {
+            if (terminated) {
+                throw Error("This headless core has been terminated.");
+            }
+            // A drag step (`transient`) sends its dependents' renderer
+            // updates only once the drag goes quiet; send them now, so the
+            // tree is the document as it stands. With nothing waiting, this
+            // does nothing.
+            await core.flushPendingRenderers();
+            return flatDastNow() as HeadlessFlatDast;
         },
 
         async getAnswers() {
