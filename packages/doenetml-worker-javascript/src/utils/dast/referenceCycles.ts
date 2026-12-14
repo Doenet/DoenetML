@@ -23,7 +23,7 @@
  *     `<booleanList>`: written as a number,
  *     to the children that may give that entry and those before it whose
  *     count of entries may vary, which decide where it is
- *     (`entryReadEdges`, D79), so an entry may read an earlier entry of its
+ *     (`entryReadEdges`, NAMES-1.7), so an entry may read an earlier entry of its
  *     own list; otherwise (`$l[$i]`, or into a list written with `extend`
  *     or `copy`, or, in one with a child that
  *     may be a list, an entry not surely a piece of text, which reads every
@@ -113,7 +113,7 @@
  * - a reference to the components in its index (`$i` in `$l[$i]`), which it
  *   reads to know what it names;
  * - a reference to a name the branches of a `<conditionalContent>` or a
- *   one-pick `<select>` declare (`$x`, `$cc.x`, D22), which the resolver
+ *   one-pick `<select>` declare (`$x`, `$cc.x`, CHOICES-1.5), which the resolver
  *   leaves for the container to resolve, to what the name names in each
  *   branch (`branchReads`, from the type check), read as above, as any of
  *   them may be shown, and to what decides which is shown (the `condition`
@@ -242,7 +242,7 @@ import { calculateSequenceParameters } from "../sequence";
 
 /**
  * The lists of values whose entries an index written as a number reads one
- * by one (`entryReadEdges`, D79), and whose children's counts the load reads
+ * by one (`entryReadEdges`, NAMES-1.7), and whose children's counts the load reads
  * (`knownEntryCount`).
  */
 const VALUE_LISTS = ["mathList", "numberList", "textList", "booleanList"];
@@ -425,7 +425,7 @@ export const PROPERTIES_READ: [string, string[]][] = [
         "mathList",
         [
             // (its `text` and `latex` are its entries', which name nothing
-            // after it, D59)
+            // after it, LISTS-2.3)
             "numComponents",
             "displayDigits",
             "displayDecimals",
@@ -553,7 +553,7 @@ export const INPUTS: [
  * prefill="$l[1]"/>` is valid, as is the same through a `<math>` that reads
  * the index (`<math name="y">$l[1]</math>`, `prefill="$y"`). An index
  * written as a number reads its entry and what decides where it is
- * (`entryReadEdges`, D79), so a cycle through it and one of these attributes
+ * (`entryReadEdges`, NAMES-1.7), so a cycle through it and one of these attributes
  * is found here when there is one (`prefill="$l[2]"`, which reads the input
  * itself); one through an index that reads the whole list (`$l[$i]`, or an
  * index into a list `entryReadEdges` gives no edges for) is not, and is
@@ -1498,7 +1498,7 @@ export function breakReferenceCycles({
     /**
      * How many entries the child `child` of a list of values (a
      * `<mathList>`, a `<numberList>`, …) gives, as far as the DoenetML says
-     * (D79 item 1):
+     * (NAMES-1.7):
      * - `"one"`, whatever its value: a component that is neither a list
      *   nor a composite (a `<math>`, a `<number>`, a `<text>`, a
      *   `<boolean>`, an input), written as a tag or as a reference to one,
@@ -1558,7 +1558,7 @@ export function breakReferenceCycles({
 
     /**
      * How many entries `child`, a child of a list of values, gives when the
-     * DoenetML decides it, whatever the values (DIAGNOSTICS-1.1, D79 item 1), with
+     * DoenetML decides it, whatever the values (DIAGNOSTICS-1.1, NAMES-1.7), with
      * the components that decide where the entries after it are
      * (`placement`: the index of a reference written with one not given as
      * a number, `$o[$l[2]]`, which the list reads to find the entries after
@@ -1579,7 +1579,7 @@ export function breakReferenceCycles({
      *
      * The run time reads such a child's count from how it is written, never
      * from a value, so an entry after it is placed exactly
-     * (`AuthoredValueList`'s `entryStructure`, D79). `visiting` keeps a list
+     * (`AuthoredValueList`'s `entryStructure`, NAMES-1.7). `visiting` keeps a list
      * that holds or repeats over itself from being counted (`undefined`).
      */
     function knownEntryCount(
@@ -1886,7 +1886,7 @@ export function breakReferenceCycles({
      * The edges from an index written as a number into the `<mathList>`,
      * `<numberList>`, `<textList>` or `<booleanList>` `list`, of its entry
      * `entry` (from 1), when the list's children are what is written in it
-     * (D79): to the child that gives that entry, and to what decides where it
+     * (NAMES-1.7): to the child that gives that entry, and to what decides where it
      * is, but not to the other children. So an entry may read another entry
      * of its own list (`<numberList name="l"><number>3</number>
      * <number>$l[1]+1</number></numberList>`). A piece of text is as many
@@ -3194,7 +3194,7 @@ export function breakReferenceCycles({
         if (numIndices === path.length) {
             if (VALUE_LISTS.some((base) => inherits(targetType, base))) {
                 // An index written as a number reads its entry and what
-                // decides where it is (D79), wherever the index is written:
+                // decides where it is (NAMES-1.7), wherever the index is written:
                 // so `<booleanList name="l">true $l[1]</booleanList>` is
                 // valid, and so is `$l[5]` there, a blank entry, as every
                 // entry is one. Otherwise (`$l[$i]`, or a list

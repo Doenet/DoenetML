@@ -70,7 +70,7 @@ function hasRepeatedCategory(categories, numeric, typeWritten) {
  * twice, whatever else the list holds. A category written as text is the math
  * it reads as (`categoryAsMath`), as it is when counting, so
  * `categories="2x 2*x"` names one math twice, and a blank none
- * (`categories="＿ ＿"`, D37). With a `type` written on the
+ * (`categories="＿ ＿"`, VALUES-1.2). With a `type` written on the
  * `<tally>`, two written as text are the same only as text: with
  * `type="text"`, `categories="1 1.0"` are two.
  */
@@ -110,7 +110,7 @@ function categoryAsMath(category) {
  * `categories="x+1"` the math `x+1` (shown `x + 1`), and the texts `x` and `1`
  * of a `<tally type="text">`. Otherwise as `valuesAreEqual`, pair by pair.
  * A blank math is in no category, and a category that is a blank math, or
- * reads as one for a math, counts nothing (D37).
+ * reads as one for a math, counts nothing (VALUES-1.2).
  */
 function valueIsInCategory(value, category, numeric) {
     if (category.fromText && !isRealNumber(value.numericalValue)) {
@@ -156,7 +156,7 @@ function isMalformedNumber(value) {
  * bin.
  *
  * A blank math (`isBlankMath`) is no category either, and goes uncounted:
- * it equals nothing, not even another blank (D37), so each would otherwise
+ * it equals nothing, not even another blank (VALUES-1.2), so each would otherwise
  * be a category of its own counted zero times, as a `NaN` would.
  *
  * The test is per value rather than per list. Gating it on the list being
@@ -231,7 +231,7 @@ export class Tally extends CountingBaseListOperator {
         // Bare string children are a separate question with a separate answer:
         // they are read by the sugar below, from the attribute rather than
         // from this state variable, and when it is absent they are maths
-        // (D46 part 1 item 8). Writing `type` overrides that.
+        // (TYPES-2.6). Writing `type` overrides that.
         attributes.type = {
             ...returnListTypeAttribute(),
             description:
@@ -276,7 +276,7 @@ export class Tally extends CountingBaseListOperator {
         // through `parentStateVariable`, and falls back to text — the reading
         // that survives comparison against values of any type. Bare string
         // children resolve the *attribute*, in sugar, and fall back to maths
-        // (D46 part 1 item 8), so `<tally>1 2 10</tally>` counts three maths
+        // (TYPES-2.6), so `<tally>1 2 10</tally>` counts three maths
         // by their values, and `<tally type="text">a b</tally>` two words.
         //
         // Declaring text as the attribute's default would publish it to the
@@ -369,7 +369,7 @@ export class Tally extends CountingBaseListOperator {
                     // with `categories` written, the type they are read as;
                     // else the type of the values: a number when every
                     // value is a number by its tag, a math when they are
-                    // numbers and maths (D44: one type), else a text.
+                    // numbers and maths (LISTS-2.5: one type), else a text.
                     propertyTypes: {
                         dependencyType: "doenetAttribute",
                         attributeName: "propertyTypes",
@@ -568,14 +568,14 @@ function comparableCategory(
     value.fromText = true;
 
     // The text of the math the category reads as, as a text piece among the
-    // values is read (D46 part 1 item 8), for a math value with no numerical
+    // values is read (TYPES-2.6), for a math value with no numerical
     // value: `x+1` is the math `x + 1`, `apple` the math `a p p l e`. Not
     // with a `type` written on the `<tally>`, which reads the categories
     // only as it says.
     // Read by the one function that gives a `<math>`'s value, so the
     // category and the piece are parsed alike, decimals and intervals
     // included. Text that reads as a math holding a blank (`＿`, `x²`, which
-    // does not parse) counts no math (`mathBlank`, D37), and is compared by
+    // does not parse) counts no math (`mathBlank`, VALUES-1.2), and is compared by
     // its text with a text.
     if (readAsMath) {
         const math = mathValue([raw]);

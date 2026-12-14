@@ -518,26 +518,26 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
         "doenet-e0048",
         "doenet-e0049",
         "doenet-e0050",
-        // A choice never fails by chance (CHOICES-2.4, D39): when its random draws
+        // A choice never fails by chance (CHOICES-2.4): when its random draws
         // find nothing, a select draws among the valid choices exactly, and
         // whether any exists is decided before it draws.
         "doenet-e0052",
         "doenet-e0053",
         "doenet-i0057",
         // An index never selects a child of a container, with no deprecation
-        // period (D27 revised): the reference names nothing, with `w0188`.
+        // period (NAMES-1.3 revised): the reference names nothing, with `w0188`.
         "doenet-w0179",
         // Neither can be reached from authored DoenetML since names are
-        // case-sensitive (D51, #2627 item 6). A tag that is no component
+        // case-sensitive (NAMES-1.1, #2627 item 6). A tag that is no component
         // type, written with `copy` or `extend`, is `e0002` before a copy is
         // made; the parser keeps the first of an attribute written twice in
-        // one case (with `w0201`, D62), so the core never sees both, and of one
+        // one case (with `w0201`, NAMES-1.1), so the core never sees both, and of one
         // written in two cases, one not given the component's spelling stays
         // an attribute the component doesn't have (`e0004`).
         "doenet-w0065",
         "doenet-e0003",
         // A name that is missing from a branch, or of different types in
-        // two, is an error now (`e0093`, `e0094`, D74): what it named would
+        // two, is an error now (`e0093`, `e0094`, CHOICES-1.5): what it named would
         // change with the branch shown.
         "doenet-w0183",
         "doenet-w0184",

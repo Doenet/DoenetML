@@ -20,7 +20,7 @@ export function answerSugar(node: DastElement) {
     if (
         typeChildren.length === 1 &&
         typeChildren[0].type === "text" &&
-        // trimmed, as every value of `type` is (D67 decision 2)
+        // trimmed, as every value of `type` is (ANSWERS-1.3)
         typeChildren[0].value.trim().toLowerCase() === "videowatched"
     ) {
         // If node already has an award child, then skip applying sugar.

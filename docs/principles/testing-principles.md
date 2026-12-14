@@ -240,11 +240,11 @@ including components added later:
    public property equals what it was before. ADR 0016 and 0017 already propose declaring
    interactive props per component. Putting that flag in the schema makes this sweep exact.
 5. **Every component: diagnostics depend only on the source** (if ADR 0013 is adopted).
-6. **Every single-use child (REFERENCES-1.7, D25).** For each component with a `<label>`, `<title>`,
+6. **Every single-use child (REFERENCES-1.7).** For each component with a `<label>`, `<title>`,
    `<caption>` or `<shortDescription>` child group:
    - writing two of them uses the last;
    - adding one inside an `extend` or `copy` replaces the source's.
-7. **Every list: a hidden entry (D29; done in #2368 as `listEntryHide.test.ts`).** For each list type (the authored value lists,
+7. **Every list: a hidden entry (LISTS-1.5; done in #2368 as `listEntryHide.test.ts`).** For each list type (the authored value lists,
    `pointList`, `vectorList`, `sequence`, `sort`, `shuffle`, `collect`, `group asList`), write
    the first entry's source with `hide` and check, under one rule:
    - whether it is drawn and included in text;
@@ -255,8 +255,8 @@ including components added later:
    `hide`, `disabled` and `styleNumber` too. That makes INHERITANCE-1.6 and INHERITANCE-2.4 explicit.
 
 Each sweep starts out failing for many components. That is intended: each failure is a fixture to
-write, an exemption with a reason, or an inconsistency to record in
-[decisions.md](decisions.md). The fixture-coverage lint test is what makes "a new component is
+write, an exemption with a reason, or an inconsistency to record as a
+known violation of its principle, with an issue. The fixture-coverage lint test is what makes "a new component is
 tested against the principles" enforceable.
 
 ### 2.4 A black-box test API
@@ -312,7 +312,7 @@ both cores through the `HeadlessCore` interface (§2.4), one Vitest test per cas
 with its principles. A case
 lists its expected failures per core, each with its issue or ADR; an unlisted failure fails the
 run, and so does a listed failure that passes. DIAGNOSTICS is the first family written this way
-(#3076), TYPES the second. CI runs them in a job of its own, "Principle cases (both cores)".
+(#3076), TYPES the second, ATTRIBUTES the third, PROPERTIES the fourth, PLACEMENT the fifth, REPEATS the sixth, ACTIONS the seventh, ANSWERS the eighth, SAVING the ninth, INTERACTION the tenth, INHERITANCE the eleventh, VALUES the twelfth, CHOICES the thirteenth, LISTS the fourteenth, COPIES the fifteenth, NAMES the sixteenth, REFERENCES the seventeenth. CI runs them in a job of its own, "Principle cases (both cores)". EDITOR, the eighteenth family folded, has no case file: its principles are about the editor, which the runner (it drives the cores) can't check. Its examples are tests in the editor's own suite, `packages/lsp-tools/test/editor-principles.test.ts`, run through the language server's tools with the Rust name resolver, tagged with the same `principle()` (from `packages/lsp-tools/test/principle.ts`, which reads the worker's registry), with `it.fails` and the issue where the editor differs today. The registry test checks the `principle()` calls in `packages/lsp-tools` too.
 
 The same rules apply when a family's examples become cases, and again when the existing tests are
 converted to the cells core:
@@ -326,8 +326,8 @@ converted to the cells core:
 
 ## 3. Keeping the principles true as DoenetML grows
 
-- **Design docs.** Each principle has an id, a statement, a tier, examples, exceptions, tests and
-  open decisions in this directory. Change the docs in the same PR that changes the behavior.
+- **Design docs.** Each principle has an id, a statement, a tier, examples, exceptions and cases
+  in this directory, and its open questions in issues. Change the docs in the same PR that changes the behavior.
 - **Author docs.** Put the Tier 1 statements, without ids, in the author pages
   (`packages/docs-nextra/content/concepts/`). Today `references.mdx` calls `$p` "the same point"
   and has no section on `extend` versus `copy`, attribute overrides, appended children, or the
@@ -340,9 +340,15 @@ converted to the cells core:
   examples. **The first step is done by #2574** (closing #2530): every `doenet-example`,
   `doenet-editor`, `doenet-editor-horiz` and `doenet-viewer` block (1,823) loads through the core
   in CI (`W/test/docsExamples/`), and fails on a throw or an error-level diagnostic. An example
-  that shows an error on purpose carries `expect-error` after its language, and a known core bug
-  is listed in `knownFailures.ts` (empty today). Annotations that assert values are still to
-  come.
+  that shows an error on purpose carries `expect-error` after its language. Since step 1 of
+  #3250, each example runs on the cells core too, through `HeadlessCore`. There it also reads the
+  flat DAST, then walks every component from the document down `getChildren`, hidden ones and a
+  `<setup>`'s included, and reads every property the schema lists for it (`readProperties`); a
+  property that throws fails the example, and so does an error reported once they are read. That
+  matches what the JavaScript run's `returnAllStateVariables` checks of public properties. A known
+  core bug is listed per core in `knownFailures/js.ts` and
+  `knownFailures/cells.ts`, keyed by file and a hash of the example's source. Annotations that
+  assert values are still to come (#3250).
 - **`docs/PR_REVIEW_GUIDELINES.md`.** Add a "Principles" section. Proposed text:
   1. Does the change alter behavior covered by a principle id? The PR names the id. A Tier 1
      change needs a maintainer decision and a changeset.
@@ -350,8 +356,8 @@ converted to the cells core:
      exemption?
   3. Do new tests read only public properties through the black-box API, or carry the
      `internal` tag?
-  4. Is a new special case recorded as an exception on its principle, or as an inconsistency in
-     `decisions.md`?
+  4. Is a new special case recorded as an exception on its principle, or as a known violation with an
+     issue?
 - **`AGENTS.md`.** Under "Testing", say where the principles layer is and how to run
   `--tags-filter tier1`. In the steps for adding a component, add: "add a fixture in
   `principles/generated/fixtures.ts`, or an exemption with a reason".
@@ -371,8 +377,9 @@ converted to the cells core:
 
 ## 4. Suggested order of work
 
-1. Fix B1 and B2 in [decisions.md](decisions.md). They break a Tier 1 guarantee today.
-2. Settle D2, D7, D8, D9 and D23. (D3 and D29 are done: #2367, #2368. D1 is done: #2397. D13 and D22 are decided.) D30 (identity in events) is checked against
+1. Fix #3204 (a linked reference with `fixed="false"` lets a write reach its fixed source). It
+   breaks a Tier 1 guarantee today.
+2. Do #3243 (a `copyWithState` carries every change the reader made); INHERITANCE-1.1, INHERITANCE-1.4, INHERITANCE-1.6 and INHERITANCE-2.4 are settled. (COPIES-1.1 and LISTS-1.5 are done: #2367, #2368. COPIES-1.6 is done: #2397. CHOICES-1.5 is decided.) SAVING-2.5 (identity in events) is checked against
    doenet.org; its fix is #2365. These decide what the Tier 1 author model says.
 3. Add `registry.ts`, the tags and the `principle()` helper. Tag the principle-stating files.
    Change the parity scripts to report by principle.

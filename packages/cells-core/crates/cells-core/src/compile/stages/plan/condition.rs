@@ -33,7 +33,7 @@ pub(super) struct Compare {
     pub(super) allowed_error: f64,
     pub(super) error_is_absolute: bool,
     pub(super) error_in_exponents: bool,
-    /// A blank matches a blank (`matchBlanks`, D88 items 2 and 8).
+    /// A blank matches a blank (`matchBlanks`, ANSWERS-1.9, VALUES-2.5).
     pub(super) match_blanks: bool,
 }
 
@@ -181,7 +181,7 @@ impl<'a> Planning<'a> {
     /// one `=` or `!=` with a lone text reference or literal text on each
     /// side, planned as `Eq` on string ids; or such comparisons and others
     /// joined by `and`, `or`, `not` and parentheses (`$mi = x and $ti =
-    /// hi`, D68 decision 3), split on the text as written so a literal text
+    /// hi`, VALUES-1.4), split on the text as written so a literal text
     /// keeps its spelling. `None` when no text value is involved; any other
     /// use of one is refused.
     fn plan_text_condition(
@@ -208,7 +208,7 @@ impl<'a> Planning<'a> {
                 _ => {}
             }
         }
-        // A text read only as `isblank($t)` (D88 items 5, 10) is the
+        // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
         // general parser's: no text is compared.
         let lower = spelled.to_ascii_lowercase();
         let in_isblank = |k: usize| {
@@ -283,7 +283,7 @@ impl<'a> Planning<'a> {
                         ports,
                     )));
                 }
-                // A blank operand is not true (D88 item 3).
+                // A blank operand is not true (VALUES-1.3).
                 let op = if and { OpSpec::Min } else { OpSpec::Max };
                 let mut joined: Option<Port> = None;
                 for p in ports {
@@ -364,13 +364,13 @@ impl<'a> Planning<'a> {
                 .strip_prefix('\u{0}')
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok());
-            // A text alone is not true or false (D68): a type mix.
+            // A text alone is not true or false (VALUES-1.4): a type mix.
             if let Some(k) = lone {
                 let display = d.macro_display(refs[k]);
                 let message = not_a_boolean(&display, ValueKind::Text);
                 return Ok(two_valued(wiring, self.ar.type_mix(refs[k], &message)));
             }
-            // A text ordered against a value can never hold (D58): a type
+            // A text ordered against a value can never hold (VALUES-1.4): a type
             // mix, warned as one.
             if spelled.contains(['<', '>']) {
                 let m = refs
@@ -733,7 +733,7 @@ impl<'t> CondParser<'t> {
 
     /// Where and why operand `a` is not true or false, when it is surely
     /// a value of another type: a reference to a number, a math or a text
-    /// alone, or a literal number (D47 decision 4, D68).
+    /// alone, or a literal number (VALUES-1.4).
     fn not_boolean(&self, a: &Operand) -> Option<(NodeId, String)> {
         match &self.toks[a.span.clone()] {
             [Token::Cell(p)] => {
@@ -757,7 +757,7 @@ impl<'t> CondParser<'t> {
     }
 
     /// The node of a boolean reference read as a number inside a larger
-    /// operand (`$b + 1`), a type mix (D47).
+    /// operand (`$b + 1`), a type mix (VALUES-1.4).
     fn boolean_in_arithmetic(&self, a: &Operand) -> Option<NodeId> {
         let toks = &self.toks[a.span.clone()];
         if toks.len() < 2 {
@@ -847,7 +847,7 @@ impl<'t> CondParser<'t> {
             } else {
                 return Ok(lhs);
             }
-            // A blank operand is not true (D88 item 3): `＿ or true` is
+            // A blank operand is not true (VALUES-1.3): `＿ or true` is
             // true, `＿ and true` false.
             if !joined {
                 lhs = wiring.hidden(Source::computed(OpSpec::Truthy, vec![lhs]));
@@ -888,7 +888,7 @@ impl<'t> CondParser<'t> {
         }
         let a = self.operand(cp)?;
         // `a ∈ b`, `a ⊂ b` and their negations, compared in the engine as
-        // sets (D89), a blank operand false and its negation true.
+        // sets (ANSWERS-1.6), a blank operand false and its negation true.
         if let Some(Token::Ident(w)) = self.peek(0)
             && let Some((rel, negated)) = set_relation(w)
         {
@@ -924,10 +924,10 @@ impl<'t> CondParser<'t> {
             _ => None,
         };
         let Some((rel, width)) = rel else {
-            // `isblank(v)`: whether `v` is wholly blank (D88 items 5, 8),
+            // `isblank(v)`: whether `v` is wholly blank (VALUES-2.5),
             // never blank itself.
             if let Some(inner) = self.is_blank_call(&a) {
-                // A text is blank when it is `＿` or empty (D88 item 10).
+                // A text is blank when it is `＿` or empty (VALUES-2.4).
                 if let [Token::Cell(p)] = inner
                     && self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Text)
                 {
@@ -945,7 +945,7 @@ impl<'t> CondParser<'t> {
                 return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![h])));
             }
             // A lone operand holds only when it is a boolean: a number, a
-            // math or a text is a type mix (D47 decision 4, D68).
+            // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
                 return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
             }
@@ -961,7 +961,7 @@ impl<'t> CondParser<'t> {
         };
         self.pos += width;
         let b = self.operand(cp)?;
-        // A boolean compared with a number, `$b = 1`, is a type mix (D47).
+        // A boolean compared with a number, `$b = 1`, is a type mix (VALUES-1.4).
         if let Some(m) = self
             .boolean_in_arithmetic(&a)
             .or_else(|| self.boolean_in_arithmetic(&b))
@@ -980,7 +980,7 @@ impl<'t> CondParser<'t> {
             return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         // A text compared alone is compared as a text, never as the number
-        // it writes (D58): ordered, it can never hold, a type mix; `=` and
+        // it writes (VALUES-1.4): ordered, it can never hold, a type mix; `=` and
         // `!=` compare texts only where the text condition reads them.
         if let Some((m, alone)) = self.text_in(&a).or_else(|| self.text_in(&b)) {
             if alone && rel != "=" && rel != "!=" {
@@ -1104,7 +1104,7 @@ impl<'t> CondParser<'t> {
             [] => return Err(self.err("expected a value".into())),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("true") => Some(Source::constant(1.0)),
             [Token::Ident(w)] if w.eq_ignore_ascii_case("false") => Some(Source::constant(0.0)),
-            _ => match Parser::parse(toks, &mut cp.ar.arena) {
+            _ => match crate::compile::ir::lower::parse(toks, &mut cp.ar.arena) {
                 Ok(id) if cp.ar.arena.is_numeric(id) && !expr::names_engine_math(toks) => {
                     Some(match cp.ar.arena.get(id) {
                         // A constant in a condition is not state.
@@ -1181,7 +1181,7 @@ impl<'t> CondParser<'t> {
 }
 
 /// A condition holding a type mix (a blank) as a hidden port of `wiring`:
-/// it reports its blank, and does not hold (D88 item 3: a boolean is never
+/// it reports its blank, and does not hold (VALUES-1.3: a boolean is never
 /// blank).
 fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
     let blank = wiring.hidden(blank);
@@ -1350,7 +1350,7 @@ fn is_condition_token(t: &Token) -> bool {
 }
 
 /// A set relation written as a word (or a symbol the tokenizer spells as
-/// one): the relation, and whether it is negated (D89; D88 item 9: a
+/// one): the relation, and whether it is negated (ANSWERS-1.6; VALUES-1.3: a
 /// negated relation is the negation of its relation).
 fn set_relation(w: &str) -> Option<(crate::sym::SetRel, bool)> {
     use crate::sym::SetRel::*;

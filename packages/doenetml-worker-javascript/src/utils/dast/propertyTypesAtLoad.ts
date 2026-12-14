@@ -20,8 +20,8 @@
  * | `<tally>`'s `categories` | its `type` with `categories` written (text by default), else a number when every value is a number by its tag, else a text |
  * | `<markers>`' `markers` | a text when any is a `<text>`, else a number |
  * | a selectable type's `value`, `values` | its `type`, else a number |
- * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (D52 decision 1); a component with several values as one list of their type (`mathList` for a `<mathInput list>`, D84); a property made into points or vectors as what wraps it (D52 decision 2); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
- * | `<answer>`'s field slots (`_currentResponseFields`, `_submittedResponseFields`, D84) | each the type of the response its path reaches, decided by `responseRecordAtLoad.ts` |
+ * | `<answer>`'s `currentResponses`, `submittedResponses` | each response's: its input's type, or its component's tag (an empty text with no `value` or `values`), also when it may be missing (TYPES-2.2); a component with several values as one list of their type (`mathList` for a `<mathInput list>`, ANSWERS-1.2); a property made into points or vectors as what wraps it (TYPES-2.1); the type of each entry when their number and order are known, else the one type they share; else not decided (`answerResponseTypes`) |
+ * | `<answer>`'s field slots (`_currentResponseFields`, `_submittedResponseFields`, ANSWERS-1.2) | each the type of the response its path reaches, decided by `responseRecordAtLoad.ts` |
  *
  * What is decided is marked on the component
  * (`doenetAttributes.propertyTypes`, by variable name), and on a tag made
@@ -123,7 +123,7 @@ type Response = {
     count: number | undefined;
     /**
      * The node of the response's source, when it is one written component
-     * (D84): an input, a component marked a response, or what a reference
+     * (ANSWERS-1.2): an input, a component marked a response, or what a reference
      * to a whole component (`$mi`) names. `undefined` when the response has
      * no such source (a property, `$P.x`, or text) or it isn't known.
      */
@@ -134,7 +134,7 @@ type Response = {
  * What an `<answer>`'s responses are, read from what is written
  * (`answerResponseInfo`): each response, in order, when known, and the
  * fewest there can be (`minCount`), counting only those made whatever the
- * document does, for the singular `submittedResponse` (D84).
+ * document does, for the singular `submittedResponse` (ANSWERS-1.2).
  */
 export type AnswerResponseInfo = {
     responses: Response[];
@@ -176,7 +176,7 @@ export function propertyTypeReader({
      */
     const decided = new Map<number, PropertyTypes | null>();
 
-    // matched exactly, as a tag is (NAMES-1.1, D51)
+    // matched exactly, as a tag is (NAMES-1.1)
     function canonical(type: string | undefined) {
         return type === undefined
             ? undefined
@@ -547,8 +547,8 @@ export function propertyTypeReader({
      * A `<tally>`'s `categories` (`CountOperators.js`): of its `type` when
      * they are written, else of the type of the values it counts: a number
      * when every value is a number by its tag, a math when they are numbers
-     * and maths, with at least one math (D44: number and math are one type;
-     * text pieces with no `type` are maths, D46 part 1 item 8), and a text
+     * and maths, with at least one math (LISTS-2.5: number and math are one type;
+     * text pieces with no `type` are maths, TYPES-2.6), and a text
      * otherwise, or with none.
      */
     function tallyType(
@@ -628,7 +628,7 @@ export function propertyTypeReader({
 
     /**
      * The node of the source of the response `component` is recorded as
-     * (D84): a reference to a whole component (`$mi`) names it, and any
+     * (ANSWERS-1.2): a reference to a whole component (`$mi`) names it, and any
      * other component written as one is its own; a reference to a
      * property (`$P.x`) has none.
      */
@@ -683,8 +683,8 @@ export function propertyTypeReader({
      * entries, of any number, and any other component by what it has
      * (`responseRead`). A response that is missing when the document runs
      * (an index past the end, a reference to a `<choiceInput>` with nothing
-     * selected) is recorded as a missing value of the same type (D52
-     * decision 1), so whether it may be missing doesn't change its type.
+     * selected) is recorded as a missing value of the same type
+     * (TYPES-2.2), so whether it may be missing doesn't change its type.
      */
     function responseOf(
         component: SerializedComponent | string,
@@ -806,7 +806,7 @@ export function propertyTypeReader({
         }
         const entry = allClasses[tag]?.listEntryComponentType;
         if (entry !== undefined) {
-            // one response holding the list (D84), of the list's tag
+            // one response holding the list (ANSWERS-1.2), of the list's tag
             return { type: tag, count: 1 };
         }
         if (inherits(tag, "choiceInput")) {
@@ -814,7 +814,7 @@ export function propertyTypeReader({
                 ? propertyTypesOf(node).selectedValues
                 : undefined;
             // a `<choiceInput selectMultiple>` is one response holding a
-            // list of what is selected (D84), a `<list>` of its type
+            // list of what is selected (ANSWERS-1.2), a `<list>` of its type
             const several = node ? selectsMultiple(node) : false;
             return {
                 type:
@@ -828,7 +828,7 @@ export function propertyTypeReader({
         }
         if (inherits(tag, LIST_INPUT)) {
             // a `<mathInput list>` is one response holding a list of maths
-            // (D81 item 3, D84)
+            // (LISTS-1.7, ANSWERS-1.2)
             return { type: "mathList", count: 1 };
         }
         const inputType = Object.entries(INPUT_RESPONSE_TYPES).find(([input]) =>
@@ -880,7 +880,7 @@ export function propertyTypeReader({
             return undefined;
         }
         // a value that is a list of entries (a `<mathInput list>`'s
-        // `items`) is one list, a `<list>` of their type (D81 item 3, D84)
+        // `items`) is one list, a `<list>` of their type (LISTS-1.7, ANSWERS-1.2)
         if (description.isArray && allClasses[`${declared}List`]) {
             return `${declared}List`;
         }
@@ -1587,7 +1587,7 @@ export function propertyTypeReader({
                     // what was submitted is of the types the DoenetML gives,
                     // never those saved (TYPES-2.4)
                     result.submittedResponses = types;
-                    // the singulars, the first response's (D84, D88)
+                    // the singulars, the first response's (ANSWERS-1.2)
                     const first = typeof types === "string" ? types : types[0];
                     if (typeof first === "string") {
                         result.currentResponse = first;
@@ -1595,7 +1595,7 @@ export function propertyTypeReader({
                     }
                 }
                 // Each field slot of its record of responses
-                // (`responseRecordAtLoad.ts`, D84) has the type of the
+                // (`responseRecordAtLoad.ts`, ANSWERS-1.2) has the type of the
                 // response it reaches, decided there; a slot whose type
                 // isn't decided is read by no reference (`doenet-e0091`).
                 const fields = node.doenetAttributes?.responseFields;
@@ -1703,7 +1703,7 @@ export function propertyTypeReader({
         // them (`returnWrappingComponents` in `Core.js`): `$c.center` is a
         // `<point>`, `$pl.vertices` points and `$v.displacement` a
         // `<vector>`, of the type of the component that wraps them, not of
-        // the one its class declares (D52 decision 2, TYPES-2.1).
+        // the one its class declares (TYPES-2.1).
         const wrapped = wrappedType({
             wrapping: entryWrapping ?? description.wrappingComponents,
             dimensionsLeft:
@@ -2000,7 +2000,7 @@ function undecidedWhat(variableName: string) {
 
 /**
  * A reference among `serializedComponents` that reads a property whose type
- * the DoenetML doesn't decide (TYPES-2.3, D52): `$a.currentResponses` of an
+ * the DoenetML doesn't decide (TYPES-2.3, TYPES-2.1): `$a.currentResponses` of an
  * `<answer>` whose responses are of more than one type in places not known,
  * also written as a tag (`<math extend="$a.currentResponses[2]"/>`), or a
  * bare `$a` of one, which reads its `submittedResponses`. A reference that
@@ -2094,7 +2094,7 @@ export function referencesToUndecidedTypes({
             // responses, as a bare `$a` does, and needs their type
             // (`readsImplicitProp` in `typeChangeAtLoad.ts`). One made from
             // a `<choiceInput>` is checked by what its choices hold there,
-            // and made from its value as it runs (D4).
+            // and made from its value as it runs (REFERENCES-2.2).
             return undefined;
         }
         const property = propertyTypeOf({

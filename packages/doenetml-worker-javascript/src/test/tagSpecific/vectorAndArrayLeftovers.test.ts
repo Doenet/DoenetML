@@ -9,10 +9,10 @@ vi.mock("hyperformula");
 
 /**
  * Leftovers of #2772 (Doenet/DoenetML#2778): a vector with `x` alone is a
- * vector in the plane, as a point is (D49, D67); what isn't coordinates (an
+ * vector in the plane, as a point is (VALUES-2.6); what isn't coordinates (an
  * array, a set, an interval) is blank wherever it is given, with one
  * `doenet-i0053` at what the author wrote, a warning when written and an
- * info when a value that can change gives it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.4, D82); a blank
+ * info when a value that can change gives it (DIAGNOSTICS-2.2, DIAGNOSTICS-2.4, LISTS-2.9); a blank
  * coordinate takes no write (INTERACTION-1.1); and `w0006`, `w0008` and `w0202` say
  * what the author wrote (DIAGNOSTICS-2.3).
  */
@@ -196,7 +196,7 @@ describe("Vectors, and what isn't coordinates @group4", async () => {
     <p name="p">$pl; $vl; $pl2</p>
     `);
             // a vector list's blank entry is one coordinate, as a point list's
-            // is (each entry keeps its own dimension, D53 item 1)
+            // is (each entry keeps its own dimension, LISTS-2.2)
             expect(await text("p")).eq("＿, (1, 2); ＿, (1, 2); ＿");
             // at the list; a warning for a math the author wrote, an info for
             // an input (DIAGNOSTICS-2.2)

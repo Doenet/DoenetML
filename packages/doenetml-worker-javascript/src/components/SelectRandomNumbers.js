@@ -296,7 +296,7 @@ export default class SelectRandomNumbers extends SampleRandomNumbers {
          * `numToSelect` or a parameter isn't a number, a discrete uniform
          * distribution has no value, or the distribution's parameters can't
          * be drawn from, so its values are NaN) is an error, as every
-         * selection's failure is (D39, `selectError`): what it draws from is
+         * selection's failure is (CHOICES-2.5, `selectError`): what it draws from is
          * decided by the DoenetML, or comes from another selection, and never
          * changes (CHOICES-2.1). A notice that drawing is slow, or a problem with
          * parameters when it selects none, keeps the level the parameters

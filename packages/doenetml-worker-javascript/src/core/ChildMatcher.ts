@@ -493,7 +493,7 @@ export async function matchChildrenToChildGroups({
  * (a `<series>` is read by a `<chart>`), matched here only as any component
  * (`_base`) by a parent that takes anything (`<section>`), where it does
  * nothing. Such a tag is placed where no parent uses it: the core warns of it
- * as an invalid child (`doenet-w0107`, D66 decision 4, #1886), also when a
+ * as an invalid child (`doenet-w0107`, DIAGNOSTICS-2.1, #1886), also when a
  * composite (`<group>`, `<repeat>`) put it there.
  *
  * Those tags are the components that render nothing of their own and are
@@ -559,7 +559,7 @@ function placedWhereNoParentUsesIt({
  * (`<group name="g"><when>…</when></group>`), is referenced whole elsewhere
  * (`<award copy="$aw"/>`, `<award>$g</award>`). Then it is a definition, used
  * where it is referenced: an `<award>` or `<option>` defined outside where it
- * is used and copied there gets no warning, as in a `<setup>` (D42: nothing
+ * is used and copied there gets no warning, as in a `<setup>` (ANSWERS-2.2: nothing
  * is required to be in a `<setup>`).
  */
 function definedToBeReferenced({
@@ -581,7 +581,7 @@ function definedToBeReferenced({
             return true;
         }
         // `$r[1].aw` names, in an iteration of `r`, the tag `aw` placed by
-        // it, or a composite placing it (D79, D27)
+        // it, or a composite placing it (NAMES-1.7, NAMES-1.3)
         if (
             names.some((name) =>
                 core.componentsReferencedWhole.has(
@@ -672,9 +672,9 @@ export function noteReferencedWhole(
         }
         // A name after an index (`$r[1].aw`, or `$r[1].q[2].aw` through a
         // repeat `q` in it) can name a tag in the item the index names, or a
-        // property of it, which is known only as the document runs (D27);
+        // property of it, which is known only as the document runs (NAMES-1.3);
         // read as a name, it uses the tag it names there, if one has it
-        // (D79's reading of a name after an index).
+        // (NAMES-1.7's reading of a name after an index).
         const last = path[path.length - 1];
         if (
             path.length >= 2 &&
@@ -1242,7 +1242,7 @@ export async function substituteAdapter({
             valueAdapter !== undefined
                 ? `${originalChild.stateId}@@value`
                 : `${originalChild.stateId}@@adapt${adapterIndUsed}`;
-        // An adapter of a missing component is missing too (D37): what a
+        // An adapter of a missing component is missing too (VALUES-1.2): what a
         // `<p>` draws of a missing `<point>` is its missing `<coords>`.
         if (originalChild.isMissing) {
             newSerializedChild.doenetAttributes = {
@@ -1251,7 +1251,7 @@ export async function substituteAdapter({
             };
         } else if (originalChild.canBecomeMissing) {
             // and missing while it is, for one that can be missing for a
-            // while (`<number>$l[$i]</number>`, D40)
+            // while (`<number>$l[$i]</number>`, VALUES-2.3)
             newSerializedChild.doenetAttributes = {
                 ...newSerializedChild.doenetAttributes,
                 missingWhileAdaptedMissing: true,
