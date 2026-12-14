@@ -65,13 +65,13 @@ export function ensureListEntryPropertyArray({
         core.componentInfoObjects,
     );
     // A property the list computes from an entry's value is, for a blank
-    // entry (`entriesMissing`, D40), the blank of its type, not what it
+    // entry (`entriesMissing`, VALUES-2.3), the blank of its type, not what it
     // computes from the blank value: `$pl.y` of a `<pointList>` whose second
     // entry is blank is `6, ＿`, not `6, 0`. A reference to one entry's
     // property is missing then too (`valueMissingDefinition`).
     // So is the text or LaTeX of a blank entry: `$nl.text` of
     // `<numberList>1 $nothing 3</numberList>` is `1, ＿, 3`, not `1, NaN, 3`,
-    // and of a `<booleanList>`, `＿`, not `false` (D40, #2460).
+    // and of a `<booleanList>`, `＿`, not `false` (VALUES-2.3, #2460).
     const blankOfProperty =
         "entriesMissing" in component.state &&
         (derived || entryProperty === "text" || entryProperty === "latex")
@@ -120,7 +120,7 @@ export function ensureListEntryPropertyArray({
             // (`writeThrough`), which gathers what one write sets of each
             // entry (the coordinates of a math read as a point).
             // That variable is an array with an entry per entry of the
-            // list, of which each entry reads its own (D79).
+            // list, of which each entry reads its own (NAMES-1.7).
             const writeThroughPrefix = writeThroughEntryPrefix(
                 component,
                 derived,
@@ -332,7 +332,7 @@ function blankPropertyValue(componentType: string | undefined) {
         case "integer":
             return NaN;
         case "text":
-            // a missing text shows as a blank (D37)
+            // a missing text shows as a blank (VALUES-1.2)
             return "＿";
         case "latex":
             return "＿";
@@ -343,7 +343,7 @@ function blankPropertyValue(componentType: string | undefined) {
             return [me.fromAst("＿")];
         case "numberList":
             // one blank, as for a `mathList`: `matrixSize` of a blank entry
-            // is `＿`, not the `1, 1` of the blank value (D40, #2460)
+            // is `＿`, not the `1, 1` of the blank value (VALUES-2.3, #2460)
             return [NaN];
         default:
             return undefined;
@@ -514,7 +514,7 @@ function readFromSources(
  * The entry prefix of the variable a derived property of `component`'s
  * entries is written through (`writeThrough`), when it is an array with an
  * entry per entry of the list, which each entry of the property reads alone
- * (D79); `undefined` for one that is a plain variable, read whole.
+ * (NAMES-1.7); `undefined` for one that is a plain variable, read whole.
  */
 function writeThroughEntryPrefix(component: any, derived: any) {
     if (!derived?.writeThrough) {

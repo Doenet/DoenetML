@@ -23,7 +23,7 @@ vi.mock("hyperformula");
 /**
  * The index of the component at `position` of the `k`th pick of the select
  * that `path` names. An index after a one-pick `<select>` reaches into what it
- * picked (D72), so no reference names the pick; the test reaches it this way.
+ * picked (CHOICES-1.8), so no reference names the pick; the test reaches it this way.
  */
 async function pickChild(
     core: PublicDoenetMLCore,

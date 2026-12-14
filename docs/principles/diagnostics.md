@@ -92,9 +92,14 @@ a hidden component or a case not shown.
   nothing. The author should change it.
 - **Info:** the DoenetML is valid, and with the values it has now, part of it is missing (`＿`) or
   degenerate. The info only explains why, so that the author isn't confused. Nothing needs to
-  change.
+  change. An info may also say that the document's variants aren't unique (some may repeat), and
+  why (#3215, CHOICES-2.10).
 
 A document with a warning has something to fix. A document waiting for its reader has none.
+
+A tag placed where no parent uses it does nothing, so it is a warning, whether it is written there
+or put there by a `<group>` or a `<repeat>`; the editor's schema check is a hint, and the core's
+warning is what decides.
 
 **Examples.**
 | Written | Result |
@@ -103,6 +108,7 @@ A document with a warning has something to fix. A document waiting for its reade
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, a box in its place |
 | `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
 | `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
+| `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` does nothing there |
 | `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
 | `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
 
@@ -293,7 +299,7 @@ not made yet.
 
 **Exceptions.**
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
-  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.1).
+  (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.4).
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
   a missed one.
 - **A `<collect>`'s `from` may name what only some branches hold.** A collect gathers whatever is

@@ -586,7 +586,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = h.to_value();
         }
         // A missing or blank expression evaluates to the missing value: a
-        // number cannot hold a blank (D40, ADR 0046).
+        // number cannot hold a blank (VALUES-2.3, ADR 0046).
         SymKind::Evaluate => out[0] = handle(v(0)).map_or(MISSING, |h| engine.evaluate(h, None)),
         SymKind::Subset { part, inequalities } => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| {

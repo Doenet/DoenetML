@@ -294,7 +294,7 @@ async function resolveCopyTags(
                         ? undefined
                         : await groupContent(core, source);
                 // A `<conditionalContent>` or a `<select>` that picks one
-                // stands for what it shows (D72): v0.6's `componentIndex="1"`,
+                // stands for what it shows (CHOICES-1.8): v0.6's `componentIndex="1"`,
                 // the case or the pick, is the reference to it, and an index
                 // after it reaches into what it shows.
                 const oneShown =
@@ -553,7 +553,7 @@ function copyReference(node: DastElement):
 
 /**
  * Whether `source` names a `<conditionalContent>` or a chooser that picks one
- * (`doenetAttributes.onePick`), which is not a collection (D72): an index after
+ * (`doenetAttributes.onePick`), which is not a collection (CHOICES-1.8): an index after
  * it reaches into what it shows, so v0.6's `componentIndex="1"`, which meant
  * the case or the pick, is the reference to it alone.
  */

@@ -295,7 +295,7 @@ describe("content words follow the document locale @group4", () => {
 
         it("reads the root document's own `lang` for its own button when correctness is not shown", async () => {
             // One `submitLabel`, whose default depends on `showCorrectness`
-            // (D66 decision 15), still in the document's own language.
+            // (#349), still in the document's own language.
             const { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `<document lang="es" sectionWideCheckWork showCorrectness="false">
                   <answer name="a">42</answer>

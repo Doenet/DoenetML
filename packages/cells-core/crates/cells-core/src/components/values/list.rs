@@ -1,4 +1,4 @@
-//! `<list>`: the one tag for a list of values (D46 part 1, the list
+//! `<list>`: the one tag for a list of values (LISTS-1.8, the list
 //! plan, step 1). Its entry type is decided at load: from a literal
 //! `type`, else from the components in it and what its references name,
 //! else math; outlining then makes it the typed list of that type
@@ -20,7 +20,7 @@ component! {
     // list it may settle as reads.
     presentation { asList }
     attributes {
-        // The entry type, a literal tag name (D63.4).
+        // The entry type, a literal tag name (TYPES-2.5).
         r#type: Text,
         maxNumber: Literal(f64::INFINITY),
     }
@@ -33,7 +33,7 @@ fn plan(_: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Err(Error::Internal("a <list> left unsettled".into()))
 }
 
-/// The entry types `type` takes (D46 part 1, item 11), each with the
+/// The entry types `type` takes (LISTS-2.8), each with the
 /// typed list it makes; `None` for a type the core has no list of yet.
 const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("math", Some(ComponentType::MathList)),
@@ -45,7 +45,7 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("interval", Some(ComponentType::IntervalList)),
 ];
 
-/// The tags `<list>` replaced (D46 part 1, item 6), each with the
+/// The tags `<list>` replaced (LISTS-1.8), each with the
 /// `<list>` an author writes instead.
 const RETIRED: [(&str, &str); 7] = [
     ("mathList", "<list>"),
@@ -65,7 +65,7 @@ pub(crate) fn retired(tag: &str) -> Option<&'static str> {
 
 /// Whether a child of tag `tag` written directly in a `<list>` is left
 /// out, with `doenet-w0212`: an `<li>`, which belongs in a `<ul>` or an
-/// `<ol>` (D46 part 1, item 4).
+/// `<ol>` (LISTS-1.8).
 pub(crate) fn leaves_out(tag: &str) -> bool {
     tag == "li"
 }
@@ -79,11 +79,11 @@ pub(crate) fn is_list(ty: ComponentType) -> bool {
     )
 }
 
-/// A list's entries as one value (D85): a hidden port per entry and the
+/// A list's entries as one value (ACTIONS-1.4): a hidden port per entry and the
 /// tuple of them, or with `list` the list of them, whose inverse writes
 /// each entry a value of as many entries changes, through what the entry
 /// reads, and none for a value of another count, which the entries can't
-/// take (D85 item 3).
+/// take (ACTIONS-1.4).
 pub(crate) fn entries_op(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -157,7 +157,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
-            // Any other tag of an object or of content (D83): a list of
+            // Any other tag of an object or of content (LISTS-2.8): a list of
             // those components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
                 Some(ty) => {
@@ -181,7 +181,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         return Ok(out);
     }
     // A composite of several written as an item (a `<group>`) is kept
-    // whole: content, as a `<p>` is (D46 part 2, item 12).
+    // whole: content, as a `<p>` is (LISTS-1.8).
     let items: Vec<ComponentType> = items
         .iter()
         .map(|&t| match t.type_decl() {
@@ -199,13 +199,13 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         }
     })?;
     // Items of a type with no typed list (objects, content) make a list
-    // of those components (D46 part 2).
+    // of those components (LISTS-2.5).
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
     Ok(out)
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
-/// (D83): an object or content, not an input, a composite or a value.
+/// (LISTS-2.8): an object or content, not an input, a composite or a value.
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
     ty.response().is_none()
@@ -227,7 +227,7 @@ fn of_entry(entry: ComponentType) -> Option<ComponentType> {
 }
 
 /// A hint about a `<list>` with no `type` written as text alone, a list of
-/// maths (D46 part 1, items 5 and 13).
+/// maths (LISTS-1.8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Hint {
     /// Its pieces are all words, one of several letters, which math reads

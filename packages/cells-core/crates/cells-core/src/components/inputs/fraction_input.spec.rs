@@ -15,7 +15,7 @@ spec! {
     }
 
     // Blank inputs make a blank fraction, whose value is missing: a number
-    // cannot hold a blank (D40, ADR 0046).
+    // cannot hold a blank (VALUES-2.3, ADR 0046).
     case "with no prefill the fraction is blank" {
         doenet r#"<fractionInput name="fi"/>"#;
         expect { "fi.value" = crate::program::MISSING, "fi.expr" = "＿" }

@@ -76,9 +76,16 @@ pub struct Document {
     pub loaded: Loaded,
     /// How a tick recomputes.
     recompute: Recompute,
+    /// The host's `readOnly` flag: every tick is refused.
+    read_only: bool,
+    /// The host's `autoSubmit` flag (`set_auto_submit`).
+    auto_submit: bool,
     /// What reclaiming the session's dead values keeps between ticks
     /// (#3023).
     reclaim: reclaim::Reclaim,
+    /// A tick is running: an `autoSubmit` submission's act, which comes
+    /// back through `tick_and_follow`, starts no tick of its own.
+    in_tick: bool,
 }
 
 /// What one build of a document made: its cells, program and components.
@@ -165,6 +172,9 @@ pub struct Loaded {
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, bool)>>,
+    /// Each DAST node's tag (or text), by node: the tag an element was
+    /// written with, which a type with several tags does not keep.
+    pub(crate) written: Arc<Vec<StrId>>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -272,6 +282,11 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            written: Arc::new(
+                NodeId::below(compiled.dast.len())
+                    .map(|n| compiled.dast.str_id(n))
+                    .collect(),
+            ),
             compiled: compiled.plans.has_repeats().then_some(compiled),
         }
     }
@@ -289,14 +304,17 @@ impl Document {
             math,
             loaded,
             recompute: Recompute::default(),
+            read_only: false,
+            auto_submit: false,
             reclaim: reclaim::Reclaim::default(),
+            in_tick: false,
         }
     }
 
     /// Parse math text (what a student typed) into the engine: the value to
     /// request on a mathInput's `expr` cell. A comma outside brackets is
     /// refused as invalid input, as text that does not parse is: a math is
-    /// one value (D81 item 3; a `<mathInput list>` takes a list).
+    /// one value (LISTS-1.7; a `<mathInput list>` takes a list).
     pub fn parse_math(&mut self, text: &str) -> std::result::Result<f64, String> {
         if crate::components::one_value::comma_outside_brackets(text) {
             return Err(format!(
@@ -308,8 +326,7 @@ impl Document {
     }
 
     /// Parse math text typed into math input `input`: a list where the
-    /// input is a `<mathInput list>`, whose value is a list of maths (D81
-    /// item 3), else one value, as [`parse_math`](Self::parse_math).
+    /// input is a `<mathInput list>`, whose value is a list of maths (LISTS-1.7), else one value, as [`parse_math`](Self::parse_math).
     pub fn parse_math_for(
         &mut self,
         input: CompIdx,

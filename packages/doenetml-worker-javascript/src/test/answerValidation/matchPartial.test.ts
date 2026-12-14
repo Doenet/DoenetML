@@ -385,7 +385,7 @@ describe("match partial validation tests @group2", async () => {
                         credits: { P: 0, S: 0 },
                     },
                     {
-                        // a lone value never matches a set, even in part (D89)
+                        // a lone value never matches a set, even in part (ANSWERS-1.6)
                         responses: { resp: "3" },
                         credits: { P: 0, S: 0 },
                     },

@@ -2,6 +2,8 @@
 
 Status: implemented 2026-10-14 (`crates/cells-core/src/sym/`). Supersedes
 the engine verdict of plan 5 that ADR 0008 relies on.
+Amended by ADR 0115: the build-time numeric parser is unified too; the
+engine parses all math text.
 
 The core will hold one symbolic engine, the Rust port of math-expressions
 (`math-expressions-rs`, Doenet's own library, pinned by git revision), and

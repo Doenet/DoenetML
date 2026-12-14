@@ -842,7 +842,7 @@ describe("rectangle self-reference, over-constrained corner drags @group3", asyn
         // V2 starts (4,4), opposite corner V0 is (0,0) and is the anchor.
         // Dragging V2 to (6,7) asks for 6-wide, 7-tall — impossible while square.
         // Both sizes write the width, and the first coordinate's write wins
-        // (D65 decision 2), so the square is 6 wide.
+        // (INTERACTION-2.4), so the square is 6 wide.
         await dragBy(core, idx, { 2: [6, 7] });
         await expectRect(core, r, {
             v: [
@@ -989,7 +989,7 @@ describe("rectangle self-reference anchored on a center @group3", async () => {
         const idx = await r("R");
         // V2 starts (3,4); dragging it to (5,7) asks for 6-wide, 7-tall —
         // impossible while square. The first coordinate's write to the width
-        // wins (D65 decision 2), so the square is 6 wide. The center request
+        // wins (INTERACTION-2.4), so the square is 6 wide. The center request
         // lands last and wins, so the square is centered on the midpoint of
         // the drag and grows about it: neither the pointer nor the opposite
         // corner V0 is held.

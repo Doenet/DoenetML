@@ -80,8 +80,8 @@ describe("List operator results as children @group4", async () => {
             await expectTexts(core, resolvePathToNodeIdx, {
                 pWhich: "2, 3, 4",
                 pInline: "The draws are in 2, 3, 4.",
-                // in brackets, a list is its items (D82); outside them, a type
-                // mismatch, a blank (D81 item 5)
+                // in brackets, a list is its items (LISTS-2.9); outside them, a type
+                // mismatch, a blank (LISTS-1.7)
                 mWhich: "(2, 3, 4)",
                 mExpr: "＿ + 1",
                 mPerm: "(3, 1, 2, 4)",
@@ -309,8 +309,8 @@ describe("List operator results as children @group4", async () => {
             });
 
             // A reference to the operator, or to what holds such a reference,
-            // is hidden with it (D9, D66 decision 1). Its entries collected one
-            // by one take their own `hide`, not the operator's (D29 rule 4).
+            // is hidden with it (INHERITANCE-2.4). Its entries collected one
+            // by one take their own `hide`, not the operator's (LISTS-1.5 rule 4).
             for (const [show, shown] of [
                 [false, ""],
                 [true, "1, 3"],
@@ -660,7 +660,7 @@ describe("List operator results as children @group4", async () => {
                 nDigits: "3",
                 pAllValue: "1.23, 3.7, 7.41",
                 pAllText: "1.23, 3.7, 7.41",
-                // a list's value and text are not properties of its own (D59);
+                // a list's value and text are not properties of its own (LISTS-2.3);
                 // they were each entry's read together
                 pOld: "＿ ＿",
                 // a collection's own setting (LISTS-2.3); each result is fixed
@@ -669,9 +669,9 @@ describe("List operator results as children @group4", async () => {
                 pAllDigits: "3, 3, 3",
                 pAllStyle: "1",
                 // each result's `number`, read by a repeat: `$c.number` was each
-                // entry's (D41); a property after a list is its own (D59)
+                // entry's (LISTS-1.3); a property after a list is its own (LISTS-2.3)
                 pSum: "12.35",
-                // `$s` for the indices: `$s.text` names nothing (D59)
+                // `$s` for the indices: `$s.text` names nothing (LISTS-2.3)
                 pNumbers: "2 2 1, 2, 3",
                 tNumbers: "2",
             });
@@ -767,7 +767,7 @@ describe("List operator results as children @group4", async () => {
             tDoenetML: doenetML,
             mX: "3.85 + 1",
             nDimensions: "2",
-            // every result's, read by a repeat over `c` (D59: `$c.x` names
+            // every result's, read by a repeat over `c` (LISTS-2.3: `$c.x` names
             // nothing)
             pAllX: "1.5, 3.8",
             pAllMatrix: "[[1.5]], [[3.8]]",
