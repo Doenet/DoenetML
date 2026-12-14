@@ -406,7 +406,8 @@ fn compare(base: &[Value], change: &[Value], budgets: &Value, counts: &Value) {
     let load_limit = budgets["load_exponent"].as_f64().unwrap();
     for &(name, n) in CASES.iter().filter(|c| c.1 == 40000) {
         let e = |f: &str| {
-            (med(change, &key(name, n), f) / med(change, &key(name, 10000), f)).ln() / 4f64.ln()
+            cells_core::fmath::ln(med(change, &key(name, n), f) / med(change, &key(name, 10000), f))
+                / cells_core::fmath::ln(4.0)
         };
         let (le, te) = (e("load_ms"), e("tick_ms"));
         if le > load_limit {
