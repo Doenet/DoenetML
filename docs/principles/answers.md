@@ -6,8 +6,8 @@ Part of the [DoenetML principles](README.md). `ANSWERS-1.n` are Tier 1, author g
 `ANSWERS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/answers.json](cases/answers.json), run on the JavaScript core
-and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, and `＿` for a blank. An answer shows nothing in a result: what it holds is reached
+and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
+blank. An answer shows nothing in a result: what it holds is reached
 through its properties (`$a.creditAchieved`). "Type `x` in `mi`" is a reader entering `x` in the
 input `mi`, and "submit `a`" is a reader clicking the check-work button of the answer `a`. A
 diagnostic is given by its level and the text it marks; its code is today's (DIAGNOSTICS' Tier 3
@@ -68,8 +68,8 @@ input, resolved as a reference is: `$a.submittedResponses.mi` for `<mathInput na
 | `<mathInput name="mi" forAnswer="$a"/><answer name="a"><award><when>$mi = x</when></award></answer><p>$a.submittedResponse $a.creditAchieved</p>` | shows `[] ＿ 0`. Type `x` in `mi`, submit `a`: `[x] x 1` |
 | `<answer name="a"><mathInput name="mi"/><textInput name="ti"/><award><when>$mi = x and $ti = hello</when></award></answer><p>$a.submittedResponses.mi $a.submittedResponses.ti</p>` | shows `＿ ＿`. Type `x` in `mi` and `hello` in `ti`, submit `a`: `x hello` |
 | `<answer name="a"><repeatForSequence name="r" from="1" to="2"><mathInput name="ri"/></repeatForSequence><award><when>$r[1].ri = x and $r[2].ri = y</when></award></answer><p>$a.submittedResponses.r[2].ri $a.creditAchieved</p>` | shows `＿ 0`. Type `x` and `y` in the two inputs, submit `a`: `y 1` |
-| `<answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>` | an error at `$a.submittedResponse` (today `e0102`), a box in its place |
-| the same answer, with `<p>$a.submittedResponses[1]</p>` | an error at `$a.submittedResponses[1]` (today `w0188` at error level), a box in its place |
+| `<answer name="a"><mathInput name="m1"/><mathInput name="m2"/><award><when>$m1 = x and $m2 = y</when></award></answer><p>$a.submittedResponse</p>` | an error at `$a.submittedResponse` (today `e0102`), an error box in its place |
+| the same answer, with `<p>$a.submittedResponses[1]</p>` | an error at `$a.submittedResponses[1]` (today `w0188` at error level), an error box in its place |
 
 **Exceptions.** What a bare `$a`, or the whole record, gives for an answer with several responses,
 and what the record is: open, #3192. An answer with no inputs: ANSWERS-2.1. Each response's type:
@@ -327,9 +327,9 @@ allowed.
 **Examples.**
 | Written | Result |
 |---|---|
-| `<answer><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><answer><mathInput/><award extend="$aw"/></answer>` | an error at `<award extend="$aw"/>` (today `e0078`), a box in its place |
+| `<answer><mathInput name="mi"/><award name="aw"><when>$mi = x</when></award></answer><answer><mathInput/><award extend="$aw"/></answer>` | an error at `<award extend="$aw"/>` (today `e0078`), an error box in its place |
 | `<answer name="a"><mathInput name="mi"/><award name="aw">x</award></answer><answer name="b"><mathInput name="mj"/><award copy="$aw"/></answer><p>$a.creditAchieved $b.creditAchieved</p>` | type `x` in `mj`, submit `b`: `0 1` |
-| `<choiceInput><choice name="c">a</choice><choice>b</choice></choiceInput><choiceInput><choice extend="$c"/><choice>d</choice></choiceInput>` | an error at `<choice extend="$c"/>` (today `e0078`), a box in its place |
+| `<choiceInput><choice name="c">a</choice><choice>b</choice></choiceInput><choiceInput><choice extend="$c"/><choice>d</choice></choiceInput>` | an error at `<choice extend="$c"/>` (today `e0078`), an error box in its place |
 
 **Related.** ANSWERS-1.1, REFERENCES-1.3, REFERENCES-2.3, COPIES-1.1.
 
