@@ -1,35 +1,30 @@
 #!/usr/bin/env node
-// Checks scripts/test-inventory.mjs against the tracked files, and that
-// docs/TEST_INVENTORY.md is what it generates.
+// Checks docs/TEST_INVENTORY.md against the tracked files. The page is edited
+// by hand; this script reads its tables. CI runs it in the "Lint Typescript
+// Code" job.
 //
-//   node scripts/check-test-inventory.mjs           check (CI)
-//   node scripts/check-test-inventory.mjs --write   regenerate the page
+//   node scripts/check-test-inventory.mjs
 //
 // It fails when:
-// - a file that looks like a test, benchmark or check (`CANDIDATES`) belongs
-//   to no kind: a new kind, or a new place for an old one;
+// - a file that looks like a test, benchmark or check (the page's "What
+//   counts as a test file" list) belongs to no kind;
 // - two kinds claim the same file, other than a fallback;
 // - a kind's glob matches no tracked file: it moved or is gone;
 // - a kind that doesn't gate CI doesn't say why;
-// - an overlap names a kind that doesn't exist;
-// - the page is out of date.
+// - two kinds share a name, or an overlap names a kind that isn't listed;
+// - the page can't be read: a table row or list item it doesn't understand.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-    CANDIDATES,
-    CANDIDATES_EXCLUDE,
-    CATEGORIES,
-    KINDS,
-    OVERLAPS,
-    PENDING,
-} from "./test-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const PAGE = "docs/TEST_INVENTORY.md";
-const REPO = "https://github.com/Doenet/DoenetML";
+export const PAGE = "docs/TEST_INVENTORY.md";
+
+const KIND_HEADER = "| Kind | What it checks | Where | CI | Run |";
+const CANDIDATES_HEADING = "What counts as a test file";
+const OVERLAPS_HEADING = "Overlaps";
 
 /** A glob as a regular expression over a repository-relative path:
  * `**` crosses folders, `*` and `?` don't, `{a,b}` is a choice. */
@@ -60,6 +55,187 @@ const matcher = (globs = []) => {
     return (path) => res.some((re) => re.test(path));
 };
 
+/** The cells of a table row, split on unescaped `|`. */
+function cells(line) {
+    const parts = [];
+    let cur = "";
+    for (let i = 0; i < line.length; i++) {
+        if (line[i] === "\\" && line[i + 1] === "|") {
+            cur += "|";
+            i++;
+        } else if (line[i] === "|") {
+            parts.push(cur.trim());
+            cur = "";
+        } else cur += line[i];
+    }
+    parts.push(cur.trim());
+    return parts.slice(1, -1);
+}
+
+const GLOB_ITEM = /^(fallback |not )?`([^`]+)`$/;
+
+/** Reads the page: its kinds, its overlaps and its candidate globs. */
+export function parse(text) {
+    const errors = [];
+    const kinds = [];
+    const overlaps = [];
+    const candidates = [];
+    const candidatesExclude = [];
+    let section = null;
+    let inKindTable = false;
+
+    text.split("\n").forEach((line, i) => {
+        const at = `${PAGE}:${i + 1}`;
+        const heading = /^## (.+)$/.exec(line);
+        if (heading) {
+            section = heading[1].trim();
+            inKindTable = false;
+            return;
+        }
+        if (line === KIND_HEADER) {
+            inKindTable = true;
+            return;
+        }
+        if (inKindTable) {
+            if (!line.startsWith("|")) {
+                inKindTable = false;
+                return;
+            }
+            if (/^\|\s*-/.test(line)) return;
+            const c = cells(line);
+            if (c.length !== 5) {
+                errors.push(
+                    `${at}: a kind row needs 5 cells, found ${c.length}`,
+                );
+                return;
+            }
+            const [name, checks, where, ci, run] = c;
+            const kind = {
+                name,
+                section,
+                at,
+                files: [],
+                exclude: [],
+                fallback: false,
+            };
+            let fallbacks = 0;
+            for (const item of where.split("<br>").map((s) => s.trim())) {
+                const m = GLOB_ITEM.exec(item);
+                if (!m) {
+                    errors.push(
+                        `${at}: "${name}": can't read \`${item}\` in Where (a glob in backticks, optionally after \`not\` or \`fallback\`)`,
+                    );
+                    continue;
+                }
+                if (m[1] === "not ") kind.exclude.push(m[2]);
+                else {
+                    if (m[1] === "fallback ") fallbacks++;
+                    kind.files.push(m[2]);
+                }
+            }
+            // A kind is a catch-all or it isn't: every glob says so, or none.
+            if (fallbacks && fallbacks !== kind.files.length)
+                errors.push(
+                    `${at}: "${name}": mark every glob \`fallback\`, or none`,
+                );
+            kind.fallback = fallbacks > 0;
+            const ciMatch = /^(gate|records|manual)(?::\s*(.*))?$/.exec(ci);
+            if (!ciMatch)
+                errors.push(
+                    `${at}: "${name}": CI must be \`gate\`, or \`records: why\` or \`manual: why\``,
+                );
+            else {
+                kind.ci = ciMatch[1];
+                kind.why = ciMatch[2];
+            }
+            if (!checks)
+                errors.push(`${at}: "${name}": What it checks is empty`);
+            if (!run) errors.push(`${at}: "${name}": Run is empty`);
+            if (!kind.files.length)
+                errors.push(`${at}: "${name}": Where names no files`);
+            kinds.push(kind);
+            return;
+        }
+        if (section === CANDIDATES_HEADING && line.startsWith("- ")) {
+            const m = /^- (not )?`([^`]+)`$/.exec(line);
+            if (!m) errors.push(`${at}: can't read this test-file glob`);
+            else (m[1] ? candidatesExclude : candidates).push(m[2]);
+            return;
+        }
+        if (section === OVERLAPS_HEADING && line.startsWith("- ")) {
+            const m = /^- \*\*(.+?)\*\*(?: \(\[#\d+\]\([^)]*\)\))?: (.*)$/.exec(
+                line,
+            );
+            if (!m) {
+                errors.push(`${at}: can't read this overlap`);
+                return;
+            }
+            const names = [...m[2].matchAll(/_([^_]+)_/g)].map((x) => x[1]);
+            overlaps.push({ name: m[1], kinds: names, at });
+        }
+    });
+
+    if (!candidates.length)
+        errors.push(`${PAGE}: no "## ${CANDIDATES_HEADING}" globs found`);
+    if (!kinds.length) errors.push(`${PAGE}: no kind tables found`);
+    return { kinds, overlaps, candidates, candidatesExclude, errors };
+}
+
+export function check(text, files) {
+    const page = parse(text);
+    const errors = [...page.errors];
+    const names = new Set();
+
+    const kinds = page.kinds.map((k) => {
+        if (names.has(k.name))
+            errors.push(`${k.at}: two kinds are named "${k.name}"`);
+        names.add(k.name);
+        if (k.ci && k.ci !== "gate" && !k.why)
+            errors.push(
+                `${k.at}: "${k.name}" doesn't gate CI: say why after \`${k.ci}:\``,
+            );
+        for (const glob of k.files)
+            if (!files.some(matcher([glob])))
+                errors.push(
+                    `${k.at}: "${k.name}": \`${glob}\` matches no tracked file (moved or gone?)`,
+                );
+        const inc = matcher(k.files);
+        const exc = matcher(k.exclude);
+        return { ...k, claims: (p) => inc(p) && !exc(p) };
+    });
+
+    const isCandidate = matcher(page.candidates);
+    const isExcluded = matcher(page.candidatesExclude);
+    for (const path of files) {
+        if (!isCandidate(path) || isExcluded(path)) continue;
+        const owners = kinds.filter((k) => !k.fallback && k.claims(path));
+        if (owners.length > 1) {
+            errors.push(
+                `${path} is claimed by ${owners.map((k) => `"${k.name}"`).join(" and ")}: narrow one with \`not\``,
+            );
+        } else if (
+            owners.length === 0 &&
+            !kinds.some((k) => k.fallback && k.claims(path))
+        ) {
+            errors.push(
+                `${path} belongs to no kind: add it to a kind's Where in ${PAGE}, or add a kind (read Overlaps first)`,
+            );
+        }
+    }
+
+    for (const o of page.overlaps) {
+        if (o.kinds.length < 2)
+            errors.push(
+                `${o.at}: overlap "${o.name}" names fewer than two kinds`,
+            );
+        for (const n of o.kinds)
+            if (!names.has(n))
+                errors.push(`${o.at}: overlap "${o.name}": no kind "${n}"`);
+    }
+
+    return { errors, kinds };
+}
+
 function trackedFiles() {
     return execFileSync("git", ["ls-files", "-z"], {
         cwd: ROOT,
@@ -70,163 +246,12 @@ function trackedFiles() {
         .filter(Boolean);
 }
 
-export function check(files) {
-    const errors = [];
-    const ids = new Set();
-    const categories = new Set(CATEGORIES.map((c) => c.id));
-
-    const kinds = KINDS.map((k) => {
-        if (ids.has(k.id)) errors.push(`kind "${k.id}" is listed twice`);
-        ids.add(k.id);
-        if (!categories.has(k.category))
-            errors.push(`kind "${k.id}": unknown category "${k.category}"`);
-        if (!["gate", "records", "manual"].includes(k.ci))
-            errors.push(`kind "${k.id}": ci must be gate, records or manual`);
-        if (k.ci !== "gate" && !k.why)
-            errors.push(`kind "${k.id}" doesn't gate CI: say why in \`why\``);
-        for (const glob of k.files) {
-            const m = matcher([glob]);
-            if (!files.some(m))
-                errors.push(
-                    `kind "${k.id}": \`${glob}\` matches no tracked file (moved or gone?)`,
-                );
-        }
-        const inc = matcher(k.files);
-        const exc = matcher(k.exclude);
-        return { ...k, claims: (p) => inc(p) && !exc(p) };
-    });
-
-    const isCandidate = matcher(CANDIDATES);
-    const isExcluded = matcher(CANDIDATES_EXCLUDE);
-    for (const path of files) {
-        if (!isCandidate(path) || isExcluded(path)) continue;
-        const owners = kinds.filter((k) => !k.fallback && k.claims(path));
-        if (owners.length > 1) {
-            errors.push(
-                `${path} is claimed by ${owners.map((k) => `"${k.id}"`).join(" and ")}: narrow one with \`exclude\``,
-            );
-        } else if (
-            owners.length === 0 &&
-            !kinds.some((k) => k.fallback && k.claims(path))
-        ) {
-            errors.push(
-                `${path} belongs to no kind: add it to a kind in scripts/test-inventory.mjs, or add a kind (check OVERLAPS first)`,
-            );
-        }
-    }
-
-    for (const o of OVERLAPS)
-        for (const id of o.kinds)
-            if (!ids.has(id))
-                errors.push(`overlap "${o.name}": no kind "${id}"`);
-    for (const p of PENDING)
-        if (!categories.has(p.category))
-            errors.push(`pending #${p.pr}: unknown category "${p.category}"`);
-
-    return errors;
-}
-
-const cell = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
-const code = (s) => `\`${s}\``;
-const short = (glob) => glob.replace(/^packages\//, "");
-const pr = (n) => `[#${n}](${REPO}/pull/${n})`;
-const ciText = (k) => (k.ci === "gate" ? "gate" : `${k.ci}: ${k.why}`);
-
-export function render() {
-    const byId = Object.fromEntries(KINDS.map((k) => [k.id, k]));
-    const out = [];
-    out.push(
-        "<!-- Generated from scripts/test-inventory.mjs by scripts/check-test-inventory.mjs --write. Edit that file, not this one. -->",
-        "",
-        "# Test inventory",
-        "",
-        "Every kind of test, benchmark and check in the repository, grouped by what it guards. A kind is a family of tests with one purpose and one way of running; adding cases to an existing kind changes nothing here.",
-        "",
-        "How to run tests (rebuilds, Cypress, the non-interactive commands) is in [TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md](../TEST_RUN_INSTRUCTIONS_FOR_AGENTS.md).",
-        "",
-        "**This page is generated, and CI keeps it true.** The list lives in [`scripts/test-inventory.mjs`](../scripts/test-inventory.mjs). `node scripts/check-test-inventory.mjs` fails CI when a file that looks like a test, benchmark or check belongs to no kind, when a kind's files are gone, or when this page is out of date. So a new kind of test can't land without a line in that file, where a reviewer can ask whether we already have it. Before adding a kind, read [Overlaps](#overlaps).",
-        "",
-        "**The CI column:**",
-        "",
-        "- **gate:** a failure fails CI.",
-        "- **records:** runs in CI and records numbers, but doesn't fail on them.",
-        "- **manual:** run by hand. Each says why it isn't in CI: most are too long, too noisy on shared runners, or need something CI doesn't have.",
-        "",
-        "**The cores:** the JS core is `packages/doenetml-worker-javascript`, the one that ships today. The cells core is `packages/cells-core`, the Rust/wasm core meant to replace it. The Rust core is `packages/doenetml-worker-rust`, an earlier Rust core.",
-        "",
-        "Paths below leave out the leading `packages/`.",
-        "",
-    );
-
-    for (const c of CATEGORIES) {
-        const kinds = KINDS.filter((k) => k.category === c.id);
-        out.push(`## ${c.name}`, "");
-        if (c.about) out.push(c.about, "");
-        out.push("| Kind | What it checks | Where | CI | Run |");
-        out.push("| --- | --- | --- | --- | --- |");
-        for (const k of kinds) {
-            const where = k.files.map((g) => code(short(g))).join("<br>");
-            out.push(
-                `| ${cell(k.name)} | ${cell(k.checks)} | ${cell(where)} | ${cell(ciText(k))} | ${cell(code(k.run))} |`,
-            );
-        }
-        out.push("");
-    }
-
-    out.push(
-        "## In open PRs",
-        "",
-        "New kinds proposed but not yet merged. When one merges, its PR moves it into the kinds above (the check fails until it does, if it adds files).",
-        "",
-        "| PR | Kind | Section | What it adds |",
-        "| --- | --- | --- | --- |",
-    );
-    for (const p of PENDING) {
-        const cat = CATEGORIES.find((c) => c.id === p.category).name;
-        out.push(
-            `| ${pr(p.pr)} | ${cell(p.name)} | ${cat} | ${cell(p.adds)} |`,
-        );
-    }
-    out.push("");
-
-    out.push(
-        "## Overlaps",
-        "",
-        "Kinds that measure close to the same thing. Before adding another, extend one of these. The linked issues propose merging them down.",
-        "",
-    );
-    for (const o of OVERLAPS) {
-        const names = o.kinds.map((id) => byId[id].name).join(", ");
-        const pending = o.pending.length
-            ? `; pending: ${o.pending.map(pr).join(", ")}`
-            : "";
-        const issue = o.issue
-            ? ` ([#${o.issue}](${REPO}/issues/${o.issue}))`
-            : "";
-        out.push(`- **${o.name}**${issue}: ${names}${pending}.`);
-        if (o.note) out.push(`  ${o.note}`);
-    }
-    out.push("");
-    return out.join("\n");
-}
-
 const isMain = process.argv[1] === fileURLToPath(import.meta.url);
 if (isMain) {
-    const errors = check(trackedFiles());
-    const page = render();
-    if (process.argv.includes("--write")) {
-        writeFileSync(join(ROOT, PAGE), page);
-        console.log(`wrote ${PAGE}`);
-    } else {
-        let current = "";
-        try {
-            current = readFileSync(join(ROOT, PAGE), "utf8");
-        } catch {}
-        if (current !== page)
-            errors.push(
-                `${PAGE} is out of date: run node scripts/check-test-inventory.mjs --write`,
-            );
-    }
+    const { errors, kinds } = check(
+        readFileSync(join(ROOT, PAGE), "utf8"),
+        trackedFiles(),
+    );
     if (errors.length) {
         console.error(
             `Test inventory: ${errors.length} problem(s)\n` +
@@ -235,6 +260,6 @@ if (isMain) {
         process.exit(1);
     }
     console.log(
-        `Test inventory: ${KINDS.length} kinds, every test file accounted for.`,
+        `Test inventory: ${kinds.length} kinds, every test file accounted for.`,
     );
 }

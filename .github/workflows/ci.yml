@@ -663,8 +663,8 @@ jobs:
             - name: Prettier Check
               run: npx prettier . --check --ignore-path ./.prettierignore --ignore-path ./.prettierignoreci
 
-            # Every test, benchmark and check file belongs to a kind in
-            # scripts/test-inventory.mjs, and docs/TEST_INVENTORY.md is current.
+            # Every test, benchmark and check file belongs to a kind listed in
+            # docs/TEST_INVENTORY.md.
             - name: Check the test inventory
               run: node scripts/check-test-inventory.mjs
 
