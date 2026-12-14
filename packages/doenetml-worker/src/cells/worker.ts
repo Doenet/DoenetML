@@ -6,7 +6,7 @@
  * answers the calls the prototype makes of `CoreWorker` for a cells document,
  * and carries neither the JavaScript core nor the Rust core: starting that
  * worker evaluates both, the JavaScript core's math library among them,
- * before it can answer anything.
+ * before it can answer anything. Both answer `DoenetCoreWorker`.
  */
 import * as Comlink from "comlink";
 import type { DastRoot } from "@doenet/parser";
@@ -15,10 +15,15 @@ import type {
     PathToCheck,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { RendererAction } from "./bridge";
+import type {
+    CoreAction,
+    CoreInitializeOptions,
+    CoreType,
+    DoenetCoreWorker,
+} from "../coreWorkerInterface";
 import { CellsSession } from "./session";
 
-export class CellsCoreWorker {
+export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
     /** Calls run one at a time, in the order they arrive. */
     _queue: Promise<unknown> = Promise.resolve();
@@ -31,7 +36,7 @@ export class CellsCoreWorker {
         return result;
     }
 
-    setCoreType(coreType: string) {
+    setCoreType(coreType: CoreType) {
         if (coreType !== "cells") {
             throw Error(`The cells worker runs only the cells core`);
         }
@@ -50,11 +55,16 @@ export class CellsCoreWorker {
         return this._run(() => {});
     }
 
-    returnDast() {
+    /** The cells core takes neither flags nor an attempt yet. */
+    initialize(_options: CoreInitializeOptions) {
+        return this._run(() => {});
+    }
+
+    returnDast(_args?: { variantIndex?: number }) {
         return this._run(() => this._cells.load());
     }
 
-    dispatchAction(action: RendererAction): Promise<ActionResponse> {
+    dispatchAction(action: CoreAction): Promise<ActionResponse> {
         const current = this._cells.claim(action);
         return this._run(() => this._cells.dispatch(action, current));
     }
@@ -77,11 +87,58 @@ export class CellsCoreWorker {
         return this._run(() => this._cells.timings());
     }
 
+    /** The cells core reports no state yet: nothing to save or flush. */
+    saveImmediately() {
+        return this._run(() => {});
+    }
+
+    flushState() {
+        return this._run(() => false);
+    }
+
     handleVisibilityChange(_documentIsVisible: boolean) {}
+
+    // --- Hosted cores, as `CoreWorker` hosts them (#1466) -----------------
+    //
+    // Every core a worker hosts shares its one wasm instance; a trap in one
+    // resets that instance, which ends the others' documents too (they
+    // report it on their next call; see `CellsSession._checkInstance`).
+
+    _hostedCores = new Map<
+        number,
+        { core: CellsCoreWorker; port: MessagePort }
+    >();
+    _nextHostedCoreId = 1;
+    /** A hosted core shares the worker: its `terminate` must not close it. */
+    _isHostedCore = false;
+
+    async createCore(port: MessagePort): Promise<number> {
+        const core = new CellsCoreWorker();
+        core._isHostedCore = true;
+        Comlink.expose(core, port);
+        const id = this._nextHostedCoreId++;
+        this._hostedCores.set(id, { core, port });
+        return id;
+    }
+
+    async destroyCore(id: number) {
+        const entry = this._hostedCores.get(id);
+        if (!entry) return;
+        this._hostedCores.delete(id);
+        try {
+            await entry.core.terminate();
+        } catch (err) {
+            console.error("Error terminating hosted core", err);
+        } finally {
+            entry.port.close();
+        }
+    }
 
     async terminate() {
         await this._run(() => this._cells.free());
-        close();
+        if (!this._isHostedCore) {
+            close();
+        }
     }
 }
 

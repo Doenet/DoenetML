@@ -12,6 +12,7 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { CellsBridge, RendererAction } from "./bridge";
 import {
+    cellsCoreGeneration,
     loadCellsDocument,
     resetCellsCore,
     takeCellsPanicMessage,
@@ -51,6 +52,8 @@ export class CellsSession {
     /** The latest ticket handed to each kind of move (`supersedingKey`). */
     _latest = new Map<string, number>();
     _tickets = 0;
+    /** The instance the loaded core belongs to (`cellsCoreGeneration`). */
+    _generation = -1;
 
     setSource(dast: DastRoot) {
         this.free();
@@ -65,8 +68,10 @@ export class CellsSession {
         this.free();
         const dast = this._dast;
         return this._recovering(async () => {
-            this.bridge = await loadCellsDocument(dast);
-            return this.bridge.flatDast();
+            const bridge = await loadCellsDocument(dast);
+            this.bridge = bridge;
+            this._generation = cellsCoreGeneration();
+            return bridge.flatDast();
         });
     }
 
@@ -84,6 +89,7 @@ export class CellsSession {
      * bridge error) leaves the instance sound and is rethrown as it is.
      */
     _recovering<T>(call: () => T): T {
+        this._checkInstance();
         let result: T;
         try {
             result = call();
@@ -94,6 +100,25 @@ export class CellsSession {
             return result.catch((err) => this._recover(err)) as T;
         }
         return result;
+    }
+
+    /**
+     * Throw if the loaded core belonged to an instance another session's
+     * trap dropped: the cores a worker hosts (`createCore`) share one
+     * instance, and its reset ends every document in it. Its core is then
+     * dropped without `free`, which would reach the new instance.
+     */
+    _checkInstance() {
+        if (!this.bridge || this._generation === cellsCoreGeneration()) {
+            return;
+        }
+        this.bridge = undefined;
+        this._latest.clear();
+        const error = new Error(
+            "The cells core was restarted after another document in this worker failed; reload the document",
+        );
+        error.name = DOCUMENT_BUILD_ERROR_NAME;
+        throw error;
     }
 
     _recover(err: unknown): never {
@@ -177,7 +202,9 @@ export class CellsSession {
 
     /** Free the loaded core, if any. */
     free() {
-        this.bridge?.core.free();
+        if (this._generation === cellsCoreGeneration()) {
+            this.bridge?.core.free();
+        }
         this.bridge = undefined;
         this._latest.clear();
     }

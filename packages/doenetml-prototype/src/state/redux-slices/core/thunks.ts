@@ -1,10 +1,6 @@
 import * as Comlink from "comlink";
 import { createLoggingAsyncThunk } from "../../hooks";
-import type {
-    Action,
-    ActionResponse,
-    CoreWorker,
-} from "@doenet/doenetml-worker";
+import type { CoreAction, DoenetCoreWorker } from "@doenet/doenetml-worker";
 import { doenetGlobalConfig } from "../../../global-config";
 import { RootState } from "../../store";
 import { _coreReducerActions, selfSelector } from "./slice";
@@ -15,7 +11,8 @@ import { DoenetMLFlags, defaultFlags } from "../../../DoenetML";
 /**
  * Create a DoenetCoreWorker that is wrapped in Comlink for a nice async API.
  * The cells core runs only in its own worker (`cells-worker.js`), which
- * answers the same calls and starts without the other two cores.
+ * answers the same calls (`DoenetCoreWorker`) and starts without the other
+ * two cores.
  */
 export function createWrappedCoreWorker(coreType?: CoreType) {
     let url = doenetGlobalConfig.doenetWorkerUrl;
@@ -31,11 +28,11 @@ export function createWrappedCoreWorker(coreType?: CoreType) {
         type: "classic",
     });
 
-    return Comlink.wrap(worker) as Comlink.Remote<CoreWorker>;
+    return Comlink.wrap<DoenetCoreWorker>(worker);
 }
 
 export const workerCache: {
-    worker: Comlink.Remote<CoreWorker>;
+    worker: Comlink.Remote<DoenetCoreWorker>;
     coreType: CoreType;
 }[] = [];
 // XXX: temporary for debugging
@@ -76,13 +73,7 @@ export const coreThunks = {
             // We need to load a new worker
 
             const worker = createWrappedCoreWorker(coreType);
-            // `CoreWorker` takes "rust" or "javascript"; the cells worker,
-            // which answers the same calls, takes "cells".
-            await (
-                worker as unknown as Comlink.Remote<{
-                    setCoreType(coreType: CoreType): void;
-                }>
-            ).setCoreType(coreType);
+            await worker.setCoreType(coreType);
             const key = workerCache.length;
             workerCache[key] = { worker, coreType };
             dispatch(_coreReducerActions._setWorkerCacheKey(key));
@@ -101,7 +92,7 @@ export const coreThunks = {
             }
 
             try {
-                await worker.setFlags({ flags });
+                await worker.initialize({ flags });
             } catch (e) {
                 dispatch(_coreReducerActions._setInErrorState(true));
                 console.warn("Error while setting flags", e);
@@ -138,44 +129,19 @@ export const coreThunks = {
     ),
     dispatchAction: createLoggingAsyncThunk(
         "core/dispatchAction",
-        async (action: Action, { dispatch, getState }) => {
+        async (action: CoreAction, { dispatch, getState }) => {
             const worker = getWorker(getState());
             if (worker == null) {
                 throw new Error("No worker loaded");
             }
 
-            const { coreType } = selfSelector(getState());
-
             try {
-                if (coreType === "javascript") {
-                    // The JavaScript core does not return renderer updates from
-                    // an action; instead it pushes them through a callback.
-                    // `dispatchActionJavascriptFlat` collects those pushed
-                    // updates and returns them as the same
-                    // `Record<componentIdx, update>` map the rust core returns
-                    // in `ActionResponse["payload"]`.
-                    const updates = await worker.dispatchActionJavascriptFlat({
-                        actionName: action.actionName,
-                        componentIdx: action.componentIdx,
-                        args: action.args ?? {},
-                    });
-                    // XXX (June 2026): dispatchActionJavascriptFlat returns
-                    // `Record<number, FlatDastElementUpdateFromJS>`, which is
-                    // shaped like ActionResponse["payload"] but is a distinct
-                    // (JS-side) type. Remove this cast once the two share a type.
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates as unknown as ActionResponse["payload"],
-                        ),
-                    );
-                } else {
-                    const updates = await worker.dispatchAction(action);
-                    dispatch(
-                        _dastReducerActions.processElementUpdates(
-                            updates.payload,
-                        ),
-                    );
-                }
+                // Every core returns the updates an action caused; the
+                // JavaScript core's worker collects the ones that core pushes.
+                const updates = await worker.dispatchAction(action);
+                dispatch(
+                    _dastReducerActions.processElementUpdates(updates.payload),
+                );
             } catch (e) {
                 dispatch(_coreReducerActions._setInErrorState(true));
                 console.warn("Error while dispatching action", e);
