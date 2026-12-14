@@ -207,7 +207,7 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
   <answer>
     <label>Enter <m>1,2,3,4,5</m></label>
     <award>
-      <mathList>1 2 3 4 5</mathList>
+      <list>1 2 3 4 5</list>
     </award>
   </answer></p>
 
@@ -215,7 +215,7 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
   <answer>
     <label>Now enter <m>1,2,3,4,5</m>, but scramble the order up</label>
     <award unorderedCompare>
-      <mathList>1 2 3 4 5</mathList>
+      <list>1 2 3 4 5</list>
     </award>
   </answer></p>
 
@@ -223,7 +223,7 @@ Note: if `symbolicEquality` is not specified, `expandOnCompare` has no effect.
   <answer>
     <label>Again, enter <m>1,2,3,4,5</m>, but scramble the order up</label>
     <award>
-      <mathList unordered>1 2 3 4 5</mathList>
+      <list unordered>1 2 3 4 5</list>
     </award>
   </answer></p>
 ```
@@ -234,8 +234,7 @@ When multiple values are compared within a single `<award>{:dn}` tag, the defaul
 is to match the order of the sequenced values. If order is irrelevant, use the `unorderedCompare` attribute.
 
 
-`unorderedCompare` can be used with list components (e.g., `<mathList>{:dn}`, `<numberList>{:dn}`, 
-and `<textList>{:dn}`) and a list written with commas (e.g., `1, 2, 3{:dn}`), as well as a tuple (e.g., `(1,2,3)`) or array (e.g., `[1,2,3]`).
+`unorderedCompare` can be used with a [`<list>{:dn}`](list.mdx) (of maths, numbers or texts) and a list written with commas (e.g., `1, 2, 3{:dn}`), as well as a tuple (e.g., `(1,2,3)`) or array (e.g., `[1,2,3]`).
 
 
 Alternatively, and for more control over what is ordered, one can add the `unordered` attribute 

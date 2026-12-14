@@ -74,6 +74,32 @@ impl Document {
         }
     }
 
+    /// Make the document read only, as the host's `readOnly` flag does:
+    /// every request and action is then refused, all of it in `dropped`,
+    /// and nothing changes, as the current core refuses every update.
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.read_only = read_only;
+    }
+
+    /// Submit answers as their responses change, as the host's
+    /// `autoSubmit` flag does: after a tick that changes an answer's
+    /// response to other than what it last submitted, the answer is
+    /// submitted, in the same tick. The current core waits a second for
+    /// more changes first; a grade is the same.
+    pub fn set_auto_submit(&mut self, auto_submit: bool) {
+        self.auto_submit = auto_submit;
+    }
+
+    /// Whether answers submit themselves (`set_auto_submit`).
+    pub fn auto_submit(&self) -> bool {
+        self.auto_submit
+    }
+
+    /// Whether the document is read only (`set_read_only`).
+    pub fn read_only(&self) -> bool {
+        self.read_only
+    }
+
     /// The name of how ticks recompute.
     pub fn evaluator(&self) -> &'static str {
         self.recompute.name()
@@ -230,6 +256,7 @@ impl Document {
                                 cell: p.cells[0],
                                 value: p.values[0],
                             }));
+                        tick.rebuild_failure = Some(self.rebuild_failure(&e, &tick.dropped));
                         tick.rebuild_error = Some(e.to_string());
                     }
                 }
@@ -248,6 +275,18 @@ impl Document {
     /// not interactive: only the press writes it.
     pub fn trigger(&mut self, comp: crate::document::CompIdx) -> TickOutcome {
         self.act(comp, "trigger", &[])
+    }
+
+    /// The tag the element a component was made from was written with: a
+    /// `<feedback>`'s, which is a `<conditionalContent>`, say. None for a
+    /// component made from no element (a copy).
+    pub fn written_tag(&self, comp: crate::document::CompIdx) -> Option<&str> {
+        let node = *self.components.dast_node.get(comp.index())?;
+        if node == crate::dast::NodeId::NONE {
+            return None;
+        }
+        let id = *self.loaded.written.get(node.index())?;
+        Some(self.strings.get(id))
     }
 
     /// The text of a literal attribute of the element a component was made

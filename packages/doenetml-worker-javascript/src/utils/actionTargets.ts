@@ -5,7 +5,7 @@
  * - a wrapper holding one component stands for it, at any depth: `$g` of a
  *   `<group>` holding one input, `$r[1]` of an iteration holding one
  *   `<number>`, `$s` of a `<select>` picking one option holding one math;
- * - a name or a property after a collection names nothing (D59): it is
+ * - a name or a property after a collection names nothing (LISTS-2.3): it is
  *   reported when the document loads (`doenet-w0200`,
  *   `namesAfterCollectionsAtLoad.ts`), which leaves the action no target;
  *   `target="$r[1].mi"` names one item's;
@@ -107,7 +107,7 @@ export function pathOfTarget(
 
 /**
  * The arguments of `doenet-w0044` that suggest the property `pathPart`
- * names in another case on a `componentType` (D51, DIAGNOSTICS-2.3): `Value` on a
+ * names in another case on a `componentType` (NAMES-1.1, DIAGNOSTICS-2.3): `Value` on a
  * `<number>` suggests `value`, and an array entry the index form (`X1` on a
  * `<point>` suggests `xs[1]`), with the indices written after it.
  */

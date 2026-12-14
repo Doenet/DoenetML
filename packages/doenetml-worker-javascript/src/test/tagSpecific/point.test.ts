@@ -419,33 +419,41 @@ describe("Point tag tests @group4", async () => {
         }
     }
 
-    it("test invertible due to fixed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "test invertible due to fixed",
+        { tags: principle("INTERACTION-1.3") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">
         (0.5<math name="m1">2</math><math name="m2" fixed>3</math>, <math name="y">1</math>)
     </point>
   </graph>
   `,
-        });
+            });
 
-        await test_invertible(core, resolvePathToNodeIdx);
-    });
+            await test_invertible(core, resolvePathToNodeIdx);
+        },
+    );
 
-    it("test not invertible due to two non-fixed maths", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "test not invertible due to two non-fixed maths",
+        { tags: principle("INTERACTION-2.2") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P">
         (0.5<math name="m1">2</math><math name="m2">3</math>, <math name="y">1</math>)
     </point>
   </graph>
   `,
-        });
+            });
 
-        await test_invertible(core, resolvePathToNodeIdx, true);
-    });
+            await test_invertible(core, resolvePathToNodeIdx, true);
+        },
+    );
 
     async function test_2d_from_3d(
         core: PublicDoenetMLCore,
@@ -783,33 +791,37 @@ describe("Point tag tests @group4", async () => {
         await check_items(-3, 0);
     });
 
-    it("point not draggable", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "point not draggable",
+        { tags: principle("INTERACTION-1.5") },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
   <graph>
     <point name="P" draggable="false">(1,2)</point>
   </graph>
   `,
-        });
+            });
 
-        let P = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("P")
-        ].stateValues;
-        expect(P.xs.map((v) => v.tree)).eqls([1, 2]);
+            let P = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("P")
+            ].stateValues;
+            expect(P.xs.map((v) => v.tree)).eqls([1, 2]);
 
-        // attempt to move point to (-9,6), but doesn't change
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -9,
-            y: 6,
-            core,
-        });
+            // attempt to move point to (-9,6), but doesn't change
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -9,
+                y: 6,
+                core,
+            });
 
-        P = (await core.returnAllStateVariables(false, true))[
-            await resolvePathToNodeIdx("P")
-        ].stateValues;
-        expect(P.xs.map((v) => v.tree)).eqls([1, 2]);
-    });
+            P = (await core.returnAllStateVariables(false, true))[
+                await resolvePathToNodeIdx("P")
+            ].stateValues;
+            expect(P.xs.map((v) => v.tree)).eqls([1, 2]);
+        },
+    );
 
     it("point on line", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -3642,8 +3654,7 @@ describe("Point tag tests @group4", async () => {
     // gap not so relevant any more with new sugar, but test still works
     it("sugar coords with defining gap", async () => {
         // A list written beside other values in a coordinate is a list in a
-        // math outside brackets, a type mismatch for every count (D81 item
-        // 5, PR F decisions of #2509): a blank with `doenet-w0203`, which
+        // math outside brackets, a type mismatch for every count (LISTS-1.7, PR F decisions of #2509): a blank with `doenet-w0203`, which
         // the number of its items doesn't change.
         let { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -4457,7 +4468,12 @@ describe("Point tag tests @group4", async () => {
 
     it(
         "change point dimensions",
-        { tags: [...principle("INTERACTION-1.1"), "internal"] },
+        {
+            tags: [
+                ...principle("INTERACTION-1.1", "INTERACTION-1.6"),
+                "internal",
+            ],
+        },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -4793,7 +4809,7 @@ describe("Point tag tests @group4", async () => {
 
             // can't decrease dimension from inverse direction: the edit snaps
             // back, rather than keeping the coordinates past those typed
-            // (INTERACTION-1.1, D85 item 6)
+            // (INTERACTION-1.6)
             await updateMathInputValue({
                 componentIdx: await resolvePathToNodeIdx("coords1b"),
                 latex: "(u,v)",
@@ -4828,8 +4844,7 @@ describe("Point tag tests @group4", async () => {
             await check_items(["p", "q"]);
 
             // can't increase dimension from inverse direction: the edit snaps
-            // back, rather than keeping the first coordinates typed (INTERACTION-1.1,
-            // D85 item 6)
+            // back, rather than keeping the first coordinates typed (INTERACTION-1.6)
             await updateMathInputValue({
                 componentIdx: await resolvePathToNodeIdx("coords1b"),
                 latex: "(a,b,c)",
@@ -6163,9 +6178,18 @@ describe("Point tag tests @group4", async () => {
         ).eq("none");
     });
 
-    it("fix location versus fixed", async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "fix location versus fixed",
+        {
+            tags: principle(
+                "INTERACTION-1.5",
+                "INHERITANCE-1.1",
+                "INHERITANCE-1.2",
+            ),
+        },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
     <graph>
       <point name="P" />
     </graph>
@@ -6179,234 +6203,235 @@ describe("Point tag tests @group4", async () => {
     <p>nFocused: <number name="nFocused">0</number><updateValue triggerWhenObjectsFocused="$P" target="$nFocused" newValue="$nFocused+1" /></p>
 
     `,
-        });
+            });
 
-        async function check_items({
-            nClicks,
-            nFocused,
-            fixLocation,
-            fixed,
-            draggable,
-            x,
-            y,
-        }: {
-            nClicks: number;
-            nFocused: number;
-            fixLocation: boolean;
-            fixed: boolean;
-            draggable: boolean;
-            x: number;
-            y: number;
-        }) {
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
+            async function check_items({
+                nClicks,
+                nFocused,
+                fixLocation,
+                fixed,
+                draggable,
+                x,
+                y,
+            }: {
+                nClicks: number;
+                nFocused: number;
+                fixLocation: boolean;
+                fixed: boolean;
+                draggable: boolean;
+                x: number;
+                y: number;
+            }) {
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
 
-            expect(
-                stateVariables[
-                    await resolvePathToNodeIdx("P")
-                ].stateValues.xs.map((v) => v.tree),
-            ).eqls([x, y]);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nClicks")]
-                    .stateValues.value,
-            ).eq(nClicks);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("nFocused")]
-                    .stateValues.value,
-            ).eq(nFocused);
+                expect(
+                    stateVariables[
+                        await resolvePathToNodeIdx("P")
+                    ].stateValues.xs.map((v) => v.tree),
+                ).eqls([x, y]);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nClicks")]
+                        .stateValues.value,
+                ).eq(nClicks);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("nFocused")]
+                        .stateValues.value,
+                ).eq(nFocused);
 
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .fixLocation,
-            ).eqls(fixLocation);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .fixed,
-            ).eqls(fixed);
-            expect(
-                stateVariables[await resolvePathToNodeIdx("P")].stateValues
-                    .draggable,
-            ).eqls(draggable);
-        }
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .fixLocation,
+                ).eqls(fixLocation);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .fixed,
+                ).eqls(fixed);
+                expect(
+                    stateVariables[await resolvePathToNodeIdx("P")].stateValues
+                        .draggable,
+                ).eqls(draggable);
+            }
 
-        let params = {
-            nClicks: 0,
-            nFocused: 0,
-            fixLocation: false,
-            fixed: false,
-            draggable: true,
-            x: 0,
-            y: 0,
-        };
+            let params = {
+                nClicks: 0,
+                nFocused: 0,
+                fixLocation: false,
+                fixed: false,
+                draggable: true,
+                x: 0,
+                y: 0,
+            };
 
-        await check_items(params);
+            await check_items(params);
 
-        // move point by dragging
-        params.x = 3;
-        params.y = 5;
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: params.x,
-            y: params.y,
-            core,
-        });
-        await check_items(params);
+            // move point by dragging
+            params.x = 3;
+            params.y = 5;
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: params.x,
+                y: params.y,
+                core,
+            });
+            await check_items(params);
 
-        // focus point
-        params.nFocused++;
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            // focus point
+            params.nFocused++;
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        params.nClicks++;
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            params.nClicks++;
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        // Make not draggable
-        params.draggable = false;
-        await updateBooleanInputValue({
-            boolean: params.draggable,
-            componentIdx: await resolvePathToNodeIdx("dg"),
-            core,
-        });
+            // Make not draggable
+            params.draggable = false;
+            await updateBooleanInputValue({
+                boolean: params.draggable,
+                componentIdx: await resolvePathToNodeIdx("dg"),
+                core,
+            });
 
-        // can't move point by dragging
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: 9,
-            y: 0,
-            core,
-        });
-        await check_items(params);
+            // can't move point by dragging
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: 9,
+                y: 0,
+                core,
+            });
+            await check_items(params);
 
-        // can move entering coordinates
-        params.x = 8;
-        params.y = 7;
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miP"),
-            latex: `(${params.x},${params.y})`,
-            core,
-        });
-        await check_items(params);
+            // can move entering coordinates
+            params.x = 8;
+            params.y = 7;
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("miP"),
+                latex: `(${params.x},${params.y})`,
+                core,
+            });
+            await check_items(params);
 
-        // focus point
-        params.nFocused++;
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            // focus point
+            params.nFocused++;
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        // click point
-        params.nClicks++;
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            // click point
+            params.nClicks++;
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        // fix location
-        params.fixLocation = true;
-        updateBooleanInputValue({
-            boolean: params.fixLocation,
-            componentIdx: await resolvePathToNodeIdx("fl"),
-            core,
-        });
+            // fix location
+            params.fixLocation = true;
+            updateBooleanInputValue({
+                boolean: params.fixLocation,
+                componentIdx: await resolvePathToNodeIdx("fl"),
+                core,
+            });
 
-        // can still change draggable
-        params.draggable = true;
-        await updateBooleanInputValue({
-            boolean: params.draggable,
-            componentIdx: await resolvePathToNodeIdx("dg"),
-            core,
-        });
-        await check_items(params);
+            // can still change draggable
+            params.draggable = true;
+            await updateBooleanInputValue({
+                boolean: params.draggable,
+                componentIdx: await resolvePathToNodeIdx("dg"),
+                core,
+            });
+            await check_items(params);
 
-        // still can't move point by dragging
-        await movePoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            x: -4,
-            y: 10,
-            core,
-        });
-        await check_items(params);
+            // still can't move point by dragging
+            await movePoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                x: -4,
+                y: 10,
+                core,
+            });
+            await check_items(params);
 
-        // can't move entering coordinates
-        await updateMathInputValue({
-            componentIdx: await resolvePathToNodeIdx("miP"),
-            latex: "(-5,-9)",
-            core,
-        });
-        await check_items(params);
+            // can't move entering coordinates
+            await updateMathInputValue({
+                componentIdx: await resolvePathToNodeIdx("miP"),
+                latex: "(-5,-9)",
+                core,
+            });
+            await check_items(params);
 
-        // focus point
-        params.nFocused++;
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            // focus point
+            params.nFocused++;
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        // click point
-        params.nClicks++;
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await check_items(params);
+            // click point
+            params.nClicks++;
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await check_items(params);
 
-        // fix point
-        params.fixed = true;
-        await updateBooleanInputValue({
-            boolean: params.fixed,
-            componentIdx: await resolvePathToNodeIdx("fx"),
-            core,
-        });
+            // fix point
+            params.fixed = true;
+            await updateBooleanInputValue({
+                boolean: params.fixed,
+                componentIdx: await resolvePathToNodeIdx("fx"),
+                core,
+            });
 
-        // cannot change draggable or fix location
+            // cannot change draggable or fix location
 
-        await updateBooleanInputValue({
-            boolean: !params.fixLocation,
-            componentIdx: await resolvePathToNodeIdx("fl"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: !params.fixLocation,
+                componentIdx: await resolvePathToNodeIdx("fl"),
+                core,
+            });
 
-        await updateBooleanInputValue({
-            boolean: !params.draggable,
-            componentIdx: await resolvePathToNodeIdx("dg"),
-            core,
-        });
+            await updateBooleanInputValue({
+                boolean: !params.draggable,
+                componentIdx: await resolvePathToNodeIdx("dg"),
+                core,
+            });
 
-        await check_items(params);
+            await check_items(params);
 
-        // trying to focus point or click point does not increment counters
-        await focusPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
-        await clickPoint({
-            componentIdx: await resolvePathToNodeIdx("P"),
-            core,
-        });
+            // trying to focus point or click point does not increment counters
+            await focusPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
+            await clickPoint({
+                componentIdx: await resolvePathToNodeIdx("P"),
+                core,
+            });
 
-        await check_items(params);
+            await check_items(params);
 
-        // can still change fixed
-        params.fixed = false;
-        await updateBooleanInputValue({
-            boolean: params.fixed,
-            componentIdx: await resolvePathToNodeIdx("fx"),
-            core,
-        });
-        await check_items(params);
-    });
+            // can still change fixed
+            params.fixed = false;
+            await updateBooleanInputValue({
+                boolean: params.fixed,
+                componentIdx: await resolvePathToNodeIdx("fx"),
+                core,
+            });
+            await check_items(params);
+        },
+    );
 
     it("fixLocation written on an extend or copy of a point takes precedence", async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -7541,9 +7566,9 @@ describe("Point tag tests @group4", async () => {
         // The child `(3,4)` is sugar for `xs="3 4"`, also on a `copy`,
         // which it takes precedence over the source with (#2395), whether
         // the source wrote its coordinates as a child or as `xs`. On an
-        // `extend` it is an error at load (D71): an extend of a point is
+        // `extend` it is an error at load (REFERENCES-1.9): an extend of a point is
         // the same point, and can't be given more. A written `xs` comes
-        // before the content (D67), so `plain`'s content isn't used, with a
+        // before the content (VALUES-2.6), so `plain`'s content isn't used, with a
         // warning.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -7648,7 +7673,7 @@ describe("Point tag tests @group4", async () => {
 
     // A coordinate `z` adds past those of a short `xs` or content holds its
     // own value, so a drag keeps what it writes to the middle coordinate,
-    // as for a vector (D67 decision 6).
+    // as for a vector (VALUES-2.6).
     it("a drag keeps a coordinate past those of xs or the content", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `

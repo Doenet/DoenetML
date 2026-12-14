@@ -1804,7 +1804,7 @@ describe("Answer Tag Tests", { tags: ["@group1"] }, function () {
             let mathInput4Anchor = "#_id_" + mathInput4Idx + " textarea";
 
             // One `submitLabel`, used whether or not correctness is shown;
-            // `submitLabelNoCorrectness` is read as it (D66 decision 15).
+            // `submitLabelNoCorrectness` is read as it (#349).
             cy.get("#ans1 button").should("contain.text", "Check Work");
             cy.get("#ans2 button").should("contain.text", "Hit it!");
             cy.get("#ans3 button").should("contain.text", "Guess");
@@ -1896,7 +1896,7 @@ describe("Answer Tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#a").should("have.text", "a"); // to wait until loaded
 
         // One `submitLabel`, used whether or not correctness is shown;
-        // `submitLabelNoCorrectness` is read as it (D66 decision 15).
+        // `submitLabelNoCorrectness` is read as it (#349).
         cy.get("#choiceInput1_button").should("contain.text", "Check Work");
         cy.get("#choiceInput2_button").should("contain.text", "Hit it!");
         cy.get("#choiceInput3_button").should("contain.text", "Guess");

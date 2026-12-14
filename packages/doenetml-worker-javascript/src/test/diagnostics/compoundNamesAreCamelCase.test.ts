@@ -9,11 +9,11 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Compound attribute and property names are camelCase (D60, #2627 item 1).
+ * Compound attribute and property names are camelCase (NAMES-2.2, #2627 item 1).
  * The names some components declared in all lowercase (`halign`,
  * `xintercept`, `circumradius`, `xoffset`, …) are renamed (`hAlign`,
  * `xIntercept`, `circumRadius`, `xOffset`, …). Since names are matched
- * exactly (NAMES-1.1, D51):
+ * exactly (NAMES-1.1):
  *
  * - an old attribute spelling differs from the new one only in case, so for
  *   one release it is applied with `doenet-w0197`, as any attribute in
@@ -324,45 +324,57 @@ const RENAMED_PROPERTIES: {
     },
 ];
 
-describe("Compound names are camelCase (D60) @group4", async () => {
-    it("a renamed attribute works under its new name", async () => {
-        for (const c of RENAMED_ATTRIBUTES) {
-            const { text, errors, warnings } = await load(c.doenetML);
-            expect(errors, c.doenetML).toHaveLength(0);
-            expect(warnings, c.doenetML).toHaveLength(0);
-            expect(await text("p"), c.doenetML).eq(c.text);
-        }
-    });
+describe("Compound names are camelCase (NAMES-2.2) @group4", async () => {
+    it(
+        "a renamed attribute works under its new name",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_ATTRIBUTES) {
+                const { text, errors, warnings } = await load(c.doenetML);
+                expect(errors, c.doenetML).toHaveLength(0);
+                expect(warnings, c.doenetML).toHaveLength(0);
+                expect(await text("p"), c.doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("a renamed attribute's old spelling is applied, with a warning, for now", async () => {
-        for (const c of RENAMED_ATTRIBUTES) {
-            const doenetML = c.doenetML.replace(
-                ` ${c.newName}="`,
-                ` ${c.oldName}="`,
-            );
-            expect(doenetML, c.doenetML).not.eq(c.doenetML);
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(
-                warnings.map((w) => w.code),
-                doenetML,
-            ).toEqual(["doenet-w0197"]);
-            expect(warnings[0].message, doenetML).eq(
-                `Attribute names are case-sensitive: write \`${c.newName}\`, not \`${c.oldName}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
-            );
-            expect(await text("p"), doenetML).eq(c.text);
-        }
-    });
+    it(
+        "a renamed attribute's old spelling is applied, with a warning, for now",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_ATTRIBUTES) {
+                const doenetML = c.doenetML.replace(
+                    ` ${c.newName}="`,
+                    ` ${c.oldName}="`,
+                );
+                expect(doenetML, c.doenetML).not.eq(c.doenetML);
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(0);
+                expect(
+                    warnings.map((w) => w.code),
+                    doenetML,
+                ).toEqual(["doenet-w0197"]);
+                expect(warnings[0].message, doenetML).eq(
+                    `Attribute names are case-sensitive: write \`${c.newName}\`, not \`${c.oldName}\`, on a \`<${c.componentType}>\`. It is applied for now, but will be an error in a later release.`,
+                );
+                expect(await text("p"), doenetML).eq(c.text);
+            }
+        },
+    );
 
-    it("a renamed property works under its new name", async () => {
-        for (const c of RENAMED_PROPERTIES) {
-            const doenetML = `${c.setup}<p name="p">${c.newReference}</p>`;
-            const { text, errors, warnings } = await load(doenetML);
-            expect(errors, doenetML).toHaveLength(0);
-            expect(warnings, doenetML).toHaveLength(0);
-            expect(await text("p"), doenetML).eq(c.text);
-        }
-    });
+    it(
+        "a renamed property works under its new name",
+        { tags: principle("NAMES-2.2") },
+        async () => {
+            for (const c of RENAMED_PROPERTIES) {
+                const doenetML = `${c.setup}<p name="p">${c.newReference}</p>`;
+                const { text, errors, warnings } = await load(doenetML);
+                expect(errors, doenetML).toHaveLength(0);
+                expect(warnings, doenetML).toHaveLength(0);
+                expect(await text("p"), doenetML).eq(c.text);
+            }
+        },
+    );
 
     it(
         "a renamed property's old spelling names nothing, an error at load, with the new one suggested (DIAGNOSTICS-2.1, DIAGNOSTICS-2.3)",
@@ -372,6 +384,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
                     "DIAGNOSTICS-2.1",
                     "DIAGNOSTICS-2.3",
                     "DIAGNOSTICS-2.7",
+                    "NAMES-2.2",
                 ),
                 "changed",
             ],
@@ -476,7 +489,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
      * name (`geogebra`, `youtube`), or a PreTeXt attribute kept in PreTeXt's
      * spelling (`permid`, `sortby`).
      *
-     * A compound name is camelCase (D60), so a new all-lowercase name fails
+     * A compound name is camelCase (NAMES-2.2), so a new all-lowercase name fails
      * this test: write it in camelCase, or, if it is one word, add it here.
      */
     const LOWERCASE_NAMES = [
@@ -716,7 +729,7 @@ describe("Compound names are camelCase (D60) @group4", async () => {
 
     it(
         "every all-lowercase name is one word, not a compound",
-        { tags: ["internal"] },
+        { tags: [...principle("NAMES-2.2"), "internal"] },
         async () => {
             const componentInfoObjects = createComponentInfoObjects();
             const found = new Set<string>();

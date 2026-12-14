@@ -15,16 +15,16 @@ vi.mock("hyperformula");
 
 /**
  * An `<answer>`'s responses are typed from the DoenetML when the document
- * loads (TYPES-2.2, TYPES-2.4, D45 decision 3, #2568):
+ * loads (TYPES-2.2, TYPES-2.4, #2568):
  *
  * - each response is its input's type, or its component's tag, and
  *   responses may differ: `$a.currentResponses.ti`, the field of the
- *   response of `<textInput name="ti"/>` (D84), is a text;
+ *   response of `<textInput name="ti"/>` (ANSWERS-1.2), is a text;
  * - a response a `<conditionalContent>` holds follows CHOICES-1.5's every-branch
  *   rule, so cases of different types are an error at load (`doenet-e0082`);
  * - `submittedResponses` has the types the DoenetML gives, not ones saved.
  */
-describe("An answer's responses are typed at load (D45) @group4", () => {
+describe("An answer's responses are typed at load (TYPES-1.1) @group4", () => {
     const e0065 = (T: string, source: string, sourceType: string) =>
         `doenet-e0065: A \`<${T}>\` can't be made from \`${source}\`, which gives a \`<${sourceType}>\`. To show it as it is, write \`${source}\`.`;
 
@@ -188,7 +188,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <p name="p">$ans.submittedResponses</p>
 `,
             });
-            // the responses are a record, reached by name (D84, DIAGNOSTICS-2.7)
+            // the responses are a record, reached by name (ANSWERS-1.2, DIAGNOSTICS-2.7)
             expect(errors(core)).eqls([
                 'doenet-w0188: `$ans.currentResponses[2]` names nothing: an `<answer>`\'s responses are a record, reached by name, and an index never selects one of them. To refer to a response, name its input, such as `name="x"`, and write `$ans.currentResponses.x`.',
             ]);
@@ -377,7 +377,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
 <math name="m" extend="$pl.vertices[2][1]"/>
 `,
             });
-            // D52 decision 2: typed at load as what wraps them, so a tag made
+            // TYPES-2.1: typed at load as what wraps them, so a tag made
             // from one is checked at load, also in a case not shown
             expect(errors(core)).eqls([
                 e0065("text", "$c.center", "point"),
@@ -459,7 +459,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         "a response that may be missing has its entry's type, decided at load, and is recorded as a missing value of it",
         { tags: [...principle("VALUES-1.2", "TYPES-2.2"), "internal"] },
         async () => {
-            // D52 decision 1 (VALUES-1.2, D37: a missing T is still a T): a text is
+            // TYPES-2.2 (VALUES-1.2: a missing T is still a T): a text is
             // the blank `＿`, a math a blank math, a number `NaN`, and a boolean,
             // which has no blank, `false`, as `<boolean/>` is. An index past the
             // end of a list, from a value, names nothing now and may name
@@ -553,7 +553,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         "an extend of an answer can't change what it grades, and a copy that writes responses of its own has its own types",
         { tags: [...principle("REFERENCES-1.9", "COPIES-1.1"), "internal"] },
         async () => {
-            // An extend shares its source's responses and credit (REFERENCES-1.9, D32), so
+            // An extend shares its source's responses and credit (REFERENCES-1.9), so
             // writing an input, an award or a grading attribute in one is an
             // error; a label and appearance attributes are not. A copy is an
             // answer of its own (COPIES-1.1), typed by what it copies and what is
@@ -813,7 +813,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
         { tags: principle("REFERENCES-1.9") },
         async () => {
             // `<answer extend="$cc"/>` of a `<conditionalContent>` holding an
-            // `<answer>` in every case extends it (REFERENCES-1.9, D32), so what it would
+            // `<answer>` in every case extends it (REFERENCES-1.9), so what it would
             // change of it is an error at load, as for an extend of the answer
             // itself; the same for a `<select>`, and for a `<choiceInput>`'s
             // errors. (Through a `<group>` these were already found.)
@@ -861,7 +861,7 @@ describe("An answer's responses are typed at load (D45) @group4", () => {
     );
 
     it(
-        "a copyWithState of an answer may write children of its own, and is an answer of its own (D52 decision 3)",
+        "a copyWithState of an answer may write children of its own, and is an answer of its own (COPIES-1.2)",
         { tags: [...principle("COPIES-1.2"), "internal"] },
         async () => {
             // As for `copy`, and unlike `extend`, an award or input written

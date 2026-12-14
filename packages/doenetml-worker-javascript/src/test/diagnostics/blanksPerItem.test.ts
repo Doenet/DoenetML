@@ -13,13 +13,13 @@ vi.mock("hyperformula");
 /**
  * A property after a `<conditionalContent>` or a `<group>` whose items
  * include ones lacking it, or items that are wrappers of several components,
- * gives one blank `＿` per such item, in every parent (D40 decisions 1 and 5, D41 decision 3,
+ * gives one blank `＿` per such item, in every parent (VALUES-2.3, LISTS-2.4,
  * VALUES-1.2): a `<p>`, a `<text>`, a `<math>` (which holds the blanks as it
  * holds the items' values), a `<mathList>`, a `<number>` (missing), an
  * attribute, `bindValueTo` and an `extend`. A collection with no items
  * gives nothing. After a collection (a repeat, a select that picks several,
  * a list), a property or a name names nothing, decided at load, as the
- * collection's own properties are the only ones after it (D59). At each
+ * collection's own properties are the only ones after it (LISTS-2.3). At each
  * step, the same values and diagnostics after a reload (DIAGNOSTICS-2.6).
  */
 
@@ -79,7 +79,7 @@ const point12: Values = {
 
 /**
  * The values of a reference that names nothing (`$nothing`), as one after a
- * collection does (D59, `doenet-w0200`): a blank, or missing in a parent
+ * collection does (LISTS-2.3, `doenet-w0200`): a blank, or missing in a parent
  * that needs a value, and a missing tag.
  */
 const nothing: Values = {
@@ -213,7 +213,7 @@ const cases: {
         ],
     },
     // A name or a property after a collection is the collection's own
-    // (D59): anything else names nothing, decided at load, whatever the
+    // (LISTS-2.3): anything else names nothing, decided at load, whatever the
     // items hold and however many there are, as a reference that names
     // nothing does in every parent (`nothing`).
     ...[
@@ -282,7 +282,7 @@ async function state(core: any, resolvePathToNodeIdx: any) {
 }
 
 describe(
-    "A blank for each item lacking a property, in every parent (#2452, D40, D41, D59)",
+    "A blank for each item lacking a property, in every parent (#2452, LISTS-2.4, LISTS-1.3, LISTS-2.3)",
     { tags: principle("VALUES-1.2", "DIAGNOSTICS-2.6") },
     () => {
         for (const { name, source, ref, steps } of cases) {

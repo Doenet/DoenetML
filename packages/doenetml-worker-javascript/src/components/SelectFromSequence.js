@@ -100,7 +100,7 @@ export default class SelectFromSequence extends Sequence {
 
     // Writing one of these on a `copyWithState` is an error, as it would
     // change what is chosen, which a `copyWithState` keeps
-    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, D33).
+    // (`copyWithStateChangesChoicesErrors` in `Copy.js`, COPIES-1.3).
     static attributesDeterminingChoices = [
         "type",
         "from",

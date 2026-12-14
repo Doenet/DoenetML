@@ -269,7 +269,7 @@ export class SearchSorted extends ListIndexBaseListOperator {
                     // comparably many targets.
                     //
                     // A blank (`isBlankMath`) equals nothing, so `side`
-                    // does not move the target past one (D37): a blank
+                    // does not move the target past one (VALUES-1.2): a blank
                     // target goes after every other value and before any
                     // blank, whichever the side.
                     //
