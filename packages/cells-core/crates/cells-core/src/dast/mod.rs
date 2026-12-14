@@ -384,6 +384,23 @@ impl Dast {
         self.attr_read.get(a.index())
     }
 
+    /// Whether every reference (`$a.b`) names a path of at least one
+    /// part, as the parser writes every one: an error naming the first
+    /// that does not. What reads a reference reads its first part, so
+    /// bytes from outside the core are checked once, at load.
+    pub fn check_references(&self) -> crate::Result<()> {
+        let empty = (0..self.len())
+            .map(NodeId::from_index)
+            .find(|&n| self.kind(n) == NodeKind::Macro && self.macro_path(n).is_empty());
+        match empty {
+            Some(n) => Err(crate::Error::WireFormat(format!(
+                "reference node {} has an empty path",
+                n.index()
+            ))),
+            None => Ok(()),
+        }
+    }
+
     /// Path parts of a macro node, as string ids.
     #[inline]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
