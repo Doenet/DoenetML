@@ -12,11 +12,11 @@
         "100th load of sir must hold exactly the memory of the first."
     ],
     "recorded": {
-        "pages_at_start": 31,
-        "pages_symbolic_loaded": 32,
-        "pages_after_drags": 32,
-        "pages_after_one_load_of_sir": 198,
-        "pages_after_keystrokes": 198,
+        "pages_at_start": 33,
+        "pages_symbolic_loaded": 34,
+        "pages_after_drags": 34,
+        "pages_after_one_load_of_sir": 195,
+        "pages_after_keystrokes": 195,
         "keystroke_string_bytes": 9999
     }
 }
