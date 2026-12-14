@@ -201,6 +201,17 @@ describe("state reports", () => {
         expect(reports[0].onSubmission).toBe(false);
     });
 
+    it("reports a pending change when terminated", async () => {
+        const { worker, root, reports } = await loaded();
+        // A hosted core's `terminate` leaves the worker open: node has no
+        // `close`.
+        worker._isHostedCore = true;
+        await check(worker, root, true);
+        expect(reports).toHaveLength(0);
+        await worker.terminate();
+        expect(reports).toHaveLength(1);
+    });
+
     it("says there is no state before a load", async () => {
         const worker = await start(SOURCE);
         expect(await worker.flushState()).toBe(false);
@@ -762,6 +773,19 @@ describe("diagnostics through the worker", () => {
             diagnostics.indexOf(a11y!),
         );
     });
+
+    it("lists an element's diagnostic before its contents', as written", async () => {
+        // The core numbers an element after its contents, so it lists the
+        // graph's finding after the reference inside it.
+        const source = `<graph name="g"><point>($nope, 1)</point></graph>`;
+        const worker = await start(source);
+        await worker.initialize({ flags: FLAGS });
+        const diagnostics = (await worker.returnDast()).diagnostics!;
+        expect(diagnostics.map((d) => d.code)).toEqual([
+            "doenet-a0001",
+            "doenet-w0104",
+        ]);
+    });
 });
 
 describe("variant information for a host", () => {
@@ -929,6 +953,21 @@ describe("events for a host", () => {
         ]);
     });
 
+    it("records no drag for a move a newer one superseded", async () => {
+        const { worker, id, parsed } = await recording(
+            `<graph><point name="P">(1,2)</point></graph>`,
+        );
+        const move = (x: number) =>
+            worker.dispatchAction({
+                component: "point",
+                actionName: "move",
+                componentIdx: id("point"),
+                args: { x, y: 4 },
+            });
+        await Promise.all([move(3), move(5)]);
+        expect(parsed().map((e) => e.result)).toEqual([{ x: 5, y: 4 }]);
+    });
+
     it("records nothing under allowSaveEvents false, nor what a read-only document refused", async () => {
         for (const flags of [{ allowSaveEvents: false }, { readOnly: true }]) {
             const { worker, events, id } = await recording(
@@ -947,12 +986,13 @@ describe("events for a host", () => {
 });
 
 describe("a solution that needs the host's permission", () => {
-    async function withSolution(allow: boolean | null) {
+    async function withSolution(allow: boolean | null | "fails") {
         const worker = await start(`<solution><p>solution-text</p></solution>`);
         const asked: number[] = [];
         if (allow !== null) {
             worker.setSolutionViewRequester(async (componentIdx) => {
                 asked.push(componentIdx);
+                if (allow === "fails") throw Error("no host");
                 return { allowView: allow };
             });
         }
@@ -994,6 +1034,15 @@ describe("a solution that needs the host's permission", () => {
         vi.spyOn(console, "warn").mockImplementation(() => {});
         const unasked = await withSolution(null);
         expect(unasked.response).toEqual({ payload: {} });
+        vi.restoreAllMocks();
+    });
+
+    it("stays closed when asking the host fails", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        const failed = await withSolution("fails");
+        expect(failed.asked).toEqual([failed.id]);
+        expect(failed.response).toEqual({ payload: {} });
+        expect(failed.events).toHaveLength(0);
         vi.restoreAllMocks();
     });
 });
@@ -1039,7 +1088,7 @@ describe("a failed rebuild, shown where the change was made", () => {
         expect(failure).toMatchObject({ type: "warning" });
         expect(failure!.position!.start.line).toBe(1);
 
-        // The next good tick takes the box away.
+        // The next good tick takes the error box away.
         const accepted = await set(3);
         const after = Object.values(accepted.payload).find(
             (u: any) => u.newChildren,
