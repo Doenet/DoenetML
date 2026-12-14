@@ -1,5 +1,7 @@
 # Idempotent operators invert by projection
 
+Status: accepted. Written before ADRs carried a status line.
+
 An operator that is idempotent (Round, Floor, Clamp, and compositions of them
 such as a slider's snap-to-step) inverts a requested output value by applying
 itself to that value and passing the result down to its input. A request for

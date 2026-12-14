@@ -1,6 +1,6 @@
 # A button pressed by the document is a follow-up tick
 
-Status: proposed 2026-11-23. Every migration step is done; see Migration.
+Status: accepted 2026-12-11. Proposed 2026-11-23; every migration step is done; see Migration.
 Builds on ADR 0040 (actions are named functions beside their types),
 whose decision 4 left "an action fired by a condition (`triggerWhen`)"
 undecided.

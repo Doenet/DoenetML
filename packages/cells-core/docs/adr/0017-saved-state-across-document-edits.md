@@ -1,6 +1,6 @@
 # Saved state carries over only edits that are safe for every student
 
-Status: proposed 2026-10-23. Every migration step is done; see Migration.
+Status: accepted 2026-12-14. Proposed 2026-10-23; every migration step is done; see Migration.
 Amended 2026-10-24: step 3 defines an input's *starting value*, which
 `tests/safe_edits.rs` found the first wording too loose about.
 Amended 2026-10-26: the essential cells an input writes are no longer a
