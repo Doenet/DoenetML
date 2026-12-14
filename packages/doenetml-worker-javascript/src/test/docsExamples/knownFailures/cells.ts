@@ -985,19 +985,19 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#2963",
         reason: "doenet-e0002: unsupported tag <annotations>",
     },
+    "reference/solveEquations.mdx#3ad28c1668": {
+        ref: "#2964",
+        reason: "doenet-e0002: unsupported tag <solveEquations>",
+    },
     "reference/solveEquations.mdx#7ccd6372c9": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
-    "reference/solveEquations.mdx#c8c68caa97": {
+    "reference/solveEquations.mdx#cb5f141b61": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
-    "reference/solveEquations.mdx#e0f8f86a88": {
-        ref: "#2964",
-        reason: "doenet-e0002: unsupported tag <solveEquations>",
-    },
-    "reference/solveEquations.mdx#e97452425f": {
+    "reference/solveEquations.mdx#ce77da5d42": {
         ref: "#2964",
         reason: "doenet-e0002: unsupported tag <solveEquations>",
     },
@@ -2953,7 +2953,7 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
         ref: "#3015",
         reason: "cells-uncopyable-type: cannot copy a <span>",
     },
-    // error doenet-w0104: unknown reference '…' (8)
+    // error doenet-w0104: unknown reference '…' (7)
     "concepts/references.mdx#91cf3dc735": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$x'",
@@ -2977,10 +2977,6 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/mrow.mdx#f8d8ecb053": {
         ref: "#3163",
         reason: "doenet-w0104: unknown reference '$_mrow1'",
-    },
-    "reference/regularPolygon2.mdx#7e622b634f": {
-        ref: "#3163",
-        reason: "doenet-w0104: unknown reference '$largePoly.vertices.y'",
     },
     "reference/select.mdx#62d04124cb": {
         ref: "#3163",
@@ -3334,6 +3330,11 @@ export const CELLS_KNOWN_FAILURES: Record<string, KnownFailure> = {
     "reference/feedback.mdx#737d45c2eb": {
         ref: "#3163",
         reason: "cells-unsupported: unsupported: the children of <feedback> must be <case> or <else> elements",
+    },
+    // error doenet-e0065: cannot extend a <…> (extend="…") as a <…>: a <…> is not a <…>, and this core cannot make one of it yet (1)
+    "reference/regularPolygon2.mdx#1654d616a5": {
+        ref: "#3163",
+        reason: 'doenet-e0065: cannot extend a <regularPolygon> (extend="$largePoly.vertices") as a <group>: a <regularPolygon> is not a <group>, and this core cannot make one of it yet',
     },
     // error doenet-e0099: type="…" names no type of list; the type is decided from the items (1)
     "reference/list.mdx#1a43e90b45": {
