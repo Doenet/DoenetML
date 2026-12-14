@@ -62,12 +62,12 @@ a container copy and by planning for the rest. `elem_shape` rewrites a
 prop (`r.prop = Some(dp)`). `PlanCtx::parsed_math` removes a parse error
 from `parsed_maths` as it reads it.
 
-### There are six ways to box
+### There are six ways to error-box
 
-An element that fails is boxed by one of:
+An element that fails is error-boxed by one of:
 
 1. `push_error_elem`, when outlining, for a node an earlier compile
-   boxed or an element that fails before it is pushed, and when
+   error-boxed or an element that fails before it is pushed, and when
    planning, for a `$ref` child that cannot be planned;
 2. `box_in_place`, when outlining, planning or linking;
 3. `fail_at` and `failed_node`, when `box_in_place` cannot (a clone was
@@ -80,7 +80,7 @@ An element that fails is boxed by one of:
 Four places guard with `Err(e) if self.failed_node.is_some() => return
 Err(e)` (`add_elem`, `plan_elem`, `plan_all`, `expand_container_copy`),
 so once one failure restarts the compile, every later one passes through
-unboxed: how a failure is handled depends on the failures before it.
+without being error-boxed: how a failure is handled depends on the failures before it.
 ADR 0027 meant the abstract build's retry to be the only one.
 
 ## Decision
@@ -106,16 +106,16 @@ seal(&mut Planned, &Outline)       -> Sealed        (as now)
 - **`Parsed`** holds each `<math>`'s parse. Planners read it; none takes
   from it.
 - **`Planned`** holds every element's plans and hold, what each copy
-  shares, every reader of a referent's type, the boxes made and their
+  shares, every reader of a referent's type, the error boxes made and their
   errors. Read flags are complete when it is returned.
 - **`Refs`** is the reference arena, append-only: a stage that plans
   references gets it mutably, and no stage edits a reference already in
   it.
 
-**Boxing has one path.** Every failure while outlining, planning or
-linking is boxed where it arises (`box_in_place`), and the stage goes
+**Error-boxing has one path.** Every failure while outlining, planning or
+linking is error-boxed where it arises (`box_in_place`), and the stage goes
 on. A failure this compile cannot keep (a copy cloned what is under the
-element, or the element has no node) is boxed all the same, so the
+element, or the element has no node) is error-boxed all the same, so the
 stage runs over a consistent compile, and is also recorded as the
 compile's restart; the compile ends with it at the next stage boundary.
 No failure's handling depends on an earlier one. Only `plan_and_check`
@@ -123,8 +123,8 @@ compiles again.
 
 **The unread-attribute check is the end of planning**, as ADR 0027
 states: it runs when linking, once every element is planned and the
-readers of planning's boxes are boxed, and boxes what it finds in
-place, like any planner's failure; linking then boxes what read those.
+readers of planning's error boxes are error-boxed, and error-boxes what it finds in
+place, like any planner's failure; linking then error-boxes what read those.
 It leaves `check.rs`, and a document with an unread attribute plans
 once, not twice.
 
@@ -154,9 +154,9 @@ table, `plan_ref`) lives in a module of its own that says so.
   enforces it. A planner that reads another element's plan (ADR 0029)
   cannot compile, rather than being caught by review.
 - The element set is fixed once outlined, as ADR 0027 says, but for
-  the box of a `$ref` child that cannot be planned.
+  the error box of a `$ref` child that cannot be planned.
 - A plan is never edited after it is made, except by linking, whose
-  edits are named (a box, a shared slot's alias).
+  edits are named (an error box, a shared slot's alias).
 - A document with *n* independent errors and an unread attribute plans
   once.
 - `failed_node`, the four guards, `pending_elems`, `pending_macros`,
@@ -164,7 +164,7 @@ table, `plan_ref`) lives in a module of its own that says so.
 - No step changes the golden diff. Step 3 changes diagnostics for a
   document with an unread attribute: what referred into the refused
   element was an unknown reference, a false error, and now reads it as
-  any box made in place (ADR 0027).
+  any error box made in place (ADR 0027).
 
 ## Migration
 
@@ -175,10 +175,10 @@ otherwise.
    which still described the compile as plan then check, and document
    every `Compiler` field with the stage that writes it and the stages
    that read it. Done.
-2. **One boxing path.** Replace `failed_node` and the four guards with a
-   failure value that says whether it was boxed in place or needs a new
+2. **One error-boxing path.** Replace `failed_node` and the four guards with a
+   failure value that says whether it was error-boxed in place or needs a new
    compile; `plan_and_check` is the only caller that compiles again.
-   Done: `box_in_place` always boxes, and records a failure it cannot
+   Done: `box_in_place` always error-boxes, and records a failure it cannot
    keep as `Compiler::restart` (the first, when there are several),
    which `compile_all` checks between stages. `fail_at` and the guards
    are gone; `add_elem`, `add_children`, `plan_elem`, `plan_all` and
@@ -189,18 +189,18 @@ otherwise.
    outlining and while planning, against the same errors and number of
    plans as before.
 3. **Unread attributes at the end of planning.** Run the check over the
-   plan stage's read flags and box in place what it finds. Test: a
+   plan stage's read flags and error-box in place what it finds. Test: a
    document with an unread attribute plans once. Done: `compile/unread.rs`, between linking's two passes of
    `box_readers_of_boxes`. What the refused element's planning reported
-   under it (errors, boxes, warnings, its own included) is dropped, as
-   when it was boxed from the start of a new compile, and an element the
+   under it (errors, error boxes, warnings, its own included) is dropped, as
+   when it was error-boxed from the start of a new compile, and an element the
    check names with no element made for it (a child its parent's planner
-   reads) is still boxed by compiling again. One change in diagnostics,
-   the cascade ADR 0027 removed for other boxes: with
+   reads) is still error-boxed by compiling again. One change in diagnostics,
+   the cascade ADR 0027 removed for other error boxes: with
    `<graph name="g" bogus="1"><point name="A"/></graph>`, `$A.x`
-   elsewhere was an unknown reference, since a box made from the start
+   elsewhere was an unknown reference, since an error box made from the start
    has no children, and now reads undefined with no error of its own;
-   `<point extend="$A"/>` is boxed with `cells-boxed-referent` instead
+   `<point extend="$A"/>` is error-boxed with `cells-boxed-referent` instead
    of an unknown reference. `tests/diagnostics.rs` checks this, and the
    restart test now takes two plans, not three.
 4. **Outlining makes no plans.** Move the repeat's value wiring and the
@@ -217,9 +217,9 @@ otherwise.
    the children. They are made after everything else outlining makes, in
    the order the answers were made, which is where planning pushed them,
    so the golden diff is unchanged. Where the planner refuses the answer,
-   they die with its box. A debug assertion in `compile_all` checks that
-   planning and linking make no element but the box of a `$ref` child
-   that cannot be planned, which has no element to be boxed in place.
+   they die with its error box. A debug assertion in `compile_all` checks that
+   planning and linking make no element but the error box of a `$ref` child
+   that cannot be planned, which has no element to be error-boxed in place.
 5. **`outline` returns `Outline`.** Its handover fields leave
    `Compiler`. Done: `Outline` holds the elements to plan, the `$ref`
    children to plan and the math texts to parse, which `compile_all`
@@ -257,7 +257,7 @@ otherwise.
    it runs as `Compiler::planning` and passed to `link` and `seal`; the
    name table reaches sealing from `Settled`. What stays on `Compiler`:
    the compile (`Compiled`, the reference arena in it, which every stage
-   appends to), the boxes (`errors`, `boxed_here`, `restart`) and
+   appends to), the error boxes (`errors`, `boxed_here`, `restart`) and
    the caches (`extend_refs`, `string_ids`, `prop_sels`, `ref_subst`). The
    earlier steps' notes name `compile_all`; its body is now
    `Compiler::compile`'s.
@@ -273,24 +273,24 @@ otherwise.
    `Planning` (`planning/mod.rs`: `Parsed`, which it owns from here on,
    and the `Planned` it fills) is `plan_all`'s, which the planners reach
    through their `PlanCtx`. The stage running is a field (`stage`, set by
-   `compile` at each boundary), which boxing reads rather than inferring
+   `compile` at each boundary), which error-boxing reads rather than inferring
    it from which `Option` was `Some`; `Stage` names parsing and sealing
-   too, which box nothing. The reads outlining records go in its
+   too, which error-box nothing. The reads outlining records go in its
    `Outline`, and planning's `Planned::reads` starts from them, so
    linking reads one list. The compile-time guarantee that nothing after
    outlining changes what it settled is a runtime assertion now; the
    guarantee that planning takes what it reads as arguments is the type.
 
-   Amended 2026-11-05, later: what boxing records left `Compiler` too.
-   `Boxes` (`boxes.rs`) holds the nodes an earlier compile boxed, the
-   nodes boxed here with their errors, and the first failure no element
+   Amended 2026-11-05, later: what error-boxing records left `Compiler` too.
+   `Boxes` (`boxes.rs`) holds the nodes an earlier compile error-boxed, the
+   nodes error-boxed here with their errors, and the first failure no element
    could carry. The driver makes one and hands it to outlining, planning
    and linking in turn, each returning it (outlining's and planning's
    working states carry it while they run), and never to parsing or
-   sealing: every write to the box table goes through a `Boxes`
-   (`mark`), so a stage without one cannot box, which the compiler
-   checks. Every stage still reads the box table through `Compiler`
-   (`is_box`), and `Compiler::stage` still says which stage a box was
+   sealing: every write to the error box table goes through a `Boxes`
+   (`mark`), so a stage without one cannot error-box, which the compiler
+   checks. Every stage still reads the error box table through `Compiler`
+   (`is_box`), and `Compiler::stage` still says which stage an error box was
    made in.
 
    Amended 2026-11-05, later still: reference planning the same way.
@@ -325,7 +325,7 @@ otherwise.
    put together when an attempt has planned: `plan_and_check` owns the
    source, plans from a borrow, pairs the source with the attempt's
    `Plans` for the abstract build, and takes it back when the attempt is
-   boxed and planned again. A load moves its source into the compile, so
+   error-boxed and planned again. A load moves its source into the compile, so
    one `Dast` exists per load and nothing shares it. The build reads
    both through `Compiled`; the label of a cycle's cell is handed the
    source rather than keeping a handle to it. The reference table of the
@@ -334,7 +334,7 @@ otherwise.
    Amended 2026-11-05, after that: a build borrows the source and its
    plans. Every build only reads them, but it took `&Compiled`, the owned
    pair, so the compile's loop moved its source into a `Compiled` to run
-   the abstract build and took it back when the attempt was boxed, and
+   the abstract build and took it back when the attempt was error-boxed, and
    `diagnose` and `signature_renamed`, given a `&Dast`, copied the whole
    source to make one. A build now reads `CompiledRef` (`plan.rs`), the
    source and the plans as two borrows, and `Compiled` is only the pair
@@ -360,7 +360,7 @@ otherwise.
    extend's plan, a referent's type), `maths.rs` (math text, which
    outlining tokenizes, parsing parses and planners plan), `source.rs`
    (reading an element's attributes and children) and `boxes.rs`
-   (boxing). `compile/mod.rs` keeps the driver, `Compiler` and the
+   (error-boxing). `compile/mod.rs` keeps the driver, `Compiler` and the
    stages' results. The planning directory is `planning/`, not `plan/`:
    `compile::plan` is the compile's output types, which the rest of the
    crate reads. `compile::keys` is still the keys' path, re-exported.
