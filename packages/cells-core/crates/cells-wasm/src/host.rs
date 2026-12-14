@@ -14,6 +14,14 @@ impl Core {
         self.doc.set_read_only(read_only);
     }
 
+    /// Every variant the document may be, whether or not it was loaded as
+    /// one, as JSON: `{allPossibleVariants, allVariantNames}` (ADR 0085),
+    /// what a host lists before it picks a variant.
+    pub fn all_possible_variants_json(&self) -> String {
+        let (all, names) = self.doc.all_possible_variants();
+        serde_json::json!({ "allPossibleVariants": all, "allVariantNames": names }).to_string()
+    }
+
     /// The tag the element component `idx` was made from was written with
     /// (a `<feedback>` is a `<conditionalContent>`), for the bridge's
     /// display flags; None for a component made from no element.

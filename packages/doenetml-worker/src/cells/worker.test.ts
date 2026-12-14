@@ -706,3 +706,52 @@ describe("diagnostics through the worker", () => {
         );
     });
 });
+
+describe("variant information for a host", () => {
+    const SOURCE = `<variantControl numVariants="3" variantNames="x y z"/>
+<selectFromSequence name="n" from="1" to="10"/>
+<p>$n</p><p>more</p>`;
+
+    it("gives the document's structure and the variant it loaded as, in the callbacks' shapes", async () => {
+        const worker = await start(SOURCE);
+        expect(await worker.documentStructure()).toBeNull();
+        await worker.initialize({
+            flags: FLAGS,
+            activityId: "act",
+            docId: "doc",
+            requestedVariantIndex: 2,
+        });
+        await worker.returnDast();
+
+        expect(await worker.documentStructure()).toEqual({
+            activityId: "act",
+            docId: "doc",
+            args: {
+                allPossibleVariants: ["x", "y", "z"],
+                baseComponentCounts: {
+                    variantControl: 1,
+                    selectFromSequence: 1,
+                    p: 2,
+                },
+            },
+        });
+        const generated = await worker.generatedVariant();
+        expect(generated).toMatchObject({
+            activityId: "act",
+            docId: "doc",
+            allPossibleVariants: ["x", "y", "z"],
+            variantInfo: { index: 2, name: "y" },
+        });
+        expect((generated!.variantInfo as any).subvariants).toHaveLength(1);
+    });
+
+    it("lists the variants of a load at a seed, which names none", async () => {
+        const worker = await start(SOURCE);
+        await worker.initialize({ flags: FLAGS });
+        await worker.returnDast();
+        expect(
+            (await worker.documentStructure())!.args.allPossibleVariants,
+        ).toEqual(["x", "y", "z"]);
+        expect(await worker.generatedVariant()).toBeNull();
+    });
+});
