@@ -302,8 +302,7 @@ impl RequestEngine<'_> {
             let mut n_held = 0;
             let mut consistent = true;
             // `realize` gives one value per requested cell: two per point.
-            for (p, r) in pts.iter().zip(realized.chunks_exact(2)) {
-                let &[rx, ry] = r else { continue };
+            for (p, &[rx, ry]) in pts.iter().zip(realized.as_chunks::<2>().0) {
                 let (sx, sy) = (rx - p.values[0], ry - p.values[1]);
                 if sx.abs() > REALIZED_TOL || sy.abs() > REALIZED_TOL {
                     n_held += 1;
