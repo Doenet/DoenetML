@@ -631,6 +631,23 @@ describe("saved state, local and the host's", () => {
         expect(props("boolean").value).toBe(false);
     });
 
+    it("restores the host's state when the local one cannot be restored", async () => {
+        const host = await open({});
+        await check(host.worker, host.root, true);
+        await host.worker.flushState();
+        const report = host.reports[0].state;
+        kept.set("cells|act|doc|1", { ...report, state: "not a state" });
+
+        const { worker, props } = await open({ allowLocalState: true }, report);
+        expect(await worker.stateRestore()).toBe("restored");
+        expect(props("boolean").value).toBe(true);
+
+        // With no host state to fall back on, it loads fresh, unannounced.
+        const fresh = await open({ allowLocalState: true });
+        expect(await fresh.worker.stateRestore()).toBe("none");
+        expect(fresh.props("boolean").value).toBe(false);
+    });
+
     it("writes a report the JavaScript viewer refuses as another version's", async () => {
         const host = await open({});
         await check(host.worker, host.root, true);
