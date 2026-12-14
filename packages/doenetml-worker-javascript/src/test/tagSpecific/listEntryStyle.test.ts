@@ -8,7 +8,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * The style of an entry of a list (D29's container model, INHERITANCE-1.5, #2374).
+ * The style of an entry of a list (LISTS-1.5's container model, INHERITANCE-1.5, #2374).
  * A list's `styleNumber` fills in for an entry whose source sets none; it
  * never overrides a style the source sets. This holds for every list: a
  * `<collect>` (a composite or a list form), a `<sort>` or `<shuffle>`, and
@@ -71,9 +71,12 @@ describe(
       <styleDefinition styleNumber="4" textColor="blue" />
     </setup>`;
 
-        it("the entries of a collect of points, and of a pointList, as in #2374", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "the entries of a collect of points, and of a pointList, as in #2374",
+            { tags: principle("LISTS-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <graph>
       <point name="A" styleNumber="3">(1,2)</point>
       <point name="B">(3,4)</point>
@@ -100,50 +103,54 @@ describe(
       <point name="q2b" extend="$pl0[2]"/>
     </graph>
     `,
-            });
+                });
 
-            expect(
-                await styleNumbersOf(core, resolvePathToNodeIdx, [
-                    "c[1]",
-                    "c[2]",
-                    "c1",
-                    "c2",
-                    "d1",
-                    "d2",
-                    "p1",
-                    "p2",
-                    "q1",
-                    "q2",
-                    "q2b",
-                    "pl",
-                ]),
-            ).eqls({
-                // the source sets 3, the list 2
-                "c[1]": 3,
-                c1: 3,
-                // the source sets none, the list 2
-                "c[2]": 2,
-                c2: 2,
-                // the source sets 3, the list none
-                d1: 3,
-                // neither sets one
-                d2: 1,
-                // an authored entry sets 3, the list 2
-                p1: 3,
-                // an authored entry sets none, the list 2
-                p2: 2,
-                q1: 3,
-                q2: 1,
-                // neither sets one: the style is where the component is
-                q2b: 4,
-                // the list's own
-                pl: 2,
-            });
-        });
+                expect(
+                    await styleNumbersOf(core, resolvePathToNodeIdx, [
+                        "c[1]",
+                        "c[2]",
+                        "c1",
+                        "c2",
+                        "d1",
+                        "d2",
+                        "p1",
+                        "p2",
+                        "q1",
+                        "q2",
+                        "q2b",
+                        "pl",
+                    ]),
+                ).eqls({
+                    // the source sets 3, the list 2
+                    "c[1]": 3,
+                    c1: 3,
+                    // the source sets none, the list 2
+                    "c[2]": 2,
+                    c2: 2,
+                    // the source sets 3, the list none
+                    d1: 3,
+                    // neither sets one
+                    d2: 1,
+                    // an authored entry sets 3, the list 2
+                    p1: 3,
+                    // an authored entry sets none, the list 2
+                    p2: 2,
+                    q1: 3,
+                    q2: 1,
+                    // neither sets one: the style is where the component is
+                    q2b: 4,
+                    // the list's own
+                    pl: 2,
+                });
+            },
+        );
 
-        it("a collect of points takes the style of what it collects from a reference, an extend or a list", async () => {
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a collect of points takes the style of what it collects from a reference, an extend or a list",
+            { tags: principle("LISTS-1.5") },
+            async () => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <point name="A" styleNumber="3">(1,2)</point>
     <point name="B">(1,2)</point>
     <graph name="g">
@@ -157,40 +164,44 @@ describe(
       <point extend="$c[7]" name="e7"/>
     </graph>
     `,
-            });
+                });
 
-            expect(
-                await styleNumbersOf(core, resolvePathToNodeIdx, [
-                    "c[1]",
-                    "c[2]",
-                    "c[3]",
-                    "c[4]",
-                    "c[5]",
-                    "c[6]",
-                    "c[7]",
-                    "e5",
-                    "e7",
-                ]),
-            ).eqls({
-                "c[1]": 3,
-                "c[2]": 2,
-                "c[3]": 3,
-                "c[4]": 3,
-                "c[5]": 2,
-                "c[6]": 3,
-                // the entry's list sets 4
-                "c[7]": 4,
-                e5: 2,
-                e7: 4,
-            });
-        });
+                expect(
+                    await styleNumbersOf(core, resolvePathToNodeIdx, [
+                        "c[1]",
+                        "c[2]",
+                        "c[3]",
+                        "c[4]",
+                        "c[5]",
+                        "c[6]",
+                        "c[7]",
+                        "e5",
+                        "e7",
+                    ]),
+                ).eqls({
+                    "c[1]": 3,
+                    "c[2]": 2,
+                    "c[3]": 3,
+                    "c[4]": 3,
+                    "c[5]": 2,
+                    "c[6]": 3,
+                    // the entry's list sets 4
+                    "c[7]": 4,
+                    e5: 2,
+                    e7: 4,
+                });
+            },
+        );
 
-        it("a collect of points fills in the style of a point that has one only from where it sits", async () => {
-            // A copy made elsewhere would not have a style its source takes
-            // from its graph, group or intersection, so the collect's applies,
-            // as an extend of a group's does.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a collect of points fills in the style of a point that has one only from where it sits",
+            { tags: principle("LISTS-1.5") },
+            async () => {
+                // A copy made elsewhere would not have a style its source takes
+                // from its graph, group or intersection, so the collect's applies,
+                // as an extend of a group's does.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <pointList name="pl"><point>(1,2)</point></pointList>
     <graph styleNumber="4" name="g">
       <point name="B">(3,4)</point>
@@ -203,45 +214,49 @@ describe(
     <graph><collect from="$g" componentType="point" styleNumber="2" name="c"/></graph>
     <graph styleNumber="6"><collect from="$g" componentType="point" styleNumber="2" name="d"/></graph>
     `,
-            });
+                });
 
-            expect(
-                await styleNumbersOf(core, resolvePathToNodeIdx, [
-                    "B",
-                    "gp",
-                    "X",
-                    "i[1]",
-                    "A",
-                    "c[1]",
-                    "c[2]",
-                    "c[3]",
-                    "c[4]",
-                    "c[5]",
-                    "d[1]",
-                    "d[5]",
-                ]),
-            ).eqls({
-                B: 4,
-                gp: 4,
-                X: 4,
-                "i[1]": 3,
-                A: 5,
-                "c[1]": 2,
-                "c[2]": 2,
-                "c[3]": 2,
-                "c[4]": 2,
-                "c[5]": 5,
-                "d[1]": 2,
-                "d[5]": 5,
-            });
-        });
+                expect(
+                    await styleNumbersOf(core, resolvePathToNodeIdx, [
+                        "B",
+                        "gp",
+                        "X",
+                        "i[1]",
+                        "A",
+                        "c[1]",
+                        "c[2]",
+                        "c[3]",
+                        "c[4]",
+                        "c[5]",
+                        "d[1]",
+                        "d[5]",
+                    ]),
+                ).eqls({
+                    B: 4,
+                    gp: 4,
+                    X: 4,
+                    "i[1]": 3,
+                    A: 5,
+                    "c[1]": 2,
+                    "c[2]": 2,
+                    "c[3]": 2,
+                    "c[4]": 2,
+                    "c[5]": 5,
+                    "d[1]": 2,
+                    "d[5]": 5,
+                });
+            },
+        );
 
-        it("a collect of points keeps the style an entry of a list has from where its source sits", async () => {
-            // Unlike a point collected by itself, an entry of a list carries
-            // its source's style wherever it is copied (`$pl[2]`), so the
-            // collect's does not override it.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a collect of points keeps the style an entry of a list has from where its source sits",
+            { tags: principle("LISTS-1.5") },
+            async () => {
+                // Unlike a point collected by itself, an entry of a list carries
+                // its source's style wherever it is copied (`$pl[2]`), so the
+                // collect's does not override it.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <graph styleNumber="5" name="g">
       <pointList name="pl"><point styleNumber="3">(1,2)</point><point>(3,4)</point></pointList>
     </graph>
@@ -250,23 +265,27 @@ describe(
       <point extend="$pl[2]" name="e2"/>
     </graph>
     `,
-            });
+                });
 
-            expect(
-                await styleNumbersOf(core, resolvePathToNodeIdx, [
-                    "c[1]",
-                    "c[2]",
-                    "e2",
-                ]),
-            ).eqls({ "c[1]": 3, "c[2]": 5, e2: 5 });
-        });
+                expect(
+                    await styleNumbersOf(core, resolvePathToNodeIdx, [
+                        "c[1]",
+                        "c[2]",
+                        "e2",
+                    ]),
+                ).eqls({ "c[1]": 3, "c[2]": 5, e2: 5 });
+            },
+        );
 
-        it("a sort or shuffle with a styleNumber fills in the style of each entry that sets none", async () => {
-            // A `<sort>` or `<shuffle>` with a `styleNumber` is a composite, whose
-            // replacements take its style where their source sets none. That
-            // holds for the entries of a list it sorts or shuffles too.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+        it(
+            "a sort or shuffle with a styleNumber fills in the style of each entry that sets none",
+            { tags: principle("LISTS-1.5") },
+            async () => {
+                // A `<sort>` or `<shuffle>` with a `styleNumber` is a composite, whose
+                // replacements take its style where their source sets none. That
+                // holds for the entries of a list it sorts or shuffles too.
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `
     <pointList name="pl"><point styleNumber="3">(1,2)</point><point>(3,4)</point></pointList>
     <graph styleNumber="4">
       <sort name="s" sortVectorsBy="x" styleNumber="2"><point styleNumber="3">(5,2)</point><point>(3,4)</point></sort>
@@ -279,46 +298,51 @@ describe(
       <point extend="$sl[2]" name="e2"/>
     </graph>
     `,
-            });
+                });
 
-            const stateVariables = await core.returnAllStateVariables(
-                false,
-                true,
-            );
-            for (const name of ["s", "sl", "h", "hl"]) {
-                expect(
-                    stateVariables[await resolvePathToNodeIdx(name)]
-                        .componentType,
-                    name,
-                ).eq(name[0] === "s" ? "sort" : "shuffle");
-            }
-
-            // The style of each entry, keyed by its x-coordinate, so that the
-            // order a shuffle picks does not matter.
-            async function styleByX(name: string) {
-                const result: Record<number, number> = {};
-                for (const ind of [1, 2]) {
-                    const stateValues =
-                        stateVariables[
-                            await resolvePathToNodeIdx(`${name}[${ind}]`)
-                        ].stateValues;
-                    result[stateValues.xs[0].tree] = stateValues.styleNumber;
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                for (const name of ["s", "sl", "h", "hl"]) {
+                    expect(
+                        stateVariables[await resolvePathToNodeIdx(name)]
+                            .componentType,
+                        name,
+                    ).eq(name[0] === "s" ? "sort" : "shuffle");
                 }
-                return result;
-            }
 
-            expect(await styleByX("s")).eqls({ 3: 2, 5: 3 });
-            expect(await styleByX("h")).eqls({ 3: 2, 5: 3 });
-            expect(await styleByX("sl")).eqls({ 1: 3, 3: 2 });
-            expect(await styleByX("hl")).eqls({ 1: 3, 3: 2 });
-            expect(
-                await styleNumbersOf(core, resolvePathToNodeIdx, ["e1", "e2"]),
-            ).eqls({ e1: 3, e2: 2 });
-        });
+                // The style of each entry, keyed by its x-coordinate, so that the
+                // order a shuffle picks does not matter.
+                async function styleByX(name: string) {
+                    const result: Record<number, number> = {};
+                    for (const ind of [1, 2]) {
+                        const stateValues =
+                            stateVariables[
+                                await resolvePathToNodeIdx(`${name}[${ind}]`)
+                            ].stateValues;
+                        result[stateValues.xs[0].tree] =
+                            stateValues.styleNumber;
+                    }
+                    return result;
+                }
+
+                expect(await styleByX("s")).eqls({ 3: 2, 5: 3 });
+                expect(await styleByX("h")).eqls({ 3: 2, 5: 3 });
+                expect(await styleByX("sl")).eqls({ 1: 3, 3: 2 });
+                expect(await styleByX("hl")).eqls({ 1: 3, 3: 2 });
+                expect(
+                    await styleNumbersOf(core, resolvePathToNodeIdx, [
+                        "e1",
+                        "e2",
+                    ]),
+                ).eqls({ e1: 3, e2: 2 });
+            },
+        );
 
         it(
             "a list form takes a style it has from where it sits only for an entry whose source sets none",
-            { tags: ["internal"] },
+            { tags: [...principle("LISTS-1.5"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `${styleDefinitions}
@@ -386,8 +410,8 @@ describe(
                     green4,
                     red1,
                 ]);
-                // `$c.styleNumber` was each entry's (D41); a property after a
-                // collect is its own (D59), and a collect has no `styleNumber`, so
+                // `$c.styleNumber` was each entry's (LISTS-1.3); a property after a
+                // collect is its own (LISTS-2.3), and a collect has no `styleNumber`, so
                 // it names nothing (`doenet-w0200`)
                 expect(
                     stateVariables[await resolvePathToNodeIdx("pprop")]
@@ -404,7 +428,7 @@ describe(
 
         it(
             "an authored list draws each entry in its own style, or the list's",
-            { tags: ["internal"] },
+            { tags: [...principle("LISTS-1.5"), "internal"] },
             async () => {
                 const { core, resolvePathToNodeIdx } = await createTestCore({
                     doenetML: `${styleDefinitions}

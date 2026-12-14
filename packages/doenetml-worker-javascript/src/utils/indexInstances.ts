@@ -1,5 +1,5 @@
 /**
- * What an index selects (D27, NAMES-1.3): an index selects among the instances a
+ * What an index selects (NAMES-1.3): an index selects among the instances a
  * component produces -- the entries of a list, the iterations of a
  * `<repeat>` or `<repeatForSequence>`, the picks of a `<select>`,
  * `<selectFromSequence>`, `<shuffle>`, `<sort>` or `<collect>` -- and never
@@ -148,7 +148,7 @@ function namesInstances(
 ): boolean {
     if (!referent || unresolvedPath !== null || showsOneThing(referent)) {
         // A `<conditionalContent>` or a one-pick chooser is not a
-        // collection (D72): a reference to one stands for what it shows,
+        // collection (CHOICES-1.8): a reference to one stands for what it shows,
         // which an index reaches into.
         return false;
     }

@@ -798,9 +798,12 @@ describe("Group tag tests @group2", async () => {
         ).eq("that");
     });
 
-    it("change rendered", { tags: ["internal"] }, async () => {
-        let { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `
+    it(
+        "change rendered",
+        { tags: [...principle("PLACEMENT-1.2"), "internal"] },
+        async () => {
+            let { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `
       <p><booleanInput name="ren1"><label>rendered 1</label></booleanInput></p>
       <group name="g1" rendered="$ren1">
         <p name="p">Hello</p>
@@ -815,105 +818,114 @@ describe("Group tag tests @group2", async () => {
       <group extend="$g2" name="g2a" />
 
     `,
-        });
+            });
 
-        let stateVariables = await core.returnAllStateVariables(false, true);
+            let stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
 
-        expect(stateVariables[await resolvePathToNodeIdx("g1.p")]).eq(
-            undefined,
-        );
-        expect(stateVariables[await resolvePathToNodeIdx("g1a.p")]).eq(
-            undefined,
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues.text,
-        ).eq("Bye");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
-                .text,
-        ).eq("Bye");
+            expect(stateVariables[await resolvePathToNodeIdx("g1.p")]).eq(
+                undefined,
+            );
+            expect(stateVariables[await resolvePathToNodeIdx("g1a.p")]).eq(
+                undefined,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues
+                    .text,
+            ).eq("Bye");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
+                    .text,
+            ).eq("Bye");
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("ren1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p")].stateValues.text,
-        ).eq("Hello");
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("ren1"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p")].stateValues
+                    .text,
+            ).eq("Hello");
 
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1a.p")].stateValues
-                .text,
-        ).eq("Hello");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues.text,
-        ).eq("Bye");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
-                .text,
-        ).eq("Bye");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1a.p")].stateValues
+                    .text,
+            ).eq("Hello");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues
+                    .text,
+            ).eq("Bye");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
+                    .text,
+            ).eq("Bye");
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("ren2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1.p")].stateValues.text,
-        ).eq("Hello");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g1a.p")].stateValues
-                .text,
-        ).eq("Hello");
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g2.p")],
-        );
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g2a.p")],
-        );
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("ren2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1.p")].stateValues
+                    .text,
+            ).eq("Hello");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g1a.p")].stateValues
+                    .text,
+            ).eq("Hello");
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g2.p")],
+            );
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g2a.p")],
+            );
 
-        await updateBooleanInputValue({
-            boolean: false,
-            componentIdx: await resolvePathToNodeIdx("ren1"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g1.p")],
-        );
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g1a.p")],
-        );
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g2.p")],
-        );
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g2a.p")],
-        );
+            await updateBooleanInputValue({
+                boolean: false,
+                componentIdx: await resolvePathToNodeIdx("ren1"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g1.p")],
+            );
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g1a.p")],
+            );
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g2.p")],
+            );
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g2a.p")],
+            );
 
-        await updateBooleanInputValue({
-            boolean: true,
-            componentIdx: await resolvePathToNodeIdx("ren2"),
-            core,
-        });
-        stateVariables = await core.returnAllStateVariables(false, true);
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g1.p")],
-        );
-        isUndefinedOrInactive(
-            stateVariables[await resolvePathToNodeIdx("g1a.p")],
-        );
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues.text,
-        ).eq("Bye");
-        expect(
-            stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
-                .text,
-        ).eq("Bye");
-    });
+            await updateBooleanInputValue({
+                boolean: true,
+                componentIdx: await resolvePathToNodeIdx("ren2"),
+                core,
+            });
+            stateVariables = await core.returnAllStateVariables(false, true);
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g1.p")],
+            );
+            isUndefinedOrInactive(
+                stateVariables[await resolvePathToNodeIdx("g1a.p")],
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2.p")].stateValues
+                    .text,
+            ).eq("Bye");
+            expect(
+                stateVariables[await resolvePathToNodeIdx("g2a.p")].stateValues
+                    .text,
+            ).eq("Bye");
+        },
+    );
 
     it(
         "index into a group holding a reference to a group that mixes components and references",
@@ -943,7 +955,7 @@ describe("Group tag tests @group2", async () => {
 
             // `h` holds one reference, to a group holding four components, which
             // the reference stands for (NAMES-1.3), so an index after `h` names
-            // nothing (D27), with a warning that says so, however many items the
+            // nothing (NAMES-1.3), with a warning that says so, however many items the
             // sequence makes.
             await check("＿ ＿ ＿ ＿ ＿ ＿");
             const warnings = getDiagnosticsByType(core).warnings;
@@ -985,7 +997,7 @@ describe("Group tag tests @group2", async () => {
             stateVariables[await resolvePathToNodeIdx("p")].stateValues.text,
         ).eq("＿ ＿ ＿");
         // `h` stands for the three components of `g`, and an index never
-        // selects one of them (D27)
+        // selects one of them (NAMES-1.3)
         expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
             "doenet-w0188",
             "doenet-w0188",

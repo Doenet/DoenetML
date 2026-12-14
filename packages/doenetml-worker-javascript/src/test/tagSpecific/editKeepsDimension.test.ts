@@ -14,7 +14,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * An edit doesn't change an object's dimension (INTERACTION-1.1, D85 item 6,
+ * An edit doesn't change an object's dimension (INTERACTION-1.6,
  * Doenet/DoenetML#2734): typing into an input bound to a point, vector or
  * other graphical object a value with more or fewer coordinates than it has
  * snaps back, rather than keeping the first coordinates. An `<updateValue>`
@@ -149,7 +149,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     ]) {
         it(
             `a bound mathInput, ${description}: the point or vector snaps back, the math changes`,
-            { tags: [...principle("INTERACTION-1.1"), "internal"] },
+            { tags: [...principle("INTERACTION-1.6"), "internal"] },
             async () => {
                 const loaded = await load(doenetML);
                 for (const name of ["it", "iP", "iPm", "iPxy", "iV"]) {
@@ -189,7 +189,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a point following m still changes dimension when m is typed into",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.6") },
         async () => {
             const loaded = await load(`
     <math name="m">(1,2)</math>
@@ -219,7 +219,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a line's points, a polygon's vertices, a pointList's items and a vector's head snap back",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.6") },
         async () => {
             const loaded = await load(`
     <graph>
@@ -598,7 +598,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "a matrixInput bound to a vector keeps its size; bound to a math it changes",
-        { tags: [...principle("INTERACTION-1.1"), "internal"] },
+        { tags: [...principle("INTERACTION-1.6"), "internal"] },
         async () => {
             const loaded = await load(`
     <vector name="V">(1,2)</vector>
@@ -635,7 +635,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     it(
         "an edit is refused after a reload too, and one of the same dimension is kept",
-        { tags: [...principle("INTERACTION-1.1"), "internal"] },
+        { tags: [...principle("INTERACTION-1.6"), "internal"] },
         async () => {
             let loaded = await load(table("(1,2)"));
             await loaded.type("iP", "(4,5)");
@@ -660,8 +660,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         },
     );
 
-    // An entry of a list of points has its source's own dimension (D53
-    // item 1): an edit through the entry is judged against it, and a drag
+    // An entry of a list of points has its source's own dimension (LISTS-2.2): an edit through the entry is judged against it, and a drag
     // writes to the source only its own coordinates, however many the
     // list's other entries have.
     for (const list of [
@@ -731,7 +730,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     });
 
     // An entry of a `<vectorList>` keeps the dimension of the `<vector>` it
-    // comes from (D53 item 1), as an entry of a `<pointList>` does: it is
+    // comes from (LISTS-2.2), as an entry of a `<pointList>` does: it is
     // shown with it, and an edit through the entry is judged against it.
     it(
         "an entry of a vectorList with vectors of two dimensions keeps its source's",
@@ -815,10 +814,10 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
         },
     );
 
-    // A list of its own pieces takes any value set as a whole (D85 item 2):
+    // A list of its own pieces takes any value set as a whole (ACTIONS-1.4):
     // its entries are values written in it, replaced as text is, so a
     // whole-list write may change their dimension, as their count. An edit
-    // of one entry still keeps its dimension (D85 item 6).
+    // of one entry still keeps its dimension (INTERACTION-1.6).
     for (const [tag, variable] of [
         ["pointList", "pointCoords"],
         ["vectorList", "vectorDisplacements"],
@@ -854,14 +853,14 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                     "This `<updateValue>` can't set `$l[1]`: it has 3 coordinates, and the new value has 2. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 3 coordinates.",
                 ]);
 
-                // a bound list input is the same write (D85 item 5)
+                // a bound list input is the same write (INTERACTION-1.7)
                 await loaded.type("mi", "(1,2),(3,4)");
                 expect(await entries()).eqls([
                     [1, 2],
                     [3, 4],
                 ]);
                 expect((await loaded.sv("l")).numDimensions).eq(2);
-                // each entry is shown with its own dimension (D53 item 1)
+                // each entry is shown with its own dimension (LISTS-2.2)
                 await loaded.click("uMixed");
                 expect((await loaded.sv("l")).entryTexts).eqls([
                     "(7, 8, 9)",
@@ -886,7 +885,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     }
 
     // A list whose entries come from elsewhere writes each through its
-    // source (D85 item 3), which keeps its dimension (D85 item 6): a
+    // source (ACTIONS-1.4), which keeps its dimension (INTERACTION-1.6): a
     // whole-list write giving one of them another dimension snaps back
     // whole, with `doenet-w0223` naming the entry. Its level is the one a
     // write to that entry's source alone gives (DIAGNOSTICS-2.2): a warning for a
@@ -967,7 +966,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     }
 
     // An item of a `<vectorList>` written as text keeps its own dimension
-    // (D53 item 1), as one from a `<vector>` does and as an item of a
+    // (LISTS-2.2), as one from a `<vector>` does and as an item of a
     // `<pointList>` does: `(1,2)` beside `(3,4,5)` is two-dimensional, and
     // shown so.
     it(
@@ -1101,8 +1100,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     // A vector whose displacement is an item of a `<vectorList>`, written
     // whole as its content or `displacement`, has the item's own dimension
-    // and judges an edit by it, as `<vector extend="$vl[1]"/>` does (D53
-    // item 1, #2775): `(7,8)` is the 2D item's, `(7,8,9)` and `(6,6,0)` are
+    // and judges an edit by it, as `<vector extend="$vl[1]"/>` does (LISTS-2.2, #2775): `(7,8)` is the 2D item's, `(7,8,9)` and `(6,6,0)` are
     // refused with `doenet-w0223`.
     for (const vector of [
         `<vector name="A">$vl[1]</vector>`,
@@ -1165,7 +1163,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
 
     // The tail of an item of a `<vectorList>` keeps the item's dimension:
     // another snaps back whole, rather than being cut to the `<vector>` the
-    // item comes from (D85 item 6, #2775).
+    // item comes from (INTERACTION-1.6, #2775).
     it(
         "the tail of an item of a vectorList keeps the item's dimension",
         { tags: ["internal"] },
@@ -1198,7 +1196,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
             for (const name of ["u3Three", "u3", "u2"]) {
                 await loaded.click(name);
             }
-            // each tail has its item's own dimension (D53 item 1)
+            // each tail has its item's own dimension (LISTS-2.2)
             expect(await tails()).eqls(["(1, 2)", "(1, 1, 1)", "(1, 1)"]);
 
             await loaded.type("iTail", "(5,5,5)");
@@ -1217,7 +1215,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     );
 
     // So does its head: an `<updateValue>` giving it another dimension is
-    // refused saying why (DIAGNOSTICS-2.1, D85 item 6), as one of the item or its
+    // refused saying why (DIAGNOSTICS-2.1, INTERACTION-1.6), as one of the item or its
     // tail is, and vector arithmetic is the coordinates it evaluates to.
     it(
         "the head of an item of a vectorList keeps the item's dimension",
@@ -1265,7 +1263,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     );
 
     // An entry of a `<collect>` of a `<vectorList>` keeps its source's
-    // dimension (D53 item 1, #2775): a 2D edit of a 2D item is taken.
+    // dimension (LISTS-2.2, #2775): a 2D edit of a 2D item is taken.
     it(
         "an entry of a collect of a vectorList keeps the item's dimension",
         { tags: ["internal"] },
@@ -1330,9 +1328,9 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     // `<point z="7">$Q</point>` shows `(3, 0, 7)` before a drag, as
     // `<point z="7">(3)</point>` does: `Q` gives the first coordinate, `z`
     // the third, and the one in between, which nothing gives, is the
-    // point's own (D67 decision 6). A drag writes to `Q` only the
+    // point's own (VALUES-2.6). A drag writes to `Q` only the
     // coordinate it gives, and keeps the middle one as the point's own, so
-    // `Q` keeps its dimension (D85 item 6).
+    // `Q` keeps its dimension (INTERACTION-1.6).
     it("a drag writes to the source only the coordinates it gives", async () => {
         const loaded = await load(`
     <graph>
@@ -1369,7 +1367,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
     });
     // Lists of points and of vectors behave identically (lists are being
     // unified): an entry keeps its own dimension beside entries of another
-    // (D53 item 1), in what is shown, in a reference to it and in what a
+    // (LISTS-2.2), in what is shown, in a reference to it and in what a
     // write to it may do. The same for a `<list>` of either type, of its
     // own pieces or of `<point>`/`<vector>` children.
     // (a bare `2` among the pieces makes the list's entries count as from
@@ -1492,14 +1490,14 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 await drag(1, 1);
                 expect(await shown("l")).eqls(mixed);
 
-                // one entry keeps its dimension (D85 item 6)
+                // one entry keeps its dimension (INTERACTION-1.6)
                 await loaded.click("uOne");
                 expect(await shown("l")).eqls(mixed);
                 expect(loaded.messages("doenet-w0223")).eqls([
                     "This `<updateValue>` can't set `$l[2]`: it has 2 coordinates, and the new value has 3. An action doesn't change the dimension of a point, vector or other graphical object: give the new value 2 coordinates.",
                 ]);
 
-                // entries from elsewhere each keep theirs (D85 item 3)
+                // entries from elsewhere each keep theirs (ACTIONS-1.4)
                 await loaded.click("uRefs");
                 expect(await shown(fromElsewhere)).eqls(mixed);
                 expect(loaded.messages("doenet-w0223")[1]).eq(
@@ -1507,7 +1505,7 @@ describe("An edit keeps the dimension of a point or vector @group4", async () =>
                 );
 
                 // a list of its own pieces takes a whole write of any count and
-                // dimension (D85 item 2); one of children can't change its count
+                // dimension (ACTIONS-1.4); one of children can't change its count
                 await loaded.click("uWhole");
                 const messages = loaded.messages("doenet-w0223");
                 if (refs === null) {

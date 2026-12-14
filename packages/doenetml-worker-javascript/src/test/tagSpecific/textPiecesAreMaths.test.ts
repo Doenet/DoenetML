@@ -8,10 +8,9 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * Pieces of text are maths unless `type` says otherwise (D46 part 1 item 8,
- * amended December 2026) in every tag that reads its text through
- * `returnBreakStringsIntoTypeSugarInstruction`: `<sort>`, `<shuffle>`,
- * `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
+ * Pieces of text are maths unless `type` says otherwise (TYPES-2.6) in every
+ * tag that reads its text through `returnBreakStringsIntoTypeSugarInstruction`:
+ * `<sort>`, `<shuffle>`, `<sortIndices>`, `<tally>`, and `<indexOf>`, `<argMin>`, `<argMax>` and
  * `<searchSorted>`. They were read as numbers when every piece named one,
  * and as texts otherwise. Maths with no numerical value are ordered by their
  * text, after those with one.
@@ -323,7 +322,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
                 p7: "2, 1",
                 p8: "1",
                 // text that does not parse is a blank, as the piece is, and
-                // a blank equals nothing (D37)
+                // a blank equals nothing (VALUES-1.2)
                 p9: "0",
             },
         );
@@ -361,7 +360,7 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         }
     });
 
-    it("a blank equals nothing, another blank and itself included (D37)", async () => {
+    it("a blank equals nothing, another blank and itself included (VALUES-1.2)", async () => {
         // A math holding a blank (`＿`, text that does not parse such as
         // `x²`, a blank among other terms) is never equal to anything, as
         // `<math>` compares without `matchBlanks`. It is in no category, and
@@ -425,9 +424,9 @@ describe("text pieces are maths in sort, shuffle and the list operators @group4"
         );
     });
 
-    it("a number with no value is a blank (D10)", async () => {
+    it("a number with no value is a blank (VALUES-1.2)", async () => {
         // A `<number>` whose value is `NaN` (content that is not a number,
-        // or a missing value) is a blank in comparisons (D10): it equals
+        // or a missing value) is a blank in comparisons (VALUES-1.2): it equals
         // nothing, itself included, and is placed after every other value,
         // blanks in written order, as `<tally>` already counted it in no
         // category.

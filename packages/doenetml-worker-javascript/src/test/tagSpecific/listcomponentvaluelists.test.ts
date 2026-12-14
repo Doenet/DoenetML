@@ -98,8 +98,8 @@ describe("Value lists as list components @group4", async () => {
             ptl: "a, b, c",
             pbl: "true, false, true",
             pil: "(1, 2), [3, 4]",
-            // in brackets, a list is its items (D82); outside them a type
-            // mismatch (D81 item 5)
+            // in brackets, a list is its items (LISTS-2.9); outside them a type
+            // mismatch (LISTS-1.7)
             mathNl: "(1, 2.5, 3)",
             mathMl: "＿ + 1",
             textTl: "a, b, c",
@@ -118,7 +118,7 @@ describe("Value lists as list components @group4", async () => {
 
     // A list of one is still many things (LISTS-1.3): a single value in a text,
     // a boolean, an attribute and an index, and in a math outside brackets a
-    // type mismatch, a blank (D81 item 5, PR F decisions of #2509).
+    // type mismatch, a blank (LISTS-1.7, PR F decisions of #2509).
     it(
         "a list of one is a single value, but not in a math",
         { tags: principle("LISTS-1.3") },
@@ -576,7 +576,7 @@ describe("Value lists as list components @group4", async () => {
                     "pl",
                 ]),
                 // (an array of texts of a math, where it was `$c.text` of a
-                // `<cumulativeSum>`, which names nothing since D59: a list's text is
+                // `<cumulativeSum>`, which names nothing since LISTS-2.3: a list's text is
                 // not a property of its own)
             ).eqls({ pxs: "1.2, 2.3", ptext: "f, g, h", pl: "1.2, 2.3" });
 
@@ -1572,7 +1572,7 @@ describe("Value lists as list components @group4", async () => {
     });
 
     it("a second index reads a coordinate of a math entry", async () => {
-        // `$ml[2][1]` indexes the scalar `c`, which has no entries (D27): a
+        // `$ml[2][1]` indexes the scalar `c`, which has no entries (NAMES-1.3): a
         // blank, as an index past an entry's end is.
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
@@ -1612,7 +1612,7 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a reference past the end of a list is a blank entry (D40)", async () => {
+    it("a reference past the end of a list is a blank entry (VALUES-2.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <numberList name="l" maxNumber="$max">1 2 3</numberList>
@@ -1662,7 +1662,7 @@ describe("Value lists as list components @group4", async () => {
         });
     });
 
-    it("a reference with nothing to read is a blank entry, which takes no write (D40)", async () => {
+    it("a reference with nothing to read is a blank entry, which takes no write (VALUES-2.3)", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `
     <repeatForSequence name="r" length="2" valueName="v"><number name="x">10$v</number></repeatForSequence>
@@ -1791,8 +1791,8 @@ describe("Value lists as list components @group4", async () => {
             pm: "2.71828 3.14 6",
             pn: "2.71828 3.14",
             pAll: "2.71828, 3.14",
-            // was each entry's number (D41); a property after a list is its
-            // own (D59), so it names nothing (`doenet-w0200`)
+            // was each entry's number (LISTS-1.3); a property after a list is its
+            // own (LISTS-2.3), so it names nothing (`doenet-w0200`)
             pOld: "＿",
         });
 
@@ -1806,7 +1806,7 @@ describe("Value lists as list components @group4", async () => {
         ).eqls({ pm: "2.7 3.14 2", pn: "2.7 3.14", pAll: "2.7, 3.14" });
     });
 
-    // A list's text is not its own property (D59), so `$nl.text` names
+    // A list's text is not its own property (LISTS-2.3), so `$nl.text` names
     // nothing. What it asks for is the text of the whole list, which a
     // `<text>` holding the list shows, so the warning suggests that, not an
     // item's text (#2750 item 6).

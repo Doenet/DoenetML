@@ -31,6 +31,12 @@ function testFiles(dir: string): string[] {
     return files;
 }
 
+// The editor's tests, which check the EDITOR principles (and tag them with
+// the same `principle()`, from `packages/lsp-tools/test/principle.ts`).
+const editorTestDirs = ["src", "test"].map((dir) =>
+    path.resolve(testDir, "../../../lsp-tools", dir),
+);
+
 /**
  * Every `principle(…)` call in a test file whose arguments are all string
  * literals, with its arguments. A call built from variables isn't seen here;
@@ -38,7 +44,7 @@ function testFiles(dir: string): string[] {
  */
 function principleCalls() {
     const calls: { file: string; args: string[] }[] = [];
-    for (const file of testFiles(testDir)) {
+    for (const file of [testDir, ...editorTestDirs].flatMap(testFiles)) {
         const source = readFileSync(file, "utf8");
         for (const match of source.matchAll(/\bprinciple\(([^()]*)\)/g)) {
             const args = [...match[1].matchAll(/"([^"]*)"|'([^']*)'/g)].map(

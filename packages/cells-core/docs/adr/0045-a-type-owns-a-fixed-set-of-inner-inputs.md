@@ -187,4 +187,4 @@ by its entry (ADR 0017).
    (and any input's element child that is a value) binds it, as a
    reference child does, where step 5 left it refused (PLACEMENT-1.1): the box
    typed into writes through it. A written input is still never a value
-   (D46 part 2 item 1).
+   (REFERENCES-1.11).

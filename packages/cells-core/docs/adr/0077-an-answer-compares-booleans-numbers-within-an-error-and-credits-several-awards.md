@@ -175,8 +175,8 @@ is the text of its choice.
   replacing an encoding of the places as one number). The current
   core's `submittedResponses` for an input that selects several is the
   array of its `selectedIndices`; here the answer records that list
-  itself (D84 item 1: a component with several values is one field
-  holding a list, not several responses; D84 item 9: `selectMultiple`
+  itself (ANSWERS-1.2: a component with several values is one field
+  holding a list, not several responses; TYPES-2.5: `selectMultiple`
   is literal and decided at load). A list response is two more named
   sequences of the answer, one cell a choice (`n`, decided at load):
   `responseIndices`, the input's `selectedIndices` entry by entry, and
@@ -191,7 +191,7 @@ is the text of its choice.
   list's first entries (the input's `selectedIndex`, its response
   prop, so `Document::answer_recorded` finds the input as for one that
   selects one); with nothing chosen the first entry is missing, so
-  nothing was entered (D88 item 2, `Kind::Choice`).
+  nothing was entered (ANSWERS-1.9, `Kind::Choice`).
   - *Changed since submitted* is entry by entry: the answer's watch
     (ADR 0097) holds each live entry's essential cells (the choices'
     ranks), and the submitted entries are the submit's copies, so a
