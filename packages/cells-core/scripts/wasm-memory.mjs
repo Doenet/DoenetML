@@ -16,11 +16,12 @@
 // as the bridge does. Linear memory never shrinks, so a drive's growth
 // shows only above the peak of the ones before it: they run from the
 // smallest peak to the largest. It prints linear memory after each drive
-// and the runtime strings' bytes. With `--check` it fails when a measure
-// differs, up or down, from what `scripts/wasm-memory-session.json`
-// records, in 64 KiB pages for linear memory, or when the 100th load of
-// sir holds more than the first; `SPEC_UPDATE=1` records the measures, so
-// a change shows in its diff. There are no ceilings: what the session
+// and the runtime strings' bytes. With `--check` it fails when a page
+// count moves, up or down, by more than PAGE_SLACK from what
+// `scripts/wasm-memory-session.json` records, when the runtime strings'
+// bytes differ at all, or when the 100th load of sir holds more than the
+// first; `SPEC_UPDATE=1` records the measures, so a change shows in its
+// diff. There are no ceilings: what the session
 // should hold is #3023's to set, as a fixed assertion of its own.
 
 import { execFileSync } from "node:child_process";
@@ -109,9 +110,13 @@ if (args[0] === "--session") {
         ].join("\n"),
     );
     console.log(JSON.stringify(out));
-    // Exact results, in 64 KiB pages for linear memory: the toolchain is
-    // pinned (rust-toolchain.toml), so the same source gives the same
-    // wasm and the same pages. SPEC_UPDATE=1 records them.
+    // Linear memory in 64 KiB pages. The toolchain is pinned
+    // (rust-toolchain.toml), so the same source gives the same pages, but
+    // any change to the core moves a page count by one now and then
+    // (allocator placement, not growth): held exactly, every such change
+    // merged beside another fails main. A page count may move by
+    // PAGE_SLACK; growth past it, or any change in the strings' bytes,
+    // fails. SPEC_UPDATE=1 records them.
     const PAGE = 65536;
     const recorded = {
         pages_at_start: out.start / PAGE,
@@ -138,9 +143,16 @@ if (args[0] === "--session") {
                 `the ${RELOADS}th load of sir holds ${out.reloads - out.reload_first} bytes more than the first: a load leaks`,
             );
         const want = JSON.parse(readFileSync(file, "utf8")).recorded;
-        for (const [k, v] of Object.entries(recorded))
-            if (want[k] !== v)
-                failures.push(`${k}: ${want[k]} recorded, ${v} now`);
+        // At most 2% of the recorded pages, and at least 2 pages.
+        const PAGE_SLACK = (pages) => Math.max(2, Math.ceil(pages * 0.02));
+        for (const [k, v] of Object.entries(recorded)) {
+            const slack = k.startsWith("pages_") ? PAGE_SLACK(want[k]) : 0;
+            if (!(Math.abs(v - want[k]) <= slack))
+                failures.push(
+                    `${k}: ${want[k]} recorded, ${v} now` +
+                        (slack ? ` (more than ${slack} apart)` : ""),
+                );
+        }
         for (const f of failures) console.error(`✗ ${f}`);
         if (failures.length) {
             console.error(
@@ -149,7 +161,7 @@ if (args[0] === "--session") {
             process.exit(1);
         }
         console.log(
-            "Every measure is as recorded, and the reloads leave nothing.",
+            "Every measure is as recorded (pages within their slack), and the reloads leave nothing.",
         );
     }
 } else if (args[0] === "--child") {
