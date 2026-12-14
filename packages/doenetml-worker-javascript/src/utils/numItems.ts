@@ -1,6 +1,6 @@
 /**
  * `numItems`: the number of items an index selects among, a property of
- * every collection however it is built (LISTS-2.3, D41 decision 2). A
+ * every collection however it is built (LISTS-2.3). A
  * collection's own properties are a fixed set: `numItems` and the settings
  * every component has. They win over the items' properties of the same name.
  */
@@ -68,7 +68,7 @@ const attributeNamesNotPropertiesByClass = new WeakMap<any, Set<string>>();
 /**
  * The names, in lower case, of the state variables of a component of class
  * `componentClass` that are its attributes and so not properties an author
- * reads (D41 decision 2, LISTS-2.3): a collection's attributes are not
+ * reads (LISTS-2.3): a collection's attributes are not
  * properties, so that adding one never shadows the items' properties
  * (`$c.maxNumber` of a `<collect>` of points is each point's `maxNumber`,
  * which a point does not have). A class that is a collection says so with
@@ -284,7 +284,7 @@ export function makeCollectionSettingsOwn(
 }
 
 /**
- * Whether `component` shows one thing and is not a collection (D72,
+ * Whether `component` shows one thing and is not a collection (CHOICES-1.8,
  * LISTS-1.3): a `<conditionalContent>`, or a chooser or sampler written to pick
  * one (`onePick`, marked at load by `markOnePickChoosers`, and for a tag
  * written with `copy` by `decideOnePickOfCopy` in `Copy.js`). It stands for
@@ -301,7 +301,7 @@ export function showsOneThing(component: any): boolean {
 /**
  * Whether the property `propName` after `component` is not its own though
  * its class has it public: the `numItems` of a component that shows one
- * thing ({@link showsOneThing}, D72), which passes to what it shows.
+ * thing ({@link showsOneThing}, CHOICES-1.8), which passes to what it shows.
  */
 export function propertyNotOwnOf(component: any, propName: string): boolean {
     return (

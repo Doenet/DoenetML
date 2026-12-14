@@ -10,8 +10,8 @@ vi.mock("hyperformula");
 /**
  * Leftovers of #2775 and #2780 (Doenet/DoenetML#2794): a function given the
  * wrong number of arguments says so, with the call that gives the right
- * number (D81 item 5, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2); a list where one value is read, or a
- * scalar tag of a property of several values, is a mismatch (D81, LISTS-1.3);
+ * number (LISTS-1.7, DIAGNOSTICS-2.1, DIAGNOSTICS-2.2); a list where one value is read, or a
+ * scalar tag of a property of several values, is a mismatch (LISTS-1.7, LISTS-1.3);
  * a group of one list stands for it (LISTS-2.4); a function made from an
  * `<evaluate>` keeps its outputs; and one
  * cause gives one diagnostic (DIAGNOSTICS-2.4).
@@ -712,10 +712,16 @@ describe("Functions, lists and their leftovers @group4", async () => {
         },
     );
 
-    describe("a vector's `xs`: its displacement's entries as a list (D65 item 10)", () => {
+    describe("a vector's `xs`: its displacement's entries as a list (PROPERTIES-2.1)", () => {
         it(
             "`$v.xs` of a vector given by displacement, head and tail, xs, and in 3D is its displacement's entries (PROPERTIES-1.1, LISTS-2.3)",
-            { tags: principle("PROPERTIES-1.1", "LISTS-2.3") },
+            {
+                tags: principle(
+                    "PROPERTIES-1.1",
+                    "PROPERTIES-2.1",
+                    "LISTS-2.3",
+                ),
+            },
             async () => {
                 const { text, codes } = await load(`
     <vector name="vd" displacement="(3,4)"/>

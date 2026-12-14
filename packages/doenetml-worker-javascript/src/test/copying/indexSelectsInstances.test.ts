@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * D27 (#2420): an index selects among the instances a component produces --
+ * NAMES-1.3 (#2420): an index selects among the instances a component produces --
  * the entries of a list, the iterations of a repeat, the picks of a select --
  * and never among the children of a container.
  *
@@ -23,13 +23,13 @@ vi.mock("hyperformula");
  *   number (`doenet-w0100`) or a `<p>` (`doenet-w0180`) names nothing. A
  *   reference as that one component passes the index to what it names.
  * - An index after one that holds several components, or none, names nothing
- *   (D27 revised, #2517): a blank (D37), with a warning that says how many it
+ *   (NAMES-1.3 revised, #2517): a blank (VALUES-1.2), with a warning that says how many it
  *   holds and how to name the child (`doenet-w0188`).
  * - A `<conditionalContent>` and a one-pick select are not collections
- *   (D72): an index after one reaches into what it shows, as after a group
+ *   (CHOICES-1.8): an index after one reaches into what it shows, as after a group
  *   of one, so `$s[2]` of a one-pick select is as `$s[1][2]` of one with
  *   several picks. Where an option or case holds several components, it is
- *   an error at load (D74, `doenet-e0095`).
+ *   an error at load (CHOICES-1.5, `doenet-e0095`).
  * - The diagnostics name what the author wrote.
  * - An extend of an iteration or a pick indexes as it does (REFERENCES-1.9, #2438).
  * - An index never reaches the `<setup>` a repeat adds to an iteration for
@@ -192,7 +192,7 @@ describe("An index selects instances, not children @group4", async () => {
 
     it("passes an index through a pick or iteration holding only a reference to a list (#2428)", async () => {
         const setup = `<setup><mathList name="nl">a b c</mathList><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup>`;
-        // (a one-pick select stands for its pick, D72, so the index follows
+        // (a one-pick select stands for its pick, CHOICES-1.8, so the index follows
         // `$s`; an iteration is reached with `$s[1]`)
         for (const [body, name] of [
             [
@@ -294,7 +294,7 @@ describe("An index selects instances, not children @group4", async () => {
             // so that is decided from the DoenetML when the document loads, the
             // same in every variant (DIAGNOSTICS-1.1), as for a `<group>` written in the
             // option. An index after a one-pick select reaches into what the
-            // pick holds (D72), which must be one component (D74,
+            // pick holds (CHOICES-1.8), which must be one component (CHOICES-1.5,
             // `doenet-e0095`), shown in the reference's place. It was the warning
             // `doenet-w0191`, and before that `doenet-w0188` when the document
             // ran (Doenet/DoenetML#2654 item 6).
@@ -327,7 +327,7 @@ describe("An index selects instances, not children @group4", async () => {
                 ["doenet-w0181"],
             ],
             // (an index after a `<conditionalContent>` reaches into what it
-            // shows, D72)
+            // shows, CHOICES-1.8)
             [
                 `<conditionalContent name="g"><case condition="true">$nl</case></conditionalContent>`,
                 "g",
@@ -397,7 +397,7 @@ describe("An index selects instances, not children @group4", async () => {
         expect(named.text).eq("[2] [7]");
         expect(named.warnings).eqls([]);
 
-        // (a one-pick select stands for its pick, D72; an iteration is
+        // (a one-pick select stands for its pick, CHOICES-1.8; an iteration is
         // reached with `$s[1]`)
         for (const [body, prefill, name] of [
             [`<select name="s"><option>$cc.x</option></select>`, "1", "s"],
@@ -527,10 +527,10 @@ describe("An index selects instances, not children @group4", async () => {
                 expect(text, body).eq(expectedText);
                 if (["select", "conditionalContent"].includes(args.component)) {
                     // An index after a one-pick select or a
-                    // `<conditionalContent>` reaches into what it shows (D72).
+                    // `<conditionalContent>` reaches into what it shows (CHOICES-1.8).
                     // Every option or case holds several, so it is an error
                     // decided at load, for every pick or case, shown in the
-                    // reference's place (D74, `doenet-e0095`); it was the
+                    // reference's place (CHOICES-1.5, `doenet-e0095`); it was the
                     // warning `doenet-w0191` (Doenet/DoenetML#2643 item 4).
                     expect(
                         errors.map((e) => e.code),
@@ -833,8 +833,8 @@ describe("An index selects instances, not children @group4", async () => {
     });
 
     it("words the warning with what the author wrote", async () => {
-        // an error decided at load, as every option holds several (D74; an
-        // index after a one-pick select reaches into the pick, D72)
+        // an error decided at load, as every option holds several (CHOICES-1.5; an
+        // index after a one-pick select reaches into the pick, CHOICES-1.8)
         const { errors } = await shownAndReported(
             `<select name="s"><option><math>a</math><math name="m">b</math></option></select><p name="p">$s[1] $s[2] $s[3]</p>`,
         );
@@ -907,7 +907,7 @@ describe("An index selects instances, not children @group4", async () => {
         }[] = [
             {
                 // (an index after a one-pick select reaches into the pick,
-                // D72, so this select makes two)
+                // CHOICES-1.8, so this select makes two)
                 body: `<select name="s" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select><p name="p">[$s[3]]</p>`,
                 reference: "$s[3]",
                 component: "select",
@@ -1058,8 +1058,8 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 
             // The `<else>` of a `<conditionalContent>` holding several, and its
             // form with a single condition: an index after one reaches into
-            // what it shows (D72), so it is an error at load, shown in the
-            // reference's place (D74, `doenet-e0095`). It was the warning
+            // what it shows (CHOICES-1.8), so it is an error at load, shown in the
+            // reference's place (CHOICES-1.5, `doenet-e0095`). It was the warning
             // `doenet-w0191`, with an info while the case shown held several.
             const cc = await shownAndReported(
                 `<conditionalContent name="cc"><case condition="false"><math>a</math></case><else><math>b</math><math>c</math></else></conditionalContent><conditionalContent name="cc2" condition="true"><math>d</math><math>e</math></conditionalContent><p name="p">[$cc[2]] [$cc2[1]]</p>`,
@@ -1168,7 +1168,7 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 
     it("shows a blank for an index after a setup", async () => {
         // A `<setup>` shows nothing, but an index after it names nothing,
-        // which is a blank (D37)
+        // which is a blank (VALUES-1.2)
         const { text, warnings } = await shownAndReported(
             `<setup name="st"><number>1</number><number>2</number></setup><p name="p">[$st[2]] [$st]</p>`,
         );
@@ -1242,7 +1242,7 @@ describe("An index after a group names nothing (#2517) @group4", async () => {
 });
 
 describe(
-    "One component stands for its holder (NAMES-1.3, D27 revised again) @group4",
+    "One component stands for its holder (NAMES-1.3) @group4",
     { tags: principle("NAMES-1.3", "LISTS-2.4") },
     async () => {
         /** The text of `p`, and the code and reference of each warning. */
@@ -1377,14 +1377,14 @@ describe(
                     references: `[$g[2]]`,
                     text: `[2]`,
                 },
-                // a `<conditionalContent>`: into what it shows (D72), as `$cc[2]`
+                // a `<conditionalContent>`: into what it shows (CHOICES-1.8), as `$cc[2]`
                 {
                     before: `<conditionalContent name="cc"><case condition="false"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>`,
                     holds: `$cc`,
                     references: `[$g[1]] [$g[2]]`,
                     text: `[3] [4]`,
                 },
-                // a one-pick `<select>`: into its pick (D72), as `$s[2]`
+                // a one-pick `<select>`: into its pick (CHOICES-1.8), as `$s[2]`
                 {
                     before: `<select name="s"><option><point>(5,6)</point></option></select>`,
                     holds: `$s`,
@@ -1559,7 +1559,7 @@ describe(
 
         it("passes an index after a group holding a reference to a group holding a reference to a composite", async () => {
             // `$x` stands for `x`, which stands for what `$cc` or `$r` names, so
-            // `$g` indexes as `$cc` or `$r` does (into what `cc` shows, D72),
+            // `$g` indexes as `$cc` or `$r` does (into what `cc` shows, CHOICES-1.8),
             // and counts as one component when beside others
             const { text, warnings } = await textAndWarnings(`
     <conditionalContent name="cc"><case condition="true"><math>(4,5)</math></case></conditionalContent>

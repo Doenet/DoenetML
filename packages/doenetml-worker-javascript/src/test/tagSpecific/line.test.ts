@@ -2180,7 +2180,7 @@ describe("Line tag tests @group3", async () => {
             });
 
             // The two points' writes disagree: point1 asks for point2 at
-            // (point1y - 1, point1x). The first write wins (D65 decision 2), so
+            // (point1y - 1, point1x). The first write wins (INTERACTION-2.4), so
             // point1 lands where it was dragged and point2 follows it. The line
             // can't move rigidly, so it takes what the writes give, with no
             // follow-up moving point1 by how far point2 missed (#2781 decision 5).
@@ -5882,7 +5882,7 @@ describe("Line tag tests @group3", async () => {
                             .stateValues.value.tree,
                     ).eq(t2y);
                 } else {
-                    // an index that names nothing gives one blank entry (D40)
+                    // an index that names nothing gives one blank entry (VALUES-2.3)
                     expect(
                         stateVariables[await resolvePathToNodeIdx("Ps")]
                             .stateValues.entriesMissing,

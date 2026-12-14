@@ -42,7 +42,7 @@ spec! {
         expect { "m.expr" = "x + y" }
     }
 
-    // D81: a math is one value; one in brackets (a tuple) is one entry,
+    // LISTS-1.7: a math is one value; one in brackets (a tuple) is one entry,
     // and so is a reference to a math.
     case "a tuple, written or referenced, is one entry" {
         doenet r#"<math name="m">(x, y)</math>
@@ -60,7 +60,7 @@ spec! {
         expect { "a.value" = 1, "b.value" = 4, "c.value" = 5 }
     }
 
-    // D81: `mergeMathLists` is gone.
+    // LISTS-1.7: `mergeMathLists` is gone.
     case "mergeMathLists is an error, and the list is made without it" {
         doenet r#"<list mergeMathLists="true">a</list>"#;
         diagnostics["cells-unsupported-attribute"]

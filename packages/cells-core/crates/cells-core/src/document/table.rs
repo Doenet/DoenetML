@@ -362,7 +362,7 @@ impl Document {
         {
             return;
         }
-        // A `<sort>` or `<shuffle>` of components (D46 part 2) shows them
+        // A `<sort>` or `<shuffle>` of components (LISTS-2.5) shows them
         // in its order (`componentOrder`, after its entries): content one
         // after another, objects separated by commas.
         if ty

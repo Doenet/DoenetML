@@ -235,24 +235,24 @@ export const COMPARISON_OPERATORS = new Set([
 ]);
 
 /**
- * The negated relations, each the negation of its relation (D88 item 9):
+ * The negated relations, each the negation of its relation (VALUES-1.3):
  * `≠` is `not =`, `notin` `not (in)`, `notsubset` `not (subset)`,
  * `notsuperset` `not (superset)`.
  */
 const NEGATED_RELATIONS = new Set(["ne", "notin", "notsubset", "notsuperset"]);
 
 /**
- * Whether the operand `tree` of a comparison holds a blank (D88, VALUES-1.2): a
+ * Whether the operand `tree` of a comparison holds a blank (VALUES-1.3, VALUES-1.2): a
  * child that is missing (a reference that names nothing, which
  * `returnChildrenByCodeStateVariableDefinitions` makes a blank math), a math
  * or text that is `＿` (an input left blank, a response not yet given, a
  * math that doesn't parse), or `＿` written. An empty text is the empty
- * string, not a blank (D88 item 10): `"" = ""` is true. A math or text
- * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (D88 item 1): it is
+ * string, not a blank (VALUES-2.4): `"" = ""` is true. A math or text
+ * holding a blank part (`x + ＿`, `x ＿ y`) is not blank (VALUES-1.2): it is
  * compared by its value, in which the blank equals nothing. A blank equals
  * nothing, and a comparison with it is otherwise `false` (`evaluateLogic`),
  * so `＿ = 1`, `＿ < 1` and `＿ in A` are `false`, while a negated relation
- * is the negation of its relation (D88 item 9): `＿ != 1` is `true`, as
+ * is the negation of its relation (VALUES-1.3): `＿ != 1` is `true`, as
  * `not (＿ = 1)` is, and so is `＿ notin A`.
  */
 function operandHoldsBlank(tree, dependencyValues) {
@@ -277,7 +277,7 @@ function operandHoldsBlank(tree, dependencyValues) {
             // value, in which the blank equals nothing (the text branch of
             // `evaluateLogic`), as a math holding one is
             // an empty text is the empty string, a value that equals
-            // itself, not a blank (D88 item 10)
+            // itself, not a blank (VALUES-2.4)
             return (
                 Boolean(textChild.stateValues.valueMissing) ||
                 textIsMissing(textChild.stateValues.value)
@@ -287,14 +287,14 @@ function operandHoldsBlank(tree, dependencyValues) {
             dependencyValues.booleanChildrenByCode?.[tree] ||
             dependencyValues.otherChildrenByCode?.[tree]
         ) {
-            // a boolean is never blank (D88)
+            // a boolean is never blank (VALUES-1.3)
             return false;
         }
         return tree === MISSING_TEXT;
     }
     if (!Array.isArray(tree) || isLogicTree(tree) || isContainerTree(tree)) {
         // logic in an operand (`$bi = ($b = 1)`) is true or false, never
-        // blank (D88); the entries of a list, tuple, vector, set, interval or
+        // blank (VALUES-1.3); the entries of a list, tuple, vector, set, interval or
         // matrix are compared one by one, a blank one equal to nothing, so
         // one with a blank entry (`($p1, $p2)` with `p2` empty) is a math
         // holding a blank part, and can match in part (`matchPartial`)
@@ -339,8 +339,7 @@ function isLogicTree(tree) {
 }
 
 /**
- * Whether the operand `tree` of `isblank()` is wholly blank (D88 items 5 and
- * 8): a child that is missing, a math that is `＿`, a number with no value
+ * Whether the operand `tree` of `isblank()` is wholly blank (VALUES-2.5): a child that is missing, a math that is `＿`, a number with no value
  * because it is computed from a blank (`valueMissing`), an empty text or one
  * that is `＿`, or `＿` written. A math or text holding a blank part
  * (`x + ＿`, `x ＿ y`) is not blank, and a boolean never is.
@@ -447,9 +446,8 @@ export function evaluateLogic({
             }
         } else if (typeof logicTree === "number") {
             // A number where logic is wanted (`<boolean>not 1</boolean>`,
-            // `hide="1"`) is a type mix, a blank in its place (D47 decision
-            // 4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
-            // is not true (D88): `not 1` is `true`, `1 or true` `true`.
+            // `hide="1"`) is a type mix, a blank in its place (VALUES-1.4, `doenet-w0203` at load, `booleanNumberMixAtLoad.ts`), which
+            // is not true (VALUES-1.3): `not 1` is `true`, `1 or true` `true`.
             return 0;
         }
 
@@ -514,7 +512,7 @@ export function evaluateLogic({
 
     findTypes(operands);
 
-    // `isblank(x)`: whether `x` is wholly blank, never blank itself (D88).
+    // `isblank(x)`: whether `x` is wholly blank, never blank itself (VALUES-2.5).
     if (operator === "apply" && operands[0] === "isblank") {
         return operands.length === 2 &&
             operandIsBlank(operands[1], dependencyValues)
@@ -523,12 +521,12 @@ export function evaluateLogic({
     }
 
     // A blank equals nothing (VALUES-1.2), so a comparison with a blank operand is
-    // false (D88: logic over a blank is two-valued), and a negated relation
+    // false (VALUES-1.3: logic over a blank is two-valued), and a negated relation
     // (`≠`, `notin`, `notsubset`, `notsuperset`), the negation of its
-    // relation, is true (D88 item 9), unless blanks are matched
+    // relation, is true (VALUES-1.3), unless blanks are matched
     // (`matchBlanks`), when a blank equals a blank and is compared by value.
     // The answer, not the condition, keeps an answer with nothing entered
-    // from earning credit (`Award`, D88 item 2).
+    // from earning credit (`Award`, ANSWERS-1.9).
     if (
         COMPARISON_OPERATORS.has(operator) &&
         !dependencyValues.matchBlanks &&
@@ -838,7 +836,7 @@ export function evaluateLogic({
         }
 
         if (!dependencyValues.matchBlanks) {
-            // A blank part of a text (`x ＿ y`) equals nothing (VALUES-1.2, D88),
+            // A blank part of a text (`x ＿ y`) equals nothing (VALUES-1.2, VALUES-1.3),
             // not even a blank in another text: each operand's blanks are
             // made its own, so the rest of the text is still compared
             // (`matchPartial`) and `x ＿ y != hello` is true.

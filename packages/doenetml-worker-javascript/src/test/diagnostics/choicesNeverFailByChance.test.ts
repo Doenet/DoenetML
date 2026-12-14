@@ -33,7 +33,7 @@ async function load(doenetML: string) {
 }
 
 /**
- * A choice never fails by chance (CHOICES-2.4, D39): when the random draws find
+ * A choice never fails by chance (CHOICES-2.4): when the random draws find
  * no valid selection, the select draws among the valid ones exactly. Before,
  * each of these failed (`doenet-e0052`, `doenet-e0053`, `doenet-i0057`).
  */

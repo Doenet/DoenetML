@@ -241,7 +241,7 @@ describe("the code survives the whole trip through the component @group4", () =>
         async () => {
             // Two identical attribute names never reach the worker (the parser
             // folds them). One that differs in case is another attribute, as
-            // names are case-sensitive (D51): `NAME` is not `name`, so it is not
+            // names are case-sensitive (NAMES-1.1): `NAME` is not `name`, so it is not
             // a repeat of it.
             const { core } = await createTestCore({
                 doenetML: `<p name="a" NAME="b">Hello</p>`,

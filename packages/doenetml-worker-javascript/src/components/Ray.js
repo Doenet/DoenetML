@@ -30,7 +30,7 @@ export default class Ray extends GraphicalComponent {
     }
     static componentType = "ray";
 
-    // Missing while its endpoint, a point it goes through or its direction is a missing point (D40, VALUES-1.2;
+    // Missing while its endpoint, a point it goes through or its direction is a missing point (VALUES-2.3, VALUES-1.2;
     // `BaseComponent.missingWhenPointsMissing`).
     static missingWhenPointsMissing = ["endpoint", "through", "direction"];
     static styleOverrideCategories = ["line"];
@@ -946,7 +946,7 @@ export default class Ray extends GraphicalComponent {
                 let updateDirectionShadow = false;
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.direction,
                 )) {
@@ -1190,7 +1190,7 @@ export default class Ray extends GraphicalComponent {
                 let updateThroughShadow = false;
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.through,
                 )) {
@@ -1444,7 +1444,7 @@ export default class Ray extends GraphicalComponent {
                 let updateEndpointShadow = false;
 
                 // the first coordinate (of the first point) lands last, and wins
-                // when two reach one value (D65 decision 2)
+                // when two reach one value (INTERACTION-2.4)
                 for (let arrayKey of arrayKeysInFirstWriteOrder(
                     desiredStateVariableValues.endpoint,
                 )) {
@@ -1882,8 +1882,8 @@ export default class Ray extends GraphicalComponent {
         }
 
         // A whole ray dragged writes both. The endpoint is its first point,
-        // so its writes go last and win when the two reach one value (D65
-        // decision 2), as a line segment's first endpoint's do.
+        // so its writes go last and win when the two reach one value
+        // (INTERACTION-2.4), as a line segment's first endpoint's do.
         const updateInstructions = [
             ...throughInstructions,
             ...endpointInstructions,

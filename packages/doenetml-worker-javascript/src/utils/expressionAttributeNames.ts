@@ -54,7 +54,7 @@ export function expressionAttributeVariable(
  * `attribute`: its references, which the copy resolves from where it is,
  * and the text written to its nodes as it is now, as a copy of the
  * attribute component held its state. Without `withWrites`, as for a
- * `copy`, which carries no reader state (D33), it takes only what the
+ * `copy`, which carries no reader state (COPIES-1.1), it takes only what the
  * attribute was made with (`authoredWrites`): a copy with reader state
  * (`copyWithState`) is made with the writes it carried, and keeps what its
  * source was made with as `authoredWrites`, so that a `copy` of it starts

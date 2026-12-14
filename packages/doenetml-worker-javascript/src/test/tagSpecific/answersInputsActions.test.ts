@@ -433,61 +433,73 @@ describe(
     },
 );
 
-describe("An answer's label labels its one input (#1674, D66 decision 2) @group4", () => {
-    it.each([
-        ["mathInput", "<mathInput name='in'/><award>2</award>"],
-        ["mathInput, with no award", "<mathInput name='in'/>"],
-        ["textInput", "<textInput name='in'/><award>hello</award>"],
-        [
-            "choiceInput",
-            "<choiceInput name='in'><choice credit='1'>A</choice><choice>B</choice></choiceInput>",
-        ],
-    ])(
-        "a written %s takes the answer's label",
-        { tags: ["internal"] },
-        async (_, content) => {
+describe(
+    "An answer's label labels its one input (#1674, ANSWERS-1.7) @group4",
+    { tags: principle("ANSWERS-1.7") },
+    () => {
+        it.each([
+            ["mathInput", "<mathInput name='in'/><award>2</award>"],
+            ["mathInput, with no award", "<mathInput name='in'/>"],
+            ["textInput", "<textInput name='in'/><award>hello</award>"],
+            [
+                "choiceInput",
+                "<choiceInput name='in'><choice credit='1'>A</choice><choice>B</choice></choiceInput>",
+            ],
+        ])(
+            "a written %s takes the answer's label",
+            { tags: ["internal"] },
+            async (_, content) => {
+                const { core, resolvePathToNodeIdx } = await createTestCore({
+                    doenetML: `<answer name="a"><label>the label</label>${content}</answer>`,
+                });
+                const stateVariables = await core.returnAllStateVariables(
+                    false,
+                    true,
+                );
+                const input = stateVariables[await resolvePathToNodeIdx("in")];
+                expect(input.stateValues.label).toBe("the label");
+                expect(input.stateValues.labelFromParent).toBe(true);
+                expect(coded(core, /doenet-w0209/)).toEqual([]);
+            },
+        );
+
+        it("an input with a label of its own keeps it, with a warning", async () => {
             const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `<answer name="a"><label>the label</label>${content}</answer>`,
+                doenetML: `<answer name="a"><label>the label</label><mathInput name="in"><label>own</label></mathInput><award>2</award></answer>`,
             });
             const stateVariables = await core.returnAllStateVariables(
                 false,
                 true,
             );
-            const input = stateVariables[await resolvePathToNodeIdx("in")];
-            expect(input.stateValues.label).toBe("the label");
-            expect(input.stateValues.labelFromParent).toBe(true);
-            expect(coded(core, /doenet-w0209/)).toEqual([]);
-        },
-    );
-
-    it("an input with a label of its own keeps it, with a warning", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a"><label>the label</label><mathInput name="in"><label>own</label></mathInput><award>2</award></answer>`,
+            expect(
+                stateVariables[await resolvePathToNodeIdx("in")].stateValues
+                    .label,
+            ).toBe("own");
+            expect(coded(core, /doenet-w0209/)).toEqual([
+                "doenet-w0209: The `<mathInput>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
+            ]);
         });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("in")].stateValues.label,
-        ).toBe("own");
-        expect(coded(core, /doenet-w0209/)).toEqual([
-            "doenet-w0209: The `<mathInput>` in this `<answer>` has a `<label>` of its own, so the answer's `<label>` is not shown. Remove one of the two labels.",
-        ]);
-    });
 
-    it("with several inputs, a warning, and no input takes the label", async () => {
-        const { core, resolvePathToNodeIdx } = await createTestCore({
-            doenetML: `<answer name="a"><label>the label</label><mathInput name="in1"/><mathInput name="in2"/><award><when>$in1 = $in2</when></award></answer>`,
+        it("with several inputs, a warning, and no input takes the label", async () => {
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML: `<answer name="a"><label>the label</label><mathInput name="in1"/><mathInput name="in2"/><award><when>$in1 = $in2</when></award></answer>`,
+            });
+            const stateVariables = await core.returnAllStateVariables(
+                false,
+                true,
+            );
+            expect(
+                stateVariables[await resolvePathToNodeIdx("in1")].stateValues
+                    .label,
+            ).toBe("");
+            expect(coded(core, /doenet-w0209/)).toEqual([
+                "doenet-w0209: This `<answer>` has 2 inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
+            ]);
         });
-        const stateVariables = await core.returnAllStateVariables(false, true);
-        expect(
-            stateVariables[await resolvePathToNodeIdx("in1")].stateValues.label,
-        ).toBe("");
-        expect(coded(core, /doenet-w0209/)).toEqual([
-            "doenet-w0209: This `<answer>` has 2 inputs, so its `<label>` labels none of them; it is shown only beside the answer's own check-work button, if it has one. Give each input a `<label>` of its own.",
-        ]);
-    });
-});
+    },
+);
 
-describe("One submitLabel (#349, D66 decision 15) @group4", () => {
+describe("One submitLabel (#349) @group4", { tags: ["tier3"] }, () => {
     it("its default depends on showCorrectness, and an authored one is used either way", async () => {
         const { core, resolvePathToNodeIdx } = await createTestCore({
             doenetML: `<answer name="a1">x</answer>

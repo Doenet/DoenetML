@@ -4,7 +4,11 @@
  * `.wasm` is fetched from beside the worker script, as the Rust core's is (see
  * `../wasmLoading.ts`).
  */
-import init, { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+import init, {
+    Core,
+    __wbg_reset_state,
+    take_last_panic_message,
+} from "@doenet/cells-core/pkg/cells_wasm.js";
 import type { DastRoot } from "@doenet/parser";
 import { resolveWasmInput } from "../wasmLoading";
 import { CellsBridge } from "./bridge";
@@ -12,6 +16,15 @@ import { CellsBridge } from "./bridge";
 export const CELLS_WASM_FILE_NAME = "cells_wasm_bg.wasm";
 
 let memoryPromise: Promise<WebAssembly.Memory> | null = null;
+/** How many times the instance was reset (`resetCellsCore`): a core loaded
+ * under an earlier count belongs to a dropped instance. */
+let generation = 0;
+
+/** The current instance's count of resets; a session keeps the one its core
+ * was loaded under. */
+export function cellsCoreGeneration() {
+    return generation;
+}
 
 /** Instantiate the cells core's wasm, once; `wasm` overrides where it comes
  * from (the bytes, in a test). */
@@ -33,16 +46,90 @@ export function initCellsCore(
     return memoryPromise;
 }
 
+/**
+ * Drop the wasm instance after a trap and instantiate the module afresh, from
+ * the module already compiled. A trap aborts out of the instance with its
+ * borrows held and its stack pointer where the panic left it, so nothing
+ * loaded in it can be trusted again; every `Core` of the old instance is
+ * dropped with it, and must not be freed (its `free` would reach the new
+ * instance). The next load reads the new instance's memory.
+ */
+export function resetCellsCore() {
+    if (!memoryPromise) return;
+    __wbg_reset_state();
+    generation++;
+    // `init` answers with the current instance once there is one.
+    memoryPromise = init().then((output) => output.memory);
+}
+
+/**
+ * The message of the latest panic in the cells core, which the hook it
+ * installs at instantiation records, clearing it; `undefined` when none was
+ * recorded or the read fails. Guarded, because it only improves a message: a
+ * throw from it must not replace the error being reported.
+ */
+export function takeCellsPanicMessage(): string | undefined {
+    try {
+        return take_last_panic_message() ?? undefined;
+    } catch (e) {
+        console.error(e);
+        return undefined;
+    }
+}
+
+/** How a document loads (the wasm `Core` constructor's options). */
+export type CellsLoadOptions = {
+    /** The document seed, without a variant (0 by default). */
+    seed?: number;
+    /** The variant index requested, as the JavaScript core's
+     * `requestedVariantIndex` (ADR 0085); its seed replaces `seed`. */
+    variant?: number;
+    /** A state `save_state` wrote, which the load restores. */
+    state?: string;
+    /** The host's `maxNumAttempts` flag: a cap on every answer's
+     * submissions that only lowers a limit (#2498). */
+    maxNumAttempts?: number;
+    /** The host's `autoSubmit` flag: an answer submits as its response
+     * changes. */
+    autoSubmit?: boolean;
+    /** False to compute every prop of every component, as a debug dump
+     * reads them, not only those a renderer or a grader reads (true by
+     * default). */
+    prune?: boolean;
+    /** The words of the document's language, by `@doenet/i18n` message
+     * id (`CellsWords.core`); the core shows English without them. */
+    words?: Record<string, string>;
+};
+
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
     dast: DastRoot,
-    seed = 0,
+    {
+        seed = 0,
+        variant,
+        state,
+        maxNumAttempts,
+        autoSubmit,
+        prune,
+        words,
+    }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
     const start = performance.now();
     const bytes = new TextEncoder().encode(JSON.stringify(dast));
     const encoded = performance.now();
-    const core = new Core(bytes, seed);
+    const core = new Core(
+        bytes,
+        seed,
+        prune,
+        state,
+        variant,
+        maxNumAttempts,
+        autoSubmit,
+        words && Object.keys(words).length > 0
+            ? JSON.stringify(words)
+            : undefined,
+    );
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);
     bridge.loadTiming.encode = encoded - start;

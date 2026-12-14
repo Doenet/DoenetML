@@ -39,7 +39,7 @@ export function namesReachedThroughCopy(composite) {
  * The mark is the one an `<award referencesAreResponses>` gives a reference
  * it names (`Award.js`). In an award inside an extend (of the `<answer>` or
  * `<section>` holding it, or a bare `$s`; an award itself can't be extended,
- * D42), that reference is the shadow of a reference in the source award, and
+ * ANSWERS-2.2), that reference is the shadow of a reference in the source award, and
  * its replacements are copies of that reference's replacements, which have
  * no mark, so it is added here, both when the shadow first expands
  * (`CompositeExpander.ts`) and when its replacements are remade
@@ -240,7 +240,7 @@ export function postProcessCopy({
      * state from its unlinked source (`unlinkedCopySource`): a `<repeat>`
      * of one makes its iterations as written, with its own random choices,
      * where one of a `copyWithState` takes those of its source's
-     * iterations (`copyStateFromUnlinkedSource`, D33).
+     * iterations (`copyStateFromUnlinkedSource`, COPIES-1.2).
      */
     function markWithoutReaderState(component) {
         if (withoutReaderState) {
@@ -318,7 +318,7 @@ export function postProcessCopy({
 }
 
 /**
- * Whether the reference `component`, a `_copy`, names one thing (D37, rule
+ * Whether the reference `component`, a `_copy`, names one thing (VALUES-1.2, rule
  * 1): it has no referent, it has an index (`$s[2]`), or it names a
  * component, or a property of one, that is not a collection named as a
  * whole. A reference to a collection as a whole, a composite or a list (`$r`
@@ -405,7 +405,7 @@ export async function referenceNamesOneThing(
     ) {
         // Unless each of its items is a wrapper of several (an iteration of
         // a `<repeat>` holding several), which gives a blank of its own
-        // (`replacementFromProp`, D41 decision 3): a property after a
+        // (`replacementFromProp`, LISTS-2.4): a property after a
         // collection gives one blank per item, and nothing when it has none
         // (VALUES-1.2).
         const sources = await component.stateValues.replacementSources;
@@ -455,7 +455,7 @@ export async function referenceNamesOneThing(
  * needs every composite to make something (`compositesMustHaveAReplacement`,
  * a `<text>`, a `<math>` or a `<boolean>`), that names one thing
  * (`referenceNamesOneThing`). The blank it is given when it makes nothing is
- * missing (D37, #2487).
+ * missing (VALUES-1.2, #2487).
  */
 async function isReferenceToOneThingInParentNeedingIt(component, components) {
     if (
@@ -478,7 +478,7 @@ async function isReferenceToOneThingInParentNeedingIt(component, components) {
  * a parent whose composites stand in as maths (a `<math>`), the blank made
  * in its place stands for a list with no items, as a list component's does
  * (`ChildDependency.listMustHaveAnEntry`): `{$s, 7}` of an empty sort is
- * `{7}`, and `($s)` a blank with an info (D82). So the blank is marked with
+ * `{7}`, and `($s)` a blank with an info (LISTS-2.9). So the blank is marked with
  * where the collection is referenced, which the child dependency gives the
  * parent (`emptyList`). For a bare reference to the collection (`$s`,
  * `component` the `_copy`), as for a referenced list. (A collection written
@@ -854,7 +854,7 @@ export async function verifyReplacementsMatchSpecifiedType({
         }
 
         // A reference written as a tag whose source made nothing is missing
-        // (D37): a tag whose source is missing is missing, whatever it adds.
+        // (REFERENCES-1.1): a tag whose source is missing is missing, whatever it adds.
         // So is the filler of a bare reference with no referent (`$nothing`)
         // in a parent that needs it to make something (a `<text>`), which is
         // a blank there, as `<text extend="$nothing"/>` is, and of any other
@@ -1022,7 +1022,7 @@ export async function verifyReplacementsMatchSpecifiedType({
 
                     if (stateVarObj) {
                         // For one entry, missing only while it holds no value
-                        // (`missingWhileEntryEmpty`, D37, #2487): it holds
+                        // (`missingWhileEntryEmpty`, VALUES-1.2, #2487): it holds
                         // what the array entry holds once it has one, and a
                         // write reaches the entry, so it is not missing for
                         // good, as a tag made with nothing to read is. A copy
@@ -1204,15 +1204,15 @@ function takeWrittenContextAttributes({ wrapper, wrapped }) {
 /**
  * Makes `wrapper`, a new component of the type an `extend` or `copy` was
  * written as, hold `wrapped`, the replacement made from its source, so that
- * its value is the source's converted to that type (D26, REFERENCES-2.2). Most types
+ * its value is the source's converted to that type (REFERENCES-2.2). Most types
  * read a child of another value type as their own (a `<point>` a math
  * tuple, a `<text>` a math). A boolean is `1` or `0` as a number or a math:
  * a `<number>` reads a boolean child so with `convertBoolean`, and a
  * `<math>` reads it through such a number, which writes `1` or `0` back as
  * `true` or `false` (that is done only where the author asked, with
- * `<number convertBoolean>`; a type change from a boolean is an error, D47).
- * An `<angle>` is its measure, a math (D69 decision 3): one made from a value
- * takes it as its `radians` (D66 decision 17), and a value made from an angle
+ * `<number convertBoolean>`; a type change from a boolean is an error, REFERENCES-2.2).
+ * An `<angle>` is its measure, a math (REFERENCES-2.2): one made from a value
+ * takes it as its `radians` (REFERENCES-2.2), and a value made from an angle
  * reads it through a `<math>`. A component that is missing makes `wrapper`
  * missing.
  */
@@ -1233,7 +1233,7 @@ function wrapAsWrittenType({
         (wrapped.doenetAttributes?.missing ||
             wrapped.componentType === "_missing")
     ) {
-        // A tag made from what is missing is missing (D37): the component a
+        // A tag made from what is missing is missing (VALUES-1.2): the component a
         // composite holds, missing while its value does not convert (a
         // `<point extend="$cc[1]"/>` while that is no tuple), is missing as
         // the vector it is extended as.
@@ -1244,13 +1244,13 @@ function wrapAsWrittenType({
         wrapper.children = [];
         return { nComponents };
     }
-    // Missing while what it holds is (D37): `<math extend="$n"/>` of
+    // Missing while what it holds is (REFERENCES-1.1): `<math extend="$n"/>` of
     // `<number name="n">$l[$i]</number>` while the index names nothing.
     wrapper.doenetAttributes = {
         ...wrapper.doenetAttributes,
         missingWhenContentMissing: true,
     };
-    // Fixed when what it is made from is (D7, `utils/contextAttribute.js`):
+    // Fixed when what it is made from is (INHERITANCE-1.6, `utils/contextAttribute.js`):
     // the wrapper is a linked reference to the source as much as the
     // component it wraps is. A list it is made from (a one-pick
     // `<selectFromSequence>`) is fixed as its entries are (`entriesFixed`),
@@ -1287,7 +1287,7 @@ function wrapAsWrittenType({
         )
     ) {
         // An angle made from a math, a number or a text is that measure in
-        // radians (D66 decision 17), as `<angle>…</angle>` takes its content
+        // radians (REFERENCES-2.2), as `<angle>…</angle>` takes its content
         // (`Angle.js`'s sugar).
         wrapper.attributes.radians = {
             type: "component",
@@ -1311,8 +1311,7 @@ function wrapAsWrittenType({
         isOfType(wrapped.componentType, "angle") &&
         !isOfType(wrapper.componentType, "math")
     ) {
-        // A value made from an angle reads its measure, a math (D69
-        // decision 3), which a `<text>` doesn't take from an angle itself.
+        // A value made from an angle reads its measure, a math (REFERENCES-2.2), which a `<text>` doesn't take from an angle itself.
         wrapper.children = [
             {
                 type: "serialized",
