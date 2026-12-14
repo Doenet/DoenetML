@@ -138,3 +138,22 @@ describe("the words of the document's language", () => {
         expect(words.core["section-name.section"]).toBe("Sekcio");
     });
 });
+
+describe("the cells worker's size", () => {
+    it("takes nothing at run time from @doenet/i18n's index", () => {
+        // The index re-exports the locale loaders, whose dynamic imports
+        // reach every locale; the cells worker's single-file build inlined
+        // them all, 23 MB. The worker's catalogs come from the host
+        // (`LocaleData.resources`), so it takes `@doenet/i18n/worker`.
+        const dir = __dirname;
+        const offenders = fs
+            .readdirSync(dir)
+            .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+            .filter((f) =>
+                /^import\s+(?!type\b)[^;]*from\s+"@doenet\/i18n"/m.test(
+                    fs.readFileSync(path.join(dir, f), "utf-8"),
+                ),
+            );
+        expect(offenders).toEqual([]);
+    });
+});
