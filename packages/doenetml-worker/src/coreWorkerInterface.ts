@@ -31,8 +31,8 @@ export type CoreAction = {
 /**
  * What a document is initialized with, before `returnDast`: the flags, the
  * locale's catalogs, and the attempt it is: the activity and document, the
- * attempt number and the variant requested. A core that has no use for one
- * ignores it.
+ * attempt number, the variant requested and the state saved from it. A core
+ * that has no use for one ignores it.
  */
 export type CoreInitializeOptions = {
     flags: Record<string, unknown>;
@@ -41,6 +41,10 @@ export type CoreInitializeOptions = {
     docId?: string;
     attemptNumber?: number;
     requestedVariantIndex?: number;
+    /** The state the attempt saved, which the load restores. The cells
+     * core takes the JSON its `save_state` wrote; the JavaScript worker
+     * takes its state through `generateJavascriptDast` instead. */
+    initialState?: string;
 };
 
 export interface DoenetCoreWorker {

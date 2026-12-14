@@ -46,22 +46,22 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._cells.setSource(args.dast));
     }
 
-    /** The cells core takes no flags or locale yet. */
-    setFlags(_args: { flags: Record<string, unknown> }) {
-        return this._run(() => {});
+    /**
+     * The variant to load as and the state to restore. The cells core takes
+     * no flags or locale yet; the activity, document and attempt number
+     * name the state a later save reports.
+     */
+    initialize({ requestedVariantIndex, initialState }: CoreInitializeOptions) {
+        return this._run(() =>
+            this._cells.initialize({
+                variant: requestedVariantIndex,
+                state: initialState,
+            }),
+        );
     }
 
-    setLocaleData(_args: unknown) {
-        return this._run(() => {});
-    }
-
-    /** The cells core takes neither flags nor an attempt yet. */
-    initialize(_options: CoreInitializeOptions) {
-        return this._run(() => {});
-    }
-
-    returnDast(_args?: { variantIndex?: number }) {
-        return this._run(() => this._cells.load());
+    returnDast(args?: { variantIndex?: number }) {
+        return this._run(() => this._cells.load(args?.variantIndex));
     }
 
     dispatchAction(action: CoreAction): Promise<ActionResponse> {

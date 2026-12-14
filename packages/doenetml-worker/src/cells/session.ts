@@ -12,6 +12,7 @@ import type {
 } from "@doenet/doenetml-worker-rust";
 import type { CellsBridge, RendererAction } from "./bridge";
 import {
+    type CellsLoadOptions,
     cellsCoreGeneration,
     loadCellsDocument,
     resetCellsCore,
@@ -46,6 +47,16 @@ function supersedingKey(action: RendererAction): string | null {
     return `${action.componentIdx}:${action.actionName}:${parts.join(";")}`;
 }
 
+/** The variant a document loaded as (`Core.variant_json`). */
+export type CellsVariant = {
+    index: number;
+    name: string;
+    seed: string;
+    allPossibleVariants: string[];
+    allVariantNames: string[];
+    uniqueIndex: number | null;
+};
+
 export class CellsSession {
     _dast: DastRoot | undefined = undefined;
     bridge: CellsBridge | undefined = undefined;
@@ -54,21 +65,37 @@ export class CellsSession {
     _tickets = 0;
     /** The instance the loaded core belongs to (`cellsCoreGeneration`). */
     _generation = -1;
+    /** What `initialize` asked of every load: the variant and the state. */
+    _load: Omit<CellsLoadOptions, "seed"> = {};
+
+    /**
+     * Load as variant `variant` (ADR 0085) and restore `state`, a state
+     * `saveState` returned, from the next load on. Without a variant, the
+     * document loads at seed 0, as it did before there were variants.
+     */
+    initialize(options: { variant?: number; state?: string }) {
+        this._load = { ...options };
+    }
 
     setSource(dast: DastRoot) {
         this.free();
         this._dast = dast;
     }
 
-    /** Load the document and return its flat DAST. */
-    async load() {
+    /** Load the document and return its flat DAST; `variantIndex`
+     * overrides the variant `initialize` asked for. */
+    async load(variantIndex?: number) {
         if (!this._dast) {
             throw Error("Cannot return dast before setting source and flags");
         }
         this.free();
         const dast = this._dast;
+        const options: CellsLoadOptions = {
+            ...this._load,
+            variant: variantIndex ?? this._load.variant,
+        };
         return this._recovering(async () => {
-            const bridge = await loadCellsDocument(dast);
+            const bridge = await loadCellsDocument(dast, options);
             this.bridge = bridge;
             this._generation = cellsCoreGeneration();
             return bridge.flatDast();
@@ -186,6 +213,22 @@ export class CellsSession {
             unresolvedPath: nodeIdx === -1 ? path : null,
             originalPath: path,
         };
+    }
+
+    /** The loaded document's state, which `initialize` restores in a
+     * later load: every essential cell that differs from its default. */
+    saveState(): string | undefined {
+        const bridge = this.bridge;
+        if (!bridge) return undefined;
+        return this._recovering(() => bridge.core.save_state());
+    }
+
+    /** The variant the document loaded as (ADR 0085), `null` for a load
+     * at a seed. */
+    variant(): CellsVariant | null {
+        const bridge = this.bridge;
+        if (!bridge) return null;
+        return this._recovering(() => JSON.parse(bridge.core.variant_json()));
     }
 
     submitAllAnswers(): ActionResponse | undefined {

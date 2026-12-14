@@ -77,16 +77,27 @@ export function takeCellsPanicMessage(): string | undefined {
     }
 }
 
+/** How a document loads (the wasm `Core` constructor's options). */
+export type CellsLoadOptions = {
+    /** The document seed, without a variant (0 by default). */
+    seed?: number;
+    /** The variant index requested, as the JavaScript core's
+     * `requestedVariantIndex` (ADR 0085); its seed replaces `seed`. */
+    variant?: number;
+    /** A state `save_state` wrote, which the load restores. */
+    state?: string;
+};
+
 /** Load a document's normalized DAST into a new cells core, behind a bridge. */
 export async function loadCellsDocument(
     dast: DastRoot,
-    seed = 0,
+    { seed = 0, variant, state }: CellsLoadOptions = {},
 ): Promise<CellsBridge> {
     const memory = await initCellsCore();
     const start = performance.now();
     const bytes = new TextEncoder().encode(JSON.stringify(dast));
     const encoded = performance.now();
-    const core = new Core(bytes, seed);
+    const core = new Core(bytes, seed, undefined, state, variant);
     const loaded = performance.now();
     const bridge = new CellsBridge(core, memory);
     bridge.loadTiming.encode = encoded - start;
