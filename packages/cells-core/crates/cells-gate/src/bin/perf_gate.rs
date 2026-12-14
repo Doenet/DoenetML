@@ -329,12 +329,24 @@ const COUNT_FIELDS: &[&str] = &[
     "tick_bytes",
 ];
 
-/// The cases to run: every case, or those `PERF_GATE_CASES` names
-/// (`refs-10000,depth-1000`), to profile one.
+/// The cases to time: every case, or those `PERF_GATE_CASES` names
+/// (`refs-10000,depth-1000`), to profile one. A name that is no case's
+/// stops the run. The counts always run every case: a case run first
+/// counts the core's one-time setup too, so a case run alone counts more
+/// than it does in `perf-gate-counts.json`.
 fn selected_cases() -> impl Iterator<Item = &'static (&'static str, usize)> {
     let only: Option<Vec<String>> = std::env::var("PERF_GATE_CASES")
         .ok()
         .map(|v| v.split(',').map(String::from).collect());
+    for name in only.iter().flatten() {
+        if !CASES.iter().any(|c| key(c.0, c.1) == *name) {
+            let all: Vec<String> = CASES.iter().map(|c| key(c.0, c.1)).collect();
+            panic!(
+                "PERF_GATE_CASES: no case {name:?}; the cases are {}",
+                all.join(",")
+            );
+        }
+    }
     CASES
         .iter()
         .filter(move |c| only.as_ref().is_none_or(|o| o.contains(&key(c.0, c.1))))
@@ -343,7 +355,7 @@ fn selected_cases() -> impl Iterator<Item = &'static (&'static str, usize)> {
 /// The counts of every case.
 fn all_counts() -> Value {
     let mut cases = serde_json::Map::new();
-    for &(name, n) in selected_cases() {
+    for &(name, n) in CASES {
         cases.insert(key(name, n), counts(name, n));
     }
     json!({ "cases": cases })
@@ -382,6 +394,11 @@ fn check_counts(now: &Value, base: &Value) {
 /// `--compare`: the change's timing runs against the merge base's, the
 /// fixed budgets, and the scaling.
 fn compare(base: &[Value], change: &[Value], budgets: &Value, counts: &Value) {
+    // The scaling and the budgets read cases by name.
+    assert!(
+        std::env::var_os("PERF_GATE_CASES").is_none(),
+        "--compare reads every case: unset PERF_GATE_CASES"
+    );
     let med = |runs: &[Value], k: &str, f: &str| {
         median(runs.iter().map(|r| r[k][f].as_f64().unwrap()).collect())
     };
