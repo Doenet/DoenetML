@@ -356,8 +356,9 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * Send every event the document records to `send`, as the viewer's
      * `sendEvent` (a `Comlink.proxy` from the main thread): an
-     * `interacted` for a point dragged, a `submitted` for each answer
-     * submitted (by its button, a check work or `autoSubmit`), in the
+     * `interacted` for each move of a point, a `submitted` for each answer
+     * submitted (by its button, a check work, `autoSubmit` or
+     * `submitAllAnswers`), a `viewed` for a solution opened, in the
      * current core's payload. None under `allowSaveEvents` false, nor for
      * what a read-only document refused.
      */

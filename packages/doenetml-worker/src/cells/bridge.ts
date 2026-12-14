@@ -584,7 +584,7 @@ export class CellsBridge {
         } else {
             this.table.sync();
             this._before = before;
-            // The elements a failure's box goes in or leaves.
+            // The elements a failure's error box goes in or leaves.
             const affected = new Set<number>(shownAt);
             for (const cell of changed) {
                 for (const id of this._readers.get(cell) ?? []) {
@@ -605,14 +605,14 @@ export class CellsBridge {
     }
 
     /** The last tick's failed rebuild, as a diagnostic, and the component
-     * its box follows: the input whose change was refused. Null when the
+     * its error box follows: the input whose change was refused. Null when the
      * last tick's rebuild did not fail. */
     rebuildFailure: { diagnostic: Diagnostic; at: number } | null = null;
 
     /**
      * Record the tick's failed rebuild, `d` (null when its rebuild did not
      * fail), and return the elements whose children change: those holding
-     * the box it adds and the box it takes away.
+     * the error box it adds and the one it takes away.
      */
     _setRebuildFailure(d: Diagnostic | null): number[] {
         const owners: number[] = [];
@@ -899,7 +899,7 @@ export class CellsBridge {
         this._pushRebuildFailure(child.component, out);
     }
 
-    /** The box of the last tick's failed rebuild, after the input whose
+    /** The error box of the last tick's failed rebuild, after the input whose
      * change it refused: a warning when the change asked for more than the
      * core builds, an error otherwise (#3042). */
     _pushRebuildFailure(at: number, out: FlatDastElementContent[]) {

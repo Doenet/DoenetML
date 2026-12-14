@@ -83,7 +83,8 @@ export class CellsSession {
     _tickets = 0;
     /** The instance the loaded core belongs to (`cellsCoreGeneration`). */
     _generation = -1;
-    /** What `initialize` asked of every load: the variant and the state. */
+    /** What `initialize` asked of every load: the variant, the state and
+     * the core's host flags (`maxNumAttempts`, `autoSubmit`). */
     _load: Omit<CellsLoadOptions, "seed"> = {};
     /** The host's `readOnly` flag, set on every load. */
     _readOnly = false;
@@ -386,7 +387,10 @@ export class CellsSession {
      * `generatedVariantInfo` (`null` at a seed, or where the core does not
      * report a component's picks yet); and how many of each type of
      * component the document holds at its top level
-     * (`baseComponentCounts`).
+     * (`baseComponentCounts`), by the cells core's types: a `<problem>` or
+     * a `<part>` counts as a `section`, a `<feedback>` as a
+     * `conditionalContent` and a copy as what it copies, where the
+     * JavaScript worker counts `problem`, `part`, `feedback` and `_ref`.
      */
     variantInfo(): CellsVariantInfo | null {
         const bridge = this.bridge;
