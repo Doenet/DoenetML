@@ -115,6 +115,31 @@ fn a_count_a_student_sets_past_the_budget_is_refused() {
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
 
+// A count a follow-up sets (an `<updateValue triggerWhen>`) is refused as
+// a student's is, and its tick says where, as its own would (#3042).
+#[test]
+fn a_count_a_follow_up_sets_past_the_budget_is_refused_at_the_input() {
+    let mut doc = load(
+        r#"<booleanInput name="go"/>
+<numberInput name="n" value="2"><label>n</label></numberInput>
+<repeatForSequence name="a" length="$n" maxNumber="1e9">
+  <repeatForSequence name="b" length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+</repeatForSequence>
+<updateValue target="$n" newValue="3000" type="number" triggerWhen="$go"/>"#,
+    )
+    .unwrap();
+    let tick = set(&mut doc, "go", "value", 1.0);
+    assert!(
+        tick.rebuild_error.is_some(),
+        "the follow-up's rebuild is refused"
+    );
+    let failure = tick.rebuild_failure.expect("a diagnostic");
+    assert_eq!(failure.code, "cells-too-large");
+    let n = doc.resolve_path("n").unwrap();
+    assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));
+    assert_eq!(v(&doc, "n", "value"), 2.0, "the write is dropped");
+}
+
 // Counting a selection's variants stops once the count is out of range,
 // not after a billion factors.
 #[test]

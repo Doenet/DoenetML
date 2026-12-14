@@ -118,6 +118,22 @@ fn the_cap_holds_on_section_wide_check_work_and_nowhere_else() {
     assert_eq!(v(&doc, "d", "maxNumAttempts"), 1.0);
 }
 
+/// Whether a container has section-wide check work may come from a
+/// reference: the cap holds while it has, and its own limit otherwise.
+#[test]
+fn the_cap_follows_section_wide_check_work_a_reference_turns_on() {
+    let source = r#"<booleanInput name="w"/>
+        <problem name="s" sectionWideCheckWork="$w" maxNumAttempts="3">
+            <booleanInput name="b"/><answer name="a"><award><when>$b</when></award></answer>
+        </problem>"#;
+    let mut doc = capped(source, Some(1.0));
+    assert_eq!(v(&doc, "s", "maxNumAttempts"), 3.0);
+    set(&mut doc, "w", "value", 1.0);
+    assert_eq!(v(&doc, "s", "maxNumAttempts"), 1.0);
+    set(&mut doc, "w", "value", 0.0);
+    assert_eq!(v(&doc, "s", "maxNumAttempts"), 3.0);
+}
+
 #[test]
 fn auto_submit_submits_an_answer_as_its_response_changes() {
     let source = answer("");
@@ -185,4 +201,33 @@ fn auto_submit_submits_an_answer_once_when_a_follow_up_changes_it() {
     assert_eq!(v(&doc, "a1", "numSubmissions"), 1.0);
     assert_eq!(v(&doc, "a2", "numSubmissions"), 1.0);
     assert_eq!(v(&doc, "a2", "creditAchieved"), 1.0);
+}
+
+/// A submission whose follow-up asks for more than the core builds is
+/// refused, and the tick that submitted it says where, as the
+/// submission's own tick would (#3042).
+#[test]
+fn auto_submit_reports_a_failed_rebuild_of_its_submission() {
+    let source = r#"<booleanInput name="b"/>
+        <numberInput name="n" value="2"><label>n</label></numberInput>
+        <repeatForSequence length="$n" maxNumber="1e9">
+          <repeatForSequence length="$n" maxNumber="1e9"><number>1</number></repeatForSequence>
+        </repeatForSequence>
+        <answer name="a"><award><when>$b</when></award></answer>
+        <updateValue target="$n" newValue="3000" type="number" triggerWhen="$a.creditAchieved=1"/>"#;
+    let mut doc = load_with(
+        source,
+        LoadOptions {
+            auto_submit: true,
+            ..Default::default()
+        },
+    );
+    let tick = set(&mut doc, "b", "value", 1.0);
+    assert_eq!(v(&doc, "a", "numSubmissions"), 1.0);
+    assert!(tick.rebuild_error.is_some());
+    let failure = tick.rebuild_failure.expect("a diagnostic");
+    assert_eq!(failure.code, "cells-too-large");
+    let n = doc.resolve_path("n").unwrap();
+    assert_eq!(failure.node, Some(doc.components.dast_node[n.index()]));
+    assert_eq!(v(&doc, "n", "value"), 2.0);
 }
