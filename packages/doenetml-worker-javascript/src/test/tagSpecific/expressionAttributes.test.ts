@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 import {
     moveLine,
@@ -1084,10 +1085,11 @@ describe("Lists held by what searches for them @group4", () => {
                         ),
                     });
                     diagnostics.push(
-                        core
-                            .core!.diagnostics.filter(
-                                (d: any) => d.type !== "accessibility",
-                            )
+                        besideTypedListTagDeprecations(
+                            core.core!.diagnostics as any[],
+                            doenetML,
+                        )
+                            .filter((d: any) => d.type !== "accessibility")
                             .map((d: any) => `${d.type} ${d.code}`),
                     );
                 }

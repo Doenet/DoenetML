@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 
 const Mock = vi.fn();
 vi.stubGlobal("postMessage", Mock);
@@ -37,7 +40,11 @@ describe("list type diagnostics @group3", async () => {
         async function typeOf(name: string) {
             return (await component(name)).componentType;
         }
-        const diagnostics = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = getDiagnosticsBesideTypedListTagDeprecations(
+            core,
+            doenetML,
+        );
         return { component, textOf, typeOf, diagnostics };
     }
 
@@ -203,8 +210,9 @@ describe("list type diagnostics @group3", async () => {
             ["choiceInput", "list"],
             ["mathInput", "list"],
             ["textInput", "list"],
-            ["mathInput", "mathList"],
-            ["slider", "numberList"],
+            // a typed list tag is a `<list>`
+            ["mathInput", "list"],
+            ["slider", "list"],
             ["mathInput", "sort"],
             ["textInput", "shuffle"],
             ["booleanInput", "list"],

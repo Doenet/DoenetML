@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -18,10 +19,12 @@ describe("one description of a collection at load @group4", () => {
             doenetML,
         });
         const stateVariables = await core.returnAllStateVariables(false, true);
-        const diagnostics = core
-            .core!.diagnostics.filter(
-                (d: any) => d.type === "error" || d.type === "warning",
-            )
+        // the deprecation of each typed list tag written is checked apart
+        const diagnostics = besideTypedListTagDeprecations(
+            core.core!.diagnostics as any[],
+            doenetML,
+        )
+            .filter((d: any) => d.type === "error" || d.type === "warning")
             .map((d: any) => d.code);
         const textOf = async (name: string) =>
             stateVariables[await resolvePathToNodeIdx(name)].stateValues.text;

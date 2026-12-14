@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -37,7 +40,11 @@ describe("an empty <list> takes the type of the list it is in @group3", async ()
             component,
             textOf,
             typeOf,
-            diagnostics: getDiagnosticsByType(core),
+            // the deprecation of each typed list tag written is checked apart
+            diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            ),
         };
     }
 

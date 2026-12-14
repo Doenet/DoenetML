@@ -103,7 +103,7 @@ describe("Point and vector lists as list components @group4", async () => {
     <pointList name="pl2">$pl (7,8)</pointList>
     <p name="ppl2">$pl2</p>
     <p name="pentry">$pl[2] $pl[2].x $pl[3].y</p>
-    <p name="pprops">$pl.x; <repeat for="$pl" valueName="ev">$ev.xs</repeat>; $pl.numPoints; $pl2.numPoints</p>
+    <p name="pprops">$pl.x; <repeat for="$pl" valueName="ev">$ev.xs</repeat>; $pl.numItems; $pl2.numItems</p>
     <p name="pcoords">$pl[1].coords</p>
     <pointList name="same">(1,2) (3,4) (5,6)</pointList>
     <pointList name="shorter">(1,2) (3,4)</pointList>
@@ -739,7 +739,7 @@ describe("Point and vector lists as list components @group4", async () => {
     </graph>
     <p name="ppl">$pl</p>
     <p name="pA">$A</p>
-    <p name="pcount">$pl.numPoints</p>
+    <p name="pcount">$pl.numItems</p>
     `,
             });
 

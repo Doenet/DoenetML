@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import {
     movePoint,
     submitAnswer,
@@ -37,10 +38,11 @@ describe("An index after a property @group4", async () => {
         }
         /** Every diagnostic but accessibility ones, as level and code */
         function diagnostics() {
-            return core
-                .core!.diagnostics.filter(
-                    (d: any) => d.type !== "accessibility",
-                )
+            return besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter((d: any) => d.type !== "accessibility")
                 .map((d: any) => `${d.type} ${d.code} ${d.args?.reference}`);
         }
         return { core, resolvePathToNodeIdx, scoreState, text, diagnostics };

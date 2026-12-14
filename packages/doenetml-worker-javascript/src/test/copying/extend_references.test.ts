@@ -19,7 +19,7 @@ import {
 import me from "math-expressions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
 import {
-    besideTypedListTagDeprecations,
+    getDiagnosticsBesideTypedListTagDeprecations,
     getDiagnosticsByType,
 } from "../utils/diagnostics";
 import { typeAsPresented } from "../utils/list-entries";
@@ -6952,13 +6952,10 @@ describe("Extend and references tests @group2", async () => {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
                 // the deprecation of each typed list tag written is checked apart
-                diagnostics: ((all) => ({
-                    ...all,
-                    warnings: besideTypedListTagDeprecations(
-                        all.warnings,
-                        doenetML,
-                    ),
-                }))(getDiagnosticsByType(core)),
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 
@@ -7371,13 +7368,10 @@ describe("Extend and references tests @group2", async () => {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
                 // the deprecation of each typed list tag written is checked apart
-                diagnostics: ((all) => ({
-                    ...all,
-                    warnings: besideTypedListTagDeprecations(
-                        all.warnings,
-                        doenetML,
-                    ),
-                }))(getDiagnosticsByType(core)),
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 
@@ -7582,13 +7576,10 @@ describe("Extend and references tests @group2", async () => {
                 text: stateVariables[await resolvePathToNodeIdx(path)]
                     .stateValues.text,
                 // the deprecation of each typed list tag written is checked apart
-                diagnostics: ((all) => ({
-                    ...all,
-                    warnings: besideTypedListTagDeprecations(
-                        all.warnings,
-                        doenetML,
-                    ),
-                }))(getDiagnosticsByType(core)),
+                diagnostics: getDiagnosticsBesideTypedListTagDeprecations(
+                    core,
+                    doenetML,
+                ),
             };
         }
 

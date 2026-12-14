@@ -70,3 +70,29 @@ export function besideTypedListTagDeprecations<T extends { code?: string }>(
     ).eqls(typedListTagDeprecations(doenetML));
     return records.filter((record) => record.code !== "doenet-w0267");
 }
+
+/**
+ * `getDiagnosticsByType`, but its `warnings` checked and returned by
+ * `besideTypedListTagDeprecations`: as live as `getDiagnosticsByType`, for a
+ * test about other diagnostics, in a document that writes typed list tags.
+ */
+export function getDiagnosticsBesideTypedListTagDeprecations(
+    core: any,
+    doenetML: string,
+): DiagnosticsByType {
+    const all = getDiagnosticsByType(core);
+    return {
+        get errors() {
+            return all.errors;
+        },
+        get warnings() {
+            return besideTypedListTagDeprecations(all.warnings, doenetML);
+        },
+        get infos() {
+            return all.infos;
+        },
+        get accessibility() {
+            return all.accessibility;
+        },
+    };
+}

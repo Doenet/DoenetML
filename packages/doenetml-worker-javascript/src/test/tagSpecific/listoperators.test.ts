@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { updateMathInputValue } from "../utils/actions";
 import { PublicDoenetMLCore } from "../../CoreWorker";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    getDiagnosticsBesideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { principle } from "../principles/principle";
 
 const Mock = vi.fn();
@@ -359,7 +362,10 @@ describe("List operator tag tests @group4", async () => {
         async function messagesFor(doenetML: string) {
             const { core } = await createTestCore({ doenetML });
             await core.returnAllStateVariables(false, true);
-            const d = getDiagnosticsByType(core);
+            const d = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             return {
                 warnings: d.warnings.map((w) => w.message),
                 infos: d.infos.map((i) => i.message),
@@ -407,12 +413,13 @@ describe("List operator tag tests @group4", async () => {
             // The diagnostics queue is append-only, so anything raised while a
             // value is being typed would stay behind on a document that ends up
             // perfectly correct — one entry per keystroke that missed.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+            const doenetML = `
     <numberList name="nl">10 20 30</numberList>
     <mathInput name="mi" prefill="1" />
     <p name="p"><indexOf target="$mi">$nl</indexOf></p>
-    `,
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
             for (const latex of ["2", "20", "3", "30"]) {
                 await updateMathInputValue({
@@ -430,7 +437,10 @@ describe("List operator tag tests @group4", async () => {
                 text: "3",
             });
 
-            const d = getDiagnosticsByType(core);
+            const d = getDiagnosticsBesideTypedListTagDeprecations(
+                core,
+                doenetML,
+            );
             expect(d.warnings.map((w) => w.message)).eqls([]);
             expect(d.infos.map((i) => i.message)).eqls([]);
         });

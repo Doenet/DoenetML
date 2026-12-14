@@ -1,5 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { movePoint, movePolygon, updateMathInputValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 import { PublicDoenetMLCore as RustCore } from "lib-doenetml-worker";
@@ -69,10 +70,12 @@ describe("Deep property chains @group4", async () => {
         }
         /** Every diagnostic but accessibility ones, as code and message */
         function diagnostics() {
-            return core
-                .core!.diagnostics.filter(
-                    (d: any) => d.type !== "accessibility",
-                )
+            // the deprecation of each typed list tag written is checked apart
+            return besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter((d: any) => d.type !== "accessibility")
                 .map((d: any) => `${d.type} ${d.code}: ${d.message}`);
         }
         async function type(name: string, latex: string) {

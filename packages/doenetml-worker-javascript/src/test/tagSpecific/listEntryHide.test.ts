@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -922,11 +925,12 @@ describe("Hidden content nested inside a list @group4", async () => {
         async () => {
             // The entry's own properties are read on the list (#2480); one it
             // does not have is not, and is reported as for any referent.
-            const { core, resolvePathToNodeIdx } = await createTestCore({
-                doenetML: `
+            const doenetML = `
     <p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p>
     <p name="p">[$s[1].bogus][$s[1].hide]</p>
-    `,
+    `;
+            const { core, resolvePathToNodeIdx } = await createTestCore({
+                doenetML,
             });
             const stateVariables = await core.returnAllStateVariables(
                 false,
@@ -937,7 +941,10 @@ describe("Hidden content nested inside a list @group4", async () => {
                     .text,
             ).eq("[＿][false]");
             expect(
-                getDiagnosticsByType(core).warnings.map((w) => w.message),
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ).map((w) => w.message),
             ).eqls(["No referent found for reference: `$s[1].bogus`"]);
         },
     );

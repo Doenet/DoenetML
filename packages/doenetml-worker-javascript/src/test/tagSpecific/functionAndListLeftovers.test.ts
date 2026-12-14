@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
+import { besideTypedListTagDeprecations } from "../utils/diagnostics";
 import { movePoint, updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -33,16 +34,20 @@ describe("Functions, lists and their leftovers @group4", async () => {
         }
         /** The diagnostics with `code`, as level and message */
         function diagnostics(code: string) {
-            return core
-                .core!.diagnostics.filter((d: any) => d.code === code)
+            return besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter((d: any) => d.code === code)
                 .map((d: any) => `${d.type}: ${d.message}`);
         }
         /** The codes of every diagnostic but accessibility ones */
         function codes() {
-            return core
-                .core!.diagnostics.filter(
-                    (d: any) => d.type !== "accessibility",
-                )
+            return besideTypedListTagDeprecations(
+                core.core!.diagnostics as any[],
+                doenetML,
+            )
+                .filter((d: any) => d.type !== "accessibility")
                 .map((d: any) => d.code);
         }
         async function type(name: string, latex: string) {
@@ -765,14 +770,15 @@ describe("Functions, lists and their leftovers @group4", async () => {
             "`$v.xs` is a list of maths: `$$f($v.xs)` gives a function its entries, a mathList extends it, and `$v.xs[2]` is one (PROPERTIES-1.1, LISTS-2.3)",
             { tags: [...principle("PROPERTIES-1.1", "LISTS-2.3"), "internal"] },
             async () => {
-                const { core, text, sv, codes } = await load(`
+                const doenetML = `
     ${F2}
     <vector name="v" head="(5,7)" tail="(1,2)"/>
     <math name="a">$$f($v.xs)</math>
     <mathList name="ml" extend="$v.xs"/>
     <math name="second">$v.xs[2]</math>
     <math name="d" extend="$v.xs[1]" displayDigits="2"/>
-    `);
+    `;
+                const { core, text, sv, codes } = await load(doenetML);
                 expect(await text("a")).eq("9");
                 expect((await sv("ml")).maths.map((m: any) => m.tree)).toEqual([
                     4, 5,
@@ -780,7 +786,13 @@ describe("Functions, lists and their leftovers @group4", async () => {
                 expect(await text("second")).eq("5");
                 expect(await text("d")).eq("4");
                 expect(codes()).toEqual([]);
-                expect(core.core!.diagnostics).toHaveLength(0);
+                // the deprecation of the typed list tag is checked apart
+                expect(
+                    besideTypedListTagDeprecations(
+                        core.core!.diagnostics as any[],
+                        doenetML,
+                    ),
+                ).toHaveLength(0);
             },
         );
 
