@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue } from "../utils/actions";
 import { createComponentInfoObjects } from "../../utils/componentInfoObjects";
 import { copyChildrenReplaceContent } from "../../components/abstract/Copy";
@@ -24,12 +27,16 @@ async function load(doenetML: string) {
         doenetML,
     });
 
-    /** Every diagnostic, as `code: message`, errors first. */
+    /**
+     * Every diagnostic, as `code: message`, errors first, but the
+     * deprecation of each typed list tag written, which is checked.
+     */
     function diagnostics() {
         const all = getDiagnosticsByType(core);
-        return [...all.errors, ...all.warnings, ...all.infos].map(
-            (d: any) => `${d.code}: ${d.message}`,
-        );
+        return besideTypedListTagDeprecations(
+            [...all.errors, ...all.warnings, ...all.infos],
+            doenetML,
+        ).map((d: any) => `${d.code}: ${d.message}`);
     }
 
     /** The errors, as `code: message`. */

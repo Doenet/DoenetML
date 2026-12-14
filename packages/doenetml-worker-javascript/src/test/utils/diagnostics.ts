@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import {
     AccessibilityRecord,
     ErrorRecord,
@@ -31,4 +32,41 @@ export function getDiagnosticsByType(core: any): DiagnosticsByType {
             return core.core!.diagnostics.filter(isAccessibilityRecord);
         },
     };
+}
+
+/**
+ * The typed list tags (`<mathList>`, `<pointList>`, …), which the parser
+ * rewrites to a `<list>`, each with a deprecation warning (`doenet-w0267`).
+ */
+export const TYPED_LIST_TAG_PATTERN =
+    /<(math|number|text|boolean|point|vector|interval|tuple)List\b/g;
+
+/**
+ * The deprecation warning of each typed list tag written in `doenetML`, one
+ * `doenet-w0267` per tag: what a test that writes a typed list tag expects
+ * beside the diagnostics it is about.
+ */
+export function typedListTagDeprecations(doenetML: string): string[] {
+    return [...doenetML.matchAll(TYPED_LIST_TAG_PATTERN)].map(
+        () => "doenet-w0267",
+    );
+}
+
+/**
+ * `records` but the deprecations of the typed list tags written in
+ * `doenetML`, which are checked here: one `doenet-w0267` for each typed list
+ * tag written, and no other. For a test about other diagnostics, in a
+ * document that writes typed list tags.
+ */
+export function besideTypedListTagDeprecations<T extends { code?: string }>(
+    records: T[],
+    doenetML: string,
+): T[] {
+    expect(
+        records
+            .filter((record) => record.code === "doenet-w0267")
+            .map((record) => record.code),
+        "the deprecation of each typed list tag",
+    ).eqls(typedListTagDeprecations(doenetML));
+    return records.filter((record) => record.code !== "doenet-w0267");
 }
