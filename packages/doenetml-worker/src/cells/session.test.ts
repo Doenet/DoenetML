@@ -155,6 +155,31 @@ describe("recovery from a trap", () => {
         const root = await session.load();
         expect(root.type).toBe("root");
     });
+
+    it("recovers from a trap that recorded no panic message", async () => {
+        // A trap that is not a panic (an abort, an allocation failure) runs
+        // no hook, so it is told apart by its type alone.
+        const { session } = await open(`<p>no message</p>`);
+        let thrown: any;
+        try {
+            session._recovering(() => {
+                throw new WebAssembly.RuntimeError("unreachable");
+            });
+        } catch (e) {
+            thrown = e;
+        }
+        expect(thrown.name).toBe(DOCUMENT_BUILD_ERROR_NAME);
+        expect(thrown.message).toBe("unreachable");
+        expect(session.bridge).toBeUndefined();
+        // Until the next load, a call is refused, not sent to the new
+        // instance with the old one's indices.
+        expect(() =>
+            session.resolvePath([{ name: "p", index: [] }] as any),
+        ).toThrow(/before returning dast/);
+        expect(session.submitAllAnswers()).toBeUndefined();
+        const root = await session.load();
+        expect(root.type).toBe("root");
+    });
 });
 
 describe("cores sharing one instance", () => {
