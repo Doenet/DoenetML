@@ -17,7 +17,7 @@ export default class SolveEquations extends InlineComponent {
     };
     static rendererType = undefined;
 
-    // One thing, not a collection (LISTS-1.3, D41 decision 6): an index after
+    // One thing, not a collection (LISTS-1.3): an index after
     // it names nothing, and the warning suggests the solutions
     // (`$s.solutions[1]`, `doenet-w0182`).
     static indexThroughProperty = "solutions";

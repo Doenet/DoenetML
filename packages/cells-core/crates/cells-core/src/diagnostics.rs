@@ -262,6 +262,9 @@ impl Error {
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
             ListTypeUnknown(_) => "doenet-e0099",
+            SelectVariantOptionCount { .. } => "doenet-e0032",
+            SelectVariantWithoutOptions(_) => "doenet-e0033",
+            SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
             Banned(_) => "cells-banned",
             NotInInterface { .. } => "cells-not-in-interface",
@@ -269,6 +272,7 @@ impl Error {
             ChoiceDomain { .. } => "cells-choice-domain",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
+            TooLarge(_) => "cells-too-large",
             Unchecked(_) => "cells-unchecked",
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }

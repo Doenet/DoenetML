@@ -68,7 +68,18 @@ impl Texts<'_> {
 
     /// The id of `text`, as a text cell's value: the one it has, else a
     /// new one, appended to the table and to the strings added.
+    ///
+    /// Text a running program makes is bounded (#3037): one string is cut
+    /// to [`MAX_TEXT_LEN`](crate::limits::MAX_TEXT_LEN) bytes, so a text
+    /// that doubles each tick stops growing, and once the table holds
+    /// [`MAX_TEXT_TABLE`](crate::limits::MAX_TEXT_TABLE) bytes a new
+    /// string is the missing value, so its offsets never pass a `u32`.
     pub fn intern(&mut self, text: &str) -> f64 {
+        use crate::limits::{MAX_TEXT_LEN, MAX_TEXT_TABLE};
+        let text = match text.len() > MAX_TEXT_LEN {
+            true => &text[..text.floor_char_boundary(MAX_TEXT_LEN)],
+            false => text,
+        };
         let strings = &mut *self.strings;
         let ids = self.interned.get_or_insert_with(|| {
             let mut ids = HashMap::new();
@@ -79,6 +90,9 @@ impl Texts<'_> {
         });
         let id = match ids.get(text) {
             Some(&id) => id,
+            None if strings.bytes.len() + text.len() > MAX_TEXT_TABLE => {
+                return crate::program::MISSING;
+            }
             None => {
                 let id = strings.push(text);
                 ids.insert(text.to_string(), id);
@@ -400,5 +414,49 @@ impl TextFind {
                 index as f64
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::limits::{MAX_TEXT_LEN, MAX_TEXT_TABLE};
+
+    // A string a running program makes is cut to the longest a string can
+    // be, at a character boundary, and once the table is full a new one is
+    // the missing value: text that grows each tick cannot exhaust memory
+    // or wrap the table's offsets (#3037).
+    #[test]
+    fn text_a_program_makes_is_bounded() {
+        let mut strings = StringTable::new();
+        let mut interned = None;
+        let mut added = Vec::new();
+        let mut texts = Texts {
+            strings: &mut strings,
+            interned: &mut interned,
+            added: &mut added,
+        };
+        // `é` is two bytes, so the cut falls inside one.
+        let long = "é".repeat(MAX_TEXT_LEN);
+        let id = texts.intern(&long);
+        let kept = texts.get(id).unwrap().to_string();
+        assert!(kept.len() <= MAX_TEXT_LEN && kept.len() >= MAX_TEXT_LEN - 1);
+        assert!(long.starts_with(&kept));
+        // Text that doubles each tick stops growing: the same cut string.
+        assert_eq!(texts.intern(&format!("{long}{long}")), id);
+        // Distinct strings until the table is full.
+        let mut k = 0usize;
+        let missing = loop {
+            let v = texts.intern(&format!("{k:08}{}", "x".repeat(MAX_TEXT_LEN - 8)));
+            if v.is_nan() {
+                break v;
+            }
+            k += 1;
+            assert!(k <= MAX_TEXT_TABLE / MAX_TEXT_LEN, "the table never fills");
+        };
+        assert!(missing.is_nan());
+        assert!(texts.strings.bytes.len() <= MAX_TEXT_TABLE);
+        // A string it holds already is still found.
+        assert_eq!(texts.intern(&kept), id);
     }
 }

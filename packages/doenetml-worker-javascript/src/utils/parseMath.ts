@@ -63,7 +63,7 @@ export function createInputStringFromChildren({
     // are lists, is `groupCompositeRanges`, shared with the renderers and with
     // the `text` state variable.
     // A list is its entries in a math whatever its `asList`, which says
-    // only how it is shown (D82, LISTS-1.1): `(<sequence asList="false"/>)` is
+    // only how it is shown (LISTS-2.9, LISTS-1.1): `(<sequence asList="false"/>)` is
     // a tuple of the items, not their product. Displayed LaTeX (`<m>`,
     // `createDisplayedMathString`) is a display, so there `asList` still
     // says how the list is shown.
@@ -146,7 +146,7 @@ function stringFromGroups(
 /**
  * `text` written in a math with its brackets in one spelling: LaTeX's
  * `\left` and `\right` dropped, `\{` and `\}` as `{` and `}`, and
- * `\langle` and `\rangle` as the angle brackets `⟨` and `⟩` (D82). What is
+ * `\langle` and `\rangle` as the angle brackets `⟨` and `⟩` (LISTS-2.9). What is
  * between the brackets is left as it is.
  */
 export function withBracketsSpelledOneWay(text: string): string {
@@ -169,7 +169,7 @@ function wrapListIfNeeded(
 ): string {
     const { children, format, codePre, createInternalLists, parser } = context;
     // angle brackets too, in either spelling, and LaTeX's `\left(` and
-    // `\right)` as the brackets they are (D82)
+    // `\right)` as the brackets they are (LISTS-2.9)
     const leftDelimiters = ["{", "[", "(", "⟨", "|", ","];
     const rightDelimiters = ["}", "]", ")", "⟩", "|", ","];
 

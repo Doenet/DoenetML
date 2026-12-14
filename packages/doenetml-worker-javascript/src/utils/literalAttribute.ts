@@ -57,7 +57,7 @@ export type LiteralAttribute = {
      * What the author wrote (`text`, `coordinateTexts` or `value`), kept
      * when a copy with reader state (`copyWithState`) took a value a reader
      * wrote over it as its `value`, so that a `copy` of that copy is as the
-     * author wrote it (D33, `copyOfLiteralAttribute`).
+     * author wrote it (COPIES-1.1, `copyOfLiteralAttribute`).
      */
     authored?: Pick<LiteralAttribute, "text" | "coordinateTexts" | "value">;
     /** Where the author wrote it, for diagnostics about the attribute. */
@@ -536,7 +536,7 @@ export function literalWithValue(
  * what the author wrote, as a copy of the attribute component it stands for
  * took that component's essential state; what the author wrote is kept
  * (`authored`). Without `withWrites`, as for a `copy`, which carries no
- * reader state (D33), it is as the author wrote it, also when `attribute`
+ * reader state (COPIES-1.1), it is as the author wrote it, also when `attribute`
  * itself took a reader's write from the source of a `copyWithState`.
  */
 export function copyOfLiteralAttribute(

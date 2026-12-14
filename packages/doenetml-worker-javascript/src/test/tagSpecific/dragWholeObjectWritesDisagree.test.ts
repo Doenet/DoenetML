@@ -9,7 +9,7 @@ vi.mock("hyperformula");
 /**
  * A whole object whose points read one value in different ways, dragged:
  * the writes of one drag disagree about the value. The first write wins
- * (D65 decision 2). The object moves rigidly when it can; otherwise it takes
+ * (INTERACTION-2.4). The object moves rigidly when it can; otherwise it takes
  * what the writes give and deforms, with no follow-up moving the rest by how
  * far one point missed. `rigid` on a polyline or polygon enforces rigidity:
  * a drag that can't be rigid leaves it as it was (INTERACTION-1.4, #2781 decision 5).

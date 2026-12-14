@@ -3321,7 +3321,7 @@ describe("Ray Tag Tests @group1", function () {
 
     it(
         "change ray by binding to values",
-        { tags: principle("INTERACTION-1.1") },
+        { tags: principle("INTERACTION-1.1", "INTERACTION-1.6") },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
                 doenetML: `
@@ -3403,7 +3403,7 @@ describe("Ray Tag Tests @group1", function () {
 
             // cannot change dimension through direction, endpoint or through,
             // of the ray or a copy: the edit snaps back, rather than keeping
-            // the first coordinates (INTERACTION-1.1, D85 item 6)
+            // the first coordinates (INTERACTION-1.6)
             for (const [name, latex] of [
                 ["mivd", "(9,8,7)"],
                 ["mivt", "(-5,-6,-7)"],

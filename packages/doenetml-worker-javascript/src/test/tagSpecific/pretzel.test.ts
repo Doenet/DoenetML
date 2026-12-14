@@ -1642,7 +1642,7 @@ describe("Pretzel tag tests @group1", async () => {
             "a <pretzel copy> given more problems arranges all of them together",
             { tags: ["internal"] },
             async () => {
-                // A copy is a new pretzel (D33): it arranges all four problems
+                // A copy is a new pretzel (COPIES-1.1): it arranges all four problems
                 // together, and its problems draw their own random values.
                 for (const requestedVariantIndex of [1, 2, 3]) {
                     const { core, resolvePathToNodeIdx } = await createTestCore(
@@ -1715,7 +1715,7 @@ describe("Pretzel tag tests @group1", async () => {
             "a <pretzel copy> given more problems chooses its random values anew, and keeps them when reloaded",
             { tags: ["internal"] },
             async () => {
-                // A copy is a new pretzel (D33): its problems, those of the
+                // A copy is a new pretzel (COPIES-1.1): its problems, those of the
                 // source and those added, draw their own random values.
                 const doenetML = `
     <pretzel name="p">

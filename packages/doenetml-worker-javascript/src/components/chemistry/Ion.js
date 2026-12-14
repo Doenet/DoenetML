@@ -550,7 +550,7 @@ export default class Ion extends InlineComponent {
 
     /**
      * The property a message suggests in place of a type change this ion
-     * doesn't stand in as (D69, `valuePropertyFor`).
+     * doesn't stand in as (REFERENCES-2.2, `valuePropertyFor`).
      */
     static valueProperties = { number: "charge" };
 

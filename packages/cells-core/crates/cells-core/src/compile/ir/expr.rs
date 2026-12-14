@@ -675,7 +675,7 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
                 '=' => Token::Eq,
                 '[' | '{' | '⟨' => Token::Open(c),
                 '\u{221e}' => Token::Ident("infinity".into()),
-                // Set relations, read only by conditions (D89).
+                // Set relations, read only by conditions (ANSWERS-1.6).
                 '∈' => Token::Ident("elementof".into()),
                 '∉' => Token::Ident("notelementof".into()),
                 '∋' => Token::Ident("containselement".into()),
