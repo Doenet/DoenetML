@@ -897,6 +897,20 @@ impl Core {
         self.doc.selected_style(CompIdx::new(idx)).0
     }
 
+    /// The component `idx`'s `Link` attribute names: a `<ref to="$sec">`'s
+    /// target, resolved in its scope as its `linkText` reads it (#2947);
+    /// `u32::MAX` for a link written as text, one that names nothing, or
+    /// an index past the table.
+    pub fn link_target(&self, idx: u32) -> u32 {
+        if (idx as usize) >= self.doc.n_components() {
+            return u32::MAX;
+        }
+        self.doc
+            .components
+            .link_target(CompIdx::new(idx))
+            .map_or(u32::MAX, |c| c.get())
+    }
+
     /// The children component `idx` forwards a list item's lead to (ADR
     /// 0084, `childrenToRenderInlineForListItem`).
     pub fn list_item_targets(&self, idx: u32) -> Vec<u32> {

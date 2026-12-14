@@ -122,6 +122,7 @@ fn every_export_takes_any_component_index() {
         let _ = core.style_number(idx);
         let _ = core.selected_style(idx);
         let _ = core.list_item_targets(idx);
+        let _ = core.link_target(idx);
         let _ = core.renders_inline_for_list_item(idx);
         let _ = core.list_item_inline_alignment(idx);
         let _ = core.first_child_list_item_alignment(idx);
