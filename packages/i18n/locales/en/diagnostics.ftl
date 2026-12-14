@@ -2507,6 +2507,18 @@ deprecated-attribute-value-renamed = [deprecation] Value `{ $value }` of attribu
 
 deprecated-attribute-modify-indirectly = [deprecation] Attribute `modifyIndirectly` on `<{ $component }>` is deprecated and ignored. To keep the components that use this value from changing it, add `fixed` to them. To keep users from changing an input, use `disabled`.
 
+# A typed list tag ($tag: `mathList`, `pointList`, …) is rewritten to a
+# `<list>`. $type is the value of the `type` attribute written instead
+# (`math`, `point`, …); `list` and `type` stay as written. When $extend is
+# `true`, the tag extends another list, and the `<list>` written instead takes
+# that list's type, so it has no `type`.
+
+deprecated-typed-list-tag =
+    { $extend ->
+        [true] [deprecation] `<{ $tag }>` is deprecated; use `<list>` instead, which takes its type from the list it extends.
+       *[other] [deprecation] `<{ $tag }>` is deprecated; use `<list type="{ $type }">` instead.
+    }
+
 # An index that selects a child of a container, rather than one of the items a
 # component makes, which an index is for: `$g[2]` on a `<group>`, or `$r[2][1]`
 # on an iteration of a `<repeat>` that holds several components. It still

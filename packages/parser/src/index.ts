@@ -6,6 +6,7 @@ export * from "./types-util";
 export * from "./detect-version";
 export * from "./document-lang";
 export * from "./list-separation";
+export * from "./typed-list-tags";
 export {
     visit,
     visitIncludingPathIndices,
