@@ -165,6 +165,12 @@ export class CellsTable {
         return r === NONE ? null : r;
     }
 
+    /** The name `c` was given (`name="…"`), or null. */
+    name(c: number): string | null {
+        const n = this.cols.name[c];
+        return n === NONE ? null : this.string(n);
+    }
+
     node(c: number): number {
         return this.cols.node[c];
     }
