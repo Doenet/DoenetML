@@ -155,6 +155,30 @@ export class CellsBridge {
      * ahead of the core puts it back (as the current core does). */
     readOnly = false;
 
+    /** The host's `autoSubmit` flag, with which the core submits answers
+     * in the tick that changes their responses: such a tick counts as a
+     * submission (`lastActionSubmitted`). */
+    autoSubmit = false;
+
+    /** The bridge's words in the document's language, by tag
+     * (`CellsWords.bridge`): a division's label, a solution's toggle.
+     * Set before the first `flatDast`; empty in English. */
+    words: Readonly<Record<string, string>> = {};
+
+    /** Whether a tick that changed `changed` submitted an answer: whether
+     * an answer's `numSubmissions` is among them. */
+    _submittedIn(changed: Uint32Array): boolean {
+        if (changed.length === 0) return false;
+        const cells = new Set(changed);
+        for (let c = 0; c < this.table.length; c++) {
+            if (this.table.componentType(c) !== "answer") continue;
+            for (const cell of this.core.prop_cells(c, "numSubmissions")) {
+                if (cells.has(cell)) return true;
+            }
+        }
+        return false;
+    }
+
     /** Make the document read only, or writable again. */
     setReadOnly(readOnly: boolean) {
         this.readOnly = readOnly;
@@ -286,6 +310,9 @@ export class CellsBridge {
                 break;
         }
         const ticked = performance.now();
+        if (this.autoSubmit && !this.lastActionSubmitted) {
+            this.lastActionSubmitted = this._submittedIn(changed);
+        }
         const payload = this._afterTick(changed);
         if (this.readOnly) {
             const sent = this._sent.get(action.componentIdx);
@@ -525,6 +552,7 @@ export class CellsBridge {
             this.table,
             (k) => this._idByComponent.get(k)!,
             CellsBridge.strict ? (cell) => this._checkOutput(cell) : null,
+            this.words,
         );
         let element: Element;
         if (type === "_error") {

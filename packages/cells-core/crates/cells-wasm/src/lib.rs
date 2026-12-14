@@ -86,6 +86,8 @@ pub struct Core {
     last_rebuild_error: Option<String>,
     /// The last tick's warnings as it ran (`doenet-w0223`), as JSON.
     last_warnings: String,
+    /// The ids of the load's `words` that were refused, as JSON.
+    refused_words: String,
 }
 
 #[wasm_bindgen]
@@ -97,21 +99,39 @@ impl Core {
     /// With `state`, `save_state`'s JSON, the document comes back where the
     /// session left it. With `variant`, a variant index as the current
     /// core's `requestedVariantIndex` takes it, the document loads as that
-    /// variant (ADR 0085), whose seed replaces `seed`.
+    /// variant (ADR 0085), whose seed replaces `seed`. `max_num_attempts`
+    /// and `auto_submit` are the host's flags (`LoadOptions`). `words` is
+    /// the words of the document's language as JSON, an object from
+    /// `@doenet/i18n` message id to the rendered message
+    /// (`cells_core::words`); without it the document shows English.
     #[wasm_bindgen(constructor)]
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         dast: Vec<u8>,
         seed: Option<f64>,
         prune: Option<bool>,
         state: Option<String>,
         variant: Option<f64>,
+        max_num_attempts: Option<f64>,
+        auto_submit: Option<bool>,
+        words: Option<String>,
     ) -> Result<Core, JsError> {
+        let words = match words {
+            Some(json) => cells_core::Words::from_json(&json).map_err(|e| JsError::new(&e))?,
+            None => cells_core::Words::default(),
+        };
+        let refused_words = serde_json::to_string(words.refused()).unwrap();
+        // Every field is given unless a feature adds one (`testing`).
+        #[allow(clippy::needless_update)]
         let (mut doc, timings) = Document::load_owned(
             dast,
             LoadOptions {
                 seed: seed.unwrap_or(0.0) as u64,
                 prune: prune.unwrap_or(true),
                 variant,
+                max_num_attempts,
+                auto_submit: auto_submit.unwrap_or(false),
+                words,
                 ..Default::default()
             },
         )
@@ -126,7 +146,15 @@ impl Core {
             last_rebuilt: false,
             last_rebuild_error: None,
             last_warnings: "[]".into(),
+            refused_words,
         })
+    }
+
+    /// The ids of the load's `words` refused because a word held a
+    /// template's placeholder character where it would be misread, as a
+    /// JSON array; their English stays.
+    pub fn refused_words_json(&self) -> String {
+        self.refused_words.clone()
     }
 
     /// The variant the document was loaded as (ADR 0085), as JSON:

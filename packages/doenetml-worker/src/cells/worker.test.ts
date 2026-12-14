@@ -18,7 +18,8 @@ vi.hoisted(() => {
     realm.addEventListener ??= () => {};
 });
 
-const { CellsCoreWorker, STATE_REPORT_DELAY_MS } = await import("./worker");
+const { CellsCoreWorker, STATE_REPORT_DELAY_MS, attemptsCap } =
+    await import("./worker");
 
 beforeAll(async () => {
     await initCellsCore(
@@ -341,5 +342,61 @@ describe("the host's readOnly flag", () => {
             type: "elementUpdate",
             changedState: point2.data.props,
         });
+    });
+});
+
+describe("the host's behavior flags", () => {
+    const SOURCE = `<booleanInput name="b"/>
+<answer name="a"><award><when>$b</when></award></answer>`;
+
+    async function loaded(flags: Record<string, unknown>) {
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({ flags: { ...FLAGS, ...flags } });
+        const root = await worker.returnDast();
+        const element = (name: string) =>
+            (root.elements as any[]).find((e) => e?.name === name);
+        return { worker, reports, element };
+    }
+
+    it("caps an answer's attempts with maxNumAttempts", async () => {
+        const { worker } = await loaded({ maxNumAttempts: "2" });
+        const a = worker._cells.bridge!.core.resolve_path("a");
+        const value = (prop: string) => {
+            const bridge = worker._cells.bridge!;
+            bridge.table.sync();
+            return bridge.table.value(bridge.core.prop_cells(a, prop)[0]);
+        };
+        expect(value("maxNumAttempts")).toBe(2);
+        await worker.submitAllAnswers();
+        await worker.submitAllAnswers();
+        await worker.submitAllAnswers();
+        expect(value("numSubmissions")).toBe(2);
+        expect(value("numAttemptsLeft")).toBe(0);
+    });
+
+    it("reads the cap as the JavaScript core does", () => {
+        expect(attemptsCap(3)).toBe(3);
+        expect(attemptsCap("2")).toBe(2);
+        expect(attemptsCap(2.5)).toBe(2.5);
+        for (const none of [null, undefined, "", " ", "x", NaN]) {
+            expect(attemptsCap(none)).toBeUndefined();
+        }
+    });
+
+    it("submits an answer as its response changes with autoSubmit, and reports it as a submission", async () => {
+        const { worker, reports, element } = await loaded({
+            autoSubmit: true,
+        });
+        await worker.dispatchAction({
+            component: "booleanInput",
+            actionName: "updateBoolean",
+            componentIdx: element("booleanInput").data.id,
+            args: { boolean: true },
+        });
+        expect(reports).toHaveLength(1);
+        expect(reports[0].state.onSubmission).toBe(true);
+        expect(reports[0].score).toBe(1);
     });
 });

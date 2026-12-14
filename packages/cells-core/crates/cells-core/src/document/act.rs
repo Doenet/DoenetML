@@ -273,6 +273,58 @@ impl Document {
                 ..TickOutcome::default()
             };
         }
+        let mut out = self.tick_and_follow_ups(requests, groups, checked, fired);
+        if self.auto_submit {
+            self.submit_changed(&mut out);
+        }
+        out
+    }
+
+    /// Under `autoSubmit`, submit each answer whose response the tick
+    /// changed to other than what it last submitted, in document order,
+    /// folding each submission into `out`. A submission changes what an
+    /// answer submitted, not its response, so it submits nothing more. After
+    /// a rebuild, whose cells are new, nothing is submitted.
+    fn submit_changed(&mut self, out: &mut TickOutcome) {
+        if out.rebuilt || out.changed.is_empty() {
+            return;
+        }
+        let changed: HashSet<_> = out.changed.iter().copied().collect();
+        let answers: Vec<CompIdx> = (0..self.n_components())
+            .map(|i| CompIdx::new(i as u32))
+            .filter(|&a| self.action(a, "submitAnswer").is_some())
+            .filter(|&a| {
+                self.answer_responses(a).iter().any(|&(live, submitted)| {
+                    changed.contains(&live)
+                        && self.cells[live.index()].to_bits()
+                            != self.cells[submitted.index()].to_bits()
+                })
+            })
+            .collect();
+        for a in answers {
+            let submitted = self.act(a, "submitAnswer", &[]);
+            out.changed.extend(submitted.changed);
+            out.dropped.extend(submitted.dropped);
+            out.warnings.extend(submitted.warnings);
+            out.follow_ups += submitted.follow_ups;
+            if submitted.rebuilt {
+                out.rebuilt = true;
+                out.changed.clear();
+                out.rebuild_passes = submitted.rebuild_passes;
+                out.rebuild_error = submitted.rebuild_error;
+                return;
+            }
+        }
+    }
+
+    /// One tick, and its follow-ups (below).
+    fn tick_and_follow_ups(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
         if self.pressed.is_empty() {
             let mut out = self.tick(requests, groups, checked);
             // The copies the tick showed are made first (ADR 0056).
