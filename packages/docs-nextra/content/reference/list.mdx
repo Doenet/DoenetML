@@ -104,7 +104,7 @@ An empty `<list>{:dn}` with no `type`, written directly in another list, takes
 that list's type instead, so that a list of references can have one of its own
 to add to: in `<list name="l">$a $b <list name="l2"/></list>{:dn}`, with `a`
 and `b` texts, `l2` is a list of texts. This reaches through other such lists
-(`<textList><list><list/></list></textList>{:dn}` is all texts), and is a list
+(`<list type="text"><list><list/></list></list>{:dn}` is all texts), and is a list
 of maths when every list around it is also empty with no `type`. It doesn't
 reach through a reference: `<list>$a $e</list>{:dn}`, with `<list name="e"/>{:dn}`
 written elsewhere, is still a mix of types, since a list's type belongs to

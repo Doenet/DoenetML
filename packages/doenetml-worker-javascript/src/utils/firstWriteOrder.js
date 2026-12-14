@@ -1,11 +1,11 @@
 /**
  * The order in which an inverse requests its writes, so that when one drag
- * writes one value twice the first write wins (D65 decision 2, #2257).
+ * writes one value twice the first write wins (INTERACTION-2.4, #2257).
  *
  * The core keeps the write that lands last. A point at `($x, $x+1)` dragged
  * to (3, 10) writes `x` twice, 3 from its first coordinate and 9 from its
  * second; requesting the second first lets the first land last and win. Each
- * component orders its own inverses this way (D65 decision 2: per component,
+ * component orders its own inverses this way (INTERACTION-2.4: per component,
  * until the cells core makes a drag's writes one transaction).
  */
 

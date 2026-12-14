@@ -21,7 +21,7 @@ export default class CompositeComponent extends BaseComponent {
         stateVariableDefinitions.fixLocation.public = false;
 
         // Whether a reference to the component a reference made, by its
-        // name, is hidden by that reference (D9 (a), #2750 item 5): the
+        // name, is hidden by that reference (INHERITANCE-2.4, #2750 item 5): the
         // `hide` of the composites made for the name, up to the `_copy` that
         // made them, which is hidden with what it references
         // (`Copy.hideMadeForName`). `<group name="x2" extend="$s"/>` of a

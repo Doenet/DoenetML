@@ -228,7 +228,7 @@ describe("Expand external references", async () => {
         });
     });
 
-    it("load in external content via copy in another case: applied, with a warning, for now (D51)", async () => {
+    it("load in external content via copy in another case: applied, with a warning, for now (NAMES-1.1)", async () => {
         const source = `<p cOpY="doenet:abcdef" />`;
 
         const dast = filterPositionInfo(
@@ -701,7 +701,7 @@ describe("Expand external references", async () => {
         });
     });
 
-    it("matches the attributes of external content exactly, giving one in another case its spelling first (D51)", async () => {
+    it("matches the attributes of external content exactly, giving one in another case its spelling first (NAMES-1.1)", async () => {
         // The external `Name` is the external document's `name`, and the
         // written `Simplify` takes precedence over the external `simplify`,
         // each with `doenet-w0197`, as normalization would give them.

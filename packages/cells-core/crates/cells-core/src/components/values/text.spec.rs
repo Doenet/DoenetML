@@ -122,7 +122,7 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
-    // D88 items 7 and 10: `valueOnBlank` is the text when it would be `＿`
+    // VALUES-2.5, VALUES-2.4: `valueOnBlank` is the text when it would be `＿`
     // or empty.
     case "valueOnBlank" {
         doenet r#"<textInput name="ti"><label>t</label></textInput>

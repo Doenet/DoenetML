@@ -540,7 +540,7 @@ describe("MatchesPattern tag tests @group3", async () => {
             });
 
             // The conditionalContent showing each set of matches. Its case holds
-            // several components, so no index names one of them (D72); reach them
+            // several components, so no index names one of them (CHOICES-1.8); reach them
             // through the case shown.
             let matchNames = {
                 base: "bm",

@@ -15,9 +15,9 @@ vi.mock("hyperformula");
  * What a `<list>` says and gives beyond its type (#2713 items 7–12): an info
  * for a text entry holding a comma, messages naming a `<list>` as written
  * (`e0005`) and suggesting an index into a list of components (`e0064`), a
- * list of what aren't values given to a function (`w0203`, D47, D81), and a
+ * list of what aren't values given to a function (`w0203`, VALUES-1.4, LISTS-1.7), and a
  * `<conditionalContent>` given to a function standing for what it shows
- * (D72, D73). The editor's `e0099` is tested in `@doenet/lsp-tools`.
+ * (CHOICES-1.8, VALUES-1.2). The editor's `e0099` is tested in `@doenet/lsp-tools`.
  */
 describe("list messages and arguments @group3", async () => {
     /** The core, the text of each named component, and the diagnostics. */
@@ -503,7 +503,7 @@ describe("list messages and arguments @group3", async () => {
             ]);
         });
 
-        it("of objects that stand in as maths gives their maths, as one does (D69)", async () => {
+        it("of objects that stand in as maths gives their maths, as one does (REFERENCES-2.2)", async () => {
             const { textOf, diagnostics } = await load(`
     <function name="f" variables="x y">x+y</function>
     <function name="g">10x</function>
@@ -529,7 +529,7 @@ describe("list messages and arguments @group3", async () => {
             expect(await textOf("p1")).eq("C + H");
             expect(await textOf("p2")).eq("10 H");
             expect(await textOf("p3")).eq("(4, 6)");
-            // a point is one argument (D81 item 5), so `f` of two variables
+            // a point is one argument (LISTS-1.7), so `f` of two variables
             // is missing its second
             expect(await textOf("p4")).eq("＿");
             expect(await textOf("p6")).eq("7");
@@ -589,7 +589,7 @@ describe("list messages and arguments @group3", async () => {
         });
 
         it(
-            "a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (D81 item 5)",
+            "a group of several is w0203, directly and as what a conditionalContent shows, pointing to a collect (LISTS-1.7)",
             { tags: principle("LISTS-2.4") },
             async () => {
                 const { textOf, diagnostics } = await load(`
@@ -629,7 +629,7 @@ describe("list messages and arguments @group3", async () => {
                 }
                 // a case holding several components without a written
                 // `<group>` is a wrapper of several too (LISTS-2.4), so the same
-                // (D81 item 5)
+                // (LISTS-1.7)
                 expect(texts).eqls([
                     "＿",
                     "＿²",
@@ -753,7 +753,7 @@ describe("list messages and arguments @group3", async () => {
             });
             expect(await all()).eqls(["3", "3", "＿", "＿", "＿"]);
 
-            // an empty case shows nothing, so gives no argument (D73)
+            // an empty case shows nothing, so gives no argument (VALUES-1.2)
             await updateBooleanInputValue({
                 boolean: false,
                 componentIdx: b,
@@ -901,7 +901,7 @@ describe("list messages and arguments @group3", async () => {
             }
             // the list's items are the arguments, a math is one, and an
             // iteration of several is a container, as a `<group>` of
-            // several is (D81 item 5)
+            // several is (LISTS-1.7)
             expect(texts).eqls(["7", "7", "9", "＿²", "＿²"]);
             expect(diagnostics.errors).eqls([]);
             expect(
@@ -920,7 +920,7 @@ describe("list messages and arguments @group3", async () => {
         });
 
         it(
-            "stands for what it shows when nested, through a reload, but not a case of several (D81 item 5)",
+            "stands for what it shows when nested, through a reload, but not a case of several (LISTS-1.7)",
             { tags: principle("LISTS-2.4") },
             async () => {
                 const doenetML = `
@@ -972,9 +972,8 @@ describe("list messages and arguments @group3", async () => {
                 // A case holding several components (a math and a list, or
                 // three maths) is a wrapper of several, a container (LISTS-2.4),
                 // so `$mix` given to a function is a type mix, a blank with
-                // `doenet-w0203`, whichever case shows (D81 item 5, #2731 item
-                // 20). #2717 had it spread them (18, then 6); that predates D81
-                // item 5, which says a `<group>` of several shown is not
+                // `doenet-w0203`, whichever case shows (LISTS-1.7, #2731 item
+                // 20). #2717 had it spread them (18, then 6); that predates LISTS-1.7, which says a `<group>` of several shown is not
                 // spread, and a case of several is the same.
                 const mixWarnings = [
                     ["doenet-w0203", 20],
@@ -1042,7 +1041,7 @@ describe("list messages and arguments @group3", async () => {
                 // spreads: two arguments to a function of one (#2794)
                 expect(await textOf("p6")).eq("＿");
                 // several components shown, in a case or a `<group>`, are a
-                // container, not spread (D81 item 5, #2731 item 20)
+                // container, not spread (LISTS-1.7, #2731 item 20)
                 expect(await textOf("p7")).eq("＿");
                 expect(await textOf("p8")).eq("＿ + 1");
                 expect(await textOf("p9")).eq("＿");
@@ -1063,7 +1062,7 @@ describe("list messages and arguments @group3", async () => {
                     ["doenet-w0203", "`$gtwo` can show sever"],
                     ["doenet-w0203", "`$para` can show conte"],
                     // one argument to a function of two, and two to a
-                    // function of one (D81 item 5, #2794)
+                    // function of one (LISTS-1.7, #2794)
                     ["doenet-w0249", "`$$f($none, 4)` gives "],
                     ["doenet-w0249", "This `<evaluate>` give"],
                     ["doenet-w0249", "`$$h($gr)` gives the f"],

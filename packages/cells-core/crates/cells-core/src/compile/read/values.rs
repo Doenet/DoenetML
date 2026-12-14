@@ -451,7 +451,7 @@ pub(crate) enum ValueKind {
 }
 
 /// A literal value: `true`, `false` (in any case, as every keyword in an
-/// attribute's value is; NAMES-1.1, D51) or a number as math text reads one
+/// attribute's value is; NAMES-1.1) or a number as math text reads one
 /// (`number_as_math`: `0.001` is a number; `1e-3` is math, `1·e − 3`).
 pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
     if text.eq_ignore_ascii_case("true") {
