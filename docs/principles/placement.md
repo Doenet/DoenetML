@@ -8,8 +8,8 @@ Part of the [DoenetML principles](README.md). `PLACEMENT-1.n` are Tier 1, author
 `PLACEMENT-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/placement.json](cases/placement.json), run on the JavaScript
-core and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, `[…]` for an input's value and `＿` for a blank. A diagnostic is given by its level and
+core and the cells core. A result reads "shows" for what the rendered document shows, `[…]` for an
+input's value and `＿` for a blank. A diagnostic is given by its level and
 the text it marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 These principles are stated tag by tag, by what each tag shows ("a repeat shows its content once
@@ -87,7 +87,7 @@ component written there is a default, and its name is an attribute of the module
 - **A declared attribute reads as a built-in attribute of its type:** a boolean written with no
   value is `true`, and a number left empty is an error.
 - **An extend can't set them.** It is the same module again, linked to its source, so a declared
-  attribute written on it is an error, located on the extend, which shows the box in place of its
+  attribute written on it is an error, located on the extend, which shows the error box in place of its
   content. Like a group's extend, it can add children, a name or `hide`.
 - **To use a module several times, define it in a `<setup>` and copy it.** Each copy is written
   again: it has its own random choices. `copyWithState` repeats the source's choices and reader
@@ -101,8 +101,8 @@ component written there is a default, and its name is an attribute of the module
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>$item</p></module><text name="fruit">pear</text><module copy="$m" item="$fruit"/>` | shows `apple pear pear` |
 | `<module name="m"><moduleAttributes><point name="P" xs="1 2" displayDigits="2"/></moduleAttributes><p>$P</p></module><module copy="$m" P="(3.14159,4)"/>` | shows `(1, 2) (3.1, 4)` |
 | `<module name="m"><moduleAttributes><boolean name="b">false</boolean></moduleAttributes><p>$b</p></module><module copy="$m" b/>` | shows `false true` |
-| `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | error at `n=""`: shows `1 1`, then a box |
-| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then a box |
+| `<module name="m"><moduleAttributes><number name="n">1</number></moduleAttributes><p>$n</p></module><module copy="$m" n=""/>` | error at `n=""`: shows `1 1`, then an error box |
+| `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m" item="banana"/>` | error at the extend (`e0060`): shows `I like apple.`, then an error box |
 | `<module name="m"><moduleAttributes><text name="item">apple</text></moduleAttributes><p>I like $item.</p></module><module extend="$m"><p>Me too.</p></module>` | shows `I like apple. I like apple. Me too.` |
 | `<setup><module name="m"><moduleAttributes><number name="k">2</number></moduleAttributes><p><selectFromSequence from="1" to="$k" numToSelect="$k" sort/></p></module></setup><module copy="$m" k="4"/><module copyWithState="$m" k="4"/>` | shows `1, 2, 3, 4 1, 2`; a warning at the `copyWithState` (`w0186`), and an info at the `<selectFromSequence>` (`i0023`, its unique variants can't be counted) |
 
@@ -129,7 +129,7 @@ tag around it.
 | `<p>a<setup><text>b</text></setup>c</p>` | shows `ac` |
 | `<math>1+<setup><number name="n">5</number></setup>2</math>` | shows `1 + 2` |
 
-**Exceptions.** An error inside a `<setup>` shows its box at the `<setup>`'s place: DIAGNOSTICS-1.2.
+**Exceptions.** An error inside a `<setup>` shows its error box at the `<setup>`'s place: DIAGNOSTICS-1.2.
 
 **Related.** PLACEMENT-1.1, PLACEMENT-1.3, DIAGNOSTICS-1.2.
 
