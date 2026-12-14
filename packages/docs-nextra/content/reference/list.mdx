@@ -10,9 +10,12 @@ import { ComponentDisplay, AttrPropDisplay } from "../../components"
 `<list>{:dn}` defines a list of maths, numbers, texts, booleans, points,
 vectors or intervals, or of other components, such as
 [`<atom>{:dn}`](atom.mdx)s, [`<polygon>{:dn}`](polygon.mdx)s or
-[`<p>{:dn}`](p.mdx)s. It is the one tag for a list: a `<list>{:dn}` of maths
-behaves as a [`<mathList>{:dn}`](mathList.mdx), one of points as a
-[`<pointList>{:dn}`](pointList.mdx), and so on.
+[`<p>{:dn}`](p.mdx)s. It is the one tag for a list. The typed list tags
+`<mathList>{:dn}`, `<numberList>{:dn}`, `<textList>{:dn}`, `<booleanList>{:dn}`,
+`<pointList>{:dn}`, `<vectorList>{:dn}`, `<intervalList>{:dn}` and
+`<tupleList>{:dn}` are deprecated: each is read as the `<list>{:dn}` of its
+type (`<list type="math">{:dn}`, …; a `<tupleList>{:dn}` is a list of maths),
+with a warning.
 
 The type of the entries is decided from what is written, when the document
 loads:

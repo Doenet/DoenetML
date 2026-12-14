@@ -39,6 +39,7 @@ import { isModuleComponentType } from "./core-info/determine-prop-type";
 import { isV06True } from "./utils";
 import { FetchExternalDoenetML } from "./doenet-uri";
 import { commentOutEmbeds } from "./comment-out-embeds";
+import { upgradeTypedListTags } from "./upgrade-typed-list-tags";
 export type { FetchExternalDoenetML } from "./doenet-uri";
 
 export type Options = {
@@ -113,6 +114,7 @@ export async function updateSyntaxFromV06toV07_root(
             inlineMapSourceGroups(tree, assignNamesContext);
         });
     }
+    processor = processor.use(upgradeTypedListTags);
 
     // Error messages are stored in a VFile
     const vfile = new VFile();

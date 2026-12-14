@@ -407,15 +407,15 @@ function functionStatement(name, func, argsString, graphicalStyleCount) {
         child = `${args[0]}`;
         close = `</math>`;
     } else if (func === "List") {
-        // <mathList>
-        open = `<mathList${nameStr}>`;
+        // <list>, a list of maths
+        open = `<list${nameStr}>`;
         let list = "";
         for (let arg of args) {
             list += arg + " ";
         }
         list = list.slice(0, -1);
         child = list;
-        close = `</mathList>`;
+        close = `</list>`;
     } else if (func === "Interval") {
         // <interval>
         open = `<math${nameStr}><interval>`;

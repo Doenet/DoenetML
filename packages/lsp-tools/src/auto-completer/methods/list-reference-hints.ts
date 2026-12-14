@@ -18,16 +18,9 @@ import { codedLspDiagnostic } from "../../coded-lsp-diagnostic";
  * joins the entry it is written in rather than being an entry of its own.
  */
 const LIST_TAGS = new Set([
-    // of any type, decided at load (LISTS-1.8)
+    // of any type, decided at load (LISTS-1.8); a typed list tag
+    // (`<mathList>`, …) is a `<list>` (the caller's `normalizeElementName`)
     "list",
-    "mathList",
-    "numberList",
-    "textList",
-    "booleanList",
-    "tupleList",
-    "intervalList",
-    "pointList",
-    "vectorList",
 ]);
 
 /**

@@ -7,6 +7,7 @@ import type { CompletionSnippetCursor } from "@doenet/static-assets/completion-s
 import { DastAttribute, DastElement } from "@doenet/parser";
 import { getCompletionItems } from "./methods/get-completion-items";
 import { getSchemaViolations } from "./methods/get-schema-violations";
+import { getTypedListTagFixes } from "./methods/typed-list-tag-fixes";
 import {
     getCompletionContext,
     isParenthesizedRefMacro,
@@ -32,6 +33,7 @@ import {
 // Re-exported so consumers (notably `@doenet/lsp`'s context-help feature)
 // can type a precomputed completion context they thread into
 // `computeContextHelp` to avoid a redundant schema walk per RPC.
+export type { TypedListTagFix } from "./methods/typed-list-tag-fixes";
 export {
     type CompletionContext,
     type RefMemberCompletionContext,
@@ -719,6 +721,12 @@ export class AutoCompleter {
      * Get a list of LSP `Diagnostic`s for schema violations.
      */
     getSchemaViolations = getSchemaViolations;
+
+    /**
+     * Quick fixes that rewrite the typed list tags (`<mathList>`, …) in a
+     * range of source offsets to `<list type="…">`.
+     */
+    getTypedListTagFixes = getTypedListTagFixes;
 
     /**
      * Get the high-level completion context at the given cursor position,

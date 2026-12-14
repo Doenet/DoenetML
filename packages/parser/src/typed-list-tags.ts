@@ -32,7 +32,7 @@ export function isTypedListTag(name: string): boolean {
 export function typedListTagDeprecation(tag: string, isExtend: boolean) {
     const type = TYPED_LIST_TAGS[tag];
     return {
-        code: "doenet-w0267",
+        code: "doenet-w0267" as const,
         message: isExtend
             ? `[deprecation] \`<${tag}>\` is deprecated; use \`<list>\` instead, which takes its type from the list it extends.`
             : `[deprecation] \`<${tag}>\` is deprecated; use \`<list type="${type}">\` instead.`,

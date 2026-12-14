@@ -5,7 +5,9 @@ import {
     DastElement,
     DastNodes,
     DastRoot,
+    isTypedListTag,
     splitListText,
+    typedListTagDeprecation,
     toXml,
     visit,
 } from "@doenet/parser";
@@ -86,10 +88,42 @@ export async function getSchemaViolations(
 
     const allPairs = getElementPairs(this.sourceObj.dast);
 
+    /**
+     * The tag an element is checked as. A typed list tag (`<mathList>`, …)
+     * is not in the schema: the parser rewrites it to a `<list>`, with a
+     * deprecation warning (`doenet-w0267`), so it is checked as a `<list>`,
+     * and that warning is reported below.
+     */
+    const elementName = (written: string) =>
+        isTypedListTag(written) ? "list" : this.normalizeElementName(written);
+
     const ret: Diagnostic[] = allPairs.flatMap(
         ({ node, parent, grandparent }) => {
             const ret: Diagnostic[] = [];
-            const name = this.normalizeElementName(node.name);
+            const name = elementName(node.name);
+
+            if (isTypedListTag(node.name)) {
+                // The parser's warning, in its words and with its arguments
+                // and range (the whole element), so that the core's copy,
+                // forwarded as an additional diagnostic, folds into it in
+                // `dedupeLspDiagnostics`. The DAST checked here is not
+                // normalized, so the parser's own is not among
+                // `extractDastErrors`. A quick fix rewrites the tag
+                // (`typedListTagFixes`).
+                const isExtend = Object.keys(node.attributes).some(
+                    (a) => a.toLowerCase() === "extend",
+                );
+                ret.push(
+                    codedLspDiagnostic({
+                        ...typedListTagDeprecation(node.name, isExtend),
+                        range: offsetRange(
+                            node.position?.start.offset || 0,
+                            node.position?.end.offset || 0,
+                        ),
+                        severity: DiagnosticSeverity.Warning,
+                    }),
+                );
+            }
 
             if (name === "UNKNOWN_NAME") {
                 // No further checking for unknown elements. Tag names are
@@ -138,7 +172,7 @@ export async function getSchemaViolations(
                     );
                 }
             } else {
-                const parentName = this.normalizeElementName(parent.name);
+                const parentName = elementName(parent.name);
                 // Pass grandparent name through so the alias-aware path
                 // resolves `<row>` inside `<matrix>` against the
                 // `matrixRow` alias's children (`<math>` is fine) rather
@@ -504,7 +538,7 @@ export async function getSchemaViolations(
             this.sourceObj.dast,
             this.sourceObj.source,
             offsetRange,
-            (name) => this.normalizeElementName(name),
+            elementName,
         ),
     );
 
