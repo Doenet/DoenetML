@@ -14,7 +14,7 @@ console.log(
 await fs.writeFile(destUrl, JSON.stringify(schema, null, 4) + "\n");
 
 // Each tag's attribute names alone, aliases included, for the parser's
-// correction of an attribute written in another case (D51,
+// correction of an attribute written in another case (NAMES-1.1,
 // `attribute-name-case.ts` in `@doenet/parser`). It runs in the viewer's
 // main thread, where the whole schema (descriptions and all) would add
 // hundreds of kB to the bundle every embed loads. Each name is stored once,

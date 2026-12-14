@@ -16,7 +16,7 @@
 // every case, and is an error in place of the reference rather than a stopped
 // document (Doenet/DoenetML#2515). If that check comes to find this one too,
 // this needs another, as `circularReferences.test.ts` does. The number has
-// `convertBoolean`, the one way it reads a boolean (D47 decision 3): without
+// `convertBoolean`, the one way it reads a boolean (VALUES-1.4): without
 // it, `$n.hide` would be a blank and no cycle.
 
 const FAIL_TIMEOUT = 20_000;

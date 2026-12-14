@@ -13,7 +13,7 @@ const DIAG4 = { tags: principle("DIAGNOSTICS-2.4") };
 /**
  * A name the branches of a `<conditionalContent>` or a one-pick `<select>`
  * declare as collections is a collection of one type of item in every
- * branch (D74's amendment): items of different types are an error
+ * branch (CHOICES-1.5): items of different types are an error
  * (`doenet-e0094`), at load, in the bare form and in the tag form alike
  * (REFERENCES-1.2, CHOICES-1.5), and a type that can't be read at load is a warning
  * (`doenet-w0224`), never a false error (DIAGNOSTICS-2.7). An iteration that isn't one

@@ -614,14 +614,13 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// A list of components' rows: its children as they stand, the
-    /// components written in it and the copies its references make (D46
-    /// part 2).
+    /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {
         self.p.component_rows(self.t, self.e);
     }
 
     /// The items of the list of components reference `p` names, each a
-    /// reference to it; none where it names no such list (D46 part 2).
+    /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
         self.p.item_refs(self.t, p)
     }
@@ -794,7 +793,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Why reference `p`, of `kind`, is not true or false, suggesting the
-    /// comparison meant (D47, D68).
+    /// comparison meant (VALUES-1.4).
     pub(crate) fn not_a_boolean(&self, p: RefId, kind: ValueKind) -> String {
         let plan = &self.p.ar.refs[p.index()];
         if plan.node == NodeId::NONE {
@@ -824,7 +823,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Why reference `p`, a boolean, is not a number, suggesting
-    /// `convertBoolean` (D47).
+    /// `convertBoolean` (VALUES-1.4).
     pub(crate) fn boolean_as_number(&self, p: RefId) -> String {
         let plan = &self.p.ar.refs[p.index()];
         if plan.node == NodeId::NONE {
@@ -837,7 +836,7 @@ impl<'a> PlanCtx<'_, 'a> {
         boolean_as_number(&display_of(self.p.rd.dast, plan))
     }
 
-    /// A type mix (D47, D68; ADR 0064): warned at reference `at`, or on the
+    /// A type mix (VALUES-1.4; ADR 0064): warned at reference `at`, or on the
     /// element for its own content (a literal `1` in a `<boolean>`), and
     /// the missing value in its place.
     /// The tag of the one element among `nodes`, when it is all they hold
@@ -951,7 +950,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
-    /// What math `id` is as written, for `valueOnBlank` (D88 item 7): a
+    /// What math `id` is as written, for `valueOnBlank` (VALUES-2.5): a
     /// number (never blank), else whether it is one reference to a math
     /// value, whose cell may be the blank as a NaN.
     pub(crate) fn math_shape(&self, id: ExprId) -> (bool, bool) {
@@ -1028,7 +1027,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// How many items a list of components holds: its element and `$ref`
-    /// children (D46 part 2).
+    /// children (LISTS-2.5).
     pub(crate) fn item_count(&self) -> usize {
         self.p.rd.list_items(self.t, self.e).len()
     }
@@ -1174,6 +1173,17 @@ impl PlanCtx<'_, '_> {
     /// ancestor may.
     pub(crate) fn check_work_ancestor(&mut self, name: &str) -> Option<Source> {
         self.p.check_work_ancestor(self.t, self.e, name)
+    }
+
+    /// The host's word for catalog message `id` in the document's language
+    /// (`HostSettings::words`, #2945); None for the core's English.
+    pub(crate) fn host_word(&self, id: &str) -> Option<String> {
+        self.p.host.words.get(id).map(str::to_string)
+    }
+
+    /// The host's cap on submissions (`HostSettings::max_num_attempts`).
+    pub(crate) fn host_attempts_cap(&self) -> Option<f64> {
+        self.p.host.max_num_attempts
     }
 
     /// The element's place, from 1, among its parent's children whose

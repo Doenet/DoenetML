@@ -12,7 +12,7 @@ vi.stubGlobal("postMessage", Mock);
 vi.mock("hyperformula");
 
 /**
- * DIAGNOSTICS-1.1 (DIAGNOSTICS-1.1): an error is decided when the document loads, from the
+ * DIAGNOSTICS-1.1: an error is decided when the document loads, from the
  * DoenetML alone, so no error appears while a reader works. Each document
  * below has content that is made only after an interaction (a case that is
  * not true yet, an iteration of a repeat whose length starts at 0), with an
@@ -101,7 +101,7 @@ const documents: [string, string, string[]][] = [
     // a tag that does not exist
     ["an unknown tag in a case", inCase(`<bogus/>`), ["doenet-e0002"]],
     ["an unknown tag in a repeat", inRepeat(`<bogus/>`), ["doenet-e0002"]],
-    // an extend that would change what its source makes (D32)
+    // an extend that would change what its source makes (REFERENCES-1.9)
     [
         "an extend in a case that changes a sequence's content",
         `<sequence name="s" from="1" to="3"/>${inCase(`<sequence extend="$s" to="5"/>`)}`,
@@ -152,19 +152,19 @@ const documents: [string, string, string[]][] = [
         `<select name="sq" numToSelect="2"><option><sequence from="1" to="3"/></option><option><sequence from="4" to="6"/></option></select>${inCase(`<sequence extend="$sq[2]" to="5"/>`)}`,
         ["doenet-e0056"],
     ],
-    // a group made from a collection keeps it a collection (D64)
+    // a group made from a collection keeps it a collection (REFERENCES-2.2)
     [
         "a group in a case, of a repeat, with a child",
         `<repeat name="rr" for="1 2" valueName="w"><text>$w</text></repeat>${inCase(`<group extend="$rr"><text>z</text></group>`)}`,
         ["doenet-e0065"],
     ],
-    // a tag that makes its content itself, from another kind (D48)
+    // a tag that makes its content itself, from another kind (COPIES-2.4)
     [
         "a repeat in a case, of a number",
         `<number name="nn">2</number>${inCase(`<repeat extend="$nn"/>`)}`,
         ["doenet-e0071"],
     ],
-    // an award or a choice can only be copied (D42)
+    // an award or a choice can only be copied (ANSWERS-2.2)
     [
         "an award extend in a case",
         `<setup><award name="aw"><when>$b</when></award></setup>${inCase(`<answer><award extend="$aw"/></answer>`)}`,

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore, ResolvePathToNodeIdx } from "../utils/test-core";
 import { movePoint, updateMathInputValue } from "../utils/actions";
 import { getDiagnosticsByType } from "../utils/diagnostics";
@@ -51,7 +52,7 @@ describe("Shuffle tag tests @group1", async () => {
 
     it(
         "consistent order for n elements for given variant",
-        { tags: ["internal"] },
+        { tags: [...principle("CHOICES-1.6"), "internal"] },
         async () => {
             const doenetML = `
   <p>m: <mathInput prefill="1" name="m" /></p>

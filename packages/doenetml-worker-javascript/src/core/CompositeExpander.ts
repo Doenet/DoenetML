@@ -1178,7 +1178,7 @@ export async function replaceCompositeChildren({
                     lastInd: childInd + replacements.length - 1,
                     asList: await child.stateValues.asList,
                     // a composite whose replacements are a list, whatever
-                    // its `asList` (D82, LISTS-1.1)
+                    // its `asList` (LISTS-2.9, LISTS-1.1)
                     ...(child.constructor.replacementsAreAList
                         ? { isList: true }
                         : {}),
@@ -1374,7 +1374,7 @@ export async function changeInactiveComponentAndDescendants({
                 // a withheld input isn't focused
                 core.inputNoLongerFocused(component.componentIdx);
             } else {
-                // shown again: an edit it holds is committed (D50)
+                // shown again: an edit it holds is committed (SAVING-2.4)
                 core.inputsToCommit.add(component.componentIdx);
             }
         }
@@ -1432,7 +1432,7 @@ export async function changeInactiveComponentAndDescendants({
  * of the replacements keeps the list, commas and all.
  * `stopAtWrappersOfSeveral` does the same for a wrapper holding several
  * components ({@link isWrapperOfSeveral}), which a property is not passed
- * into (D41 decision 3, LISTS-2.4); it is still recorded among
+ * into (LISTS-2.4); it is still recorded among
  * `compositesFound`, so a change of what it holds is followed.
  */
 export function recursivelyReplaceCompositesWithReplacements({

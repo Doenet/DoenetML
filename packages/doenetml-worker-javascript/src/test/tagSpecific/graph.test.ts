@@ -1578,7 +1578,7 @@ describe("Graph tag tests @group2", async () => {
     );
 
     it(
-        "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (D45, DIAGNOSTICS-2.1)",
+        "a graph's grid is kept by a copy of what holds it, and is not a property, so `$g.grid` is an error (TYPES-1.1, DIAGNOSTICS-2.1)",
         { tags: [...principle("DIAGNOSTICS-2.1"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1606,7 +1606,7 @@ describe("Graph tag tests @group2", async () => {
             ).eqls([1, 2]);
 
             // Its type would follow its value (a text or a list of numbers), so
-            // it is not a property until someone asks for it (D45 decision 4):
+            // it is not a property until someone asks for it (TYPES-2.1):
             // a property a `<graph>` doesn't have, the error at load (DIAGNOSTICS-2.7).
             expect(
                 stateVariables[await resolvePathToNodeIdx("p")].stateValues
@@ -1622,7 +1622,7 @@ describe("Graph tag tests @group2", async () => {
 
     // check for bug in placeholder adapter
     it(
-        "graph with label as submitted response, createComponentOfType specified (ANSWERS-1.2, D88)",
+        "graph with label as submitted response, createComponentOfType specified (ANSWERS-1.2, VALUES-1.2)",
         { tags: [...principle("ANSWERS-1.2"), "changed", "internal"] },
         async () => {
             let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -1639,7 +1639,7 @@ describe("Graph tag tests @group2", async () => {
             // not sure what to test as don't know how to check renderer...
             // but main thing is that don't have an error
 
-            // the submitted response is a blank math before a submission (D88)
+            // the submitted response is a blank math before a submission (ANSWERS-1.2)
             let stateVariables = await core.returnAllStateVariables(
                 false,
                 true,

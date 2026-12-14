@@ -1,0 +1,462 @@
+{
+    "family": "PROPERTIES",
+    "format": "docs/principles/cases/README.md",
+    "cases": [
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a property of a hidden component is shown",
+            "doenetML": "<text name=\"t\" hide>a</text><p>$t $t.value</p>",
+            "expect": {
+                "shows": "a"
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a tag made from a property of a hidden component is not hidden",
+            "doenetML": "<text name=\"t\" hide>a</text><p><text extend=\"$t.value\" name=\"v\"/> $v.hide</p>",
+            "expect": {
+                "shows": "a false"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "$v.hide shows NaN"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a property keeps the number display settings",
+            "doenetML": "<point name=\"P\" displayDigits=\"2\">(1.2345, 2)</point><p>$P.x $P.coords</p>",
+            "expect": {
+                "shows": "(1.2, 2) 1.2 (1.2, 2)"
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a point made from a property keeps the display settings",
+            "doenetML": "<point name=\"P\" displayDigits=\"2\">(1.2345, 2)</point><point extend=\"$P.coords\"/>",
+            "expect": {
+                "shows": "(1.2, 2) (1.2, 2)"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3180",
+                    "reason": "the point has the default digits: shows (1.23, 2)"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a property of several values is one list",
+            "doenetML": "<point name=\"P\">(1,2)</point><p>$P.xs</p><p>$P.xs[2]</p>",
+            "expect": {
+                "shows": "(1, 2) 1, 2 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.3",
+                    "reason": "$P.xs names nothing (cells-unknown-prop)"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a property has no label or style of its own",
+            "doenetML": "<graph><vector name=\"v\" styleNumber=\"2\" head=\"(3,4)\"><label>V</label></vector><point extend=\"$v.head\" name=\"H\"/></graph><p>label \"$H.label\", style $H.styleNumber</p>",
+            "expect": {
+                "shows": "[graph] label \"\", style 1"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "principles-alignment.md §6.2",
+                    "reason": "a point has no label or styleNumber prop (cells-unknown-prop)"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.2",
+            "name": "a change to a point's x moves the point",
+            "doenetML": "<point name=\"P\">(1,2)</point><mathInput name=\"mi\" bindValueTo=\"$P.x\"/>",
+            "expect": {
+                "shows": "(1, 2) [1]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "(5, 2) [5]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "PROPERTIES-1.2",
+            "name": "setting a circle's diameter sets its radius",
+            "doenetML": "<graph><circle name=\"c\" radius=\"1\"/></graph><mathInput name=\"mi\" bindValueTo=\"$c.diameter\"/><p>$c.radius</p>",
+            "expect": {
+                "shows": "[graph] [2] 1"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "10",
+                    "expect": {
+                        "shows": "[graph] [10] 5"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "PROPERTIES-1.2",
+            "name": "a tag made from a property passes a change on",
+            "doenetML": "<point name=\"P\">(1,2)</point><math extend=\"$P.x\" name=\"x\"/><mathInput name=\"mi\" bindValueTo=\"$x\"/>",
+            "expect": {
+                "shows": "(1, 2) 1 [1]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "(5, 2) 5 [5]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "PROPERTIES-1.2",
+            "name": "a fixed component refuses a change through its property",
+            "doenetML": "<point name=\"P\" fixed>(1,2)</point><mathInput name=\"mi\" bindValueTo=\"$P.x\"/>",
+            "expect": {
+                "shows": "(1, 2) [1]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "(1, 2) [1]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "PROPERTIES-1.2",
+            "name": "fixLocation refuses a change through a location property",
+            "doenetML": "<point name=\"P\" fixLocation>(1,2)</point><mathInput name=\"mi\" bindValueTo=\"$P.x\"/>",
+            "expect": {
+                "shows": "(1, 2) [1]"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "5",
+                    "expect": {
+                        "shows": "(1, 2) [1]"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "PROPERTIES-1.3",
+            "name": "a property after a math property is that math's",
+            "doenetML": "<point name=\"Q\">(x^2,2)</point><p>$Q.x.latex</p>",
+            "expect": {
+                "shows": "(x^{2}, 2) x^{2}"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after a property is cells-path-too-deep: an error with a box"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.3",
+            "name": "a property after a point of a line is that point's",
+            "doenetML": "<graph><line name=\"l\" through=\"(1,2) (3,4)\"/></graph><p>$l.points[1].coords</p>",
+            "expect": {
+                "shows": "[graph] (1, 2)"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after a property is cells-path-too-deep: an error with a box"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.3",
+            "name": "a property after a vector's head is that point's",
+            "doenetML": "<vector name=\"v\" head=\"(3,4)\" tail=\"(1,1)\"/><p>$v.head.xs</p>",
+            "expect": {
+                "shows": "(2, 3) 3, 4"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after a property is cells-path-too-deep: an error with a box"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.3",
+            "name": "a chain follows its source",
+            "doenetML": "<point name=\"Q\">(2x,2)</point><mathInput name=\"mi\" bindValueTo=\"$Q.x\"/><p>$Q.x.latex</p>",
+            "expect": {
+                "shows": "(2 x, 2) [2 x] 2 x"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "3y",
+                    "expect": {
+                        "shows": "(3 y, 2) [3 y] 3 y"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after a property is cells-path-too-deep: an error with a box"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.3",
+            "name": "a change through a chain reaches the source",
+            "doenetML": "<graph><line name=\"l\" through=\"(1,2) (3,4)\"/></graph><mathInput name=\"mi\" bindValueTo=\"$l.points[1].xs[1]\"/><p>$l.points[1].coords</p>",
+            "expect": {
+                "shows": "[graph] [1] (1, 2)"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "3",
+                    "expect": {
+                        "shows": "[graph] [3] (3, 2)"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a property after a property is cells-path-too-deep: an error with a box"
+                }
+            }
+        },
+        {
+            "principle": ["PROPERTIES-1.3", "DIAGNOSTICS-2.7"],
+            "name": "a step that names nothing is an error at the reference",
+            "doenetML": "<point name=\"Q\">(1,2)</point><p>$Q.x.bogus</p>",
+            "expect": {
+                "shows": "(1, 2) ⟦⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "$Q.x.bogus",
+                        "code": "doenet-e0106"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2852",
+                    "reason": "a warning (w0104) with a blank, no box"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.1",
+            "name": "a property is the attribute's value, written or default",
+            "doenetML": "<graph name=\"g\" xMin=\"-4\"/><p>$g.xMin $g.xMax</p>",
+            "expect": {
+                "shows": "[graph] -4 10"
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.1",
+            "name": "a display setting read as a property",
+            "doenetML": "<number name=\"n\" displayDigits=\"2\">1.2345</number><p>$n.displayDigits</p>",
+            "expect": {
+                "shows": "1.2 2"
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.1",
+            "name": "a keyword attribute read as a property",
+            "doenetML": "<math name=\"m\" simplify>x+x</math><p>$m.simplify</p>",
+            "expect": {
+                "shows": "2 x full"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a math has no simplify prop (cells-unknown-prop)"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.1",
+            "name": "hide read as a property",
+            "doenetML": "<text name=\"t\" hide>a</text><p>$t.hide</p>",
+            "expect": {
+                "shows": "true"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "$t.hide shows 1, not true"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a slider's items are a list, which an index reads",
+            "doenetML": "<slider name=\"s\"><number>1</number><number>5</number></slider><p>$s.items</p><p>$s.items[2]</p>",
+            "expect": {
+                "shows": "1, 5 5"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a slider has no items property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.1",
+            "name": "a from/to/step slider's items are the values it steps through",
+            "doenetML": "<slider name=\"s\" from=\"1\" to=\"3\" step=\"1\"/><p>$s.items</p><p>$s.items[2] $s.numItems</p>",
+            "expect": {
+                "shows": "1, 2, 3 2 3"
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#2581",
+                    "reason": "$s.items is empty and $s.items[2] a blank"
+                },
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a slider has no items or numItems property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "sectionNumber is the number shown; ownNumber is the section's own place",
+            "doenetML": "<section name=\"a\"/><section name=\"b\"><section name=\"b1\"/><section name=\"b2\"/></section><p>$b2.sectionNumber $b2.ownNumber $b.ownNumber</p>",
+            "expect": {
+                "shows": "2.2 2 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "a component that shows no number has neither number",
+            "doenetML": "<section name=\"b\"><proof name=\"pr\">x</proof></section><p>[$pr.ownNumber] [$pr.sectionNumber]</p>",
+            "expect": {
+                "shows": "x [＿] [＿]"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a proof has no ownNumber or sectionNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ownNumber compares as a number",
+            "doenetML": "<section name=\"s1\"/><section name=\"s2\"/><section name=\"s3\"><section name=\"t1\"/><section name=\"t2\"/></section><p><boolean>$t2.ownNumber > 1</boolean> <boolean>$t2.ownNumber < $s3.ownNumber</boolean></p>",
+            "expect": {
+                "shows": "true true"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ownNumber computes as a number",
+            "doenetML": "<section name=\"s\"/><section name=\"t\"/><p><number>$t.ownNumber + 1</number></p>",
+            "expect": {
+                "shows": "3"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#2994",
+                    "reason": "a section has no ownNumber property"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-1.4",
+            "name": "ordering sectionNumber against a number is a type mix",
+            "doenetML": "<section name=\"s\"/><section name=\"t\"/><p><boolean>$t.sectionNumber > 1</boolean></p>",
+            "expect": {
+                "shows": "false",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$t.sectionNumber",
+                        "code": "doenet-w0204"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3210",
+                    "reason": "the warning marks the whole <boolean>"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "sections and titled blocks are numbered on two counters",
+            "doenetML": "<section><definition name=\"d\">x</definition><section name=\"t\"/><example name=\"e\">y</example><section name=\"u\"/></section><p>$d.sectionNumber $t.sectionNumber $e.sectionNumber $u.sectionNumber</p>",
+            "expect": {
+                "shows": "x y 1 1.1 2 1.2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "sections and titled blocks share one counter: 1 1.2 3 1.4"
+                }
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "a titled block includes its section's number with includeParentNumber",
+            "doenetML": "<section><definition name=\"d\" includeParentNumber>x</definition></section><p>$d.sectionNumber</p>",
+            "expect": {
+                "shows": "x 1.1"
+            }
+        },
+        {
+            "principle": "PROPERTIES-2.2",
+            "name": "a div doesn't interrupt the count",
+            "doenetML": "<section name=\"a\"/><div><section name=\"b\"/></div><section name=\"c\"/><p>$a.sectionNumber $b.sectionNumber $c.sectionNumber</p>",
+            "expect": {
+                "shows": "1 2 3"
+            }
+        }
+    ]
+}

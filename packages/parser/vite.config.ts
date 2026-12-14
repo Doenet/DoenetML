@@ -33,7 +33,7 @@ export default defineConfig({
                 // whole parser and its entity map into the worker's bundle.
                 "list-separation": "./src/list-separation.ts",
                 // The rule for an attribute written in another case, which the
-                // core applies too (D51), without the parser around it.
+                // core applies too (NAMES-1.1), without the parser around it.
                 "attribute-name-case": "./src/attribute-name-case.ts",
             },
             formats: ["es"],

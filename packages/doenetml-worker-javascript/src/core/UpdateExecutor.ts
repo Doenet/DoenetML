@@ -131,7 +131,7 @@ type PerformUpdateArgs = {
 
 /**
  * What `performUpdate` tells its caller: whether two of its writes gave one
- * value different values (the first won, D65 decision 2), and whether it
+ * value different values (the first won, INTERACTION-2.4), and whether it
  * then left everything as it was (`cancelIfWritesDisagree`).
  */
 export type PerformUpdateResult = {
@@ -587,7 +587,7 @@ export class UpdateExecutor {
                 instruction.updateType === "setComponentNeedingUpdateValue"
             ) {
                 // the input the reader is editing, whose edit is not
-                // committed when it is made (D50, `commitUnenteredEdits`)
+                // committed when it is made (SAVING-2.4, `commitUnenteredEdits`)
                 this.core.componentBeingEdited = instruction.componentIdx!;
             } else if (
                 instruction.updateType === "unsetComponentNeedingUpdateValue"

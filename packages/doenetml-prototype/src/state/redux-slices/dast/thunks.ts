@@ -6,6 +6,7 @@ import {
 import { createLoggingAsyncThunk } from "../../hooks";
 import { _dastReducerActions } from "./slice";
 import { coreThunks, getWorker } from "../core/thunks";
+import type { Attempt } from "../core/thunks";
 import { DoenetMLFlags } from "../../../DoenetML";
 import { _coreReducerActions } from "../core";
 import type { CoreType } from "../core/slice";
@@ -63,14 +64,20 @@ export const dastThunks = {
                 source,
                 flags,
                 coreType = "rust",
-            }: { source: string; flags: DoenetMLFlags; coreType?: CoreType },
+                attempt = {},
+            }: {
+                source: string;
+                flags: DoenetMLFlags;
+                coreType?: CoreType;
+                attempt?: Attempt;
+            },
             { dispatch },
         ) => {
             // Set the core type before `setSource` starts the worker, since
             // `_loadWorker` reads it from the store to call `setCoreType`.
             dispatch(_coreReducerActions._setCoreType(coreType));
             await dispatch(dastThunks.setSource(source));
-            await dispatch(coreThunks.setFlags(flags));
+            await dispatch(coreThunks.setFlags({ flags, attempt }));
             await dispatch(coreThunks.retrieveDast());
         },
     ),

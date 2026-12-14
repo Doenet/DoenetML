@@ -17,7 +17,7 @@ vi.mock("hyperformula");
  * iteration, a `<group>` made from a one-pick chooser or from a name after
  * an index inside a case, `e0064`'s count of what a group may hold, and a
  * tag that makes its own content made from a reference that can name a
- * different written tag as what is shown changes (D78.1). Each is decided when the document loads where the
+ * different written tag as what is shown changes (REFERENCES-2.2). Each is decided when the document loads where the
  * DoenetML decides it (DIAGNOSTICS-1.1), so it is the same live and after a reload
  * (DIAGNOSTICS-2.6).
  */
@@ -269,7 +269,7 @@ describe("A list reached through an iteration (#2676 items 1 and 2; REFERENCES-2
     );
 });
 
-describe("A <group> made from a one-pick chooser or a name after an index in a case (#2676 items 4 and 5; D72, D77) @group4", () => {
+describe("A <group> made from a one-pick chooser or a name after an index in a case (#2676 items 4 and 5; CHOICES-1.8, REFERENCES-2.2) @group4", () => {
     const errors: [string, string, string][] = [
         [
             "a one-pick selectFromSequence",
@@ -461,7 +461,7 @@ describe("e0064 says what a group may hold (#2676 item 7; DIAGNOSTICS-2.2) @grou
     });
 });
 
-describe("A tag that makes its own content is made only from a reference that always names the same written tag (#2676 item 9; D78.1) @group4", () => {
+describe("A tag that makes its own content is made only from a reference that always names the same written tag (#2676 item 9; REFERENCES-2.2) @group4", () => {
     const cc = (a: string, b: string) =>
         `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">${a}</case><else>${b}</else></conditionalContent>`;
     const rA = `<repeat name="r" for="1 2 3" valueName="v"><text>a$v</text></repeat>`;

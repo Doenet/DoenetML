@@ -189,7 +189,7 @@ describe("Array freshness tests @group4", async () => {
                 }
             }
 
-            // an extremum that is not found is missing, a blank (D37)
+            // an extremum that is not found is missing, a blank (VALUES-1.2)
             await check("0, 0, ＿, ＿");
             const aiIdx = await resolvePathToNodeIdx("ai");
             await updateMathInputValue({

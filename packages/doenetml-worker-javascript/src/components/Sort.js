@@ -275,7 +275,7 @@ export function returnSortedValuesDefinition() {
 export default class Sort extends CompositeComponent {
     static componentType = "sort";
 
-    // A collection: its attributes are not properties (D41 decision 2).
+    // A collection: its attributes are not properties (LISTS-2.3).
     static attributesAreProperties = false;
 
     static componentDocs = {
@@ -382,7 +382,7 @@ export default class Sort extends CompositeComponent {
             },
         };
 
-        // The number of items, what it sorts (LISTS-2.3, D41 decision 2).
+        // The number of items, what it sorts (LISTS-2.3).
         stateVariableDefinitions.numItems = numItemsDefinition({
             variableName: "sortedValues",
         });
