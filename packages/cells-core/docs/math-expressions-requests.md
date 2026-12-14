@@ -67,6 +67,48 @@ it.
 **Workaround:** the same `regroup_powers` groups a chain of powers from the
 right before parsing (`2^3^2` → `2^(3^(2))`), with the same limits as 2.
 
+### 4. A long sum or product overflows the stack
+
+The text parser builds a sum or a product as a chain of binary nodes, one
+per term, and `flatten` recurses through it; juxtaposed terms (`x x x`)
+recurse in the parser itself. On a 1 MB stack (wasm32's), in a native
+release build, either overflows at 2,000 terms (1,000 pass), which is a
+wasm trap that kills the instance. Dropping a chain unflattened recurses
+too, overflowing somewhere between 10,000 and 100,000 terms:
+
+```rust
+let mut p = TextToAst::new(Default::default());
+let sum = vec!["x"; 2000].join(" + ");
+flatten(p.convert(&sum)?) // stack overflow; `convert` itself is fine
+let juxt = vec!["x"; 2000].join(" ");
+p.convert(&juxt) // stack overflow
+```
+
+**Ask:** build a run of `+`, `*` and juxtaposed terms as one n-ary node in
+the parser's loop (no chain to flatten), and make `flatten` and the
+expression's `Drop` iterative; or refuse a chain past a step budget, as
+`max_parse_steps` bounds flat loops.
+
+**Workaround:** `workarounds::longest_chain` counts the terms of the longest
+run at one bracket level, lexically, and the compile refuses text over
+`MAX_MATH_DEPTH` (512) terms before the engine sees it (ADR 0115).
+
+### 5. Eleven nested brackets are the most the parser reads
+
+`MAX_PARSE_DEPTH` (64) counts frames, about five per bracket level, so
+`((((((((((((x))))))))))))` (12 levels) and `sin(` nested 12 deep are
+"Expression too deeply nested". The JavaScript core, which reads math text
+with the same engine (as wasm), refuses at the same depth; the cells core's
+own parser read 128 levels before ADR 0115 made the engine its only parser.
+No real document in the corpora nests deeper than 5.
+
+**Ask:** a higher ceiling (the comment beside `MAX_PARSE_DEPTH` names an
+iterative parser as the real fix), or a budget a caller can set through
+`resource_limits` for a thread with a larger stack.
+
+**Workaround:** none; deeper text is refused with the engine's reason. No
+DoenetML in the test corpora nests deeper than 8.
+
 ## Closed
 
 *(None yet.)*

@@ -53,6 +53,24 @@ pub(crate) const MAX_TEXT_TABLE: usize = 256 << 20;
 /// condition's rise or by what they wait on, which may press others.
 pub(crate) const MAX_FOLLOW_UPS: u32 = 64;
 
+/// The most levels of exponent `sym::workarounds::regroup_powers`
+/// rewrites, a signed exponent or a chain of powers each a level, before it
+/// leaves the rest to the engine: it recurses once a level. math-expressions
+/// bounds the nesting it parses itself (its `MAX_PARSE_DEPTH`, 11 brackets;
+/// ADR 0115).
+pub(crate) const MAX_MATH_NESTING: usize = 128;
+
+/// The longest chain of terms math text may hold, and the deepest tree it
+/// lowers to (ADR 0115): a sum or a product of many terms is a chain as deep
+/// as its terms, constants among them, which math-expressions' parser
+/// (`flatten`, a juxtaposition) and every walk of the parse arena recurse
+/// through. Longer text is refused with `cells-bad-math` before the engine
+/// reads it (`sym::workarounds::longest_chain`). A math holds up to
+/// [`MAX_REFERENCES`] references, so a sum of them must be read. On a 1 MB
+/// stack, wasm32's, a release build reads a chain of 1000 terms
+/// (`tests/math_depth.rs`).
+pub(crate) const MAX_MATH_DEPTH: usize = 512;
+
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
 

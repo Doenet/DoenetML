@@ -11,7 +11,8 @@
         "peak_heap_bytes_per_element: a load's peak heap from its DAST, over",
         "the shape's element count, from the gate's counting allocator, with",
         "the core's shipped features (no `testing`). Set at today's value",
-        "(2026-12-12); Doenet/DoenetML#3021's target is half of",
+        "(2026-12-12; breadth re-set on 2026-12-14 after main's #3143 moved",
+        "it from 4,678 to 4,732); Doenet/DoenetML#3021's target is half of",
         "it, and each of its steps lowers the budget to what it reached.",
         "load_ms: a load of refs-10000 from its DAST on CI's runner, about",
         "1.5 times what the runner measured when it was set.",
@@ -22,8 +23,8 @@
         "the gate's own."
     ],
     "peak_heap_bytes_per_element": {
-        "refs-10000": 5835,
-        "breadth-10000": 4105
+        "refs-10000": 5840,
+        "breadth-10000": 4160
     },
     "load_ms": {
         "refs-10000": 500
