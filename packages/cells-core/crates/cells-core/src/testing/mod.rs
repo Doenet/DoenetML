@@ -4,7 +4,8 @@
 //! interactive cell.
 
 pub mod dast;
-
+#[cfg(feature = "testing")]
+pub mod fuzz;
 #[cfg(feature = "testing")]
 pub mod reference;
 #[cfg(feature = "testing")]
