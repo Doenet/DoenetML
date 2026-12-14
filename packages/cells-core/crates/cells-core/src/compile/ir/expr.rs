@@ -2,6 +2,12 @@
 //! plan ids (slots, once a build stamps it). It decides whether a math is
 //! numeric and lowers it to operators, and gives geometry its linear
 //! coefficients. It is not used at tick time.
+//!
+//! The text is parsed by the symbolic engine and lowered into the arena
+//! ([`super::lower`], ADR 0115). The tokenizer here only splits text where
+//! the compile needs its structure before a parse (a point list's items,
+//! an equation's sides, a condition's operands) and finds where its
+//! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
 use crate::sym::{Shape, Tree};
@@ -42,10 +48,11 @@ pub(crate) enum Expr<L> {
     /// entries, constant math text only the engine reads (a relation, `4 <
     /// x <= 5`; `Reader::parse_math_text`).
     Shape(Vec<ExprId>),
-    /// Math text only the symbolic engine reads (ADR 0083): text the
-    /// compile's parser does not (`\frac{x}{z}` read as LaTeX, `x^()`,
-    /// a relation `4 < x <= 5`), over these reference leaves. Always
-    /// symbolic; the engine reads the text.
+    /// Math text only the symbolic engine reads (ADR 0083, ADR 0115): what
+    /// the arena has no node for (a relation `4 < x <= 5`, logic, a call
+    /// to a function the lowering does not know) or the compile does not
+    /// lower (`\frac{x}{z}` read as LaTeX, `x^()`), over these reference
+    /// leaves and free symbols. Always symbolic; the engine reads the text.
     Written(Vec<ExprId>),
 }
 
@@ -628,6 +635,9 @@ pub(crate) fn number_as_math(text: &str) -> Option<f64> {
 /// Tokenize one run of text. Identifiers are maximal letter runs (`pi` is a
 /// constant, `x`, `ab` are symbols); numbers are decimal literals.
 pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
+    if let Some(word) = crate::sym::engine::reserved_leaf(text) {
+        return Err(crate::sym::engine::reserved_leaf_reason(word));
+    }
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
     while i < chars.len() {
@@ -693,272 +703,55 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
     Ok(())
 }
 
-/// Recursive-descent parser over tokens: `+ - * / ^`, unary minus,
-/// parentheses, juxtaposition as multiplication (`3x`, `2(x+1)`), and calls
-/// to the functions in [`Func`] (a function name not followed by `(` is a
-/// symbol).
-///
-/// It recurses as the text nests (a bracket, a sign, an exponent, a call),
-/// bounded by [`MAX_MATH_NESTING`](crate::limits::MAX_MATH_NESTING), and
-/// every walk of what it makes recurses as the tree is deep (a sum of many
-/// terms is a chain), bounded by
-/// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH): deeper text is
-/// refused, not read until the stack runs out.
-pub(crate) struct Parser<'a> {
-    toks: &'a [Token],
-    pos: usize,
-    arena: &'a mut Arena<RefId>,
-    /// How deeply the parse has nested.
-    nesting: usize,
-    /// The first node this parse made, and the depth of each one since.
-    base: usize,
-    depths: Vec<u32>,
+/// Math tokens spelled as text the engine parses: a cell leaf by its leaf
+/// name, `pi` by name, a call's parenthesis glued to its name and an
+/// operator's characters to each other.
+pub(crate) fn spelled(toks: &[Token]) -> String {
+    let mut text = String::new();
+    for (k, tok) in toks.iter().enumerate() {
+        let before = k.checked_sub(1).map(|j| &toks[j]);
+        // A call's parenthesis, and an operator of two characters (`**`,
+        // `<=`), stay glued.
+        let glued = matches!(
+            (before, tok),
+            (Some(Token::Ident(_)), Token::LParen) | (Some(Token::Op(_)), Token::Op(_))
+        );
+        if k > 0 && !glued {
+            text.push(' ');
+        }
+        match tok {
+            Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
+            Token::Num(v) => text.push_str(&format!("{v}")),
+            Token::Ident(name) => text.push_str(name),
+            Token::Cell(r) => text.push_str(&crate::sym::engine::leaf_name(r.get(), false)),
+            Token::Op(c) => text.push(*c),
+            Token::LParen => text.push('('),
+            Token::RParen => text.push(')'),
+            Token::Comma => text.push(','),
+            Token::Eq => text.push('='),
+            Token::Open(c) | Token::Close(c) => text.push(*c),
+            // Only a `<math>`'s own text holds one (ADR 0083), which is
+            // never spelled from its tokens.
+            Token::Opaque(_) => text.push('\u{ff3f}'),
+        }
+    }
+    text
 }
 
-impl<'a> Parser<'a> {
-    pub(crate) fn parse(toks: &'a [Token], arena: &'a mut Arena<RefId>) -> Result<ExprId, String> {
-        // No text at all (`<math/>`, an `<answer>` with only an input): the
-        // blank expression, a symbol the engine spells `＿`.
-        if toks.is_empty() {
-            return Ok(arena.push(Expr::Sym("\u{ff3f}".into())));
-        }
-        if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
-            return Err(reason.clone());
-        }
-        let base = arena.nodes.len();
-        let mut p = Parser {
-            toks,
-            pos: 0,
-            arena,
-            nesting: 0,
-            base,
-            depths: Vec::new(),
-        };
-        let id = p.entries()?;
-        if p.pos != p.toks.len() {
-            return Err(format!("unexpected token {:?}", p.toks[p.pos]));
-        }
-        Ok(id)
-    }
-
-    fn peek(&self) -> Option<&Token> {
-        self.toks.get(self.pos)
-    }
-
-    /// Pushes `e`, refusing it when its tree is deeper than
-    /// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH).
-    fn push(&mut self, e: Expr<RefId>) -> Result<ExprId, String> {
-        let depth = |p: &Self, id: &ExprId| p.depths[id.index() - p.base];
-        let below = match &e {
-            Expr::Add(a, b)
-            | Expr::Sub(a, b)
-            | Expr::Mul(a, b)
-            | Expr::Div(a, b)
-            | Expr::Pow(a, b) => depth(self, a).max(depth(self, b)),
-            Expr::Neg(a) => depth(self, a),
-            Expr::Call(_, args)
-            | Expr::Operator(args)
-            | Expr::Shape(args)
-            | Expr::Written(args) => args.iter().map(|a| depth(self, a)).max().unwrap_or(0),
-            Expr::Num(_) | Expr::Sym(_) | Expr::Cell(_) => 0,
-        };
-        if below as usize >= crate::limits::MAX_MATH_DEPTH {
-            return Err(too_deep(crate::limits::MAX_MATH_DEPTH));
-        }
-        // A constant folded as it is pushed keeps the depth of the text it
-        // was written as, which the engine reads too.
-        let id = self.arena.push(e);
-        debug_assert_eq!(id.index(), self.base + self.depths.len());
-        self.depths.push(below + 1);
-        Ok(id)
-    }
-
-    /// Enters one more level of nesting: a bracket, a sign, an exponent or
-    /// a call's arguments. Every recursion of the parser goes through
-    /// [`Self::unary`], which calls this.
-    fn nest(&mut self) -> Result<(), String> {
-        self.nesting += 1;
-        if self.nesting > crate::limits::MAX_MATH_NESTING {
-            return Err(too_deep(crate::limits::MAX_MATH_NESTING));
-        }
-        Ok(())
-    }
-
-    /// Expressions separated by commas: one alone, or a value with
-    /// entries.
-    fn entries(&mut self) -> Result<ExprId, String> {
-        let first = self.expr()?;
-        if self.peek() != Some(&Token::Comma) {
-            return Ok(first);
-        }
-        let mut xs = vec![first];
-        while self.peek() == Some(&Token::Comma) {
-            self.pos += 1;
-            xs.push(self.expr()?);
-        }
-        self.push(Expr::Shape(xs))
-    }
-
-    fn expr(&mut self) -> Result<ExprId, String> {
-        let mut lhs = self.term()?;
-        while let Some(Token::Op(c @ ('+' | '-'))) = self.peek() {
-            let c = *c;
-            self.pos += 1;
-            let rhs = self.term()?;
-            lhs = self.push(if c == '+' {
-                Expr::Add(lhs, rhs)
-            } else {
-                Expr::Sub(lhs, rhs)
-            })?;
-        }
-        Ok(lhs)
-    }
-
-    fn term(&mut self) -> Result<ExprId, String> {
-        let mut lhs = self.unary()?;
-        loop {
-            match self.peek() {
-                Some(Token::Op(c @ ('*' | '/'))) => {
-                    let c = *c;
-                    self.pos += 1;
-                    let rhs = self.unary()?;
-                    lhs = self.push(if c == '*' {
-                        Expr::Mul(lhs, rhs)
-                    } else {
-                        Expr::Div(lhs, rhs)
-                    })?;
-                }
-                // Juxtaposition: a factor directly followed by another.
-                Some(
-                    Token::Num(_)
-                    | Token::Ident(_)
-                    | Token::Cell(_)
-                    | Token::LParen
-                    | Token::Open(_),
-                ) => {
-                    let rhs = self.power()?;
-                    lhs = self.push(Expr::Mul(lhs, rhs))?;
-                }
-                _ => return Ok(lhs),
-            }
-        }
-    }
-
-    fn unary(&mut self) -> Result<ExprId, String> {
-        self.nest()?;
-        let e = self.signed();
-        self.nesting -= 1;
-        e
-    }
-
-    fn signed(&mut self) -> Result<ExprId, String> {
-        if let Some(Token::Op('-')) = self.peek() {
-            self.pos += 1;
-            let e = self.unary()?;
-            return self.push(Expr::Neg(e));
-        }
-        if let Some(Token::Op('+')) = self.peek() {
-            self.pos += 1;
-            return self.unary();
-        }
-        self.power()
-    }
-
-    fn power(&mut self) -> Result<ExprId, String> {
-        let base = self.atom()?;
-        if let Some(Token::Op('^')) = self.peek() {
-            self.pos += 1;
-            let exp = self.unary()?;
-            return self.push(Expr::Pow(base, exp));
-        }
-        Ok(base)
-    }
-
-    fn atom(&mut self) -> Result<ExprId, String> {
-        let t = self
-            .peek()
-            .cloned()
-            .ok_or_else(|| "unexpected end of expression".to_string())?;
-        self.pos += 1;
-        Ok(match t {
-            Token::Num(v) => self.push(Expr::Num(v))?,
-            Token::Ident(s) => match Func::named(&s) {
-                Some(f) if self.peek() == Some(&Token::LParen) => {
-                    self.pos += 1;
-                    self.call(f, &s)?
-                }
-                _ => self.push(Expr::Sym(s))?,
-            },
-            Token::Cell(c) => self.push(Expr::Cell(c))?,
-            // `(e)` is `e`; any other bracket pair, or entries separated by
-            // commas, is a value with entries, which the engine reads.
-            open @ (Token::LParen | Token::Open(_)) => {
-                let e = self.entries()?;
-                let close = match self.peek() {
-                    Some(t) if t.closes() => t.clone(),
-                    _ => return Err("missing ')'".into()),
-                };
-                self.pos += 1;
-                let shaped = matches!(self.arena.get(e), Expr::Shape(_));
-                if (open == Token::LParen && close == Token::RParen) || shaped {
-                    e
-                } else {
-                    self.push(Expr::Shape(vec![e]))?
-                }
-            }
-            other => return Err(format!("unexpected token {other:?}")),
-        })
-    }
-
-    /// A call's arguments, after its `(`.
-    fn call(&mut self, f: Func, name: &str) -> Result<ExprId, String> {
-        let mut args = vec![self.expr()?];
-        loop {
-            match self.peek() {
-                Some(Token::Comma) => {
-                    self.pos += 1;
-                    args.push(self.expr()?);
-                }
-                Some(Token::RParen) => {
-                    self.pos += 1;
-                    break;
-                }
-                _ => return Err(format!("missing ')' after {name}(")),
-            }
-        }
-        if !f.takes(args.len()) {
-            return Err(format!("{name} does not take {} arguments", args.len()));
-        }
-        if f == Func::Clamp {
-            let bound = |e: ExprId| match self.arena.get(e) {
-                Expr::Num(v) if !v.is_nan() => Some(*v),
-                _ => None,
-            };
-            match (bound(args[1]), bound(args[2])) {
-                (Some(lo), Some(hi)) if lo <= hi => {}
-                (Some(_), Some(_)) => return Err("clamp's lower bound is above its upper".into()),
-                _ => return Err("clamp's bounds must be numbers".into()),
-            }
-        }
-        self.push(Expr::Call(f, args))
-    }
-}
-
-/// Why math text deeper than the parser reads is refused: an author's
-/// error no other reading of the text recovers from. `limit` is the limit
-/// it passed.
+/// Why math text longer than the core walks is refused: a sum, a product
+/// or a juxtaposition of more than `limit` terms at one level (ADR 0115).
+/// An author's error no other reading of the text recovers from.
 pub(crate) fn too_deep(limit: usize) -> String {
     format!(
-        "it is more than {limit} levels deep (nested brackets, signs, powers and calls, \
-         or the terms of one sum or product), deeper than math is read; split it \
-         into smaller maths"
+        "it chains more than {limit} terms (of one sum or product) or nests them \
+         deeper than math is read; split it into smaller maths"
     )
 }
 
-/// Whether `reason` is [`too_deep`]'s.
+/// Whether `reason` refuses text for its depth: [`too_deep`]'s, or the
+/// engine's for nesting past its limit (ADR 0115).
 pub(crate) fn is_too_deep(reason: &str) -> bool {
-    use crate::limits::{MAX_MATH_DEPTH, MAX_MATH_NESTING};
-    reason == too_deep(MAX_MATH_NESTING) || reason == too_deep(MAX_MATH_DEPTH)
+    reason == too_deep(crate::limits::MAX_MATH_DEPTH) || reason.contains("too deeply nested")
 }
 
 /// Split tokens at every `sep` that sits outside brackets.
@@ -1168,7 +961,3 @@ pub(crate) fn function_variables(text: Option<String>) -> Vec<String> {
 #[cfg(test)]
 #[path = "expr.spec.rs"]
 mod spec;
-
-#[cfg(test)]
-#[path = "expr_measure.spec.rs"]
-mod measure;
