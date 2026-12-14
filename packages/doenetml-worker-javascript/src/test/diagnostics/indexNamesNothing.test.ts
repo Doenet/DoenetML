@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import { updateMathInputValue, updateValue } from "../utils/actions";
 import { principle } from "../principles/principle";
 
@@ -35,7 +38,9 @@ async function shownAndReported(body: string) {
     const stateVariables = await core.returnAllStateVariables(false, true);
     const text =
         stateVariables[await resolvePathToNodeIdx("p")].stateValues.text;
-    const { warnings, errors, infos } = getDiagnosticsByType(core);
+    const { errors, infos, ...all } = getDiagnosticsByType(core);
+    // the deprecation of each typed list tag written is checked apart
+    const warnings = besideTypedListTagDeprecations(all.warnings, doenetML);
     return { text, warnings, errors, infos, doenetML };
 }
 
@@ -360,7 +365,13 @@ describe("An index that names nothing @group4", async () => {
                     false,
                     true,
                 );
-                const { errors, warnings } = getDiagnosticsByType(c);
+                const { errors, warnings: allWarnings } =
+                    getDiagnosticsByType(c);
+                // the deprecation of each typed list tag written is checked apart
+                const warnings = besideTypedListTagDeprecations(
+                    allWarnings,
+                    doenetML,
+                );
                 return {
                     text: stateVariables[await resolve("p")].stateValues.text,
                     errors: errors.map((d) => d.code),
@@ -416,7 +427,12 @@ describe("An index that names nothing @group4", async () => {
             }
 
             expect(await text()).eq("[2]");
-            expect(getDiagnosticsByType(core).warnings).eqls([]);
+            expect(
+                besideTypedListTagDeprecations(
+                    getDiagnosticsByType(core).warnings,
+                    doenetML,
+                ),
+            ).eqls([]);
 
             await updateMathInputValue({
                 latex: "0",
@@ -425,7 +441,12 @@ describe("An index that names nothing @group4", async () => {
             });
             expect(await text()).eq("[＿]");
             // an info, as the index comes from a value that can change (DIAGNOSTICS-2.2)
-            const { warnings, infos } = getDiagnosticsByType(core);
+            const { warnings: allWarnings, infos } = getDiagnosticsByType(core);
+            // the deprecation of each typed list tag written is checked apart
+            const warnings = besideTypedListTagDeprecations(
+                allWarnings,
+                doenetML,
+            );
             expect(warnings).eqls([]);
             const indexInfos = infos.filter((d) => d.code === "doenet-w0104");
             expect(indexInfos.length).eq(1);
@@ -482,9 +503,12 @@ describe("An index that names nothing @group4", async () => {
             core,
         });
         expect(await text()).eq("7, 5");
-        expect(getDiagnosticsByType(core).warnings.map((w) => w.code)).eqls([
-            "doenet-w0100",
-        ]);
+        expect(
+            besideTypedListTagDeprecations(
+                getDiagnosticsByType(core).warnings,
+                doenetML,
+            ).map((w) => w.code),
+        ).eqls(["doenet-w0100"]);
     });
 
     it("gives an action a target with an index below 1 nothing to change", async () => {
@@ -502,7 +526,9 @@ describe("An index that names nothing @group4", async () => {
         // variable resolves the target again, which repeats the index
         // warning, as it repeats `doenet-w0100` for an index that cannot be
         // applied.
-        const { warnings } = getDiagnosticsByType(core);
+        const { warnings: allWarnings } = getDiagnosticsByType(core);
+        // the deprecation of each typed list tag written is checked apart
+        const warnings = besideTypedListTagDeprecations(allWarnings, doenetML);
         expect(warnings.map((w) => w.code)).eqls([
             "doenet-w0104",
             "doenet-w0044",

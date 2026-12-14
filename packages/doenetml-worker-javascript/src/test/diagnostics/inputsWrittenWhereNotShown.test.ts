@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { principle } from "../principles/principle";
 import { createTestCore } from "../utils/test-core";
-import { getDiagnosticsByType } from "../utils/diagnostics";
+import {
+    besideTypedListTagDeprecations,
+    getDiagnosticsByType,
+} from "../utils/diagnostics";
 import {
     updateBooleanInputValue,
     updateMathInputValue,
@@ -83,7 +86,9 @@ describe("inputs written where they are not shown @group4", async () => {
         diagnostics.errors.forEach(({ position }, i) => {
             expect(position?.start.line).eq(i + 1);
         });
-        expect(diagnostics.warnings).eqls([]);
+        expect(
+            besideTypedListTagDeprecations(diagnostics.warnings, doenetML),
+        ).eqls([]);
         expect(diagnostics.infos).eqls([]);
         return { textOf };
     }
@@ -1398,7 +1403,7 @@ describe("inputs written where they are not shown @group4", async () => {
                     doenetML: `<math name="t1"><group><mathInput/> + 4</group></math>`,
                 },
                 {
-                    tag: "mathList",
+                    tag: "list",
                     doenetML: `<mathList name="t2"><group><mathInput/> 4</group> 3</mathList>`,
                 },
                 {
