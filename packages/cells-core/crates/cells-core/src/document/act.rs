@@ -266,6 +266,13 @@ impl Document {
         checked: bool,
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
+        // Every request, submit, press and action comes through here.
+        if self.read_only {
+            return TickOutcome {
+                dropped: requests.to_vec(),
+                ..TickOutcome::default()
+            };
+        }
         if self.pressed.is_empty() {
             let mut out = self.tick(requests, groups, checked);
             // The copies the tick showed are made first (ADR 0056).

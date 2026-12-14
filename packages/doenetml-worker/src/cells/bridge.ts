@@ -150,6 +150,16 @@ export class CellsBridge {
     /** Whether the latest action submitted an answer: its state is then
      * reported at once, marked as a submission. */
     lastActionSubmitted = false;
+    /** The host's `readOnly` flag: the core refuses every action, and the
+     * element acted on is sent back as it is, so a renderer that moved it
+     * ahead of the core puts it back (as the current core does). */
+    readOnly = false;
+
+    /** Make the document read only, or writable again. */
+    setReadOnly(readOnly: boolean) {
+        this.readOnly = readOnly;
+        this.core.set_read_only(readOnly);
+    }
     _flatDastTimed = false;
 
     constructor(core: Core, memory: WebAssembly.Memory) {
@@ -244,7 +254,7 @@ export class CellsBridge {
         }
         let changed: Uint32Array;
         const start = performance.now();
-        this.lastActionSubmitted = effect.kind === "submit";
+        this.lastActionSubmitted = effect.kind === "submit" && !this.readOnly;
         switch (effect.kind) {
             case "none":
                 return { payload: {} };
@@ -277,6 +287,15 @@ export class CellsBridge {
         }
         const ticked = performance.now();
         const payload = this._afterTick(changed);
+        if (this.readOnly) {
+            const sent = this._sent.get(action.componentIdx);
+            if (sent && sent.type === "element") {
+                payload[action.componentIdx] ??= {
+                    type: "elementUpdate",
+                    changedState: { ...sent.data.props },
+                };
+            }
+        }
         this._tickTimings.push({
             core: ticked - start,
             bridge: performance.now() - ticked,

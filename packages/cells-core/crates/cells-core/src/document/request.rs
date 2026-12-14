@@ -64,6 +64,18 @@ impl Document {
         }
     }
 
+    /// Make the document read only, as the host's `readOnly` flag does:
+    /// every request and action is then refused, all of it in `dropped`,
+    /// and nothing changes, as the current core refuses every update.
+    pub fn set_read_only(&mut self, read_only: bool) {
+        self.read_only = read_only;
+    }
+
+    /// Whether the document is read only (`set_read_only`).
+    pub fn read_only(&self) -> bool {
+        self.read_only
+    }
+
     /// The name of how ticks recompute.
     pub fn evaluator(&self) -> &'static str {
         self.recompute.name()
