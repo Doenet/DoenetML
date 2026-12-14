@@ -516,8 +516,14 @@ With a value type, `point`, `vector` or `interval`, an entry of another type is 
 in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
 (VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). An entry of
 the type keeps its identity, with its properties, and a change made through an entry, such as a
-drag, goes back through the tag. With no `type`, items of more than one type are an error
-(LISTS-2.5).
+drag, goes back through the tag. Only a `type` written on the list converts: with no `type`, the
+type is decided from the items, and items of more than one type are an error (LISTS-2.5).
+
+An extend takes its type from its source, and its added children (REFERENCES-1.6) are typed with
+the source's items: of a list with `type` written, it converts them under that type; of a list
+whose type was decided from its items, an added child of another type is an error, as in
+`<list>$ml <point/></list>`. `type` on an extend is an error at the attribute, whatever its value
+(REFERENCES-1.9): write it on the source, or use `copy`.
 
 Anything else (`integer`, a content tag such as `p`, `group`, an input) is an error at the
 attribute, which suggests `number` or `content`, and the list's type is decided from what it
@@ -540,20 +546,28 @@ holds. `type` in another letter case is applied, with a warning at it.
 | `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                        |
 | `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
 | `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
-| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows `＿, (1, 2)`, then `c`, with a warning at `$k`                                    |
 | `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                    |
 | `<line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
 | `<line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>`                                 | shows an error box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<list type="boolean"><atom symbol="H"/> <line through="(0,0) (1,1)"/> <m>x</m> true</list>`                   | shows `false, false, false, true`, with a warning at each of the first three (today `w0203`) |
+| `<list name="ml" type="math"><math>1</math></list><list extend="$ml"><point>(1,2)</point></list>`               | shows `1 1, (1, 2)`                                                              |
+| `<list name="ml"><math/><math/></list><list extend="$ml"><point/></list><p>c</p>`                               | shows `＿, ＿`, an error box, then `c`; an error at the extend (today `e0076`)          |
+| `<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list><p>$e</p>`     | shows `1`, an error box, then `＿`; an error at `type="math"` (today `e0056`)           |
 
 **Related.** LISTS-1.8, LISTS-2.5, LISTS-2.10, VALUES-1.1, VALUES-1.4, TYPES-2.5,
-DIAGNOSTICS-2.8.
+REFERENCES-1.6, REFERENCES-1.9, DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3254 (the
+**Status.** Known violations: #2825 (a tag with an attribute in error shows no error box), #3263
+(`<point>`, `<vector>` and `<interval>` read an `<atom>`, an `<m>` or a line as one coordinate, so
+their lists refuse one, `e0076`, where it is to be a blank with a warning), #3075 (the cells core:
+`type` on an extend is no error), #3254 (the
 JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
 of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
 `styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
 in a list of values, a property after an index, a `<label>` written among texts, a `<line>` or an
-`<m>` among maths).
+`<m>` among maths, an `<atom>`, a `<line>` or an `<m>` among booleans, an extend that shows only its
+own entries).
 
 ### LISTS-2.9: a list in brackets is its items written there
 

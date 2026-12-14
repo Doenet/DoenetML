@@ -1785,8 +1785,18 @@ list-reference-joins-entry = `{ $entry }` is one entry of the `<{ $componentType
 # change it, and what to write instead. $componentType and $attribute are an
 # element name and an attribute name, and $source is the reference the extend
 # is of, as written (`$r`); all three are DoenetML, so they stay in English,
-# as do `extend` and `copy`.
-extend-attribute-changes-content = A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+# as do `extend` and `copy`. A `<list>` ($componentType `list`, $attribute
+# `type`) holds its source's entries, read and held as its source holds them,
+# so `type` on its extend is an error whatever its value (REFERENCES-1.9,
+# LISTS-2.8): the message suggests writing `type` on the source, when
+# $sourceIsList is `yes` (`$source` names a `<list>`), or a `copy`.
+extend-attribute-changes-content = { $componentType ->
+        [list] An `extend` of `{ $source }` holds the same entries as `{ $source }`, read as `{ $source }` reads them, so it can't be given `{ $attribute }`. To read the entries as another type, { $sourceIsList ->
+            [yes] write `{ $attribute }` on the `<list>` `{ $source }` names, or use `copy` to make a new `<list>`.
+           *[other] use `copy` to make a new `<list>`.
+        }
+       *[other] A `<{ $componentType }>` makes its content from `{ $attribute }`. An `extend` shows the same content as `{ $source }`, so it can't change `{ $attribute }`. To show the content of `{ $source }` again, remove `{ $attribute }`. To make a new `<{ $componentType }>` with a different `{ $attribute }`, use `copy`.
+    }
 
 # $kind says what the children would be: the template of a repeat, the options
 # of a select, the cases of a conditionalContent, the problems of a pretzel,
@@ -1979,8 +1989,9 @@ type-change-from-container = A `<{ $componentType }>` can't be made from `{ $sou
 # `<text>` from a `<collect>` of `<p>`s), so the message suggests no index
 # or name, which would be an error too. To keep several, the message
 # suggests a `<list>` made from `$source`, since a list in a tag of one value
-# is a mismatch (LISTS-1.7), with the `type` of the tag for an `<intersection>`,
-# whose type the load can't read; only a case, option or iteration, or a `<group>`
+# is a mismatch (LISTS-1.7): its extend, or, for an `<intersection>`, whose
+# type the load can't read, a `<list>` with the `type` of the tag holding
+# `$source` (`type` on an extend is an error, REFERENCES-1.9); only a case, option or iteration, or a `<group>`
 # ($sourceType `group`), whose components are content, not a list, is read
 # as one value by the tag holding it. `numToSelect`, `<else>`
 # and the tags are DoenetML and stay in English.
@@ -1997,14 +2008,14 @@ type-change-composite-not-one =
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. To use the first, write `{ $source }[1]`. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                    *[other] A `<{ $componentType }>` can be made from `{ $source }` only when it always holds one component, and { $sourceType ->
                         [intersection] an
                        *[other] a
                     } `<{ $sourceType }>` can hold any number. { $sourceType ->
-                        [intersection] To keep them all, write `<list type="{ $componentType }" extend="{ $source }"/>`.
+                        [intersection] To keep them all, write `<list type="{ $componentType }">{ $source }</list>`.
                        *[other] To keep them all, write `<list extend="{ $source }"/>`.
                     }
                 }

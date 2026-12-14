@@ -1099,3 +1099,33 @@ fn diagnostics_1_2_every_error_shows_as_a_box() {
             .is_empty()
     );
 }
+
+/// LISTS-2.8: an extend of a list with `type` written reads its added
+/// children (REFERENCES-1.6) with that type, as if wrapped in the type's
+/// tag; an extend of a list whose type is decided from its items, or a
+/// `copy`, types its items and the added ones together, and a mix is
+/// `doenet-e0076`.
+#[test]
+fn lists_2_8_an_extend_reads_its_added_children_with_its_sources_type() {
+    for src in [
+        r#"<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml"><point>(1,2)</point></list>"#,
+        r#"<list name="a" type="math">1</list><list name="b" extend="$a"/><list name="e" extend="$b"><point>(1,2)</point></list>"#,
+        r#"<list name="ml" type="math">1 2</list><list name="e" extend="$ml"><text>a</text></list>"#,
+    ] {
+        let doc = load(src).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| d.message.clone())
+            .collect();
+        assert!(errors.is_empty(), "{src}: {errors:?}");
+    }
+    for src in [
+        r#"<list name="ml"><math>1</math><math>2</math></list><list extend="$ml"><point>(1,2)</point></list>"#,
+        r#"<list name="ml" type="math"><math>1</math></list><list copy="$ml"><point>(1,2)</point></list>"#,
+    ] {
+        let (code, _) = load_error(src);
+        assert_eq!(code, "doenet-e0076", "{src}");
+    }
+}

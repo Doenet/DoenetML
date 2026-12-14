@@ -1464,18 +1464,27 @@
             }
         },
         {
-            "principle": "LISTS-2.8",
-            "name": "a line in a list of points is an error: `<point>` can't read it",
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "a line in a list of points is a blank with a warning, as `<point>` will make it",
             "doenetML": "<line name=\"k\" through=\"(0,0) (1,1)\"/><list type=\"point\">$k (1,2)</list><p>c</p>",
             "expect": {
-                "shows": "⟦e0076⟧ c",
+                "shows": "＿, (1, 2) c",
                 "diagnostics": [
                     {
-                        "level": "error",
-                        "marks": "<list type=\"point\">$k (1,2)</list>",
-                        "code": "doenet-e0076"
+                        "level": "warning",
+                        "marks": "$k"
                     }
                 ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3263",
+                    "reason": "`<point>` reads a line as one coordinate, so the list refuses it: e0076"
+                },
+                "cells": {
+                    "ref": "#3263",
+                    "reason": "`$k` has no default prop: cells-no-default-prop"
+                }
             }
         },
         {
@@ -1693,6 +1702,183 @@
                 "cells": {
                     "ref": "#3163",
                     "reason": "a group in a list of values: cells-no-default-prop"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "REFERENCES-1.6"],
+            "name": "an extend of a list with `type` written reads its added children with that type",
+            "doenetML": "<list name=\"ml\" type=\"math\"><math>1</math></list><list extend=\"$ml\"><point>(1,2)</point></list>",
+            "expect": {
+                "shows": "1 1, (1, 2)"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the extend shows only its own entries"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "REFERENCES-1.6"],
+            "name": "an extend of an extend takes the type written on the list it reaches",
+            "doenetML": "<list name=\"a\" type=\"math\">1</list><list name=\"b\" extend=\"$a\"/><list extend=\"$b\"><point>(1,2)</point></list>",
+            "expect": {
+                "shows": "1 1 1, (1, 2)"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the extend shows only its own entries"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "LISTS-2.5", "REFERENCES-1.6"],
+            "name": "an extend of a list whose type is decided from its items is an error for an entry of another type",
+            "doenetML": "<list name=\"ml\"><math/><math/></list><list extend=\"$ml\"><point/></list><p>c</p>",
+            "expect": {
+                "shows": "＿, ＿ ⟦e0076⟧ c",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<list extend=\"$ml\"><point/></list>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "an atom, a line or an m written in a list of booleans is a blank with a warning, as in a `<boolean>`",
+            "doenetML": "<list type=\"boolean\"><atom symbol=\"H\"/> <line through=\"(0,0) (1,1)\"/> <m>x</m> true</list>",
+            "expect": {
+                "shows": "false, false, false, true",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<atom symbol=\"H\"/>",
+                        "code": "doenet-w0203"
+                    },
+                    {
+                        "level": "warning",
+                        "marks": "<line through=\"(0,0) (1,1)\"/>",
+                        "code": "doenet-w0203"
+                    },
+                    {
+                        "level": "warning",
+                        "marks": "<m>x</m>",
+                        "code": "doenet-w0203"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "`<atom>` is an unsupported tag, and a `<line>` or an `<m>` in a `<boolean>` is cells-unsupported, so the list refuses them: e0076"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "a reference to an atom, a line or an m in a list of booleans is a blank with a warning, as in a `<boolean>`",
+            "doenetML": "<setup><atom name=\"A\" symbol=\"H\"/><line name=\"k\" through=\"(0,0) (1,1)\"/><m name=\"mm\">x</m></setup><list type=\"boolean\">$A $k $mm true</list>",
+            "expect": {
+                "shows": "false, false, false, true",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$A",
+                        "code": "doenet-w0203"
+                    },
+                    {
+                        "level": "warning",
+                        "marks": "$k",
+                        "code": "doenet-w0203"
+                    },
+                    {
+                        "level": "warning",
+                        "marks": "$mm",
+                        "code": "doenet-w0203"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "`<atom>` is an unsupported tag, and `$k` has no default prop: cells-no-default-prop"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "an atom in a list of points is a blank with a warning, as `<point>` will make it",
+            "doenetML": "<list type=\"point\"><atom symbol=\"H\"/> (1,2)</list><p>c</p>",
+            "expect": {
+                "shows": "＿, (1, 2) c",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<atom symbol=\"H\"/>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3263",
+                    "reason": "`<point>` reads an atom as one coordinate, so the list refuses it: e0076"
+                },
+                "cells": {
+                    "ref": "#3263",
+                    "reason": "the list refuses it: e0076"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "an m in a list of vectors is a blank with a warning, as `<vector>` will make it",
+            "doenetML": "<list type=\"vector\"><m>x</m> (1,2)</list><p>c</p>",
+            "expect": {
+                "shows": "＿, (1, 2) c",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<m>x</m>"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3263",
+                    "reason": "`<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
+                },
+                "cells": {
+                    "ref": "#3263",
+                    "reason": "the list refuses it: e0076"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.8", "VALUES-1.4"],
+            "name": "a line in a list of intervals is a blank with a warning, as `<interval>` will make it",
+            "doenetML": "<line name=\"k\" through=\"(0,0) (1,1)\"/><list name=\"l\" type=\"interval\" hide>$k [1,2]</list><p><math>$l[2]</math></p>",
+            "expect": {
+                "shows": "[1, 2]",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$k"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "js": {
+                    "ref": "#3263",
+                    "reason": "`<interval>` reads a line as one coordinate, so the list refuses it: e0076"
+                },
+                "cells": {
+                    "ref": "#3263",
+                    "reason": "`$k` has no default prop: cells-no-default-prop"
                 }
             }
         },
