@@ -1,5 +1,7 @@
 # Structural change rebuilds the whole document inside the tick
 
+Status: accepted. Written before ADRs carried a status line.
+
 When a tick changes a structural cell (a repeat's iteration count), the core
 rebuilds the entire document from the retained DAST before the tick returns:
 components, cells, program and schedule are all new. Iteration counts and
