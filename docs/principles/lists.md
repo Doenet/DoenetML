@@ -540,6 +540,9 @@ holds. `type` in another letter case is applied, with a warning at it.
 | `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
 | `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
 | `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                  |
+| `<setup><label name="L">hi</label></setup><list type="text">$L x</list>`                                         | shows `hi, x`                                                                    |
+| `<line name="k" through="(0,0) (1,1)"/><list type="math">$k 2</list>`                                           | shows `0 = -x + y, 2`                                                            |
+| `<line name="k" through="(0,0) (1,1)"/><list type="number">$k 2</list><p>c</p>`                                 | shows a box, then `c`; an error at the `<list>` (today `e0076`)                  |
 
 **Related.** LISTS-1.8, LISTS-2.5, LISTS-2.10, VALUES-1.1, VALUES-1.4, TYPES-2.5,
 DIAGNOSTICS-2.8.
@@ -548,7 +551,8 @@ DIAGNOSTICS-2.8.
 JavaScript core leaves a vector, and a point written in the list, out of a list of texts, as out
 of a `<text>`), #3163 (the cells core: a point from a math input or a text, an entry's
 `styleNumber`, a boolean among maths shown as `NaN`, a blank among booleans shown as `＿`, a group
-in a list of values, a property after an index).
+in a list of values, a property after an index, a `<label>` written among texts, a `<line>` or an
+`<m>` among maths).
 
 ### LISTS-2.9: a list in brackets is its items written there
 

@@ -231,9 +231,12 @@ fn is_read_as_entry(ty: ComponentType) -> bool {
 /// The error of a `<list>` whose literal `type` is `written` for a
 /// component written in it of type `item` that the type's tag can't read
 /// (LISTS-2.8, `doenet-e0076`): an object other than a point, a vector or
-/// an interval, or content, a `<line>` or a `<label>` among them, though
-/// each shows a value. `None` where it is read, or where its type is
-/// decided by what is in it (a `<sort>`), which the list reads as it plans.
+/// an interval, or content. A `<line>` or a `<label>` among them is refused
+/// even where the type's tag reads the value it shows (a `<label>` among
+/// texts, a `<line>` among maths): this core's `<text>` and `<math>` read
+/// neither written in them, and a list let through here would leave it
+/// out (#3163). `None` where it is read, or where its type is decided by
+/// what is in it (a `<sort>`), which the list reads as it plans.
 pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();

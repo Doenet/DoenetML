@@ -61,15 +61,19 @@
  *
  * With a value, point, vector or interval `type` written, an item of
  * another type is read as if wrapped in the type's tag (LISTS-2.8): a value
- * (an input as its value), a point, a vector or an interval. One the typed
- * list doesn't take as it is (a point in a list of vectors) is wrapped here
- * in the tag (`wrapEntries`), so that it is what the tag makes of it; the
- * parser has wrapped a point written in a list of vectors already (its
- * `<list>` sugar).
+ * (an input as its value), a point, a vector or an interval, and an object
+ * the tag reads as it does its child (`tagReads`: an `<angle>`, or a
+ * `<label>`, `<line>` or `<m>` in a value tag that takes what it stands in
+ * as). One the typed list doesn't take as it is (a point in a list of
+ * vectors) is wrapped here in the tag (`wrapEntries`), so that it is what
+ * the tag makes of it; the parser has wrapped a point written in a list of
+ * vectors already (its `<list>` sugar).
  *
  * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
  * items of more than one type (LISTS-2.5), or, with `type` written, an item
- * the type's tag can't read: another object, or content.
+ * the type's tag can't read: another object, or content, or one the tag
+ * leaves out or makes a blank as what it can't read
+ * (`<number>$line</number>`).
  *
  * An attribute that the list of the decided type doesn't take (DIAGNOSTICS-2.8), such
  * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
@@ -124,6 +128,7 @@ import { nameDifferingOnlyInCase, suggestionArgs } from "./nameCase";
 import { splitListEntries } from "../../components/commonsugar/lists";
 import { textToAst } from "../math";
 import { doenetMLReferenceAsWritten } from "../sourceLocation";
+import { adapterTypesOf, standsInAsValueOnly } from "../typeChange";
 
 /** The type of each typed list tag (`textList` is `text`). */
 const TYPE_OF_LIST_TAG: ReadonlyMap<string, string> = new Map(
@@ -1362,6 +1367,51 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Whether the tag of the type `written` (`<math>`, `<text>`, …) reads a
+     * component of tag `tag` that is neither a value nor a point, a vector
+     * or an interval, as it does when the component is its child
+     * (LISTS-2.8): `writtenHere` when written there, else as a reference.
+     * - An `<angle>` is the math of its measure, read wherever a math is
+     *   (`<math>$a</math>`, `<point>$a</point>`), but a `<text>` leaves one
+     *   written in it out.
+     * - In a value tag, what stands in as a value only through its adapters
+     *   is read as one of those, and nothing further (REFERENCES-2.2): a
+     *   `<label>` in a `<text>`, a `<line>` (its equation) or an `<m>` in a
+     *   `<math>`, an `<m>` in a `<text>`. A `<boolean>` reads one that stands
+     *   in only as a text (a `<label>`) as a text, a blank with a warning
+     *   (VALUES-1.4). Where it isn't read (`<number>$k</number>`,
+     *   `<math>$L</math>`, `<number><m>3</m></number>`) the tag makes it a
+     *   blank with a warning that it can't read it
+     *   (`booleanNumberMixAtLoad.ts`), so in a list it is `doenet-e0076`. A `<label>` written in a value tag is
+     *   read as the tag takes its child: in a `<text>` or a `<number>`, not
+     *   in a `<math>`.
+     * - A value tag leaves out a child it doesn't take (`w0107`), so one
+     *   written in it is read only if the tag takes it (`takes`).
+     * - Anything else is not read: in a list, `doenet-e0076`. A list of
+     *   points, vectors or intervals reads no `<line>` and no `<label>`
+     *   (`<point>$k</point>` makes no point of a line's equation).
+     */
+    function tagReads(written: string, tag: string, writtenHere: boolean) {
+        const isValueType = LIST_VALUE_TYPES.includes(written);
+        if (writtenHere && isValueType && !takes(allClasses[written], tag)) {
+            return false;
+        }
+        if (inherits(tag, "angle")) {
+            return true;
+        }
+        if (!isValueType || !standsInAsValueOnly(tag, componentInfoObjects)) {
+            return false;
+        }
+        if (writtenHere && inherits(tag, "label")) {
+            return true;
+        }
+        const standsInAs: string[] = adapterTypesOf(tag, componentInfoObjects);
+        return written === "boolean"
+            ? standsInAs.every((type) => inherits(type, "text"))
+            : standsInAs.some((type) => inherits(type, written));
+    }
+
+    /**
      * Decide the type of `list`, whose lists are decided (see above), and
      * make it the typed list of it, or its error. With `mayWait`, a list
      * whose items are only text and items of lists being decided that hold
@@ -1502,8 +1552,9 @@ export function decideListTypesAtLoad({
             // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
             // an item of another type is read as if wrapped in the type's
-            // tag (LISTS-2.8): a value, a point, a vector or an interval;
-            // any other is an error
+            // tag (LISTS-2.8): a value, a point, a vector or an interval,
+            // and an object the tag reads (`tagReads`); any other is an
+            // error
             const readAsEntry = Object.keys(LIST_TYPES);
             // what the typed list takes beside its entries (a point list's
             // constraints), and the components of a group, each an entry
@@ -1515,51 +1566,69 @@ export function decideListTypesAtLoad({
             // and a list (`$g[1].list`), each of its entries; text in a
             // group or an iteration the list reads as its type (LISTS-1.6)
             const seen = new Set([list.componentIdx]);
+            // each entry, and whether it is written in the list (or in a
+            // group written there), not a reference
+            type Entry = { item: Item; writtenHere: boolean };
             const entriesOfComponents = (
                 components: (SerializedComponent | string)[],
-            ): Item[] =>
+                writtenHere: boolean,
+            ): Entry[] =>
                 components.flatMap((component) =>
                     typeof component !== "object"
                         ? []
                         : component.componentType === "group" &&
                             !component.extending
-                          ? entriesOfComponents(component.children ?? [])
+                          ? entriesOfComponents(
+                                component.children ?? [],
+                                writtenHere,
+                            )
                           : reader
                                 .itemsOf(component, seen)
-                                .items.flatMap(entriesOf),
+                                .items.flatMap((item) =>
+                                    entriesOf(
+                                        item,
+                                        writtenHere &&
+                                            component.componentType !== "_copy",
+                                    ),
+                                ),
                 );
-            const entriesOf = (item: Item): Item[] => {
+            const entriesOf = (item: Item, writtenHere: boolean): Entry[] => {
                 if (item.kind === "several") {
                     return item.how === "emptyContent"
-                        ? [item]
-                        : entriesOfComponents(item.children);
+                        ? [{ item, writtenHere }]
+                        : entriesOfComponents(item.children, false);
                 }
                 const entryTag = allClasses[item.tag]?.listEntryComponentType;
                 return typeof entryTag === "string"
-                    ? [{ kind: "one", tag: entryTag }]
-                    : [item];
+                    ? [{ item: { kind: "one", tag: entryTag }, writtenHere }]
+                    : [{ item, writtenHere }];
             };
             const other = childItems
                 .flatMap(({ child, items }) =>
                     child.componentType === "group" && !child.extending
-                        ? entriesOfComponents(child.children ?? [])
-                        : items.flatMap(entriesOf),
+                        ? entriesOfComponents(child.children ?? [], true)
+                        : items.flatMap((item) =>
+                              entriesOf(item, child.componentType !== "_copy"),
+                          ),
                 )
-                .flatMap((item) => {
+                .flatMap(({ item, writtenHere }) => {
                     const key = reader.typeOf(item);
-                    return key === undefined ? [] : [{ item, key }];
+                    return key === undefined
+                        ? []
+                        : [{ item, key, writtenHere }];
                 })
                 .find(
-                    ({ item, key }) =>
+                    ({ item, key, writtenHere }) =>
                         key !== writtenKey &&
                         !readAsEntry.includes(key) &&
                         !(
                             item.kind === "one" &&
                             // a tag built on the type's (a `<matrix>` is
                             // a math), or one the typed list takes
-                            [writtenKey, ...otherChildTypes].some((type) =>
+                            ([writtenKey, ...otherChildTypes].some((type) =>
                                 inherits(item.tag, type),
-                            )
+                            ) ||
+                                tagReads(written!, item.tag, writtenHere))
                         ),
                 );
             if (other) {
