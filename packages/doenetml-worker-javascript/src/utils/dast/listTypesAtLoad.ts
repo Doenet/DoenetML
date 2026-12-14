@@ -59,15 +59,17 @@
  * A `<list>` it holds or names is decided first, so that it is read as the
  * typed list it is made.
  *
- * With a value, point or vector `type` written, an item of another type that
- * the type's tag reads converts, as if wrapped in that tag (LISTS-2.13,
- * `LIST_TYPE_CONVERTS`): what is written the parser has wrapped already
- * (its `<list>` sugar), and a reference naming one item of another type is
- * wrapped here (`convertReferences`), since the parser can't tell its type.
+ * With a value, point, vector or interval `type` written, an item of
+ * another type is read as if wrapped in the type's tag (LISTS-2.8): a value
+ * (an input as its value), a point, a vector or an interval. One the typed
+ * list doesn't take as it is (a point in a list of vectors) is wrapped here
+ * in the tag (`wrapEntries`), so that it is what the tag makes of it; the
+ * parser has wrapped a point written in a list of vectors already (its
+ * `<list>` sugar).
  *
  * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
- * items of more than one type (LISTS-2.5), or, with `type` written, an item of
- * another type it has no conversion for.
+ * items of more than one type (LISTS-2.5), or, with `type` written, an item
+ * the type's tag can't read: another object, or content.
  *
  * An attribute that the list of the decided type doesn't take (DIAGNOSTICS-2.8), such
  * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
@@ -113,7 +115,6 @@ import { codedDiagnostic, DiagnosticError } from "../diagnostics";
 import { convertToErrorComponent } from "./errors";
 import { allComponents } from "./copiedAwards";
 import {
-    LIST_TYPE_CONVERTS,
     LIST_TYPES,
     LIST_VALUE_TYPES,
     listTypeNamed,
@@ -1246,19 +1247,45 @@ export function decideListTypesAtLoad({
     }
 
     /**
-     * Convert each reference written in `list`, a list of vectors, that
-     * names one point: wrapped in a `<vector>`, as if written in it
-     * (LISTS-2.13, LISTS-2.10), so that `<list type="vector">$P</list>`
-     * reads `$P` as `<vector>$P</vector>` does, its displacement, and
-     * writes back through it. The typed list each `<list>` is made reads
-     * every other reference of another type the type converts as its tag
-     * does already (`$mi` in a list of points, `$t` in a list of maths), and
-     * keeps it as the entry's source; a reference of the list's type keeps
-     * its identity (`$P` in a list of points), and a reference to a
-     * collection is its items. The parser has wrapped what is written (the
-     * `<list>` sugar of `@doenet/parser`): it can't tell a reference's type.
+     * Whether a child of `componentType` is taken by a component of class
+     * `parentClass`, as `ChildMatcher`'s `findChildGroup` decides: as its
+     * own type, or as the type of one of its adapters.
      */
-    function convertReferences(
+    function takes(parentClass: any, componentType: string) {
+        const takesAs = (type: string) =>
+            (parentClass?.childGroups ?? []).some((group: any) =>
+                group.componentTypes.some((base: string) =>
+                    inherits(type, base),
+                ),
+            );
+        if (takesAs(componentType)) {
+            return true;
+        }
+        const childClass = allClasses[componentType];
+        for (let n = 0; n < (childClass?.numAdapters ?? 0); n++) {
+            const adapterType = childClass.getAdapterComponentType(
+                n,
+                componentInfoObjects.publicStateVariableInfo,
+            );
+            if (adapterType && takesAs(adapterType)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Wrap each child of `list`, of written `type` `written`, that is one
+     * item of another type the typed list it is made doesn't take as it is
+     * in the type's tag, as if written in it (LISTS-2.8): `<list
+     * type="vector">$P</list>` reads `$P` as `<vector>$P</vector>` does,
+     * its displacement, and writes back through it, and `<list
+     * type="boolean">$P</list>` as `<boolean>$P</boolean>`, a blank with a
+     * warning (VALUES-1.4). An item the typed list takes (`$mi` in a list of
+     * points, `$t` in a list of maths) it reads as the tag does already, and
+     * keeps as the entry's source; a reference to a collection is its items.
+     */
+    function wrapEntries(
         list: SerializedComponent,
         written: string,
         childItems: {
@@ -1266,22 +1293,28 @@ export function decideListTypesAtLoad({
             items: Item[];
         }[],
     ) {
-        if (written !== "vector") {
-            return;
-        }
+        const writtenKey = written === "number" ? "math" : written;
+        const listClass = allClasses[LIST_TYPES[written]];
         for (const { child, items } of childItems) {
             if (
-                child.componentType !== "_copy" ||
-                !child.extending ||
-                !("Ref" in (child.extending as any)) ||
-                child.attributes?._createComponentOfType !== undefined ||
                 items.length !== 1 ||
                 items[0].kind !== "one" ||
-                description.namesList(child)
+                child.componentType === "group" ||
+                (child.componentType === "_copy" &&
+                    (!child.extending ||
+                        !("Ref" in (child.extending as any)) ||
+                        description.namesList(child)))
             ) {
                 continue;
             }
-            if (reader.typeOf(items[0]) !== "point") {
+            const item = items[0];
+            const key = reader.typeOf(item);
+            if (
+                key === undefined ||
+                key === writtenKey ||
+                inherits(item.tag, written) ||
+                takes(listClass, item.tag)
+            ) {
                 continue;
             }
             const wrapper: SerializedComponent = {
@@ -1440,9 +1473,10 @@ export function decideListTypesAtLoad({
         if (written !== undefined) {
             // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
-            // an item of another type that the type's tag reads converts,
-            // as if wrapped in it (LISTS-2.13); any other is an error
-            const converts = LIST_TYPE_CONVERTS[written] ?? [];
+            // an item of another type is read as if wrapped in the type's
+            // tag (LISTS-2.8): a value, a point, a vector or an interval;
+            // any other is an error
+            const readAsEntry = Object.keys(LIST_TYPES);
             // what the typed list takes beside its entries (a point list's
             // constraints), and the components of a group, each an entry
             // of the typed list
@@ -1490,7 +1524,7 @@ export function decideListTypesAtLoad({
                 .find(
                     ({ item, key }) =>
                         key !== writtenKey &&
-                        !converts.includes(key) &&
+                        !readAsEntry.includes(key) &&
                         !(
                             item.kind === "one" &&
                             // a tag built on the type's (a `<matrix>` is
@@ -1526,7 +1560,7 @@ export function decideListTypesAtLoad({
                 return;
             }
             type = written;
-            convertReferences(list, written, childItems);
+            wrapEntries(list, written, childItems);
         } else {
             const firstOfType = new Map<string, (typeof typed)[number]>();
             for (const found of typed) {

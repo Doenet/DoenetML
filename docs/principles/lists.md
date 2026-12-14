@@ -335,7 +335,7 @@ This holds for every tag that reads its children rather than showing them (REFER
 | `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
-LISTS-1.6. A list's own `type`: LISTS-2.8, and the entries of another type it converts: LISTS-2.13.
+LISTS-1.6. A list's own `type`, and the entries of another type it reads: LISTS-2.8.
 Points among vectors: LISTS-2.10. A list as an item of a list: LISTS-2.11.
 
 **Why.** Sorting `10` and `a` together, or a `<p>` by nothing, gives an order nobody asked for;
@@ -511,23 +511,43 @@ so authors had no tag for a list of components.
   `<polygon>`, however many vertices it has;
 - **`content`**, since all content is one type.
 
+With a value type, `point`, `vector` or `interval`, an entry of another type is read as if wrapped
+in the type's tag (`<point>`, `<math>`, `<text>`, …), so what converts is what that tag reads
+(VALUES-1.1, VALUES-1.4); an entry the tag can't read is an error at load (`e0076`). An entry of
+the type keeps its identity, with its properties, and a change made through an entry, such as a
+drag, goes back through the tag. With no `type`, items of more than one type are an error
+(LISTS-2.5).
+
 Anything else (`integer`, a content tag such as `p`, `group`, an input) is an error at the
 attribute, which suggests `number` or `content`, and the list's type is decided from what it
 holds. `type` in another letter case is applied, with a warning at it.
 
 **Examples.**
 
-| Written                                                                                           | Result                                                                      |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `<list type="math"><number>1</number><integer>2</integer></list>`                                 | shows `1, 2`                                                                |
-| `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>` | shows `1`                                                                   |
-| `<list type="integer">1 2</list><p>c</p>`                                                         | shows `1, 2`, a box, then `c`; an error at `type="integer"` (today `e0099`) |
-| `<list type="p"><p>a</p></list>`                                                                  | shows `a` and a box; an error at `type="p"`                                 |
-| `<list type="Text">a b</list>`                                                                    | shows `a, b`, with a warning at `type="Text"`                               |
+| Written                                                                                                          | Result                                                                           |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `<list type="math"><number>1</number><integer>2</integer></list>`                                                | shows `1, 2`                                                                     |
+| `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>`                | shows `1`                                                                        |
+| `<list type="integer">1 2</list><p>c</p>`                                                                        | shows `1, 2`, a box, then `c`; an error at `type="integer"` (today `e0099`)      |
+| `<list type="p"><p>a</p></list>`                                                                                 | shows `a` and a box; an error at `type="p"`                                      |
+| `<list type="Text">a b</list>`                                                                                   | shows `a, b`, with a warning at `type="Text"`                                    |
+| `<mathInput name="mi" prefill="(1,2)"/><list type="point">$mi (3,4)</list>`                                      | shows `[(1, 2)] (1, 2), (3, 4)`. Type `(5,6)` in `mi`: `[(5, 6)] (5, 6), (3, 4)` |
+| `<graph><vector name="v" tail="(1,1)" head="(3,4)"/><list name="l" type="point">$v</list></graph><p>$v.head</p>` | shows `[graph] (3, 4)`. Drag `$l[1]` to `(4, 4)`: `[graph] (5, 5)`               |
+| `<math name="m">1/4</math><list type="number">$m <math>3/4</math></list>`                                        | shows `\frac{1}{4} 0.25, 0.75`                                                   |
+| `<text name="t">(1,2)</text><list type="point">$t <text>(3,4)</text></list>`                                     | shows `(1,2) (1, 2), (3, 4)`                                                     |
+| `<vector name="v" tail="(1,1)" head="(2,4)"/><list type="text">$v x</list>`                                      | shows `(1, 3) (1, 3), x`                                                         |
+| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                        |
+| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `false, true`, with a warning at the `<number>` (today `w0203`)            |
+| `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                          |
+| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                  |
 
-**Related.** LISTS-1.8, LISTS-2.5, LISTS-2.13, TYPES-2.5, DIAGNOSTICS-2.8.
+**Related.** LISTS-1.8, LISTS-2.5, LISTS-2.10, VALUES-1.1, VALUES-1.4, TYPES-2.5,
+DIAGNOSTICS-2.8.
 
-**Status.** Known violations: #2825 (a tag with an attribute in error shows no box).
+**Status.** Known violations: #2825 (a tag with an attribute in error shows no box), #3254 (the
+JavaScript core leaves a vector out of a list of texts, as out of a `<text>`), #3163 (the cells
+core: a point from a math input or a text, an entry's `styleNumber`, a blank among booleans shown as
+`＿`).
 
 ### LISTS-2.9: a list in brackets is its items written there
 
@@ -573,84 +593,10 @@ A vector's head is `$v.head`.
 | `<point name="P">(3,4)</point><list type="vector">$P</list>`               | shows `(3, 4) (3, 4)`                                 |
 | `<list><point>(1,2)</point><vector>(3,4)</vector></list>`                  | shows a box; an error at the `<list>` (today `e0076`) |
 
-**Related.** LISTS-2.5, LISTS-2.8, LISTS-2.13, REFERENCES-2.2.
+**Related.** LISTS-2.5, LISTS-2.8, REFERENCES-2.2.
 
 **Status.** Known violations: #2824 (a whole list of points written in a list of vectors is refused,
 with a warning).
-
-### LISTS-2.13: a list's `type` converts each entry of another type, as the type's own tag would
-
-**Rule.** A `<list>` whose `type` is `math`, `number`, `text`, `boolean`, `point`, `vector` or
-`interval` reads each entry that isn't of that type as the type's own tag would read it, as if the entry were
-wrapped in that tag: `<list type="point">$mi (3,4)</list>` takes the tuple `$mi` holds, as
-`<point>$mi</point>` does. This holds for an entry written as a component, as a reference, or as
-text with references in it (`($a, 3)`). A change made through the entry, such as a drag, goes back
-through the same conversion, as it does through the tag.
-
-- **An entry of the type keeps its identity:** `$P` in a list of points is P, with P's properties
-  (`$l[1].styleNumber` is P's). Integer, number and math are one type (LISTS-2.5), so a number
-  among maths, or a math among numbers, is of the type, and so is a tag built on the type's (a
-  `<matrix>` among maths). Text alone is read as the type, as every list's text is (LISTS-1.6).
-- **What converts,** besides the type's own entries (an input counts as its value's type,
-  REFERENCES-1.3). A value that isn't what the type wants is a blank, or not a number, with the
-  diagnostic the tag gives (VALUES-1.4):
-
-    | `type`    | converts                                                                                                                |
-    | --------- | ----------------------------------------------------------------------------------------------------------------------- |
-    | `math`    | a text, a point, a vector or an interval; a boolean is a blank with a warning                                           |
-    | `number`  | a text, a point, a vector or an interval, each not a number unless it reads as one; a boolean is a blank with a warning |
-    | `text`    | a math, a boolean, a point or an interval                                                                               |
-    | `boolean` | a math or a text, each a blank with a warning suggesting a comparison                                                   |
-    | `point`   | a math, or a vector at its displacement (LISTS-2.10); an interval is a blank                                            |
-    | `vector`  | a math, or a point (LISTS-2.10); a boolean or an interval is a blank                                                    |
-
-| `interval` | a math, read as an interval |
-
-- **Beside its entries,** the list takes what the type's list takes: constraints in a list of
-  points. A `<group>` written in it holds entries, each read so.
-- **An entry with no conversion is an error at load**, at the list, as items of more than one
-  type are (LISTS-2.5): a text among points, a vector among texts, a `<line>` in any of them.
-  A list of any other object takes only its own (LISTS-2.8).
-- **With no `type`,** items of more than one type are still an error (LISTS-2.5).
-
-**Examples.**
-
-| Written                                                                                                          | Result                                                                                                             |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `<mathInput name="mi" prefill="(1,2)"/><list type="point">$mi (3,4)</list>`                                      | shows `[(1, 2)] (1, 2), (3, 4)`. Type `(5,6)` in `mi`: `[(5, 6)] (5, 6), (3, 4)`                                   |
-| `<mathInput name="mi" prefill="(1,2)"/><graph><list name="l" type="point">$mi (3,4)</list></graph>`              | shows `[(1, 2)] [graph]`. Drag `$l[1]` to `(5, 6)`: `[(5, 6)] [graph]`                                             |
-| `<list type="point"><math>(1,2)</math> (3,4)</list>`                                                             | shows `(1, 2), (3, 4)`                                                                                             |
-| `<graph><list name="l" type="point"><math name="m">(1,2)</math></list></graph><p>$m</p>`                         | shows `[graph] (1, 2)`. Drag `$l[1]` to `(5, 6)`: `[graph] (5, 6)`                                                 |
-| `<list type="point"><vector tail="(1,1)" head="(3,4)"/></list>`                                                  | shows `(2, 3)`                                                                                                     |
-| `<graph><vector name="v" tail="(1,1)" head="(3,4)"/><list name="l" type="point">$v</list></graph><p>$v.head</p>` | shows `[graph] (3, 4)`. Drag `$l[1]` to `(4, 4)`: `[graph] (5, 5)`                                                 |
-| `<number name="n">0.5</number><list name="l" type="math">$n x</list>`                                            | shows `0.5 0.5, x`                                                                                                 |
-| `<math name="m">1/4</math><list type="number">$m <math>3/4</math></list>`                                        | shows `\frac{1}{4} 0.25, 0.75`                                                                                     |
-| `<text name="t">x+1</text><list type="math">$t <text>2y</text></list>`                                           | shows `x+1 x + 1, 2 y`                                                                                             |
-| `<math name="a">1</math><list type="point">($a, 3)</list>`                                                       | shows `1 (1, 3)`                                                                                                   |
-| `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                                                            |
-| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                                                         |
-| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `＿, true`, with a warning at the `<number>` (today `w0203`)                                                 |
-| `<graph><list name="l" type="point">(1,2) (3,3)<constrainToGrid dx="2" dy="2"/></list></graph><p>$l</p>`         | shows `[graph] (2, 2), (4, 4)`                                                                                     |
-| `<list type="point"><text>a</text></list><p>c</p>`                                                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                                                    |
-| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                                                    |
-| `<list><math>1</math><text>a</text></list>`                                                                      | shows a box; an error at the `<list>` (today `e0076`)                                                              |
-| `<list type="math"><group><mathInput/> 4</group> 3</list>`                                                       | shows a box, then `4, 3`; an error at the `<mathInput>`, as in any list of values (REFERENCES-1.11, today `e0100`) |
-
-**Exceptions.** How text alone is read as the type: LISTS-1.6. A list of an object with no value,
-or of content: LISTS-2.8. A whole list of points in a list of vectors: LISTS-2.10. Where a typed
-tag leaves an entry out with a warning (a vector in a `<textList>`), `<list type>` is an error at
-load instead (#3255).
-
-**Why.** A typed list tag (`<pointList>`, `<mathList>`, …) takes these entries, and `<list
-type="…">` is to do all a typed tag does, so that the tags can be retired. Reading an entry as its
-tag reads it gives one rule for both.
-
-**Related.** LISTS-2.5, LISTS-2.8, LISTS-2.10, LISTS-1.6, VALUES-1.4, REFERENCES-1.3,
-INTERACTION-1.2.
-
-**Status.** Holds. Open: #3254 (the edges of the table: a vector among texts, a point among
-booleans, a text or a boolean among points, and points among numbers), #3255 (a child the typed
-tag leaves out with a warning).
 
 ### LISTS-2.11: a list is one-dimensional: what would make a list of lists is an error
 

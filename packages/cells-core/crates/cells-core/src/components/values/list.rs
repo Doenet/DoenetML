@@ -204,74 +204,47 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     Ok(out)
 }
 
-/// The type an item of type `ty` is read as by a list with a written
-/// `type` (LISTS-2.13): a value's type (a number or an integer is a math),
-/// an input's value's, a point, a vector or an interval; `None` for any
-/// other object or content.
-fn item_key(ty: ComponentType) -> Option<&'static str> {
+/// Whether an item of type `ty` is one a list with a written value,
+/// point, vector or interval `type` reads as if wrapped in the type's tag
+/// (LISTS-2.8): a value (an input as its value), a point, a vector or an
+/// interval. What the tag makes of it is what the entry is: a blank, with
+/// the warning the tag gives, where that is not a value of the type
+/// (VALUES-1.4).
+fn is_read_as_entry(ty: ComponentType) -> bool {
     use crate::components::types::{StandsIn, is_a};
     use ComponentType as C;
     if let Some(StandsIn::IsItsValue { ty: value, .. }) = ty.typing().and_then(|t| t.stands_in) {
-        return item_key(value);
+        return is_read_as_entry(value);
     }
-    // An interval is a math here, but is read as an interval.
     [
-        (C::Interval, "interval"),
-        (C::Math, "math"),
-        (C::Text, "text"),
-        (C::Boolean, "boolean"),
-        (C::Point, "point"),
-        (C::Vector, "vector"),
+        C::Interval,
+        C::Math,
+        C::Text,
+        C::Boolean,
+        C::Point,
+        C::Vector,
     ]
     .into_iter()
-    .find(|&(c, _)| is_a(ty, c))
-    .map(|(_, key)| key)
+    .any(|c| is_a(ty, c))
 }
 
 /// The error of a `<list>` whose literal `type` is `written` for a
-/// component written in it of type `item` that the type has no
-/// conversion for (LISTS-2.13, `doenet-e0076`): a value, point, vector or
-/// interval of a type the type's tag doesn't read, or an object or content.
-/// `None` where it converts, or where its type is decided by what is in it
-/// (a `<sort>`), which the list reads as it plans.
+/// component written in it of type `item` that the type's tag can't read
+/// (LISTS-2.8, `doenet-e0076`): an object other than a point, a vector or
+/// an interval, or content. `None` where it is read, or where its type is
+/// decided by what is in it (a `<sort>`), which the list reads as it plans.
 pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::TypeKind;
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
-    let refused = match item_key(item) {
-        Some(_) => !converts(t, item),
-        None => item.typing().is_some_and(|ty| {
+    let refused = !is_read_as_entry(item)
+        && item.typing().is_some_and(|ty| {
             ty.stands_in.is_none() && matches!(ty.kind, TypeKind::Object | TypeKind::Content)
-        }),
-    };
+        });
     refused.then(|| Error::ListKindsMix {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
     })
-}
-
-/// Whether a `<list>` of written `type` `t`, a value type, `point`,
-/// `vector` or `interval`, takes an item of type `item` (LISTS-2.13):
-/// one of its type, or one the type's tag reads, as if wrapped in it. A
-/// value that isn't what is wanted is a blank (VALUES-1.4): a boolean among
-/// maths, a math or a text among booleans, an interval among points.
-fn converts(t: &str, item: ComponentType) -> bool {
-    let Some(key) = item_key(item) else {
-        return false;
-    };
-    let own = if t == "number" { "math" } else { t };
-    key == own
-        || match t {
-            "math" | "number" => {
-                matches!(key, "text" | "boolean" | "point" | "vector" | "interval")
-            }
-            "text" => matches!(key, "math" | "boolean" | "point" | "interval"),
-            "boolean" => matches!(key, "math" | "text"),
-            "point" => matches!(key, "math" | "vector" | "interval"),
-            "vector" => matches!(key, "math" | "point" | "boolean" | "interval"),
-            "interval" => key == "math",
-            _ => false,
-        }
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components

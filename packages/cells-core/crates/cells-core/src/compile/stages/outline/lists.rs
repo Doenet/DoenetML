@@ -311,9 +311,9 @@ impl Outlining<'_> {
             }
         }
         elem_items(rd, t, &el.children, &entry, &mut items);
-        // A component written in it of a type its literal `type` has no
-        // conversion for is an error (LISTS-2.13); the parser has wrapped
-        // each that converts in the type's tag.
+        // A component written in it that its literal `type`'s tag can't
+        // read is an error (LISTS-2.8); the parser has wrapped a point in
+        // a list of vectors in a `<vector>`.
         if let Some(error) = written.as_deref().and_then(|w| {
             items
                 .iter()

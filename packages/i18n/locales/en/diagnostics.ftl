@@ -1370,6 +1370,8 @@ attribute-written-twice = The attribute `{ $attribute }` is written more than on
 # - `textAsBoolean`: a text, or what stands in as one (a `<label>`), where
 #   true or false is wanted; a comparison such as `= true` decides a boolean
 #   from a text (VALUES-1.4).
+# - `pointAsBoolean`: a point or a vector ($objectType, `point` or `vector`)
+#   where true or false is wanted (`<boolean>$P</boolean>`, VALUES-1.4).
 # - `standsInAs`: a component that stands in as a value only through what it
 #   is read as (a `<line>` as a `<math>`, its equation) in a value tag that
 #   doesn't take that (`<number>$line</number>`, REFERENCES-2.2). $sourceType is its
@@ -1452,6 +1454,16 @@ boolean-number-mix = { $reason ->
             [tag] This `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison, such as one with `= true`.
             [list] `{ $source }` holds texts, not values that are true or false, so it is a blank here. To test one, write a comparison such as `{ $source }[1] = true`.
            *[other] `{ $source }` is a text, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = true`.
+        }
+        [pointAsBoolean] { $form ->
+            [tag] This `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison, such as one with `=`.
+           *[other] `{ $source }` is { $objectType ->
+                [vector] a vector
+               *[other] a point
+            }, not true or false, so it is a blank here. To test it, write a comparison such as `{ $source } = (0, 0)`.
         }
         [standsInAs] { $form ->
             [shown] { $standsInAsCount ->

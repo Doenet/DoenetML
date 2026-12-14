@@ -29,31 +29,6 @@ export const LIST_VALUE_TYPES: readonly string[] = Object.freeze([
     "boolean",
 ]);
 
-/**
- * The types of item a `<list>` with a written `type` converts (LISTS-2.13),
- * by the type each is read as at load (`kindOfComponentType`: a number or an
- * integer is a math, an input its value's type): each is read as the type's
- * own tag reads it, as if wrapped in it (`<list type="point">$mi</list>` as
- * `<point>$mi</point>`), which the typed list the `<list>` is made does, as
- * the typed tag does. A value that isn't what is wanted is a blank, or not a
- * number, with the diagnostic the tag gives (VALUES-1.4: a boolean among
- * maths, or a math or a text among booleans, is a blank with a warning; an
- * interval among points is a blank). An item of a type not listed has no
- * conversion, an error at load (`doenet-e0076`), where the typed tag leaves
- * it out with a warning (`doenet-w0107`). A list of intervals reads a math
- * (`($mi, 5)` with `$mi` a math) as an interval, as `<intervalList>` does.
- */
-export const LIST_TYPE_CONVERTS: Readonly<Record<string, readonly string[]>> =
-    Object.freeze({
-        math: ["text", "boolean", "point", "vector", "interval"],
-        number: ["text", "boolean", "point", "vector", "interval"],
-        text: ["math", "boolean", "point", "interval"],
-        boolean: ["math", "text"],
-        point: ["math", "vector", "interval"],
-        vector: ["math", "point", "boolean", "interval"],
-        interval: ["math"],
-    });
-
 /** What a `<list>`'s `type` names (LISTS-2.8), by `listTypeNamed`. */
 export type ListTypeNamed =
     /** a value type, `LIST_VALUE_TYPES` */

@@ -92,12 +92,13 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     );
 
     it(
-        "text and boolean are types of their own: an item they have no conversion for is e0076",
-        { tags: principle("LISTS-2.8", "LISTS-2.13") },
+        "text and boolean read an item as their tag does: one the tag can't read is e0076",
+        { tags: principle("LISTS-2.8") },
         async () => {
             const { component, diagnostics } = await load(`
-    <list name="t" type="text"><vector>(1,2)</vector></list>
-    <list name="b" type="boolean"><point>(1,2)</point></list>
+    <list name="t" type="text"><line through="(0,0) (1,1)"/></list>
+    <list name="b" type="boolean"><circle/></list>
+    <list name="c" type="boolean"><point>(1,2)</point> true</list>
     `);
             expect((await component("t")).componentType).eq("_error");
             expect((await component("b")).componentType).eq("_error");
@@ -105,6 +106,10 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
                 "doenet-e0076",
                 "doenet-e0076",
             ]);
+            // a point is not true or false: a blank with a warning, as in
+            // a `<boolean>` (VALUES-1.4)
+            expect((await component("c")).componentType).eq("booleanList");
+            expect(codes(diagnostics.warnings)).eqls(["doenet-w0203"]);
         },
     );
 

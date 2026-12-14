@@ -4,17 +4,17 @@ import { wrapInElement } from "./utils/lists";
 /**
  * For each type a `<list>`'s literal `type` names, the tags of another type
  * written in it that the typed list it is made would leave out, though the
- * type's own tag reads them (LISTS-2.13, LISTS-2.10): a `<point>` in a list
+ * type's own tag reads them (LISTS-2.8, LISTS-2.10): a `<point>` in a list
  * of vectors, as `<vector><point>…</point></vector>` reads it, its
- * displacement. Every other entry of another type the typed list reads
- * itself, as its tag does.
+ * displacement. Any other entry of another type is read when the document
+ * loads, as are references, whose type the parser can't tell.
  */
 const WRAPPED: Readonly<Record<string, readonly string[]>> = {
     vector: ["point"],
 };
 
 /**
- * Sugar for a `<list>` with a literal `type` (LISTS-2.13): an entry that
+ * Sugar for a `<list>` with a literal `type` (LISTS-2.8): an entry that
  * isn't of that type is read as the type's own tag reads it, as if wrapped in
  * it. The typed list each `<list>` is made when the document loads reads
  * most such entries so already (`<list type="point"><math>(1,2)</math></list>`,
