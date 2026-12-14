@@ -2,6 +2,7 @@
 //! symbol), read from its text as the current core reads it (ADR 0083),
 //! and a request through it landing on the numbers it reads.
 
+use crate::fmath;
 use crate::spec;
 
 spec! {
@@ -41,11 +42,11 @@ spec! {
                   <math name="c">sqrt(2)</math>
                   <math name="x">sin($t x)</math>"#;
         expect {
-            "m.value" = 1f64.sin(), "m.expr" = "", "m2.value" = 2.0 * 1f64.cos() + 1.0,
+            "m.value" = fmath::sin(1f64), "m.expr" = "", "m2.value" = 2.0 * fmath::cos(1f64) + 1.0,
             "c.expr" = "sqrt(2)", "x.expr" = "sin(1 x)",
         }
         request { "t.value" = 0.5 }
-        expect { "m.value" = 0.5f64.sin() }
+        expect { "m.value" = fmath::sin(0.5f64) }
     }
 
     case "a call the engine reads with other arguments is the engine's" {
