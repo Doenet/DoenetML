@@ -233,8 +233,8 @@ fn auto_submit_reports_a_failed_rebuild_of_its_submission() {
 }
 
 /// A submission whose follow-up changes its own answer's response submits
-/// it again, within the submission: the submissions one tick sets off are
-/// at most the follow-ups one tick runs (64), not a recursion without end.
+/// it again, within the submission: the submissions nested in one are at
+/// most the follow-ups one act runs (64), not a recursion without end.
 #[test]
 fn auto_submit_stops_a_submission_that_changes_its_own_response() {
     let source = r#"<numberInput name="x"><label>x</label></numberInput>
@@ -248,8 +248,33 @@ fn auto_submit_stops_a_submission_that_changes_its_own_response() {
         },
     );
     set(&mut doc, "x", "value", 1.0);
-    assert_eq!(v(&doc, "a", "numSubmissions"), 64.0);
+    // The tick's own submission, and 64 nested in it.
+    assert_eq!(v(&doc, "a", "numSubmissions"), 65.0);
     // The last submission's follow-up changed x, and it stays unsubmitted.
-    assert_eq!(v(&doc, "x", "value"), 65.0);
+    assert_eq!(v(&doc, "x", "value"), 66.0);
     assert_eq!(v(&doc, "a", "justSubmitted"), 0.0);
+}
+
+/// The bound counts only nested submissions: one change that reaches more
+/// answers than that submits every one of them.
+#[test]
+fn auto_submit_submits_every_answer_one_change_reaches() {
+    let mut source = String::from(r#"<numberInput name="x"><label>x</label></numberInput>"#);
+    for i in 0..100 {
+        source.push_str(&format!(
+            r#"<answer name="a{i}"><award><when>$x = {i}</when></award></answer>"#
+        ));
+    }
+    let mut doc = load_with(
+        &source,
+        LoadOptions {
+            auto_submit: true,
+            ..Default::default()
+        },
+    );
+    set(&mut doc, "x", "value", 99.0);
+    for i in 0..100 {
+        assert_eq!(v(&doc, &format!("a{i}"), "numSubmissions"), 1.0, "a{i}");
+    }
+    assert_eq!(v(&doc, "a99", "creditAchieved"), 1.0);
 }

@@ -290,25 +290,24 @@ impl Document {
     /// not again here. After a rebuild, whose cells are new, nothing is
     /// submitted. A submission's follow-up may change a response again
     /// (`<updateValue triggerWhen="$a.justSubmitted">` changing what `a`
-    /// reads), so the submissions one tick sets off, nested or not, are at
-    /// most `MAX_FOLLOW_UPS`, as its follow-ups are; past that an answer
-    /// stays unsubmitted.
+    /// reads), so the submissions nested in one of the tick's own, at any
+    /// depth, are at most `MAX_FOLLOW_UPS`, as one act's follow-ups are;
+    /// past that an answer stays unsubmitted. The tick's own submissions,
+    /// one per answer it changed, are not counted.
     fn submit_changed(&mut self, out: &mut TickOutcome) {
         if out.rebuilt || out.changed.is_empty() {
             return;
         }
         let outer = self.auto_submitted.is_none();
-        if outer {
-            self.auto_submitted = Some(0);
-        }
-        self.submit_changed_within(out);
+        self.submit_changed_within(out, outer);
         if outer {
             self.auto_submitted = None;
         }
     }
 
-    /// `submit_changed`, within its count of submissions.
-    fn submit_changed_within(&mut self, out: &mut TickOutcome) {
+    /// `submit_changed`: for the tick's own submissions (`outer`), each
+    /// starts a count of those nested in it; a nested one adds to it.
+    fn submit_changed_within(&mut self, out: &mut TickOutcome, outer: bool) {
         let changed: HashSet<_> = out.changed.iter().copied().collect();
         let unsubmitted = |doc: &Self, a: CompIdx| {
             doc.answer_responses(a).iter().any(|&(live, submitted)| {
@@ -326,11 +325,15 @@ impl Document {
             if !unsubmitted(self, a) {
                 continue;
             }
-            let n = self.auto_submitted.unwrap_or(0);
-            if n == MAX_FOLLOW_UPS {
-                return;
+            if outer {
+                self.auto_submitted = Some(0);
+            } else {
+                let n = self.auto_submitted.unwrap_or(0);
+                if n == MAX_FOLLOW_UPS {
+                    return;
+                }
+                self.auto_submitted = Some(n + 1);
             }
-            self.auto_submitted = Some(n + 1);
             let submitted = self.act(a, "submitAnswer", &[]);
             out.changed.extend(submitted.changed);
             out.dropped.extend(submitted.dropped);

@@ -79,10 +79,10 @@ pub struct Document {
     read_only: bool,
     /// The host's `autoSubmit` flag (`set_auto_submit`).
     auto_submit: bool,
-    /// While answers are submitted automatically, how many have been since
-    /// the tick that set it off: a submission's follow-ups may change a
-    /// response, whose submission is nested in it, at most
-    /// `MAX_FOLLOW_UPS` in all. None otherwise.
+    /// While a tick's answers are submitted automatically, how many
+    /// submissions are nested in the current one of them: a submission's
+    /// follow-ups may change a response, whose submission is nested in it,
+    /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
 }
 
