@@ -243,8 +243,9 @@ impl Document {
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
         // An `<updateValue>` whose write its target can't take changes
-        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`).
-        if warns && !out.dropped.is_empty() {
+        // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
+        // document drops every write, which is no fault of the target.
+        if warns && !self.read_only && !out.dropped.is_empty() {
             out.warnings.push(crate::Diagnostic::warning(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
