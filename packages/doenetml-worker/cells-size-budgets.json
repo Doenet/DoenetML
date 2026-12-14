@@ -27,11 +27,11 @@
             "note": "The cells core, Rust compiled to wasm with link-time optimization and wasm-opt -O (packages/cells-core/crates/cells-wasm). Fetched by the worker beside its script, never inlined."
         },
         "dist-cells/cells-worker.js": {
-            "maxBytes": 87500,
-            "observedBytes": 80986,
-            "maxBrotliBytes": 23000,
-            "observedBrotliBytes": 21232,
-            "note": "The worker: the bridge (src/cells) and the wasm's JavaScript glue. A megabyte here means the wasm or a math core got inlined (vite.cells.config.ts keeps the wasm out)."
+            "maxBytes": 143100,
+            "observedBytes": 132414,
+            "maxBrotliBytes": 34900,
+            "observedBrotliBytes": 32311,
+            "note": "The worker: the bridge (src/cells), the wasm's JavaScript glue, and the Fluent runtime that renders the document's words in its language (#2945; about 50 kB raw, 11 kB brotli, of the growth from 80,986 / 21,232 when first set). A megabyte here means the wasm, a math core or a locale's catalogs got inlined (vite.cells.config.ts keeps the wasm and the locale loaders out)."
         }
     }
 }
