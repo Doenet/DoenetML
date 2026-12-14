@@ -1,112 +1,167 @@
 //! The binary wire format (`CDST`, little-endian).
 
+use super::MAX_DAST_DEPTH;
 use super::{Dast, NodeId, NodeKind, ReadFlags, StrId, StringTable};
 
 impl Dast {
     /// Load from the binary wire format.
+    ///
+    /// The bytes come from outside the core, so nothing in them is
+    /// trusted: every count, offset and index is checked before it is used,
+    /// in arithmetic that cannot wrap on wasm32, and bytes that are not a
+    /// DAST the writer could have made are a [`crate::Error::WireFormat`],
+    /// never a panic. What the accessors then index without checking is
+    /// checked here: each string's range lies in the table and on
+    /// character boundaries, each index names a row, each range lies in
+    /// its table, the nodes form one tree under the root (each child
+    /// written before its parent, as both writers write them, and claimed
+    /// by one parent), and the tree is at most
+    /// [`MAX_DAST_DEPTH`] deep, so every walk of it that recurses fits on
+    /// the stack.
     pub fn from_binary(bytes: &[u8]) -> crate::Result<Dast> {
         let bad = |what: &str| crate::Error::WireFormat(what.to_string());
-        if bytes.len() < 8 + 6 * 4 || &bytes[0..4] != b"CDST" {
+        if bytes.get(0..4) != Some(b"CDST") {
             return Err(bad("missing CDST magic"));
         }
         let mut r = Reader { b: bytes, pos: 4 };
-        if r.u32() != 2 {
+        if r.u32()? != 2 {
             return Err(bad("unsupported version"));
         }
-        let n_strings = r.u32() as usize;
-        let strings_len = r.u32() as usize;
-        let n_nodes = r.u32() as usize;
-        let n_attrs = r.u32() as usize;
-        let n_children = r.u32() as usize;
-        let n_path = r.u32() as usize;
-        if bytes.len() < r.pos + 4 {
-            return Err(bad("truncated"));
-        }
-        let n_index = r.u32() as usize;
-        let need = r.pos
-            + (n_strings + 1) * 4
-            + strings_len.div_ceil(4) * 4
-            + n_nodes.div_ceil(4) * 4
-            + n_nodes * 4 * 5
-            + n_attrs * 4 * 3
-            + n_children * 4
-            + n_path * 4 * 3
-            + n_index * 4 * 2;
-        if bytes.len() < need {
-            return Err(bad("truncated"));
-        }
-        let offsets = r.u32s(n_strings + 1);
-        let string_bytes = r.bytes(strings_len).to_vec();
-        std::str::from_utf8(&string_bytes).map_err(|_| bad("strings are not UTF-8"))?;
-        r.align4();
-        let kind = r.bytes(n_nodes).to_vec();
-        r.align4();
+        let n_strings = r.len()?;
+        let strings_len = r.len()?;
+        let n_nodes = r.len()?;
+        let n_attrs = r.len()?;
+        let n_children = r.len()?;
+        let n_path = r.len()?;
+        let n_index = r.len()?;
+        let n_offsets = n_strings
+            .checked_add(1)
+            .ok_or_else(|| bad("too many strings"))?;
+        let offsets = r.u32s(n_offsets)?;
+        let string_bytes = String::from_utf8(r.bytes(strings_len)?.to_vec())
+            .map_err(|_| bad("strings are not UTF-8"))?;
+        r.align4()?;
+        let kind = r.bytes(n_nodes)?.to_vec();
+        r.align4()?;
         let dast = Dast {
             strings: StringTable {
                 offsets,
                 bytes: string_bytes,
             },
             kind,
-            str_: StrId::from_u32s(r.u32s(n_nodes)),
-            a_start: r.u32s(n_nodes),
-            a_count: r.u32s(n_nodes),
-            c_start: r.u32s(n_nodes),
-            c_count: r.u32s(n_nodes),
-            attr_name: StrId::from_u32s(r.u32s(n_attrs)),
-            attr_c_start: r.u32s(n_attrs),
-            attr_c_count: r.u32s(n_attrs),
+            str_: StrId::from_u32s(r.u32s(n_nodes)?),
+            a_start: r.u32s(n_nodes)?,
+            a_count: r.u32s(n_nodes)?,
+            c_start: r.u32s(n_nodes)?,
+            c_count: r.u32s(n_nodes)?,
+            attr_name: StrId::from_u32s(r.u32s(n_attrs)?),
+            attr_c_start: r.u32s(n_attrs)?,
+            attr_c_count: r.u32s(n_attrs)?,
             attr_read: ReadFlags::with_len(n_attrs),
-            children: NodeId::from_u32s(r.u32s(n_children)),
-            path: StrId::from_u32s(r.u32s(n_path)),
-            path_i_start: r.u32s(n_path),
-            path_i_count: r.u32s(n_path),
-            idx_c_start: r.u32s(n_index),
-            idx_c_count: r.u32s(n_index),
+            children: NodeId::from_u32s(r.u32s(n_children)?),
+            path: StrId::from_u32s(r.u32s(n_path)?),
+            path_i_start: r.u32s(n_path)?,
+            path_i_count: r.u32s(n_path)?,
+            idx_c_start: r.u32s(n_index)?,
+            idx_c_count: r.u32s(n_index)?,
             // The binary format carries no parser error nodes.
             parse_errors: Vec::new(),
         };
-        // Bounds checks so accessors can index without panicking on bad input.
-        let ns = StrId::from_index(dast.strings.len());
-        if dast.str_.iter().any(|&s| s >= ns)
-            || dast.attr_name.iter().any(|&s| s >= ns)
-            || dast.path.iter().any(|&s| s >= ns)
-        {
-            return Err(bad("string index out of range"));
-        }
-        if dast.children.iter().any(|&c| c.index() >= n_nodes) {
-            return Err(bad("child index out of range"));
-        }
-        for n in 0..n_nodes {
-            let (cs, cc) = (dast.c_start[n] as usize, dast.c_count[n] as usize);
-            if cs + cc > n_children {
-                return Err(bad("child range out of range"));
-            }
-            let (a, ac) = (dast.a_start[n] as usize, dast.a_count[n] as usize);
-            let limit = if dast.kind[n] == NodeKind::Macro as u8 {
-                n_path
-            } else {
-                n_attrs
-            };
-            if a + ac > limit {
-                return Err(bad("attribute or path range out of range"));
-            }
-        }
-        for a in 0..n_attrs {
-            if dast.attr_c_start[a] as usize + dast.attr_c_count[a] as usize > n_children {
-                return Err(bad("attribute child range out of range"));
-            }
-        }
-        for p in 0..n_path {
-            if dast.path_i_start[p] as usize + dast.path_i_count[p] as usize > n_index {
-                return Err(bad("path index range out of range"));
-            }
-        }
-        for i in 0..n_index {
-            if dast.idx_c_start[i] as usize + dast.idx_c_count[i] as usize > n_children {
-                return Err(bad("index child range out of range"));
-            }
-        }
+        dast.check_strings().map_err(bad)?;
+        dast.check_tree().map_err(bad)?;
         Ok(dast)
+    }
+
+    /// Whether the string table is one the accessors can slice: offsets
+    /// that start at 0, never fall, end at the end of the bytes and fall
+    /// on character boundaries; and every string index names a string.
+    fn check_strings(&self) -> Result<(), &'static str> {
+        let t = &self.strings;
+        if t.offsets.first() != Some(&0) || *t.offsets.last().unwrap() as usize != t.bytes.len() {
+            return Err("string offsets do not span the string bytes");
+        }
+        if t.offsets.windows(2).any(|w| w[0] > w[1]) {
+            return Err("string offsets fall");
+        }
+        if !t
+            .offsets
+            .iter()
+            .all(|&o| t.bytes.is_char_boundary(o as usize))
+        {
+            return Err("a string offset splits a character");
+        }
+        let ns = StrId::from_index(t.len());
+        if self.str_.iter().any(|&s| s >= ns)
+            || self.attr_name.iter().any(|&s| s >= ns)
+            || self.path.iter().any(|&s| s >= ns)
+        {
+            return Err("string index out of range");
+        }
+        Ok(())
+    }
+
+    /// Whether the nodes form one tree under the root that the accessors
+    /// can walk: every kind known, every range inside its table, every
+    /// row (a child, an attribute, a path part, an index) claimed by at
+    /// most one owner, every child written before its parent (the root
+    /// first, its children after it) and no deeper than
+    /// [`MAX_DAST_DEPTH`].
+    fn check_tree(&self) -> Result<(), &'static str> {
+        let n_nodes = self.kind.len();
+        if n_nodes == 0 || self.kind[0] != NodeKind::Element as u8 {
+            return Err("missing the root element");
+        }
+        if self.kind.iter().any(|&k| k > NodeKind::Other as u8) {
+            return Err("unknown node kind");
+        }
+        let mut claims = Claims::default();
+        // Each node's height: 1, or one more than its tallest child's.
+        let mut height = vec![0u32; n_nodes];
+        let mut kids = Vec::new();
+        // The root's children are written after it, so it comes last.
+        for n in (1..n_nodes).chain([0]) {
+            kids.clear();
+            let (start, count) = (self.a_start[n], self.a_count[n]);
+            match NodeKind::from_u8(self.kind[n]) {
+                NodeKind::Element => {
+                    for a in claims.take(Table::Attr, start, count, self.attr_name.len())? {
+                        let (s, c) = (self.attr_c_start[a], self.attr_c_count[a]);
+                        kids.extend(claims.take(Table::Child, s, c, self.children.len())?);
+                    }
+                }
+                NodeKind::Macro => {
+                    for p in claims.take(Table::Path, start, count, self.path.len())? {
+                        let (s, c) = (self.path_i_start[p], self.path_i_count[p]);
+                        for i in claims.take(Table::Index, s, c, self.idx_c_start.len())? {
+                            let (s, c) = (self.idx_c_start[i], self.idx_c_count[i]);
+                            kids.extend(claims.take(Table::Child, s, c, self.children.len())?);
+                        }
+                    }
+                }
+                NodeKind::Text | NodeKind::Other => {}
+            }
+            let (s, c) = (self.c_start[n], self.c_count[n]);
+            kids.extend(claims.take(Table::Child, s, c, self.children.len())?);
+            let mut tallest = 0;
+            for &k in &kids {
+                let child = self.children[k].index();
+                // Written before its parent and never the root, which
+                // comes first: so no node is its own descendant.
+                let ordered = child > 0 && (n == 0 || child < n);
+                if child >= n_nodes || !ordered {
+                    return Err("a child is out of order or out of range");
+                }
+                if !claims.node(child) {
+                    return Err("a node has two parents");
+                }
+                tallest = tallest.max(height[child]);
+            }
+            height[n] = tallest + 1;
+            if height[n] as usize > MAX_DAST_DEPTH {
+                return Err("the tree is nested too deeply");
+            }
+        }
+        Ok(())
     }
 
     /// Serialize to the binary wire format.
@@ -132,7 +187,7 @@ impl Dast {
             }
         };
         u32s(&mut out, &self.strings.offsets);
-        out.extend_from_slice(&self.strings.bytes);
+        out.extend_from_slice(self.strings.bytes.as_bytes());
         while out.len() % 4 != 0 {
             out.push(0);
         }
@@ -162,32 +217,99 @@ impl Dast {
     }
 }
 
-/// A cursor over the binary wire format.
+/// The rows of the tables a node's ranges point into.
+#[derive(Clone, Copy)]
+enum Table {
+    Attr,
+    Child,
+    Path,
+    Index,
+}
+
+/// Which rows of each table, and which nodes, an owner has claimed.
+#[derive(Default)]
+struct Claims {
+    rows: [Vec<bool>; 4],
+    nodes: Vec<bool>,
+}
+
+impl Claims {
+    /// Claims rows `start..start + count` of a table of `len` rows and
+    /// returns them; an error when the range leaves the table or a row
+    /// is claimed already.
+    fn take(
+        &mut self,
+        table: Table,
+        start: u32,
+        count: u32,
+        len: usize,
+    ) -> Result<std::ops::Range<usize>, &'static str> {
+        let (start, count) = (start as usize, count as usize);
+        let end = start
+            .checked_add(count)
+            .filter(|&end| end <= len)
+            .ok_or("a range out of range")?;
+        let rows = &mut self.rows[table as usize];
+        if rows.len() < len {
+            rows.resize(len, false);
+        }
+        for row in &mut rows[start..end] {
+            if std::mem::replace(row, true) {
+                return Err("two owners share a range");
+            }
+        }
+        Ok(start..end)
+    }
+
+    /// Claims node `n` as a child; false when it is claimed already.
+    fn node(&mut self, n: usize) -> bool {
+        if self.nodes.len() <= n {
+            self.nodes.resize(n + 1, false);
+        }
+        !std::mem::replace(&mut self.nodes[n], true)
+    }
+}
+
+/// A cursor over the binary wire format: every read checks that the
+/// bytes hold it.
 struct Reader<'a> {
     b: &'a [u8],
     pos: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn u32(&mut self) -> u32 {
-        let v = u32::from_le_bytes(self.b[self.pos..self.pos + 4].try_into().unwrap());
-        self.pos += 4;
-        v
-    }
-    fn u32s(&mut self, n: usize) -> Vec<u32> {
-        let mut v = Vec::with_capacity(n);
-        for chunk in self.b[self.pos..self.pos + n * 4].as_chunks::<4>().0 {
-            v.push(u32::from_le_bytes(*chunk));
-        }
-        self.pos += n * 4;
-        v
-    }
-    fn bytes(&mut self, n: usize) -> &'a [u8] {
-        let s = &self.b[self.pos..self.pos + n];
+    fn bytes(&mut self, n: usize) -> crate::Result<&'a [u8]> {
+        let s = self
+            .pos
+            .checked_add(n)
+            .and_then(|end| self.b.get(self.pos..end))
+            .ok_or_else(|| crate::Error::WireFormat("truncated".into()))?;
         self.pos += n;
-        s
+        Ok(s)
     }
-    fn align4(&mut self) {
-        self.pos = self.pos.div_ceil(4) * 4;
+    fn u32(&mut self) -> crate::Result<u32> {
+        let b = self.bytes(4)?;
+        Ok(u32::from_le_bytes(b.try_into().unwrap()))
+    }
+    /// A count, as an index type.
+    fn len(&mut self) -> crate::Result<usize> {
+        usize::try_from(self.u32()?).map_err(|_| crate::Error::WireFormat("too large".into()))
+    }
+    /// `n` words: checked against the bytes before anything is allocated,
+    /// so a count no larger than the input allocates no more than it.
+    fn u32s(&mut self, n: usize) -> crate::Result<Vec<u32>> {
+        let len = n
+            .checked_mul(4)
+            .ok_or_else(|| crate::Error::WireFormat("truncated".into()))?;
+        let b = self.bytes(len)?;
+        Ok(b.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| u32::from_le_bytes(*c))
+            .collect())
+    }
+    fn align4(&mut self) -> crate::Result<()> {
+        let pad = self.pos.next_multiple_of(4) - self.pos;
+        self.bytes(pad).map(|_| ())
     }
 }
