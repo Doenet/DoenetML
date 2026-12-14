@@ -524,7 +524,6 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._cells.timings());
     }
 
-    /** Report any change not yet reported, now. */
     /**
      * Every component's props, for a developer (#2948), as the JavaScript
      * worker's `returnAllStateVariables` gives a debugging page. With

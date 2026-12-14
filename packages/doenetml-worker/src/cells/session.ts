@@ -335,15 +335,6 @@ export class CellsSession {
         return this._recovering(() => bridge.credits());
     }
 
-    /**
-     * What a host is told of the loaded document's variants (ADR 0085):
-     * every variant it may be, whether or not it loaded as one; what its
-     * variant components picked, as the current core's
-     * `generatedVariantInfo` (`null` at a seed, or where the core does not
-     * report a component's picks yet); and how many of each type of
-     * component the document holds at its top level
-     * (`baseComponentCounts`).
-     */
     /** The options the document last loaded with, for a second load of
      * it (`allStateVariables`). */
     _loadedWith: CellsLoadOptions = {};
@@ -377,6 +368,15 @@ export class CellsSession {
         });
     }
 
+    /**
+     * What a host is told of the loaded document's variants (ADR 0085):
+     * every variant it may be, whether or not it loaded as one; what its
+     * variant components picked, as the current core's
+     * `generatedVariantInfo` (`null` at a seed, or where the core does not
+     * report a component's picks yet); and how many of each type of
+     * component the document holds at its top level
+     * (`baseComponentCounts`).
+     */
     variantInfo(): CellsVariantInfo | null {
         const bridge = this.bridge;
         if (!bridge) return null;
