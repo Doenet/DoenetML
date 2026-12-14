@@ -558,16 +558,20 @@ export class CellsBridge {
         // tick, and the failure is shown at the input that asked for it,
         // until the next tick.
         const failure = this.core.last_rebuild_diagnostic_json();
+        const rebuilt = this.core.last_rebuilt();
+        // A rebuild, or one that failed, may have moved the table's
+        // columns, and a rebuild renumbers every component: read the table
+        // only through new views.
+        if (rebuilt || failure) this.table.reload();
         const shownAt = this._setRebuildFailure(
             failure ? (JSON.parse(failure) as Diagnostic) : null,
+            rebuilt,
         );
         // The elements this tick recomputes, as they were sent before it.
         const before = new Map<number, Element | undefined>();
-        const rebuilt = this.core.last_rebuilt();
         if (rebuilt) {
             // Every element is recomputed: what was sent is the before.
             for (const [id, element] of this._sent) before.set(id, element);
-            this.table.reload();
             this._readDiagnostics();
             this._outputs = null;
             this._interactive = null;
@@ -612,11 +616,13 @@ export class CellsBridge {
     /**
      * Record the tick's failed rebuild, `d` (null when its rebuild did not
      * fail), and return the elements whose children change: those holding
-     * the error box it adds and the one it takes away.
+     * the error box it adds and the one it takes away. After a rebuild,
+     * `rebuilt`, every element is recomputed, and the last failure's
+     * component index names nothing.
      */
-    _setRebuildFailure(d: Diagnostic | null): number[] {
+    _setRebuildFailure(d: Diagnostic | null, rebuilt: boolean): number[] {
         const owners: number[] = [];
-        if (this.rebuildFailure) {
+        if (this.rebuildFailure && !rebuilt) {
             const owner = this._ownerElement(this.rebuildFailure.at);
             if (owner !== null) owners.push(owner);
         }
