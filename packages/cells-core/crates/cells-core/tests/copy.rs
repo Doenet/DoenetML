@@ -101,7 +101,7 @@ fn a_copy_of_an_input_has_its_own_value() {
     assert_eq!((v(&doc, "a", "value"), v(&doc, "b", "value")), (1.0, 0.0));
 }
 
-/// A copy draws its own values; an extend shares its referent's (D33,
+/// A copy draws its own values; an extend shares its referent's (COPIES-1.1,
 /// ADR 0059).
 #[test]
 fn a_copy_draws_its_own() {
@@ -333,7 +333,7 @@ fn a_copy_with_state_keeps_the_draw() {
 }
 
 /// A copy with state cannot draw again: an attribute that decides the
-/// draw is an error (D33).
+/// draw is an error (COPIES-1.3).
 #[test]
 fn a_copy_with_state_that_would_draw_again_is_refused() {
     let doc = load(

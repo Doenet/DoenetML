@@ -77,7 +77,7 @@ export async function resolvePathImmediatelyToNodeIdx(
             if (resolution.childIndex) {
                 // An index after a `<group>` that does not hold one component
                 // (several, none, or only text) does not select one of its
-                // children (D27): the path names nothing.
+                // children (NAMES-1.3): the path names nothing.
                 return -1;
             }
             if (resolution.unresolvedPath[0].name !== "") {

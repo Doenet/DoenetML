@@ -110,7 +110,7 @@ fn a_definition_with_too_little_contrast_is_reported_at_the_latest_writer() {
 
 #[test]
 fn style_0_is_the_page_s_text_and_the_default_of_what_is_not_graphical() {
-    // D87: a text, a paragraph and a section default to style 0; a
+    // INHERITANCE-1.5: a text, a paragraph and a section default to style 0; a
     // graphical object, and its label, to style 1; the nearest written
     // number wins over either.
     let src = r#"<section name="s"><p name="p">Hi <text name="t">x</text></p>

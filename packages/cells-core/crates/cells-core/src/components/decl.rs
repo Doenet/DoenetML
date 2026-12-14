@@ -509,7 +509,7 @@ pub enum Role {
     /// The input an answer makes of the `<choice>`s written in it, which
     /// it holds (ADR 0088).
     ImplicitChoiceInput,
-    /// A `<list>` of objects or content (D46 part 2): its items are its
+    /// A `<list>` of objects or content (LISTS-2.5): its items are its
     /// element children, which a literal index reaches.
     ItemList,
     /// A container whose sequence is its children (a `<group>`, ADR 0041,
@@ -1293,7 +1293,7 @@ pub struct Flags {
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
     /// A press whose write its target can't take says so, a warning as
-    /// the document runs (`doenet-w0223`, D85): an `<updateValue>`.
+    /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
@@ -1395,7 +1395,7 @@ pub enum Collection {
     /// The picks of a load-time select, each an option's template stamped
     /// once; a reference's `Item` into them (`$s[k]`).
     Picks,
-    /// The items of a list of components (D46 part 2): its children, by
+    /// The items of a list of components (LISTS-2.5): its children, by
     /// an index only the run decides (`$l[$k]`).
     Items,
     /// A matrix input's boxes (ADR 0045), by row: the item of each item of

@@ -171,7 +171,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
     ),
     (
         // A line is made into what it stands in as, its equation, and
-        // nothing further (D69): a text of it is refused.
+        // nothing further (REFERENCES-2.2): a text of it is refused.
         "extend-line-as-text",
         r#"<line name="l" through="(0,0) (1,1)"/><text name="t" extend="$l"/>"#,
         &[

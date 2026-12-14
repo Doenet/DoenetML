@@ -418,7 +418,7 @@ first.
 The JavaScript core's `determineNumberOfUniqueVariants` gives up on any
 non-literal `numToSelect`, `exclude` or sequence bound; the principles
 alignment already records that unique-variant enumeration is best-effort
-here (D17). The evaluator of question 3 makes it exact when every pick's
+here (CHOICES-2.10). The evaluator of question 3 makes it exact when every pick's
 domain is a document constant and enumerable by finite expansion when a
 pick depends on other picks; nothing here needs it, but nothing closes it.
 

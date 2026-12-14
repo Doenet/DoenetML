@@ -158,6 +158,56 @@ pub(crate) fn seed_hash(seed: &str) -> u64 {
 }
 
 impl Variants {
+    /// The selects whose options' `selectForVariants` do not fit the
+    /// variants of the section they are in, as the current core refuses
+    /// them (ADR 0085): a variant named by a number of options other than
+    /// the select picks (`doenet-e0032`, with a literal `numToSelect`), a
+    /// variant of the section no option names (`doenet-e0033`), and a name
+    /// the section has no variant for (`doenet-e0034`). Each fails at the
+    /// select, which is boxed. Variant names compare without case.
+    pub(in crate::compile) fn select_for_variants_failures(
+        &self,
+        dast: &Dast,
+        settled: &Settled,
+    ) -> Vec<Failure> {
+        let mut out = Vec::new();
+        if let Some(r) = self.root {
+            self.check_selects(r, &[], dast, settled, &mut out);
+        }
+        out
+    }
+
+    fn check_selects(
+        &self,
+        k: usize,
+        names: &[String],
+        dast: &Dast,
+        settled: &Settled,
+        out: &mut Vec<Failure>,
+    ) {
+        let node = &self.nodes[k];
+        let own: Vec<String>;
+        let names = match &node.kind {
+            VKind::Section(v) => {
+                own = v.all_names.iter().map(|n| n.to_lowercase()).collect();
+                &own[..]
+            }
+            _ => names,
+        };
+        if matches!(node.kind, VKind::Select { .. })
+            && let Some(def) = settled.choices.iter().find(|d| d.at == node.at)
+            && let Some(error) = for_variants_error(def, names, dast, node.node)
+        {
+            out.push(Failure {
+                error,
+                node: Some(node.node),
+            });
+        }
+        for &c in &node.children {
+            self.check_selects(c, names, dast, settled, out);
+        }
+    }
+
     /// The document's variants; the default (one variant `a`, seed `1`)
     /// for a document without a root.
     pub(crate) fn document(&self) -> SectionVariants {
@@ -646,6 +696,62 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
         a.out.root = Some(k);
     }
     a.out
+}
+
+/// What is wrong with select `def`'s options' `selectForVariants` in a
+/// section of variants `names` (lower case), in the current core's order
+/// (`Select.js`'s `availableVariants`): a count, a variant no option names,
+/// then a name no variant has. None when no option names a variant.
+fn for_variants_error(
+    def: &ChoiceDef,
+    names: &[String],
+    dast: &Dast,
+    node: NodeId,
+) -> Option<Error> {
+    // Each variant name the options write, in the order they write them,
+    // and how many options name it.
+    let mut named: Vec<(&str, usize)> = Vec::new();
+    for option in &def.for_variants {
+        for name in option {
+            match named.iter_mut().find(|(n, _)| *n == name.as_str()) {
+                Some((_, count)) => *count += 1,
+                None => named.push((name, 1)),
+            }
+        }
+    }
+    if named.is_empty() {
+        return None;
+    }
+    let literal_num = match dast.attr_peek(node, "numToSelect") {
+        None => Some(1),
+        Some(a) => {
+            let text: String = dast
+                .attr_children(a)
+                .iter()
+                .filter(|&&c| dast.kind(c) == NodeKind::Text)
+                .map(|&c| dast.str(c))
+                .collect();
+            text.trim().parse::<u32>().ok()
+        }
+    };
+    if let Some(num_to_select) = literal_num
+        && let Some(&(variant, options)) = named
+            .iter()
+            .find(|&&(_, count)| count != num_to_select as usize)
+    {
+        return Some(Error::SelectVariantOptionCount {
+            variant: variant.to_string(),
+            options,
+            num_to_select,
+        });
+    }
+    if let Some(variant) = names.iter().find(|n| !named.iter().any(|(m, _)| m == n)) {
+        return Some(Error::SelectVariantWithoutOptions(variant.clone()));
+    }
+    if let Some((variant, _)) = named.iter().find(|(n, _)| !names.iter().any(|m| m == n)) {
+        return Some(Error::SelectVariantNotPossible(variant.to_string()));
+    }
+    None
 }
 
 /// A `<variantControl>`'s attributes, as written.

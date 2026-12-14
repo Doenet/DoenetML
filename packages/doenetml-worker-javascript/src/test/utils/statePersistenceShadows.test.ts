@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { principle } from "../principles/principle";
 import { createTestCore } from "./test-core";
 import {
     movePoint,
@@ -93,72 +94,87 @@ async function roundTrip(
 describe("a shadow's state is its source's, and is not persisted twice @group4", () => {
     const COPIED_INPUT = `<mathInput name="mi" /><mathInput extend="$mi" name="mi2" />`;
 
-    it("writes one entry for a copied input, whichever half the reader typed into", async () => {
-        // Both halves of the same claim in one test, because the point is that
-        // they agree: a write into the copy is redirected to the source before
-        // it is recorded, so the payload cannot tell the two apart.
-        async function keysAfterTypingInto(name: string) {
-            const { core, resolvePathToNodeIdx, scoreState } =
-                await createTestCore({ doenetML: COPIED_INPUT });
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolvePathToNodeIdx(name),
-                core,
+    it(
+        "writes one entry for a copied input, whichever half the reader typed into",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            // Both halves of the same claim in one test, because the point is that
+            // they agree: a write into the copy is redirected to the source before
+            // it is recorded, so the payload cannot tell the two apart.
+            async function keysAfterTypingInto(name: string) {
+                const { core, resolvePathToNodeIdx, scoreState } =
+                    await createTestCore({ doenetML: COPIED_INPUT });
+                await updateMathInputValue({
+                    latex: "5",
+                    componentIdx: await resolvePathToNodeIdx(name),
+                    core,
+                });
+                await core.saveImmediately();
+                return savedKeys(scoreState.state as string);
+            }
+
+            expect(await keysAfterTypingInto("mi")).eqls(["/~mi"]);
+            expect(await keysAfterTypingInto("mi2")).eqls(["/~mi"]);
+        },
+    );
+
+    it(
+        "restores the copy from the source's entry alone",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            // What the entry above has to be worth: the copy comes back with the
+            // value, with the raw text the renderer shows, and with the
+            // bookkeeping that says the reader changed it. `valueChanged` is the
+            // one of those three the copy records for itself -- `value` and
+            // `rawRendererValue` are `shadowVariable` on it and were never in its
+            // entry -- so it is the one a filter keyed on the component rather
+            // than on the variable could plausibly lose.
+            const trip = await roundTrip(
+                COPIED_INPUT,
+                async (core, resolve) => {
+                    await updateMathInputValue({
+                        latex: "5",
+                        componentIdx: await resolve("mi2"),
+                        core,
+                    });
+                },
+            );
+
+            expect(trip.keys).eqls(["/~mi"]);
+            for (const name of ["mi", "mi2"]) {
+                expect((await trip.live(name, "value")).tree).eq(5);
+                expect((await trip.restored(name, "value")).tree).eq(5);
+                expect(await trip.live(name, "valueChanged")).eq(true);
+                expect(await trip.restored(name, "valueChanged")).eq(true);
+                expect(await trip.live(name, "rawRendererValue")).eq("5");
+                expect(await trip.restored(name, "rawRendererValue")).eq("5");
+            }
+        },
+    );
+
+    it(
+        "restores a copied text input from the source's entry alone",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            // The same shape in a component whose essential values are not maths,
+            // so a regression that turns on the math round trip cannot mask one.
+            const doc = `<textInput name="ti" /><textInput extend="$ti" name="ti2" />`;
+            const trip = await roundTrip(doc, async (core, resolve) => {
+                await updateTextInputValue({
+                    text: "hello",
+                    componentIdx: await resolve("ti2"),
+                    core,
+                });
             });
-            await core.saveImmediately();
-            return savedKeys(scoreState.state as string);
-        }
 
-        expect(await keysAfterTypingInto("mi")).eqls(["/~mi"]);
-        expect(await keysAfterTypingInto("mi2")).eqls(["/~mi"]);
-    });
-
-    it("restores the copy from the source's entry alone", async () => {
-        // What the entry above has to be worth: the copy comes back with the
-        // value, with the raw text the renderer shows, and with the
-        // bookkeeping that says the reader changed it. `valueChanged` is the
-        // one of those three the copy records for itself -- `value` and
-        // `rawRendererValue` are `shadowVariable` on it and were never in its
-        // entry -- so it is the one a filter keyed on the component rather
-        // than on the variable could plausibly lose.
-        const trip = await roundTrip(COPIED_INPUT, async (core, resolve) => {
-            await updateMathInputValue({
-                latex: "5",
-                componentIdx: await resolve("mi2"),
-                core,
-            });
-        });
-
-        expect(trip.keys).eqls(["/~mi"]);
-        for (const name of ["mi", "mi2"]) {
-            expect((await trip.live(name, "value")).tree).eq(5);
-            expect((await trip.restored(name, "value")).tree).eq(5);
-            expect(await trip.live(name, "valueChanged")).eq(true);
-            expect(await trip.restored(name, "valueChanged")).eq(true);
-            expect(await trip.live(name, "rawRendererValue")).eq("5");
-            expect(await trip.restored(name, "rawRendererValue")).eq("5");
-        }
-    });
-
-    it("restores a copied text input from the source's entry alone", async () => {
-        // The same shape in a component whose essential values are not maths,
-        // so a regression that turns on the math round trip cannot mask one.
-        const doc = `<textInput name="ti" /><textInput extend="$ti" name="ti2" />`;
-        const trip = await roundTrip(doc, async (core, resolve) => {
-            await updateTextInputValue({
-                text: "hello",
-                componentIdx: await resolve("ti2"),
-                core,
-            });
-        });
-
-        expect(trip.keys).eqls(["/~ti"]);
-        for (const name of ["ti", "ti2"]) {
-            expect(await trip.live(name, "value")).eq("hello");
-            expect(await trip.restored(name, "value")).eq("hello");
-            expect(await trip.restored(name, "valueChanged")).eq(true);
-        }
-    });
+            expect(trip.keys).eqls(["/~ti"]);
+            for (const name of ["ti", "ti2"]) {
+                expect(await trip.live(name, "value")).eq("hello");
+                expect(await trip.restored(name, "value")).eq("hello");
+                expect(await trip.restored(name, "valueChanged")).eq(true);
+            }
+        },
+    );
 
     it("drops a shadow's copy of a primitive defining child's value", async () => {
         // `<updateValue>` on a copied `<number>` rewrites the number's
@@ -368,29 +384,33 @@ describe("a shadow's state is its source's, and is not persisted twice @group4",
         ]);
     });
 
-    it("keeps a copied hint's own open state", async () => {
-        // `open` is `doNotShadowEssential`, so revealing a copy of a `<hint>`
-        // does not reveal the original and the record of it exists only under
-        // the copy's id. Keyed on the component alone the rule dropped it, and
-        // the reader's hint closed itself on reload.
-        const doc = `<hint name="h"><title>Hint</title><p>secret</p></hint><hint extend="$h" name="h2" />`;
-        const trip = await roundTrip(doc, async (core, resolve) => {
-            await core.requestAction({
-                componentIdx: await resolve("h2"),
-                actionName: "revealHint",
-                args: {},
+    it(
+        "keeps a copied hint's own open state",
+        { tags: principle("SAVING-2.2") },
+        async () => {
+            // `open` is `doNotShadowEssential`, so revealing a copy of a `<hint>`
+            // does not reveal the original and the record of it exists only under
+            // the copy's id. Keyed on the component alone the rule dropped it, and
+            // the reader's hint closed itself on reload.
+            const doc = `<hint name="h"><title>Hint</title><p>secret</p></hint><hint extend="$h" name="h2" />`;
+            const trip = await roundTrip(doc, async (core, resolve) => {
+                await core.requestAction({
+                    componentIdx: await resolve("h2"),
+                    actionName: "revealHint",
+                    args: {},
+                });
             });
-        });
 
-        expect(trip.keys.length).eq(1);
-        // The copy is open and the original is not -- on screen, and after a
-        // reload. The second half is what says the entry was saved; the first
-        // says it was not mirrored onto the original by some other route.
-        expect(await trip.live("h2", "open")).eq(true);
-        expect(await trip.live("h", "open")).eq(false);
-        expect(await trip.restored("h2", "open")).eq(true);
-        expect(await trip.restored("h", "open")).eq(false);
-    });
+            expect(trip.keys.length).eq(1);
+            // The copy is open and the original is not -- on screen, and after a
+            // reload. The second half is what says the entry was saved; the first
+            // says it was not mirrored onto the original by some other route.
+            expect(await trip.live("h2", "open")).eq(true);
+            expect(await trip.live("h", "open")).eq(false);
+            expect(await trip.restored("h2", "open")).eq(true);
+            expect(await trip.restored("h", "open")).eq(false);
+        },
+    );
 
     it(
         "keeps the submitted marking on a shuffled choice",

@@ -349,7 +349,7 @@ export class Problems extends SectioningComponentNumberWithSiblings {
     static rendererType = "section";
 
     // `<problems>` groups divisions and is one itself, so it is numbered among
-    // the sections beside it (D66 decision 16) rather than in the sequence
+    // the sections beside it (PROPERTIES-2.2) rather than in the sequence
     // that runs through the document's figures and tables. Unlike those siblings it is named by a
     // word the author may replace.
     static allowRenameTo = true;
