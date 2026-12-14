@@ -697,10 +697,22 @@ pub(crate) fn tokenize(text: &str, out: &mut Vec<Token>) -> Result<(), String> {
 /// parentheses, juxtaposition as multiplication (`3x`, `2(x+1)`), and calls
 /// to the functions in [`Func`] (a function name not followed by `(` is a
 /// symbol).
+///
+/// It recurses as the text nests (a bracket, a sign, an exponent, a call),
+/// bounded by [`MAX_MATH_NESTING`](crate::limits::MAX_MATH_NESTING), and
+/// every walk of what it makes recurses as the tree is deep (a sum of many
+/// terms is a chain), bounded by
+/// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH): deeper text is
+/// refused, not read until the stack runs out.
 pub(crate) struct Parser<'a> {
     toks: &'a [Token],
     pos: usize,
     arena: &'a mut Arena<RefId>,
+    /// How deeply the parse has nested.
+    nesting: usize,
+    /// The first node this parse made, and the depth of each one since.
+    base: usize,
+    depths: Vec<u32>,
 }
 
 impl<'a> Parser<'a> {
@@ -713,10 +725,14 @@ impl<'a> Parser<'a> {
         if let Some(Token::Opaque(reason)) = toks.iter().find(|t| matches!(t, Token::Opaque(_))) {
             return Err(reason.clone());
         }
+        let base = arena.nodes.len();
         let mut p = Parser {
             toks,
             pos: 0,
             arena,
+            nesting: 0,
+            base,
+            depths: Vec::new(),
         };
         let id = p.entries()?;
         if p.pos != p.toks.len() {
@@ -727,6 +743,45 @@ impl<'a> Parser<'a> {
 
     fn peek(&self) -> Option<&Token> {
         self.toks.get(self.pos)
+    }
+
+    /// Pushes `e`, refusing it when its tree is deeper than
+    /// [`MAX_MATH_DEPTH`](crate::limits::MAX_MATH_DEPTH).
+    fn push(&mut self, e: Expr<RefId>) -> Result<ExprId, String> {
+        let depth = |p: &Self, id: &ExprId| p.depths[id.index() - p.base];
+        let below = match &e {
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => depth(self, a).max(depth(self, b)),
+            Expr::Neg(a) => depth(self, a),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().map(|a| depth(self, a)).max().unwrap_or(0),
+            Expr::Num(_) | Expr::Sym(_) | Expr::Cell(_) => 0,
+        };
+        if below as usize >= crate::limits::MAX_MATH_DEPTH {
+            return Err(too_deep(crate::limits::MAX_MATH_DEPTH));
+        }
+        // A constant folded as it is pushed keeps the depth of the text it
+        // was written as, which the engine reads too.
+        let id = self.arena.push(e);
+        debug_assert_eq!(id.index(), self.base + self.depths.len());
+        self.depths.push(below + 1);
+        Ok(id)
+    }
+
+    /// Enters one more level of nesting: a bracket, a sign, an exponent or
+    /// a call's arguments. Every recursion of the parser goes through
+    /// [`Self::unary`], which calls this.
+    fn nest(&mut self) -> Result<(), String> {
+        self.nesting += 1;
+        if self.nesting > crate::limits::MAX_MATH_NESTING {
+            return Err(too_deep(crate::limits::MAX_MATH_NESTING));
+        }
+        Ok(())
     }
 
     /// Expressions separated by commas: one alone, or a value with
@@ -741,7 +796,7 @@ impl<'a> Parser<'a> {
             self.pos += 1;
             xs.push(self.expr()?);
         }
-        Ok(self.arena.push(Expr::Shape(xs)))
+        self.push(Expr::Shape(xs))
     }
 
     fn expr(&mut self) -> Result<ExprId, String> {
@@ -750,11 +805,11 @@ impl<'a> Parser<'a> {
             let c = *c;
             self.pos += 1;
             let rhs = self.term()?;
-            lhs = self.arena.push(if c == '+' {
+            lhs = self.push(if c == '+' {
                 Expr::Add(lhs, rhs)
             } else {
                 Expr::Sub(lhs, rhs)
-            });
+            })?;
         }
         Ok(lhs)
     }
@@ -767,11 +822,11 @@ impl<'a> Parser<'a> {
                     let c = *c;
                     self.pos += 1;
                     let rhs = self.unary()?;
-                    lhs = self.arena.push(if c == '*' {
+                    lhs = self.push(if c == '*' {
                         Expr::Mul(lhs, rhs)
                     } else {
                         Expr::Div(lhs, rhs)
-                    });
+                    })?;
                 }
                 // Juxtaposition: a factor directly followed by another.
                 Some(
@@ -782,7 +837,7 @@ impl<'a> Parser<'a> {
                     | Token::Open(_),
                 ) => {
                     let rhs = self.power()?;
-                    lhs = self.arena.push(Expr::Mul(lhs, rhs));
+                    lhs = self.push(Expr::Mul(lhs, rhs))?;
                 }
                 _ => return Ok(lhs),
             }
@@ -790,10 +845,17 @@ impl<'a> Parser<'a> {
     }
 
     fn unary(&mut self) -> Result<ExprId, String> {
+        self.nest()?;
+        let e = self.signed();
+        self.nesting -= 1;
+        e
+    }
+
+    fn signed(&mut self) -> Result<ExprId, String> {
         if let Some(Token::Op('-')) = self.peek() {
             self.pos += 1;
             let e = self.unary()?;
-            return Ok(self.arena.push(Expr::Neg(e)));
+            return self.push(Expr::Neg(e));
         }
         if let Some(Token::Op('+')) = self.peek() {
             self.pos += 1;
@@ -807,7 +869,7 @@ impl<'a> Parser<'a> {
         if let Some(Token::Op('^')) = self.peek() {
             self.pos += 1;
             let exp = self.unary()?;
-            return Ok(self.arena.push(Expr::Pow(base, exp)));
+            return self.push(Expr::Pow(base, exp));
         }
         Ok(base)
     }
@@ -819,15 +881,15 @@ impl<'a> Parser<'a> {
             .ok_or_else(|| "unexpected end of expression".to_string())?;
         self.pos += 1;
         Ok(match t {
-            Token::Num(v) => self.arena.push(Expr::Num(v)),
+            Token::Num(v) => self.push(Expr::Num(v))?,
             Token::Ident(s) => match Func::named(&s) {
                 Some(f) if self.peek() == Some(&Token::LParen) => {
                     self.pos += 1;
                     self.call(f, &s)?
                 }
-                _ => self.arena.push(Expr::Sym(s)),
+                _ => self.push(Expr::Sym(s))?,
             },
-            Token::Cell(c) => self.arena.push(Expr::Cell(c)),
+            Token::Cell(c) => self.push(Expr::Cell(c))?,
             // `(e)` is `e`; any other bracket pair, or entries separated by
             // commas, is a value with entries, which the engine reads.
             open @ (Token::LParen | Token::Open(_)) => {
@@ -841,7 +903,7 @@ impl<'a> Parser<'a> {
                 if (open == Token::LParen && close == Token::RParen) || shaped {
                     e
                 } else {
-                    self.arena.push(Expr::Shape(vec![e]))
+                    self.push(Expr::Shape(vec![e]))?
                 }
             }
             other => return Err(format!("unexpected token {other:?}")),
@@ -878,8 +940,25 @@ impl<'a> Parser<'a> {
                 _ => return Err("clamp's bounds must be numbers".into()),
             }
         }
-        Ok(self.arena.push(Expr::Call(f, args)))
+        self.push(Expr::Call(f, args))
     }
+}
+
+/// Why math text deeper than the parser reads is refused: an author's
+/// error no other reading of the text recovers from. `limit` is the limit
+/// it passed.
+pub(crate) fn too_deep(limit: usize) -> String {
+    format!(
+        "it is more than {limit} levels deep (nested brackets, signs, powers and calls, \
+         or the terms of one sum or product), deeper than math is read; split it \
+         into smaller maths"
+    )
+}
+
+/// Whether `reason` is [`too_deep`]'s.
+pub(crate) fn is_too_deep(reason: &str) -> bool {
+    use crate::limits::{MAX_MATH_DEPTH, MAX_MATH_NESTING};
+    reason == too_deep(MAX_MATH_NESTING) || reason == too_deep(MAX_MATH_DEPTH)
 }
 
 /// Split tokens at every `sep` that sits outside brackets.

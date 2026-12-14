@@ -498,6 +498,13 @@ impl SourceReader<'_> {
             opts: opts.clone().map(Box::new),
         };
         let parsed = self.parse_tokens(ar, &toks, mt.src());
+        // Text too deep to parse is not handed to the engine, whose walks
+        // recurse as deep.
+        if let Err(Error::BadMath { reason, .. }) = &parsed
+            && expr::is_too_deep(reason)
+        {
+            return parsed;
+        }
         let id = match parsed {
             // Text read with options other than the default is the
             // engine's to read, but for a number as written (ADR 0083).
@@ -702,9 +709,16 @@ impl SourceReader<'_> {
         src: MathSrc<'_>,
     ) -> Result<ExprId> {
         let _s = crate::trace::tally("parse");
-        Parser::parse(toks, &mut ar.arena).map_err(|reason| Error::BadMath {
-            text: src.text(self.dast),
-            reason,
+        Parser::parse(toks, &mut ar.arena).map_err(|reason| {
+            let mut text = src.text(self.dast);
+            // Text too deep to read is long: its start says which it is.
+            if expr::is_too_deep(&reason)
+                && let Some((cut, _)) = text.char_indices().nth(40)
+            {
+                text.truncate(cut);
+                text.push('…');
+            }
+            Error::BadMath { text, reason }
         })
     }
 }
