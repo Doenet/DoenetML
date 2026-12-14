@@ -217,7 +217,7 @@ describe("a reference keeps its parens whenever dropping them would change the d
     });
 
     it("does not wrap a v0.7 reference before a brace block", () => {
-        // A v0.7 reference takes no brace block (D66 decision 3), so `$x{z}`
+        // A v0.7 reference takes no brace block (#2725), so `$x{z}`
         // and `$(x){z}` have the same tree — a reference and the text `{z}` —
         // and parenthesizing it would be noise. The same goes for a function
         // reference.

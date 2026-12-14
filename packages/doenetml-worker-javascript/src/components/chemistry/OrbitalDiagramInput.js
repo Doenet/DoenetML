@@ -28,7 +28,7 @@ export default class OrbitalDiagramInput extends BlockComponent {
     // renders its `<label>` child (INHERITANCE-1.9, #1279)
     static renderChildren = true;
     // An input, which stands for what it holds: a `<orbitalDiagram>`, an object, so it
-    // is of that object's type (LISTS-2.5, D46; `utils/componentKinds.ts`).
+    // is of that object's type (LISTS-2.5; `utils/componentKinds.ts`).
     static isValue = true;
 
     static componentDocs = {

@@ -2276,8 +2276,7 @@ describe("Number tag tests @group3", async () => {
         ).eqls(NaN);
     });
 
-    // `convertBoolean` is the one place a boolean is read as `1` or `0` (D47
-    // decision 3, #2582): without it, a boolean in a number is a type mix, a
+    // `convertBoolean` is the one place a boolean is read as `1` or `0` (VALUES-1.4, #2582): without it, a boolean in a number is a type mix, a
     // blank with a warning at load
     it("convertBoolean", { tags: ["internal"] }, async () => {
         let { core, resolvePathToNodeIdx } = await createTestCore({
@@ -2304,7 +2303,7 @@ describe("Number tag tests @group3", async () => {
         for (const name of ["n3", "n4", "n5", "n6"]) {
             const stateValues =
                 stateVariables[await resolvePathToNodeIdx(name)].stateValues;
-            // a blank, as `<number>$nothing</number>` is (D40)
+            // a blank, as `<number>$nothing</number>` is (VALUES-2.3)
             expect(stateValues.valueMissing, name).eq(true);
         }
         expect(

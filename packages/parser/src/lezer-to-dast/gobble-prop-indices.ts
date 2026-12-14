@@ -303,8 +303,8 @@ function whatClosedThePath(
         return "arguments";
     }
     // What is left is a parenthesized path, `$(x)` or `$$(f)`: the only other
-    // thing that can run past the path. A reference takes no `{…}` block (D66
-    // decision 3), so `$x{z}` is `$x` and then text, and its path is still open.
+    // thing that can run past the path. A reference takes no `{…}` block
+    // (#2725), so `$x{z}` is `$x` and then text, and its path is still open.
     return reference.type === "function" ? "parensFunction" : "parens";
 }
 

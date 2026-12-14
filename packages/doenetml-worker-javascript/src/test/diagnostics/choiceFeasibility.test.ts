@@ -44,7 +44,7 @@ async function errorsInVariants(doenetML: string, variants = [1, 2, 3, 4]) {
 }
 
 /**
- * Every choice that can appear can be made as written (D39, CHOICES-2.5): proven
+ * Every choice that can appear can be made as written (CHOICES-2.5): proven
  * at load over every value its parameters can take, or an error in every
  * variant that names the value that fails.
  */
@@ -601,7 +601,7 @@ describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
             );
             expect(chain.errors).eqls([]);
             // a `<number>` is not true or false: a type mix, a blank, so false
-            // (D47 decision 4, #2582); a comparison decides it
+            // (VALUES-1.4, #2582); a comparison decides it
             const number = await load(
                 `<number name="n">2</number><selectFromSequence name="a" to="3"/><select numToSelect="$a" withReplacement="$n">u</select>`,
             );
@@ -630,8 +630,7 @@ describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
         "a boolean parameter reading a number is a blank, not the number's error",
         { tags: principle("CHOICES-2.5") },
         async () => {
-            // `x` has no value when `a` is 1. A number is not true or false (D47
-            // decision 4, #2582): `withReplacement="$x"` is a blank, with
+            // `x` has no value when `a` is 1. A number is not true or false (VALUES-1.4, #2582): `withReplacement="$x"` is a blank, with
             // `doenet-w0203`, so it doesn't read `x`. A blank boolean parameter
             // isn't decided at load, as for `$nothing`, so the select fails as
             // it runs (`doenet-e0035`).
@@ -1061,7 +1060,7 @@ describe("Feasibility is proven at load (CHOICES-2.5) @group4", () => {
                     `<selectFromSequence step="x" length="3"/>`,
                     notANumber("selectFromSequence", "step"),
                 ],
-                // `<selectRandomNumbers>` can fail too (D5 corrected): a
+                // `<selectRandomNumbers>` can fail too (CHOICES-2.5): a
                 // parameter that isn't a number, a discrete uniform distribution
                 // with no value, or parameters it can't draw from
                 [
@@ -2154,7 +2153,7 @@ describe(
             const choices = `<selectFromSequence name="a" to="2"/><selectFromSequence name="k" to="2"/>`;
             for (const [parameters, part] of [
                 // a boolean in a number is a type mix, a blank with a warning
-                // (D47 decision 3), and is named alone
+                // (VALUES-1.4), and is named alone
                 [
                     `<number name="m">$a+<boolean>true</boolean></number><selectFromSequence to="$m"/>`,
                     "<boolean>true</boolean>",

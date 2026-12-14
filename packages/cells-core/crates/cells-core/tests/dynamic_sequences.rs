@@ -191,7 +191,7 @@ fn an_index_into_a_props_value_is_inside_its_handle() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// A math input in a list is one entry, whatever it holds (D81, which
+/// A math input in a list is one entry, whatever it holds (LISTS-1.7, which
 /// retires ADR 0063's list over a math input's value), and a write
 /// through the entry writes the input.
 #[test]
@@ -251,7 +251,7 @@ fn a_clone_of_a_list_over_a_value_is_refused() {
 }
 
 /// An operator reads a math input as one operand: a math is one value
-/// (D81, which retires ADR 0063's reduction of its entries), several are a
+/// (LISTS-1.7, which retires ADR 0063's reduction of its entries), several are a
 /// list, and typing several values separated by commas is refused, as text
 /// that does not parse is, so the input keeps its value.
 #[test]

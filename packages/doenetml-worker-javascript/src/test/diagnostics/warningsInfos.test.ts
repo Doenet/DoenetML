@@ -942,10 +942,10 @@ describe("Warning Tests @group4", async () => {
         // Note: since extending with an index, the reference cannot be resolved in the first pass before core is initialized.
         // Instead, the diagnostic is generated after core can determine what replacements the composite has.
         // This tests that the correct text is used for the reference in that case, where the text has to be rebuilt from the source and position info.
-        // A tag always makes that tag (D36): while its index names nothing,
+        // A tag always makes that tag (REFERENCES-1.1): while its index names nothing,
         // it is `<text/>`, with an info. The composite is a
         // `<conditionalContent>` showing no case: an index after a `<group>`
-        // names nothing by a warning of its own (D27).
+        // names nothing by a warning of its own (NAMES-1.3).
         let { core } = await createTestCore({
             doenetML: `
 <conditionalContent name="g" condition="false"><text>a</text></conditionalContent>

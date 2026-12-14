@@ -132,7 +132,7 @@ spec! {
         expect {
             "s.value" = 10.5, "m.value" = 6.5 / 3.0, "c.value" = 6, "e.value" = 21,
             // A number made from a missing operand is missing, whatever
-            // the others are (D40; ADR 0046).
+            // the others are (VALUES-2.3; ADR 0046).
             "past.value" = crate::program::MISSING,
         }
         diagnostics["cells-bad-index"]

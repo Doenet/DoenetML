@@ -180,7 +180,7 @@ fn a_label_child_is_kept_and_a_reference_knows_its_referent() {
 
 // A bare reference to an input is its value (REFERENCES-1.3, ADR 0025), and an
 // extend across related types is the referent's value as the element's
-// type; any other pair is refused (REFERENCES-2.2, D26).
+// type; any other pair is refused (REFERENCES-2.2).
 
 fn child_types(doc: &cells_core::Document, path: &str) -> Vec<&'static str> {
     let c = doc.resolve_path(path).unwrap();

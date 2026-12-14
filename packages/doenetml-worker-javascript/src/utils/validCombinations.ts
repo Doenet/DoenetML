@@ -1,5 +1,5 @@
 /**
- * A choice never fails by chance (CHOICES-2.4, D39): when a valid choice exists,
+ * A choice never fails by chance (CHOICES-2.4): when a valid choice exists,
  * one is found.
  *
  * A select whose combinations are constrained (`excludeCombinations`, or

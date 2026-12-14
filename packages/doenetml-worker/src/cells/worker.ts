@@ -6,7 +6,7 @@
  * answers the calls the prototype makes of `CoreWorker` for a cells document,
  * and carries neither the JavaScript core nor the Rust core: starting that
  * worker evaluates both, the JavaScript core's math library among them,
- * before it can answer anything.
+ * before it can answer anything. Both answer `DoenetCoreWorker`.
  */
 import * as Comlink from "comlink";
 import type { DastRoot } from "@doenet/parser";
@@ -15,11 +15,93 @@ import type {
     PathToCheck,
     RefResolution,
 } from "@doenet/doenetml-worker-rust";
-import type { RendererAction } from "./bridge";
+import type {
+    CoreAction,
+    CoreInitializeOptions,
+    CoreType,
+    DoenetCoreWorker,
+} from "../coreWorkerInterface";
 import { CellsSession } from "./session";
+import type { DisplayFlags } from "./bridge";
+import {
+    type CellsEvent,
+    type EventBody,
+    eventPayload,
+    interactedEvent,
+    submissionCounts,
+    submittedEvents,
+} from "./events";
+import { get as idbGet, set as idbSet } from "idb-keyval";
+import {
+    type CellsAttempt,
+    localStateKey,
+    type CellsScoreAndState,
+    type StateRefusal,
+    readInitialState,
+    stateReport,
+} from "./stateReport";
 
-export class CellsCoreWorker {
+/** How long after a tick its state is reported, unless another tick comes
+ * first: as the JavaScript core debounces its saves. */
+export const STATE_REPORT_DELAY_MS = 1000;
+
+/** Where local state is kept (`allowLocalState`): IndexedDB, as the
+ * JavaScript core keeps its own. Replaceable, for a test. */
+export const localStateStore: {
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown): Promise<void>;
+} = { get: idbGet, set: idbSet };
+
+/** The host's display flags, each showing unless the host says otherwise,
+ * as the JavaScript core's defaults do. */
+export function displayFlags(flags: Record<string, unknown>): DisplayFlags {
+    return {
+        showCorrectness: flags.showCorrectness !== false,
+        showFeedback: flags.showFeedback !== false,
+        showHints: flags.showHints !== false,
+        solutionDisplayMode:
+            typeof flags.solutionDisplayMode === "string"
+                ? flags.solutionDisplayMode
+                : "button",
+    };
+}
+
+/**
+ * The host's `maxNumAttempts` flag as a number, as the JavaScript core reads
+ * it (#2498): a number or a numeric string caps; `null`, `undefined`, an
+ * empty or non-numeric string cap nothing. The core rounds a fraction down
+ * and takes a negative number as 0.
+ */
+export function attemptsCap(flag: unknown): number | undefined {
+    const n =
+        typeof flag === "number"
+            ? flag
+            : typeof flag === "string" && flag.trim() !== ""
+              ? Number(flag)
+              : NaN;
+    return Number.isNaN(n) ? undefined : n;
+}
+
+export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
+    /** Who the reports are about, from `initialize`. */
+    _attempt: CellsAttempt = {};
+    /** Where state reports go (`setStateReporter`). */
+    _reporter: ((report: CellsScoreAndState) => unknown) | undefined;
+    _reportTimer: ReturnType<typeof setTimeout> | null = null;
+    /** The state last reported (or loaded), so an unchanged one is not
+     * reported again. */
+    _lastReported: string | undefined;
+    /** What became of `initialize`'s `initialState`. */
+    _restore: "none" | "restored" | StateRefusal = "none";
+    /** The host's `allowSaveState` and `allowLocalState`: whether reports
+     * go to the host, and whether they are kept locally too. */
+    _saveState = true;
+    /** The host's `allowSaveEvents`: whether events are sent. */
+    _saveEvents = true;
+    _localState = false;
+    /** Whether the state the load restores was kept locally. */
+    _fromLocal = false;
     /** Calls run one at a time, in the order they arrive. */
     _queue: Promise<unknown> = Promise.resolve();
 
@@ -31,32 +113,354 @@ export class CellsCoreWorker {
         return result;
     }
 
-    setCoreType(coreType: string) {
+    setCoreType(coreType: CoreType) {
         if (coreType !== "cells") {
             throw Error(`The cells worker runs only the cells core`);
         }
     }
 
     setSource(args: { source: string; dast: DastRoot }) {
-        return this._run(() => this._cells.setSource(args.dast));
+        return this._run(() => this._cells.setSource(args.dast, args.source));
     }
 
-    /** The cells core takes no flags or locale yet. */
-    setFlags(_args: { flags: Record<string, unknown> }) {
-        return this._run(() => {});
+    /**
+     * The variant to load as, the state to restore, and the host's flags.
+     * Of the flags, the core takes `readOnly`, `autoSubmit` and
+     * `maxNumAttempts`; the bridge withholds what the display flags hide.
+     * The locale (`localeData`, unless the root `<document lang>` names
+     * another) gives the words the document shows (`cellsWords`). The
+     * activity, document and attempt number name the state a later save
+     * reports.
+     */
+    initialize({
+        flags,
+        localeData,
+        requestedVariantIndex,
+        initialState,
+        activityId,
+        docId,
+        attemptNumber,
+    }: CoreInitializeOptions) {
+        return this._run(async () => {
+            this._attempt = { activityId, docId, attemptNumber };
+            this._saveState = flags.allowSaveState !== false;
+            this._saveEvents = flags.allowSaveEvents !== false;
+            this._solutionDisplayMode = displayFlags(flags).solutionDisplayMode;
+            this._localState = flags.allowLocalState === true;
+            let state: string | undefined;
+            // As the JavaScript viewer: the state kept locally first, then
+            // the host's, which `allowLoadState` false refuses to load. A
+            // local state that does not read is ignored, unannounced.
+            const local = this._localState
+                ? readInitialState(await this._readLocal())
+                : undefined;
+            this._fromLocal = false;
+            if (local && "state" in local) {
+                state = local.state;
+                this._restore = "restored";
+                this._fromLocal = true;
+            } else if (initialState == null || flags.allowLoadState === false) {
+                this._restore = "none";
+            } else {
+                const read = readInitialState(initialState);
+                if ("refused" in read) {
+                    // Never applied: the document loads fresh.
+                    console.warn(
+                        `the cells worker did not restore the saved state: ${read.refused}`,
+                    );
+                    this._restore = read.refused;
+                } else {
+                    state = read.state;
+                    this._restore = "restored";
+                }
+            }
+            this._cells.initialize({
+                variant: requestedVariantIndex,
+                state,
+                readOnly: flags.readOnly === true,
+                autoSubmit: flags.autoSubmit === true,
+                maxNumAttempts: attemptsCap(flags.maxNumAttempts),
+                display: displayFlags(flags),
+                localeData,
+            });
+        });
     }
 
-    setLocaleData(_args: unknown) {
-        return this._run(() => {});
+    /**
+     * Whether the load restored a saved state: `"none"` when there was
+     * none, else `"restored"` or why the host's `initialState` was refused
+     * (another core's, another release's, not a report, or one the core
+     * could not follow into the document as it now is), for the viewer to
+     * tell the reader their saved work could not be loaded. A local state
+     * that cannot be restored is ignored, as the JavaScript viewer ignores
+     * its own, and the load then reports `"none"`.
+     */
+    stateRestore() {
+        return this._run(() => this._restore);
     }
 
-    returnDast() {
-        return this._run(() => this._cells.load());
+    /** The state kept locally for this attempt; undefined when there is
+     * none, or no store to read (a worker without IndexedDB). */
+    async _readLocal(): Promise<unknown> {
+        try {
+            return await localStateStore.get(localStateKey(this._attempt));
+        } catch {
+            return undefined;
+        }
     }
 
-    dispatchAction(action: RendererAction): Promise<ActionResponse> {
+    /**
+     * The document's diagnostics, as the flat DAST of the load carries
+     * them, with the last tick's failed rebuild, if any, at the input whose
+     * change it refused (#3042).
+     */
+    diagnostics() {
+        return this._run(() => this._cells.diagnostics());
+    }
+
+    /**
+     * The document's structure, as the viewer hands it to a host's
+     * `documentStructureCallback`: every variant it may be, and how many
+     * of each type of component it holds at its top level. `null` before
+     * a load.
+     */
+    documentStructure() {
+        return this._run(() => {
+            const info = this._cells.variantInfo();
+            if (!info) return null;
+            return {
+                activityId: this._attempt.activityId,
+                docId: this._attempt.docId,
+                args: {
+                    allPossibleVariants: info.allPossibleVariants,
+                    baseComponentCounts: info.baseComponentCounts,
+                },
+            };
+        });
+    }
+
+    /**
+     * The variant the document loaded as, as the viewer hands it to a
+     * host's `generatedVariantCallback`: what its variant components
+     * picked (`variantInfo`, the current core's `generatedVariantInfo`)
+     * and every variant it may be. `null` before a load, for a load at a
+     * seed (no variant requested), and where the core does not report what
+     * a variant component picked yet (ADR 0085).
+     */
+    generatedVariant() {
+        return this._run(() => {
+            const info = this._cells.variantInfo();
+            if (!info?.generatedVariantInfo) return null;
+            return {
+                variantInfo: info.generatedVariantInfo,
+                allPossibleVariants: info.allPossibleVariants,
+                activityId: this._attempt.activityId,
+                docId: this._attempt.docId,
+            };
+        });
+    }
+
+    /**
+     * Send every report of state and score to `reporter`: a function the
+     * main thread passes as a `Comlink.proxy`. A report follows the ticks
+     * that change the state, `STATE_REPORT_DELAY_MS` after the last of them,
+     * and comes at once after every submission, `flushState`,
+     * `saveImmediately` and `terminate`.
+     */
+    setStateReporter(
+        reporter: ((report: CellsScoreAndState) => unknown) | null,
+    ) {
+        this._reporter = reporter ?? undefined;
+    }
+
+    returnDast(args?: { variantIndex?: number }) {
+        return this._run(async () => {
+            this._cancelReport();
+            const root = await this._cells.load(args?.variantIndex);
+            if (this._cells.unrestorable !== null) {
+                this._restore = this._fromLocal ? "none" : "unrestorable";
+            }
+            this._lastReported = this._cells.saveState();
+            return root;
+        });
+    }
+
+    dispatchAction(action: CoreAction): Promise<ActionResponse> {
         const current = this._cells.claim(action);
-        return this._run(() => this._cells.dispatch(action, current));
+        return this._run(async () => {
+            const reveal =
+                action.component === "solution" &&
+                action.actionName === "revealSolution";
+            if (reveal && !(await this._solutionViewAllowed(action))) {
+                return { payload: {} };
+            }
+            const before = this._submissionsBefore();
+            const response = this._cells.dispatch(action, current);
+            if (reveal) {
+                this._recordEvent({
+                    verb: "viewed",
+                    object: {
+                        componentIdx: action.componentIdx,
+                        componentType: "solution",
+                    },
+                    result: {},
+                });
+            }
+            this._afterTick(this._cells.bridge?.lastActionSubmitted ?? false);
+            if (current()) {
+                const interacted = interactedEvent(action);
+                if (interacted) this._recordEvent(interacted);
+            }
+            this._recordSubmissions(before);
+            return response;
+        });
+    }
+
+    /**
+     * Send every event the document records to `send`, as the viewer's
+     * `sendEvent` (a `Comlink.proxy` from the main thread): an
+     * `interacted` for a point dragged, a `submitted` for each answer
+     * submitted (by its button, a check work or `autoSubmit`), in the
+     * current core's payload. None under `allowSaveEvents` false, nor for
+     * what a read-only document refused.
+     */
+    setEventSender(send: ((event: CellsEvent) => unknown) | null) {
+        this._sendEvent = send ?? undefined;
+    }
+
+    _sendEvent: ((event: CellsEvent) => unknown) | undefined;
+
+    /**
+     * Ask `request` before a solution opens, under `solutionDisplayMode`
+     * `"buttonRequirePermission"`, as the viewer's `requestSolutionView`
+     * (a `Comlink.proxy`): it answers `{allowView}` for the solution's
+     * element id, and the solution opens only when it allows.
+     */
+    setSolutionViewRequester(
+        request:
+            ((componentIdx: number) => Promise<{ allowView: boolean }>) | null,
+    ) {
+        this._requestSolutionView = request ?? undefined;
+    }
+
+    _requestSolutionView:
+        ((componentIdx: number) => Promise<{ allowView: boolean }>) | undefined;
+    /** The host's `solutionDisplayMode`. */
+    _solutionDisplayMode = "button";
+
+    /** Whether a solution may open: always, but under
+     * `"buttonRequirePermission"`, where the host must allow it. With no
+     * one to ask, it stays closed. */
+    async _solutionViewAllowed(action: CoreAction): Promise<boolean> {
+        if (this._solutionDisplayMode !== "buttonRequirePermission") {
+            return true;
+        }
+        if (!this._requestSolutionView) {
+            console.warn(
+                "a solution needs the host's permission to open, and no host was asked",
+            );
+            return false;
+        }
+        try {
+            const answer = await this._requestSolutionView(action.componentIdx);
+            return answer?.allowView === true;
+        } catch (err) {
+            console.error("the host's solution view request failed", err);
+            return false;
+        }
+    }
+
+    /** Each answer's submissions before a tick, when events are sent. */
+    _submissionsBefore(): Map<number, number> | null {
+        const bridge = this._cells.bridge;
+        if (!this._eventsWanted() || !bridge) return null;
+        return submissionCounts(bridge);
+    }
+
+    _eventsWanted(): boolean {
+        return (
+            this._sendEvent !== undefined &&
+            this._saveEvents &&
+            !this._cells.bridge?.readOnly
+        );
+    }
+
+    /** The `submitted` event of each answer the tick submitted. */
+    _recordSubmissions(before: Map<number, number> | null) {
+        const bridge = this._cells.bridge;
+        if (!before || !bridge) return;
+        for (const event of submittedEvents(bridge, before)) {
+            this._recordEvent(event);
+        }
+    }
+
+    _recordEvent(body: EventBody) {
+        if (!this._eventsWanted()) return;
+        const payload = eventPayload(
+            body,
+            this._attempt,
+            this._cells.variant()?.index ?? 1,
+        );
+        Promise.resolve(this._sendEvent?.(payload)).catch((err) =>
+            console.error("the cells worker's event sender failed", err),
+        );
+    }
+
+    /** Report the state now after a submission, else soon. */
+    _afterTick(submitted: boolean) {
+        if (submitted) {
+            this._report(true);
+            return;
+        }
+        this._cancelReport();
+        this._reportTimer = setTimeout(() => {
+            this._reportTimer = null;
+            this._run(() => this._report(false)).catch((err) =>
+                console.error("the cells worker could not report", err),
+            );
+        }, STATE_REPORT_DELAY_MS);
+    }
+
+    _cancelReport() {
+        if (this._reportTimer !== null) {
+            clearTimeout(this._reportTimer);
+            this._reportTimer = null;
+        }
+    }
+
+    /**
+     * Report the state, unless it is what was last reported and no
+     * submission prompted the report. Whether a document is loaded, so
+     * there is state to report.
+     */
+    _report(onSubmission: boolean): boolean {
+        this._cancelReport();
+        const state = this._cells.saveState();
+        if (state === undefined) return false;
+        if (!onSubmission && state === this._lastReported) return true;
+        this._lastReported = state;
+        const report: CellsScoreAndState = {
+            state: stateReport(state, this._attempt, onSubmission),
+            score: 0,
+            answerCredits: [],
+            ...this._cells.credits(),
+        };
+        if (this._saveState) {
+            Promise.resolve(this._reporter?.(report)).catch((err) =>
+                console.error("the cells worker's state reporter failed", err),
+            );
+        }
+        if (this._localState) {
+            localStateStore
+                .set(localStateKey(this._attempt), report.state)
+                .catch((err) =>
+                    console.warn(
+                        "the cells worker could not keep its state",
+                        err,
+                    ),
+                );
+        }
+        return true;
     }
 
     resolvePath(args: {
@@ -70,7 +474,13 @@ export class CellsCoreWorker {
     }
 
     submitAllAnswers() {
-        return this._run(() => this._cells.submitAllAnswers());
+        return this._run(() => {
+            const before = this._submissionsBefore();
+            const response = this._cells.submitAllAnswers();
+            this._recordSubmissions(before);
+            this._report(!this._cells.bridge?.readOnly);
+            return response;
+        });
     }
 
     /** For the benchmark: where the load and the ticks since the last call
@@ -79,11 +489,79 @@ export class CellsCoreWorker {
         return this._run(() => this._cells.timings());
     }
 
+    /** Report any change not yet reported, now. */
+    /**
+     * Every component's props, for a developer (#2948), as the JavaScript
+     * worker's `returnAllStateVariables` gives a debugging page. With
+     * `unpruned`, every prop, not only those a renderer or a grader reads
+     * (`CellsSession.allStateVariables`).
+     */
+    returnAllStateVariables(consoleLogComponents = false, unpruned = false) {
+        return this._run(async () => {
+            const dump = await this._cells.allStateVariables(unpruned);
+            if (consoleLogComponents) console.log(dump);
+            return dump;
+        });
+    }
+
+    async saveImmediately() {
+        await this._run(() => this._report(false));
+    }
+
+    /** Report any change not yet reported, now; whether a document is
+     * loaded, so a host can tell there was state to keep. */
+    flushState() {
+        return this._run(() => this._report(false));
+    }
+
     handleVisibilityChange(_documentIsVisible: boolean) {}
 
+    // --- Hosted cores, as `CoreWorker` hosts them (#1466) -----------------
+    //
+    // Every core a worker hosts shares its one wasm instance; a trap in one
+    // resets that instance, which ends the others' documents too (they
+    // report it on their next call; see `CellsSession._checkInstance`).
+
+    _hostedCores = new Map<
+        number,
+        { core: CellsCoreWorker; port: MessagePort }
+    >();
+    _nextHostedCoreId = 1;
+    /** A hosted core shares the worker: its `terminate` must not close it. */
+    _isHostedCore = false;
+
+    async createCore(port: MessagePort): Promise<number> {
+        const core = new CellsCoreWorker();
+        core._isHostedCore = true;
+        Comlink.expose(core, port);
+        const id = this._nextHostedCoreId++;
+        this._hostedCores.set(id, { core, port });
+        return id;
+    }
+
+    async destroyCore(id: number) {
+        const entry = this._hostedCores.get(id);
+        if (!entry) return;
+        this._hostedCores.delete(id);
+        try {
+            await entry.core.terminate();
+        } catch (err) {
+            console.error("Error terminating hosted core", err);
+        } finally {
+            entry.port.close();
+        }
+    }
+
+    /** Report what changed since the last report, then free the
+     * document. */
     async terminate() {
-        await this._run(() => this._cells.free());
-        close();
+        await this._run(() => {
+            if (this._reportTimer !== null) this._report(false);
+            this._cells.free();
+        });
+        if (!this._isHostedCore) {
+            close();
+        }
     }
 }
 

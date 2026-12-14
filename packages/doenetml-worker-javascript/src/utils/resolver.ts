@@ -150,7 +150,7 @@ export function addNodesToFlatFragment({
                         // An attribute held as a literal (`literalAttribute.ts`)
                         // is given to the resolver as the text written, which
                         // it reads to decide whether a `<select>` picks one
-                        // (`numToSelect="2"`, `branch_container_kind`, D72).
+                        // (`numToSelect="2"`, `branch_container_kind`, CHOICES-1.8).
                         const text =
                             attribute.text ??
                             (attribute.value !== undefined &&

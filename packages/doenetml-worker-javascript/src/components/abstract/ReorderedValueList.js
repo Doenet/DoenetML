@@ -54,7 +54,7 @@ export function reorderedValueListClass(Base) {
 
         static listEntriesShownAsSources = true;
 
-        // It takes no write as a whole (D85 item 3).
+        // It takes no write as a whole (ACTIONS-1.4).
         static listTakesWholeWrite = false;
 
         // Its class is chosen by the type of its entries, and a list of
