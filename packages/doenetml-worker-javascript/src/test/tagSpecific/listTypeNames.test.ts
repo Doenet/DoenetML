@@ -92,12 +92,12 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     );
 
     it(
-        "text and boolean are types of their own: a math in them is e0076",
-        { tags: principle("LISTS-2.8") },
+        "text and boolean are types of their own: an item they have no conversion for is e0076",
+        { tags: principle("LISTS-2.8", "LISTS-2.13") },
         async () => {
             const { component, diagnostics } = await load(`
-    <list name="t" type="text"><number>1</number></list>
-    <list name="b" type="boolean"><math>x</math></list>
+    <list name="t" type="text"><vector>(1,2)</vector></list>
+    <list name="b" type="boolean"><point>(1,2)</point></list>
     `);
             expect((await component("t")).componentType).eq("_error");
             expect((await component("b")).componentType).eq("_error");
@@ -385,7 +385,7 @@ describe("the type a <list> names (LISTS-2.8) @group3", async () => {
     <list name="l6">$ea <p>a</p></list>
     <list name="l7">$eq <line /></list>
     <list name="l8">$ec <math>x</math></list>
-    <list name="l9" type="text">$em</list>
+    <list name="l9" type="line">$em</list>
     <list name="l10" type="triangle">$eq</list>
     <list name="l11" type="content">$ea</list>
     <list name="l12" type="atom">$ec</list>

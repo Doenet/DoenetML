@@ -388,7 +388,7 @@ describe("list type diagnostics @group3", async () => {
     <numberList name="nl"/>
     <pointList name="pl"/>
     <p name="p1"><list name="l1"><atom symbol="C"/> $t</list></p>
-    <p name="p2"><list name="l2" type="math">$tl 1</list></p>
+    <p name="p2"><list name="l2" type="point">$tl (1,2)</list></p>
     <p name="p3"><list name="l3">$tl <boolean>true</boolean></list></p>
     <p name="p4"><list name="l4">$tl <point>(1,2)</point></list></p>
     <p name="p5"><list name="l5"><textList/> <point>(1,2)</point></list></p>

@@ -311,6 +311,16 @@ impl Outlining<'_> {
             }
         }
         elem_items(rd, t, &el.children, &entry, &mut items);
+        // A component written in it of a type its literal `type` has no
+        // conversion for is an error (LISTS-2.13); the parser has wrapped
+        // each that converts in the type's tag.
+        if let Some(error) = written.as_deref().and_then(|w| {
+            items
+                .iter()
+                .find_map(|&i| crate::components::values::list::refuses(w, i))
+        }) {
+            return Err(error);
+        }
         for &p in refs {
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
                 items.push(entry(x).unwrap_or(x));

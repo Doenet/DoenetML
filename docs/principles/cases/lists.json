@@ -1195,12 +1195,6 @@
             "doenetML": "<vector name=\"v\" tail=\"(1,1)\" head=\"(3,4)\"/><list type=\"point\">$v</list>",
             "expect": {
                 "shows": "(2, 3) (2, 3)"
-            },
-            "expectedFailures": {
-                "js": {
-                    "ref": "#2824",
-                    "reason": "e0076: a list of points refuses a vector"
-                }
             }
         },
         {
@@ -1211,10 +1205,6 @@
                 "shows": "(3, 4) (3, 4)"
             },
             "expectedFailures": {
-                "js": {
-                    "ref": "#2824",
-                    "reason": "e0076: a list of vectors refuses a point"
-                },
                 "cells": {
                     "ref": "#3163",
                     "reason": "unsupported: a <list type=\"vector\">"
@@ -1234,6 +1224,274 @@
                         "code": "doenet-e0076"
                     }
                 ]
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a math input in a list of points is the point of its tuple",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"(1,2)\"/><list type=\"point\">$mi (3,4)</list>",
+            "expect": {
+                "shows": "[(1, 2)] (1, 2), (3, 4)"
+            },
+            "steps": [
+                {
+                    "do": "typeMath",
+                    "name": "mi",
+                    "value": "(5,6)",
+                    "expect": {
+                        "shows": "[(5, 6)] (5, 6), (3, 4)"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "INTERACTION-1.2"],
+            "name": "dragging a math input's point writes back to the input",
+            "doenetML": "<mathInput name=\"mi\" prefill=\"(1,2)\"/><graph><list name=\"l\" type=\"point\">$mi (3,4)</list><point name=\"Q\" extend=\"$l[1]\"/></graph>",
+            "expect": {
+                "shows": "[(1, 2)] [graph]"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "Q",
+                    "to": [5, 6],
+                    "expect": {
+                        "shows": "[(5, 6)] [graph]"
+                    }
+                }
+            ],
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a point from a math whose tuple is known only as the document runs (`<point>$mi</point>` too) is cells-arity-mismatch"
+                }
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "an authored math tuple in a list of points",
+            "doenetML": "<list type=\"point\"><math>(1,2)</math> (3,4)</list>",
+            "expect": {
+                "shows": "(1, 2), (3, 4)"
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "INTERACTION-1.2"],
+            "name": "dragging an authored math's point writes back to the math",
+            "doenetML": "<graph><list name=\"l\" type=\"point\"><math name=\"m\">(1,2)</math></list><point name=\"Q\" extend=\"$l[1]\"/></graph><p>$m</p>",
+            "expect": {
+                "shows": "[graph] (1, 2)"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "Q",
+                    "to": [5, 6],
+                    "expect": {
+                        "shows": "[graph] (5, 6)"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": ["LISTS-2.13", "LISTS-2.10"],
+            "name": "an authored vector in a list of points is the point at its displacement",
+            "doenetML": "<list type=\"point\"><vector tail=\"(1,1)\" head=\"(3,4)\"/></list>",
+            "expect": {
+                "shows": "(2, 3)"
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "LISTS-2.10", "INTERACTION-1.2"],
+            "name": "dragging a vector's point moves the vector's displacement",
+            "doenetML": "<graph><vector name=\"v\" tail=\"(1,1)\" head=\"(3,4)\"/><list name=\"l\" type=\"point\">$v</list><point name=\"Q\" extend=\"$l[1]\"/></graph><p>$v.head</p>",
+            "expect": {
+                "shows": "[graph] (3, 4)"
+            },
+            "steps": [
+                {
+                    "do": "drag",
+                    "name": "Q",
+                    "to": [4, 4],
+                    "expect": {
+                        "shows": "[graph] (5, 5)"
+                    }
+                }
+            ]
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a number in a list of maths",
+            "doenetML": "<number name=\"n\">0.5</number><list name=\"l\" type=\"math\">$n x</list>",
+            "expect": {
+                "shows": "0.5 0.5, x"
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a math in a list of numbers holds its numerical value",
+            "doenetML": "<math name=\"m\">1/4</math><list type=\"number\">$m <math>3/4</math></list>",
+            "expect": {
+                "shows": "\\frac{1}{4} 0.25, 0.75"
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a text in a list of maths is read as a math",
+            "doenetML": "<text name=\"t\">x+1</text><list type=\"math\">$t <text>2y</text></list>",
+            "expect": {
+                "shows": "x+1 x + 1, 2 y"
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "text with a reference in a list of points",
+            "doenetML": "<math name=\"a\">1</math><list type=\"point\">($a, 3)</list>",
+            "expect": {
+                "shows": "1 (1, 3)"
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "LISTS-2.3"],
+            "name": "a point in a list of points keeps its properties",
+            "doenetML": "<point name=\"P\" styleNumber=\"2\">(1,2)</point><list name=\"l\" type=\"point\">$P</list><p>$l[1].styleNumber</p>",
+            "expect": {
+                "shows": "(1, 2) (1, 2) 2"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "an entry of a list of points has no `styleNumber`: cells-unknown-prop"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "VALUES-1.4"],
+            "name": "a boolean in a list of maths is a blank with a warning",
+            "doenetML": "<boolean name=\"b\">true</boolean><list type=\"math\">$b 2</list>",
+            "expect": {
+                "shows": "true ＿, 2",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "$b",
+                        "code": "doenet-w0203"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the boolean's entry is NaN, not a blank"
+                }
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "VALUES-1.4"],
+            "name": "a number in a list of booleans is a blank with a warning",
+            "doenetML": "<list type=\"boolean\"><number>1</number> true</list>",
+            "expect": {
+                "shows": "＿, true",
+                "diagnostics": [
+                    {
+                        "level": "warning",
+                        "marks": "<number>1</number>",
+                        "code": "doenet-w0203"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "the warning marks the list, not the `<number>`"
+                }
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a list of points takes a constraint, as a list of points does",
+            "doenetML": "<graph><list name=\"l\" type=\"point\">(1,2) (3,3)<constrainToGrid dx=\"2\" dy=\"2\"/></list></graph><p>$l</p>",
+            "expect": {
+                "shows": "[graph] (2, 2), (4, 4)"
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a list takes no constraint: doenet-e0076"
+                }
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a text in a list of points has no conversion",
+            "doenetML": "<list type=\"point\"><text>a</text></list><p>c</p>",
+            "expect": {
+                "shows": "⟦e0076⟧ c",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<list type=\"point\"><text>a</text></list>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": "LISTS-2.13",
+            "name": "a line in a list of points has no conversion",
+            "doenetML": "<line name=\"k\" through=\"(0,0) (1,1)\"/><list type=\"point\">$k (1,2)</list><p>c</p>",
+            "expect": {
+                "shows": "⟦e0076⟧ c",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<list type=\"point\">$k (1,2)</list>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["LISTS-2.13", "LISTS-2.5"],
+            "name": "with no type, a math and a text are still an error",
+            "doenetML": "<list><math>1</math><text>a</text></list>",
+            "expect": {
+                "shows": "⟦e0076⟧",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<list><math>1</math><text>a</text></list>",
+                        "code": "doenet-e0076"
+                    }
+                ]
+            }
+        },
+        {
+            "principle": ["REFERENCES-1.11", "LISTS-2.13"],
+            "name": "an input in a group in a list of maths is an error, as in any list of values",
+            "doenetML": "<list type=\"math\"><group><mathInput/> 4</group> 3</list>",
+            "expect": {
+                "shows": "⟦e0100⟧ 4, 3",
+                "diagnostics": [
+                    {
+                        "level": "error",
+                        "marks": "<mathInput/>",
+                        "code": "doenet-e0100"
+                    }
+                ]
+            },
+            "expectedFailures": {
+                "cells": {
+                    "ref": "#3163",
+                    "reason": "a group in a list of values: cells-no-default-prop"
+                }
             }
         },
         {

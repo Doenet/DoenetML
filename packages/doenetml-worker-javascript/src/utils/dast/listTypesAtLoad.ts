@@ -59,9 +59,15 @@
  * A `<list>` it holds or names is decided first, so that it is read as the
  * typed list it is made.
  *
+ * With a value, point or vector `type` written, an item of another type that
+ * the type's tag reads converts, as if wrapped in that tag (LISTS-2.13,
+ * `LIST_TYPE_CONVERTS`): what is written the parser has wrapped already
+ * (its `<list>` sugar), and a reference naming one item of another type is
+ * wrapped here (`convertReferences`), since the parser can't tell its type.
+ *
  * An error making the `<list>` an `_error` in its place: `doenet-e0076`,
  * items of more than one type (LISTS-2.5), or, with `type` written, an item of
- * another type.
+ * another type it has no conversion for.
  *
  * An attribute that the list of the decided type doesn't take (DIAGNOSTICS-2.8), such
  * as `displayDigits` on a text list, is `doenet-e0004` at the attribute, and
@@ -107,6 +113,7 @@ import { codedDiagnostic, DiagnosticError } from "../diagnostics";
 import { convertToErrorComponent } from "./errors";
 import { allComponents } from "./copiedAwards";
 import {
+    LIST_TYPE_CONVERTS,
     LIST_TYPES,
     LIST_VALUE_TYPES,
     listTypeNamed,
@@ -134,11 +141,14 @@ export function decideListTypesAtLoad({
     serializedComponents,
     componentInfoObjects,
     sources,
+    nComponents,
 }: {
     serializedComponents: (SerializedComponent | string)[];
     componentInfoObjects: ComponentInfoObjects;
     /** the DoenetML of each source, to name a reference as written */
     sources?: readonly string[];
+    /** the number of components so far, to number those made here */
+    nComponents: number;
 }) {
     const diagnostics: ReturnType<typeof codedDiagnostic>[] = [];
 
@@ -146,7 +156,7 @@ export function decideListTypesAtLoad({
         (component) => component.componentType === "list",
     );
     if (lists.length === 0) {
-        return diagnostics;
+        return { diagnostics, nComponents };
     }
 
     const referents = documentReferents({
@@ -1236,6 +1246,61 @@ export function decideListTypesAtLoad({
     }
 
     /**
+     * Convert each reference written in `list`, a list of vectors, that
+     * names one point: wrapped in a `<vector>`, as if written in it
+     * (LISTS-2.13, LISTS-2.10), so that `<list type="vector">$P</list>`
+     * reads `$P` as `<vector>$P</vector>` does, its displacement, and
+     * writes back through it. The typed list each `<list>` is made reads
+     * every other reference of another type the type converts as its tag
+     * does already (`$mi` in a list of points, `$t` in a list of maths), and
+     * keeps it as the entry's source; a reference of the list's type keeps
+     * its identity (`$P` in a list of points), and a reference to a
+     * collection is its items. The parser has wrapped what is written (the
+     * `<list>` sugar of `@doenet/parser`): it can't tell a reference's type.
+     */
+    function convertReferences(
+        list: SerializedComponent,
+        written: string,
+        childItems: {
+            child: SerializedComponent;
+            items: Item[];
+        }[],
+    ) {
+        if (written !== "vector") {
+            return;
+        }
+        for (const { child, items } of childItems) {
+            if (
+                child.componentType !== "_copy" ||
+                !child.extending ||
+                !("Ref" in (child.extending as any)) ||
+                child.attributes?._createComponentOfType !== undefined ||
+                items.length !== 1 ||
+                items[0].kind !== "one" ||
+                description.namesList(child)
+            ) {
+                continue;
+            }
+            if (reader.typeOf(items[0]) !== "point") {
+                continue;
+            }
+            const wrapper: SerializedComponent = {
+                type: "serialized",
+                componentType: written,
+                componentIdx: nComponents++,
+                attributes: {},
+                children: [child],
+                state: {},
+                doenetAttributes: {},
+                position: child.position,
+                sourceDoc: child.sourceDoc,
+            };
+            const children = list.children ?? [];
+            children[children.indexOf(child)] = wrapper;
+        }
+    }
+
+    /**
      * Decide the type of `list`, whose lists are decided (see above), and
      * make it the typed list of it, or its error. With `mayWait`, a list
      * whose items are only text and items of lists being decided that hold
@@ -1375,7 +1440,66 @@ export function decideListTypesAtLoad({
         if (written !== undefined) {
             // a number is a math (LISTS-2.5)
             const writtenKey = written === "number" ? "math" : written;
-            const other = typed.find(({ key }) => key !== writtenKey);
+            // an item of another type that the type's tag reads converts,
+            // as if wrapped in it (LISTS-2.13); any other is an error
+            const converts = LIST_TYPE_CONVERTS[written] ?? [];
+            // what the typed list takes beside its entries (a point list's
+            // constraints), and the components of a group, each an entry
+            // of the typed list
+            const otherChildTypes: string[] = (
+                allClasses[LIST_TYPES[written as keyof typeof LIST_TYPES]]
+                    ?.listOtherChildGroups ?? []
+            ).flatMap((group: any) => group.componentTypes);
+            // and a list (`$g[1].list`), each of its entries; text in a
+            // group or an iteration the list reads as its type (LISTS-1.6)
+            const seen = new Set([list.componentIdx]);
+            const entriesOfComponents = (
+                components: (SerializedComponent | string)[],
+            ): Item[] =>
+                components.flatMap((component) =>
+                    typeof component !== "object"
+                        ? []
+                        : component.componentType === "group" &&
+                            !component.extending
+                          ? entriesOfComponents(component.children ?? [])
+                          : reader
+                                .itemsOf(component, seen)
+                                .items.flatMap(entriesOf),
+                );
+            const entriesOf = (item: Item): Item[] => {
+                if (item.kind === "several") {
+                    return item.how === "emptyContent"
+                        ? [item]
+                        : entriesOfComponents(item.children);
+                }
+                const entryTag = allClasses[item.tag]?.listEntryComponentType;
+                return typeof entryTag === "string"
+                    ? [{ kind: "one", tag: entryTag }]
+                    : [item];
+            };
+            const other = childItems
+                .flatMap(({ child, items }) =>
+                    child.componentType === "group" && !child.extending
+                        ? entriesOfComponents(child.children ?? [])
+                        : items.flatMap(entriesOf),
+                )
+                .flatMap((item) => {
+                    const key = reader.typeOf(item);
+                    return key === undefined ? [] : [{ item, key }];
+                })
+                .find(
+                    ({ item, key }) =>
+                        key !== writtenKey &&
+                        !converts.includes(key) &&
+                        !(
+                            item.kind === "one" &&
+                            // a tag built on the type's (a `<matrix>` is
+                            // a math), or one the typed list takes
+                            [writtenKey, ...otherChildTypes].some((type) =>
+                                inherits(item.tag, type),
+                            )
+                        ),
+                );
             if (other) {
                 makeError(
                     list,
@@ -1402,6 +1526,7 @@ export function decideListTypesAtLoad({
                 return;
             }
             type = written;
+            convertReferences(list, written, childItems);
         } else {
             const firstOfType = new Map<string, (typeof typed)[number]>();
             for (const found of typed) {
@@ -1581,5 +1706,5 @@ export function decideListTypesAtLoad({
         }
     }
 
-    return diagnostics;
+    return { diagnostics, nComponents };
 }

@@ -43,15 +43,17 @@ list shows nothing.
 warning, until the cells core. The `<asList>` tag is gone: write `<group displayWithCommas>`.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>` | shows `(2, 3)` |
-| `<math simplify>(<group><math>2</math><math>3</math></group>)</math>` | shows `6` |
-| `<math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>` | shows `(2, 3)` |
-| `<p><group displayWithCommas><text>a</text><text>b</text></group></p>` | shows `a, b` |
-| `<list name="l">1 2 3</list><m>$l + 1</m>` | shows `1, 2, 3 1, 2, 3 + 1` |
+
+| Written                                                                | Result                      |
+| ---------------------------------------------------------------------- | --------------------------- |
+| `<math>(<repeat for="2 3" valueName="v">$v</repeat>)</math>`           | shows `(2, 3)`              |
+| `<math simplify>(<group><math>2</math><math>3</math></group>)</math>`  | shows `6`                   |
+| `<math>(<sequence from="2" to="3" displayWithCommas="false"/>)</math>` | shows `(2, 3)`              |
+| `<p><group displayWithCommas><text>a</text><text>b</text></group></p>` | shows `a, b`                |
+| `<list name="l">1 2 3</list><m>$l + 1</m>`                             | shows `1, 2, 3 1, 2, 3 + 1` |
 
 **Exceptions.**
+
 - A list alone in a `<math>`, outside brackets, is a type mismatch: LISTS-1.7.
 - Commas in nested lists, and around items that can't be in a list: LISTS-2.1.
 - A `<group>` holding one component stands for it: LISTS-2.4.
@@ -67,6 +69,7 @@ means its content.
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
 
 **Rule.** Where lists and groups nest, each list puts commas between its own items:
+
 - the innermost tag decides for what it holds; a list inside a `<group>` keeps its commas, and a
   group's items stay without them;
 - an inner list, and each iteration of a repeat, is one item of the outer list: a repeat whose
@@ -80,11 +83,12 @@ means its content.
 `hide` decides what is shown, never what a list holds (LISTS-1.5).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<p><group><list>1 2</list><list>3 4</list></group></p>` | shows `1, 23, 4` |
+
+| Written                                                                                         | Result             |
+| ----------------------------------------------------------------------------------------------- | ------------------ |
+| `<p><group><list>1 2</list><list>3 4</list></group></p>`                                        | shows `1, 23, 4`   |
 | `<p><repeatForSequence from="1" to="2" valueName="v"><list>$v 9</list></repeatForSequence></p>` | shows `1, 9, 2, 9` |
-| `<p><list><number hide>1</number><number>2</number><number>3</number></list></p>` | shows `2, 3` |
+| `<p><list><number hide>1</number><number>2</number><number>3</number></list></p>`               | shows `2, 3`       |
 
 **Related.** LISTS-1.1, LISTS-1.5.
 
@@ -98,11 +102,12 @@ means its content.
 from: an input bound to `$s[1]` of `<sort>5 3 1</sort>` changes the `1`, and the sort sorts again.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">5 3 1</list><p>$l[2] $l.numItems</p>` | shows `5, 3, 1 3 3` |
-| `<list name="l">1 2 3</list><list name="m" type="number">$l</list><p>$m[2]</p>` | shows `1, 2, 3 1, 2, 3 2` |
-| `<sort name="s">5 3 1</sort><mathInput name="mi">$s[1]</mathInput>` | shows `1, 3, 5 [1]`. Type `7` in `mi`: `3, 5, 7 [3]` |
+
+| Written                                                                         | Result                                               |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `<list name="l">5 3 1</list><p>$l[2] $l.numItems</p>`                           | shows `5, 3, 1 3 3`                                  |
+| `<list name="l">1 2 3</list><list name="m" type="number">$l</list><p>$m[2]</p>` | shows `1, 2, 3 1, 2, 3 2`                            |
+| `<sort name="s">5 3 1</sort><mathInput name="mi">$s[1]</mathInput>`             | shows `1, 3, 5 [1]`. Type `7` in `mi`: `3, 5, 7 [3]` |
 
 **Exceptions.** An index past the end: VALUES-1.2. An index after a tag that is one thing:
 LISTS-1.3.
@@ -120,10 +125,11 @@ A `<sort>` or `<shuffle>` only reorders its items and never changes one: a point
 dimension beside points of another.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>` | shows `1, 4, 9 4 3` |
-| `<sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>` | shows `(0, 1), (1, 2), (3, 4, 5)` |
+
+| Written                                                                                             | Result                            |
+| --------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `<repeat name="r" for="1 2 3" valueName="v"><number>$v^2</number></repeat><p>$r[2] $r.numItems</p>` | shows `1, 4, 9 4 3`               |
+| `<sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>`                       | shows `(0, 1), (1, 2), (3, 4, 5)` |
 
 **Related.** LISTS-1.3, LISTS-2.5.
 
@@ -134,6 +140,7 @@ collects in one build; a name after a collect differs between the builds).
 
 **Rule.** What an index, a name or a property after a tag reaches depends on what the tag is to
 an author, never on how it is built or on how many items it holds as the document runs.
+
 - **One thing** (a point, a vector, a matrix, a math holding a tuple, a math or matrix input,
   `<solveEquations>`) has its own properties. An index reaches an entry of its value.
 - **Many things**, a collection (a `<list>`, a `<sequence>`, a `<collect>`, a `<sort>` or
@@ -159,16 +166,17 @@ first row. The value's shape decides, not the tag it came from, so a `<math>` ho
 a `<matrix>` behave the same.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<point name="P">(1,2)</point><p>$P[2] $P.x</p>` | shows `(1, 2) 2 1` |
-| `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>` | shows `(1, 2), (3, 4) 3 2` |
-| `<list name="l" type="point">(1,2)</list><p>$l.x</p>` | shows `(1, 2)` and a box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`) |
-| `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>` | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`) |
-| `<math name="m">x+1</math><p>$m.x</p>` | shows `x + 1` and a box; an error at `$m.x` |
-| `<math name="v">(1,2)</math><p>$v.z</p>` | shows `(1, 2)` and a box; an error at `$v.z` |
-| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>` | shows the matrix, a box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
-| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same |
+
+| Written                                                                                                                           | Result                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `<point name="P">(1,2)</point><p>$P[2] $P.x</p>`                                                                                  | shows `(1, 2) 2 1`                                                                                    |
+| `<list name="l" type="point">(1,2) (3,4)</list><p>$l[2].x $l.numItems</p>`                                                        | shows `(1, 2), (3, 4) 3 2`                                                                            |
+| `<list name="l" type="point">(1,2)</list><p>$l.x</p>`                                                                             | shows `(1, 2)` and a box; an error at `$l.x` (today `w0200`, suggesting `$l[1].x`)                    |
+| `<solveEquations name="s">x^2=1</solveEquations><p>$s[1]</p>`                                                                     | shows `＿`, with a warning at `$s[1]` (today `w0182`, suggesting `$s.solutions[1]`)                   |
+| `<math name="m">x+1</math><p>$m.x</p>`                                                                                            | shows `x + 1` and a box; an error at `$m.x`                                                           |
+| `<math name="v">(1,2)</math><p>$v.z</p>`                                                                                          | shows `(1, 2)` and a box; an error at `$v.z`                                                          |
+| `<math name="M" format="latex">\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}</math><p>$M.x</p><p>$M[1]</p>`                            | shows the matrix, a box, then its first row `\begin{bmatrix} 1 & 2 \end{bmatrix}`; an error at `$M.x` |
+| `<matrix name="M"><row><cell>1</cell><cell>2</cell></row><row><cell>3</cell><cell>4</cell></row></matrix><p>$M.x</p><p>$M[1]</p>` | the same                                                                                              |
 
 **Exceptions.** A one-shown thing: CHOICES-1.8. A tag made from a collection keeps its kind:
 REFERENCES-2.2.
@@ -189,6 +197,7 @@ in JavaScript, and a `<matrix>` of `<row>`s fails to load on cells).
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
 
 **Rule.**
+
 - **Index:** an item. The item reached is the component itself, with all its properties, so what
   follows an index works as on the item named alone: `$l[2].x`, `$r[2].P`.
 - **Property:** the collection's own, never an item's. A collection's own properties are
@@ -212,17 +221,18 @@ A property of every item will be written as a slice, `$r[:].P`, if authors need 
 name or property after a collection free for the collection's own.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2` |
-| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>` | shows `(1, 0) (2, 0)` and a box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
-| `<list name="l">x y</list><p>$l.text</p>` | shows `x, y` and a box; an error at `$l.text` |
-| `<list name="l">1 2 3</list><p>$l.numComponents</p>` | shows `1, 2, 3` and a box; an error at `$l.numComponents`, suggesting `$l.numItems` |
-| `<list name="l" hide>1 2</list><p>$l.hide</p>` | shows `true` |
-| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>` | shows `1, 2 2` |
-| `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>` | shows `1, 2 1, 2 true true` |
-| `<tally name="t">1 3 1</tally><p>$t.categories</p>` | shows `2, 1 1, 3` |
-| `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>` | shows `(1, 2), (3, 4) 1` |
+
+| Written                                                                                                         | Result                                                                                    |
+| --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.numItems $r[2].P.x</p>` | shows `(1, 0) (2, 0) 2 2`                                                                 |
+| `<repeat name="r" for="1 2" valueName="v"><point name="P">($v, 0)</point></repeat><p>$r.P</p>`                  | shows `(1, 0) (2, 0)` and a box; an error at `$r.P` (today `w0200`, suggesting `$r[1].P`) |
+| `<list name="l">x y</list><p>$l.text</p>`                                                                       | shows `x, y` and a box; an error at `$l.text`                                             |
+| `<list name="l">1 2 3</list><p>$l.numComponents</p>`                                                            | shows `1, 2, 3` and a box; an error at `$l.numComponents`, suggesting `$l.numItems`       |
+| `<list name="l" hide>1 2</list><p>$l.hide</p>`                                                                  | shows `true`                                                                              |
+| `<list name="l" maxNumber="2">1 2 3</list><p>$l.maxNumber</p>`                                                  | shows `1, 2 2`                                                                            |
+| `<list name="l" unordered>1 2</list><list name="l2" extend="$l"/><p>$l.unordered $l2.unordered</p>`             | shows `1, 2 1, 2 true true`                                                               |
+| `<tally name="t">1 3 1</tally><p>$t.categories</p>`                                                             | shows `2, 1 1, 3`                                                                         |
+| `<list name="l"><point name="P">(1,2)</point><point>(3,4)</point></list><p>$l.P.x</p>`                          | shows `(1, 2), (3, 4) 1`                                                                  |
 
 **Exceptions.** A target of an action is named the same way: ACTIONS-1.4. A one-shown thing
 reaches what it shows: CHOICES-1.8.
@@ -238,6 +248,7 @@ through a group holding a list, and `$r[2].g.P` from outside a repeat, are silen
 
 **Rule.** A `<group>`, and each iteration of a repeat, pick of a selection and case shown, is a
 wrapper of what it holds.
+
 - **One component:** a tag made from the wrapper, an index or a property after it, and a bare
   reference where a value is read apply to that component (`<math extend="$g"/>`, `$g[2]`, `$g.x`,
   `<math>$g</math>`). Where content is shown (`<p>$g</p>`), a bare reference shows the wrapper's
@@ -253,13 +264,14 @@ property after it that what some branch holds lacks is a warning at load, at the
 blank while that branch is shown.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>` | shows `(1, 2) 1 2` |
-| `<group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>` | shows `(1, 2) (3, 4)` and a box; an error at `$g.x` (today `w0193`, suggesting a name) |
-| `<group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group><p>$g.P.x</p>` | shows `(1, 2) (3, 4) 1` |
-| `<group name="g"/><p>\|$g\|</p>` | shows `\|\|` |
-| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>a</text></else></conditionalContent><p>\|$cc.x\|</p>` | shows `[false] a \|＿\|`, with a warning at `$cc.x`. Check `b`: `[true] (1, 2) \|1\|` |
+
+| Written                                                                                                                                                                  | Result                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `<group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>`                                                                                                          | shows `(1, 2) 1 2`                                                                     |
+| `<group name="g"><point>(1,2)</point><point>(3,4)</point></group><p>$g.x</p>`                                                                                            | shows `(1, 2) (3, 4)` and a box; an error at `$g.x` (today `w0193`, suggesting a name) |
+| `<group name="g"><point name="P">(1,2)</point><point>(3,4)</point></group><p>$g.P.x</p>`                                                                                 | shows `(1, 2) (3, 4) 1`                                                                |
+| `<group name="g"/><p>\|$g\|</p>`                                                                                                                                         | shows `\|\|`                                                                           |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><text>a</text></else></conditionalContent><p>\|$cc.x\|</p>` | shows `[false] a \|＿\|`, with a warning at `$cc.x`. Check `b`: `[true] (1, 2) \|1\|`  |
 
 **Exceptions.** A `<group>` made with `extend` or `copy` from anything but a wrapper is an error:
 REFERENCES-2.2. A group holding a list, as an item of a list: LISTS-2.11. A `<group>` given to a
@@ -275,12 +287,14 @@ an attribute or `bindValueTo`, where a `<p>` and a reload show nothing).
 
 **Rule.** The items of a `<list>`, a `<sort>` and a `<shuffle>` (and a `<sortIndices>`, and a
 repeat's `for`, REPEATS-2.1) are found the same way:
+
 - a list or collection among them is its items, so several lists sort together;
 - a wrapper of one component is that component; a wrapper of several is one item, moved whole by a
   `<shuffle>`.
 
 They have one type, decided at load from what is written. Items of more than one type are an
 error at load, at the tag, and it shows a box. The types are:
+
 - **a value** (`<math>`, `<number>`, `<integer>`, `<text>`, `<boolean>`, and a reference to an
   input, `$mi`) has its value's type. **Integer, number and math are one type**, the widest
   present (a math, if any item is one); so they are wherever one type is asked for: a list, a
@@ -305,23 +319,24 @@ written, and a list shows no children. Write it outside with a name and put `$na
 This holds for every tag that reads its children rather than showing them (REFERENCES-1.3).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<sort><number>3</number><math>2.5</math><integer>1</integer></sort>` | shows `1, 2.5, 3` |
-| `<sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>` | shows `2, 10, a, b` |
-| `<sort><number>3</number><text>a</text></sort><p>c</p>` | shows a box, then `c`; an error at the `<sort>` (today `e0076`) |
-| `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>` | shows `5, 1 3 1, 3, 5` |
-| `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant |
-| `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>` | shows a box; an error at the `<sort>` (today `e0077`) |
-| `<sort><p>b</p><p>a</p></sort>` | shows a box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
-| `<sort sortByProp="text"><p>b</p><p>a</p></sort>` | shows `a b` |
-| `<sort>$nothing 3 1</sort>` | shows `1, 3, ＿` and a box; an error at `$nothing` |
-| `<list><mathInput/></list>` | shows a box; an error at `<mathInput/>` (today `e0100`) |
-| `<mathInput name="mi" prefill="2"/><list>$mi 1</list>` | shows `[2] 2, 1` |
+
+| Written                                                                                                                                                | Result                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `<sort><number>3</number><math>2.5</math><integer>1</integer></sort>`                                                                                  | shows `1, 2.5, 3`                                                                     |
+| `<sort><math>b</math><number>10</number><math>a</math><math>2</math></sort>`                                                                           | shows `2, 10, a, b`                                                                   |
+| `<sort><number>3</number><text>a</text></sort><p>c</p>`                                                                                                | shows a box, then `c`; an error at the `<sort>` (today `e0076`)                       |
+| `<list name="a">5 1</list><list name="b">3</list><sort>$a $b</sort>`                                                                                   | shows `5, 1 3 1, 3, 5`                                                                |
+| `<shuffle><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group><group><math>1</math><math>2</math></group></shuffle>` | shows `1 2, 1 2, 1 2`, in every variant                                               |
+| `<sort><group><math>1</math><math>2</math></group><math>3</math></sort>`                                                                               | shows a box; an error at the `<sort>` (today `e0077`)                                 |
+| `<sort><p>b</p><p>a</p></sort>`                                                                                                                        | shows a box; an error at the `<sort>` (today `e0080`, suggesting `sortByProp="text"`) |
+| `<sort sortByProp="text"><p>b</p><p>a</p></sort>`                                                                                                      | shows `a b`                                                                           |
+| `<sort>$nothing 3 1</sort>`                                                                                                                            | shows `1, 3, ＿` and a box; an error at `$nothing`                                    |
+| `<list><mathInput/></list>`                                                                                                                            | shows a box; an error at `<mathInput/>` (today `e0100`)                               |
+| `<mathInput name="mi" prefill="2"/><list>$mi 1</list>`                                                                                                 | shows `[2] 2, 1`                                                                      |
 
 **Exceptions.** How plain text in a `<sort>` is typed: TYPES-2.6. How text is cut into items:
-LISTS-1.6. A list's own `type`: LISTS-2.8. Points among vectors: LISTS-2.10. A list as an item of a
-list: LISTS-2.11.
+LISTS-1.6. A list's own `type`: LISTS-2.8, and the entries of another type it converts: LISTS-2.13.
+Points among vectors: LISTS-2.10. A list as an item of a list: LISTS-2.11.
 
 **Why.** Sorting `10` and `a` together, or a `<p>` by nothing, gives an order nobody asked for;
 one type is what makes an index, a property after an item and a sort mean one thing.
@@ -338,6 +353,7 @@ blank with no diagnostic).
 **Rule.** Every list written as text (a `<list>`, an attribute made as a list such as `vertices`
 or `exclude`, a `<select>`'s options, a repeat's `for`, the operands of an operator, a grid,
 variant names) is split the same way:
+
 - **the separator:** if the text has a comma outside brackets, commas separate the entries and the
   spaces around each are trimmed. Otherwise spaces separate them, a run of spaces counting as one.
   `x + 1, y` is two entries, `x y z` three, and `x y, z` two: the product `x y`, and `z`;
@@ -362,18 +378,19 @@ angles, not their product. An entry that is no angle is dropped, with a warning 
 angle comes from a value that can change).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">x + 1, y</list><p>$l.numItems</p>` | shows `x + 1, y 2` |
-| `<list name="l">x y z</list><p>$l.numItems</p>` | shows `x, y, z 3` |
-| `<list name="l">x y, z</list><p>$l[1] $l.numItems</p>` | shows `x y, z x y 2` |
-| `<list name="l">(1, 2), (3, 4)</list><p>$l.numItems</p>` | shows `(1, 2), (3, 4) 2` |
-| `<list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>` | shows `(1, 2), (0, 3) 2` |
-| `<list name="l" type="text">a,,b</list><p>$l.numItems</p>` | shows `a, , b 3` |
-| `<list name="l">(1, 2</list><p>$l.numItems</p>` | shows `＿, 2 2`, with a warning at the `<list>` |
+
+| Written                                                                   | Result                                                      |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `<list name="l">x + 1, y</list><p>$l.numItems</p>`                        | shows `x + 1, y 2`                                          |
+| `<list name="l">x y z</list><p>$l.numItems</p>`                           | shows `x, y, z 3`                                           |
+| `<list name="l">x y, z</list><p>$l[1] $l.numItems</p>`                    | shows `x y, z x y 2`                                        |
+| `<list name="l">(1, 2), (3, 4)</list><p>$l.numItems</p>`                  | shows `(1, 2), (3, 4) 2`                                    |
+| `<list name="l" type="vector">⟨1,2⟩ ⟨0,3⟩</list><p>$l.numItems</p>`       | shows `(1, 2), (0, 3) 2`                                    |
+| `<list name="l" type="text">a,,b</list><p>$l.numItems</p>`                | shows `a, , b 3`                                            |
+| `<list name="l">(1, 2</list><p>$l.numItems</p>`                           | shows `＿, 2 2`, with a warning at the `<list>`             |
 | `<list name="l" type="text">a) apple, b) banana</list><p>$l.numItems</p>` | shows `a) apple, b) banana 2`, with an info at the `<list>` |
-| `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3` |
-| `<list name="l">3 / 4</list><p>$l.numItems</p>` | shows `3, ＿/＿, 4 3`, with a warning at `/` |
+| `<math name="a">2</math><list name="l">2$a 2 $a</list><p>$l.numItems</p>` | shows `2 2 2, 2, 2 3`                                       |
+| `<list name="l">3 / 4</list><p>$l.numItems</p>`                           | shows `3, ＿/＿, 4 3`, with a warning at `/`                |
 
 **Exceptions.** `removeStrings` on a `<mathInput>` splits on spaces only, since a comma there is
 usually a thousands separator; it applies to `prefillLatex` and not to `prefill`. A tuple or
@@ -396,6 +413,7 @@ attribute) with a comma outside brackets is an error at load, at the tag, which 
 comma in `assumptions` is the error too, suggesting `and`. A `<math>` in error is not a list.
 
 Several values are a `<list>`, and each math in a list is one entry, whatever its value.
+
 - **A list in a math**, outside brackets, is a type mismatch: a blank in its place, with a warning
   at the reference, whatever its count. In brackets it is its items (LISTS-2.9).
 - **A function given a list**, or anything else that is many things (`$$f($l)`, `$$f($P.xs)`),
@@ -409,15 +427,16 @@ Several values are a `<list>`, and each math in a list is one entry, whatever it
   its source's.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<math>1, 2</math><p>c</p>` | shows a box, then `c`; an error at the `<math>` (today `e0098`) |
-| `<number>1,000</number>` | shows a box; an error at the `<number>` |
-| `<point>1, 2</point>` | shows a box; an error at the `<point>` |
-| `<list name="l">1 2 3</list><math>$l + 1</math>` | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`) |
-| `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>` | shows `1, 2 3` |
-| `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g` |
-| `<mathInput name="mi" list/><p>$mi[2]</p>` | shows `[] ＿`. Type `1, 2` in `mi`: `[1, 2] 2` |
+
+| Written                                                                                                                     | Result                                                          |
+| --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `<math>1, 2</math><p>c</p>`                                                                                                 | shows a box, then `c`; an error at the `<math>` (today `e0098`) |
+| `<number>1,000</number>`                                                                                                    | shows a box; an error at the `<number>`                         |
+| `<point>1, 2</point>`                                                                                                       | shows a box; an error at the `<point>`                          |
+| `<list name="l">1 2 3</list><math>$l + 1</math>`                                                                            | shows `1, 2, 3 ＿ + 1`, with a warning at `$l` (today `w0203`)  |
+| `<function name="f" variables="x y">x+y</function><list name="l">1 2</list><math simplify>$$f($l)</math>`                   | shows `1, 2 3`                                                  |
+| `<group name="g"><math>1</math><math>2</math></group><function name="f" variables="x y">x+y</function><math>$$f($g)</math>` | shows `1 2 ＿`, with a warning at `$g`                          |
+| `<mathInput name="mi" list/><p>$mi[2]</p>`                                                                                  | shows `[] ＿`. Type `1, 2` in `mi`: `[1, 2] 2`                  |
 
 **Exceptions.** An answer whose award is a list: ANSWERS-1.8. An input bound to a list:
 INTERACTION-1.7.
@@ -435,6 +454,7 @@ math), #2764 (`list` on an extend or copy of an input).
 **Rule.** `<list>` is the one tag for a list of values, of objects, or of content. It is a
 collection (LISTS-1.3): an index picks an item, `numItems` counts them, a `<sort>` or `<shuffle>`
 reads its items, and a list written in a list is joined into it.
+
 - **Its type** is decided at load from what is written: `type` when written (LISTS-2.8), else the
   components in it, else math. Pieces of text are maths unless `type` says otherwise:
   `<list>1, 2, 3</list>` is a list of maths, and `type="number"` asks for numbers (`1/4` is
@@ -442,7 +462,7 @@ reads its items, and a list written in a list is joined into it.
 - **Every list has a type, an empty one too:** `<list/>` is a list of maths, and takes part in
   every type check with that type, though it adds no items. A `<list>` with no `type` and nothing
   written, written as an item of a list, takes that list's type, so `<list>$a $b <list
-  name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always wins; a
+name="l2"/></list>` of texts makes `l2` a list of texts. A written `type` always wins; a
   reference to an empty list doesn't take the type of the list it is in.
 - **A list-valued attribute or property decides its own type:** `xs="1 2"` is a list of maths and
   `vertices` a list of points.
@@ -456,16 +476,17 @@ reads its items, and a list written in a list is joined into it.
   which draws nothing, suggesting `type="point"`. Where a list sits never changes its type.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1, 2, 3</list><p>$l[2]</p>` | shows `1, 2, 3 2` |
-| `<list type="number">1/4 1</list>` | shows `0.25, 1` |
-| `<list><point>(1,2)</point> (3,4)</list>` | shows `(1, 2), (3, 4)` |
-| `<list name="e"/><list>$e <text>hi</text></list>` | shows a box; an error at the second `<list>` (today `e0076`) |
-| `<list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>` | shows `a b` |
-| `<list type="content"><p>a</p><p>b</p></list>` | shows `a b` |
-| `<list><li>a</li></list>` | shows nothing, with a warning at `<li>a</li>` |
-| `<list>red, green</list>` | shows `r e d, g r e e n`, with an info at the `<list>` |
+
+| Written                                                                                 | Result                                                       |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `<list name="l">1, 2, 3</list><p>$l[2]</p>`                                             | shows `1, 2, 3 2`                                            |
+| `<list type="number">1/4 1</list>`                                                      | shows `0.25, 1`                                              |
+| `<list><point>(1,2)</point> (3,4)</list>`                                               | shows `(1, 2), (3, 4)`                                       |
+| `<list name="e"/><list>$e <text>hi</text></list>`                                       | shows a box; an error at the second `<list>` (today `e0076`) |
+| `<list name="l"><text>a</text> <list name="l2"/></list><list>$l2 <text>b</text></list>` | shows `a b`                                                  |
+| `<list type="content"><p>a</p><p>b</p></list>`                                          | shows `a b`                                                  |
+| `<list><li>a</li></list>`                                                               | shows nothing, with a warning at `<li>a</li>`                |
+| `<list>red, green</list>`                                                               | shows `r e d, g r e e n`, with an info at the `<list>`       |
 
 **Exceptions.** How text is split: LISTS-1.6. Items of one type: LISTS-2.5. A list in brackets:
 LISTS-2.9.
@@ -480,6 +501,7 @@ so authors had no tag for a list of components.
 ### LISTS-2.8: a list's `type` names a value type, an object tag, or `content`
 
 **Rule.** `type` on a `<list>` is one of:
+
 - **a value type:** `math`, `number`, `text` or `boolean`. It says how entries are read and held,
   not which tags may be items: a `<number>` or `<integer>` in a list of maths, or a `<math>` in a
   list of numbers (holding its numerical value), converts with no error. There is no
@@ -494,15 +516,16 @@ attribute, which suggests `number` or `content`, and the list's type is decided 
 holds. `type` in another letter case is applied, with a warning at it.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list type="math"><number>1</number><integer>2</integer></list>` | shows `1, 2` |
-| `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>` | shows `1` |
-| `<list type="integer">1 2</list><p>c</p>` | shows `1, 2`, a box, then `c`; an error at `type="integer"` (today `e0099`) |
-| `<list type="p"><p>a</p></list>` | shows `a` and a box; an error at `type="p"` |
-| `<list type="Text">a b</list>` | shows `a, b`, with a warning at `type="Text"` |
 
-**Related.** LISTS-1.8, LISTS-2.5, TYPES-2.5, DIAGNOSTICS-2.8.
+| Written                                                                                           | Result                                                                      |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `<list type="math"><number>1</number><integer>2</integer></list>`                                 | shows `1, 2`                                                                |
+| `<list name="l" type="polygon"><triangle vertices="(0,0) (1,0) (0,1)"/></list><p>$l.numItems</p>` | shows `1`                                                                   |
+| `<list type="integer">1 2</list><p>c</p>`                                                         | shows `1, 2`, a box, then `c`; an error at `type="integer"` (today `e0099`) |
+| `<list type="p"><p>a</p></list>`                                                                  | shows `a` and a box; an error at `type="p"`                                 |
+| `<list type="Text">a b</list>`                                                                    | shows `a, b`, with a warning at `type="Text"`                               |
+
+**Related.** LISTS-1.8, LISTS-2.5, LISTS-2.13, TYPES-2.5, DIAGNOSTICS-2.8.
 
 **Status.** Known violations: #2825 (a tag with an attribute in error shows no box).
 
@@ -510,6 +533,7 @@ holds. `type` in another letter case is applied, with a warning at it.
 
 **Rule.** In a math, `($l)` is a tuple of the list's items, `[$l]` an array, `{$l}` a set and
 `⟨$l⟩` a vector; `($l, 7)` and `{$l, 7}` append. Whether the list shows commas doesn't matter.
+
 - **An empty list adds no items:** `($l)`, `[$l]` and `⟨$l⟩` are `＿`, with an info that the list
   is empty (there is no empty tuple); `{$l}` is the empty set; `($l, 7)` is `7`.
 - **A list of one** adds one item: `($l)` is that item (there is no 1-tuple), `{$l}` a set of one.
@@ -520,12 +544,13 @@ only where LaTeX is read: in a `<math format="latex">`, a text with `isLatex` or
 property, and `<m>`, `<me>`, `<md>`.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1 2</list><math>($l)</math><math>[$l]</math><math>{$l}</math><math>($l, 7)</math>` | shows `1, 2 (1, 2) [1, 2] \{1, 2\} (1, 2, 7)` |
-| `<list name="l"/><math>($l)</math><math>($l, 7)</math><math>{$l}</math>` | shows `＿ 7 \{\}`, with an info at the first `$l` |
-| `<list name="l">5</list><math>($l)</math>` | shows `5 5` |
-| `<list name="l">1 2</list><math>⟨$l⟩</math>` | shows `1, 2 \langle 1, 2 \rangle` |
+
+| Written                                                                                            | Result                                            |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `<list name="l">1 2</list><math>($l)</math><math>[$l]</math><math>{$l}</math><math>($l, 7)</math>` | shows `1, 2 (1, 2) [1, 2] \{1, 2\} (1, 2, 7)`     |
+| `<list name="l"/><math>($l)</math><math>($l, 7)</math><math>{$l}</math>`                           | shows `＿ 7 \{\}`, with an info at the first `$l` |
+| `<list name="l">5</list><math>($l)</math>`                                                         | shows `5 5`                                       |
+| `<list name="l">1 2</list><math>⟨$l⟩</math>`                                                       | shows `1, 2 \langle 1, 2 \rangle`                 |
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-2.7.
 
@@ -541,15 +566,91 @@ points and vectors is an error at load, which suggests writing `type="point"` or
 A vector's head is `$v.head`.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<vector name="v" tail="(1,1)" head="(3,4)"/><list type="point">$v</list>` | shows `(2, 3) (2, 3)` |
-| `<point name="P">(3,4)</point><list type="vector">$P</list>` | shows `(3, 4) (3, 4)` |
-| `<list><point>(1,2)</point><vector>(3,4)</vector></list>` | shows a box; an error at the `<list>` (today `e0076`) |
 
-**Related.** LISTS-2.5, LISTS-2.8, REFERENCES-2.2.
+| Written                                                                    | Result                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `<vector name="v" tail="(1,1)" head="(3,4)"/><list type="point">$v</list>` | shows `(2, 3) (2, 3)`                                 |
+| `<point name="P">(3,4)</point><list type="vector">$P</list>`               | shows `(3, 4) (3, 4)`                                 |
+| `<list><point>(1,2)</point><vector>(3,4)</vector></list>`                  | shows a box; an error at the `<list>` (today `e0076`) |
 
-**Status.** Known violations: #2824 (a list of points or vectors refuses the other kind, an error).
+**Related.** LISTS-2.5, LISTS-2.8, LISTS-2.13, REFERENCES-2.2.
+
+**Status.** Known violations: #2824 (a whole list of points written in a list of vectors is refused,
+with a warning).
+
+### LISTS-2.13: a list's `type` converts each entry of another type, as the type's own tag would
+
+**Rule.** A `<list>` whose `type` is `math`, `number`, `text`, `boolean`, `point`, `vector` or
+`interval` reads each entry that isn't of that type as the type's own tag would read it, as if the entry were
+wrapped in that tag: `<list type="point">$mi (3,4)</list>` takes the tuple `$mi` holds, as
+`<point>$mi</point>` does. This holds for an entry written as a component, as a reference, or as
+text with references in it (`($a, 3)`). A change made through the entry, such as a drag, goes back
+through the same conversion, as it does through the tag.
+
+- **An entry of the type keeps its identity:** `$P` in a list of points is P, with P's properties
+  (`$l[1].styleNumber` is P's). Integer, number and math are one type (LISTS-2.5), so a number
+  among maths, or a math among numbers, is of the type, and so is a tag built on the type's (a
+  `<matrix>` among maths). Text alone is read as the type, as every list's text is (LISTS-1.6).
+- **What converts,** besides the type's own entries (an input counts as its value's type,
+  REFERENCES-1.3). A value that isn't what the type wants is a blank, or not a number, with the
+  diagnostic the tag gives (VALUES-1.4):
+
+    | `type`    | converts                                                                                                                |
+    | --------- | ----------------------------------------------------------------------------------------------------------------------- |
+    | `math`    | a text, a point, a vector or an interval; a boolean is a blank with a warning                                           |
+    | `number`  | a text, a point, a vector or an interval, each not a number unless it reads as one; a boolean is a blank with a warning |
+    | `text`    | a math, a boolean, a point or an interval                                                                               |
+    | `boolean` | a math or a text, each a blank with a warning suggesting a comparison                                                   |
+    | `point`   | a math, or a vector at its displacement (LISTS-2.10); an interval is a blank                                            |
+    | `vector`  | a math, or a point (LISTS-2.10); a boolean or an interval is a blank                                                    |
+
+| `interval` | a math, read as an interval |
+
+- **Beside its entries,** the list takes what the type's list takes: constraints in a list of
+  points. A `<group>` written in it holds entries, each read so.
+- **An entry with no conversion is an error at load**, at the list, as items of more than one
+  type are (LISTS-2.5): a text among points, a vector among texts, a `<line>` in any of them.
+  A list of any other object takes only its own (LISTS-2.8).
+- **With no `type`,** items of more than one type are still an error (LISTS-2.5).
+
+**Examples.**
+
+| Written                                                                                                          | Result                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `<mathInput name="mi" prefill="(1,2)"/><list type="point">$mi (3,4)</list>`                                      | shows `[(1, 2)] (1, 2), (3, 4)`. Type `(5,6)` in `mi`: `[(5, 6)] (5, 6), (3, 4)`                                   |
+| `<mathInput name="mi" prefill="(1,2)"/><graph><list name="l" type="point">$mi (3,4)</list></graph>`              | shows `[(1, 2)] [graph]`. Drag `$l[1]` to `(5, 6)`: `[(5, 6)] [graph]`                                             |
+| `<list type="point"><math>(1,2)</math> (3,4)</list>`                                                             | shows `(1, 2), (3, 4)`                                                                                             |
+| `<graph><list name="l" type="point"><math name="m">(1,2)</math></list></graph><p>$m</p>`                         | shows `[graph] (1, 2)`. Drag `$l[1]` to `(5, 6)`: `[graph] (5, 6)`                                                 |
+| `<list type="point"><vector tail="(1,1)" head="(3,4)"/></list>`                                                  | shows `(2, 3)`                                                                                                     |
+| `<graph><vector name="v" tail="(1,1)" head="(3,4)"/><list name="l" type="point">$v</list></graph><p>$v.head</p>` | shows `[graph] (3, 4)`. Drag `$l[1]` to `(4, 4)`: `[graph] (5, 5)`                                                 |
+| `<number name="n">0.5</number><list name="l" type="math">$n x</list>`                                            | shows `0.5 0.5, x`                                                                                                 |
+| `<math name="m">1/4</math><list type="number">$m <math>3/4</math></list>`                                        | shows `\frac{1}{4} 0.25, 0.75`                                                                                     |
+| `<text name="t">x+1</text><list type="math">$t <text>2y</text></list>`                                           | shows `x+1 x + 1, 2 y`                                                                                             |
+| `<math name="a">1</math><list type="point">($a, 3)</list>`                                                       | shows `1 (1, 3)`                                                                                                   |
+| `<point name="P" styleNumber="2">(1,2)</point><list name="l" type="point">$P</list><p>$l[1].styleNumber</p>`     | shows `(1, 2) (1, 2) 2`                                                                                            |
+| `<boolean name="b">true</boolean><list type="math">$b 2</list>`                                                  | shows `true ＿, 2`, with a warning at `$b` (today `w0203`)                                                         |
+| `<list type="boolean"><number>1</number> true</list>`                                                            | shows `＿, true`, with a warning at the `<number>` (today `w0203`)                                                 |
+| `<graph><list name="l" type="point">(1,2) (3,3)<constrainToGrid dx="2" dy="2"/></list></graph><p>$l</p>`         | shows `[graph] (2, 2), (4, 4)`                                                                                     |
+| `<list type="point"><text>a</text></list><p>c</p>`                                                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                                                    |
+| `<line name="k" through="(0,0) (1,1)"/><list type="point">$k (1,2)</list><p>c</p>`                               | shows a box, then `c`; an error at the `<list>` (today `e0076`)                                                    |
+| `<list><math>1</math><text>a</text></list>`                                                                      | shows a box; an error at the `<list>` (today `e0076`)                                                              |
+| `<list type="math"><group><mathInput/> 4</group> 3</list>`                                                       | shows a box, then `4, 3`; an error at the `<mathInput>`, as in any list of values (REFERENCES-1.11, today `e0100`) |
+
+**Exceptions.** How text alone is read as the type: LISTS-1.6. A list of an object with no value,
+or of content: LISTS-2.8. A whole list of points in a list of vectors: LISTS-2.10. Where a typed
+tag leaves an entry out with a warning (a vector in a `<textList>`), `<list type>` is an error at
+load instead (#3255).
+
+**Why.** A typed list tag (`<pointList>`, `<mathList>`, …) takes these entries, and `<list
+type="…">` is to do all a typed tag does, so that the tags can be retired. Reading an entry as its
+tag reads it gives one rule for both.
+
+**Related.** LISTS-2.5, LISTS-2.8, LISTS-2.10, LISTS-1.6, VALUES-1.4, REFERENCES-1.3,
+INTERACTION-1.2.
+
+**Status.** Holds. Open: #3254 (the edges of the table: a vector among texts, a point among
+booleans, a text or a boolean among points, and points among numbers), #3255 (a child the typed
+tag leaves out with a warning).
 
 ### LISTS-2.11: a list is one-dimensional: what would make a list of lists is an error
 
@@ -557,6 +658,7 @@ A vector's head is `$v.head`.
 `<group>` of several is one item. The forms that would make a list of lists are an error at load,
 at the item, shown as a box, as an item of a `<list>`, a `<sort>` or a `<shuffle>`, written or by
 reference:
+
 - a `<group>` holding one list or other collection (`<group>$l</group>`, `<group>$r</group>`, a
   selection of several);
 - a `<group>` holding text the list would split into several entries (`<group>a, b, c</group>`);
@@ -567,11 +669,12 @@ The message says lists of lists aren't supported yet, and to write the list with
 Two-dimensional data is a repeat, or groups of several named components (`$l[2].x`).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="a">1 2</list><list>$a 3</list>` | shows `1, 2 1, 2, 3` |
+
+| Written                                                                                 | Result                                                |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `<list name="a">1 2</list><list>$a 3</list>`                                            | shows `1, 2 1, 2, 3`                                  |
 | `<list><group><list>a, b</list></group><group><list>c, d</list></group></list><p>c</p>` | shows two boxes, then `c`; an error at each `<group>` |
-| `<list><group>a, b, c</group></list>` | shows a box; an error at the `<group>` |
+| `<list><group>a, b, c</group></list>`                                                   | shows a box; an error at the `<group>`                |
 
 **Why.** Joining a list inside a group would surprise whoever meant two dimensions, and treating it
 as one item would decide a question not decided yet. As errors, nothing relies on either.
@@ -589,11 +692,12 @@ reads. Given lists of different lengths where it combines them entry by entry, a
 error at load when the lengths are known from the DoenetML.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1.5 2.5 -3.2</list><p><floor>$l</floor></p>` | shows `1.5, 2.5, -3.2 1, 2, -4` |
-| `<p><abs><list>-1 2</list></abs></p>` | shows `1, 2` |
-| `<list name="l">1.5 2.5</list><floor name="f">$l</floor><p>$f[2]</p>` | shows `1.5, 2.5 1, 2 2` |
+
+| Written                                                               | Result                          |
+| --------------------------------------------------------------------- | ------------------------------- |
+| `<list name="l">1.5 2.5 -3.2</list><p><floor>$l</floor></p>`          | shows `1.5, 2.5, -3.2 1, 2, -4` |
+| `<p><abs><list>-1 2</list></abs></p>`                                 | shows `1, 2`                    |
+| `<list name="l">1.5 2.5</list><floor name="f">$l</floor><p>$f[2]</p>` | shows `1.5, 2.5 1, 2 2`         |
 
 **Exceptions.** A list read where one value is read, as in a `<math>`, is a type mismatch: LISTS-1.7.
 
@@ -614,11 +718,12 @@ takes no part in the ordering, such as a symbol among numbers. A `<searchSorted>
 the DoenetML that can never have a place is a warning at load, at `target`.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>` | shows `3 2` |
-| `<p><searchSorted target="x">1 3 5</searchSorted></p>` | shows `0`, with a warning at `target="x"` |
-| `<p><indexOf target="x">1 3 5</indexOf></p>` | shows `0` |
+
+| Written                                                                                    | Result                                    |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `<p><searchSorted target="4">1 3 5</searchSorted> <indexOf target="3">1 3 5</indexOf></p>` | shows `3 2`                               |
+| `<p><searchSorted target="x">1 3 5</searchSorted></p>`                                     | shows `0`, with a warning at `target="x"` |
+| `<p><indexOf target="x">1 3 5</indexOf></p>`                                               | shows `0`                                 |
 
 **Exceptions.** A `<sort>` of a value that takes no part in the ordering: LISTS-2.5.
 
@@ -639,10 +744,11 @@ and its own `hide` (LISTS-1.5). A property of a component, such as `$line.point1
 a component, so it has no label of its own (PROPERTIES-1.1).
 
 **Examples.**
-| Written | Result |
-|---|---|
+
+| Written                                                                                                                       | Result                     |
+| ----------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `<list name="l" type="point"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[1].x</p>` | shows `(1, 2), (3, 4) 3 1` |
-| `<list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>` | shows `(1, 2) true` |
+| `<list name="l"><point fixed>(1,2)</point></list><p>$l[1].fixed</p>`                                                          | shows `(1, 2) true`        |
 
 **Related.** LISTS-1.5, LISTS-2.6, LISTS-2.7, PROPERTIES-1.1.
 
@@ -654,8 +760,9 @@ a component, so it has no label of its own (PROPERTIES-1.1).
 a trigger, a label, a `<ref>` or an action. Clicking the component counts as clicking the entry.
 
 **Examples.**
-| Written | Result |
-|---|---|
+
+| Written                                                                                                                                                                                                | Result                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | `<graph><list name="l" type="point"><point name="A">(1,2)</point></list></graph><number name="n">0</number><updateValue triggerWhenObjectsClicked="$l[1]" target="$n" newValue="$n+1" type="number"/>` | shows `[graph] 0`. Click `A`: `[graph] 1` |
 
 **Related.** LISTS-1.4, ACTIONS-1.4.
@@ -665,6 +772,7 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 ### LISTS-1.5: a hidden entry is not drawn but still counts; a list's own attributes act on its entries
 
 **Rule.** For every list:
+
 1. **A hidden entry is not drawn**, so it is not in the text shown by what holds it, such as a
    `<p>`. It still counts for indices (`$l[k]` keeps its meaning), and wherever the list is read
    as a value: `<math>($l)</math>` and `<text>$l</text>` include it (VALUES-2.2).
@@ -684,12 +792,13 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
    if the tag were shown, counting everything between them, the list included.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>` | shows `2 1, 2` |
-| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1]</p>` | shows `x` |
-| `<list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>` | shows `y y (x, y)` |
-| `<collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>` | shows `y y` |
+
+| Written                                                                                                                                    | Result                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `<list name="l"><number hide>1</number><number>2</number></list><text>$l</text><p>$l[1]</p>`                                               | shows `2 1, 2`             |
+| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1]</p>`                                                                      | shows `x`                  |
+| `<list name="l"><math hide>x</math><math>y</math></list><p>$l</p><math>($l)</math>`                                                        | shows `y y (x, y)`         |
+| `<collect componentType="math" from="$g" hide="false"/><group name="g"><math hide>x</math><math>y</math></group>`                          | shows `y y`                |
 | `<list name="l" styleNumber="2"><point styleNumber="3">(1,2)</point><point>(3,4)</point></list><p>$l[1].styleNumber $l[2].styleNumber</p>` | shows `(1, 2), (3, 4) 3 2` |
 
 **Why.** `hide` on an entry means what it means on any component, and every list is one family.
@@ -701,6 +810,7 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 ### LISTS-2.7: `.hide` and `.hidden` of a list entry
 
 **Rule.**
+
 1. **An entry carries its source's own `hide`.** `$l[k].hide` is the source's attribute, and
    `false` for a generated entry, such as a sequence's. A list's own `hide` never becomes its
    entries' `hide`, including for `<collect hide>`.
@@ -709,11 +819,12 @@ a trigger, a label, a `<ref>` or an action. Clicking the component counts as cli
 3. **A change to `$l[k].hide`** goes to the source's `hide`, as a change to the entry's value does.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l"><math hide>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden $l[2].hidden</p>` | shows `y true true false` |
-| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden</p>` | shows `false true` |
-| `<sequence name="s" from="1" to="2"/><p>$s[1].hide</p>` | shows `1, 2 false` |
+
+| Written                                                                                                                 | Result                                        |
+| ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `<list name="l"><math hide>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden $l[2].hidden</p>`                    | shows `y true true false`                     |
+| `<list name="l" hide><math>x</math><math>y</math></list><p>$l[1].hide $l[1].hidden</p>`                                 | shows `false true`                            |
+| `<sequence name="s" from="1" to="2"/><p>$s[1].hide</p>`                                                                 | shows `1, 2 false`                            |
 | `<list name="l"><math name="m">1</math><math>2</math></list><booleanInput name="b" bindValueTo="$l[1].hide"/><p>$m</p>` | shows `1, 2 [false] 1`. Check `b`: `2 [true]` |
 
 **Related.** LISTS-1.5, LISTS-1.4, INHERITANCE-2.4.
