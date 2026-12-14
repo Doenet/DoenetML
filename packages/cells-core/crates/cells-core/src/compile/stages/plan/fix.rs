@@ -360,8 +360,9 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )));
             };
-            self.ar.ref_mut(p).prop = Some(named);
-            self.ar.refs[p.index()].hops += hops;
+            let plan = self.ar.ref_mut(p);
+            plan.prop = Some(named);
+            plan.hops += hops;
             return Ok(Source::reference(p));
         }
         let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
@@ -369,7 +370,11 @@ impl<'a> Planning<'a> {
             text: self.rd.attr_text(a).unwrap_or_default(),
         })?;
         let p = self.rd.plan_ref(&mut self.ar, at, name_scope, m)?;
-        self.ar.refs[p.index()].hops += hops;
+        // Through `ref_mut`: `p` may be the plan a cached walk names, which
+        // a later plan of the same reference copies as walked.
+        if hops != 0 {
+            self.ar.ref_mut(p).hops += hops;
+        }
         Ok(Source::reference(p))
     }
 }

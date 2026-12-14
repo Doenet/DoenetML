@@ -929,7 +929,6 @@ impl Emit<'_> {
     }
 }
 
-/// A template with its slot leaves replaced by cells.
 /// What `constant_shape` reads of a slot's source, copied out of the
 /// build's sources so the engine can be used while matching on it.
 enum Shaped {
@@ -938,6 +937,7 @@ enum Shaped {
     Other,
 }
 
+/// A template with its slot leaves replaced by cells.
 fn rebind(t: &Tree<SlotId>, slot_to_cell: &[CellIdx]) -> Tree<CellIdx> {
     t.map_leaves(|s| slot_to_cell[s.index()])
 }

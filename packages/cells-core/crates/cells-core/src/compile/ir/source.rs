@@ -80,7 +80,6 @@ pub(crate) enum Leaf {
     Scope(ScopeConst),
 }
 
-/// A scope constant: a value that depends on the scope alone.
 impl Flow {
     /// An operator over `args`, boxed: see [`Leaf::given_math`].
     pub(crate) fn op(spec: OpSpec, args: Vec<Arg>) -> Flow {
@@ -97,6 +96,7 @@ impl Leaf {
     }
 }
 
+/// A scope constant: a value that depends on the scope alone.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum ScopeConst {
     /// The 1-based position of the enclosing iteration.
