@@ -22,6 +22,7 @@ import type {
     DoenetCoreWorker,
 } from "../coreWorkerInterface";
 import { CellsSession } from "./session";
+import type { DisplayFlags } from "./bridge";
 import {
     type CellsAttempt,
     type CellsScoreAndState,
@@ -33,6 +34,20 @@ import {
 /** How long after a tick its state is reported, unless another tick comes
  * first: as the JavaScript core debounces its saves. */
 export const STATE_REPORT_DELAY_MS = 1000;
+
+/** The host's display flags, each showing unless the host says otherwise,
+ * as the JavaScript core's defaults do. */
+export function displayFlags(flags: Record<string, unknown>): DisplayFlags {
+    return {
+        showCorrectness: flags.showCorrectness !== false,
+        showFeedback: flags.showFeedback !== false,
+        showHints: flags.showHints !== false,
+        solutionDisplayMode:
+            typeof flags.solutionDisplayMode === "string"
+                ? flags.solutionDisplayMode
+                : "button",
+    };
+}
 
 /**
  * The host's `maxNumAttempts` flag as a number, as the JavaScript core reads
@@ -86,10 +101,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     /**
      * The variant to load as, the state to restore, and the host's flags.
      * Of the flags, the core takes `readOnly`, `autoSubmit` and
-     * `maxNumAttempts`. The locale (`localeData`, unless the root
-     * `<document lang>` names another) gives the words the document shows
-     * (`cellsWords`). The activity, document and attempt number name the
-     * state a later save reports.
+     * `maxNumAttempts`; the bridge withholds what the display flags hide.
+     * The locale (`localeData`, unless the root `<document lang>` names
+     * another) gives the words the document shows (`cellsWords`). The
+     * activity, document and attempt number name the state a later save
+     * reports.
      */
     initialize({
         flags,
@@ -124,6 +140,7 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 readOnly: flags.readOnly === true,
                 autoSubmit: flags.autoSubmit === true,
                 maxNumAttempts: attemptsCap(flags.maxNumAttempts),
+                display: displayFlags(flags),
                 localeData,
             });
         });

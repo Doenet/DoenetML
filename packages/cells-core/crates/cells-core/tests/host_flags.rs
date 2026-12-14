@@ -145,3 +145,21 @@ fn auto_submit_submits_an_answer_as_its_response_changes() {
     assert_eq!(v(&doc, "a", "numSubmissions"), 0.0);
     assert_eq!(v(&doc, "a", "creditAchieved"), 0.0);
 }
+
+/// The tag an element was written with, which the worker's bridge reads to
+/// withhold feedback (`showFeedback`): a `<feedback>` is a
+/// `<conditionalContent>`.
+#[test]
+fn a_component_keeps_the_tag_it_was_written_with() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/>
+        <feedback name="f" condition="$b"><p>yes</p></feedback>
+        <conditionalContent name="c"><case condition="$b"><p>yes</p></case></conditionalContent>"#,
+    )
+    .unwrap();
+    let f = doc.resolve_path("f").unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    assert_eq!(doc.component_type(f), doc.component_type(c));
+    assert_eq!(doc.written_tag(f), Some("feedback"));
+    assert_eq!(doc.written_tag(c), Some("conditionalContent"));
+}
