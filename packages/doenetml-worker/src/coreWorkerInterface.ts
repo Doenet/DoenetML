@@ -41,10 +41,11 @@ export type CoreInitializeOptions = {
     docId?: string;
     attemptNumber?: number;
     requestedVariantIndex?: number;
-    /** The state the attempt saved, which the load restores. The cells
-     * core takes the JSON its `save_state` wrote; the JavaScript worker
-     * takes its state through `generateJavascriptDast` instead. */
-    initialState?: string;
+    /** The last state report the attempt sent, as the host stored it,
+     * which the load restores. The cells worker takes its own reports and
+     * refuses any other; the JavaScript worker takes its state through
+     * `generateJavascriptDast` instead. */
+    initialState?: Record<string, any> | null;
 };
 
 export interface DoenetCoreWorker {

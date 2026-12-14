@@ -1,0 +1,90 @@
+/**
+ * The cells core's state as a host keeps it: a report, sent after the ticks
+ * that change it and on demand, which a host stores opaquely and hands back
+ * as `initialState` (ADR 0017). It names its core and release, because only
+ * the release that wrote a state can restore it (ADR 0017 §6), and a state
+ * the JavaScript core wrote cannot be read by the cells core, nor the
+ * reverse.
+ */
+import { Core } from "@doenet/cells-core/pkg/cells_wasm.js";
+
+/** One report of a document's state. */
+export type CellsStateReport = {
+    /** `cells-` and the version of the core's state format, which tells
+     * this report from a JavaScript core's (`data_format_version` there). */
+    data_format_version: string;
+    coreKind: "cells";
+    /** The core release that wrote `state` (`Core.release_id`). */
+    release: string;
+    /** What the core's `save_state` wrote. */
+    state: string;
+    activityId?: string;
+    docId?: string;
+    attemptNumber?: number;
+    /** Whether a submission prompted the report. */
+    onSubmission: boolean;
+};
+
+/** Who the reports are about (`initialize`'s attempt). */
+export type CellsAttempt = {
+    activityId?: string;
+    docId?: string;
+    attemptNumber?: number;
+};
+
+/** Wrap a state `save_state` wrote in a report. */
+export function stateReport(
+    state: string,
+    attempt: CellsAttempt,
+    onSubmission: boolean,
+): CellsStateReport {
+    let version: unknown;
+    try {
+        version = JSON.parse(state).v;
+    } catch {
+        version = undefined;
+    }
+    return {
+        data_format_version: `cells-${version ?? "unknown"}`,
+        coreKind: "cells",
+        release: Core.release_id(),
+        state,
+        activityId: attempt.activityId,
+        docId: attempt.docId,
+        attemptNumber: attempt.attemptNumber,
+        onSubmission,
+    };
+}
+
+/** Why a saved state was not restored. */
+export type StateRefusal =
+    /** Another core wrote it (the JavaScript core's has no `coreKind`). */
+    | "otherCore"
+    /** Another release of the cells core wrote it (ADR 0017 §6). */
+    | "otherRelease"
+    /** It is not a state report at all. */
+    | "malformed";
+
+/**
+ * The state to restore from a host's `initialState`, or why it is refused.
+ * A refused state is never applied: the document loads fresh, and the
+ * viewer tells the reader their saved work is from another version.
+ */
+export function readInitialState(
+    initialState: unknown,
+): { state: string } | { refused: StateRefusal } {
+    if (typeof initialState !== "object" || initialState === null) {
+        return { refused: "malformed" };
+    }
+    const report = initialState as Partial<CellsStateReport>;
+    if (report.coreKind !== "cells") {
+        return { refused: "otherCore" };
+    }
+    if (typeof report.state !== "string") {
+        return { refused: "malformed" };
+    }
+    if (report.release !== Core.release_id()) {
+        return { refused: "otherRelease" };
+    }
+    return { state: report.state };
+}
