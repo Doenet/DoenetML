@@ -7,8 +7,8 @@ Part of the [DoenetML principles](README.md). `ACTIONS-1.n` are Tier 1, author g
 `ACTIONS-2.n` are Tier 2, consistency invariants. Tier 3 behavior has no id.
 
 Every example is a case in [cases/actions.json](cases/actions.json), run on the JavaScript core
-and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, and `＿` for a blank. A button shows nothing in a result. "Click `uv`" is a reader
+and the cells core. A result reads "shows" for what the rendered document shows, and `＿` for a
+blank. A button shows nothing in a result. "Click `uv`" is a reader
 clicking the button `uv`. A diagnostic is given by its level and the text it marks; its code is
 today's (DIAGNOSTICS' Tier 3 note).
 
@@ -105,8 +105,8 @@ holds, and a property has its type. Authors don't write `type`.
 | `<textInput name="ti" prefill="hi"/><updateValue name="uv" target="$ti" newValue="bye now"/>` | click `uv`: the input holds `bye now` |
 | `<math name="m">x+1</math><text name="t">a</text><updateValue name="uv" target="$t" newValue="$m"/>` | click `uv`: `t` shows `x + 1` |
 | `<number name="n">1</number><updateValue name="uv" target="$n" newValue="true"/>` | shows `1`, a warning at the `<updateValue>` (today `w0203`); click `uv`: `1` |
-| `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), a box after it; click `uv`: nothing changes |
-| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), a box after the tag; click `uv`: `2` |
+| `<booleanInput name="bi"/><conditionalContent name="cc"><case condition="$bi"><number name="n">1</number></case><else><boolean name="b">false</boolean></else></conditionalContent><updateValue name="uv" target="$cc" newValue="true"/>` | an error at the `<updateValue>` (today `e0097`), an error box after it; click `uv`: nothing changes |
+| `<number name="n">1</number><updateValue name="uv" target="$n" newValue="2" type="text"/>` | an error at `type="text"` (today `e0096`), an error box after the tag; click `uv`: `2` |
 | the same, with `type="number"` | no diagnostic; click `uv`: `2` |
 | `<choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput><p>$ci</p><updateValue name="uv" target="$ci" newValue="b"/><updateValue name="uv2" target="$ci" newValue="c"/>` | click `uv`: `b` is selected, and the `<p>` shows `b`. Click `uv2`: nothing changes, a warning at `uv2` |
 
@@ -120,7 +120,7 @@ DIAGNOSTICS-1.2.
 
 **Status.** Known violations: #2706 (a `<choiceInput>` target is ignored, and the targets the load
 doesn't read yet: a `<collect>`, a `<sequence>`, a wrapper made by `extend` or `copy`), #2825 (the
-errors show no box), #3190 (a `newValue` the target can't hold isn't refused: a `<number>` shows `NaN`).
+errors show no error box), #3190 (a `newValue` the target can't hold isn't refused: a `<number>` shows `NaN`).
 
 ### ACTIONS-1.4: a list target is set as a whole
 

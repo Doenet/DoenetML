@@ -11,8 +11,8 @@ one reference (`hide="$b"`), or an expression (`hide="$a > 2"`). Each form has i
 an author can learn all three. An attribute's **name** is matched exactly (NAMES-1.1).
 
 Every example is a case in [cases/attributes.json](cases/attributes.json), run on the JavaScript
-core and the cells core. A result reads "shows" for what the rendered document shows, "box" for an
-error box, and `[…]` for an input's value. A diagnostic is given by its level and the text it
+core and the cells core. A result reads "shows" for what the rendered document shows, and `[…]` for
+an input's value. A diagnostic is given by its level and the text it
 marks; its code is today's, and a maintainer may change it (DIAGNOSTICS, Tier 3).
 
 ---
@@ -40,8 +40,8 @@ weren't written.
 | `<math simplify>x+x</math>` | shows `2 x` |
 | `<math simplify="FULL">x+x</math><p hide="TRUE">a</p><p>b</p>` | shows `2 x b` |
 | `<point name="P" xs="1 2"/><p>$P.x $P.y</p>` | shows `(1, 2) 1 2` |
-| `<number displayDigits="bad">1.23456</number>` | error at `displayDigits="bad"`: shows `1.23` (the default digits), then a box |
-| `<math simplify="nonsense">x+x</math>` | error at `simplify="nonsense"`: shows `x + x`, then a box |
+| `<number displayDigits="bad">1.23456</number>` | error at `displayDigits="bad"`: shows `1.23` (the default digits), then an error box |
+| `<math simplify="nonsense">x+x</math>` | error at `simplify="nonsense"`: shows `x + x`, then an error box |
 
 **Exceptions.**
 - An attribute that names a type, a tag or a property (`type`, `componentType`, `sortByProp`) is a
@@ -52,7 +52,7 @@ weren't written.
 **Related.** ATTRIBUTES-2.1, DIAGNOSTICS-2.8, NAMES-1.1, TYPES-2.5.
 
 **Status.** Known violations: #3072 (text that isn't a valid value is read as `NaN` or the
-default, silently or with a warning or info at the whole tag), #2825 (no box after a tag with
+default, silently or with a warning or info at the whole tag), #2825 (no error box after a tag with
 an attribute in error).
 
 ### ATTRIBUTES-2.1: a reader's change to an attribute written as plain text is kept
